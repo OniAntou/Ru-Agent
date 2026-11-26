@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(tui)**: Native chat reads the model saved for the selected provider, including Custom
+  OpenAI. Sending without a model keeps the draft and points to `/model`.
+
 - **feat(providers)**: Ru can run on a ChatGPT Plus or Pro plan instead of an API key ([ADR 0060](docs/adr/0060-chatgpt-plan-provider.md)).
   Choose **Continue with ChatGPT** under Settings › Providers, or run `/provider chatgpt` in the terminal, and sign in
   through OpenAI's "Sign in with ChatGPT" in the browser. The Host keeps the rotating refresh token in Windows Credential

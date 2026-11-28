@@ -13,6 +13,7 @@ public static class ChatCommandCatalog
         new("/advisor", "Choose a model the agent may consult in new runs", "/advisor [off | <model> | <provider> <model>]"),
         new("/browser", "Keep or clear browser sign-ins for new turns", "/browser [keep|fresh]"),
         new("/preset", "Choose permissions or manage remembered rules", "/preset [plan|standard|full_access|rules]"),
+        new("/customize", "Open Skills, Plugins and Instructions", "/customize [skills|plugins|instructions]"),
         new("/new", "Start a new session", "/new"),
         new("/sessions", "Browse saved sessions and reopen by id", "/sessions [query|id:<session-id>]"),
         new("/subagents", "View child tasks and results", "/subagents [run-id] [agent result [version]]"),

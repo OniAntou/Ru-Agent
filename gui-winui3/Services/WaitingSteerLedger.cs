@@ -10,7 +10,8 @@ namespace RuApp.Services;
 /// live run's pending message — the run survives on the Host — but it must not let that copy
 /// appear in the transcript of the chat now on screen, and one chat's stale entry must not
 /// be positioned or counted against another chat. Entries are therefore scoped by session
-/// and reconciled against Host truth for one session at a time.
+/// and reconciled one session at a time: a copy the transcript already shows as read is
+/// stale, while a steer the run has not read stays until it does.
 /// </remarks>
 internal sealed class WaitingSteerLedger
 {
@@ -56,6 +57,16 @@ internal sealed class WaitingSteerLedger
         _entries.Keys.Count(key => string.Equals(key.SessionId, sessionId, StringComparison.Ordinal));
 
     /// <summary>
+    /// The delivery activity ids this chat's waiting copies are recorded under. A caller that
+    /// knows which of them the transcript now owns prunes exactly the rest.
+    /// </summary>
+    internal IReadOnlyCollection<string> ActivityIdsForSession(string sessionId) =>
+        _entries.Keys
+            .Where(key => string.Equals(key.SessionId, sessionId, StringComparison.Ordinal))
+            .Select(key => key.ActivityId)
+            .ToArray();
+
+    /// <summary>
     /// Index of this chat's first waiting copy in the transcript, or -1 when it has none.
     /// Rows the run adds stay above its own chat's waiting messages, never above another
     /// chat's copy that somehow lingers on screen.
@@ -82,16 +93,18 @@ internal sealed class WaitingSteerLedger
     }
 
     /// <summary>
-    /// Drops this chat's waiting copies the Host no longer lists as returned. Only the named
-    /// chat is touched: entries of another chat belong to its run and are never cleared here.
+    /// Drops this chat's waiting copies whose delivery activity id is not in
+    /// <paramref name="keepActivityIds"/> — the entries whose steer the transcript does not
+    /// own yet. Only the named chat is touched: entries of another chat belong to its run
+    /// and are never cleared here.
     /// </summary>
     /// <returns>Number of stale entries removed.</returns>
-    internal int PruneSession(string sessionId, IReadOnlySet<string> returnedActivityIds)
+    internal int PruneSession(string sessionId, IReadOnlySet<string> keepActivityIds)
     {
-        ArgumentNullException.ThrowIfNull(returnedActivityIds);
+        ArgumentNullException.ThrowIfNull(keepActivityIds);
         var stale = _entries.Keys
             .Where(key => string.Equals(key.SessionId, sessionId, StringComparison.Ordinal)
-                && !returnedActivityIds.Contains(key.ActivityId))
+                && !keepActivityIds.Contains(key.ActivityId))
             .ToList();
         foreach (var key in stale)
         {

@@ -191,13 +191,23 @@ namespace RuApp.Views
         }
 
         /// <summary>
-        /// Keeps a steer whose chat was left while the request was in flight with that chat.
-        /// The composer, transcript and queue now belong to the chat on screen, so the text
-        /// and its files wait in the sending chat's draft and nothing is sent again.
+        /// Keeps a steer whose chat was left while the request was in flight with that chat
+        /// alone; nothing is sent again. The message never moves into the chat that replaced
+        /// it — it waits where its own chat can show it.
         /// </summary>
         private void RestoreSteerToDraft(string? sessionId, ComposerSnapshot sent)
         {
             if (string.IsNullOrWhiteSpace(sessionId)) return;
+            // The sending chat may be back on screen: it was reopened while the request was
+            // still in flight. Its draft is only read on open, so leaving the message there
+            // would hide it until the next keystroke replaced it. Show it in the live composer
+            // instead, ahead of anything typed since; the box's change keeps the draft in step.
+            if (string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal))
+            {
+                RestoreUnsentSteer(sessionId, sent);
+                return;
+            }
+
             if (!Composer.ReturnToDraft(sessionId, sent.Text, sent.Attachments))
             {
                 GuiDiagnosticWriter.AppendTraceLine("[ChatView] a steer's text could not be kept in its session draft.");
@@ -372,18 +382,13 @@ namespace RuApp.Views
             if (retained is null || !IsCurrentOpen(generation)
                 || !string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal)) return;
 
-            // The Host's list is the truth about which of this chat's messages no run has
-            // read. A waiting copy it no longer names is stale — the run read it while this
-            // view was detached — and nothing else would ever remove it. Only this chat is
-            // reconciled: another chat's entry belongs to its own run. While this chat's run
-            // is tracked as live the view cannot tell a pending steer from a stale one, so it
-            // prunes nothing rather than hide a message the run may still read.
-            if (!HasLiveRunFor(sessionId))
-            {
-                _waitingSteers.PruneSession(
-                    sessionId,
-                    retained.Select(steer => SteerActivityId(steer.SteerId)).ToHashSet(StringComparer.Ordinal));
-            }
+            // The transcript that just loaded owns every steer the run already read: a
+            // delivered steer is drawn there as a user message naming its SourceSteerId. A
+            // waiting copy of one is therefore stale, and nothing else would ever remove it.
+            // A pending steer is in neither the transcript nor the returned list — the Host
+            // lists only what a run ended without reading — so it stays recorded: the live
+            // run may still read it, and that delivery must keep its own message and chips.
+            PruneDeliveredWaitingSteers(sessionId, DeliveredSteerActivityIds());
 
             if (retained.Count == 0) return;
             foreach (var steer in retained)
@@ -406,11 +411,115 @@ namespace RuApp.Views
             ScrollChatToBottom();
         }
 
-        /// <summary>Whether this view tracks a live run for the chat.</summary>
-        private bool HasLiveRunFor(string sessionId) =>
-            _agentController?.CurrentRun is { } run
-            && string.Equals(run.SessionId, sessionId, StringComparison.Ordinal)
-            && !IsTerminalStatus(run.Status);
+        /// <summary>
+        /// Delivery activity ids of the steers the loaded transcript shows as read: replay
+        /// splits a delivered steer into the user's message, naming the steer it came from.
+        /// </summary>
+        private IReadOnlyCollection<string> DeliveredSteerActivityIds() =>
+            Messages
+                .Where(message => AgentSteerLimits.IsValidSteerId(message.SourceSteerId))
+                .Select(message => SteerActivityId(message.SourceSteerId!))
+                .ToArray();
+
+        /// <summary>
+        /// Drops this chat's waiting copies whose steer the transcript already shows as read.
+        /// Everything the transcript does not own — a steer still pending, or one the session
+        /// retained — stays: hiding it would hide a message the run may still read. Only the
+        /// named chat is touched.
+        /// </summary>
+        private void PruneDeliveredWaitingSteers(string sessionId, IReadOnlyCollection<string> deliveredActivityIds)
+        {
+            if (deliveredActivityIds.Count == 0) return;
+            var delivered = deliveredActivityIds.ToHashSet(StringComparer.Ordinal);
+            var keep = _waitingSteers.ActivityIdsForSession(sessionId)
+                .Where(activityId => !delivered.Contains(activityId))
+                .ToHashSet(StringComparer.Ordinal);
+            _waitingSteers.PruneSession(sessionId, keep);
+        }
+
+        /// <summary>
+        /// Reconciles the waiting copies a reopened chat kept against the run it just adopted.
+        /// The run's own steer list is the truth for a live run: a delivered steer already has
+        /// its transcript row, so its waiting copy goes, while a pending one is still this
+        /// run's to read and stays. Fail-soft: a list that cannot be read only leaves the
+        /// copies to the next transcript reload, and another chat's entries are never touched.
+        /// </summary>
+        private async Task ReconcileAdoptedRunSteersAsync(
+            string sessionId,
+            string runId,
+            long generation,
+            CancellationToken cancellationToken)
+        {
+            var controller = _agentController;
+            if (controller is null
+                || !IsCurrentOpen(generation)
+                || !string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal)
+                || controller.CurrentRun is not { } adopted
+                || !string.Equals(adopted.RunId, runId, StringComparison.Ordinal)
+                || !string.Equals(adopted.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            AgentSteerListResponse steers;
+            try
+            {
+                steers = await controller.ListSteersAsync(runId, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[ChatView] adopted run's steers could not be read: {ex.GetType().Name}");
+                return;
+            }
+
+            // The open may have been superseded while the read was in flight, and only the
+            // run this chat adopted says anything about its waiting copies.
+            if (!IsCurrentOpen(generation)
+                || !string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal)
+                || !ReferenceEquals(controller, _agentController))
+            {
+                return;
+            }
+
+            var current = _agentController?.CurrentRun;
+            if (current is null
+                || !string.Equals(current.RunId, runId, StringComparison.Ordinal)
+                || !string.Equals(current.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var delivered = steers.Steers
+                .Where(steer => string.Equals(steer.State, AgentSteerLimits.StateDelivered, StringComparison.Ordinal)
+                    && AgentSteerLimits.IsValidSteerId(steer.SteerId))
+                .Select(steer => SteerActivityId(steer.SteerId))
+                .ToArray();
+            PruneDeliveredWaitingSteers(sessionId, delivered);
+
+            // The transcript that just loaded has no row for a steer this run has not read yet.
+            // The run's list names each pending steer, so the copy kept for it belongs at the
+            // tail again: the run may read it at its next step.
+            foreach (var steer in steers.Steers)
+            {
+                if (!string.Equals(steer.State, AgentSteerLimits.StatePending, StringComparison.Ordinal)
+                    || !AgentSteerLimits.IsValidSteerId(steer.SteerId)
+                    || !_waitingSteers.TryGet(sessionId, SteerActivityId(steer.SteerId), out var waiting)
+                    || waiting is null
+                    || Messages.Contains(waiting))
+                {
+                    continue;
+                }
+
+                // The copy counts as drawn, as the live send recorded it, so a repeated
+                // delivery frame cannot draw the message a second time.
+                _liveSteerActivityIds.Add(SteerActivityId(steer.SteerId));
+                Messages.Add(waiting);
+            }
+        }
 
         /// <summary>
         /// A message the run ended without reading is retained by the session, so it stays at

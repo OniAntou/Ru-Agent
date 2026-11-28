@@ -183,24 +183,57 @@ public sealed class WaitingSteerLedgerTests
     }
 
     [Fact]
-    public void Pruning_by_the_returned_list_drops_stale_entries_without_touching_another_chat()
+    public void Activity_ids_are_reported_only_for_the_chat_that_owns_them()
     {
         var ledger = new WaitingSteerLedger();
-        var staleA = Waiting("read while away");
-        var returnedA = Waiting("still unread");
-        var liveB = Waiting("b waits");
-        Assert.True(ledger.TryAdd(SessionA, FirstSteer, staleA));
-        Assert.True(ledger.TryAdd(SessionA, SecondSteer, returnedA));
-        Assert.True(ledger.TryAdd(SessionB, ThirdSteer, liveB));
+        Assert.True(ledger.TryAdd(SessionA, FirstSteer, Waiting("a one")));
+        Assert.True(ledger.TryAdd(SessionA, SecondSteer, Waiting("a two")));
+        Assert.True(ledger.TryAdd(SessionB, ThirdSteer, Waiting("b one")));
 
-        int pruned = ledger.PruneSession(SessionA, new HashSet<string>(StringComparer.Ordinal) { SecondSteer });
+        Assert.Equal(2, ledger.ActivityIdsForSession(SessionA).Count);
+        Assert.Contains(FirstSteer, ledger.ActivityIdsForSession(SessionA));
+        Assert.Contains(SecondSteer, ledger.ActivityIdsForSession(SessionA));
+        Assert.Equal(new[] { ThirdSteer }, ledger.ActivityIdsForSession(SessionB).ToArray());
+        Assert.Empty(ledger.ActivityIdsForSession("sess-c"));
+    }
+
+    [Fact]
+    public void Keep_set_pruning_drops_a_delivered_entry_and_never_touches_another_chat()
+    {
+        var ledger = new WaitingSteerLedger();
+        var pendingA = Waiting("still unread");
+        var deliveredA = Waiting("read while away");
+        var pendingB = Waiting("b waits");
+        Assert.True(ledger.TryAdd(SessionA, FirstSteer, pendingA));
+        Assert.True(ledger.TryAdd(SessionA, SecondSteer, deliveredA));
+        Assert.True(ledger.TryAdd(SessionB, ThirdSteer, pendingB));
+
+        // The delivered steer is the one the transcript now draws: only the pending one is kept.
+        int pruned = ledger.PruneSession(SessionA, new HashSet<string>(StringComparer.Ordinal) { FirstSteer });
 
         Assert.Equal(1, pruned);
-        Assert.Same(returnedA, Assert.Single(ledger.ForSession(SessionA)));
+        Assert.Same(pendingA, Assert.Single(ledger.ForSession(SessionA)));
         // Another chat's entry is never cleared: its run may still be waiting on it.
-        Assert.Same(liveB, Assert.Single(ledger.ForSession(SessionB)));
+        Assert.Same(pendingB, Assert.Single(ledger.ForSession(SessionB)));
         Assert.True(ledger.TryGet(SessionB, ThirdSteer, out var kept));
-        Assert.Same(liveB, kept);
+        Assert.Same(pendingB, kept);
+    }
+
+    [Fact]
+    public void A_pending_entry_survives_a_reopen_whose_returned_list_is_empty()
+    {
+        // The Host's returned list holds only what a terminal-ish run never read, so a live
+        // run's pending steer is absent from it and has no transcript row yet. The reopened
+        // chat must keep its waiting copy: the run may still read it.
+        var ledger = new WaitingSteerLedger();
+        var pending = Waiting("sent into the live run");
+        Assert.True(ledger.TryAdd(SessionA, FirstSteer, pending));
+
+        int pruned = ledger.PruneSession(
+            SessionA, ledger.ActivityIdsForSession(SessionA).ToHashSet(StringComparer.Ordinal));
+
+        Assert.Equal(0, pruned);
+        Assert.Same(pending, Assert.Single(ledger.ForSession(SessionA)));
     }
 }
 
@@ -289,12 +322,82 @@ public sealed class ChatSteerWiringTests
             "_waitingSteers.FirstMessageIndex(Messages, _activeSessionId)",
             GuiSource.MethodBody(code, "AddAboveWaitingSteers"),
             StringComparison.Ordinal);
+    }
 
+    [Fact]
+    public void A_reopen_prunes_what_the_transcript_shows_as_delivered_not_what_the_host_returned()
+    {
+        string code = GuiSource.ViewText("ChatView");
         string restore = GuiSource.MethodBody(code, "RestoreRetainedSteersAsync");
-        // Host truth prunes only while no live run of this chat is tracked, and a list that
-        // could not be read never prunes anything.
+
+        // A list that could not be read never prunes anything.
         Assert.Contains("retained is null", restore, StringComparison.Ordinal);
-        Assert.Contains("HasLiveRunFor(sessionId)", restore, StringComparison.Ordinal);
-        Assert.Contains("_waitingSteers.PruneSession(", restore, StringComparison.Ordinal);
+        // The prune truth is the transcript that just loaded: a delivered steer is drawn there
+        // as a user message naming its SourceSteerId. The returned list only re-adds steers no
+        // run read, and a live run is not tracked yet at this point of the open.
+        Assert.DoesNotContain("HasLiveRunFor", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("retained.Select(", restore, StringComparison.Ordinal);
+        Assert.Contains("PruneDeliveredWaitingSteers(sessionId, DeliveredSteerActivityIds());", restore, StringComparison.Ordinal);
+
+        string delivered = GuiSource.MethodBody(code, "DeliveredSteerActivityIds");
+        Assert.Contains("SourceSteerId", delivered, StringComparison.Ordinal);
+        Assert.Contains("SteerActivityId(message.SourceSteerId!)", delivered, StringComparison.Ordinal);
+
+        // The ledger's second argument is the set to keep, built from this chat's own entries
+        // minus the delivered ones, so a pending steer is never in the pruned set.
+        string prune = GuiSource.MethodBody(code, "PruneDeliveredWaitingSteers");
+        Assert.Contains("_waitingSteers.ActivityIdsForSession(sessionId)", prune, StringComparison.Ordinal);
+        Assert.Contains("_waitingSteers.PruneSession(sessionId, keep)", prune, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_run_adopted_on_reopen_reconciles_its_steer_list_after_adoption()
+    {
+        string code = GuiSource.ViewText("ChatView");
+
+        // The reconcile runs only once the open's run is on hand, never before adoption.
+        string adopt = GuiSource.MethodBody(code, "TryAdoptSessionRunAsync");
+        Assert.Contains(
+            "await ReconcileAdoptedRunSteersAsync(sessionId, run.RunId, generation, cancellationToken);",
+            adopt,
+            StringComparison.Ordinal);
+
+        string reconcile = GuiSource.MethodBody(code, "ReconcileAdoptedRunSteersAsync");
+        Assert.Contains("ListSteersAsync(runId, cancellationToken)", reconcile, StringComparison.Ordinal);
+        Assert.Contains("IsCurrentOpen(generation)", reconcile, StringComparison.Ordinal);
+        Assert.Contains("_activeSessionId", reconcile, StringComparison.Ordinal);
+        // Only a delivered steer has a transcript row; a pending one is still the run's to read.
+        Assert.Contains("AgentSteerLimits.StateDelivered", reconcile, StringComparison.Ordinal);
+        Assert.Contains("PruneDeliveredWaitingSteers(sessionId, delivered)", reconcile, StringComparison.Ordinal);
+        // The copies kept for this run's pending steers are drawn at the tail again, after the
+        // delivered ones were dropped: the rebuilt transcript has no row for them yet.
+        Assert.Contains("AgentSteerLimits.StatePending", reconcile, StringComparison.Ordinal);
+        Assert.Contains("Messages.Add(waiting)", reconcile, StringComparison.Ordinal);
+        Assert.True(
+            reconcile.IndexOf("PruneDeliveredWaitingSteers(sessionId, delivered)", StringComparison.Ordinal)
+                < reconcile.IndexOf("Messages.Add(waiting)", StringComparison.Ordinal),
+            "delivered copies must be dropped before the kept ones are drawn");
+
+        // The view reads the run's list through the controller, never through its client.
+        string controller = GuiSource.Text("Services", "AgentRunController.Steering.cs");
+        Assert.Contains("_client.ListSteersAsync(runId, cancellationToken)", controller, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_steer_whose_chat_is_back_on_screen_waits_in_the_live_composer()
+    {
+        string code = GuiSource.ViewText("ChatView");
+        string draft = GuiSource.MethodBody(code, "RestoreSteerToDraft");
+
+        // The sending chat can be reopened before the POST settles. Its draft is only read on
+        // open, so the message must go back to the live composer or the next keystroke would
+        // replace the draft that holds it.
+        Assert.Contains(
+            "string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal)",
+            draft,
+            StringComparison.Ordinal);
+        Assert.Contains("RestoreUnsentSteer(sessionId, sent);", draft, StringComparison.Ordinal);
+        // A chat that is still away keeps its message in its own draft only.
+        Assert.Contains("Composer.ReturnToDraft(sessionId, sent.Text, sent.Attachments)", draft, StringComparison.Ordinal);
     }
 }

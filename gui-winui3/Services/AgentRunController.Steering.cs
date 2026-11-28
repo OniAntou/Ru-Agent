@@ -57,4 +57,11 @@ public sealed partial class AgentRunController
             return new AgentSteerOutcome(AgentSteerAttempt.Refused, error.ErrorCode);
         }
     }
+
+    /// <summary>
+    /// The run's steers and the Host's state for each. A reopened chat reads this after
+    /// adopting a live run to reconcile the waiting copies it kept with what the run read.
+    /// </summary>
+    public Task<AgentSteerListResponse> ListSteersAsync(string runId, CancellationToken cancellationToken = default) =>
+        _client.ListSteersAsync(runId, cancellationToken);
 }

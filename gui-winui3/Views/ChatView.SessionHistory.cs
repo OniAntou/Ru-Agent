@@ -819,6 +819,11 @@ namespace RuApp.Views
 
                 // The run needs the monitor so its terminal frame settles the transcript.
                 StartAgentMonitor();
+
+                // A live run's own steer list is the truth about the waiting copies this
+                // reopen kept: it says which ones the run already read (history replay draws
+                // those) and leaves the pending ones, which the run may still read.
+                await ReconcileAdoptedRunSteersAsync(sessionId, run.RunId, generation, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

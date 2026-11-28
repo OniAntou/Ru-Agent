@@ -177,6 +177,60 @@ public sealed class FileReadDocumentTests : IDisposable
         Assert.Contains("legacy code page", FileReadFailureHints.Of(error), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The document buffer is allocated once at the checked file length. The previous shape
+    /// allocated the file plus a growth probe and then copied the whole document a second
+    /// time, so a large read needed about twice its size in memory. MemoryStream reads
+    /// complete synchronously, so the allocation delta belongs to the test thread even
+    /// though a real file read can resume on a pool thread.
+    /// </summary>
+    [Fact]
+    public async Task A_whole_document_read_allocates_its_buffer_once()
+    {
+        const int FileBytes = 16 * 1024 * 1024;
+        var content = new byte[FileBytes];
+        content.AsSpan().Fill(0x5A);
+        using var stream = new MemoryStream(content, writable: false);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var bytes = await FileReadAdapter.ReadWholeStreamAsync(stream, FileBytes, "pdf_changed", CancellationToken.None);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(FileBytes, bytes.Length);
+        Assert.Equal((byte)0x5A, bytes[^1]);
+        Assert.True(allocated >= FileBytes, $"read allocated {allocated} bytes for a {FileBytes}-byte document");
+        Assert.True(
+            allocated < FileBytes * 1.5,
+            $"read allocated {allocated} bytes for a {FileBytes}-byte document; a second full-size copy is back");
+    }
+
+    [Fact]
+    public async Task A_whole_document_that_shrank_returns_the_bytes_that_remain()
+    {
+        using var stream = new MemoryStream([0x41, 0x42, 0x43]);
+
+        var bytes = await FileReadAdapter.ReadWholeStreamAsync(
+            stream, expectedLength: 8, "pdf_changed", CancellationToken.None);
+
+        Assert.Equal([0x41, 0x42, 0x43], bytes);
+    }
+
+    [Theory]
+    [InlineData("pdf_changed")]
+    [InlineData("document_changed")]
+    public async Task A_whole_document_that_grew_is_refused_by_name(string changedCode)
+    {
+        // One byte past the checked length is all the growth probe reads.
+        using var stream = new MemoryStream([0x41, 0x42, 0x43, 0x44, 0x45]);
+
+        var error = await Assert.ThrowsAsync<FileReadDocumentException>(async () =>
+            await FileReadAdapter.ReadWholeStreamAsync(
+                stream, expectedLength: 4, changedCode, CancellationToken.None));
+
+        Assert.Equal(changedCode, error.Code);
+        Assert.Equal("The file changed while it was being read. Retry.", error.Hint);
+    }
+
     private static byte[] Pdf(params string[] pageTexts)
     {
         var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();

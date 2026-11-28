@@ -396,55 +396,13 @@ public sealed partial class FileReadAdapter
         }
 
         var sw = Stopwatch.StartNew();
-        byte[] bytes;
-        using (var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-        {
-            budget.CancelAfter(FileToolLimits.MaxDocumentTimeMs);
-            try
-            {
-                using var stream = HardLinkGuard.OpenRead(
-                    canonical,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read,
-                    4096,
-                    FileOptions.Asynchronous | FileOptions.SequentialScan);
-                HardLinkGuard.RequireFinalPathMatches(stream.SafeFileHandle, canonical);
-                if (stream.Length > FileToolLimits.MaxDocumentBytes)
-                {
-                    throw PdfTooLarge();
-                }
-
-                // One byte past the bound detects a file that grew after the length check.
-                var buffer = new byte[(int)Math.Min(stream.Length, FileToolLimits.MaxDocumentBytes) + 1];
-                var length = 0;
-                while (length < buffer.Length)
-                {
-                    var read = await stream.ReadAsync(buffer.AsMemory(length), budget.Token).ConfigureAwait(false);
-                    if (read == 0)
-                    {
-                        break;
-                    }
-
-                    length += read;
-                }
-
-                if (length > FileToolLimits.MaxDocumentBytes)
-                {
-                    throw PdfTooLarge();
-                }
-
-                bytes = buffer[..length];
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                throw new FileReadDocumentException(
-                    "pdf_read_timeout",
-                    "Reading the PDF took too long. Ask the user for a smaller copy or a text export.");
-            }
-        }
-
-        var extracted = FilePdfTextExtractor.Extract(bytes, pages, cancellationToken);
+        var (bytes, extracted) = await ReadDocumentAsync(
+            canonical,
+            PdfTooLarge,
+            PdfReadTimeout,
+            "pdf_changed",
+            (read, _) => FilePdfTextExtractor.Extract(read, pages, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
         var output = new JsonObject
         {
             ["path"] = WorkspacePathGuard.ToWorkspaceRelative(_resolver.CanonicalRoot, canonical),
@@ -495,6 +453,10 @@ public sealed partial class FileReadAdapter
         static FileReadDocumentException PdfTooLarge() => new(
             "pdf_too_large",
             $"The PDF is larger than {FileToolLimits.MaxDocumentBytes / (1024 * 1024)} MiB. Ask the user for a smaller copy or a text export.");
+
+        static FileReadDocumentException PdfReadTimeout() => new(
+            "pdf_read_timeout",
+            "Reading the PDF took too long. Ask the user for a smaller copy or a text export.");
     }
 
     /// <summary>
@@ -515,55 +477,15 @@ public sealed partial class FileReadAdapter
         }
 
         var sw = Stopwatch.StartNew();
-        FileOfficeText extracted;
-        byte[] bytes;
-        using (var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-        {
-            budget.CancelAfter(FileToolLimits.MaxDocumentTimeMs);
-            try
-            {
-                using var stream = HardLinkGuard.OpenRead(
-                    canonical,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read,
-                    4096,
-                    FileOptions.Asynchronous | FileOptions.SequentialScan);
-                HardLinkGuard.RequireFinalPathMatches(stream.SafeFileHandle, canonical);
-                if (stream.Length > FileToolLimits.MaxDocumentBytes)
-                {
-                    throw DocumentTooLarge();
-                }
-
-                // One byte past the bound detects a file that grew after the length check.
-                var buffer = new byte[(int)Math.Min(stream.Length, FileToolLimits.MaxDocumentBytes) + 1];
-                var length = 0;
-                while (length < buffer.Length)
-                {
-                    var read = await stream.ReadAsync(buffer.AsMemory(length), budget.Token).ConfigureAwait(false);
-                    if (read == 0)
-                    {
-                        break;
-                    }
-
-                    length += read;
-                }
-
-                if (length > FileToolLimits.MaxDocumentBytes)
-                {
-                    throw DocumentTooLarge();
-                }
-
-                bytes = buffer[..length];
-                extracted = FileOfficeTextExtractor.Extract(bytes, Path.GetExtension(canonical), pages, budget.Token);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                throw new FileReadDocumentException(
-                    "document_read_timeout",
-                    "Reading the document took too long. Read a smaller pages range, or ask the user for a PDF or text export.");
-            }
-        }
+        // Office extraction runs inside the same 120 s document budget as the read, so a
+        // slow parser keeps the document_read_timeout code it had before.
+        var (bytes, extracted) = await ReadDocumentAsync(
+            canonical,
+            DocumentTooLarge,
+            DocumentReadTimeout,
+            "document_changed",
+            (read, token) => FileOfficeTextExtractor.Extract(read, Path.GetExtension(canonical), pages, token),
+            cancellationToken).ConfigureAwait(false);
 
         var output = new JsonObject
         {
@@ -609,6 +531,101 @@ public sealed partial class FileReadAdapter
         static FileReadDocumentException DocumentTooLarge() => new(
             "document_too_large",
             $"The document is larger than {FileToolLimits.MaxDocumentBytes / (1024 * 1024)} MiB. Ask the user for a smaller copy, a PDF or a text export.");
+
+        static FileReadDocumentException DocumentReadTimeout() => new(
+            "document_read_timeout",
+            "Reading the document took too long. Read a smaller pages range, or ask the user for a PDF or text export.");
+    }
+
+    /// <summary>
+    /// The model-facing hint for a document that changed while it was read.
+    /// </summary>
+    internal const string DocumentChangedHint = "The file changed while it was being read. Retry.";
+
+    /// <summary>
+    /// Reads one whole PDF or Office container once and hands the bytes to the format's
+    /// extractor. The buffer is allocated exactly at the checked file length: the previous
+    /// shape allocated the file plus a one-byte growth probe and then copied the whole
+    /// document a second time (<c>buffer[..length]</c>), so a large document needed about
+    /// twice its size in memory at once and could exhaust the Host. Office extraction runs
+    /// before the 120 s budget is released, so a slow parser keeps <c>document_read_timeout</c>.
+    /// A file that shrank while it was read yields the bytes that remain; a file that grew is
+    /// refused by name because a truncated prefix is not the document the caller asked for.
+    /// </summary>
+    private static async ValueTask<(byte[] Bytes, T Extracted)> ReadDocumentAsync<T>(
+        string canonical,
+        Func<FileReadDocumentException> tooLarge,
+        Func<FileReadDocumentException> readTimeout,
+        string changedCode,
+        Func<byte[], CancellationToken, T> extract,
+        CancellationToken cancellationToken)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(FileToolLimits.MaxDocumentTimeMs);
+        try
+        {
+            using var stream = HardLinkGuard.OpenRead(
+                canonical,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                4096,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            HardLinkGuard.RequireFinalPathMatches(stream.SafeFileHandle, canonical);
+            var length = stream.Length;
+            if (length > FileToolLimits.MaxDocumentBytes)
+            {
+                throw tooLarge();
+            }
+
+            var bytes = await ReadWholeStreamAsync(stream, (int)length, changedCode, budget.Token)
+                .ConfigureAwait(false);
+            return (bytes, extract(bytes, budget.Token));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw readTimeout();
+        }
+    }
+
+    /// <summary>
+    /// Reads exactly <paramref name="expectedLength"/> bytes with one allocation of that
+    /// length, so no second copy of the document exists on the normal path. Internal so the
+    /// Broker tests can measure the allocate-once contract deterministically with a stream
+    /// whose reads complete synchronously.
+    /// </summary>
+    internal static async ValueTask<byte[]> ReadWholeStreamAsync(
+        Stream stream,
+        int expectedLength,
+        string changedCode,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var buffer = GC.AllocateUninitializedArray<byte>(expectedLength);
+        var filled = 0;
+        while (filled < buffer.Length)
+        {
+            var read = await stream.ReadAsync(buffer.AsMemory(filled), cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                // The file shrank after its length was checked. Hand the parser the bytes
+                // that are actually there instead of a zero-filled tail.
+                return buffer[..filled];
+            }
+
+            filled += read;
+        }
+
+        // A full-length read only proves the checked bytes were present. One extra byte
+        // distinguishes an unchanged file from one that grew; a grown document cannot be
+        // parsed from the prefix that was read.
+        var probe = new byte[1];
+        if (await stream.ReadAsync(probe, cancellationToken).ConfigureAwait(false) != 0)
+        {
+            throw new FileReadDocumentException(changedCode, DocumentChangedHint);
+        }
+
+        return buffer;
     }
 
     private static bool LooksBinary(byte[] buffer, int length) =>

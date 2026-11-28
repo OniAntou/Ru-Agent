@@ -120,6 +120,29 @@ public sealed class FileLineReadTests : IDisposable
         Assert.Equal("authorized content", page["content"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// The whole-file snapshot bound is the documented 4 MiB read bound, not the 8 MiB
+    /// write bound that once stood in for it: raising the mutation limit must not widen
+    /// how much memory a line read may take.
+    /// </summary>
+    [Fact]
+    public async Task Line_snapshot_is_bounded_at_four_megabytes()
+    {
+        Assert.Equal(4 * 1024 * 1024, FileToolLimits.MaxLineSnapshotBytes);
+        var adapter = new FileReadAdapter(_root);
+        File.WriteAllText(
+            Path.Combine(_root, "under.txt"),
+            string.Join('\n', Enumerable.Repeat(new string('x', 4_000), 1_000)));
+        var page = await adapter.ExecuteLinesAsync(new JsonObject { ["path"] = "under.txt" }, default);
+        Assert.True(page["line_count"]!.GetValue<int>() > 0);
+
+        File.WriteAllText(Path.Combine(_root, "over.txt"), new string('x', FileToolLimits.MaxLineSnapshotBytes + 1));
+        var error = await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await adapter.ExecuteLinesAsync(new JsonObject { ["path"] = "over.txt" }, default));
+
+        Assert.Equal("read_line_scan_limit", error.Message);
+    }
+
     [Fact]
     public async Task Too_long_line_is_named_instead_of_skipping_unreturned_text()
     {

@@ -1190,6 +1190,55 @@ public sealed partial class ToolExecutionServiceTests
         }
     }
 
+    /// <summary>
+    /// A command line Windows can never launch is refused by name before the process is
+    /// started, with the repair hint the model can act on, instead of a late
+    /// <c>process_start_failed</c> after the approval work.
+    /// </summary>
+    [Fact]
+    public async Task Run_process_rejects_a_command_line_over_the_windows_limit()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ru-terminal-line-limit-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var workspaceRoot = Path.Combine(root, "workspace");
+        Directory.CreateDirectory(workspaceRoot);
+        var session = CreateSession(Path.Combine(root, "session"));
+        const string sessionId = "session-command-line-limit";
+        session.Open(
+            sessionId,
+            new HashSet<string>(
+                [RuAgent.Broker.Policy.ToolScope.TerminalExecute],
+                StringComparer.Ordinal));
+        var service = new ToolExecutionService(session, workspaceRoot);
+        try
+        {
+            // Each argument is inside MaxArgumentChars, but eight of them build a
+            // command line past what CreateProcessW accepts.
+            var overLimit = Enumerable.Repeat(new string('a', TerminalLimits.MaxArgumentChars), 8).ToArray();
+            var result = await service.ExecuteAuthenticatedV2Async(
+                TerminalV2Request(sessionId, "req-line-over-" + Guid.NewGuid().ToString("N"), new JsonObject
+                {
+                    ["executable"] = "cmd.exe",
+                    ["arguments"] = new JsonArray(overLimit.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray()),
+                    ["timeout_ms"] = 30_000,
+                }),
+                CancellationToken.None);
+
+            Assert.Equal(ToolResultStatuses.Failed, result.Status);
+            Assert.Equal("command_line_too_long", result.ErrorCode);
+            Assert.Equal(
+                "Windows cannot launch a command line longer than 30,000 characters. "
+                + "Split the script into several calls, or write it to a file and run it with run_process.",
+                result.SafeSummary);
+            // An empty output means no process record was produced: the launch was refused.
+            Assert.Empty(result.Output);
+        }
+        finally
+        {
+            await DeleteBackgroundRootAsync(root);
+        }
+    }
+
     private static async Task DeleteBackgroundRootAsync(string root)
     {
         // The killed process tree releases its working-directory handle a

@@ -240,6 +240,64 @@ public sealed class CommandIntentResolverTests
         }
     }
 
+    [Fact]
+    public void Run_command_line_over_the_windows_limit_is_refused_before_an_intent_exists()
+    {
+        var workspace = CreateTemporaryRoot("ru-intent-line-limit-");
+        try
+        {
+            var resolver = CreateResolver(workspace, EmptySearchDirectories);
+            var executable = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+
+            // Each argument is inside MaxArgumentChars, but eight quoted lines together are
+            // past what CreateProcessW accepts: 8 * 4,096 characters plus the executable.
+            var arguments = Enumerable.Repeat(new string('a', TerminalLimits.MaxArgumentChars), 8).ToArray();
+            var error = Assert.Throws<CommandIntentException>(() =>
+                resolver.ResolveRun(new CanonicalCommandRequest(executable, arguments)));
+            Assert.Equal("command_line_too_long", error.Code);
+
+            // The check must not reject a normal command.
+            var small = resolver.ResolveRun(new CanonicalCommandRequest(executable, ["/c", "echo", "ok"]));
+            Assert.Equal(["/c", "echo", "ok"], small.Arguments.ToArray());
+        }
+        finally
+        {
+            Directory.Delete(workspace, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Shell_command_line_over_the_windows_limit_is_refused_while_the_script_fits_its_bound()
+    {
+        var workspace = CreateTemporaryRoot("ru-intent-shell-line-limit-");
+        var toolsDirectory = CreateTemporaryRoot("ru-intent-shell-line-limit-tools-");
+        File.WriteAllText(Path.Combine(toolsDirectory, "powershell.exe"), "stub");
+        try
+        {
+            var resolver = CreateResolver(workspace, [toolsDirectory]);
+
+            // A quote is escaped as \" (two characters) inside the quoted Command argument,
+            // so 15,001 quotes produce a command line past 30,000 while the script is far
+            // below MaxScriptChars.
+            var script = new string('"', 15_001);
+            Assert.True(script.Length < TerminalLimits.MaxScriptChars);
+            var error = Assert.Throws<CommandIntentException>(() =>
+                resolver.ResolveShell(new CanonicalShellRequest(script)));
+            Assert.Equal("command_line_too_long", error.Code);
+
+            // The check must not reject a normal script.
+            var small = resolver.ResolveShell(new CanonicalShellRequest("Get-Date"));
+            Assert.Equal(
+                ["-NoProfile", "-NonInteractive", "-Command", CommandIntentResolver.Utf8OutputPrelude + "Get-Date"],
+                small.Arguments.ToArray());
+        }
+        finally
+        {
+            Directory.Delete(workspace, recursive: true);
+            Directory.Delete(toolsDirectory, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("--interactive")]
     [InlineData("--password")]

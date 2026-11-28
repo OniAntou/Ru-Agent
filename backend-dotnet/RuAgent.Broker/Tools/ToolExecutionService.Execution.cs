@@ -333,7 +333,9 @@ public sealed partial class ToolExecutionService
         {
             outcome = ToolExecutionOutcome.Failed(
                 StableCode(error.Message, "access_denied"),
-                FileReadFailureHints.Of(error) ?? "Tool access was denied.",
+                FileReadFailureHints.Of(error) is { } readHint ? readHint
+                    : error.Message == "command_line_too_long" ? IoRepairHint(error.Message)
+                    : "Tool access was denied.",
                 ToolVerificationStates.NotRequired);
         }
         catch (ArgumentException error)

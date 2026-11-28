@@ -283,6 +283,7 @@ public sealed partial class ToolExecutionService : IDisposable, IAsyncDisposable
         "file_not_found" => "file does not exist: list its parent directory to check the path. Create it with an advertised write_file or apply_patch add-file diff. An edit cannot create files.",
         "read_line_too_long" => "A line exceeds the line-read output limit. Use read with byte paging and its returned cursor instead.",
         "read_line_scan_limit" => "The file exceeds the 4 MiB line snapshot limit. Use read with bounded byte paging instead.",
+        "command_line_too_long" => "Windows cannot launch a command line longer than 30,000 characters. Split the script into several calls, or write it to a file and run it with run_process.",
         "read_hash_timeout" => "The bounded file read timed out. Do not repeat unchanged; inspect the path and retry once only if the file is now accessible.",
         "file_exists" => "file already exists: read it, then use the advertised file tool for a partial change, or retry write_file with the same path and content and overwrite=true for deliberate replacement.",
         "io_error" => "The filesystem operation failed. Do not repeat an unchanged mutation. Inspect the current target and parent directory with read/list before deciding whether a retry is safe; if it persists, report the failure.",

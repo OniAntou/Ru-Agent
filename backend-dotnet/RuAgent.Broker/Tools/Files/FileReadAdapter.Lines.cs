@@ -42,7 +42,7 @@ public sealed partial class FileReadAdapter
         {
             var read = await stream.ReadAsync(buffer, ct).ConfigureAwait(false);
             if (read == 0) break;
-            if (bytes.Length + read > FileEditAdapter.MaxFileBytes) throw new ArgumentException("read_line_scan_limit");
+            if (bytes.Length + read > FileToolLimits.MaxLineSnapshotBytes) throw new ArgumentException("read_line_scan_limit");
             bytes.Write(buffer, 0, read);
         }
         ct.ThrowIfCancellationRequested();

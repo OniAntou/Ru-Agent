@@ -168,6 +168,16 @@ public sealed class CommandIntentResolver
         bool networkIntent,
         int timeoutMs)
     {
+        // Windows rejects a CreateProcessW command line over 32,767 characters with a
+        // start error, so a longer call can never run. Refuse it here, before the intent
+        // hash exists or an approval binds to it, with the same stable code the adapter
+        // maps for the model. The measurement uses the exact quoting StartSuspended
+        // applies, so it matches the line that would execute.
+        if (SuspendedProcess.MeasureCommandLine(resolvedExecutable, arguments) > TerminalLimits.MaxCommandLineChars)
+        {
+            throw new CommandIntentException("command_line_too_long");
+        }
+
         var hash = CanonicalCommandIntent.ComputeIntentHash(
             resolvedExecutable,
             arguments,

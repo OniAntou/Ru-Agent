@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using RuAgent.Broker.Runtime;
 using RuAgent.Broker.Tools;
+using RuAgent.Broker.Tools.Files;
 using RuAgent.Protocol;
 using Xunit;
 
@@ -62,6 +63,38 @@ public sealed partial class ToolExecutionServiceTests
             Assert.Contains("Call read", result.SafeSummary, StringComparison.Ordinal);
         }
         finally { await fixture.Service.DisposeAsync(); Directory.Delete(fixture.Root, true); }
+    }
+
+    /// <summary>
+    /// read_file's whole-file snapshot is capped at the documented 4 MiB read bound,
+    /// independently of the 8 MiB mutation bound that once silently stood in for it.
+    /// </summary>
+    [Fact]
+    public async Task A_line_read_over_the_four_megabyte_snapshot_limit_names_the_bound()
+    {
+        var fixture = CreateLeaseService("ru-read-hint-line-limit-", EnvelopeTestSnapshots.StandardEmpty());
+        try
+        {
+            var workspace = Path.Combine(fixture.Root, "workspace");
+            File.WriteAllText(
+                Path.Combine(workspace, "large.txt"),
+                new string('x', FileToolLimits.MaxLineSnapshotBytes + 1));
+
+            var over = await ReadTool(fixture, "read_file", "large.txt");
+            Assert.Equal(ToolResultStatuses.Failed, over.Status);
+            Assert.Equal("read_line_scan_limit", over.ErrorCode);
+            Assert.Contains("4 MiB line snapshot", over.SafeSummary, StringComparison.Ordinal);
+
+            File.WriteAllText(Path.Combine(workspace, "small.txt"), "hello\nworld\n");
+            var under = await ReadTool(fixture, "read_file", "small.txt");
+            Assert.Equal(ToolResultStatuses.Succeeded, under.Status);
+            Assert.Equal(2, under.Output["line_count"]!.GetValue<int>());
+        }
+        finally
+        {
+            await fixture.Service.DisposeAsync();
+            Directory.Delete(fixture.Root, true);
+        }
     }
 
     private static Task<ToolResult> ReadTool(

@@ -39,8 +39,8 @@ records the same code and site, and the run response carries `failure_kind` and
 
 - **Plain text, no full-screen UI:** the terminal is smaller than 80 by 24, output is redirected, or
   `NO_COLOR` or `TERM=dumb` is set. Use a larger window.
-- **A paste is refused:** a prompt is limited to 16,000 characters. Ru refuses a longer
-  paste and leaves your draft unchanged.
+- **A paste is refused:** a prompt is limited to 1,000,000 characters and 1 MiB of UTF-8 text.
+  Ru refuses a longer paste and leaves your draft unchanged.
 
 To see what the terminal UI is doing, set `RU_TUI_DEBUG=1`; it writes a log to `%TEMP%\ru-tui-debug.log`.
 

@@ -31,7 +31,9 @@ never permissions.
 Use `write_file` to create, `edit_file` with an `edits` array to modify an existing
 file atomically, or `apply_patch` for unified diffs across several files. Keep
 replacements exact and disjoint. Patch paths must remain inside the run workspace;
-all targets are checked, and patch approval is one-time. For Windows command text
+all targets are checked, and patch approval is one-time. Each call's text field is bounded by the
+1 MiB tool-call argument transport and the 480,000-character schema bound, so content beyond one
+call must be split across calls. For Windows command text
 use `powershell` with `script`; for literal argv use `run_process`. Read retained
 output with `terminal_read` and stop a background task with `terminal_stop`.
 These operations retain terminal lifetime/output/process-tree bounds.
@@ -108,7 +110,10 @@ bounded recovery feedback. Approvals and protected paths are unchanged.
 Native declarations carry full tool descriptions, schemas and argument examples;
 the system prompt lists only each tool's purpose. Native history holds up to 4,096 messages / 32 MiB, with
 128 Ki-character result pages; encoded prompt context has an 8 MiB cap and
-128 KiB references fitted collectively. Broker tool output now has a 4 MiB ceiling; adapter-specific result, time and network bounds still apply. These are memory ceilings; exact
+128 KiB references fitted collectively. Broker tool output now has a 4 MiB ceiling; adapter-specific result, time and network bounds still apply. One model tool call's argument JSON is bounded to 1 MiB end to end
+(`AgentToolArgumentLimits.MaximumArgumentBytes`), and the write/edit/patch text fields are
+capped at 480,000 characters so JSON escaping keeps a schema-valid call inside that bound;
+these are memory ceilings; exact
 provider-token preflight and compaction decide how much fits the selected model.
 Existing instruction files omitted for invalid encoding, size or containment
 produce a safe source-ID/reason notice. Workspace guidance cannot override the
@@ -415,7 +420,7 @@ Follow returned cursors rather than adding the requested limit to the offset.
 per call. Without `pages`, a document of at most ten pages is read whole; a
 longer one returns its first ten pages and a `notice` naming the next range.
 Extraction stops at 200,000 characters; image-only or scanned PDFs report that no
-text was extractable; encrypted, malformed, oversized (beyond what fits in memory), or
+text was extractable; encrypted, malformed, oversized (larger than the largest managed array, about 2 GiB), changed while being read (`pdf_changed`), or
 timed-out documents fail by name.
 
 Office Open XML (`.docx`, `.xlsx`, `.pptx` and their macro/template variants) and
@@ -423,7 +428,8 @@ OpenDocument (`.odt`, `.ods`, `.odp`) files return `kind: "document"` with
 `format`, `unit` (`paragraph`, `row` or `slide`), `part_count` and `pages`; a
 spreadsheet row carries its sheet name on the sheet's first row. `pages="120-400"`
 selects a part range, text stops at 200,000 characters, and a `notice` names the
-next range. Password-protected, damaged, oversized (beyond what fits in memory) or timed-out
+next range. Password-protected, damaged, oversized (larger than the largest managed array, about
+2 GiB), changed while being read (`document_changed`) or timed-out
 documents fail by name. Legacy `.doc`/`.xls`/`.ppt` and iWork files fail as
 `document_unsupported` with a conversion command; other binary files fail as
 `binary_file_unsupported` with what the bytes look like (archive, executable,
@@ -473,7 +479,13 @@ session; public SSE summaries do not expose these diagnostic excerpts.
 On Windows, `powershell` takes a PowerShell script, while `run_process` takes a
 separate executable and an `arguments` array (an omitted array means no
 arguments). The explicit forms avoid relying on Unix shell commands or
-implicit shell parsing.
+implicit shell parsing. The executable and every argument, including the script and its fixed
+prefix flags, form one Windows command line bounded to 30,000 characters
+(`TerminalLimits.MaxCommandLineChars`); a longer call is refused as
+`command_line_too_long` before approval or dispatch, so split a long script into several calls
+or write it to a file and launch it with `run_process`. This is well below the
+32,767-character `CreateProcessW` limit, which the previous 200,000-character schema did not
+enforce and which always failed as `process_start_failed`.
 
 Canonical `plan` denies terminal and mutation. Profile version 2 makes Standard
 launch-directory based: both `run_process` and `powershell` are automatic with a canonical cwd

@@ -50,7 +50,7 @@ While a turn runs, `Submit` (Enter) sends the prompt into the working run as a s
 (ADR 0056) and `QueueSubmit` (Tab, in Terminal.Gui) keeps it for the next turn. Pending text
 and code files ride inside the steer's text, in the envelope a turn uses
 (`AttachedPrompt.Compose`), and pending images beside it; both leave the pending list while the
-steer is in flight. Commands, a steer over the 200,000-character prompt bound, a paused queue
+steer is in flight. Commands, a steer over the 1,000,000-character or 1 MiB-UTF-8 prompt bound, a paused queue
 and an open local surface never steer. The hint row says the message is waiting and that Esc sends it now; the
 transcript writes it with the `❯` user rows of a sent prompt where the run reads it, one
 `[file n: name]` row per file and one `[image n]` row per image, live and on replay alike. A steer the run can no longer take,
@@ -384,7 +384,8 @@ labelled `copied to .ru/attachments/<name>`; Backspace on an empty prompt delete
 copy again). An image is sent by path when the Host's catalog says the active model reads
 no images. A folder fails as `attachment_is_folder`, a copy over 64 MiB as
 `attachment_too_large`, and a file that would push the composed prompt past
-`AgentRunLimits.MaxPromptChars` (200,000) is refused when it is attached rather than
+`AgentRunLimits.MaxPromptChars` (1,000,000 characters) or `AgentRunLimits.MaxPromptBytes`
+(1 MiB of UTF-8 text) is refused when it is attached rather than
 when the prompt is sent. The vision warning comes from the Host's
 `/models` catalog (`accepts_images`), not from a list of model names. GIF and TIFF
 images are accepted and re-encoded like BMP; an image that needs no resize still loses

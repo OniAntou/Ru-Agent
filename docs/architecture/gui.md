@@ -644,8 +644,12 @@ pressed Stop) is sent as the next turn ahead of queued turns, so Stop doubles as
 now"; the files of every returned steer lead that turn (`AttachedPromptText.Join`) and its
 images, taken from the waiting copies, go with it up to one turn's bound
 (`ChatAttachmentPolicy.TakeImagesWithinTurnBound`). Any outcome but a sent steer puts the text
-and its chips back; a run that can no longer take it turns them into a queued turn. Commands, an
-image still being prepared, and a message over the 200,000-character prompt bound queue. Settings → "Sending while Ru is working"
+and its chips back; a run that can no longer take it turns them into a queued turn. The
+answer belongs to the chat that sent it: if the reader switched chats while the POST was in
+flight, a steer the Host holds is not redrawn or re-drafted there (it is recovered when that
+chat reopens, ADR 0056), and an unsent message returns only to the sending chat's stored
+draft. Waiting copies are scoped to their chat for display, counting and placement. Commands, an
+image still being prepared, and a message over the 1,000,000-character or 1 MiB-UTF-8 prompt bound queue. Settings → "Sending while Ru is working"
 (`ComposerSendPreferenceStore`, `composer.json`) can make Enter queue instead. After a turn, steers the run ended without
 reading go back to the composer.
 `ChatComposerViewModel` owns the composer's unsent content: attachments, the
@@ -660,8 +664,9 @@ It grows with its content up to `ComposerInputHeightPolicy`: 35% of the chat vie
 height, between 180 and 480 px, re-applied on resize, so a long prompt is read in a
 window that follows the app's size rather than a fixed eight-line slot.
 The composed prompt (typed text plus every inlined document) is checked against
-`AgentRunLimits.MaxPromptChars` (1,000,000 characters, shared with the Host and the
-terminal) before the send and before a turn is queued; an
+`AgentRunLimits.MaxPromptChars` (1,000,000 characters) and `AgentRunLimits.MaxPromptBytes`
+(1 MiB of UTF-8 text), shared with the Host and the
+terminal, before the send and before a turn is queued; an
 oversized prompt stays in the composer with a named status instead of failing the
 Host's create call. Picker, drop and clipboard images share the same bounded
 preparation path.

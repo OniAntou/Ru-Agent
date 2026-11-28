@@ -193,3 +193,30 @@ the "Ru did not read your message" notice; the TUI does not ask yet. Nothing is 
 message still reaches Ru with the user's next message.
 
 
+
+## Amendment (2026-11-28): byte-honest steer text and queue bounds
+
+A steer is stored as a UTF-8 `UserPrompt` payload, and the waiting list is returned
+whole and JSON-escaped. The character bounds alone could not keep either promise:
+
+1. **Per-steer bound.** A steer now satisfies both `AgentSteerLimits.MaxCharacters`
+   (1,000,000 characters, the run-prompt bound) and `AgentSteerLimits.MaxBytes`
+   (1 MiB of UTF-8 text). The Host validates the byte bound before storing; overlong
+   non-ASCII text is refused as `invalid_steer_text` (400) instead of overflowing the
+   payload and escaping as `internal_error`. The run prompt uses the same pair
+   (`AgentRunLimits.MaxPromptChars`/`MaxPromptBytes`), so the Desktop composer, the
+   TUI composed prompt and the CLI prompt entry points refuse it before a request is
+   built. The `UserPrompt` payload policy stays at twice the byte bound so
+   known-secret redaction has headroom.
+2. **Waiting-list budget.** The queue bound is UTF-8 bytes
+   (`AgentSteerLimits.MaxPendingBytes`, 1 MiB) rather than characters, and the store
+   refuses a steer before writing it when the waiting bytes would exceed it. The
+   returned session list uses the same byte budget. The waiting list's JSON can expand
+   one character to at most six bytes, so 1 MiB of text stays under the client's 8 MiB
+   response bound; the previous 8,000,000-character budget could serialize to tens of
+   megabytes.
+3. **RPC.** `run.steer`'s `steerId` is generated only when it is absent or JSON
+   `null`; a present value of another type is `invalid_params` rather than silently
+   replaced, so a malformed retry cannot append the message twice. A retried send is
+   answered with the stored row's `pending`/`delivered`/`returned` state (unchanged
+   from the 2026-11-26 amendment).

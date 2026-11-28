@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and Conventional Commits.
 
+## [Unreleased]
+
+- **fix(host)**: A prompt or steer is validated as both characters and UTF-8 bytes. A
+  1,000,000-character non-ASCII message used to overflow the 1 MiB `UserPrompt` payload:
+  run creation returned 400 with the storage code and a steer escaped as HTTP 500. Both now
+  refuse with `invalid_prompt`/`invalid_steer_text` before anything is stored, and the
+  Desktop composer, TUI composed prompt and CLI prompt entry points refuse the same bounds
+  locally. The `UserPrompt` payload policy is twice the new 1 MiB byte bound so
+  known-secret redaction has headroom.
+- **fix(harness)**: A steer the run reads publishes its narration only after the step
+  commits. A commit race could previously show a narration row that durable replay never
+  stored and repeat it on the retried pass.
+- **fix(harness)**: The waiting-steer queue is bounded by UTF-8 bytes, so the steer list
+  stays inside the client's 8 MiB response bound; the previous character budget could
+  serialize to tens of megabytes. A refused steer writes nothing.
+- **fix(broker)**: A `powershell` script or `run_process` argv whose Windows command line
+  exceeds 30,000 characters is refused as `command_line_too_long` before approval and
+  dispatch instead of always failing as `process_start_failed` at `CreateProcessW`'s
+  32,767-character limit.
+- **fix(broker)**: PDF and Office reads allocate the document once instead of twice (the
+  whole buffer was copied after reading), and a file that changes while it is read fails by
+  name (`pdf_changed`/`document_changed`) instead of being silently truncated.
+- **fix(broker)**: `read_file`'s 4 MiB line-snapshot bound is a dedicated constant again; it
+  had widened to 8 MiB silently with the write bound.
+- **fix(tools)**: The model-facing descriptions state the widened bounds again (100 PDF
+  pages, 64 MiB grep scan, 128 `run_code` calls / 64 KiB code / 1 MiB result) and the
+  terminal tools state the 30,000-character command-line limit.
+  `write_file`/`edit_file`/`apply_patch` schemas now state the real per-call text bound
+  (480,000 characters) instead of an 8 MiB the provider argument transport never accepted.
+- **fix(gui)**: A steer answer that arrives after a chat switch no longer touches the newly
+  open chat: it is dropped when the Host already holds the steer and otherwise returns only
+  to the sending chat's draft. Waiting-steer copies are scoped per chat and pruned from Host
+  truth, and a retried steer answered `delivered` is no longer drawn twice.
+- **fix(cli)**: A valid small lossless WebP (VP8L) is accepted; RPC `run.steer` rejects a
+  present non-string `steerId` instead of silently generating a new one; a composed prompt
+  over the UTF-8 byte bound is refused before a request is built.
+- **fix(sdk)**: The handshake requires `run.steer`, and `run.steer`'s `state` type reports
+  `pending`/`delivered`/`returned` as the Host already answers a retried steer.
+- **fix(docs-site)**: The documentation builder refuses an unowned non-empty `--out`
+  directory before MkDocs cleans it, and records ownership in `.ru-docs-out`.
+- **fix(benchmark)**: Patch admission rejects only git symlink/binary header lines; a valid
+  text patch containing the literal `120000` is no longer refused.
+
 ## [0.1.5-preview.3] - 2026-11-28
 
 - **feat(subagents)**: A later root can continue a detached child. `agent_send` from any later

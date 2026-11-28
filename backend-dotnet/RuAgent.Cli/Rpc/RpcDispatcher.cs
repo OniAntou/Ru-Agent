@@ -403,18 +403,31 @@ public sealed partial class RpcDispatcher
 
     /// <summary>
     /// Sends a steer into the working run (ADR 0056). <c>steerId</c> is optional; pass the same
-    /// one to retry safely. A run that is not working fails with <c>run_not_steerable</c>.
+    /// one to retry safely. A supplied id that is not a string is malformed, never replaced by a
+    /// generated one: that would append the retried message again. A run that is not working
+    /// fails with <c>run_not_steerable</c>.
     /// </summary>
     private async Task<JsonNode> RunSteerAsync(RpcRequest request, CancellationToken ct)
     {
         var runId = RequireRunId(request);
         var text = RequireString(request, "text", RuAgent.Protocol.Harness.AgentSteerLimits.MaxCharacters);
-        var steerId = request.Params.TryGetProperty("steerId", out var idElement) && idElement.ValueKind == JsonValueKind.String
-            ? idElement.GetString()
-            : RuAgent.Protocol.Harness.AgentSteerLimits.NewSteerId();
+        string steerId;
+        if (!request.Params.TryGetProperty("steerId", out var idElement) || idElement.ValueKind == JsonValueKind.Null)
+        {
+            steerId = RuAgent.Protocol.Harness.AgentSteerLimits.NewSteerId();
+        }
+        else if (idElement.ValueKind == JsonValueKind.String)
+        {
+            steerId = idElement.GetString()!;
+        }
+        else
+        {
+            throw new RpcDispatchException(RpcProtocol.InvalidParams, "invalid_params: steerId must be a string.");
+        }
+
         if (!RuAgent.Protocol.Harness.AgentSteerLimits.IsValidSteerId(steerId))
             throw new RpcDispatchException(RpcProtocol.InvalidParams, "invalid_params: steerId must be 'steer_' and 32 lowercase hex characters.");
-        var result = await _agentClient.SteerAsync(runId, steerId!, text, ct).ConfigureAwait(false);
+        var result = await _agentClient.SteerAsync(runId, steerId, text, ct).ConfigureAwait(false);
         return new JsonObject
         {
             ["runId"] = result.RunId,

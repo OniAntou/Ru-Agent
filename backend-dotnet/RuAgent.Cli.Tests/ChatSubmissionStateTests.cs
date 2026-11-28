@@ -80,6 +80,30 @@ public sealed class ChatSubmissionStateTests
         Assert.Equal(1, state.Count);
     }
 
+    [Fact]
+    public void SnapshotRejectsAComposedPromptOverTheUtf8ByteBound()
+    {
+        using var state = new ChatSubmissionState();
+        // 400,000 CJK characters are 1.2 MB of UTF-8: under the character bound, so only the
+        // byte bound can refuse the draft before a request carrying it is built.
+        state.Add(new CliTextAttachment("cjk.txt", new string('\u4e2d', 400_000), 400_000));
+
+        Assert.Null(state.CreateSnapshot("fix", "session", "C:\\project", "standard", "OpenAI", "model", false));
+    }
+
+    [Fact]
+    public void ThePromptBoundChecksCharactersAndUtf8Bytes()
+    {
+        // The character bound alone admits one million ASCII characters.
+        Assert.True(ChatSubmissionState.IsWithinPromptBounds(
+            new string('a', ChatSubmissionState.MaxComposedPromptChars)));
+        // 400,000 CJK characters are 1.2 MB of UTF-8: under the character bound, over the byte one.
+        Assert.False(ChatSubmissionState.IsWithinPromptBounds(new string('\u4e2d', 400_000)));
+        // Two-byte characters reach the byte bound exactly at 524,288 characters.
+        Assert.True(ChatSubmissionState.IsWithinPromptBounds(new string('\u00e9', 524_288)));
+        Assert.False(ChatSubmissionState.IsWithinPromptBounds(new string('\u00e9', 524_289)));
+    }
+
     [Theory]
     [InlineData("/exit", false)]
     [InlineData("Continue", true)]

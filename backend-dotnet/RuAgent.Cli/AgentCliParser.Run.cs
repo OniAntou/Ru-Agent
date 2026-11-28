@@ -167,6 +167,10 @@ public static partial class AgentCliParser
                     return Fail("missing_prompt", "Prompt must be non-empty.");
                 if (token.Length > MaxPromptLength)
                     return Fail("prompt_too_long", $"Prompt length {token.Length} exceeds maximum {MaxPromptLength}.");
+                // The Host stores the prompt as UTF-8 text bounded by bytes as well.
+                if (System.Text.Encoding.UTF8.GetByteCount(token) > RuAgent.Protocol.Harness.AgentRunLimits.MaxPromptBytes)
+                    return Fail("prompt_too_long",
+                        $"Prompt is {System.Text.Encoding.UTF8.GetByteCount(token)} UTF-8 bytes; the maximum is {RuAgent.Protocol.Harness.AgentRunLimits.MaxPromptBytes}.");
                 prompt = token;
                 continue;
             }

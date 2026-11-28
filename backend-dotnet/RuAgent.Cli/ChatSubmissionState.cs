@@ -1,3 +1,4 @@
+using System.Text;
 using RuAgent.Cli.Attachments;
 using RuAgent.Cli.Images;
 using RuAgent.Protocol.Harness;
@@ -13,6 +14,16 @@ namespace RuAgent.Cli;
 internal sealed class ChatSubmissionState : IDisposable
 {
     public const int MaxComposedPromptChars = AgentRunLimits.MaxPromptChars;
+
+    /// <summary>
+    /// Whether a composed prompt satisfies both Host bounds: characters and UTF-8 bytes.
+    /// The prompt is stored as a UTF-8 payload, so the character bound alone would let a
+    /// non-ASCII draft reach the Host only to fail there.
+    /// </summary>
+    public static bool IsWithinPromptBounds(string prompt) =>
+        prompt.Length <= MaxComposedPromptChars
+        && Encoding.UTF8.GetByteCount(prompt) <= AgentRunLimits.MaxPromptBytes;
+
     private readonly object _gate = new();
     private readonly List<CliImageAttachment> _images = [];
     private readonly List<CliTextAttachment> _texts = [];
@@ -113,8 +124,11 @@ internal sealed class ChatSubmissionState : IDisposable
                 line, sessionId, workspace, preset, backend, model,
                 isCommand || isRetainedContinue ? [] : _images,
                 isCommand || isRetainedContinue ? [] : _texts);
-            return AttachedPrompt.Compose(snapshot.Prompt, snapshot.Texts).Length > MaxComposedPromptChars
-                ? null : snapshot;
+            // A prompt is stored as a UTF-8 UserPrompt payload, so the character bound alone
+            // would let a non-ASCII prompt overflow it at the API. Refuse the draft here,
+            // before a request carrying it is built.
+            var prompt = AttachedPrompt.Compose(snapshot.Prompt, snapshot.Texts);
+            return IsWithinPromptBounds(prompt) ? snapshot : null;
         }
     }
 

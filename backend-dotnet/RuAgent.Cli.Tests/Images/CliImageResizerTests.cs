@@ -224,6 +224,29 @@ public sealed class CliImageResizerTests
     }
 
     [Fact]
+    public void TryReadWebpDimensions_ReadsAMinimalLosslessHeader()
+    {
+        // A legal 1x1 VP8L container is 26 bytes: RIFF (12), chunk header (8), the 5-byte
+        // lossless header and its pad byte. Only bytes 20..24 are read, so a fixed 30-byte
+        // floor used to reject this valid file.
+        var bytes = WebpLosslessMinimal();
+
+        Assert.Equal(26, bytes.Length);
+        Assert.True(CliImageResizer.TryReadWebpDimensions(bytes, out var width, out var height));
+        Assert.Equal(1, width);
+        Assert.Equal(1, height);
+    }
+
+    [Fact]
+    public void TryReadWebpDimensions_RejectsATruncatedLosslessHeader()
+    {
+        // Bytes 21..24 hold the packed sizes; a container shorter than 25 cannot be read.
+        var bytes = WebpLosslessMinimal()[..24];
+
+        Assert.False(CliImageResizer.TryReadWebpDimensions(bytes, out _, out _));
+    }
+
+    [Fact]
     public void TryReadWebpDimensions_ReadsTheLossyHeader()
     {
         var bytes = WebpLossy(640, 480);
@@ -298,6 +321,22 @@ public sealed class CliImageResizerTests
         bytes[22] = (byte)((packed >> 8) & 0xFF);
         bytes[23] = (byte)((packed >> 16) & 0xFF);
         bytes[24] = (byte)((packed >> 24) & 0xFF);
+        return bytes;
+    }
+
+    /// <summary>
+    /// A legal 1x1 VP8L container as small as the format allows: RIFF header, the chunk
+    /// header, the 5-byte lossless header (both packed sizes are zero) and its pad byte.
+    /// </summary>
+    private static byte[] WebpLosslessMinimal()
+    {
+        var bytes = new byte[26];
+        "RIFF"u8.CopyTo(bytes);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), bytes.Length - 8);
+        "WEBP"u8.CopyTo(bytes.AsSpan(8));
+        "VP8L"u8.CopyTo(bytes.AsSpan(12));
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(16), 5);
+        bytes[20] = 0x2F;
         return bytes;
     }
 }

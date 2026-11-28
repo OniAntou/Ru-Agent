@@ -339,7 +339,7 @@ public static class CliImageResizer
     {
         width = 0;
         height = 0;
-        if (bytes.Length < 30
+        if (bytes.Length < 16
             || bytes[0] != 'R' || bytes[1] != 'I' || bytes[2] != 'F' || bytes[3] != 'F'
             || bytes[8] != 'W' || bytes[9] != 'E' || bytes[10] != 'B' || bytes[11] != 'P')
         {
@@ -350,10 +350,23 @@ public static class CliImageResizer
         switch (chunk)
         {
             case "VP8X":
+                // 8-byte chunk header then the 10-byte extended header: bytes 24..29.
+                if (bytes.Length < 30)
+                {
+                    return false;
+                }
+
                 width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
                 height = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
                 return true;
             case "VP8L":
+                // 8-byte chunk header then the 5-byte lossless header: bytes 20..24, so 25
+                // bytes are enough to read it (a legal 1x1 file is 26 with its pad byte).
+                if (bytes.Length < 25)
+                {
+                    return false;
+                }
+
                 // Signature byte 0x2F followed by two packed 14-bit values (minus one).
                 if (bytes[20] != 0x2F)
                 {
@@ -365,6 +378,12 @@ public static class CliImageResizer
                 height = 1 + ((packed >> 14) & 0x3FFF);
                 return true;
             case "VP8 ":
+                // 8-byte chunk header then the 10-byte keyframe header: bytes 23..29.
+                if (bytes.Length < 30)
+                {
+                    return false;
+                }
+
                 // Lossy keyframe: 3-byte frame tag, 3-byte start code, then 16-bit sizes.
                 if (bytes[23] != 0x9D || bytes[24] != 0x01 || bytes[25] != 0x2A)
                 {

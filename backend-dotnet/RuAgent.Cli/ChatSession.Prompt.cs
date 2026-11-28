@@ -172,12 +172,12 @@ public sealed partial class AgentCommands
                 idempotencyKey,
                 imagePayloads,
                 tgMode ? new CreateRunProviderSelection(submission?.Backend ?? backendName ?? string.Empty, submission?.Model ?? activeModel) : null);
-            if (promptText.Length > ChatSubmissionState.MaxComposedPromptChars)
+            if (!ChatSubmissionState.IsWithinPromptBounds(promptText))
             {
                 HoldSubmissionForRetry(submission);
                 await WriteDiagnosticLineAsync(
                     _err,
-                    $"prompt_too_large: the composed prompt is {promptText.Length:N0} chars (limit {ChatSubmissionState.MaxComposedPromptChars:N0}); remove a file with Backspace on an empty prompt or shorten the message, then send again; queued work is paused").ConfigureAwait(false);
+                    $"prompt_too_large: the composed prompt is {promptText.Length:N0} characters / {Encoding.UTF8.GetByteCount(promptText):N0} UTF-8 bytes (limits {ChatSubmissionState.MaxComposedPromptChars:N0} characters and {AgentRunLimits.MaxPromptBytes:N0} bytes); remove a file with Backspace on an empty prompt or shorten the message, then send again; queued work is paused").ConfigureAwait(false);
                 return;
             }
             var presetCommitted = false;

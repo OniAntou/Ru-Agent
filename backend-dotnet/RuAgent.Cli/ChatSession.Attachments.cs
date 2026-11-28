@@ -219,12 +219,13 @@ public sealed partial class AgentCommands
             }
 
             // Refuse here rather than at send: the composed prompt (every pending file plus
-            // the message) must fit the Host's bound.
-            var composed = Attachments.AttachedPrompt.Compose(string.Empty, [.. submissions.Texts, attachment]).Length;
-            if (composed > ChatSubmissionState.MaxComposedPromptChars)
+            // the message) must fit the Host's character and UTF-8 byte bounds.
+            var composed = Attachments.AttachedPrompt.Compose(string.Empty, [.. submissions.Texts, attachment]);
+            if (!ChatSubmissionState.IsWithinPromptBounds(composed))
             {
                 await WriteAttachFeedbackAsync(
-                    $"attachment_too_large: {attachment.FileName} would make the prompt {composed:N0} characters (limit {ChatSubmissionState.MaxComposedPromptChars:N0}); "
+                    $"attachment_too_large: {attachment.FileName} would make the prompt {composed.Length:N0} characters / {Encoding.UTF8.GetByteCount(composed):N0} UTF-8 bytes "
+                    + $"(limits {ChatSubmissionState.MaxComposedPromptChars:N0} characters and {AgentRunLimits.MaxPromptBytes:N0} bytes); "
                     + "shorten the message, or remove an attachment with Backspace on an empty prompt").ConfigureAwait(false);
                 return;
             }

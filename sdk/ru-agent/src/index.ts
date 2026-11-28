@@ -15,6 +15,7 @@ export type {
   RunEvent,
   RunTransient,
   RunSteerResult,
+  RunSteerState,
   RunTrustResult,
   RuAgentStartOptions,
 } from "./types.js";

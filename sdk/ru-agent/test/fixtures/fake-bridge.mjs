@@ -107,7 +107,13 @@ rl.on("line", (line) => {
     send({
       jsonrpc: "2.0",
       id: request.id,
-      result: { runId: request.params.runId, steerId, state: "pending", deliveredPayloadId: "payload_" + steerId.slice(6) },
+      result: {
+        runId: request.params.runId,
+        steerId,
+        // A retried steer is answered from its stored row: pending, delivered or returned.
+        state: process.env.FAKE_BRIDGE_STEER_STATE ?? "pending",
+        deliveredPayloadId: "payload_" + steerId.slice(6),
+      },
     });
     return;
   }

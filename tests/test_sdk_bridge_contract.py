@@ -41,12 +41,26 @@ def test_every_method_the_sdk_requires_is_served_by_the_bridge() -> None:
     assert not missing, f"SDK requires methods the bridge does not serve: {missing}"
 
 
-def test_every_transport_method_the_sdk_calls_is_served_by_the_bridge() -> None:
-    called = set()
+def _sdk_calls() -> set[str]:
+    calls: set[str] = set()
     for path in (ROOT / "sdk/ru-agent/src").glob("*.ts"):
-        called.update(re.findall(r'request(?:<[^>]*>)?\(\s*"([a-z]+\.[a-z]+)"', path.read_text(encoding="utf-8")))
-    missing = sorted(called - set(_bridge_methods()))
-    assert called and not missing, f"SDK calls methods the bridge does not serve: {missing}"
+        # `request<...>()` may carry nested generics such as `Record<string, unknown>`.
+        calls.update(re.findall(r'request(?:<[^()]*>+)?\(\s*"([a-z]+\.[a-z]+)"', path.read_text(encoding="utf-8")))
+    return calls
+
+
+def test_every_transport_method_the_sdk_calls_is_served_by_the_bridge() -> None:
+    calls = _sdk_calls()
+    missing = sorted(calls - set(_bridge_methods()))
+    assert calls and not missing, f"SDK calls methods the bridge does not serve: {missing}"
+
+
+def test_every_method_the_sdk_calls_is_required_by_the_handshake() -> None:
+    # A call the SDK can make without requiring its advertisement would fail only at the
+    # call, after a handshake that should have rejected the bridge.
+    calls = _sdk_calls()
+    missing = sorted(calls - set(_sdk_required()))
+    assert calls and not missing, f"SDK calls methods it does not require in the handshake: {missing}"
 
 
 def test_the_sdk_test_bridge_advertises_exactly_the_real_bridge_methods() -> None:

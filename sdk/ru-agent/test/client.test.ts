@@ -47,8 +47,13 @@ describe("resolveCliCommand", () => {
   });
 });
 
-async function start(mode = "echo") {
-  return await RuAgent.start({ command: process.execPath, args: [fixture], agentArgs: [], env: { FAKE_BRIDGE_MODE: mode } });
+async function start(mode = "echo", env: Record<string, string> = {}) {
+  return await RuAgent.start({
+    command: process.execPath,
+    args: [fixture],
+    agentArgs: [],
+    env: { FAKE_BRIDGE_MODE: mode, ...env },
+  });
 }
 
 describe("RuAgent", () => {
@@ -162,6 +167,14 @@ describe("RuAgent", () => {
     await ru.close();
   });
 
+  it.each(["delivered", "returned"] as const)("surfaces the stored %s state for a retried steer", async (state) => {
+    const ru = await start("echo", { FAKE_BRIDGE_STEER_STATE: state });
+    const run = await ru.runs.start({ workspace: "C:\\w", prompt: "hello" });
+    const steerId = "steer_" + "d".repeat(32);
+    await expect(run.steer("also update the docs", steerId)).resolves.toMatchObject({ steerId, state });
+    await ru.close();
+  });
+
   it("decodes run.output base64 into a Buffer", async () => {
     const ru = await start();
     const run = await ru.runs.start({ workspace: "C:\\w", prompt: "hello" });
@@ -215,5 +228,16 @@ describe("RuAgent", () => {
         env: { FAKE_BRIDGE_MODE: "echo", FAKE_BRIDGE_DROP_METHOD: "run.output" },
       }),
     ).rejects.toThrow(/missing required method\(s\): run\.output/);
+  });
+
+  it("rejects a bridge handshake that cannot steer", async () => {
+    await expect(
+      RuAgent.start({
+        command: process.execPath,
+        args: [fixture],
+        agentArgs: [],
+        env: { FAKE_BRIDGE_MODE: "echo", FAKE_BRIDGE_DROP_METHOD: "run.steer" },
+      }),
+    ).rejects.toThrow(/missing required method\(s\): run\.steer/);
   });
 });

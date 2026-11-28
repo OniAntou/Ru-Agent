@@ -42,11 +42,18 @@ export interface RunTrustResult {
   status: string;
 }
 
-/** What `run.steer` answers: the steer is held until the run's next step boundary. */
+/**
+ * Host state of a steer: a new steer waits `pending` for the run's next step boundary, while a
+ * retried steer is answered with the stored row's state (ADR 0056).
+ */
+export type RunSteerState = "pending" | "delivered" | "returned";
+
+/** What `run.steer` answers: a new steer is held until the run's next step boundary; a retried
+ * steer is answered from its stored row. */
 export interface RunSteerResult {
   runId: string;
   steerId: string;
-  state: "pending";
+  state: RunSteerState;
   /** Payload id of the `run.note_added` event (safe code `user_steer`) that will deliver it. */
   deliveredPayloadId: string;
 }

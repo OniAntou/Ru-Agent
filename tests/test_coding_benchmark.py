@@ -209,7 +209,10 @@ def test_patch_admission_allows_text_lines_that_contain_the_symlink_mode_digits(
     benchmark._reject_unsafe_patch(patch)
 
 
-@pytest.mark.parametrize("mode_line", ["new file mode 120000", "old mode 120000", "new mode 120000"])
+@pytest.mark.parametrize(
+    "mode_line",
+    ["new file mode 120000", "old mode 120000", "new mode 120000", "deleted file mode 120000"],
+)
 def test_patch_admission_rejects_symlink_mode_lines(mode_line):
     patch = "diff --git a/link b/link\n" + mode_line + "\nindex 0000000..1234567\n"
 

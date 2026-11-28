@@ -120,7 +120,9 @@ def export_patch(task, workspace, output):
 
 # Git declares symlinks and binary blobs on dedicated header lines. Match those lines only, so
 # ordinary text such as "limit = 120000" added by a candidate is not mistaken for a symlink mode.
-UNSAFE_PATCH_LINES = re.compile(r"(?m)^(?:(?:new file mode|old mode|new mode) 120000|GIT binary patch)\s*$")
+UNSAFE_PATCH_LINES = re.compile(
+    r"(?m)^(?:(?:new file mode|old mode|new mode|deleted file mode) 120000|GIT binary patch)\s*$"
+)
 
 
 def _reject_unsafe_patch(content):

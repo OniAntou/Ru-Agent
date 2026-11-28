@@ -55,7 +55,15 @@ public partial class ChatSessionEngine
         var typed = line.Trim();
         if (typed.StartsWith('/') || typed.Length == 0 && submission.Texts.IsEmpty && submission.Images.IsEmpty) return null;
         var text = AttachedPrompt.Compose(typed, submission.Texts);
-        if (text.Length > AgentSteerLimits.MaxCharacters || submission.Images.Length > AgentSteerLimits.MaxImages) return null;
+        // The Host stores a steer as UTF-8 text: the character bound alone would let a
+        // non-ASCII message queue as a steer only to be refused there, so require the
+        // same byte bound the prompt path enforces.
+        if (text.Length > AgentSteerLimits.MaxCharacters
+            || System.Text.Encoding.UTF8.GetByteCount(text) > AgentSteerLimits.MaxBytes
+            || submission.Images.Length > AgentSteerLimits.MaxImages)
+        {
+            return null;
+        }
         lock (_queueGate)
         {
             // A paused queue or an open local surface (picker, report) is not a working run.

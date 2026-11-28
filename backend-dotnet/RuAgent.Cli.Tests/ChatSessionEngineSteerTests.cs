@@ -170,6 +170,22 @@ public sealed class ChatSessionEngineSteerTests
     }
 
     [Fact]
+    public async Task Text_over_the_utf8_steer_bound_queues_as_the_next_turn()
+    {
+        await using var harness = await BusyHarness.StartAsync(new SteerResult(SteerAttempt.Sent));
+        // 400,000 CJK characters are 1.2 MB of UTF-8: under the character bound, over the
+        // byte bound the Host enforces, so the controller must not steer it. The text rides
+        // in an attachment so the engine's small typed-prompt cap is not what refuses it.
+        harness.AttachTexts(new CliTextAttachment("cjk.txt", new string('\u4e2d', 400_000), 400_000));
+
+        harness.View.InputText = "read it";
+        harness.Engine.Submit();
+
+        Assert.False(harness.Steered.Task.IsCompleted);
+        Assert.Equal(1, harness.Engine.QueuedCount);
+    }
+
+    [Fact]
     public async Task A_refused_steer_gives_its_files_back()
     {
         await using var harness = await BusyHarness.StartAsync(new SteerResult(SteerAttempt.Refused, "refused by hook"));

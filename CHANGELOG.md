@@ -23,30 +23,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **fix(broker)**: A `powershell` script or `run_process` argv whose Windows command line
   exceeds 30,000 characters is refused as `command_line_too_long` before approval and
   dispatch instead of always failing as `process_start_failed` at `CreateProcessW`'s
-  32,767-character limit.
-- **fix(broker)**: PDF and Office reads allocate the document once instead of twice (the
-  whole buffer was copied after reading), and a file that changes while it is read fails by
-  name (`pdf_changed`/`document_changed`) instead of being silently truncated.
+  32,767-character limit. A `.cmd`/`.bat` launch is bounded to 8,000 characters because
+  cmd.exe re-parses its own 8,191-character command line.
+- **fix(broker)**: PDF and Office reads keep a real memory budget: the container is read once
+  into one exact-size buffer, containers above 128 MiB fail as `pdf_too_large`/`document_too_large`
+  before that buffer exists, a single Office XML part above 16 Mi characters fails instead of
+  building a full DOM, and a file that changes while it is read fails by name
+  (`pdf_changed`/`document_changed`) instead of being silently truncated.
 - **fix(broker)**: `read_file`'s 4 MiB line-snapshot bound is a dedicated constant again; it
   had widened to 8 MiB silently with the write bound.
 - **fix(tools)**: The model-facing descriptions state the widened bounds again (100 PDF
   pages, 64 MiB grep scan, 128 `run_code` calls / 64 KiB code / 1 MiB result) and the
   terminal tools state the 30,000-character command-line limit.
-  `write_file`/`edit_file`/`apply_patch` schemas now state the real per-call text bound
-  (480,000 characters) instead of an 8 MiB the provider argument transport never accepted.
+  `write_file`/`edit_file`/`apply_patch` schemas now state a byte-safe per-call text bound
+  (163,840 characters, which fits the 1 MiB provider argument transport even when JSON
+  escaping expands every character to six bytes) instead of an 8 MiB the transport never
+  accepted, and their descriptions say to split a call whose whole arguments would exceed
+  1 MiB. The adapter's old 64 KiB per-argument fragment cap no longer rejects a legal call
+  the streaming assembler already accepted.
 - **fix(gui)**: A steer answer that arrives after a chat switch no longer touches the newly
   open chat: it is dropped when the Host already holds the steer and otherwise returns only
-  to the sending chat's draft. Waiting-steer copies are scoped per chat and pruned from Host
-  truth, and a retried steer answered `delivered` is no longer drawn twice.
+  to the sending chat's draft. Waiting-steer copies are scoped per chat; a copy whose steer is
+  already in loaded history is pruned, and after a reopened chat adopts its live run the
+  copy is reconciled against the run's steer states, so a pending message is never hidden and
+  a delivered one is not drawn twice. A retried steer answered `delivered` is also deduped.
 - **fix(cli)**: A valid small lossless WebP (VP8L) is accepted; RPC `run.steer` rejects a
   present non-string `steerId` instead of silently generating a new one; a composed prompt
-  over the UTF-8 byte bound is refused before a request is built.
+  over the UTF-8 byte bound is refused before a request is built, and the TUI steer path
+  applies the same byte bound instead of sending a message the Host must refuse.
 - **fix(sdk)**: The handshake requires `run.steer`, and `run.steer`'s `state` type reports
-  `pending`/`delivered`/`returned` as the Host already answers a retried steer.
+  `pending`/`delivered`/`returned` as the Host already answers a retried steer. The method is
+  now mandatory for a bridge this package connects to, so upgrade the CLI and SDK together.
 - **fix(docs-site)**: The documentation builder refuses an unowned non-empty `--out`
   directory before MkDocs cleans it, and records ownership in `.ru-docs-out`.
-- **fix(benchmark)**: Patch admission rejects only git symlink/binary header lines; a valid
-  text patch containing the literal `120000` is no longer refused.
+- **fix(benchmark)**: Patch admission rejects only git symlink/binary header lines, including
+  a `deleted file mode 120000` symlink removal; a valid text patch containing the literal
+  `120000` is no longer refused.
 
 ## [0.1.5-preview.3] - 2026-11-28
 

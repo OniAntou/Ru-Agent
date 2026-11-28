@@ -156,11 +156,15 @@ reconciliation surfaces from Phase 3:
     Broker normalization;
   - a `.pdf` file returns bounded extracted text (PdfPig parses in process; nothing is rendered):
     without `pages` a short document is read whole or its first ten pages, and `pages` selects a
-    1-based range of at most twenty pages
-    ([ADR 0050](../adr/0050-read-extracts-pdf-and-refuses-other-documents.md));
+    1-based range of at most one hundred pages
+    ([ADR 0050](../adr/0050-read-extracts-pdf-and-refuses-other-documents.md)); a document
+    container above the 128 MiB read budget fails as `pdf_too_large` before that buffer
+    is allocated;
   - Office Open XML and OpenDocument files (`FileOfficeTextExtractor`, BCL ZIP/XML only, DTDs
     prohibited) return `kind: "document"` text by part (paragraph, spreadsheet row or slide)
-    with `pages` as a part range and the same 200,000-character cap; legacy binary Office and
+    with `pages` as a part range and the same 200,000-character cap; a single XML part above
+    16 Mi characters fails as `document_too_large` instead of building a full DOM, and the
+    whole container keeps the same 128 MiB budget; legacy binary Office and
     iWork files fail as `document_unsupported`, other binary files as `binary_file_unsupported`
     and non-UTF-8 text as `invalid_utf8`, each with a hint naming what the bytes are and the
     command that opens them (`FileReadFailureHints`; the hint travels in the exception's data so

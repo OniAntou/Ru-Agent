@@ -32,8 +32,9 @@ Use `write_file` to create, `edit_file` with an `edits` array to modify an exist
 file atomically, or `apply_patch` for unified diffs across several files. Keep
 replacements exact and disjoint. Patch paths must remain inside the run workspace;
 all targets are checked, and patch approval is one-time. Each call's text field is bounded by the
-1 MiB tool-call argument transport and the 480,000-character schema bound, so content beyond one
-call must be split across calls. For Windows command text
+1 MiB tool-call argument transport and a 163,840-character schema bound chosen so even heavy JSON
+escaping keeps the call inside that transport; a call whose total arguments would exceed 1 MiB, and
+content beyond one call, must be split across calls. For Windows command text
 use `powershell` with `script`; for literal argv use `run_process`. Read retained
 output with `terminal_read` and stop a background task with `terminal_stop`.
 These operations retain terminal lifetime/output/process-tree bounds.
@@ -420,7 +421,7 @@ Follow returned cursors rather than adding the requested limit to the offset.
 per call. Without `pages`, a document of at most ten pages is read whole; a
 longer one returns its first ten pages and a `notice` naming the next range.
 Extraction stops at 200,000 characters; image-only or scanned PDFs report that no
-text was extractable; encrypted, malformed, oversized (larger than the largest managed array, about 2 GiB), changed while being read (`pdf_changed`), or
+text was extractable; encrypted, malformed, oversized (larger than the 128 MiB read budget), changed while being read (`pdf_changed`), or
 timed-out documents fail by name.
 
 Office Open XML (`.docx`, `.xlsx`, `.pptx` and their macro/template variants) and
@@ -428,8 +429,8 @@ OpenDocument (`.odt`, `.ods`, `.odp`) files return `kind: "document"` with
 `format`, `unit` (`paragraph`, `row` or `slide`), `part_count` and `pages`; a
 spreadsheet row carries its sheet name on the sheet's first row. `pages="120-400"`
 selects a part range, text stops at 200,000 characters, and a `notice` names the
-next range. Password-protected, damaged, oversized (larger than the largest managed array, about
-2 GiB), changed while being read (`document_changed`) or timed-out
+next range. Password-protected, damaged, oversized (larger than the 128 MiB read budget or with an
+XML part above 16 Mi characters), changed while being read (`document_changed`) or timed-out
 documents fail by name. Legacy `.doc`/`.xls`/`.ppt` and iWork files fail as
 `document_unsupported` with a conversion command; other binary files fail as
 `binary_file_unsupported` with what the bytes look like (archive, executable,
@@ -483,7 +484,9 @@ implicit shell parsing. The executable and every argument, including the script 
 prefix flags, form one Windows command line bounded to 30,000 characters
 (`TerminalLimits.MaxCommandLineChars`); a longer call is refused as
 `command_line_too_long` before approval or dispatch, so split a long script into several calls
-or write it to a file and launch it with `run_process`. This is well below the
+or write it to a file and launch it with `run_process`. A `.cmd`/`.bat` executable is started
+through `cmd.exe`, whose own command line ends at 8,191 characters, so a batch call is bounded
+to 8,000 characters and refused as `command_line_too_long` too. This is well below the
 32,767-character `CreateProcessW` limit, which the previous 200,000-character schema did not
 enforce and which always failed as `process_start_failed`.
 

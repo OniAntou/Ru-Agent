@@ -266,6 +266,56 @@ public sealed class CommandIntentResolverTests
         }
     }
 
+    /// <summary>
+    /// Windows launches a .cmd/.bat file through "%COMSPEC% /c" with the same command line, and
+    /// cmd.exe refuses its own line past 8,191 characters even when the CreateProcess line is
+    /// legal. Such a batch call is refused by the same named code here instead of being launched
+    /// to fail opaquely inside cmd.
+    /// </summary>
+    [Theory]
+    [InlineData(".cmd")]
+    [InlineData(".bat")]
+    public void A_batch_command_line_over_the_cmd_exe_limit_is_refused_by_name(string extension)
+    {
+        var workspace = CreateTemporaryRoot("ru-intent-batch-line-limit-");
+        var toolsDirectory = CreateTemporaryRoot("ru-intent-batch-line-tools-");
+        var batch = Path.Combine(toolsDirectory, "ru-runner" + extension);
+        File.WriteAllText(batch, "@echo ok\r\n");
+        try
+        {
+            var resolver = CreateResolver(workspace, EmptySearchDirectories);
+
+            // Two max-length arguments stay far inside the 30,000-character CreateProcess bound
+            // but already build the 8,191-character line cmd.exe cannot accept.
+            var arguments = new[]
+            {
+                new string('a', TerminalLimits.MaxArgumentChars),
+                new string('a', TerminalLimits.MaxArgumentChars),
+            };
+            Assert.True(SuspendedProcess.MeasureCommandLine(batch, arguments) < TerminalLimits.MaxCommandLineChars);
+            Assert.True(SuspendedProcess.MeasureCommandLine(batch, arguments) > TerminalLimits.MaxCmdCommandLineChars);
+
+            var error = Assert.Throws<CommandIntentException>(() =>
+                resolver.ResolveRun(new CanonicalCommandRequest(batch, arguments)));
+            Assert.Equal("command_line_too_long", error.Code);
+
+            // The check must not reject a normal batch launch.
+            var small = resolver.ResolveRun(new CanonicalCommandRequest(batch, ["echo", "ok"]));
+            Assert.Equal(Path.GetFullPath(batch), small.ResolvedExecutable);
+
+            // The bound belongs to the batch launcher: a native image of the same line is legal.
+            var executable = Path.Combine(toolsDirectory, "ru-runner.exe");
+            File.WriteAllText(executable, "stub");
+            var native = resolver.ResolveRun(new CanonicalCommandRequest(executable, arguments));
+            Assert.Equal(Path.GetFullPath(executable), native.ResolvedExecutable);
+        }
+        finally
+        {
+            Directory.Delete(workspace, recursive: true);
+            Directory.Delete(toolsDirectory, recursive: true);
+        }
+    }
+
     [Fact]
     public void Shell_command_line_over_the_windows_limit_is_refused_while_the_script_fits_its_bound()
     {

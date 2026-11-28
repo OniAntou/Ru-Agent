@@ -206,7 +206,7 @@ public static class AgentToolDescriptorTable
             Risk = AgentToolRisk.Reversible, RequiresApproval = true, Adapter = AgentToolAdapter.Desktop, WorkspaceRequired = true,
             Access = AgentToolAccess.Mutation, MaxOutputBytes = null,
             PolicyFamily = null,
-            Description = "Apply a bounded unified diff to workspace files. Use --- a/path and +++ b/path headers with exact @@ -old,count +new,count @@ hunks. /dev/null denotes file creation/deletion; differing --- and +++ paths, or git rename from/rename to lines, move a file to a new path that must not exist. All paths are checked before mutation; no binary patches, fuzzy hunks or outside-workspace paths. A rejected hunk leaves files unchanged; after an I/O failure inspect current files before retrying. Send only patch; hashes are captured by Broker.",
+            Description = "Apply a bounded unified diff to workspace files. Use --- a/path and +++ b/path headers with exact @@ -old,count +new,count @@ hunks. /dev/null denotes file creation/deletion; differing --- and +++ paths, or git rename from/rename to lines, move a file to a new path that must not exist. All paths are checked before mutation; no binary patches, fuzzy hunks or outside-workspace paths. A rejected hunk leaves files unchanged; after an I/O failure inspect current files before retrying. The whole call's arguments, including JSON escaping, must fit 1 MiB; split a larger patch into several calls. Send only patch; hashes are captured by Broker.",
             InputSchema = AgentToolDefinitionCatalog.ApplyPatchSchema,
         },
         new()
@@ -225,7 +225,7 @@ public static class AgentToolDescriptorTable
             Risk = AgentToolRisk.Reversible, RequiresApproval = true, Adapter = AgentToolAdapter.Desktop, WorkspaceRequired = true,
             Access = AgentToolAccess.Mutation, MaxOutputBytes = null,
             PolicyFamily = "write",
-            Description = "Create a new UTF-8 file using path and content. Existing files require overwrite=true; read them first. Use edit_file for partial changes." + FilePathGuidance,
+            Description = "Create a new UTF-8 file using path and content. Existing files require overwrite=true; read them first. Use edit_file for partial changes. The whole call's arguments, including JSON escaping, must fit 1 MiB; write a larger file in several calls." + FilePathGuidance,
             InputSchema = AgentToolDefinitionCatalog.WriteFileSchema,
             ExampleArguments = () => new JsonObject { ["path"] = "example.py", ["content"] = "print('ok')\n" },
         },
@@ -235,7 +235,7 @@ public static class AgentToolDescriptorTable
             Risk = AgentToolRisk.Reversible, RequiresApproval = true, Adapter = AgentToolAdapter.Desktop, WorkspaceRequired = true,
             Access = AgentToolAccess.Mutation, MaxOutputBytes = null,
             PolicyFamily = "edit",
-            Description = "Atomically edit one existing file. edits is a list of exact old_string/new_string replacements, all matched against the ORIGINAL file. Use non-empty, unique old_string copied from a fresh read; expected_occurrences explicitly permits replacing repeated text. Overlapping edits fail without changes. Never use this to create a file." + FilePathGuidance,
+            Description = "Atomically edit one existing file. edits is a list of exact old_string/new_string replacements, all matched against the ORIGINAL file. Use non-empty, unique old_string copied from a fresh read; expected_occurrences explicitly permits replacing repeated text. Overlapping edits fail without changes. Never use this to create a file. The whole call's arguments, including JSON escaping, must fit 1 MiB; split a large edit batch into several calls." + FilePathGuidance,
             InputSchema = AgentToolDefinitionCatalog.EditFileSchema,
             ExampleArguments = () => new JsonObject
             {

@@ -141,6 +141,35 @@ public sealed class FileReadDocumentTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(error.Hint));
     }
 
+    /// <summary>
+    /// The document budget is a product memory budget, not "the largest array": a PDF above it
+    /// is refused by name after the length check and before the document buffer is allocated.
+    /// SetLength gives the fixture its logical length without writing the 128 MiB of content,
+    /// and the refusal happens before any read, so the allocation measured here is the read's.
+    /// </summary>
+    [Fact]
+    public async Task A_pdf_above_the_document_memory_budget_fails_before_its_buffer_is_allocated()
+    {
+        Assert.Equal(128 * 1024 * 1024, FileToolLimits.MaxDocumentBytes);
+        var path = FullPath("above-budget.pdf");
+        var fileLength = (long)FileToolLimits.MaxDocumentBytes + 1;
+        using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            stream.SetLength(fileLength);
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var error = await Assert.ThrowsAsync<FileReadDocumentException>(async () =>
+            await _adapter.ExecuteAsync(Args("above-budget.pdf"), imageInputAccepted: true, CancellationToken.None));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal("pdf_too_large", error.Code);
+        Assert.Contains("128 MiB", error.Hint, StringComparison.Ordinal);
+        Assert.True(
+            allocated < fileLength / 8,
+            $"refusing a {fileLength}-byte PDF allocated {allocated} bytes; the document buffer was built before the check");
+    }
+
     [Fact]
     public async Task A_scanned_pdf_reports_that_no_text_was_extractable()
     {

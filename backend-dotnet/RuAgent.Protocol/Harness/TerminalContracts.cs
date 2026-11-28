@@ -78,6 +78,17 @@ public static class TerminalLimits
     /// </summary>
     public const int MaxCommandLineChars = 30_000;
 
+    /// <summary>
+    /// Longest command line a batch launch may build, measured the way
+    /// <see cref="SuspendedProcess.MeasureCommandLine"/> measures the CreateProcess line (the
+    /// .cmd/.bat path and its arguments). Windows runs a batch file by starting
+    /// <c>%COMSPEC% /c</c> with that line, and cmd.exe refuses its own line past 8,191
+    /// characters even when the CreateProcessW line is legal. The resolver refuses a longer
+    /// batch call as <c>command_line_too_long</c> before approval; 8,000 leaves room for the
+    /// interpreter path and the <c>/c</c> wrapper inside 8,191.
+    /// </summary>
+    public const int MaxCmdCommandLineChars = 8_000;
+
     public const int MaxScriptChars = 200_000;
     public const int MaxExecutableChars = 2048;
     public const int MaxCanonicalExecutableChars = 4096;

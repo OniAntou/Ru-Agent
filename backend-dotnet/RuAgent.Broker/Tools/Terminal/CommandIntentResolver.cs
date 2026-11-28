@@ -173,7 +173,19 @@ public sealed class CommandIntentResolver
         // hash exists or an approval binds to it, with the same stable code the adapter
         // maps for the model. The measurement uses the exact quoting StartSuspended
         // applies, so it matches the line that would execute.
-        if (SuspendedProcess.MeasureCommandLine(resolvedExecutable, arguments) > TerminalLimits.MaxCommandLineChars)
+        var commandLineLength = SuspendedProcess.MeasureCommandLine(resolvedExecutable, arguments);
+        if (commandLineLength > TerminalLimits.MaxCommandLineChars)
+        {
+            throw new CommandIntentException("command_line_too_long");
+        }
+
+        // A .cmd/.bat file is not a native image: Windows launches it by starting
+        // "%COMSPEC% /c" with the same command line, and cmd.exe refuses its own line past
+        // 8,191 characters even though the CreateProcess line is legal. Refuse that case
+        // here too, with the same code, so a batch call that would die inside cmd as an
+        // opaque nonzero exit reports command_line_too_long before approval instead.
+        if (commandLineLength > TerminalLimits.MaxCmdCommandLineChars
+            && IsBatchCommandFile(resolvedExecutable))
         {
             throw new CommandIntentException("command_line_too_long");
         }
@@ -195,6 +207,18 @@ public sealed class CommandIntentResolver
             TerminalOperationClass.Unknown,
             TimeoutClassFor(timeoutMs),
             hash);
+    }
+
+    /// <summary>
+    /// Whether Windows launches this file through cmd.exe. A .cmd/.bat file has no native
+    /// image: CreateProcess starts "%COMSPEC% /c" with the batch command line, so that line
+    /// must also fit cmd.exe's 8,191-character parser limit.
+    /// </summary>
+    internal static bool IsBatchCommandFile(string executable)
+    {
+        var extension = Path.GetExtension(executable);
+        return extension.Equals(".cmd", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".bat", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

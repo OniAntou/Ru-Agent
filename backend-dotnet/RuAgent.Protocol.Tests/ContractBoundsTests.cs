@@ -31,10 +31,10 @@ public sealed class ContractBoundsTests
     [Fact]
     public void Schema_bound_and_json_escaping_fit_the_whole_call_transport_bound()
     {
-        // JSON escaping doubles the common characters (newline, quote, backslash); the
-        // envelope still needs a little room for path and sibling properties.
+        // One character can reach six bytes in the provider's argument JSON (a control
+        // character or non-ASCII emitted as \uXXXX), and the envelope still needs room.
         Assert.True(
-            (2L * AgentToolArgumentLimits.MaximumContentChars) + (64 * 1024)
+            (6L * AgentToolArgumentLimits.MaximumContentChars) + AgentToolArgumentLimits.MaximumEnvelopeBytes
                 <= AgentToolArgumentLimits.MaximumArgumentBytes,
             "a schema-valid text field could overflow the tool-call argument transport");
     }
@@ -65,6 +65,9 @@ public sealed class ContractBoundsTests
         Assert.True(TerminalLimits.MaxCommandLineChars < 32_767);
         Assert.True(TerminalLimits.MaxCommandLineChars < TerminalLimits.MaxScriptChars + TerminalLimits.MaxExecutableChars,
             "the whole-line bound must bind before the per-field script/executable bounds");
+        // A .cmd/.bat launch is re-parsed by cmd.exe, whose own command line ends at 8,191.
+        Assert.True(TerminalLimits.MaxCmdCommandLineChars < 8_191);
+        Assert.True(TerminalLimits.MaxCmdCommandLineChars < TerminalLimits.MaxCommandLineChars);
     }
 
     [Fact]

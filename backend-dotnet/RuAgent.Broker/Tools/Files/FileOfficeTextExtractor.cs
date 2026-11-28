@@ -37,10 +37,14 @@ internal static class FileOfficeTextExtractor
     public const int MaxCharacters = FilePdfTextExtractor.MaxCharacters;
 
     /// <summary>
-    /// One XML part's bound. XDocument.Load cannot be cancelled mid-part, so the parse
-    /// deadline is checked between parts; this bound keeps a single part's load short.
+    /// One XML part's bound, in characters (16 Mi). A tiny ZIP entry can inflate into hundreds
+    /// of megabytes of DOM, so a part whose uncompressed entry length exceeds the budget is
+    /// refused as <c>document_too_large</c> before <c>XDocument.Load</c> builds that DOM; the
+    /// parser's own <c>MaxCharactersInDocument</c> carries the same bound. XDocument.Load
+    /// cannot be cancelled mid-part, so the parse deadline is checked between parts and this
+    /// bound keeps a single part's load short.
     /// </summary>
-    private const int MaxXmlPartCharacters = 256 * 1024 * 1024;
+    internal const int MaxXmlPartCharacters = 16 * 1024 * 1024;
     private const int MaxArchiveEntries = 65_536;
 
     /// <summary>Empty columns a sparse row may pad before a cell, so columns stay aligned.</summary>

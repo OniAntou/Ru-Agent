@@ -20,14 +20,16 @@ public static class FileToolLimits
     public const int MaxPathLength = 4096;
 
     /// <summary>
-    /// Largest file that document extraction reads whole (PDF and Office path). There is no
-    /// product size policy: the bound is the largest managed array, so the single buffer the
-    /// read allocates at the checked length, plus its one-byte growth probe, always fits. The
+    /// Memory budget for one document read: the largest PDF or Office container extraction
+    /// loads whole. It is a product bound, not the managed array limit: the reader's single
+    /// allocation at the checked length (plus its one-byte growth probe) must be a size the
+    /// process can afford. A container above the budget is refused by name
+    /// (<c>pdf_too_large</c> / <c>document_too_large</c>) before that buffer is allocated. The
     /// buffer is returned without a full-size copy, so a document costs about its own size in
     /// memory, not twice it. The windowed text read keeps <see cref="MaxReadBytes"/>; a
     /// document parser needs the complete container.
     /// </summary>
-    public const int MaxDocumentBytes = 0x7FFFFFC7 - 1;
+    public const int MaxDocumentBytes = 128 * 1024 * 1024;
 
     /// <summary>Parsing a document is slower than hashing a text window.</summary>
     public const int MaxDocumentTimeMs = 120_000;

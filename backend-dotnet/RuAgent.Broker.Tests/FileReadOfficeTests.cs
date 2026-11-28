@@ -150,6 +150,31 @@ public sealed class FileReadOfficeTests : IDisposable
         Assert.Contains("PDF or text export", error.Hint, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A tiny, highly compressible ZIP entry is the zip-bomb shape: the archive stays small but
+    /// the part would build a DOM past the product budget. The uncapped 256 Mi-character bound
+    /// allowed a multi-hundred-MB DOM from this fixture; the part is now refused by name before
+    /// the parse.
+    /// </summary>
+    [Fact]
+    public async Task An_office_part_above_the_character_budget_fails_as_too_large_before_its_dom_is_built()
+    {
+        Assert.Equal(16 * 1024 * 1024, FileOfficeTextExtractor.MaxXmlPartCharacters);
+        File.WriteAllBytes(FullPath("part-bomb.docx"), ZipWithRepeatedPart(
+            "word/document.xml",
+            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>",
+            FileOfficeTextExtractor.MaxXmlPartCharacters + 1,
+            "</w:t></w:r></w:p></w:body></w:document>"));
+        Assert.True(
+            new FileInfo(FullPath("part-bomb.docx")).Length < 1024 * 1024,
+            "the oversized part must compress, so the fixture is small");
+
+        var error = await Assert.ThrowsAsync<FileReadDocumentException>(() => ReadAsync("part-bomb.docx"));
+
+        Assert.Equal("document_too_large", error.Code);
+        Assert.Contains("PDF or text export", error.Hint, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_password_protected_docx_fails_as_encrypted()
     {
@@ -282,6 +307,30 @@ public sealed class FileReadOfficeTests : IDisposable
                 using var writer = new StreamWriter(archive.CreateEntry(name).Open(), new UTF8Encoding(false));
                 writer.Write(content);
             }
+        }
+
+        return buffer.ToArray();
+    }
+
+    /// <summary>
+    /// A ZIP whose one entry carries <paramref name="repeatedCharacters"/> of compressible text
+    /// between a prefix and suffix, written in blocks so the fixture itself allocates no
+    /// multi-megabyte string.
+    /// </summary>
+    private static byte[] ZipWithRepeatedPart(string name, string prefix, int repeatedCharacters, string suffix)
+    {
+        using var buffer = new MemoryStream();
+        using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using var writer = new StreamWriter(archive.CreateEntry(name).Open(), new UTF8Encoding(false));
+            writer.Write(prefix);
+            var block = new string('w', 4096);
+            for (var remaining = repeatedCharacters; remaining > 0; remaining -= block.Length)
+            {
+                writer.Write(remaining >= block.Length ? block : block[..remaining]);
+            }
+
+            writer.Write(suffix);
         }
 
         return buffer.ToArray();

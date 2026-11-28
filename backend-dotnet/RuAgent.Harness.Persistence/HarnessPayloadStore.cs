@@ -3,6 +3,7 @@ using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Context;
 using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Persistence.Privacy;
+using RuAgent.Protocol.Harness;
 
 namespace RuAgent.Harness.Persistence;
 
@@ -86,8 +87,11 @@ public sealed partial class HarnessPayloadStore
     private static readonly IReadOnlyDictionary<HarnessPayloadKind, PayloadPolicy> Policies =
         new Dictionary<HarnessPayloadKind, PayloadPolicy>
         {
+            // Twice the host's prompt byte bound, so known-secret redaction has headroom (a
+            // replacement is longer than the secret it removes). Prompts and steers are
+            // validated against AgentRunLimits.MaxPromptBytes before they reach this store.
             [HarnessPayloadKind.UserPrompt] = new(
-                1024 * 1024,
+                2 * AgentRunLimits.MaxPromptBytes,
                 HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
                 [HarnessPayloadEncoding.Utf8Text]),
             [HarnessPayloadKind.AssistantText] = new(

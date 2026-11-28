@@ -109,14 +109,18 @@ public sealed class SqliteRunSteerStore(HarnessSqliteOptions options, HarnessPay
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 waiting.Add(new PayloadId(reader.GetString(0)));
         if (waiting.Count >= RunSteerContract.MaxPending) return RunSteerAppendOutcome.QueueFull;
-        long waitingCharacters = text.Length;
+        // The waiting list is returned whole, so its budget is UTF-8 bytes, not characters:
+        // a character sum let eight one-million-character steers hold tens of megabytes and
+        // overflow the client response. Refuse before the new payload is written, so a full
+        // queue leaves nothing behind.
+        long waitingBytes = 0;
         foreach (var payloadId in waiting)
         {
             var content = await payloads.ReadForModelAsync(connection, transaction, runId, payloadId, ct).ConfigureAwait(false);
-            waitingCharacters += Encoding.UTF8.GetCharCount(content.Plaintext.Span);
+            waitingBytes += content.Plaintext.Length;
         }
 
-        if (waitingCharacters > RunSteerContract.MaxPendingCharacters) return RunSteerAppendOutcome.QueueFull;
+        if (waitingBytes + bytes.Length > RunSteerContract.MaxPendingBytes) return RunSteerAppendOutcome.QueueFull;
 
         // Unbound: no event names this payload, so the model context never reads it before delivery.
         var textPayloadId = NewPayloadId();
@@ -247,15 +251,15 @@ public sealed class SqliteRunSteerStore(HarnessSqliteOptions options, HarnessPay
         }
 
         var returned = new List<SessionReturnedSteer>();
-        long characters = 0;
+        long bytes = 0;
         foreach (var candidate in candidates)
         {
             if (returned.Count == RunSteerContract.MaxReturnedPerSession) break;
             var content = await payloads.ReadForModelAsync(connection, transaction, new RunId(candidate.Run),
                 candidate.Payload, ct).ConfigureAwait(false);
+            if (bytes + content.Plaintext.Length > RunSteerContract.MaxReturnedBytes) break;
+            bytes += content.Plaintext.Length;
             var text = Encoding.UTF8.GetString(content.Plaintext.Span);
-            if (characters + text.Length > RunSteerContract.MaxReturnedCharacters) break;
-            characters += text.Length;
             returned.Add(new SessionReturnedSteer(candidate.Run, candidate.Steer, text,
                 HarnessSqliteMapper.ParseUtc(candidate.Created), candidate.Images));
         }

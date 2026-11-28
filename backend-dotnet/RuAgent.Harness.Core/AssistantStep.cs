@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text;
 using System.Text.Json;
 using RuAgent.Harness.Core.Prompting;
+using RuAgent.Protocol;
 
 namespace RuAgent.Harness.Core;
 
@@ -29,7 +30,11 @@ internal static class ProviderCallIdContract
 
 public sealed record ModelToolCall
 {
-    public const int MaximumArgumentBytes = 1024 * 1024;
+    /// <summary>
+    /// One model-visible tool-call argument object. The wire contract owns the number so the
+    /// provider assemblers, this step model and the payload store all enforce the same bound.
+    /// </summary>
+    public const int MaximumArgumentBytes = AgentToolArgumentLimits.MaximumArgumentBytes;
 
     public ModelToolCall(
         string providerCallId,

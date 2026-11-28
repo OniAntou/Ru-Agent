@@ -1,4 +1,5 @@
 using RuAgent.Harness.Core.Persistence;
+using RuAgent.Harness.Core.Steering;
 using RuAgent.Harness.Core.Tests.Fakes;
 using RuAgent.Protocol.Harness;
 using Xunit;
@@ -62,6 +63,43 @@ public sealed partial class AgentRunCoordinatorTests
         var current = await inner.GetRunAsync(RunId(), CancellationToken.None);
         Assert.Equal(HarnessRunState.Running, current!.State);
         Assert.Null(current.TerminalErrorCode);
+    }
+
+    [Fact]
+    public async Task A_steer_continue_narration_is_published_only_after_its_commit()
+    {
+        var model = new FakeModelStepRunner();
+        model.Enqueue(FinalStep("Parser fixed."));
+        model.Enqueue(FinalStep("Parser fixed."));
+        var activities = new RecordingActivitySink();
+        var inner = new InMemoryHarnessEventStore();
+        inner.Seed(Run(new HarnessRunStatus(HarnessRunState.Running)));
+        var steers = new FakeSteerInbox(inner);
+        steers.ArrivesDuringNextStep.Add(new DeliveredSteer(SteerId, "Also update the changelog"));
+        var store = new ConflictOnCommitStore(inner, HarnessEventKind.ModelStepCompleted);
+        var coordinator = Coordinator(model, new FakeToolGateway(), store, activitySink: activities, steerInbox: steers);
+
+        var conflicted = await coordinator.RunOneStepAsync(RunId(), CancellationToken.None);
+
+        // The steer-continue step lost its commit. Its narration must stay unpublished: durable
+        // replay stores no step for it, and the retried pass publishes the row instead.
+        Assert.Equal("run_changed_during_generation", conflicted.ErrorCode);
+        Assert.Equal(HarnessRunState.Running, conflicted.Run.State);
+        Assert.DoesNotContain(activities.Activities, item => item.Kind == AgentActivityKind.Narration);
+        Assert.DoesNotContain(inner.Commits.SelectMany(commit => commit.Events),
+            item => item.Kind == HarnessEventKind.ModelStepCompleted);
+
+        // The retried pass runs while another steer is pending, so it takes the same narration
+        // path; its commit succeeds and its narration is published exactly once.
+        Assert.Single(await steers.DeliverAsync(RunId(), Epoch, CancellationToken.None));
+        steers.ArrivesDuringNextStep.Add(new DeliveredSteer(SteerId, "And the changelog"));
+        var retried = await coordinator.RunOneStepAsync(RunId(), CancellationToken.None);
+
+        Assert.Equal(HarnessRunState.Running, retried.Run.State);
+        Assert.Single(inner.Commits.SelectMany(commit => commit.Events),
+            item => item.Kind == HarnessEventKind.ModelStepCompleted);
+        var narration = Assert.Single(activities.Activities, item => item.Kind == AgentActivityKind.Narration);
+        Assert.Equal("Parser fixed.", narration.Detail);
     }
 
     /// <summary>Returns one version conflict for the first commit carrying the event kind, then delegates.</summary>

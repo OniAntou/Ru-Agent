@@ -649,14 +649,6 @@ internal sealed partial class AgentRunStepHandlers
         string? reasoningText = null,
         ProviderContinuation? providerContinuation = null)
     {
-        if (!string.IsNullOrWhiteSpace(step.Text))
-        {
-            AgentActivityProjector.PublishSafe(
-                _activitySink,
-                run.RunId,
-                AgentActivityProjector.ProjectNarration(modelStepId, step.Text));
-        }
-
         var assistantBytes = AssistantStepJsonCodec.Serialize(step);
         var assistantPayloadId = _ids.NewPayloadId();
         var payloads = new List<HarnessPayloadIntent>
@@ -713,6 +705,18 @@ internal sealed partial class AgentRunStepHandlers
                 Array.Empty<ConversationOutboxIntent>(),
                 cancellationToken)
             .ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(step.Text))
+        {
+            // Published after the step commit on purpose, as the tool-step path does: a commit
+            // that lost its race is swallowed by the coordinator and the next pass steps again,
+            // so an early row would show narration durable replay never stores (and could
+            // repeat it on the retried pass).
+            AgentActivityProjector.PublishSafe(
+                _activitySink,
+                committed.RunId,
+                AgentActivityProjector.ProjectNarration(modelStepId, step.Text));
+        }
+
         return new AgentRunStepResult(committed, Array.Empty<ToolExecutionReceipt>());
     }
 

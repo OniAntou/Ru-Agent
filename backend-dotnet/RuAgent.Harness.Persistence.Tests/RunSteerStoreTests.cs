@@ -191,20 +191,41 @@ public sealed class RunSteerStoreTests
     }
 
     [Fact]
-    public async Task Waiting_steer_text_is_bounded_per_run_in_all()
+    public async Task Waiting_steer_text_is_bounded_per_run_in_utf8_bytes()
     {
         await using var fixture = await HarnessStoreTestFixture.CreateAsync();
         var (_, steers, runId) = await RunningAsync(fixture);
         var large = new string('x', RunSteerContract.MaxCharacters);
-        var fits = RunSteerContract.MaxPendingCharacters / RunSteerContract.MaxCharacters;
+        var fits = RunSteerContract.MaxPendingBytes / RunSteerContract.MaxCharacters;
         for (var index = 0; index < fits; index++)
         {
             Assert.Equal(RunSteerAppendOutcome.Accepted, await steers.AppendAsync(runId,
                 "steer_" + index.ToString("x32"), large, HarnessStoreTestFixture.Timestamp, default));
         }
 
+        // The count budget would allow another steer, but a second large one overflows the
+        // byte budget the waiting list is returned under.
         Assert.Equal(RunSteerAppendOutcome.QueueFull,
             await steers.AppendAsync(runId, SteerTwo, large, HarnessStoreTestFixture.Timestamp, default));
+        // A refused steer writes nothing.
+        Assert.Single(await steers.ListAsync(runId, default));
+    }
+
+    [Fact]
+    public async Task Multi_byte_waiting_text_is_bounded_by_utf8_bytes_not_characters()
+    {
+        await using var fixture = await HarnessStoreTestFixture.CreateAsync();
+        var (_, steers, runId) = await RunningAsync(fixture);
+        // 200,000 + 140,000 CJK characters together are 1,020,000 UTF-8 bytes, well under the
+        // old eight-million-character budget; the next steer is refused by the byte budget.
+        Assert.Equal(RunSteerAppendOutcome.Accepted, await steers.AppendAsync(runId, SteerOne,
+            new string('\u4e2d', 200_000), HarnessStoreTestFixture.Timestamp, default));
+        Assert.Equal(RunSteerAppendOutcome.Accepted, await steers.AppendAsync(runId,
+            "steer_" + 1.ToString("x32"), new string('\u4e2d', 140_000),
+            HarnessStoreTestFixture.Timestamp, default));
+        Assert.Equal(RunSteerAppendOutcome.QueueFull, await steers.AppendAsync(runId, SteerTwo,
+            new string('\u4e2d', 20_000), HarnessStoreTestFixture.Timestamp, default));
+        Assert.Equal(2, (await steers.ListAsync(runId, default)).Count);
     }
 
     private static string Png(string seed) =>

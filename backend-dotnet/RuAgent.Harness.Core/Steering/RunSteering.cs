@@ -16,8 +16,13 @@ public static class RunSteerContract
     /// <summary>Steers waiting at once for one run. Past this the user is writing a new turn.</summary>
     public const int MaxPending = AgentSteerLimits.MaxPending;
 
-    /// <summary>Characters of all steers waiting for one run together.</summary>
-    public const int MaxPendingCharacters = AgentSteerLimits.MaxPendingCharacters;
+    /// <summary>
+    /// UTF-8 bytes of all steers waiting for one run together. The waiting list is returned
+    /// whole and JSON escapes one text character to at most six bytes, so a one-MiB text
+    /// budget stays well under a client's 8 MiB response bound. A character budget could not
+    /// make that promise: eight one-million-character steers serialize to tens of megabytes.
+    /// </summary>
+    public const int MaxPendingBytes = AgentSteerLimits.MaxPendingBytes;
 
     /// <summary>
     /// Returned steers one session list carries, and their text in all. A client reopening a
@@ -25,7 +30,11 @@ public static class RunSteerContract
     /// </summary>
     public const int MaxReturnedPerSession = 32;
 
-    public const int MaxReturnedCharacters = AgentSteerLimits.MaxPendingCharacters;
+    /// <summary>
+    /// UTF-8 bytes of returned steer text one session list carries, for the same response-bound
+    /// reason as <see cref="MaxPendingBytes"/>.
+    /// </summary>
+    public const int MaxReturnedBytes = AgentSteerLimits.MaxPendingBytes;
 
     /// <summary>Images one steer may carry.</summary>
     public const int MaxImages = AgentSteerLimits.MaxImages;

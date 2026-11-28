@@ -4,6 +4,7 @@ using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Core.Prompting;
 using RuAgent.Harness.Persistence.Privacy;
+using RuAgent.Protocol.Harness;
 using Xunit;
 
 namespace RuAgent.Harness.Persistence.Tests;
@@ -249,6 +250,43 @@ public sealed class HarnessPayloadStoreTests
 
         Assert.Equal("payload_size_exceeded", tooLarge.Code);
         Assert.Equal("payload_audience_invalid", audience.Code);
+    }
+
+    [Fact]
+    public async Task Prompt_over_the_host_byte_bound_round_trips_within_the_policy_headroom()
+    {
+        var cryptography = new HarnessPayloadCryptography(new FakeHarnessKeyStore());
+        var store = new HarnessPayloadStore(cryptography, KnownSecretRedactor.Empty);
+        var runId = HarnessStoreTestFixture.Run(5);
+        // 400,000 CJK characters are 1.2 MB of UTF-8: over the Host's 1 MiB prompt bound, so
+        // the store accepts it only because the UserPrompt policy keeps twice that as redaction
+        // headroom. It used to throw payload_size_exceeded here.
+        var bytes = Encoding.UTF8.GetBytes(new string('\u4e2d', 400_000));
+        Assert.True(bytes.Length > AgentRunLimits.MaxPromptBytes);
+        var intent = new HarnessPayloadIntent(
+            HarnessStoreTestFixture.Payload(5),
+            HarnessPayloadKind.UserPrompt,
+            HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
+            HarnessPayloadEncoding.Utf8Text,
+            bytes.Length,
+            bytes);
+
+        var protectedPayload = await store.ProtectAsync(runId, intent, CancellationToken.None);
+        var roundTrip = await cryptography.DecryptAsync(
+            runId, protectedPayload.Intent, protectedPayload.Encrypted, CancellationToken.None);
+
+        Assert.Equal(bytes, roundTrip.ToArray());
+        // The doubled policy is still a bound: a payload above it is refused before storage.
+        var oversized = new HarnessPayloadIntent(
+            HarnessStoreTestFixture.Payload(6),
+            HarnessPayloadKind.UserPrompt,
+            HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
+            HarnessPayloadEncoding.Utf8Text,
+            (2 * AgentRunLimits.MaxPromptBytes) + 1,
+            new byte[(2 * AgentRunLimits.MaxPromptBytes) + 1]);
+        var error = await Assert.ThrowsAsync<HarnessStoreException>(() =>
+            store.ProtectAsync(runId, oversized, CancellationToken.None).AsTask());
+        Assert.Equal("payload_size_exceeded", error.Code);
     }
 
     [Fact]

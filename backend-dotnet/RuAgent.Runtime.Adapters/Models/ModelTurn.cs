@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using RuAgent.Protocol;
 
 namespace RuAgent.Runtime.Adapters.Models;
 
@@ -9,7 +10,7 @@ public sealed record ModelFunctionCall
 {
     private const int MaximumIdChars = 256;
     private const int MaximumNameChars = 128;
-    private const int MaximumArgumentBytes = 1024 * 1024;
+    private const int MaximumArgumentBytes = AgentToolArgumentLimits.MaximumArgumentBytes;
 
     public ModelFunctionCall(string id, string name, JsonElement arguments)
     {

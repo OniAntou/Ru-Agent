@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using RuAgent.Harness.Core;
 
 using RuAgent.Harness.Core.Prompting;
+using RuAgent.Protocol;
 
 namespace RuAgent.Runtime.Adapters.Models;
 
@@ -397,7 +398,7 @@ public sealed partial class OpenAiResponsesModelProvider : IModelProvider, IMode
             throw new ModelProviderException("malformed_payload", false);
         }
 
-        if (call.Arguments.Length > 1024 * 1024) throw new ModelProviderException("response_too_large", false);
+        if (call.Arguments.Length > AgentToolArgumentLimits.MaximumArgumentBytes) throw new ModelProviderException("response_too_large", false);
         if (isFinal) call.IsFinal = true;
     }
 

@@ -1,4 +1,5 @@
 using System.Text;
+using RuAgent.Protocol;
 
 namespace RuAgent.Runtime.Adapters.Models;
 
@@ -6,7 +7,7 @@ namespace RuAgent.Runtime.Adapters.Models;
 internal sealed class ChatToolCallAssembly
 {
     private const int MaximumCalls = 16;
-    private const int MaximumArgumentsBytes = 1024 * 1024;
+    private const int MaximumArgumentsBytes = AgentToolArgumentLimits.MaximumArgumentBytes;
     private readonly SortedDictionary<int, Call> _calls = [];
     private bool _unindexed;
 

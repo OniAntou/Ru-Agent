@@ -1,7 +1,9 @@
+using System.Text;
 using System.Text.Json;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Steering;
 using RuAgent.Harness.Persistence;
+using RuAgent.Protocol.Harness;
 using RuBackend.Business.Sessions;
 using static RuBackend.Harness.AgentV1Shared;
 
@@ -72,6 +74,11 @@ public sealed class AgentSteersService
         if (string.IsNullOrWhiteSpace(text) && images.Count == 0
             || text.Length > RunSteerContract.MaxCharacters || text.Contains('\0'))
             return BoundedError(400, "invalid_steer_text", $"text must be 1..{RunSteerContract.MaxCharacters:N0} characters, or images must be attached.");
+        // A steer is stored as a UTF-8 UserPrompt payload; the character bound alone let
+        // non-ASCII text overflow the payload and escape as an internal error.
+        if (Encoding.UTF8.GetByteCount(text) > AgentSteerLimits.MaxBytes)
+            return BoundedError(400, "invalid_steer_text",
+                $"text exceeds {AgentSteerLimits.MaxBytes:N0} UTF-8 bytes or {AgentSteerLimits.MaxCharacters:N0} characters.");
         if (UserImageDataUrls.Validate(images) is { } imageError) return imageError;
 
         // A retried send answers as the first one did, even once the run has read the steer or
@@ -100,10 +107,13 @@ public sealed class AgentSteersService
         {
             outcome = await _steers.AppendAsync(runId, steerId!, text, images, _time.UtcNow, ct).ConfigureAwait(false);
         }
-        catch (HarnessStoreException error) when (error.Code == "steer_invalid")
+        catch (HarnessStoreException error) when (error.Code is "steer_invalid" or "payload_size_exceeded")
         {
-            // Lone surrogates pass the length checks above but are not valid text to store.
-            return BoundedError(400, "invalid_steer_text", "text must be valid UTF-16 text.");
+            // Lone surrogates pass the length checks above but are not valid text to store; a
+            // payload overflow is defense-in-depth for a byte bound the checks above keep.
+            return BoundedError(400, "invalid_steer_text", error.Code == "steer_invalid"
+                ? "text must be valid UTF-16 text."
+                : $"text exceeds {AgentSteerLimits.MaxBytes:N0} UTF-8 bytes.");
         }
 
         return outcome switch
@@ -115,7 +125,7 @@ public sealed class AgentSteersService
             RunSteerAppendOutcome.RunNotFound => BoundedError(404, "run_not_found", "Run not found."),
             RunSteerAppendOutcome.RunNotSteerable => NotSteerable(),
             RunSteerAppendOutcome.QueueFull => BoundedError(409, "steer_queue_full",
-                $"At most {RunSteerContract.MaxPending} steers, {RunSteerContract.MaxPendingCharacters:N0} characters in all, can wait for one run."),
+                $"At most {RunSteerContract.MaxPending} steers, {RunSteerContract.MaxPendingBytes:N0} bytes in all, can wait for one run."),
             RunSteerAppendOutcome.IdempotencyConflict => BoundedError(409, "idempotency_conflict",
                 "This steer_id was already used with other text or images."),
             _ => BoundedError(500, "steer_failed", "The steer could not be stored."),

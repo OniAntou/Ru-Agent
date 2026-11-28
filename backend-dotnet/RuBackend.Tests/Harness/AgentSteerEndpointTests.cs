@@ -130,6 +130,42 @@ public sealed partial class AgentInputEndpointTests
         }
     }
 
+    [Fact]
+    public async Task A_steer_over_the_utf8_byte_bound_is_refused_and_not_stored()
+    {
+        var wsPath = CreateTempWorkspace(out var dataPaths);
+        BackendWebApplicationFactory? factory = null;
+        try
+        {
+            var runner = new RecordingRunner(AskUserStep("Which environment?", "staging"), FinalStep("done"));
+            factory = new BackendWebApplicationFactory(dataPaths: dataPaths, modelStepRunner: runner);
+            var client = factory.CreateAuthenticatedClient();
+            var sessionId = await CreateSessionAsync(client);
+            var created = await CreateRunAndTrustAsync(client, sessionId, wsPath, "steer over the byte bound");
+            var runId = created.GetProperty("run_id").GetString()!;
+            Assert.NotNull(await WaitForInputRequestAsync(client, runId, StateDeadline));
+
+            // 400,000 CJK characters are 1.2 MB of UTF-8: under the character bound, so only the
+            // byte bound can refuse the steer. It used to escape the service as HTTP 500 once
+            // the payload store rejected the oversized text.
+            using (var steer = await client.PostAsJsonAsync($"/agent/v1/runs/{runId}/steers",
+                       new { steer_id = NewSteerId(), text = new string('\u4e2d', 400_000) }))
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, steer.StatusCode);
+                var body = await steer.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.Equal("invalid_steer_text", body.GetProperty("error_code").GetString());
+            }
+
+            Assert.Empty(await ListSteersAsync(client, runId));
+        }
+        finally
+        {
+            factory?.Dispose();
+            try { Directory.Delete(Path.GetDirectoryName(wsPath)!, true); } catch { }
+            SqliteConnectionClear(dataPaths);
+        }
+    }
+
     /// <summary>Lets the run's own prompt through and refuses only the steer.</summary>
     private sealed class BlockSteerRunner : RuBackend.Harness.Hooks.IHookRunner
     {

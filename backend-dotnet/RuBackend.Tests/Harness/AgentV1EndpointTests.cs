@@ -272,6 +272,32 @@ public sealed class AgentV1EndpointTests
     }
 
     [Fact]
+    public async Task Create_run_refuses_a_prompt_over_the_utf8_bound_though_under_the_character_bound()
+    {
+        using var factory = new BackendWebApplicationFactory();
+        using var client = factory.CreateAuthenticatedClient();
+        var sessionId = await CreateSessionAsync(client);
+
+        // 400,000 CJK characters are 1.2 MB of UTF-8: under the 1,000,000-character bound, so
+        // only the byte bound can refuse the prompt. It used to reach the UserPrompt payload
+        // store and answer 400 with the storage code instead of invalid_prompt.
+        using var response = await client.PostAsJsonAsync(
+            "/agent/v1/runs",
+            new
+            {
+                session_id = sessionId,
+                workspace_path = Path.GetTempPath(),
+                prompt = new string('\u4e2d', 400_000),
+                preset = "standard",
+                idempotency_key = "prompt-byte-bound-over",
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("invalid_prompt", json.GetProperty("error_code").GetString());
+    }
+
+    [Fact]
     public async Task Create_run_rejects_more_images_than_one_message_carries()
     {
         using var factory = new BackendWebApplicationFactory();

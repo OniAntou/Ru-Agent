@@ -130,10 +130,14 @@ public sealed class AgentRunCreationService
                 return BoundedError(400, "invalid_prompt", "prompt invalid.");
             }
         }
-        else if (prompt.Length > AgentRunLimits.MaxPromptChars)
+        else if (prompt.Length > AgentRunLimits.MaxPromptChars
+            || Encoding.UTF8.GetByteCount(prompt) > AgentRunLimits.MaxPromptBytes)
         {
+            // The prompt is stored as a UTF-8 UserPrompt payload, so the character bound alone
+            // let a non-ASCII prompt overflow the payload and surface as a storage error. Refuse
+            // it here, before workspace admission can leave state behind.
             return BoundedError(400, "invalid_prompt",
-                $"prompt exceeds {AgentRunLimits.MaxPromptChars:N0} characters.");
+                $"prompt exceeds {AgentRunLimits.MaxPromptBytes:N0} UTF-8 bytes or {AgentRunLimits.MaxPromptChars:N0} characters.");
         }
 
         // Session-backed preset ladder: plan / standard / full_access. Empty

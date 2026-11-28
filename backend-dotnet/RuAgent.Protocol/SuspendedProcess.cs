@@ -273,25 +273,46 @@ public static class SuspendedProcess
         }
     }
 
+    /// <summary>
+    /// Length of the command line <c>CreateProcessW</c> would receive for this file name
+    /// and argument list, counted in UTF-16 characters the way Windows measures its
+    /// 32,767-character limit. Callers use it to refuse a launch that cannot start before
+    /// it is approved or dispatched. The length includes the quoting this starter applies,
+    /// so it matches the line built by <see cref="StartSuspended"/> exactly.
+    /// </summary>
+    public static int MeasureCommandLine(string fileName, IReadOnlyList<string> argumentList)
+    {
+        ArgumentNullException.ThrowIfNull(fileName);
+        ArgumentNullException.ThrowIfNull(argumentList);
+        return BuildCommandLineText(fileName, argumentList).Length;
+    }
+
     private static string BuildCommandLine(ProcessStartInfo startInfo)
     {
-        var builder = new StringBuilder();
-        AppendQuoted(builder, startInfo.FileName);
         if (startInfo.ArgumentList.Count > 0)
         {
-            foreach (var argument in startInfo.ArgumentList)
-            {
-                builder.Append(' ');
-                AppendArgument(builder, argument);
-            }
-
-            return builder.ToString();
+            return BuildCommandLineText(startInfo.FileName, startInfo.ArgumentList);
         }
 
+        var builder = new StringBuilder();
+        AppendQuoted(builder, startInfo.FileName);
         if (!string.IsNullOrWhiteSpace(startInfo.Arguments))
         {
             builder.Append(' ');
             builder.Append(startInfo.Arguments);
+        }
+
+        return builder.ToString();
+    }
+
+    private static string BuildCommandLineText(string fileName, IReadOnlyList<string> argumentList)
+    {
+        var builder = new StringBuilder();
+        AppendQuoted(builder, fileName);
+        foreach (var argument in argumentList)
+        {
+            builder.Append(' ');
+            AppendArgument(builder, argument);
         }
 
         return builder.ToString();

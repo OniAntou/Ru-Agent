@@ -169,7 +169,7 @@ public sealed class AgentToolDefinitionCatalogTests
     {
         var write = Properties("write_file");
         Assert.Equal(["path", "content"], Required("write_file"));
-        Assert.Equal(8 * 1024 * 1024, write["content"]!["maxLength"]!.GetValue<int>());
+        Assert.Equal(AgentToolArgumentLimits.MaximumContentChars, write["content"]!["maxLength"]!.GetValue<int>());
         Assert.Equal("boolean", write["overwrite"]!["type"]!.GetValue<string>());
 
         var edit = Properties("edit_file");
@@ -179,6 +179,10 @@ public sealed class AgentToolDefinitionCatalogTests
         Assert.Equal(["old_string", "new_string"], edit["edits"]!["items"]!["required"]!.AsArray()
             .Select(item => item!.GetValue<string>()));
         Assert.Equal(1, edit["edits"]!["items"]!["properties"]!["old_string"]!["minLength"]!.GetValue<int>());
+        Assert.Equal(AgentToolArgumentLimits.MaximumContentChars,
+            edit["edits"]!["items"]!["properties"]!["old_string"]!["maxLength"]!.GetValue<int>());
+        Assert.Equal(AgentToolArgumentLimits.MaximumContentChars,
+            edit["edits"]!["items"]!["properties"]!["new_string"]!["maxLength"]!.GetValue<int>());
     }
 
     [Fact]

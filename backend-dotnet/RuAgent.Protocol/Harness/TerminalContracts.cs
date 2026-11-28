@@ -67,6 +67,17 @@ public static class TerminalLimits
 
     public const int MaxArguments = 1024;
     public const int MaxArgumentChars = 4096;
+
+    /// <summary>
+    /// Length of the one Windows command line a launch may build, counted the way
+    /// <c>CreateProcessW</c> receives it (quoted arguments and the executable path
+    /// included). Windows rejects any longer line, so the resolver refuses it here with
+    /// a named code before approval or dispatch instead of launching a call that can
+    /// only fail as <c>process_start_failed</c>. 30,000 stays under the documented
+    /// 32,767-character limit with room for quoting expansions.
+    /// </summary>
+    public const int MaxCommandLineChars = 30_000;
+
     public const int MaxScriptChars = 200_000;
     public const int MaxExecutableChars = 2048;
     public const int MaxCanonicalExecutableChars = 4096;

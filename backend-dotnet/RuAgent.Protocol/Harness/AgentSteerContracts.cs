@@ -15,14 +15,23 @@ public static class AgentSteerLimits
     /// </summary>
     public const int MaxCharacters = AgentRunLimits.MaxPromptChars;
 
+    /// <summary>
+    /// UTF-8 bytes of one steer: the same bound as a run prompt. A steer is stored as a
+    /// <c>UserPrompt</c> payload, so the character bound alone let non-ASCII text overflow it.
+    /// </summary>
+    public const int MaxBytes = AgentRunLimits.MaxPromptBytes;
+
     /// <summary>Steers waiting at once for one run.</summary>
     public const int MaxPending = 8;
 
     /// <summary>
-    /// Characters of all steers waiting for one run together. It keeps the steer list, which
-    /// carries each waiting steer's text, well under a client's 8 MiB response bound.
+    /// UTF-8 bytes of all steers waiting for one run together. The waiting list is returned
+    /// whole, and its JSON escapes every control and non-ASCII character to at most six
+    /// bytes, so a one-MiB text budget stays well under a client's 8 MiB response bound.
+    /// A character budget could not make that promise: eight one-million-character steers
+    /// serialize to tens of megabytes.
     /// </summary>
-    public const int MaxPendingCharacters = 8_000_000;
+    public const int MaxPendingBytes = 1024 * 1024;
 
     /// <summary>Images one steer may carry; the same per-message bound as a run.</summary>
     public const int MaxImages = AgentRunLimits.MaxImages;

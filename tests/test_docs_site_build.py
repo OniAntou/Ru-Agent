@@ -70,3 +70,137 @@ def test_prepare_refuses_a_destination_inside_the_source_docs(tmp_path, monkeypa
 
     with pytest.raises(ValueError, match="source documentation"):
         build.prepare_work_directory(source_docs / "scratch")
+
+
+def test_prepare_output_refuses_an_unowned_nonempty_directory(tmp_path):
+    build = _load_build()
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    sentinel = victim / "keep.txt"
+    sentinel.write_text("do not delete", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="does not own"):
+        build.prepare_output_directory(victim)
+
+    assert sentinel.read_text(encoding="utf-8") == "do not delete"
+    assert not (victim / build.OUT_MARKER).exists()
+
+
+def test_prepare_output_accepts_a_directory_that_carries_the_ownership_marker(tmp_path):
+    build = _load_build()
+    owned = tmp_path / "owned"
+    (owned / "old-page").mkdir(parents=True)
+    marker = owned / build.OUT_MARKER
+    marker.write_text("stale marker\n", encoding="utf-8")
+
+    prepared = build.prepare_output_directory(owned)
+
+    assert prepared == owned.resolve()
+    assert marker.read_text(encoding="utf-8") == "ru-docs-site\n"
+    assert (owned / "old-page").is_dir()
+
+
+def test_prepare_output_accepts_and_marks_an_empty_or_missing_directory(tmp_path):
+    build = _load_build()
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    missing = tmp_path / "missing"
+
+    assert build.prepare_output_directory(empty) == empty.resolve()
+    assert build.prepare_output_directory(missing) == missing.resolve()
+    assert (empty / build.OUT_MARKER).read_text(encoding="utf-8") == "ru-docs-site\n"
+    assert (missing / build.OUT_MARKER).read_text(encoding="utf-8") == "ru-docs-site\n"
+
+
+def test_prepare_output_adopts_the_default_site_directory(tmp_path, monkeypatch):
+    build = _load_build()
+    repository = tmp_path / "repo"
+    (repository / "docs").mkdir(parents=True)
+    (repository / "docs-site").mkdir()
+    monkeypatch.setattr(build, "ROOT", repository)
+    monkeypatch.setattr(build, "HERE", repository / "docs-site")
+    site = repository / "site"
+    site.mkdir()
+    previous = site / "index.html"
+    previous.write_text("previous build", encoding="utf-8")
+
+    prepared = build.prepare_output_directory(site)
+
+    assert prepared == site.resolve()
+    assert previous.read_text(encoding="utf-8") == "previous build"
+    assert (site / build.OUT_MARKER).is_file()
+
+
+@pytest.mark.parametrize(
+    ("relative", "message"),
+    [
+        ("docs", "source documentation"),
+        ("docs/guide", "source documentation"),
+        ("docs-site", "docs-site"),
+        ("docs-site/.build", "docs-site"),
+    ],
+)
+def test_prepare_output_refuses_the_source_tree_and_the_builder_directory(tmp_path, monkeypatch, relative, message):
+    build = _load_build()
+    repository = tmp_path / "repo"
+    (repository / "docs" / "guide").mkdir(parents=True)
+    (repository / "docs-site").mkdir()
+    monkeypatch.setattr(build, "ROOT", repository)
+    monkeypatch.setattr(build, "HERE", repository / "docs-site")
+
+    with pytest.raises(ValueError, match=message):
+        build.prepare_output_directory(repository / relative)
+
+
+def test_prepare_output_refuses_a_file_target(tmp_path):
+    build = _load_build()
+    target = tmp_path / "out.txt"
+    target.write_text("not a directory", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="not a directory"):
+        build.prepare_output_directory(target)
+
+
+def test_main_refuses_an_unowned_out_directory_before_staging(tmp_path, monkeypatch):
+    build = _load_build()
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    sentinel = victim / "keep.txt"
+    sentinel.write_text("do not delete", encoding="utf-8")
+    monkeypatch.setattr(build, "stage", lambda _destination: pytest.fail("stage must not run for an unowned --out"))
+
+    with pytest.raises(ValueError, match="does not own"):
+        build.main(["--work", str(tmp_path / "work"), "--out", str(victim)])
+
+    assert sentinel.read_text(encoding="utf-8") == "do not delete"
+    assert not (tmp_path / "work").exists()
+
+
+def test_main_refuses_the_repository_or_an_ancestor_as_out(tmp_path, monkeypatch):
+    build = _load_build()
+    monkeypatch.setattr(build, "stage", lambda _destination: pytest.fail("stage must not run for a dangerous --out"))
+
+    with pytest.raises(ValueError, match="repository root"):
+        build.main(["--work", str(tmp_path / "work"), "--out", str(build.ROOT)])
+    with pytest.raises(ValueError, match="parent of the repository"):
+        build.main(["--work", str(tmp_path / "work"), "--out", str(build.ROOT.parent)])
+    assert not (tmp_path / "work").exists()
+
+
+def test_stage_only_does_not_validate_or_touch_out(tmp_path, monkeypatch):
+    build = _load_build()
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    sentinel = victim / "keep.txt"
+    sentinel.write_text("do not delete", encoding="utf-8")
+    monkeypatch.setattr(
+        build, "stage", lambda _destination: {"files": 0, "to_github": 0, "missing": 0, "outside": 0}
+    )
+    monkeypatch.setattr(build, "navigation", lambda _staged_root: [])
+    monkeypatch.setattr(build, "write_cover", lambda _staged_root, _nav: None)
+    monkeypatch.setattr(build, "write_config", lambda _staged_root, _config_path, _nav: None)
+
+    assert build.main(["--work", str(tmp_path / "work"), "--out", str(victim), "--stage-only"]) == 0
+
+    assert sentinel.read_text(encoding="utf-8") == "do not delete"
+    assert [entry.name for entry in victim.iterdir()] == ["keep.txt"]

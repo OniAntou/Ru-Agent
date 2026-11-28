@@ -3,6 +3,7 @@ import difflib
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -117,6 +118,16 @@ def export_patch(task, workspace, output):
     return {"task_id": task.id, "patch": str(output)}
 
 
+# Git declares symlinks and binary blobs on dedicated header lines. Match those lines only, so
+# ordinary text such as "limit = 120000" added by a candidate is not mistaken for a symlink mode.
+UNSAFE_PATCH_LINES = re.compile(r"(?m)^(?:(?:new file mode|old mode|new mode) 120000|GIT binary patch)\s*$")
+
+
+def _reject_unsafe_patch(content):
+    if UNSAFE_PATCH_LINES.search(content):
+        raise ValueError("only regular text source patches are admitted")
+
+
 def grade_patch(task, patch, destination):
     if task.suite not in {"swe", "everyday", "repository"}:
         raise ValueError("patch grading requires SWE, Everyday or repository suite")
@@ -129,9 +140,7 @@ def grade_patch(task, patch, destination):
         relative = line.split("\t")[-1]
         if not task.editable(relative) or ".." in Path(relative).parts:
             raise ValueError("patch edits outside allowed sources")
-    content = patch.read_text(encoding="utf-8")
-    if "120000" in content or "GIT binary patch" in content:
-        raise ValueError("only regular text source patches are admitted")
+    _reject_unsafe_patch(patch.read_text(encoding="utf-8"))
     git(workspace, "apply", "--check", "--", str(patch.resolve()))
     git(workspace, "apply", "--", str(patch.resolve()))
     result = grade(task, workspace)

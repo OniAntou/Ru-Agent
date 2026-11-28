@@ -193,3 +193,54 @@ def test_private_task_root_reuses_prepare_and_trusted_grader_without_copying_ora
     assert benchmark.grade(selected[0], workspace)["reward"] == 0
     benchmark.apply_reference(selected[0], workspace)
     assert benchmark.grade(selected[0], workspace)["reward"] == 1
+
+
+def test_patch_admission_allows_text_lines_that_contain_the_symlink_mode_digits():
+    patch = (
+        "diff --git a/src/limits.py b/src/limits.py\n"
+        "--- a/src/limits.py\n"
+        "+++ b/src/limits.py\n"
+        "@@ -1,2 +1,2 @@\n"
+        " original = 1\n"
+        "-limit = 100\n"
+        "+limit = 120000\n"
+    )
+
+    benchmark._reject_unsafe_patch(patch)
+
+
+@pytest.mark.parametrize("mode_line", ["new file mode 120000", "old mode 120000", "new mode 120000"])
+def test_patch_admission_rejects_symlink_mode_lines(mode_line):
+    patch = "diff --git a/link b/link\n" + mode_line + "\nindex 0000000..1234567\n"
+
+    with pytest.raises(ValueError, match="regular text source patches"):
+        benchmark._reject_unsafe_patch(patch)
+
+
+def test_patch_admission_rejects_binary_patches():
+    patch = (
+        "diff --git a/asset.bin b/asset.bin\n"
+        "new file mode 100644\n"
+        "GIT binary patch\n"
+        "literal 4\n"
+        "LcmZ?wN?4Bu\n"
+        "\n"
+    )
+
+    with pytest.raises(ValueError, match="regular text source patches"):
+        benchmark._reject_unsafe_patch(patch)
+
+
+def test_grade_patch_admits_a_text_patch_whose_new_line_is_the_symlink_mode_digits(tmp_path):
+    task = benchmark.find_task("everyday", "py-stable-dedupe")
+    trial = benchmark.prepare(task, tmp_path / "author")
+    workspace = Path(trial["workspace"])
+    source = workspace / "src" / "records.py"
+    source.write_text(source.read_text(encoding="utf-8") + "\nLIMIT = 120000\n", encoding="utf-8", newline="\n")
+    patch = tmp_path / "text.patch"
+    patch.write_text(benchmark.git(workspace, "diff", "HEAD"), encoding="utf-8", newline="")
+
+    assert "+LIMIT = 120000" in patch.read_text(encoding="utf-8")
+    result = benchmark.grade_patch(task, patch, tmp_path / "evaluate")
+
+    assert result["status"] in {"passed", "failed"}

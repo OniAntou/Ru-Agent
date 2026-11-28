@@ -56,6 +56,7 @@ FONTS = (
     "&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
 )
 WORK_MARKER = ".ru-docs-work"
+OUT_MARKER = ".ru-docs-out"
 
 LINK = re.compile(r"(?<!\!)\]\(([^)\s]+?)(\s+\"[^\"]*\")?\)")
 IMAGE = re.compile(r"\!\[[^\]]*\]\(([^)\s]+?)\)")
@@ -162,6 +163,46 @@ def prepare_work_directory(work: Path) -> Path:
     work.mkdir(parents=True, exist_ok=True)
     marker.write_text("ru-docs-site\n", encoding="utf-8")
     return destination
+
+
+def prepare_output_directory(out: Path) -> Path:
+    """Refuse an output directory the builder does not own before MkDocs can clean it.
+
+    MkDocs deletes every non-hidden entry of its ``site_dir`` on a non-dirty build, so an
+    ``--out`` that points at an existing directory by mistake (``--out docs``) would lose its
+    contents. Ownership is recorded in ``OUT_MARKER``; the default gitignored ``site`` is
+    adopted as-is so an ordinary rebuild keeps working.
+    """
+    out = out.resolve()
+    repository = ROOT.resolve()
+    source_docs = (ROOT / "docs").resolve()
+    script_directory = HERE.resolve()
+    default_site = (repository / "site").resolve()
+
+    if out in repository.parents:
+        raise ValueError(
+            "--out must not name a parent of the repository; MkDocs deletes the contents of its site directory"
+        )
+    if out == repository:
+        raise ValueError("--out must name a dedicated site directory, not the repository root")
+    if out == source_docs or source_docs in out.parents:
+        raise ValueError("--out must not be the source documentation tree or a directory inside it")
+    if out == script_directory or script_directory in out.parents:
+        raise ValueError("--out must be outside docs-site/, the builder never cleans its own tree")
+    if out.exists() and not out.is_dir():
+        raise ValueError(f"--out {out} exists and is not a directory; choose a site directory")
+
+    marker = out / OUT_MARKER
+    if out.is_dir() and any(out.iterdir()) and out != default_site and not marker.is_file():
+        raise ValueError(
+            f"--out {out} is a non-empty directory this builder does not own; MkDocs deletes every "
+            f"non-hidden entry in it. Choose a new or empty directory, or add {OUT_MARKER} to the "
+            "directory after clearing its existing contents"
+        )
+
+    out.mkdir(parents=True, exist_ok=True)
+    marker.write_text("ru-docs-site\n", encoding="utf-8")
+    return out
 
 
 def stage(destination: Path) -> dict[str, int]:
@@ -335,6 +376,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--stage-only", action="store_true", help="stage the documents and write the config only")
     args = parser.parse_args(argv)
 
+    # Check the output directory first: MkDocs deletes non-hidden entries, so a mistaken --out must
+    # fail before staging work starts. --stage-only never builds a site and never validates --out.
+    out: Path | None = None if args.stage_only else prepare_output_directory(Path(args.out))
     work = Path(args.work).resolve()
     staged_root = prepare_work_directory(work)
     report = stage(staged_root)
@@ -348,7 +392,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.stage_only:
         return 0
-    out = Path(args.out).resolve()
+    assert out is not None  # --stage-only returned above
     result = subprocess.run(
         [sys.executable, "-m", "mkdocs", "build", "--config-file", str(config_path), "--site-dir", str(out)],
         check=False,

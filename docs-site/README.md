@@ -27,6 +27,14 @@ python -m venv .venv-docs
 - `--work` must point to a dedicated scratch directory. The builder refuses the repository root,
   the source `docs/` tree and an existing staged `docs/` directory it does not own; it records
   ownership in `.ru-docs-work`. The default `docs-site/.build` remains supported.
+- `--out` must point to a new or empty directory, the default gitignored `site`, or a directory
+  the builder already owns; ownership is recorded in `.ru-docs-out`. Because MkDocs deletes
+  every non-hidden entry of the output directory, the builder checks `--out` before staging and
+  refuses the repository root, any parent of it, the source `docs/` tree, `docs-site/`, a file,
+  and any other non-empty directory it does not own. A legacy `site` directory from an older
+  checkout is adopted as the default output; any other existing output directory must be emptied
+  or marked once with `.ru-docs-out` before it can be reused. `--stage-only` never reads or
+  validates `--out`.
 
 ## Look and feel
 

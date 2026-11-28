@@ -276,8 +276,39 @@ public sealed class ChatComposerViewModelTests
         var status = ChatComposerViewModel.PromptLimitStatus(prompt);
 
         Assert.NotNull(status);
+        // Both bounds are named: the character bound is the outer UI bound and the UTF-8
+        // byte bound is what the Host stores as the prompt payload.
         Assert.Contains(RuAgent.Protocol.Harness.AgentRunLimits.MaxPromptChars.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), status);
+        Assert.Contains(RuAgent.Protocol.Harness.AgentRunLimits.MaxPromptBytes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), status);
+        Assert.Contains("Shorten the message or attach a smaller file.", status);
         Assert.Null(ChatComposerViewModel.PromptLimitStatus("short"));
+    }
+
+    [Fact]
+    public void A_prompt_under_the_character_bound_but_over_the_utf8_byte_bound_is_refused()
+    {
+        const int characters = RuAgent.Protocol.Harness.AgentRunLimits.MaxPromptChars;
+        const int bytes = RuAgent.Protocol.Harness.AgentRunLimits.MaxPromptBytes;
+        // One million ASCII characters is the character bound exactly and only 1,000,000
+        // bytes: the character bound alone used to accept it.
+        Assert.Null(ChatComposerViewModel.PromptLimitStatus(new string('x', characters)));
+
+        // 400,000 CJK characters is under the character bound but three bytes each, so the
+        // Host would refuse the stored prompt with a storage error.
+        var cjk = new string('\u4e2d', 400_000);
+        var refused = ChatComposerViewModel.PromptLimitStatus(cjk);
+        Assert.NotNull(refused);
+        Assert.Contains("400,000", refused);
+        Assert.Contains(bytes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), refused);
+
+        // Two bytes per character lands exactly at the byte bound while staying under the
+        // character bound: that prompt still fits both.
+        var exactlyAtByteBound = new string('\u00e9', bytes / 2);
+        Assert.Equal(bytes, System.Text.Encoding.UTF8.GetByteCount(exactlyAtByteBound));
+        Assert.Null(ChatComposerViewModel.PromptLimitStatus(exactlyAtByteBound));
+
+        // One character past the byte bound is refused by the byte bound alone.
+        Assert.NotNull(ChatComposerViewModel.PromptLimitStatus(exactlyAtByteBound + "\u00e9"));
     }
 
     [Fact]
@@ -378,6 +409,41 @@ public sealed class ChatComposerViewModelTests
 
         Assert.Equal(new[] { "notes.md", "later.md" }, _composer.Attachments.Select(item => item.FileName));
         Assert.Equal(2, _drafts.RestoreAttachments("sess-a").Count);
+    }
+
+    [Fact]
+    public void A_steer_whose_chat_was_left_waits_in_that_chats_draft_only()
+    {
+        // The send cleared the composer; a switch happened before the POST answered, so the
+        // live composer belongs to another session now.
+        var shot = Image("shot.png");
+        Assert.True(_composer.TryAddAttachment("sess-a", "review this", shot));
+        var sent = _composer.TakeSnapshot("review this");
+        _composer.ClearAfterSend("sess-a");
+        _composer.EditDraft("sess-b", "b work");
+        _replaced.Clear();
+
+        Assert.True(_composer.ReturnToDraft("sess-a", sent.Text, sent.Attachments));
+
+        // Nothing on screen moved, and the message waits with the session that sent it.
+        Assert.Empty(_replaced);
+        Assert.Empty(_composer.Attachments);
+        Assert.Equal("b work", _drafts.Restore("sess-b"));
+        Assert.Equal("review this", _drafts.Restore("sess-a"));
+        Assert.Equal("shot.png", Assert.Single(_drafts.RestoreAttachments("sess-a")).FileName);
+    }
+
+    [Fact]
+    public void A_steer_kept_for_a_left_chat_goes_ahead_of_text_typed_there_since()
+    {
+        var sent = _composer.TakeSnapshot("steer text");
+        _composer.EditDraft("sess-a", "typed since");
+        _replaced.Clear();
+
+        Assert.True(_composer.ReturnToDraft("sess-a", sent.Text, sent.Attachments));
+
+        Assert.Equal("steer text" + Environment.NewLine + "typed since", _drafts.Restore("sess-a"));
+        Assert.Empty(_replaced);
     }
 
     private static ImageAttachmentItem Image(string name) => new() { FileName = name, IsImage = true };

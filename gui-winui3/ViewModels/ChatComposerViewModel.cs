@@ -240,6 +240,38 @@ public sealed partial class ChatComposerViewModel : ObservableObject
         if (index > 0) ReportRetention(_drafts.TrySave(sessionId, liveText, Attachments));
     }
 
+    /// <summary>
+    /// Keeps a message whose send outlived its chat in that session's draft. The live
+    /// composer belongs to whichever chat is on screen now, so neither the text box, its
+    /// attachments nor the queue are touched. Text and files the session kept when it was
+    /// left stay after this message, as <see cref="ReturnAttachments"/> keeps that order
+    /// for the live composer.
+    /// </summary>
+    /// <returns>False when the draft store refused the content at its retention bound.</returns>
+    internal bool ReturnToDraft(string sessionId, string text, IEnumerable<ImageAttachmentItem> attachments)
+    {
+        ArgumentNullException.ThrowIfNull(attachments);
+        var merged = new List<ImageAttachmentItem>();
+        foreach (var attachment in attachments) AddDraftAttachment(merged, attachment);
+        foreach (var attachment in _drafts.RestoreAttachments(sessionId)) AddDraftAttachment(merged, attachment);
+        string retained = _drafts.Restore(sessionId);
+        string mergedText = string.IsNullOrEmpty(retained) ? text : text + Environment.NewLine + retained;
+        return _drafts.TrySave(sessionId, mergedText, merged);
+    }
+
+    /// <summary>A draft attachment is the same chip when the id or the file matches.</summary>
+    private static void AddDraftAttachment(List<ImageAttachmentItem> attachments, ImageAttachmentItem attachment)
+    {
+        if (attachments.Any(existing => IsSameDraftAttachment(existing, attachment))) return;
+        attachments.Add(attachment);
+    }
+
+    private static bool IsSameDraftAttachment(ImageAttachmentItem left, ImageAttachmentItem right) =>
+        string.Equals(left.Id, right.Id, StringComparison.Ordinal)
+        || (!string.IsNullOrEmpty(left.FilePath)
+            && !string.IsNullOrEmpty(right.FilePath)
+            && string.Equals(left.FilePath, right.FilePath, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Empties the text only, as when typed "Continue" resumes a run.</summary>
     internal void ClearText() => TextReplaced?.Invoke(string.Empty);
 
@@ -341,16 +373,20 @@ public sealed partial class ChatComposerViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The error shown when the composed prompt would exceed the Host's bound. The
+    /// The error shown when the composed prompt would exceed either Host bound. The
     /// Host rejects the whole create call, so the GUI must refuse before sending
-    /// rather than let a 5 MiB text attachment turn into a failed turn.
+    /// rather than let a 5 MiB text attachment turn into a failed turn. Both bounds
+    /// are checked: the character bound is the outer UI bound, and the UTF-8 byte
+    /// bound is what the Host stores, so one non-ASCII text file can pass the first
+    /// and still overflow the second.
     /// </summary>
     public static string? PromptLimitStatus(string effectivePrompt)
     {
-        var length = effectivePrompt.Length;
-        return length <= AgentRunLimits.MaxPromptChars
+        int characters = effectivePrompt.Length;
+        int bytes = System.Text.Encoding.UTF8.GetByteCount(effectivePrompt);
+        return characters <= AgentRunLimits.MaxPromptChars && bytes <= AgentRunLimits.MaxPromptBytes
             ? null
-            : $"Prompt is {length.ToString("N0", CultureInfo.InvariantCulture)} / {AgentRunLimits.MaxPromptChars.ToString("N0", CultureInfo.InvariantCulture)} characters. Shorten the message or attach a smaller file.";
+            : $"Prompt is {characters.ToString("N0", CultureInfo.InvariantCulture)} / {AgentRunLimits.MaxPromptChars.ToString("N0", CultureInfo.InvariantCulture)} characters and {bytes.ToString("N0", CultureInfo.InvariantCulture)} / {AgentRunLimits.MaxPromptBytes.ToString("N0", CultureInfo.InvariantCulture)} UTF-8 bytes. Shorten the message or attach a smaller file.";
     }
 
     /// <summary>

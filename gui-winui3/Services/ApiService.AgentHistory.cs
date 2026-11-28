@@ -542,21 +542,23 @@ namespace RuApp.Services
         /// <summary>
         /// The steers this session's runs never read, so a reopened chat can show them. They
         /// stay with the session and its next run reads them; this window sends nothing again.
+        /// Null when the list could not be read: callers must not mistake a failed read for
+        /// "this session has no unread steers".
         /// </summary>
-        public async Task<IReadOnlyList<RetainedSteerMessage>> ListSessionReturnedSteersAsync(
+        public async Task<IReadOnlyList<RetainedSteerMessage>?> ListSessionReturnedSteersAsync(
             string sessionId, CancellationToken cancellationToken)
         {
             try
             {
                 using var response = await _httpClient.GetAsync(
                     $"{_baseUrl}/agent/v1/sessions/{Uri.EscapeDataString(sessionId)}/steers", cancellationToken);
-                if (!response.IsSuccessStatusCode) return Array.Empty<RetainedSteerMessage>();
+                if (!response.IsSuccessStatusCode) return null;
                 using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
                 using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
                 if (!document.RootElement.TryGetProperty("steers", out var steers)
                     || steers.ValueKind != JsonValueKind.Array)
                 {
-                    return Array.Empty<RetainedSteerMessage>();
+                    return null;
                 }
 
                 var returned = new List<RetainedSteerMessage>();
@@ -576,7 +578,7 @@ namespace RuApp.Services
             }
             catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException)
             {
-                return Array.Empty<RetainedSteerMessage>();
+                return null;
             }
         }
 

@@ -190,21 +190,4 @@ public sealed class TuiSessionRenderer
             return false;
         }
     }
-
-
-}
-
-public static class TuiEventRenderer
-{
-    public static void RenderFrame(SseFrame frame, TextWriter writer)
-    {
-        var renderer = new TuiSessionRenderer(writer);
-        renderer.RenderFrame(frame);
-    }
-
-    public static void RenderEnvelope(HarnessSafeEventEnvelope envelope, TextWriter writer)
-    {
-        var renderer = new TuiSessionRenderer(writer);
-        renderer.RenderEnvelope(envelope);
-    }
 }

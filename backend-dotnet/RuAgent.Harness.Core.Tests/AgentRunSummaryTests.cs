@@ -13,7 +13,7 @@ public sealed class AgentRunSummaryTests
         var summary = AgentRunSummary.FromTerminalRun(
             MakeRun(HarnessRunState.Completed),
             "Test Agent",
-            new AgentRunSummaryMetrics(5, 1, 0, 0, true, false));
+            new AgentRunSummaryMetrics(5, 1, true, false));
 
         Assert.Equal("succeeded", summary.Status);
         Assert.Equal("unverified", summary.VerificationState);
@@ -36,7 +36,7 @@ public sealed class AgentRunSummaryTests
     public void Summary_rejects_unsafe_label_and_out_of_range_counts()
     {
         Assert.Throws<ArgumentException>(() => new AgentRunSummary(
-            "failed", "unverified", "D:\\secret", 0, 0, 0, 0));
+            "failed", "unverified", "D:\\secret", 0, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AgentRunSummary(
             "failed", "unverified", "Workspace", AgentRunSummary.MaximumCount + 1));
     }

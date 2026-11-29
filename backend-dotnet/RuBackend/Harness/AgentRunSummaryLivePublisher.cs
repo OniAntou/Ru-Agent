@@ -158,9 +158,7 @@ public sealed partial class AgentRunSummaryLivePublisher : IAgentActivitySink
             summary.VerificationState,
             summary.WorkspaceLabel,
             summary.FilesScanned,
-            summary.FilesChanged,
-            summary.FilesCreated,
-            summary.FilesDeleted);
+            summary.FilesChanged);
         var data = AgentRunSummaryWireCodec.Serialize(wire);
         _liveEvents.TryPublish(run.RunId, "agent.summary", data);
         return true;
@@ -310,8 +308,6 @@ public sealed partial class AgentRunSummaryLivePublisher : IAgentActivitySink
                 return new AgentRunSummaryMetrics(
                     _filesScanned == 0 ? null : _filesScanned,
                     _filesChanged == 0 ? null : _filesChanged,
-                    null,
-                    null,
                     _hasConfirmedMutation,
                     _hasUnconfirmedMutation);
             }

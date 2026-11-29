@@ -24,7 +24,6 @@ public sealed class ScriptedModelStepRunner : IModelStepRunner
 {
     public const string EnvironmentVariable = "RU_SCRIPTED_MODEL";
     private const string ProjectionCursorPlaceholder = "$next_offset";
-    private const string LegacyProjectionCursorPlaceholder = "$projection_next_offset";
     private const string ProjectionSpoolIdPlaceholder = "$projection_spool_id";
     private const int MaxScriptedCallsPerStep = 8;
     private const int MaximumScriptedReasoningCharacters = 4_000;
@@ -422,8 +421,7 @@ public sealed class ScriptedModelStepRunner : IModelStepRunner
         && string.Equals(value.GetString(), placeholder, StringComparison.Ordinal);
 
     private static bool IsOffsetCursorPlaceholder(JsonElement arguments) =>
-        IsPlaceholder(arguments, "offset", ProjectionCursorPlaceholder)
-        || IsPlaceholder(arguments, "offset", LegacyProjectionCursorPlaceholder);
+        IsPlaceholder(arguments, "offset", ProjectionCursorPlaceholder);
 
     private static bool TryReadProjectionCursor(string content, out int cursor, out bool hasMore)
     {
@@ -434,6 +432,9 @@ public sealed class ScriptedModelStepRunner : IModelStepRunner
         {
             using var document = JsonDocument.Parse(content);
             var root = document.RootElement;
+            // Tool output stored before the projection rename still carries the legacy
+            // keys; the reader accepts them for live compatibility. Only the input
+            // placeholder follows the current name.
             if (TryReadCursor(root, "next_offset", "has_more", out cursor, out hasMore)
                 || TryReadCursor(root, "projection_next_offset", "projection_has_more", out cursor, out hasMore))
             {

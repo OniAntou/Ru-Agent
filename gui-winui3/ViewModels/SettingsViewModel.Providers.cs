@@ -51,7 +51,7 @@ public sealed partial class SettingsViewModel
     [NotifyPropertyChangedFor(nameof(IsProviderManagementEnabled))]
     public partial bool IsProviderNavigationEnabled { get; private set; } = true;
     [ObservableProperty] public partial bool IsCustomSignOutVisible { get; private set; }
-    [ObservableProperty] public partial bool IsLegacyProviderVisible { get; private set; }
+    [ObservableProperty] public partial bool IsSavedProviderKeyVisible { get; private set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProviderOverviewMessage))]
     public partial string ProviderOverviewMessage { get; private set; } = string.Empty;
@@ -122,7 +122,7 @@ public sealed partial class SettingsViewModel
     private void RefreshProviderManagement()
     {
         IsCustomSignOutVisible = _lastSettings?.HasCustomKey == true;
-        IsLegacyProviderVisible = ProviderChoice is "openai" or "anthropic";
+        IsSavedProviderKeyVisible = ProviderChoice is "openai" or "anthropic";
         var rows = _modelsDevKeyIds.Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(id => new ConfiguredProviderRow(ProviderSetupGuidance.ModelsDevPrefix + id,
                 _modelsDevNames.TryGetValue(id, out var name) ? name : id, false,
@@ -131,7 +131,7 @@ public sealed partial class SettingsViewModel
         if (_lastSettings?.HasCustomKey == true ||
             string.Equals(_lastSettings?.BackendChoice, "custom", StringComparison.OrdinalIgnoreCase))
         {
-            rows.Add(new("custom", "Custom OpenAI server (legacy)", true,
+            rows.Add(new("custom", "Custom OpenAI server (saved key)", true,
                 _lastSettings?.HasCustomKey == true ? ProviderKeyStatusText.Saved(_lastSettings, "Custom OpenAI") : "Endpoint configured"));
         }
         foreach (var provider in _lastSettings?.CustomProviders ?? new())
@@ -145,9 +145,9 @@ public sealed partial class SettingsViewModel
                 $"{CustomProviderPolicy.ProtocolLabel(provider.Protocol)} · {models} · {key}"));
         }
         if (_lastSettings?.HasOpenAiKey == true)
-            rows.Add(new("openai", "OpenAI (legacy)", false, ProviderKeyStatusText.Saved(_lastSettings, "OpenAI")));
+            rows.Add(new("openai", "OpenAI (saved key)", false, ProviderKeyStatusText.Saved(_lastSettings, "OpenAI")));
         if (_lastSettings?.HasAnthropicKey == true)
-            rows.Add(new("anthropic", "Anthropic (legacy)", false, ProviderKeyStatusText.Saved(_lastSettings, "Anthropic")));
+            rows.Add(new("anthropic", "Anthropic (saved key)", false, ProviderKeyStatusText.Saved(_lastSettings, "Anthropic")));
         ConfiguredProviders.Clear();
         foreach (var row in rows.OrderBy(row => row.DisplayName, StringComparer.OrdinalIgnoreCase))
             ConfiguredProviders.Add(row);

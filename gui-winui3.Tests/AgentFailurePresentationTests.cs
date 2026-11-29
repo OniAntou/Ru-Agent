@@ -292,12 +292,12 @@ public sealed class AgentFailurePresentationTests
     {
         // The tester's session reported only "agent_create_outcome_unknown": the
         // code of the response that refused the create had been dropped by the
-        // time the reconciliation failed.
+        // time the cancellation failed.
         string status = AgentFailurePresentation.RenderCreateOutcomeUnknownStatus(
-            "scratch_workspace_unavailable", "retry reconciliation");
+            "scratch_workspace_unavailable", "retry the cancellation");
 
         Assert.Contains("scratch_workspace_unavailable", status, StringComparison.Ordinal);
-        Assert.Contains("retry reconciliation", status, StringComparison.Ordinal);
+        Assert.Contains("retry the cancellation", status, StringComparison.Ordinal);
         Assert.DoesNotContain("(last response: agent_create_outcome_unknown)", status, StringComparison.Ordinal);
     }
 
@@ -306,8 +306,9 @@ public sealed class AgentFailurePresentationTests
     {
         string status = AgentFailurePresentation.RenderCreateOutcomeUnknownStatus(null);
 
-        Assert.Contains("Use Stop", status, StringComparison.Ordinal);
+        Assert.Contains("Use Stop to cancel the unknown turn.", status, StringComparison.Ordinal);
         Assert.DoesNotContain("last response", status, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reconcile", status, StringComparison.Ordinal);
 
         // The synthetic wrapper code adds nothing a user can act on.
         string wrapped = AgentFailurePresentation.RenderCreateOutcomeUnknownStatus("agent_create_outcome_unknown");

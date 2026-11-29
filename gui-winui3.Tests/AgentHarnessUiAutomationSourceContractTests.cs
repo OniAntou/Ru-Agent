@@ -80,6 +80,19 @@ public sealed class AgentHarnessUiAutomationSourceContractTests
         Assert.Contains("RunAgentScenarioAsync", scenario, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_readiness_check_probes_the_visible_composer()
+    {
+        var scenario = File.ReadAllText(HarnessPath("UiAutomationScenario.cs"));
+
+        // The old probe waited on the hidden footer status element, which lives inside
+        // the permanently collapsed ShellStatusRow and so could never pass. Readiness
+        // now comes from the composer every scenario drives.
+        Assert.Contains("\"gui.chat_ready\"", scenario, StringComparison.Ordinal);
+        Assert.Contains("FindByAutomationId(ChatInputAutomationId)", scenario, StringComparison.Ordinal);
+        Assert.DoesNotContain("gui.backend_ready", scenario, StringComparison.Ordinal);
+    }
+
     private static List<string> DeclaredScenarios()
     {
         var program = File.ReadAllText(HarnessPath("Program.cs"));

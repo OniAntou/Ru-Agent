@@ -546,7 +546,7 @@ public sealed partial class AgentRunController
         {
             if (!OwnsReconciliation(ownershipGeneration)) return;
             _statusText = outcomeUnknown
-                ? AgentFailurePresentation.RenderCreateOutcomeUnknownStatus(lastResponse, "retry reconciliation")
+                ? AgentFailurePresentation.RenderCreateOutcomeUnknownStatus(lastResponse, "retry the cancellation")
                 : $"Cancel error: {error.Message}";
             _isBusy = false;
             _isCancelRequested = false;

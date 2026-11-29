@@ -96,6 +96,49 @@ def test_public_route_contract_matches_the_final_surface() -> None:
     } == EXPECTED_WEBSOCKET_ROUTES
 
 
+def test_public_route_contract_exposes_no_retired_websocket_or_chat_route() -> None:
+    """The retired media and chat transports must not come back.
+
+    This used to grep a benchmark script for the forbidden paths. That script is
+    gone, and a contract assertion is the stronger check anyway: it reads the
+    canonical route list rather than one consumer of it. The retired paths were
+    always under a segment boundary, never a prefix of a live route.
+    """
+    repo_root = Path(__file__).resolve().parents[1]
+    contract = json.loads(
+        (repo_root / "backend-dotnet" / "public-route-contract.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    # Non-vacuity guard: the retired-route assertions below are only meaningful
+    # against the full canonical surface (36 Agent v1 routes + 24 non-Agent).
+    assert len(contract) == 60
+    agent_paths = [
+        entry["path"] for entry in contract if entry["path"].startswith("/agent/v1/")
+    ]
+    assert len(agent_paths) == 36
+    assert len(contract) - len(agent_paths) == 24
+
+    websocket_paths = [
+        entry["path"] for entry in contract if entry["transport"] == "websocket"
+    ]
+    assert websocket_paths == []
+
+    retired_prefixes = ("/chat", "/voice", "/vts", "/observation")
+    leaked = [
+        entry["path"]
+        for entry in contract
+        if any(
+            entry["path"] == prefix or entry["path"].startswith(prefix + "/")
+            for prefix in retired_prefixes
+        )
+    ]
+    assert leaked == []
+
+    assert all(entry["transport"] == "http" for entry in contract)
+
+
 def test_route_matrix_doc_reports_the_real_totals_and_split() -> None:
     repo_root = Path(__file__).resolve().parents[1]
     contract = load_route_contract(repo_root)

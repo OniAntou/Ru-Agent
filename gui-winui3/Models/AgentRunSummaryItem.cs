@@ -16,8 +16,6 @@ public sealed class AgentRunSummaryItem
         WorkspaceLabel = summary.WorkspaceLabel;
         FilesScanned = summary.FilesScanned;
         FilesChanged = summary.FilesChanged;
-        FilesCreated = summary.FilesCreated;
-        FilesDeleted = summary.FilesDeleted;
     }
 
     public string Status { get; }
@@ -25,8 +23,6 @@ public sealed class AgentRunSummaryItem
     public string? WorkspaceLabel { get; }
     public int? FilesScanned { get; }
     public int? FilesChanged { get; }
-    public int? FilesCreated { get; }
-    public int? FilesDeleted { get; }
 
     public bool IsVerifiedSuccess => Status == "succeeded" && VerificationState == "verified";
     public bool IsFailure => Status == "failed" || Status == "interrupted";
@@ -69,16 +65,6 @@ public sealed class AgentRunSummaryItem
             if (FilesChanged is { } changed)
             {
                 parts.Add(changed == 1 ? "1 file changed" : $"{changed} files changed");
-            }
-
-            if (FilesCreated is { } created && created > 0)
-            {
-                parts.Add(created == 1 ? "1 file created" : $"{created} files created");
-            }
-
-            if (FilesDeleted is { } deleted && deleted > 0)
-            {
-                parts.Add(deleted == 1 ? "1 file deleted" : $"{deleted} files deleted");
             }
 
             if (!IsVerifiedSuccess && VerificationState != "not_applicable")

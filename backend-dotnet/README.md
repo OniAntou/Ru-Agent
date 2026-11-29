@@ -77,7 +77,7 @@ desktop secret, binds loopback, then publishes an ACL-restricted descriptor for
 `RuApp` and `RuAgent.Cli` never start an execution process; they validate the
 descriptor and `GET /status` bearer, and poll for a valid descriptor if
 stale/absent. Agent v2 (in-process
-one-step model generation, `/agent/v1/*` 33 routes, SSE reconnect with durable
+one-step model generation, `/agent/v1/*` 36 routes, SSE reconnect with durable
 `id:<sequence>`
 and `Last-Event-ID`/`after_sequence` cursors, durable Core + SQLite
 `agent_harness.db` + AES-GCM payloads, workspace trust, session permissions,

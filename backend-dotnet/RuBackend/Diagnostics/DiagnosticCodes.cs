@@ -4,9 +4,6 @@ public static class DiagnosticCodes
 {
     public const string AppStart = "app.start";
     public const string AppStop = "app.stop";
-    public const string WorkerConnected = "worker.connected";
-    public const string WorkerDisconnected = "worker.disconnected";
-    public const string WorkerTimeout = "worker.timeout";
     public const string WorkerUnavailable = "worker.unavailable";
 
     public const string TurnStart = "turn.start";

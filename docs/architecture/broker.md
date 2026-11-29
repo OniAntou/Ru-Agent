@@ -64,13 +64,13 @@ RuApp / RuAgent.Cli  --start-or-attach via RuAgent.Client-->  ASP.NET Core Publi
                                                                         `-- current-user terminal/git children, bounded by Job Object and policy
 ```
 
-The public Agent path uses the in-process typed model runner. Durable policy/file-tool work is complete, with headless terminal and
-reconciliation surfaces from Phase 3:
+The public Agent path uses the in-process typed model runner. Durable policy/file-tool work is complete, with headless terminal
+surfaces from Phase 3:
 
 - In-process model runner: one typed `ModelGenerationRequest` → one provider generation → `AssistantStep(text, tool_calls, finish_reason)`. A provider may return optional narration plus one or more ordered native calls; a complete call written out as text to an advertised tool is salvaged into an ordinary call. Provider errors map to bounded stable codes without provider/model fallback. The runner composes one system message with composer `2.0.0` from seven ordered blocks: persona, execution contract, environment, profile/effective policy, instruction blocks, capabilities, and runtime context. It returns a receipt whose version, block ids/order, and per-instruction digests Core validates before completion or tool dispatch. What that receipt attests is bounded: the `instruction.*` digests bind the exact instruction bytes in the context, while the other block digests are checked for shape and the caller does not receive the rendered prompt text. The typed step result carries text, tool calls, finish reason, and the prompt receipt, plus optional bounded `usage` and `reasoning_text`.
 - Capability listings summarize the first sentence; complete descriptions, schemas and argument examples travel in native declarations for Chat Completions, Responses and Anthropic. The environment date is converted to the advertised local timezone. Native runtime references omit only tool outputs already present in retained native history; unmatched references and paging notices remain available. Protocol schemas may carry string-valued `description` annotations, included in their canonical digests; Broker treats these as guidance metadata and retains required/type/enum/bounds/additional-property checks and rejection of unsupported validation keywords. An annotation never grants execution authority.
 - Agent API/SSE:
-  - 35 `/agent/v1/*` routes plus durable `HarnessEvent` SSE (`id:<sequence>`,
+  - 36 `/agent/v1/*` routes plus durable `HarnessEvent` SSE (`id:<sequence>`,
     `Last-Event-ID`/`after_sequence` cursors, reconnect replay, transient non-durable deltas) with
     bearer auth, idempotency 409, `workspace_busy` 409, `preset_mismatch` 409, typed command
     dispatch (`/compact`, `/help`, `/skills`, `/skill`, `/tasks [kill <execution_id>]`) without
@@ -93,7 +93,6 @@ reconciliation surfaces from Phase 3:
     same run — evaluates as allowed without another prompt.
   - Approvals use first-writer-wins `approval_stale`, matcher preview, 30-min expiry, old-snapshot
     execution ordering, and explicit rules deny before ask before allow.
-  - `reconcile` is active on the Agent v2 headless path (Phase 3).
   - Different sessions always share a workspace;
   - a run waiting on the user (an approval or an `ask_user` answer) retains its session ownership
     until it is answered, without blocking other sessions; there is no Continue gate (ADR 0048),
@@ -493,8 +492,8 @@ in memory while live and reconstructed from durable events and encrypted
 argument payloads after restart; resume re-evaluates the complete batch and
 never asks the model to reissue it. A repeated identical deny still terminates
 the run, and there is no provider/model/protocol/tool fallback. Bounded
-auto-recovery never applies to approval decisions or reconciliation: those
-paths keep their exact fail-closed rules and no recovery note can soften them.
+auto-recovery never applies to approval decisions: that path keeps
+its exact fail-closed rules and no recovery note can soften them.
 A repeated `policy_denied` tool receipt is not an approval decision: it follows
 the Recovery Note bound above, and when that bound is spent the run terminates
 with the denial code. An allow decision on a rememberable call remembers the approved intent for

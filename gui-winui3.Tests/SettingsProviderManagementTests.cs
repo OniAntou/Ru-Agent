@@ -83,14 +83,14 @@ public sealed partial class SettingsViewModelTests
     }
 
     [Fact]
-    public async Task Legacy_credentials_remain_visible_and_edit_does_not_substitute_a_catalog_identity()
+    public async Task Saved_key_credentials_remain_visible_and_edit_does_not_substitute_a_catalog_identity()
     {
         using var vm = NewViewModel();
         await vm.AttachAsync(new FakeBackend { Settings = new AppSettingsDto { BackendChoice = "openai", HasOpenAiKey = true } }, new FakeCatalog());
         Assert.Contains(vm.ConfiguredProviders, row => row.Choice == "openai");
         vm.EditProviderCommand.Execute("openai");
         Assert.True(vm.IsProviderEditorOpen);
-        Assert.True(vm.IsLegacyProviderVisible);
+        Assert.True(vm.IsSavedProviderKeyVisible);
         Assert.Equal("openai", vm.ProviderChoice);
         Assert.False(vm.IsModelsDevKeyVisible);
     }
@@ -255,6 +255,13 @@ public sealed partial class SettingsViewModelTests
         Assert.Equal(ProviderKeyStatusText.Rejected, Assert.Single(vm.ConfiguredProviders, row => row.Choice == "openai").Status);
         Assert.Equal(ProviderKeyStatusText.Verified, Assert.Single(vm.ConfiguredProviders, row => row.Choice == "anthropic").Status);
         Assert.Equal(ProviderKeyStatusText.Unchecked, Assert.Single(vm.ConfiguredProviders, row => row.Choice == "custom").Status);
+
+        // These rows are still-supported saved-key slots, so they are named by what
+        // they hold rather than as "legacy" providers.
+        Assert.Equal("OpenAI (saved key)", vm.ConfiguredProviders.Single(row => row.Choice == "openai").DisplayName);
+        Assert.Equal("Anthropic (saved key)", vm.ConfiguredProviders.Single(row => row.Choice == "anthropic").DisplayName);
+        Assert.Equal("Custom OpenAI server (saved key)", vm.ConfiguredProviders.Single(row => row.Choice == "custom").DisplayName);
+        Assert.DoesNotContain(vm.ConfiguredProviders, row => row.DisplayName.Contains("(legacy)"));
     }
 
     [Fact]

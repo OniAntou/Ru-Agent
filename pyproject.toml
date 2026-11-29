@@ -25,7 +25,7 @@ packages = []
 [tool.pytest.ini_options]
 pythonpath = ["scripts", "."]
 testpaths = ["tests"]
-norecursedirs = [".venv", ".venv311", "omnivoice_env", "models", ".tmp", ".worktrees", "pip-cache", ".pytest_cache", ".minigpt", "gui-winui3", "backend-dotnet", "logs", "artifacts", "data"]
+norecursedirs = [".venv", ".pytest_cache", ".ruff_cache"]
 
 [tool.ruff]
 line-length = 100

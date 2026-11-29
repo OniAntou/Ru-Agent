@@ -446,17 +446,10 @@ with the protected-path denial in `plan` and `standard` (ADR-0015).
 
 ## Harness ownership
 
-The `scripts/harness` Python package is test-only tooling, exercised by the
-`tests/test_harness_*` suite: bounded helpers for temporary data/log roots,
-leased loopback ports, child-process lifecycle classification, public-route
-classification with safe fixture request descriptions, and artifact assembly.
-It is not a production contract gate — the managed .NET suites, the route
-checker and `build.bat` are — and it owns no production process: the Public
-Host is a single process (ADR-0014), so no Broker or worker child exists. An
-early child exit is recorded only as its role, exit code, and lifecycle
-classification; raw child output is not copied into the public artifact.
-The Harness does not change the start-or-attach `RuAgent.Client` contract for
-RuApp/CLI; credentials and fixed runtime defaults remain Public Host-owned.
+The managed .NET suites, the route checker and `build.bat` are the contract gates,
+and no test-only helper package owns a production process: the Public Host is a
+single process (ADR-0014), so no Broker or worker child exists. Test tooling
+observes the shipped contract and is not a second execution path.
 
 The GUI Harness extends that ownership boundary through an explicit
 RuAppComposition: production uses the managed backend provider, while a

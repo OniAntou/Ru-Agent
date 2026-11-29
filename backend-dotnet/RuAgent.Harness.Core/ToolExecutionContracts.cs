@@ -121,7 +121,6 @@ public enum ToolOutputStream
 {
     Stdout,
     Stderr,
-    Progress,
 }
 
 public sealed record ToolOutputChunk

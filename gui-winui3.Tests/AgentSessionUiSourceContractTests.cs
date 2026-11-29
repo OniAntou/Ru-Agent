@@ -40,36 +40,28 @@ public sealed class AgentSessionUiSourceContractTests
     /// <summary>Names of surfaces removed with the Agent-mode selector and the chat transport.</summary>
     private static readonly string[] RetiredXamlNames =
     [
+        "AgentModeButton", "AgentModeIcon", "AgentModeLabel",
         "AgentModeFlyout", "AgentModeChatOption", "AgentModeAgentOption",
         "AgentSettingsButton", "AgentSettingsFlyout", "AgentWorkspaceBox",
     ];
 
     [Fact]
-    public void The_composer_shows_one_static_agent_indicator()
+    public void The_composer_carries_no_agent_mode_selector()
     {
         var document = GuiSource.Xml("Views", "ChatView.xaml");
-
-        var agentButton = GuiSource.Require(document, "AgentModeButton");
-        Assert.Equal("Button", agentButton.Name.LocalName);
-        Assert.Equal("Collapsed", GuiSource.AttributeValue(agentButton, "Visibility"));
-        Assert.Equal("AgentModeButton", GuiSource.AttributeValue(agentButton, "AutomationId"));
-        Assert.Equal("Coding Agent", GuiSource.AttributeValue(agentButton, "Name"));
-
-        // The indicator is a label, not a selector: a mode flyout was retired.
         var named = GuiSource.NamedElements(document);
-        Assert.True(named.ContainsKey("AgentModeIcon"), "AgentModeIcon must exist.");
-        Assert.True(named.ContainsKey("AgentModeLabel"), "AgentModeLabel must exist.");
-        Assert.Equal("Agent", GuiSource.AttributeValue(named["AgentModeLabel"], "Text"));
+
+        // The retired mode chip was a permanently collapsed label, never a selector:
+        // the Agent surface is chosen in Settings, so no mode element may come back.
+        foreach (var retired in RetiredXamlNames)
+        {
+            Assert.False(named.ContainsKey(retired), $"{retired} was retired and must not return.");
+        }
 
         // The composer carries no permission control or notice: the preset lives in
         // Settings, and the conversation header reports it (ChatHeaderTests).
         Assert.False(named.ContainsKey("AgentPresetBox"), "AgentPresetBox was retired from the composer.");
         Assert.False(named.ContainsKey("FullAccessIndicator"), "The composer's Full Access notice moved to the header.");
-
-        foreach (var retired in RetiredXamlNames)
-        {
-            Assert.False(named.ContainsKey(retired), $"{retired} was retired and must not return.");
-        }
 
         Assert.DoesNotContain(
             GuiSource.ClickHandlers(document),
@@ -77,32 +69,31 @@ public sealed class AgentSessionUiSourceContractTests
     }
 
     [Fact]
-    public void Attachment_and_agent_indicator_lead_the_composer_row()
+    public void Attachment_leads_the_composer_row()
     {
         var document = GuiSource.Xml("Views", "ChatView.xaml");
 
         var attach = GuiSource.Require(document, "AttachImageButton");
         var composerRow = attach.Parent;
-        Assert.True(composerRow?.Name.LocalName == "Grid", "The composer row layout was not found.");
-        var indicator = GuiSource.Require(document, "AgentModeButton");
+        Assert.NotNull(composerRow);
+        var row = composerRow!;
+        Assert.Equal("Grid", row.Name.LocalName);
 
-        // Both are direct children of the composer row, on the leading edge.
-        Assert.Same(composerRow, attach.Parent);
-        Assert.Same(composerRow, indicator.Parent);
+        // The attachment control is the leading direct child of the composer row.
+        Assert.Same(row, attach.Parent);
         Assert.Equal(0, GuiSource.IntAttribute(attach, "Column", -1));
-        Assert.Equal(1, GuiSource.IntAttribute(indicator, "Column", -1));
+
         // Skills live on the Customize page, not in the composer.
         Assert.DoesNotContain(document.Descendants(), element => (string?)element.Attribute(GuiSource.Xaml + "Name") == "SkillsButton");
-        Assert.True(
-            GuiSource.DocumentOrder(document, attach) < GuiSource.DocumentOrder(document, indicator),
-            "The attachment button must precede the agent indicator.");
 
-        // The model picker follows them, then the send control.
+        // The model picker follows it, then the send control, inside the same row.
         var model = GuiSource.Require(document, "ChatModelButton");
         var send = GuiSource.Require(document, "SendButton");
+        Assert.True(GuiSource.IsDescendantOf(model, row), "The model picker must live in the composer row.");
+        Assert.True(GuiSource.IsDescendantOf(send, row), "The send control must live in the composer row.");
         Assert.True(
-            GuiSource.DocumentOrder(document, indicator) < GuiSource.DocumentOrder(document, model),
-            "The agent indicator must precede the model picker.");
+            GuiSource.DocumentOrder(document, attach) < GuiSource.DocumentOrder(document, model),
+            "The attachment button must precede the model picker.");
         Assert.True(
             GuiSource.DocumentOrder(document, model) < GuiSource.DocumentOrder(document, send),
             "The model picker must precede send.");
@@ -232,6 +223,7 @@ public sealed class AgentSessionUiSourceContractTests
         foreach (var retired in new[]
                  {
                      "SetAgentMode", "OnAgentModeButtonClick", "OnAgentModeOptionClick",
+                     "UpdateAgentComposerVisuals",
                      "ChatWebSocketClient", "ChatTurnPresenter", "OnWsFrameReceived",
                      "OnAgentTrustApproveClick", "OnAgentTrustDenyClick",
                  })
@@ -239,7 +231,6 @@ public sealed class AgentSessionUiSourceContractTests
             Assert.DoesNotContain(members, member => member.Contains(retired, StringComparison.Ordinal));
         }
 
-        Assert.Contains("UpdateAgentComposerVisuals", members);
         Assert.Contains("SendAgentTurnAsync", members);
         Assert.Contains("ResetAgentState", members);
         Assert.Contains("AbandonActiveAgentReply", members);

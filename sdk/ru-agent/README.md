@@ -4,9 +4,10 @@ TypeScript client for the Ru agent RPC bridge. It spawns `ru agent rpc` as a chi
 process, speaks newline-delimited JSON-RPC over stdio (protocol v1), and exposes
 typed session, run, policy and subagent handles, including streaming run events.
 
-Current package version: **0.1.4**, aligned with the product's 0.1.4 release line.
-It covers every method the v1 bridge advertises; the handshake rejects a bridge
-that is missing any method the wrapper can call.
+The package version is maintained independently of the product release line:
+`package.json` and `SDK_VERSION` in `src/client.ts` are the source of truth for
+the current value. It covers every method the v1 bridge advertises; the handshake
+rejects a bridge that is missing any method the wrapper can call.
 
 ## Requirements
 

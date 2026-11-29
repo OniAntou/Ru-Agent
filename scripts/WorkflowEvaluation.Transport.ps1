@@ -16,8 +16,6 @@ function Start-ScenarioHost($ScenarioRoot, $ScenarioWorkspace, [DateTimeOffset]$
     $start.Environment["RU_SCRIPTED_MODEL"] = $ScriptPath
     $start.Environment["RU_DESKTOP_TOKEN"] = $token
     $start.Environment["RU_LOG_ROOT"] = (Join-Path $ScenarioRoot "logs")
-    $start.Environment["RU_AGENT_BROKER_EXE"] = (Join-Path $repoRoot "backend-dotnet/RuAgent.Broker/bin/Debug/net10.0/RuAgent.Broker.exe")
-    $start.Environment["RU_AGENT_BROKER_PROJECT_ROOT"] = $repoRoot
     $process = [System.Diagnostics.Process]::Start($start)
     try {
         $capture = Enable-BoundedProcessOutput $process $Limits.HostStdoutChars $Limits.HostStderrChars

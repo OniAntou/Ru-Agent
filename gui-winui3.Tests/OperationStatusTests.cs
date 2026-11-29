@@ -5,8 +5,8 @@ using Xunit;
 namespace RuApp.Tests;
 
 /// <summary>
-/// The busy flag and status line shared by the run and policy controllers: the
-/// sequencing of an operation, and the guarantee that every assignment is marshalled.
+/// The busy flag and status line the run controller composes: the sequencing of an
+/// operation, and the guarantee that every assignment is marshalled.
 /// </summary>
 public sealed class OperationStatusTests
 {

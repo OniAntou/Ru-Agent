@@ -850,7 +850,7 @@
                         </Grid>
                         <Border Style="{StaticResource FluentCardStyle}">
                             <StackPanel Spacing="16">
-                            <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsLegacyProviderVisible, Mode=OneWay}">
+                            <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsSavedProviderKeyVisible, Mode=OneWay}">
                                 <TextBlock Text="This existing provider configuration is preserved. To enter a new key, use Add Provider and choose it from the catalog."
                                            Style="{StaticResource SettingDescStyle}" />
                                 <Button Content="Remove saved key" Command="{x:Bind ViewModel.SignOutCommand}"

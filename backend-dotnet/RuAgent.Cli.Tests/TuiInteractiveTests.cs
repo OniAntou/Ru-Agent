@@ -39,7 +39,7 @@ public sealed class TuiInteractiveTests
     }
 
     [Fact]
-    public void TuiEventRenderer_RendersOneSettledToolLine()
+    public void TuiSessionRenderer_RendersOneSettledToolLine()
     {
         using (TuiPalette.PinLevel(TuiColorLevel.None))
         {
@@ -55,7 +55,7 @@ public sealed class TuiInteractiveTests
                 OccurredAt: DateTimeOffset.UtcNow.ToString("O"),
                 Status: "running",
                 SafeSummary: "read_only");
-            TuiEventRenderer.RenderEnvelope(request, sw);
+            new TuiSessionRenderer(sw).RenderEnvelope(request);
 
             var completion = new HarnessSafeEventEnvelope(
                 ProtocolVersion: 1,
@@ -67,7 +67,7 @@ public sealed class TuiInteractiveTests
                 OccurredAt: DateTimeOffset.UtcNow.ToString("O"),
                 Status: "succeeded",
                 SafeSummary: "ok");
-            TuiEventRenderer.RenderEnvelope(completion, sw);
+            new TuiSessionRenderer(sw).RenderEnvelope(completion);
 
             var output = sw.ToString();
             Assert.Contains("✓", output, StringComparison.Ordinal);
@@ -78,7 +78,7 @@ public sealed class TuiInteractiveTests
     }
 
     [Fact]
-    public void TuiEventRenderer_RendersFailedTurnWithRemedy()
+    public void TuiSessionRenderer_RendersFailedTurnWithRemedy()
     {
         using (TuiPalette.PinLevel(TuiColorLevel.None))
         {
@@ -326,7 +326,7 @@ public sealed class TuiInteractiveTests
         1);
 
     [Fact]
-    public void TuiEventRenderer_FiltersInternalUsageRecordedEvents()
+    public void TuiSessionRenderer_FiltersInternalUsageRecordedEvents()
     {
         using (TuiPalette.PinLevel(TuiColorLevel.None))
         {
@@ -342,7 +342,7 @@ public sealed class TuiInteractiveTests
                 Status: "reported",
                 SafeSummary: "reported");
 
-            TuiEventRenderer.RenderEnvelope(env, sw);
+            new TuiSessionRenderer(sw).RenderEnvelope(env);
             Assert.Equal(string.Empty, sw.ToString());
         }
     }
@@ -445,7 +445,7 @@ public sealed class TuiInteractiveTests
     }
 
     [Fact]
-    public void TuiEventRenderer_RendersDiffsUnderTheSettledToolLine()
+    public void TuiSessionRenderer_RendersDiffsUnderTheSettledToolLine()
     {
         TuiPalette.Level = TuiColorLevel.None;
         using var sw = new StringWriter();
@@ -461,7 +461,7 @@ public sealed class TuiInteractiveTests
             Status: "succeeded",
             SafeSummary: "--- a/file.cs\n+++ b/file.cs\n@@ -1,2 +1,2 @@\n-old line\n+new line");
 
-        TuiEventRenderer.RenderEnvelope(doneEnv, sw);
+        new TuiSessionRenderer(sw).RenderEnvelope(doneEnv);
 
         var output = sw.ToString();
         Assert.Contains("✓", output, StringComparison.Ordinal);

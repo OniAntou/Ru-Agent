@@ -548,8 +548,6 @@ public sealed partial class AgentRunControllerTests
             "Test Agent",
             5,
             1,
-            0,
-            0,
             null,
             2));
         var received = new List<AgentRunSummaryEventArgs>();
@@ -919,7 +917,7 @@ public sealed partial class AgentRunControllerTests
             null,
             1,
             "dangerous command"));
-        fake.SummaryStream.Add(new AgentRunSummaryModel("failed", "old run summary", "Test Agent", 2, 1, 0, 0, null, 2));
+        fake.SummaryStream.Add(new AgentRunSummaryModel("failed", "old run summary", "Test Agent", 2, 1, null, 2));
         var queued = new List<Action>();
         var controller = new AgentRunController(fake, synchronize: queued.Add);
         var receivedActivities = new List<AgentRunActivityEventArgs>();

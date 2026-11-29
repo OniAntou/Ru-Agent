@@ -424,7 +424,6 @@ namespace RuApp.Views
             ApprovalPanel.DecisionRequested += OnApprovalDecisionRequested;
             QuestionPanel.AnswerRequested += OnQuestionAnswerRequested;
             TrustPanel.DecisionRequested += OnTrustPanelDecisionRequested;
-            UpdateAgentComposerVisuals();
             UpdateAgentInlineState();
 
             ChatInputTextBox.TextChanged += OnChatInputTyping;
@@ -506,7 +505,6 @@ namespace RuApp.Views
                 _agentController.RunAdopted += OnAgentRunAdopted;
             }
 
-            UpdateAgentComposerVisuals();
             UpdateAgentInlineState();
             _ = LoadChatModelsAsync();
         }

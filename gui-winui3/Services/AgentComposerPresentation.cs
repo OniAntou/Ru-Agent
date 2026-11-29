@@ -2,7 +2,7 @@ namespace RuApp.Services;
 
 /// <summary>
 /// The composer's fixed vocabulary: the glyph, label, and announced name of the send
-/// control in each of its two faces, and of the Agent mode chip.
+/// control in each of its two faces.
 ///
 /// These literals were previously written twice — once in <c>ChatView.xaml</c> for the
 /// initial state and once in the code-behind for the runtime state — so the two could
@@ -25,15 +25,6 @@ public static class AgentComposerPresentation
 
     /// <summary>Announced name of the stop face.</summary>
     public static string StopName => "Stop Coding Agent";
-
-    /// <summary>Announced name of the Agent mode chip.</summary>
-    public static string AgentModeName => "Coding Agent";
-
-    /// <summary>Visible text of the Agent mode chip.</summary>
-    public static string AgentModeLabelText => "Agent";
-
-    /// <summary>Glyph of the Agent mode chip.</summary>
-    public static string AgentModeGlyph => "\uEC25";
 
     /// <summary>Composer hint while nothing is running: the text becomes a turn.</summary>
     public static string MessagePlaceholder => "Message Ru…";

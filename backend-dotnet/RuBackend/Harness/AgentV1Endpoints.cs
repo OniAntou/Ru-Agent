@@ -459,9 +459,7 @@ public static partial class AgentV1Endpoints
                 summary.VerificationState,
                 summary.WorkspaceLabel,
                 summary.FilesScanned,
-                summary.FilesChanged,
-                summary.FilesCreated,
-                summary.FilesDeleted);
+                summary.FilesChanged);
             localTransientSeq++;
             await HarnessSseWriter.WriteTransientAsync(
                     context.Response,

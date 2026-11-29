@@ -211,7 +211,7 @@ internal static class AgentFailurePresentation
     /// is the only handle a report has, so it survives into a later reconciliation
     /// failure instead of being dropped there.
     /// </summary>
-    internal static string RenderCreateOutcomeUnknownStatus(string? lastResponse, string next = "reconcile and cancel")
+    internal static string RenderCreateOutcomeUnknownStatus(string? lastResponse, string next = "cancel the unknown turn")
     {
         string? code = ReadableMessage(lastResponse);
         bool namesItself = code is not null

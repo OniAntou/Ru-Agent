@@ -41,9 +41,9 @@ public sealed partial class AgentRunController : INotifyPropertyChanged, IDispos
     private readonly Action<AgentEventModel>? _auditSink;
     private readonly object _gate = new();
 
-    // The busy flag and status line live in OperationStatus, shared with the policy
-    // controller so both present one shape to the view. The `using static` below keeps
-    // the existing assignments and reads unchanged.
+    // The busy flag and status line live in OperationStatus so every transition has one
+    // shape and one marshal point; the private properties below keep the existing
+    // assignments and reads unchanged.
     private readonly OperationStatus _status;
 
     private AgentRunModel? _currentRun;

@@ -144,19 +144,6 @@ public sealed class RuAppComposition : IDisposable
         return new AgentRunController(client, HarnessEvents, synchronize, _auditLog.Record);
     }
 
-    public AgentPolicyController? CreateAgentPolicyController(DispatcherQueue? dispatcher = null)
-    {
-        var session = BackendProvider.Session;
-        if (session is null)
-        {
-            return null;
-        }
-
-        var client = new AgentApiClient(ToPublicHostSession(session));
-        Action<Action>? synchronize = dispatcher is null ? null : action => DispatchToUi(dispatcher, action);
-        return new AgentPolicyController(client, synchronize);
-    }
-
     /// <summary>
     /// Marshals an action onto the UI thread. On the UI thread it runs inline;
     /// when the dispatcher has closed (shutdown), it is dropped and traced —

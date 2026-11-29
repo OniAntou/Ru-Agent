@@ -580,7 +580,6 @@ public static partial class BusinessEndpoints
         "Custom OpenAI" => "custom",
         "OpenAI" => "openai",
         "Anthropic" => "anthropic",
-        "llama.cpp" => "gguf",
         _ when RuBackend.Providers.ProviderSelection.IsModelsDevBackend(backend) => backend,
         _ when RuBackend.Providers.CustomProviders.IsCustomBackend(backend) => backend,
         _ => string.Empty,

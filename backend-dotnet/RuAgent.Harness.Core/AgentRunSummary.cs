@@ -16,9 +16,7 @@ public sealed record AgentRunSummary
         string verificationState,
         string? workspaceLabel = null,
         int? filesScanned = null,
-        int? filesChanged = null,
-        int? filesCreated = null,
-        int? filesDeleted = null)
+        int? filesChanged = null)
     {
         if (status is not ("succeeded" or "failed" or "cancelled" or "interrupted"))
         {
@@ -33,16 +31,12 @@ public sealed record AgentRunSummary
         ValidateWorkspaceLabel(workspaceLabel);
         ValidateCount(filesScanned, nameof(filesScanned));
         ValidateCount(filesChanged, nameof(filesChanged));
-        ValidateCount(filesCreated, nameof(filesCreated));
-        ValidateCount(filesDeleted, nameof(filesDeleted));
 
         Status = status;
         VerificationState = verificationState;
         WorkspaceLabel = workspaceLabel;
         FilesScanned = filesScanned;
         FilesChanged = filesChanged;
-        FilesCreated = filesCreated;
-        FilesDeleted = filesDeleted;
     }
 
     public string Status { get; }
@@ -50,8 +44,6 @@ public sealed record AgentRunSummary
     public string? WorkspaceLabel { get; }
     public int? FilesScanned { get; }
     public int? FilesChanged { get; }
-    public int? FilesCreated { get; }
-    public int? FilesDeleted { get; }
 
     public static AgentRunSummary FromTerminalRun(
         AgentRun run,
@@ -83,9 +75,7 @@ public sealed record AgentRunSummary
             verification,
             workspaceLabel,
             safeMetrics.FilesScanned,
-            safeMetrics.FilesChanged,
-            safeMetrics.FilesCreated,
-            safeMetrics.FilesDeleted);
+            safeMetrics.FilesChanged);
     }
 
     /// <summary>
@@ -141,10 +131,8 @@ public sealed record AgentRunSummary
 public sealed record AgentRunSummaryMetrics(
     int? FilesScanned,
     int? FilesChanged,
-    int? FilesCreated,
-    int? FilesDeleted,
     bool HasVerifiedMutation,
     bool HasUnverifiedMutation)
 {
-    public static AgentRunSummaryMetrics Empty { get; } = new(null, null, null, null, false, false);
+    public static AgentRunSummaryMetrics Empty { get; } = new(null, null, false, false);
 }

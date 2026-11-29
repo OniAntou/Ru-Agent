@@ -23,7 +23,7 @@ the Python guard suite passes with that set.
 
 | Package | Declared In | Primary Consumer(s) | Status & Rationale |
 | --- | --- | --- | --- |
-| `httpx` | `pyproject.toml` (`[tooling]` extra) | `scripts/harness` probes, backend/route tooling, acceptance scripts | **Active (Tooling)**. The production model HTTP client is C#. |
+| `httpx` | `pyproject.toml` (`[tooling]` extra) | backend/route tooling, acceptance scripts | **Active (Tooling)**. The production model HTTP client is C#. |
 | `pytest`, `ruff` | `pyproject.toml` (`[dev]`) | CI, test runner, lint | **Active (Dev/CI)**. `pytest-asyncio` is not declared by this project. |
 | `packaging` | `pyproject.toml` (`[dev]`) | `tests/test_python_metadata.py` specifier assertions | **Active (Dev/CI)**. |
 | `torch`, `torchaudio`, `omnivoice`, `flask`, `numpy`, `soundfile` | *Removed from `pyproject.toml`* | None | **Removed**. Voice/STT and OmniVoice were deleted with the media surfaces; the `[voice]` extra, `scripts/setup_omnivoice_env.ps1`, and the `[voice]` dependency set are gone. The isolated `omnivoice_env/` directory and `models/omnivoice/` can still be present on a working copy from before the teardown: they are gitignored build leftovers, read by nothing, and safe to delete. |

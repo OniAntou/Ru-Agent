@@ -29,7 +29,7 @@ public sealed class UserMessageAttachmentLayoutTests
         var template = GuiSource.Xml("Views", "ChatView.xaml").Descendants()
             .Single(element => (string?)element.Attribute(GuiSource.Xaml + "Key") == "UserMessageTemplate");
         var text = template.Descendants().Single(element =>
-            (string?)element.Attribute(GuiSource.Xaml + "Name") == "AgentLegacyTextBlock");
+            (string?)element.Attribute(GuiSource.Xaml + "Name") == "UserTextBlock");
         var bubble = text.Ancestors().First(element => element.Name.LocalName == "Border");
         var attachments = template.Descendants().Single(element => element.Name.LocalName == "ItemsControl"
             && ((string?)element.Attribute("ItemsSource"))?.Contains("Attachments", StringComparison.Ordinal) == true);

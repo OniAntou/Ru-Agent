@@ -718,13 +718,12 @@ public sealed class TuiTranscriptTests
     {
         var (transcript, output) = Create();
         transcript.BeginTurn();
-        transcript.ApplySummary(new AgentRunSummaryWire("completed", "verified", "LLM", 40, 3, 1, 0));
+        transcript.ApplySummary(new AgentRunSummaryWire("completed", "verified", "LLM", 40, 3));
         transcript.ApplyDurable(Durable("run.state_changed", "completed", "completed"));
         transcript.EndTurn();
 
         Assert.Contains(Rows(output), row =>
             row.Contains("3 files changed", StringComparison.Ordinal)
-            && row.Contains("1 created", StringComparison.Ordinal)
             && row.Contains("verified", StringComparison.Ordinal));
     }
 

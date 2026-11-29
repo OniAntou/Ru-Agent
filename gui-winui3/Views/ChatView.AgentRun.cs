@@ -58,21 +58,6 @@ namespace RuApp.Views
 
         public string SendFaceName => AgentComposerPresentation.SendName;
 
-        private void UpdateAgentComposerVisuals()
-        {
-            if (AgentModeLabel is null)
-            {
-                return;
-            }
-
-            AgentModeLabel.Text = AgentComposerPresentation.AgentModeLabelText;
-            AgentModeIcon.Glyph = AgentComposerPresentation.AgentModeGlyph;
-            AgentModeButton.Visibility = Visibility.Collapsed;
-            AutomationProperties.SetName(
-                AgentModeButton,
-                AgentComposerPresentation.AgentModeName);
-        }
-
         public AgentPermissionPreset CurrentAgentPreset => Presets.Preset;
 
         public void SetAgentPreset(AgentPermissionPreset preset)
@@ -376,7 +361,6 @@ namespace RuApp.Views
             Presets.ForgetStoredVersion();
             AbandonActiveAgentReply(preservePresentation: preserveTranscript);
 
-            UpdateAgentComposerVisuals();
             RunPanel.Reset();
         }
 

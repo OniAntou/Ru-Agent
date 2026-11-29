@@ -55,7 +55,9 @@ public sealed class ChatShellUiContractTests
     [InlineData("something-unknown", ShellDestination.Chat)]
     [InlineData("log", ShellDestination.Log)]
     [InlineData("diagnostics", ShellDestination.Diagnostics)]
-    [InlineData("policy", ShellDestination.Policy)]
+    // The retired PolicyPanel route has no destination; its old tag must fall back to
+    // chat like any other tag the policy does not know.
+    [InlineData("policy", ShellDestination.Chat)]
     [InlineData("audit", ShellDestination.Audit)]
     [InlineData("customize", ShellDestination.Customize)]
     public void Route_policy_maps_tags_to_destinations(string? tag, ShellDestination expected)
@@ -69,7 +71,6 @@ public sealed class ChatShellUiContractTests
         Assert.True(ShellRoutePolicy.KeepsCatalogPolling("chat"));
         Assert.False(ShellRoutePolicy.KeepsCatalogPolling("log"));
         Assert.False(ShellRoutePolicy.KeepsCatalogPolling("diagnostics"));
-        Assert.False(ShellRoutePolicy.KeepsCatalogPolling("policy"));
         Assert.False(ShellRoutePolicy.KeepsCatalogPolling("audit"));
         Assert.False(ShellRoutePolicy.KeepsCatalogPolling("customize"));
     }

@@ -380,7 +380,7 @@ namespace RuApp.Views
             catch (InvalidOperationException)
             {
                 if (OwnsView())
-                    ShowAgentInlineStatus("The pending run could not be identified. Reconcile it with Stop before switching sessions.");
+                    ShowAgentInlineStatus("The pending run could not be identified. Stop it before switching sessions.");
                 throw;
             }
             if (!OwnsView()) return;

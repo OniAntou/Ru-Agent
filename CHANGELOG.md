@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **chore(repo)**: Remove dead legacy scaffolding left by earlier retirements (orphaned
+  Python harness, hidden GUI approval-policy stack and mode chip, unreferenced helper
+  types and always-null summary counts) and correct stale documentation counts (schema
+  v43, 60 public routes / 36 `/agent/v1` routes, removed reconcile/Continue guidance).
 - **fix(host)**: A prompt or steer is validated as both characters and UTF-8 bytes. A
   1,000,000-character non-ASCII message used to overflow the 1 MiB `UserPrompt` payload:
   run creation returned 400 with the storage code and a steer escaped as HTTP 500. Both now

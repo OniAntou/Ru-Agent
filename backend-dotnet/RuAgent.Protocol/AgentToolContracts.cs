@@ -29,16 +29,6 @@ public static class ToolVerificationStates
         StringComparer.Ordinal).ToFrozenSet(StringComparer.Ordinal);
 }
 
-public sealed record ToolRequest(
-    string RequestId,
-    string SessionId,
-    string ToolId,
-    string ToolVersion,
-    JsonObject Arguments,
-    IReadOnlySet<string> RequiredScopes,
-    string IdempotencyKey,
-    int DeadlineMs);
-
 public sealed record ToolResult(
     string RequestId,
     string SessionId,

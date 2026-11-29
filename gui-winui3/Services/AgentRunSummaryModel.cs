@@ -14,8 +14,6 @@ public sealed record AgentRunSummaryModel(
     string? WorkspaceLabel,
     int? FilesScanned,
     int? FilesChanged,
-    int? FilesCreated,
-    int? FilesDeleted,
     long? DurableSequence,
     long? TransientSequence)
 {
@@ -71,8 +69,6 @@ public sealed record AgentRunSummaryModel(
                 wire.WorkspaceLabel,
                 wire.FilesScanned,
                 wire.FilesChanged,
-                wire.FilesCreated,
-                wire.FilesDeleted,
                 frame.DurableSequence,
                 frame.TransientSequence);
             return true;

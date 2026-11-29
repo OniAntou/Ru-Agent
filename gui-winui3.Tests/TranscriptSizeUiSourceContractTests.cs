@@ -21,10 +21,10 @@ public sealed class TranscriptSizeUiSourceContractTests
         var document = GuiSource.Xml("Views", "ChatView.xaml");
 
         // The size is applied from code when a row's template is realised, so the
-        // elements have to be findable. Two message surfaces: the segmented reply and
-        // the legacy block a failure card renders into.
+        // elements have to be findable. Two message surfaces: the segmented assistant
+        // reply and the user's message text.
         Assert.Single(document.Descendants(), element =>
-            (string?)element.Attribute(GuiSource.Xaml + "Name") == "AgentLegacyTextBlock");
+            (string?)element.Attribute(GuiSource.Xaml + "Name") == "UserTextBlock");
         Assert.Single(document.Descendants(), element =>
             (string?)element.Attribute(GuiSource.Xaml + "Name") == "AgentReplyTextBlock");
 

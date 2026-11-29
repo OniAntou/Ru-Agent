@@ -529,16 +529,6 @@ public sealed partial class TuiTranscript
             parts.Add(files == 1 ? "1 file changed" : $"{files} files changed");
         }
 
-        if (summary.FilesCreated is > 0)
-        {
-            parts.Add($"{summary.FilesCreated} created");
-        }
-
-        if (summary.FilesDeleted is > 0)
-        {
-            parts.Add($"{summary.FilesDeleted} deleted");
-        }
-
         if (!string.IsNullOrWhiteSpace(summary.VerificationState)
             && !string.Equals(summary.VerificationState, "not_applicable", StringComparison.OrdinalIgnoreCase))
         {

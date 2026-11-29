@@ -509,7 +509,7 @@ computer; the Host still validates every save. A save replaces the whole
 from that list fills the model's context window. Delete removes the key before
 the definition, so no orphaned secret remains. Saved providers appear in "Your
 providers" and as their own groups in the composer's model picker; the legacy
-Custom OpenAI slot stays listed as "(legacy)" while configured.
+Custom OpenAI slot stays listed as "(saved key)" while configured.
 
 ## Presentation ownership
 

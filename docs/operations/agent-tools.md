@@ -586,7 +586,7 @@ model-visible bundled-help contract is `help` on tool
 
 ## One execution path
 
-Agent text and voice turns share the same execution ownership chain:
+Agent turns share the same execution ownership chain:
 
 ```text
 WinUI authenticated Agent composer

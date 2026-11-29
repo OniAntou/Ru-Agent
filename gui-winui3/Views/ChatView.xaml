@@ -145,7 +145,7 @@
                                 BorderBrush="{StaticResource RuLineBrush}" BorderThickness="1"
                                 CornerRadius="14,14,4,14" Padding="16,12"
                                 Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <controls:MarkdownBlock x:Name="AgentLegacyTextBlock"
+                            <controls:MarkdownBlock x:Name="UserTextBlock"
                                                     MarkdownText="{x:Bind Content, Mode=OneWay}"
                                                     Foreground="{StaticResource RuInkBrush}"
                                                     FontFamily="{StaticResource RuUiFontFamily}" />
@@ -1490,7 +1490,7 @@
                     </TextBox>
 
                     <Grid Grid.Row="3"
-                          ColumnDefinitions="Auto,Auto,Auto,*,Auto"
+                          ColumnDefinitions="Auto,Auto,*,Auto"
                           Margin="0,4,0,0">
                         <Button x:Name="AttachImageButton"
                                 Grid.Column="0"
@@ -1513,32 +1513,7 @@
                                       Foreground="{StaticResource RuMutedBrush}" />
                         </Button>
 
-                        <Button x:Name="AgentModeButton"
-                                Grid.Column="1"
-                                Visibility="Collapsed"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                Padding="6,4"
-                                CornerRadius="{StaticResource AppControlCornerRadius}"
-                                HorizontalAlignment="Left"
-                                HorizontalContentAlignment="Left"
-                                IsTabStop="False"
-                                AutomationProperties.AutomationId="AgentModeButton"
-                                AutomationProperties.Name="Coding Agent">
-                            <StackPanel Orientation="Horizontal" Spacing="5">
-                                <FontIcon x:Name="AgentModeIcon"
-                                          Glyph="&#xEC25;"
-                                          FontSize="12"
-                                          Foreground="{StaticResource RuMutedBrush}" />
-                                <TextBlock x:Name="AgentModeLabel"
-                                           Text="Agent"
-                                           FontSize="12"
-                                           Foreground="{StaticResource RuMutedBrush}"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
                             <Button x:Name="ChatModelButton"
                                     AutomationProperties.AutomationId="ChatModelButton"
                                     AutomationProperties.Name="Select AI Model"
@@ -1651,7 +1626,7 @@
                             </Button>
                         </StackPanel>
 
-                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <Button x:Name="ContextMeterButton"
                                     AutomationProperties.AutomationId="ContextMeterButton"
                                     AutomationProperties.Name="View Context Window capacity"

@@ -296,7 +296,7 @@
             "id": "read",
             "arguments": {
               "path": "docs/long-utf8.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "limit": 262144
             }
           }
@@ -379,7 +379,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -390,7 +390,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -401,7 +401,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -412,7 +412,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -423,7 +423,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -434,7 +434,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -445,7 +445,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -456,7 +456,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -467,7 +467,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -478,7 +478,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -489,7 +489,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -500,7 +500,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -511,7 +511,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -522,7 +522,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -533,7 +533,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -544,7 +544,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -555,7 +555,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -566,7 +566,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -577,7 +577,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -588,7 +588,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -599,7 +599,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -610,7 +610,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -621,7 +621,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -632,7 +632,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -643,7 +643,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -654,7 +654,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -665,7 +665,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -676,7 +676,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -687,7 +687,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -698,7 +698,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -709,7 +709,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -720,7 +720,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -731,7 +731,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -742,7 +742,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -753,7 +753,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -764,7 +764,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -775,7 +775,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -786,7 +786,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -797,7 +797,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -808,7 +808,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -819,7 +819,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -830,7 +830,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -841,7 +841,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -852,7 +852,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -863,7 +863,7 @@
             "arguments": {
               "query": "matching result",
               "path": "docs/search-results.txt",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "max_results": 64
             }
           }
@@ -945,7 +945,7 @@
             "id": "terminal_read",
             "arguments": {
               "execution_id": "$projection_spool_id",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "limit": 32768
             }
           }
@@ -955,7 +955,7 @@
             "id": "terminal_read",
             "arguments": {
               "execution_id": "$projection_spool_id",
-              "offset": "$projection_next_offset",
+              "offset": "$next_offset",
               "limit": 32768
             }
           }

@@ -98,5 +98,5 @@ public sealed class AgentRunSummaryUiContractTests
     }
 
     private static AgentRunSummaryModel Model(string status, string verification) =>
-        new(status, verification, "Workspace", 5, 1, 0, 0, null, 1);
+        new(status, verification, "Workspace", 5, 1, null, 1);
 }

@@ -214,7 +214,6 @@ agent deny <run-id> <approval-id>
 agent answer <run-id> <input-id> [answer] [--json]
 agent cancel <run-id>
 agent command <run-id> "<slash-command>" [--json]
-agent reconcile <run-id> [--outcome applied|not-applied|unknown] [--hash SHA256] [--json]
 agent output <run-id> <payload-id> [--json]
 agent status <run-id> [--json]
 agent policy list [--global | --workspace PATH] [--json]
@@ -290,11 +289,9 @@ text and select another option at the edge. Enter sends and Ctrl+J/Shift+Enter a
 newline. Long questions and options wrap, and PageUp/PageDown or the mouse wheel
 scrolls them. Free text and text paste also work for questions without suggestions.
 Escape closes the question without answering
-or cancelling the run and pauses queued prompts. `Continue` reopens the
-pending question, including after reopening its session. Answers use the existing
+or cancelling the run and pauses queued prompts. Answers use the existing
 run/input endpoint and never create a new prompt or change the run's model/preset.
-Stale or uncertain submissions stop for explicit `Continue` recovery instead of
-retrying automatically. Line and JSON chat keep the external `agent answer`
+Line and JSON chat keep the external `agent answer`
 flow; JSON never opens an input panel.
 
 `/tasks` opens the session's background terminal task list, including while a model
@@ -327,7 +324,6 @@ The separate headless session history/fork/rewind operations remain available.
   return stable `command_invalid`/`command_unknown` codes and are never sent as
   prompts. Human output prints only bounded metadata; `--json` emits the
   versioned response envelope without raw tool output.
-- `reconcile` wraps `POST /agent/v1/runs/{runId}/reconcile`. Without `--outcome` it fetches the run (showing the `intent_code` and a fresh `snapshot_hash`), prompts for `applied|not-applied|unknown`, then posts the decision with the freshly read hash. `--outcome applied|not-applied|unknown` maps to wire tokens `applied`/`not_applied`/`unknown_continue`. `--hash` must be a 64-char hex SHA-256; a stale `--hash` returns `reconcile_stale` and exits non-zero. `--json` never prompts: it prints the info payload and exits without sending a decision; an `--outcome` given without `--hash` in `--json` mode fails locally (exit 1) and sends no request.
 - `output` wraps `GET /agent/v1/runs/{runId}/payloads/{payloadId}` — the explicit user action that fetches final head/tail tool output bytes. Nothing in the tracer fetches private payloads implicitly; the event stream only references payloads by opaque `payload_ref`. The command prints the payload's `content` field just as the host returned it: UTF-8 text for `utf8text`/`json` payloads, and the base64 wire form for `opaque` payloads (it does not decode them); `--json` is accepted for symmetry with the other commands but adds no envelope, because the payload is already the answer.
 ## Current model tool surface
 
@@ -408,8 +404,8 @@ model-backend reachability (historical `worker_unavailable` / `worker_failed`
 codes, kept apart from
 `provider_failed` / `generation_failed` / `drive_failed` execution failures),
 run lifecycle (`repeated_tool_call`, `prompt_contract_invalid`,
-`run_not_runnable`, `workspace_busy`, `reconciliation_required`,
-`reconcile_stale`, approvals, `tool_failed`, store/preset/session/workspace
+`run_not_runnable`, `workspace_busy`, `reconciliation_required`, approvals,
+`tool_failed`, store/preset/session/workspace
 failures, `compact_failed`, `command_invalid` / `command_unknown`),
 budget and context (`policy_denied`, `context_limit_reached`,
 `model_step_budget_exhausted`, `tool_call_budget_exhausted`,
@@ -424,8 +420,8 @@ recovery and approvals (`permission_profile_changed`, `recovery_pre_dispatch`,
 `recovery_read_only_incomplete`, `broker_gateway_unavailable`,
 `approval_authorization_failed`), and client/backend lifecycle
 (`invalid_preset`, `full_access_confirmation_required`, `trust_failed`,
-`run_not_parked`, `output_frame_exceeds_limit`, `unsupported_protocol`,
-`unsupported_protocol_version`, `reconcile_failed`).
+`output_frame_exceeds_limit`, `unsupported_protocol`,
+`unsupported_protocol_version`).
 Codes outside the table still name themselves and point at
 `%LOCALAPPDATA%\Ru\logs` instead of rendering bare.
 When a `models.dev:*` backend has no stored credential, the `/model` card says

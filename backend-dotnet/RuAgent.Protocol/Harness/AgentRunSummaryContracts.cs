@@ -7,14 +7,20 @@ namespace RuAgent.Protocol.Harness;
 /// Safe, transient terminal information for one Agent run. This contract is intentionally
 /// typed and bounded; it is not a free-form model or tool output channel.
 /// </summary>
+/// <remarks>
+/// <c>files_created</c> and <c>files_deleted</c> are reserved wire slots: the runtime has no
+/// source that distinguishes created from deleted files, so no producer populates them. They
+/// stay in the contract (accepting and validating them) so a payload that names them still
+/// round-trips; dropping the fields would be a protocol break for no observable gain.
+/// </remarks>
 public sealed record AgentRunSummaryWire(
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("verification_state")] string VerificationState,
     [property: JsonPropertyName("workspace_label")] string? WorkspaceLabel = null,
     [property: JsonPropertyName("files_scanned")] int? FilesScanned = null,
     [property: JsonPropertyName("files_changed")] int? FilesChanged = null,
-    [property: JsonPropertyName("files_created")] int? FilesCreated = null,
-    [property: JsonPropertyName("files_deleted")] int? FilesDeleted = null);
+    [property: JsonPropertyName("files_created")] int? FilesCreated = null, // Reserved; never populated.
+    [property: JsonPropertyName("files_deleted")] int? FilesDeleted = null); // Reserved; never populated.
 
 public static class AgentRunSummaryWireCodec
 {

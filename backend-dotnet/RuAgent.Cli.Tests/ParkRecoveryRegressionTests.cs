@@ -161,58 +161,6 @@ public sealed class ParkRecoveryRegressionTests
         Assert.Empty(mutations);
     }
 
-    [Theory]
-    [InlineData("waiting_user", false, false, false)]
-    [InlineData("reconciliation_required", false, false, false)]
-    [InlineData("completed", false, false, false)]
-    [InlineData("running", false, false, true)]
-    [InlineData("waiting_user", true, false, true)]
-    [InlineData("waiting_user", false, true, true)]
-    public async Task Release_checks_ownership_and_only_forgets_identity_after_success(
-        string status, bool otherSession, bool cancelFails, bool expectedError)
-    {
-        var posts = 0;
-        using var owner = new ChatRunSession();
-        owner.AcceptCreatedRun(RunId);
-        owner.RememberParked(RunId);
-        using var http = new HttpClient(new Handler(req =>
-        {
-            if (req.Method == HttpMethod.Get) return Json(RunJson(status, 1, otherSession ? "sess_other" : SessionId));
-            Assert.EndsWith("/cancel", req.RequestUri!.AbsolutePath);
-            Assert.Equal(RunId, owner.ParkedRunId); // Retained until server confirms.
-            posts++;
-            return cancelFails ? new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent("{}") }
-                : Json("{\"status\":\"cancelled\"}");
-        }));
-        using var client = new AgentApiClient(Session(), http);
-
-        var result = await ChatRunRelease.ReleaseAsync(client, owner, SessionId, null, CancellationToken.None);
-
-        Assert.Equal(expectedError, result.IsError);
-        Assert.Equal(expectedError ? RunId : null, owner.ParkedRunId);
-        Assert.Equal(expectedError ? RunId : null, owner.ActiveRunId);
-        Assert.Equal(expectedError ? null : RunId, result.ReleasedRunId);
-        Assert.Equal(!otherSession && status is "waiting_user" or "reconciliation_required" ? 1 : 0, posts);
-    }
-
-    [Fact]
-    public async Task Release_keeps_an_unrelated_retained_run_and_propagates_cancellation()
-    {
-        using var owner = new ChatRunSession();
-        owner.RememberParked("run_" + new string('b', 32));
-        using var http = new HttpClient(new Handler(req => req.Method == HttpMethod.Get
-            ? Json(RunJson("waiting_user", 1)) : Json("{}")));
-        using var client = new AgentApiClient(Session(), http);
-        var result = await ChatRunRelease.ReleaseAsync(client, owner, SessionId, RunId, CancellationToken.None);
-        Assert.False(result.IsError);
-        Assert.EndsWith(new string('b', 32), owner.ParkedRunId);
-        using var cancelled = new CancellationTokenSource();
-        cancelled.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            ChatRunRelease.ReleaseAsync(client, owner, SessionId, RunId, cancelled.Token));
-        Assert.EndsWith(new string('b', 32), owner.ParkedRunId);
-    }
-
     [Fact]
     public void Changed_reason_or_finished_run_does_not_reuse_repeat_advice()
     {

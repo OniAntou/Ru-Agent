@@ -33,8 +33,6 @@ public sealed class AgentComposerPresentationTests
                  {
                      AgentComposerPresentation.SendName,
                      AgentComposerPresentation.StopName,
-                     AgentComposerPresentation.AgentModeName,
-                     AgentComposerPresentation.AgentModeLabelText,
                  })
         {
             Assert.False(string.IsNullOrWhiteSpace(name));
@@ -51,7 +49,6 @@ public sealed class AgentComposerPresentationTests
                  {
                      AgentComposerPresentation.SendGlyph,
                      AgentComposerPresentation.StopGlyph,
-                     AgentComposerPresentation.AgentModeGlyph,
                  })
         {
             Assert.Single(glyph);

@@ -120,7 +120,7 @@ public sealed class TuiTurnSnapshotTests
 
         renderer.RenderFrame(TransientRaw(
             "agent.summary",
-            AgentRunSummaryWireCodec.Serialize(new AgentRunSummaryWire("succeeded", "verified", "LLM", 40, 3, 1, 0)),
+            AgentRunSummaryWireCodec.Serialize(new AgentRunSummaryWire("succeeded", "verified", "LLM", 40, 3)),
             9));
         renderer.RenderFrame(Durable("run.state_changed", "completed", "completed", 10));
         renderer.EndTurn();
@@ -189,7 +189,6 @@ public sealed class TuiTurnSnapshotTests
 
         Assert.Contains("2 tools", footer, StringComparison.Ordinal);
         Assert.Contains("3 files changed", footer, StringComparison.Ordinal);
-        Assert.Contains("1 created", footer, StringComparison.Ordinal);
         Assert.Contains("verified", footer, StringComparison.Ordinal);
     }
 

@@ -26,13 +26,17 @@ public sealed class UiAutomationScenario : IAsyncDisposable
         _eventsPath = Path.GetFullPath(eventsPath);
     }
 
-    public async Task<HarnessGuiCheck> WaitForBackendReadyAsync(TimeSpan timeout)
+    /// <summary>
+    /// The shell is ready when its composer is on screen. The old probe waited for a
+    /// "BackendStatus" element inside the permanently collapsed ShellStatusRow, so it
+    /// could never pass; the composer is the visible surface every scenario drives.
+    /// </summary>
+    public async Task<HarnessGuiCheck> WaitForChatReadyAsync(TimeSpan timeout)
     {
         return await CheckAsync(
-            "gui.backend_ready",
+            "gui.chat_ready",
             timeout,
-            () => FindByAutomationId("BackendStatus") is { } status
-                && ContainsIgnoreCase(GetName(status), "ready"));
+            () => IsOnScreen(FindByAutomationId(ChatInputAutomationId)));
     }
 
     public async Task<HarnessGuiCheck> ReplaceSessionAsync(TimeSpan timeout)
@@ -382,8 +386,19 @@ public sealed class UiAutomationScenario : IAsyncDisposable
     private static string GetName(AutomationElement? element)
         => element?.Current.Name ?? string.Empty;
 
-    private static bool ContainsIgnoreCase(string value, string expected)
-        => value.Contains(expected, StringComparison.OrdinalIgnoreCase);
+    private static bool IsOnScreen(AutomationElement? element)
+    {
+        try
+        {
+            return element is not null && !element.Current.IsOffscreen;
+        }
+        catch (ElementNotAvailableException)
+        {
+            // A window still starting up can hand back an element that closes before
+            // it is read; the wait retries to its deadline.
+            return false;
+        }
+    }
 
     private bool HasAtLeast(string code, int expected)
         => ReadEventCounts().GetValueOrDefault(code) >= expected;

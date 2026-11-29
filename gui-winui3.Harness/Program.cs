@@ -57,12 +57,10 @@ internal static class Program
             using Process process = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("RuApp could not be started.");
             await using var scenario = new UiAutomationScenario(process, eventsPath);
-            var checks = new List<HarnessGuiCheck>
-            {
-                await scenario.WaitForBackendReadyAsync(options.Timeout),
-            };
+            HarnessGuiCheck readiness = await scenario.WaitForChatReadyAsync(options.Timeout);
+            var checks = new List<HarnessGuiCheck> { readiness };
 
-            if (checks[^1].Status == "passed")
+            if (readiness.Status == "passed")
             {
                 checks.Add(await RunScenarioAsync(scenario, options));
                 checks.Add(await scenario.AssertPrivateMetadataAsync());

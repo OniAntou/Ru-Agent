@@ -9,7 +9,6 @@ public enum ShellDestination
     Chat,
     Log,
     Diagnostics,
-    Policy,
     Audit,
     Customize,
 }
@@ -25,7 +24,6 @@ public static class ShellRoutePolicy
     {
         "log" => ShellDestination.Log,
         "diagnostics" => ShellDestination.Diagnostics,
-        "policy" => ShellDestination.Policy,
         "audit" => ShellDestination.Audit,
         "customize" => ShellDestination.Customize,
         // An unknown or absent tag is the chat surface: navigation never leaves the
@@ -38,7 +36,6 @@ public static class ShellRoutePolicy
     {
         ShellDestination.Log => "log",
         ShellDestination.Diagnostics => "diagnostics",
-        ShellDestination.Policy => "policy",
         ShellDestination.Audit => "audit",
         ShellDestination.Customize => "customize",
         _ => "chat",

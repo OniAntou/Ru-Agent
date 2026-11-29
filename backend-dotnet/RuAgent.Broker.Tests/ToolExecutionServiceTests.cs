@@ -213,9 +213,9 @@ public sealed partial class ToolExecutionServiceTests
             File.WriteAllText(Path.Combine(external, "probe.txt"), "must-not-be-read");
             var result = await fixture.Service.ExecuteAuthenticatedV2Async(
                 new AgentEnvelope(
-                    AgentEnvelopeCodec.ProtocolVersion,
+                    1,
                     "marker-legacy-read",
-                    AgentMessageTypes.ToolRequest,
+                    AgentMessageTypes.ToolExecute,
                     fixture.SessionId,
                     null,
                     30_000,
@@ -233,7 +233,7 @@ public sealed partial class ToolExecutionServiceTests
                 CancellationToken.None);
 
             // Authorization is bound to an authenticated v2 tool.execute envelope:
-            // a v1 tool.request is refused before root selection or any adapter work,
+            // a v1 envelope is refused before root selection or any adapter work,
             // even with forged run and token fields on a full-access lease.
             Assert.Equal(ToolResultStatuses.Denied, result.Status);
             Assert.Equal("tool_execute_v2_required", result.ErrorCode);

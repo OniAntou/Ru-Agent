@@ -20,6 +20,10 @@
     <ProjectReference Include="..\RuAgent.Harness.Persistence\RuAgent.Harness.Persistence.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Shared test double: the production Harness.Core keeps only IModelContextLimitProvider. -->
+    <Compile Include="..\RuAgent.Harness.Core.Tests\Fakes\StaticModelContextLimitProvider.cs" Link="Fakes\StaticModelContextLimitProvider.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="Fixtures\development-migrations.json" />
     <EmbeddedResource Include="Fixtures\released-v18.sql" />
   </ItemGroup>

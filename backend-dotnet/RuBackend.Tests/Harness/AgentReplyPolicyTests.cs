@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using RuAgent.Harness.Core;
 using RuBackend.Business.Activity;
 using RuBackend.Business.Sessions;
@@ -16,7 +15,7 @@ public sealed class AgentReplyPolicyTests
         new(2026, 8, 29, 0, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task Policy_sanitizes_visible_text_and_keeps_emotion()
+    public async Task Policy_sanitizes_visible_text()
     {
         var policy = new AgentReplyPolicy(new MetadataPolicy());
 
@@ -26,7 +25,6 @@ public sealed class AgentReplyPolicyTests
             CancellationToken.None);
 
         Assert.Equal("Hay quá", reply.VisibleText);
-        Assert.Equal("joy", reply.Emotion);
     }
 
     [Fact]
@@ -40,7 +38,6 @@ public sealed class AgentReplyPolicyTests
             CancellationToken.None);
 
         Assert.Equal(MetadataPolicy.EmptyResponseText, reply.VisibleText);
-        Assert.Equal("joy", reply.Emotion);
     }
 
     [Fact]
@@ -48,7 +45,7 @@ public sealed class AgentReplyPolicyTests
     {
         var activity = new FakeActivityLogStore();
         var sink = new AgentReplyEffectSink(activity);
-        var reply = new AgentReplyPresentation("visible", emotion: "joy");
+        var reply = new AgentReplyPresentation("visible");
 
         await sink.ApplyAsync(Run(), reply, new ModelStepId("step_11111111111111111111111111111111"), CancellationToken.None);
         await sink.ApplyAsync(Run(), reply, new ModelStepId("step_11111111111111111111111111111111"), CancellationToken.None);
@@ -59,7 +56,7 @@ public sealed class AgentReplyPolicyTests
             "agent:run_11111111111111111111111111111111:step_11111111111111111111111111111111:assistant",
             evt.EventId);
         Assert.Equal("visible", evt.Data["content"]!.GetValue<string>());
-        Assert.Equal("joy", evt.Data["emotion"]!.GetValue<string>());
+        Assert.False(evt.Data.ContainsKey("emotion"));
     }
 
     [Fact]

@@ -72,10 +72,6 @@ public sealed class AgentReplyEffectSink : IAgentReplyEffectSink
             ["role"] = "assistant",
             ["content"] = reply.VisibleText,
         };
-        if (!string.IsNullOrWhiteSpace(reply.Emotion))
-        {
-            data["emotion"] = reply.Emotion;
-        }
 
         return new ActivityEvent(
             $"agent:{run.RunId.Value}:{modelStepId.Value}:assistant",

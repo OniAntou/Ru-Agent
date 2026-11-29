@@ -16,6 +16,7 @@ using RuAgent.Protocol.Subagents;
 using Xunit;
 
 using RuAgent.Protocol.Harness;
+using RuAgent.Harness.Core.Tests.Fakes;
 namespace RuBackend.Tests.Harness;
 
 public sealed partial class SubagentGatewayTests

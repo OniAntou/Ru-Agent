@@ -1202,18 +1202,3 @@ public sealed class ModelRunnerProtocolException : Exception, IStableStepError
     /// so the step driver can retry bounded failures instead of failing the run.</summary>
     public bool Retryable { get; }
 }
-
-/// <summary>
-/// Historical exception kept for the runtime drive map: nothing raises it now
-/// that model generation runs in the Host process. The <c>worker_unavailable</c>
-/// terminal code survives only as a legacy wire value so a run that failed
-/// before ADR-0012 still renders its stored reason; it is not evidence that a
-/// worker process ever reaches this path today.
-/// </summary>
-public sealed class ModelRunnerUnavailableException : Exception
-{
-    public ModelRunnerUnavailableException(Exception? innerException = null)
-        : base("Runtime model runner is unavailable.", innerException)
-    {
-    }
-}

@@ -254,16 +254,24 @@ public sealed class AgentToolDefinitionCatalogTests
     }
 
     [Fact]
-    public void Model_contract_catalog_projects_the_entire_canonical_catalog()
+    public void Model_visible_catalog_is_the_entire_canonical_inventory()
     {
-        Assert.Equal(ExpectedOrder, AgentModelToolContractCatalog.ToolIds);
-        Assert.Equal(ExpectedOrder, AgentModelToolContractCatalog.Get().Select(item => item.ToolId));
-        Assert.Equal(["web_fetch", "web_search"], AgentModelToolContractCatalog.WebToolIds.OrderBy(id => id, StringComparer.Ordinal));
+        // The retired model-contract projection mirrored this catalog; the canonical catalog is
+        // now the whole model-visible inventory, in descriptor-table order.
+        var definitions = AgentToolDefinitionCatalog.Get();
+        Assert.Equal(ExpectedOrder, definitions.Select(item => item.ToolId));
+        Assert.Equal(ExpectedOrder.Length, AgentToolDefinitionCatalog.Get().Count);
+        Assert.Equal(
+            ["web_fetch", "web_search"],
+            definitions
+                .Where(item => item.ToolId is "web_search" or "web_fetch")
+                .Select(item => item.ToolId)
+                .OrderBy(id => id, StringComparer.Ordinal));
 
         foreach (var retiredId in RetiredIds)
         {
-            Assert.Null(AgentModelToolContractCatalog.Find(retiredId, "1.0.0"));
-            Assert.Throws<KeyNotFoundException>(() => AgentModelToolContractCatalog.Get(retiredId, "1.0.0"));
+            Assert.Null(AgentToolDefinitionCatalog.Find(retiredId, "1.0.0"));
+            Assert.DoesNotContain(retiredId, definitions.Select(item => item.ToolId));
         }
     }
 

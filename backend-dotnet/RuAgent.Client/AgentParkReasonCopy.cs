@@ -33,20 +33,6 @@ public static class AgentParkReasonCopy
         return Table.TryGetValue(key, out copy);
     }
 
-    /// <summary>
-    /// The one-line pause sentence for a status surface, or empty for an unknown
-    /// code so the caller can keep showing the raw token.
-    /// </summary>
-    public static string Compose(string? code)
-    {
-        if (!TryGet(code, out var copy) || copy is null)
-        {
-            return string.Empty;
-        }
-
-        return $"Paused: {Capitalize(copy.Headline)}. {Capitalize(copy.Advice)}. Send Continue when ready.";
-    }
-
     /// <summary>The short "why" sentence without the action, for an activity row.</summary>
     public static string Headline(string? code) =>
         TryGet(code, out var copy) && copy is not null

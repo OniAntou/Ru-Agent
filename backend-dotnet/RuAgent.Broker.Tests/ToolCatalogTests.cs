@@ -147,8 +147,8 @@ public sealed class ToolCatalogTests
     [Fact]
     public void Canonical_contract_returns_fresh_schema_and_example_nodes()
     {
-        var first = AgentModelToolContractCatalog.Get("read", "1.0.0");
-        var second = AgentModelToolContractCatalog.Get("read", "1.0.0");
+        var first = AgentToolDefinitionCatalog.Find("read", "1.0.0")!;
+        var second = AgentToolDefinitionCatalog.Find("read", "1.0.0")!;
 
         first.InputSchema.Clear();
         first.ExampleArguments!["path"] = "changed";
@@ -194,7 +194,7 @@ public sealed class ToolCatalogTests
         Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["query"] = "approvals", ["max_results"] = 6 }));
 
         // Catalog contract schemas match
-        var contract = AgentModelToolContractCatalog.Get("read", "1.0.0");
+        var contract = AgentToolDefinitionCatalog.Find("read", "1.0.0")!;
         ToolSchemaValidator.Validate(contract.InputSchema, contract.ExampleArguments ?? new JsonObject());
 
         var grepSchema = catalog.Registry.Get("grep", "1.0.0").Manifest.InputSchema;

@@ -7,37 +7,20 @@ public sealed class MetadataPolicyTests
 {
     private readonly MetadataPolicy _policy = new();
 
-    [Fact]
-    public void SplitReply_strips_private_markers_and_keeps_emotion()
-    {
-        var (visible, emotion) = _policy.SplitReply(
-            "Hay quá! [[EMO:joy]] [[VTS:vts_01, expr_01, vts_02]]");
-
-        Assert.Equal("Hay quá!", visible);
-        Assert.Equal("joy", emotion);
-        Assert.DoesNotContain("[[VTS:", visible, StringComparison.OrdinalIgnoreCase);
-    }
-
     [Theory]
+    [InlineData("Hay quá! [[EMO:joy]] [[VTS:vts_01, expr_01, vts_02]]")]
     [InlineData("Hay quá! [[VTS:vts_99]]")]
     [InlineData("Hay quá! [[VTS:vts_01,vts_01]]")]
     [InlineData("Hay quá! [[VTS:]]")]
-    public void SplitReply_strips_every_marker_shape(string raw)
+    [InlineData("Hay quá! [[VOICE_PACE:quick]]")]
+    public void StripVoiceMarkers_strips_every_private_marker_shape(string raw)
     {
-        var (visible, _) = _policy.SplitReply(raw);
+        var visible = _policy.StripVoiceMarkers(raw);
 
         Assert.Equal("Hay quá!", visible);
         Assert.DoesNotContain("[[VTS:", visible, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void SplitReply_derives_emotion_from_text_when_the_marker_is_absent()
-    {
-        var (visible, emotion) = _policy.SplitReply(
-            "[[VTS:vts_01]] Em buồn quá. [[EMO:not-private-data]]");
-
-        Assert.Equal("Em buồn quá.", visible);
-        Assert.Equal("sad", emotion);
+        Assert.DoesNotContain("[[VOICE_PACE:", visible, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("[[EMO:", visible, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -50,11 +33,18 @@ public sealed class MetadataPolicyTests
     }
 
     [Fact]
+    public void StripVoiceMarkers_removes_the_unterminated_marker_tail()
+    {
+        var visible = _policy.StripVoiceMarkers("Xin chào [[VTS:smile");
+
+        Assert.Equal("Xin chào", visible);
+    }
+
+    [Fact]
     public void Marker_only_reply_becomes_the_controlled_safe_text()
     {
-        var (visible, _) = _policy.SplitReply(
+        var visible = _policy.StripVoiceMarkers(
             "[[EMO:joy]] [[VTS:vts_01]] [[VOICE_PACE:quick]]");
-        visible = _policy.StripVoiceMarkers(visible);
 
         Assert.Equal(MetadataPolicy.EmptyResponseText, visible);
     }

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using RuAgent.Broker.Configuration;
+using RuAgent.Broker.Policy;
 using RuAgent.Broker.Tools;
 using RuAgent.Protocol;
 using Xunit;
@@ -40,11 +41,20 @@ public sealed class ToolAcceptanceMatrixTests
     [Fact]
     public void Model_contracts_are_exactly_the_model_enabled_canonical_definitions()
     {
-        var expected = AgentToolDefinitionCatalog.Get()
-            .Select(definition => definition.ToolId)
-            .ToArray();
+        var catalog = new ToolCatalog(ToolBindingRegistryTests.ExecutableStubs(), new WebOptions());
 
-        Assert.Equal(expected, AgentModelToolContractCatalog.ToolIds);
+        // The retired model-contract projection mirrored the canonical catalog; the live invariant
+        // is that every broker-bound canonical definition is advertised to the Agent model and
+        // nothing Host-intercepted leaks into that model surface.
+        var expected = AgentToolDefinitionCatalog.Get()
+            .Where(definition => RuAgent.Protocol.Tools.AgentToolDescriptorTable.Find(definition.ToolId)!.IsBrokerBound)
+            .Select(definition => definition.ToolId)
+            .OrderBy(id => id, StringComparer.Ordinal);
+        var advertised = catalog.Registry.ModelCapabilities(CapabilityProfile.Agent)
+            .Where(binding => binding.ModelEnabled)
+            .Select(binding => binding.Manifest.Id);
+
+        Assert.Equal(expected, advertised);
     }
 
     private static ValueTask<ToolExecutionOutcome> Succeeded(

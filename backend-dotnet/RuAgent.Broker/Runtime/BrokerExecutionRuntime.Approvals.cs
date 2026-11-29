@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using RuAgent.Broker.Policy;
 using RuAgent.Protocol;
 
@@ -81,37 +80,29 @@ public sealed partial class BrokerExecutionRuntime
             return ApprovalDecisionResult.Denied("invalid_approval_id", "missing approval_id");
         }
 
-        // Parse command: prefer "command", fallback to "approved" bool
-        ApprovalCommandV2 command;
+        // The Host sends exactly one of the four canonical v2 commands; every retired spelling
+        // (allowonce/allowsessiondirectory/allowalways and the `approved` boolean) is refused as
+        // an unknown command instead of being silently normalized.
         var commandRaw = PayloadReads.OptionalString(payload, "command");
-        if (!string.IsNullOrWhiteSpace(commandRaw))
-        {
-            var normalizedCommand = commandRaw.ToLowerInvariant();
-            if (normalizedCommand is not ("allow_once" or "allowonce"
-                or "allow_session_directory" or "allowsessiondirectory"
-                or "allow_always" or "allowalways"
-                or "deny"))
-            {
-                return ApprovalDecisionResult.Denied("invalid_command", "unknown approval command");
-            }
-
-            command = normalizedCommand switch
-            {
-                "allow_once" or "allowonce" => ApprovalCommandV2.AllowOnce,
-                "allow_session_directory" or "allowsessiondirectory" => ApprovalCommandV2.AllowSessionDirectory,
-                "allow_always" or "allowalways" => ApprovalCommandV2.AllowAlways,
-                "deny" => ApprovalCommandV2.Deny,
-                _ => throw new InvalidOperationException("invalid_command"),
-            };
-        }
-        else if (payload["approved"] is JsonValue av && av.TryGetValue<bool>(out var approved))
-        {
-            command = approved ? ApprovalCommandV2.AllowOnce : ApprovalCommandV2.Deny;
-        }
-        else
+        if (string.IsNullOrWhiteSpace(commandRaw))
         {
             return ApprovalDecisionResult.Denied("invalid_command", "missing command");
         }
+
+        var normalizedCommand = commandRaw.ToLowerInvariant();
+        if (normalizedCommand is not ("allow_once" or "allow_session_directory" or "allow_always" or "deny"))
+        {
+            return ApprovalDecisionResult.Denied("invalid_command", "unknown approval command");
+        }
+
+        var command = normalizedCommand switch
+        {
+            "allow_once" => ApprovalCommandV2.AllowOnce,
+            "allow_session_directory" => ApprovalCommandV2.AllowSessionDirectory,
+            "allow_always" => ApprovalCommandV2.AllowAlways,
+            "deny" => ApprovalCommandV2.Deny,
+            _ => throw new InvalidOperationException("invalid_command"),
+        };
 
         if (!TryGetOwnedRunLease(request, runId!, out var lease, out var leaseError) || lease is null)
         {
@@ -158,36 +149,12 @@ public sealed partial class BrokerExecutionRuntime
             return ApprovalDecisionResult.Denied("approval_stale", "approval is bound to an older snapshot");
         }
 
-        // Build expected binding: by default use pending's binding. The optional
-        // override fields exist so a test can drive the stale path; they are a
-        // test seam only and are compiled out of Release, where caller-supplied
-        // fields can never influence what the approval is compared against.
+        // The binding the approval is answered against is always the one stored when the ask was
+        // raised; a caller cannot supply comparison fields.
         if (_delegations.TryGetValue(runId!, out var scope) && !TryGetDelegatingParent(scope, out _))
             return ApprovalDecisionResult.Denied("subagent_parent_revoked", "delegation is no longer active");
 
         var expectedBinding = pending.Binding;
-#if DEBUG
-        var overrideHash = PayloadReads.OptionalString(payload, "expected_intent_hash");
-        var overrideVersionRaw = payload["expected_snapshot_version"] is JsonValue sv && sv.TryGetValue<long>(out var ov) ? (long?)ov : null;
-        var overrideToolId = PayloadReads.OptionalString(payload, "expected_tool_id");
-        if (overrideHash is not null || overrideVersionRaw is not null || overrideToolId is not null)
-        {
-            expectedBinding = new V2ApprovalBinding(
-                RunId: pending.Binding.RunId,
-                ToolCallId: pending.Binding.ToolCallId,
-                ToolId: overrideToolId ?? pending.Binding.ToolId,
-                ToolVersion: pending.Binding.ToolVersion,
-                CanonicalPath: pending.Binding.CanonicalPath,
-                ResolvedExecutable: pending.Binding.ResolvedExecutable,
-                Argv: pending.Binding.Argv,
-                Cwd: pending.Binding.Cwd,
-                OperationClass: pending.Binding.OperationClass,
-                NetworkIntent: pending.Binding.NetworkIntent,
-                SnapshotVersion: overrideVersionRaw ?? pending.Binding.SnapshotVersion,
-                IntentHash: overrideHash ?? pending.Binding.IntentHash,
-                SnapshotSha256: pending.Binding.SnapshotSha256);
-        }
-#endif
 
         // A drive, volume or share root is never a session folder grant: its subtree is the whole volume.
         // An approval with no grantable folder (the target's own folder does not exist) has nothing to

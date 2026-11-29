@@ -18,6 +18,7 @@ using RuBackend.Harness.Subagents;
 using RuBackend.Harness.Policy;
 using RuBackend.Harness.Workspace;
 using Xunit;
+using RuAgent.Harness.Core.Tests.Fakes;
 
 namespace RuBackend.Tests.Harness;
 

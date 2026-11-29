@@ -9,6 +9,7 @@ using RuAgent.Harness.Persistence.Subagents;
 using RuAgent.Protocol.Subagents;
 using RuBackend.Harness;
 using Xunit;
+using RuAgent.Harness.Core.Tests.Fakes;
 
 namespace RuBackend.Tests.Harness;
 

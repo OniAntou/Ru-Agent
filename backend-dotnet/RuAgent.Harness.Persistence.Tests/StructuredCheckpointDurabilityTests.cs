@@ -3,6 +3,7 @@ using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Context;
 using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Core.Prompting;
+using RuAgent.Harness.Core.Tests.Fakes;
 using RuAgent.Harness.Persistence.Context;
 using Xunit;
 

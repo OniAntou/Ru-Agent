@@ -6,28 +6,17 @@ namespace RuAgent.Harness.Core;
 /// </summary>
 public sealed record AgentReplyPresentation
 {
-    public AgentReplyPresentation(
-        string visibleText,
-        string? emotion = null)
+    public AgentReplyPresentation(string visibleText)
     {
         if (string.IsNullOrWhiteSpace(visibleText) || visibleText.Length > 1024 * 1024)
         {
             throw new ArgumentException("Visible reply text is empty or too large.", nameof(visibleText));
         }
 
-        if (emotion is not null
-            && emotion is not ("none" or "joy" or "sad" or "angry" or "surprised" or "shy"))
-        {
-            throw new ArgumentException("Emotion is not supported.", nameof(emotion));
-        }
-
         VisibleText = visibleText;
-        Emotion = emotion;
     }
 
     public string VisibleText { get; }
-
-    public string? Emotion { get; }
 }
 
 public interface IAgentReplyPolicy

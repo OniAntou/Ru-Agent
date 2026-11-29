@@ -104,3 +104,11 @@ finally
         throw new InvalidOperationException("benchmark_cleanup_path_invalid");
     Directory.Delete(root, recursive: true);
 }
+
+/// <summary>Fixed model context window for the synthetic run; the tool carries
+/// its own copy because it must not reference the test projects.</summary>
+internal sealed class StaticModelContextLimitProvider(long? limitTokens) : IModelContextLimitProvider
+{
+    public ValueTask<long?> MaxPromptTokensAsync(RunId runId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(limitTokens);
+}

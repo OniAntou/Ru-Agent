@@ -1161,7 +1161,7 @@ public sealed class BrokerExecutionRuntimeTests
                 sessionId,
                 null,
                 10_000,
-                new JsonObject { ["approval_id"] = "approval-1", ["approved"] = true }),
+                new JsonObject { ["approval_id"] = "approval-1", ["command"] = "allow_once" }),
             default);
 
         Assert.Equal(ToolResultStatuses.Denied, result.Status);
@@ -1567,29 +1567,20 @@ public sealed class BrokerExecutionRuntimeTests
         string sessionId,
         string runId,
         string approvalId,
-        string command,
-        string? expectedIntentHash = null)
-    {
-        var payload = new JsonObject
-        {
-            ["run_id"] = runId,
-            ["approval_id"] = approvalId,
-            ["command"] = command,
-        };
-        if (expectedIntentHash is not null)
-        {
-            payload["expected_intent_hash"] = expectedIntentHash;
-        }
-
-        return new AgentEnvelope(
+        string command) =>
+        new(
             2,
             requestId,
             AgentMessageTypes.ApprovalRespond,
             sessionId,
             null,
             10_000,
-            payload);
-    }
+            new JsonObject
+            {
+                ["run_id"] = runId,
+                ["approval_id"] = approvalId,
+                ["command"] = command,
+            });
 
     /// <summary>
     /// A descriptor-free session, a real execution service and the runtime over

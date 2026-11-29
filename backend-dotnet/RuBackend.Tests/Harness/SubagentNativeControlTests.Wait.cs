@@ -9,6 +9,7 @@ using RuBackend.Business.Settings;
 using RuBackend.Harness;
 using RuBackend.Harness.Subagents;
 using Xunit;
+using RuAgent.Harness.Core.Tests.Fakes;
 
 namespace RuBackend.Tests.Harness;
 

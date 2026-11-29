@@ -35,9 +35,6 @@ public static class AgentToolPolicyAliases
         new("help.docs", "read", ToolOp: "help"),
     ];
 
-    /// <summary>Every legacy alias row, in declaration order.</summary>
-    public static IReadOnlyList<AgentToolPolicyAlias> All { get; } = Array.AsReadOnly(Rows);
-
     /// <summary>
     /// Whether a rule that names <paramref name="ruleToolId"/> covers a call of <paramref name="family"/> under the
     /// given operation and bash mode. False when no alias row names that pair.

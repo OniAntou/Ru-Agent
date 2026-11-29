@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using RuAgent.Broker.Policy;
 using RuAgent.Broker.Configuration;
 using RuAgent.Protocol;
 using RuAgent.Protocol.Tools;
@@ -74,14 +73,6 @@ public sealed class ToolCatalog
     }
 
     public ToolBindingRegistry Registry { get; }
-
-    public bool RequiresApprovalFor(string id)
-    {
-        var manifest = Registry.Manifests.List().FirstOrDefault(item => item.Id == id)
-            ?? throw new KeyNotFoundException("tool_not_found");
-        return manifest.Risk is RiskClass.External or RiskClass.Destructive
-            || manifest.RequiresApproval;
-    }
 
     /// <summary>One manifest per Broker-bound descriptor row, in table order.</summary>
     internal static IEnumerable<ToolManifest> Manifests(WebOptions webOptions)

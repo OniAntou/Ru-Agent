@@ -21,8 +21,7 @@ public sealed class AgentReplyPolicy : IAgentReplyPolicy
         ArgumentNullException.ThrowIfNull(rawText);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (splitVisible, emotion) = _metadata.SplitReply(rawText);
-        var visible = _metadata.StripVoiceMarkers(splitVisible);
-        return ValueTask.FromResult(new AgentReplyPresentation(visible, emotion: emotion));
+        var visible = _metadata.StripVoiceMarkers(rawText);
+        return ValueTask.FromResult(new AgentReplyPresentation(visible));
     }
 }

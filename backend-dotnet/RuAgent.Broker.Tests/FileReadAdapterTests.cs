@@ -127,7 +127,7 @@ public sealed class FileReadAdapterTests : IDisposable
     [Fact]
     public void Read_respects_max_bytes_cap_of_4MiB()
     {
-        var schema = RuAgent.Protocol.AgentModelToolContractCatalog.Get("read", "1.0.0").InputSchema;
+        var schema = RuAgent.Protocol.AgentToolDefinitionCatalog.Find("read", "1.0.0")!.InputSchema;
         Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(schema, new JsonObject { ["path"] = "a.txt", ["limit"] = FileToolLimits.MaxReadBytes + 1 }));
         // valid limit passes
         ToolSchemaValidator.Validate(schema, new JsonObject { ["path"] = "a.txt", ["limit"] = FileToolLimits.MaxReadBytes });

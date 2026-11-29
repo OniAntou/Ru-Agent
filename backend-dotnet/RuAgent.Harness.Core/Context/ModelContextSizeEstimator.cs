@@ -7,12 +7,6 @@ public interface IModelContextLimitProvider
     ValueTask<long?> MaxPromptTokensAsync(RunId runId, CancellationToken cancellationToken);
 }
 
-public sealed class StaticModelContextLimitProvider(long? limitTokens) : IModelContextLimitProvider
-{
-    public ValueTask<long?> MaxPromptTokensAsync(RunId runId, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(limitTokens);
-}
-
 /// <summary>
 /// Deterministic heuristic over canonical context UTF-8 bytes. This is not a
 /// provider tokenizer or a proven upper bound. Prepared request measurement also

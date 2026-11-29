@@ -7,7 +7,7 @@ using RuAgent.Protocol.Harness;
 
 namespace RuAgent.Client;
 
-public sealed partial class AgentApiClient : IAgentPolicyClient, IDisposable
+public sealed partial class AgentApiClient : IDisposable
 {
     private const int MaxCreateRunAttempts = 2;
     private static readonly TimeSpan CreateRunAttemptDeadline = TimeSpan.FromSeconds(15);

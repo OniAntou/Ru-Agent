@@ -36,9 +36,6 @@ public sealed class AgentParkReasonCopyTests
     public void Network_drop_is_worded_as_a_connection_failure_not_a_wait_state()
     {
         Assert.Equal(
-            "Paused: Network connection to the provider failed. Check your network first. Send Continue when ready.",
-            AgentParkReasonCopy.Compose("provider_transport_error"));
-        Assert.Equal(
             "Paused: Network connection to the provider failed",
             AgentParkReasonCopy.Headline("provider_transport_error"));
     }
@@ -56,7 +53,6 @@ public sealed class AgentParkReasonCopyTests
     {
         Assert.False(AgentParkReasonCopy.TryGet("some_future_park", out var copy));
         Assert.Null(copy);
-        Assert.Equal(string.Empty, AgentParkReasonCopy.Compose("some_future_park"));
         Assert.Equal(string.Empty, AgentParkReasonCopy.Headline("some_future_park"));
         Assert.False(AgentParkReasonCopy.TryGet(null, out _));
         Assert.False(AgentParkReasonCopy.TryGet("  ", out _));

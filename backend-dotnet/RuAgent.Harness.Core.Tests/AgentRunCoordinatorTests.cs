@@ -91,7 +91,7 @@ public sealed partial class AgentRunCoordinatorTests
         var store = new InMemoryHarnessEventStore();
         store.Seed(Run(new HarnessRunStatus(HarnessRunState.Running)));
         var policy = new RecordingReplyPolicy(
-            new AgentReplyPresentation("visible", emotion: "joy"));
+            new AgentReplyPresentation("visible"));
         var effects = new RecordingReplyEffects();
         var coordinator = Coordinator(
             model,

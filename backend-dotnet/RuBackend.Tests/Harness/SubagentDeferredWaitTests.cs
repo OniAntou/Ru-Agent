@@ -12,6 +12,7 @@ using RuBackend.Harness;
 using RuBackend.Harness.Prompting;
 using RuBackend.Harness.Subagents;
 using Xunit;
+using RuAgent.Harness.Core.Tests.Fakes;
 
 namespace RuBackend.Tests.Harness;
 

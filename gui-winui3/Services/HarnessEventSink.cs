@@ -193,10 +193,3 @@ public class HarnessEventSink : IDisposable
                 : value;
     }
 }
-
-public sealed class InMemoryHarnessEventSink : HarnessEventSink
-{
-    public InMemoryHarnessEventSink()
-    {
-    }
-}

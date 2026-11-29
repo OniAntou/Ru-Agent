@@ -26,5 +26,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\RuAgent.Harness.Core.Tests\Conformance\ToolGatewayConformance.cs" Link="Conformance\ToolGatewayConformance.cs" />
+    <!-- Shared test double: the production Harness.Core keeps only IModelContextLimitProvider. -->
+    <Compile Include="..\RuAgent.Harness.Core.Tests\Fakes\StaticModelContextLimitProvider.cs" Link="Fakes\StaticModelContextLimitProvider.cs" />
   </ItemGroup>
 </Project>

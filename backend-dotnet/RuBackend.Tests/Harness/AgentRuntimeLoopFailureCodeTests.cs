@@ -1,4 +1,5 @@
 using RuBackend.Harness;
+using RuBackend.Harness.ModelRunner;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Persistence;
 using RuAgent.Protocol;
@@ -95,6 +96,22 @@ public sealed class AgentRuntimeLoopFailureCodeTests
             "broker_gateway_requires_canonical_snapshot_hash",
             AgentRuntimeLoopService.NormalizeDriveFailureCode(
                 new ToolTransportException("broker_gateway_requires_canonical_snapshot_hash")));
+    }
+
+    [Fact]
+    public void A_model_runner_failure_keeps_a_stable_code_and_invents_no_worker_family()
+    {
+        // The model runner runs in the Host process now: its bounded code is the
+        // terminal reason. A prose message is not a code, so it falls back to the
+        // driver code instead of being turned into a synthetic worker_* name.
+        Assert.Equal(
+            "provider_continuation_invalid",
+            AgentRuntimeLoopService.NormalizeDriveFailureCode(
+                new ModelRunnerProtocolException("provider_continuation_invalid")));
+        Assert.Equal(
+            "runtime_drive_failed",
+            AgentRuntimeLoopService.NormalizeDriveFailureCode(
+                new ModelRunnerProtocolException("Runtime model runner is unavailable.")));
     }
 
     [Fact]

@@ -21,6 +21,7 @@ public sealed partial class AgentActivitiesService
         IReadOnlyDictionary<string, ProposedReplayCall> proposed,
         IReadOnlyDictionary<string, DateTimeOffset> requestedAt,
         IReadOnlyDictionary<string, ReasoningReplayCall> reasoning,
+        IReadOnlySet<string> toolImagePayloadIds,
         int limit,
         bool pinLatestTodos,
         CancellationToken ct)
@@ -54,7 +55,7 @@ public sealed partial class AgentActivitiesService
                 // proposals and read a result only for todo_write.
                 if (!needsActivity && completed.ToolOutcome != ToolExecutionOutcome.Succeeded) continue;
                 if (!proposed.TryGetValue(completed.ToolCallId.Value, out var call)) continue;
-                var rows = await RebuildCompletedRowsAsync(runId, call, completed, requestedAt, needsActivity, ct)
+                var rows = await RebuildCompletedRowsAsync(runId, call, completed, requestedAt, toolImagePayloadIds, needsActivity, ct)
                     .ConfigureAwait(false);
                 if (rows.Todos is { } todos)
                 {
@@ -122,7 +123,8 @@ public sealed partial class AgentActivitiesService
 
     private async Task<(ReplayedActivityRow? Tool, ReplayedActivityRow? Todos)> RebuildCompletedRowsAsync(
         RunId runId, ProposedReplayCall call, CompletedReplayCall completed,
-        IReadOnlyDictionary<string, DateTimeOffset> requestedAt, bool needsActivity, CancellationToken ct)
+        IReadOnlyDictionary<string, DateTimeOffset> requestedAt, IReadOnlySet<string> toolImagePayloadIds,
+        bool needsActivity, CancellationToken ct)
     {
         var proposal = await RebuildProposalAsync(runId, call, ct).ConfigureAwait(false);
         if (proposal is null || proposal.ProviderCallId != completed.ProviderCallId
@@ -138,8 +140,15 @@ public sealed partial class AgentActivitiesService
                 : (int?)Math.Max(0, (completed.CompletedAt - requested).TotalMilliseconds);
             var state = receipt.Outcome == ToolExecutionOutcome.Succeeded
                 ? AgentActivityState.Completed : AgentActivityState.Failed;
+            // The receipt bytes are not re-read; the row names the image only when the store
+            // still holds that derived payload, so a legacy run whose image was deleted replays
+            // as a plain text row.
+            PayloadId? imagePayloadId = receipt.ResultPayloadId is { } resultPayload
+                && toolImagePayloadIds.Contains(ToolImagePayloadId.For(resultPayload).Value)
+                    ? ToolImagePayloadId.For(resultPayload)
+                    : null;
             tool = new(completed.Sequence, WithEditPreview(
-                AgentActivityProjector.ProjectTool(proposal, state, receipt, duration), proposal));
+                AgentActivityProjector.ProjectTool(proposal, state, receipt, duration, imagePayloadId: imagePayloadId), proposal));
         }
 
         var todos = proposal.ToolId == "todo_write" && receipt.Outcome == ToolExecutionOutcome.Succeeded

@@ -9,8 +9,9 @@ using Xunit;
 namespace RuAgent.Harness.Persistence.Tests;
 
 /// <summary>
-/// ADR 0026: a tool image is stored encrypted beside its tool result, model-only, and
-/// comes back attached to that result; only the newest images are attached.
+/// ADR 0026 (amended 2026-11-29): a tool image is stored encrypted beside its tool result,
+/// visible to the client and the model, and comes back attached to that result; only the
+/// newest images are attached.
 /// </summary>
 public sealed class ToolImageContextTests
 {
@@ -65,7 +66,7 @@ public sealed class ToolImageContextTests
             payloads.Add(new HarnessPayloadIntent(
                 ToolImagePayloadId.For(output.PayloadId),
                 HarnessPayloadKind.ToolImage,
-                HarnessPayloadAudience.ModelContext,
+                HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
                 HarnessPayloadEncoding.Opaque,
                 image.Length,
                 image));
@@ -115,17 +116,16 @@ public sealed class ToolImageContextTests
             ToolOutputImage.MaximumInContext * (long)RuAgent.Protocol.Harness.ContextTokenBreakdown.ImageTokenAllowance,
             ModelContextSizeEstimator.EstimateTokens(context) - ModelContextSizeEstimator.EstimateTokens(textOnly));
 
-        // The image is model-only: a client read is refused.
+        // The image is visible to the authenticated client as well as the model.
         var imageId = ToolImagePayloadId.For(HarnessStoreTestFixture.Payload(100 + callCount));
-        var forbidden = await Assert.ThrowsAsync<HarnessStoreException>(() =>
-            fixture.PayloadStore.ReadForClientAsync(created.Run.RunId, imageId, default));
-        Assert.Equal("payload_client_forbidden", forbidden.Message);
+        var client = await fixture.PayloadStore.ReadForClientAsync(created.Run.RunId, imageId, default);
+        Assert.Equal(images[^1], client.Plaintext.ToArray());
         var model = await fixture.PayloadStore.ReadForModelAsync(created.Run.RunId, imageId, default);
         Assert.Equal(images[^1], model.Plaintext.ToArray());
     }
 
     [Fact]
-    public async Task Terminal_run_drops_its_tool_images_but_keeps_their_results()
+    public async Task Terminal_run_keeps_its_tool_images_and_their_results()
     {
         await using var fixture = await HarnessStoreTestFixture.CreateAsync();
         await fixture.RegisterWorkspaceAsync(1);
@@ -153,7 +153,8 @@ public sealed class ToolImageContextTests
                 toolOutcome: ToolExecutionOutcome.Succeeded,
                 sideEffectsPossible: false)],
             [output, new HarnessPayloadIntent(ToolImagePayloadId.For(output.PayloadId), HarnessPayloadKind.ToolImage,
-                HarnessPayloadAudience.ModelContext, HarnessPayloadEncoding.Opaque, image.Length, image)],
+                HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
+                HarnessPayloadEncoding.Opaque, image.Length, image)],
             []), default);
         Assert.Equal(1, await CountPayloadsAsync(fixture, HarnessPayloadKind.ToolImage));
 
@@ -168,23 +169,32 @@ public sealed class ToolImageContextTests
             [new HarnessEventIntent(HarnessStoreTestFixture.Event(102), HarnessEventKind.RunStateChanged)], [], []), default);
 
         Assert.Equal(HarnessCommitOutcome.Committed, result.Outcome);
-        Assert.Equal(0, await CountPayloadsAsync(fixture, HarnessPayloadKind.ToolImage));
+        Assert.Equal(1, await CountPayloadsAsync(fixture, HarnessPayloadKind.ToolImage));
         Assert.Equal(1, await CountPayloadsAsync(fixture, HarnessPayloadKind.ToolOutput));
+        var keptImage = await fixture.PayloadStore.ReadForClientAsync(
+            created.Run.RunId, ToolImagePayloadId.For(output.PayloadId), default);
+        Assert.Equal(image, keptImage.Plaintext.ToArray());
         var kept = await fixture.PayloadStore.ReadForClientAsync(created.Run.RunId, output.PayloadId, default);
         Assert.Equal(output.Plaintext.ToArray(), kept.Plaintext.ToArray());
     }
 
     [Fact]
-    public void Tool_image_payloads_must_be_opaque_and_model_only()
+    public void Tool_image_payloads_are_opaque_and_visible_to_client_and_model()
     {
         var bytes = Png(1);
-        Assert.Throws<ArgumentException>(() => new HarnessPayloadIntent(
+        var visible = new HarnessPayloadIntent(
             HarnessStoreTestFixture.Payload(1), HarnessPayloadKind.ToolImage,
             HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
+            HarnessPayloadEncoding.Opaque, bytes.Length, bytes);
+        Assert.Equal(bytes, visible.Plaintext.ToArray());
+        Assert.Throws<ArgumentException>(() => new HarnessPayloadIntent(
+            HarnessStoreTestFixture.Payload(1), HarnessPayloadKind.ToolImage,
+            HarnessPayloadAudience.ModelContext,
             HarnessPayloadEncoding.Opaque, bytes.Length, bytes));
         Assert.Throws<ArgumentException>(() => new HarnessPayloadIntent(
             HarnessStoreTestFixture.Payload(1), HarnessPayloadKind.ToolImage,
-            HarnessPayloadAudience.ModelContext, HarnessPayloadEncoding.Utf8Text, bytes.Length, bytes));
+            HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
+            HarnessPayloadEncoding.Utf8Text, bytes.Length, bytes));
     }
 
     [Fact]

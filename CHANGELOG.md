@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: The transcript shows the images the agent looked at. A completed tool
+  result that carried an image — a `read` of a workspace image, a browser or computer
+  screenshot — renders as a picture card under its activity row, lazily loaded when
+  the row appears, and clicking it opens the full image. The card is never collapsed
+  by the activity grouper; a row whose image is no longer stored keeps its text and
+  shows no card.
+- **feat(harness)**: `ToolImage` payloads are readable by the authenticated client and
+  are kept until the session is deleted instead of being dropped when the run becomes
+  terminal; a replayed activity row names the image through the new optional
+  `image_payload_id` field, and the payload route serves it under the image response
+  bound. Model context still attaches only the newest four tool images per request,
+  and per-image bounds are unchanged. The field is optional; a client older than this
+  build drops an activity frame that carries it, so upgrade the Desktop app, CLI and
+  Host together.
 - **chore(repo)**: Remove dead legacy scaffolding left by earlier retirements (orphaned
   Python harness, hidden GUI approval-policy stack and mode chip, unreferenced helper
   types and always-null summary counts) and correct stale documentation counts (schema

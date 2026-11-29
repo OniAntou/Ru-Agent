@@ -76,6 +76,14 @@ internal static class AgentActivityGrouper
                 continue;
             }
 
+            // A row carrying a tool image is content the row exists for. Two screenshots
+            // with the same label would otherwise fold into one and take a picture away,
+            // so an image on either side of the pair keeps both rows in the feed.
+            if (current.ImagePayloadId is not null || previous.ImagePayloadId is not null)
+            {
+                continue;
+            }
+
             // Thinking rows never collapse -- their duration is the only report
             // of where the step's time went -- but a model that reuses one
             // deliberation across steps used to print that same paragraph once

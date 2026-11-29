@@ -1,4 +1,5 @@
 using System.Text.Json;
+using RuAgent.Harness.Core.Persistence;
 using RuAgent.Protocol.Harness;
 
 namespace RuAgent.Harness.Core;
@@ -88,12 +89,19 @@ public static class AgentActivityProjector
             ToolDisplay: null,
             Detail: ClampDetail(text, RuAgent.Protocol.Harness.AgentSteerLimits.MaxDeliveredCharacters));
 
+    /// <param name="imagePayloadId">
+    /// The stored tool image a completed result carried. Live projection derives it from the
+    /// receipt (ADR 0026 derives the image payload id from the result payload id); replay,
+    /// whose receipt carries no bytes, passes the id it verified against the store. Null when
+    /// the result carried no image, so a client does not fetch one that does not exist.
+    /// </param>
     public static AgentActivity ProjectTool(
         ToolProposal proposal,
         AgentActivityState state,
         ToolExecutionReceipt? receipt = null,
         int? durationMs = null,
-        string? safeCode = null)
+        string? safeCode = null,
+        PayloadId? imagePayloadId = null)
     {
         ArgumentNullException.ThrowIfNull(proposal);
 
@@ -176,6 +184,15 @@ public static class AgentActivityProjector
                 ? ExtractEditPreview(proposal)
                 : null;
 
+        // An image only exists on a successful result, so a running or failed row never
+        // names one; the client treats the field as "this row has a stored picture".
+        var imagePayload = state == AgentActivityState.Completed
+            ? imagePayloadId
+                ?? (receipt?.Image is not null && receipt.ResultPayloadId is { } resultPayload
+                    ? ToolImagePayloadId.For(resultPayload)
+                    : null)
+            : null;
+
         return new AgentActivity(
             ActivityId(proposal.ToolCallId.Value),
             kind,
@@ -195,7 +212,8 @@ public static class AgentActivityProjector
             ExitCode: kind == AgentActivityKind.Terminal ? ToolActivityMetadataExtractor.ReadExitCode(receipt) : null,
             RelativePath: kind == AgentActivityKind.Edit
                 ? ToolActivityMetadataExtractor.ReadSafeRelativePath(proposal.Arguments, "path", metadata.FileName)
-                : null);
+                : null,
+            ImagePayloadId: imagePayload?.Value);
     }
 
     /// <summary>

@@ -402,8 +402,11 @@ Whether the model accepts image input is decided once, when the run's provider
 selection is pinned, by the same rule run creation uses for attachments: the
 catalog's Models.dev declaration, then the model-name fallback. The Host sends
 the decision to the Broker on the `tool.execute` envelope, never in the model's
-arguments. The image is stored as a model-only encrypted `ToolImage` payload;
-only the newest four tool images of a run are sent with a request, and an older
+arguments. The image is stored as an opaque encrypted `ToolImage` payload visible
+to the authenticated client and the model; it is kept until the session is deleted
+(or pruned), so a reopened transcript can still show it, and the completed activity
+row names it through the optional `image_payload_id` field. Only the newest four
+tool images of a run are sent with a request, and an older
 result says `[image omitted from this request; read the file or take the screenshot again to view it]`.
 A later run in the same session sees the metadata, not the image.
 

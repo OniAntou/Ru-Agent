@@ -167,3 +167,22 @@ invalid. The images therefore arrive in the same request, one message later.
   run that read it uses it again, so the commit that makes the run terminal deletes
   its images in the same transaction; the tool results (metadata text) stay.
   Images of runs that ended before this rule stay until their session is deleted.
+
+## Amendment 2026-11-29 — the transcript shows the image the agent saw
+
+The owner asked the conversation to show the picture behind a tool result. A
+`ToolImage` payload now carries `AuthenticatedClient | ModelContext` instead of
+model-only, and a terminal run keeps it until the session is deleted instead of
+dropping it in its terminal commit. The activity wire gains an optional
+`image_payload_id` on a completed tool row: the payload id is still derived from the
+result payload id, so no event or context row names it, and the field is the only
+thing that points the client at the bytes. The Desktop transcript reads that payload
+through the existing authenticated route and draws a lazy picture card with a
+full-size dialog.
+
+The image bytes stay opaque and exempt from text redaction; only an authenticated
+client of the same profile can read them, the payload keeps its 4 MiB per-image bound
+and the byte-response bound already used by user images, and the model-context bound
+(newest four tool images per request) is unchanged. Reclaim is deleting the session
+or `ru database prune`. A client older than this build drops an activity frame that
+carries the new optional field, so the Desktop app, CLI and Host upgrade together.

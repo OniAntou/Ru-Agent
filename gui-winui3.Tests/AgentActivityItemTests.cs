@@ -935,6 +935,142 @@ public sealed class AgentActivityItemTests
         Assert.Equal(0, changes);
     }
 
+    [Fact]
+    public void A_completed_frame_with_an_image_id_shows_the_card()
+    {
+        var item = new AgentActivityItem(Activity(
+            AgentActivityState.Completed,
+            kind: AgentActivityKind.Web,
+            toolDisplay: "Browser",
+            imagePayloadId: ImagePayload));
+
+        Assert.True(item.HasToolImage);
+        Assert.True(item.ShowToolImageCard);
+        Assert.False(item.IsToolImageLoading);
+        Assert.Equal(string.Empty, item.ToolImageStatusText);
+        Assert.Null(item.ToolImagePreview);
+        Assert.Equal("Browser screenshot", item.ToolImageCaption);
+    }
+
+    [Fact]
+    public void A_started_frame_has_no_image_card()
+    {
+        var item = new AgentActivityItem(Activity(AgentActivityState.Started));
+
+        Assert.False(item.HasToolImage);
+        Assert.False(item.ShowToolImageCard);
+        Assert.Equal(string.Empty, item.ToolImageStatusText);
+    }
+
+    [Fact]
+    public void The_caption_names_browser_and_computer_screenshots()
+    {
+        Assert.Equal(
+            "Browser screenshot",
+            new AgentActivityItem(Activity(
+                AgentActivityState.Completed,
+                kind: AgentActivityKind.Web,
+                toolDisplay: "Browser",
+                imagePayloadId: ImagePayload)).ToolImageCaption);
+        Assert.Equal(
+            "Computer screenshot",
+            new AgentActivityItem(Activity(
+                AgentActivityState.Completed,
+                kind: AgentActivityKind.Computer,
+                imagePayloadId: ImagePayload)).ToolImageCaption);
+        Assert.Equal(
+            "Image",
+            new AgentActivityItem(Activity(
+                AgentActivityState.Completed,
+                kind: AgentActivityKind.Analyze,
+                imagePayloadId: ImagePayload)).ToolImageCaption);
+    }
+
+    [Fact]
+    public void The_caption_adds_dimensions_and_size_after_decode()
+    {
+        // The size is the image's own pixel size and its encoded size, not the 360 px
+        // thumbnail the card draws. Asserted on the pure formatter because the test host
+        // cannot construct the WinUI bitmap that applies the metadata.
+        Assert.Equal(
+            "Browser screenshot · 1280×720 · 117 KB",
+            AgentActivityItem.FormatToolImageCaption(AgentActivityKind.Web, "Browser", 1280, 720, 120_000));
+        Assert.Equal(
+            "Image",
+            AgentActivityItem.FormatToolImageCaption(AgentActivityKind.Analyze, null, 0, 0, 0));
+        Assert.Equal(
+            "Computer screenshot · 1×1 · 1 KB",
+            AgentActivityItem.FormatToolImageCaption(AgentActivityKind.Computer, null, 1, 1, 400));
+    }
+
+    [Fact]
+    public void A_loading_card_says_so_and_a_missing_thumbnail_hides_it()
+    {
+        var item = new AgentActivityItem(Activity(
+            AgentActivityState.Completed,
+            kind: AgentActivityKind.Web,
+            toolDisplay: "Browser",
+            imagePayloadId: ImagePayload));
+
+        item.MarkToolImageLoading();
+
+        Assert.True(item.IsToolImageLoading);
+        Assert.Equal("Loading screenshot…", item.ToolImageStatusText);
+        Assert.True(item.ShowToolImageCard);
+
+        item.MarkToolImageUnavailable();
+
+        Assert.False(item.IsToolImageLoading);
+        Assert.False(item.ShowToolImageCard);
+        Assert.Equal(string.Empty, item.ToolImageStatusText);
+        // The row keeps the fact that it had an image and its own words; only the card goes.
+        Assert.True(item.HasToolImage);
+    }
+
+    [Fact]
+    public void A_later_frame_without_an_image_id_keeps_the_known_one()
+    {
+        var item = new AgentActivityItem(Activity(
+            AgentActivityState.Completed,
+            kind: AgentActivityKind.Web,
+            toolDisplay: "Browser",
+            imagePayloadId: ImagePayload));
+
+        Assert.True(item.UpdateFrom(Activity(
+            AgentActivityState.Completed,
+            kind: AgentActivityKind.Web,
+            toolDisplay: "Browser")));
+
+        Assert.Equal(ImagePayload, item.ImagePayloadId);
+        Assert.True(item.ShowToolImageCard);
+    }
+
+    [Fact]
+    public void A_completed_frame_that_names_an_image_updates_the_card()
+    {
+        var item = new AgentActivityItem(Activity(
+            AgentActivityState.Started,
+            kind: AgentActivityKind.Web,
+            toolDisplay: "Browser"));
+        Assert.False(item.ShowToolImageCard);
+
+        var changes = new List<string?>();
+        item.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+
+        Assert.True(item.UpdateFrom(Activity(
+            AgentActivityState.Completed,
+            kind: AgentActivityKind.Web,
+            toolDisplay: "Browser",
+            imagePayloadId: ImagePayload)));
+
+        Assert.True(item.ShowToolImageCard);
+        Assert.Contains(nameof(AgentActivityItem.ImagePayloadId), changes);
+        Assert.Contains(nameof(AgentActivityItem.ShowToolImageCard), changes);
+        Assert.Contains(nameof(AgentActivityItem.ToolImageCaption), changes);
+    }
+
+    private const string ImagePayload = "payload_0123456789abcdef0123456789abcdef";
+
     private static AgentActivityModel Activity(
         AgentActivityState state,
         AgentActivityKind kind = AgentActivityKind.Analyze,
@@ -948,7 +1084,8 @@ public sealed class AgentActivityItemTests
         int? durationMs = null,
         string safeCode = "succeeded",
         string? toolDisplay = null,
-        string? detail = null) =>
+        string? detail = null,
+        string? imagePayloadId = null) =>
         new(
             "act_11111111111111111111111111111111",
             kind,
@@ -966,5 +1103,6 @@ public sealed class AgentActivityItemTests
             null,
             1,
             detail,
-            Todos: null);
+            Todos: null,
+            ImagePayloadId: imagePayloadId);
 }

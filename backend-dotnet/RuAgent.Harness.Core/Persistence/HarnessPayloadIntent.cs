@@ -173,11 +173,11 @@ public sealed record HarnessPayloadIntent
         }
 
         if (kind == HarnessPayloadKind.ToolImage
-            && (audience != HarnessPayloadAudience.ModelContext
+            && (audience != (HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext)
                 || encoding != HarnessPayloadEncoding.Opaque))
         {
             throw new ArgumentException(
-                "ToolImage must be opaque and model-only.",
+                "ToolImage must be opaque and visible to client and model.",
                 nameof(kind));
         }
 

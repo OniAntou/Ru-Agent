@@ -82,7 +82,8 @@ public sealed record AgentActivityWire(
     [property: JsonPropertyName("durable_sequence")] long? DurableSequence = null,
     [property: JsonPropertyName("exit_code")] int? ExitCode = null,
     [property: JsonPropertyName("relative_path")] string? RelativePath = null,
-    [property: JsonPropertyName("reasoning_payload_id")] string? ReasoningPayloadId = null);
+    [property: JsonPropertyName("reasoning_payload_id")] string? ReasoningPayloadId = null,
+    [property: JsonPropertyName("image_payload_id")] string? ImagePayloadId = null);
 
 public static class AgentActivityWireCodec
 {
@@ -170,6 +171,7 @@ public static class AgentActivityWireValidator
         "exit_code",
         "relative_path",
         "reasoning_payload_id",
+        "image_payload_id",
     };
 
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
@@ -383,6 +385,24 @@ public static class AgentActivityWireValidator
             activity.Kind == AgentActivityKind.Steer ? AgentSteerLimits.MaxDeliveredCharacters : MaximumDetailLength);
         ValidateTodos(activity.Todos);
         ValidateReasoningPayloadId(activity);
+        ValidateImagePayloadId(activity);
+    }
+
+    /// <summary>
+    /// A completed tool row that returned an image names its stored image payload: a generated
+    /// payload id and nothing else, and only on a completed row (an image arrives beside a
+    /// successful result). The client reads the bytes through the authenticated payload route.
+    /// </summary>
+    private static void ValidateImagePayloadId(AgentActivityWire activity)
+    {
+        if (activity.ImagePayloadId is not { } id) return;
+        if (activity.State != AgentActivityState.Completed
+            || id.Length != "payload_".Length + 32
+            || !id.StartsWith("payload_", StringComparison.Ordinal)
+            || !id.AsSpan("payload_".Length).ToString().All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f')))
+        {
+            throw new JsonException("Image payload id is invalid.");
+        }
     }
 
     /// <summary>

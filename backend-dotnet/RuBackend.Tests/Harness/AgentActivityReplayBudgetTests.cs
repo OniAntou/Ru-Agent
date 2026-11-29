@@ -296,6 +296,45 @@ public sealed class AgentActivityReplayBudgetTests(ITestOutputHelper output)
         Assert.Contains(code, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A tool result that carried an image replays with the derived payload id, so the client can
+    /// read the picture; a result without one carries no field, so the client never fetches.
+    /// </summary>
+    [Fact]
+    public async Task A_replayed_tool_row_names_only_an_image_payload_that_still_exists()
+    {
+        await using var fixture = await BackendHarnessTestFixture.CreateAsync();
+        await fixture.SeedRunAsync();
+        var history = new ReplayHistory();
+        var image = new byte[] { 1, 2, 3, 4 };
+        var withImage = history.AddTool(100, "read_file", "{\"path\":\"shot.png\"}",
+            "{\"path\":\"shot.png\",\"media_type\":\"image/png\"}", image: image);
+        history.AddTool(101, "read_file", "{\"path\":\"notes.txt\"}", "{\"content\":\"text\"}");
+        await history.CommitAsync(fixture);
+
+        var (body, _) = await ReplayAsync(fixture);
+        var rows = body.GetProperty("activities").EnumerateArray().ToArray();
+        var imageRow = Assert.Single(rows.Where(row => row.TryGetProperty("image_payload_id", out _)).ToArray());
+        Assert.Equal(ToolImagePayloadId.For(withImage!.Value).Value,
+            imageRow.GetProperty("image_payload_id").GetString());
+        Assert.Single(rows.Where(row => !row.TryGetProperty("image_payload_id", out _)).ToArray());
+    }
+
+    [Fact]
+    public async Task A_replayed_tool_row_without_a_stored_image_names_no_payload()
+    {
+        await using var fixture = await BackendHarnessTestFixture.CreateAsync();
+        await fixture.SeedRunAsync();
+        var history = new ReplayHistory();
+        history.AddTool(100, "read_file", "{\"path\":\"shot.png\"}", "{\"path\":\"shot.png\"}");
+        await history.CommitAsync(fixture);
+
+        var (body, _) = await ReplayAsync(fixture);
+        var rows = body.GetProperty("activities").EnumerateArray().ToArray();
+        Assert.NotEmpty(rows);
+        Assert.All(rows, row => Assert.False(row.TryGetProperty("image_payload_id", out _)));
+    }
+
     private static string[] Ids(JsonElement body) => body.GetProperty("activities").EnumerateArray()
         .Select(row => row.GetProperty("activity_id").GetString()!).ToArray();
 
@@ -360,7 +399,8 @@ public sealed class AgentActivityReplayBudgetTests(ITestOutputHelper output)
             return payload;
         }
 
-        internal void AddTool(int index, string tool, string arguments, string result, bool pending = false)
+        internal PayloadId? AddTool(int index, string tool, string arguments, string result,
+            bool pending = false, byte[]? image = null)
         {
             var call = new ToolCallId("call_" + (index + 1).ToString("x32"));
             var step = new ModelStepId("step_" + (index + 1).ToString("x32"));
@@ -369,11 +409,19 @@ public sealed class AgentActivityReplayBudgetTests(ITestOutputHelper output)
                 $"{{\"tool_id\":\"{tool}\",\"tool_version\":\"1.0.0\",\"arguments\":{arguments}}}");
             _events.Add(new(NewEvent(), HarnessEventKind.ToolProposed, modelStepId: step,
                 toolCallId: call, providerCallId: provider, payloadId: args, safeCount: 1));
-            if (pending) return;
+            if (pending) return null;
             var receipt = AddPayload(HarnessPayloadKind.ToolOutput, result);
+            if (image is not null)
+            {
+                _payloads.Add(new(ToolImagePayloadId.For(receipt), HarnessPayloadKind.ToolImage,
+                    HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
+                    HarnessPayloadEncoding.Opaque, image.Length, image));
+            }
+
             _events.Add(new(NewEvent(), HarnessEventKind.ToolExecutionCompleted, modelStepId: step,
                 toolCallId: call, providerCallId: provider, executionId: new ExecutionId("exec_" + (index + 1).ToString("x32")),
                 payloadId: receipt, toolOutcome: ToolExecutionOutcome.Succeeded, sideEffectsPossible: false));
+            return receipt;
         }
 
         private PayloadId AddPayload(HarnessPayloadKind kind, string content, bool json = true)

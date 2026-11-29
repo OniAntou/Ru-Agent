@@ -434,6 +434,47 @@ namespace RuApp.Services
             }
         }
 
+        /// <summary>
+        /// One stored binary payload of a run (the image a tool returned), or null when it
+        /// cannot be read. Tool images are opaque payloads, so the envelope's content is plain
+        /// base64; a host that wraps it as a data URL is still understood.
+        /// </summary>
+        internal async Task<byte[]?> ReadPayloadBytesAsync(string runId, string payloadId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using var response = await _httpClient.GetAsync(
+                    $"{_baseUrl}/agent/v1/runs/{Uri.EscapeDataString(runId)}/payloads/{Uri.EscapeDataString(payloadId)}",
+                    cancellationToken);
+                if (!response.IsSuccessStatusCode) return null;
+                var body = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken);
+                var content = ReadPayloadContent(body);
+                if (content.Length == 0) return null;
+
+                try
+                {
+                    byte[]? bytes = content.StartsWith("data:image/", StringComparison.Ordinal)
+                        ? ReplayImageAssignment.DecodeDataUrl(content)?.Bytes
+                        : Convert.FromBase64String(content);
+                    return bytes is { Length: > 0 } ? bytes : null;
+                }
+                catch (FormatException)
+                {
+                    // A payload that is not the expected encoding is a missing image, not a crash.
+                    return null;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                LogApiError("ReadPayloadBytesAsync", ex);
+                return null;
+            }
+        }
+
         /// <summary>One stored image of a run as its data URL, or null when it cannot be read.</summary>
         internal async Task<string?> ReadImageDataUrlAsync(string runId, string payloadId, CancellationToken cancellationToken)
         {
@@ -645,7 +686,8 @@ namespace RuApp.Services
                         wire.Todos,
                         wire.ExitCode,
                         wire.RelativePath,
-                        wire.ReasoningPayloadId));
+                        wire.ReasoningPayloadId,
+                        wire.ImagePayloadId));
                 }
 
                 return ReadPaging(document.RootElement) is { } paging

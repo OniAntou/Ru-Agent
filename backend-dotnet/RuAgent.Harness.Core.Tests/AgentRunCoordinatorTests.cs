@@ -341,11 +341,12 @@ public sealed partial class AgentRunCoordinatorTests
     }
 
     /// <summary>
-    /// ADR 0026: an image receipt commits its image beside the result, model-only and
-    /// opaque, under the id derived from the result payload, in the same commit.
+    /// ADR 0026 (amended 2026-11-29): an image receipt commits its image beside the result,
+    /// visible to the client and the model, opaque, under the id derived from the result
+    /// payload, in the same commit.
     /// </summary>
     [Fact]
-    public async Task Image_receipt_commits_a_model_only_image_payload_beside_its_result()
+    public async Task Image_receipt_commits_a_client_visible_image_payload_beside_its_result()
     {
         var model = new FakeModelStepRunner();
         model.Enqueue(ToolStep());
@@ -373,7 +374,8 @@ public sealed partial class AgentRunCoordinatorTests
         var output = Assert.Single(receiptCommit.Payloads, payload => payload.Kind == HarnessPayloadKind.ToolOutput);
         var image = Assert.Single(receiptCommit.Payloads, payload => payload.Kind == HarnessPayloadKind.ToolImage);
         Assert.Equal(ToolImagePayloadId.For(output.PayloadId), image.PayloadId);
-        Assert.Equal(HarnessPayloadAudience.ModelContext, image.Audience);
+        Assert.Equal(HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
+            image.Audience);
         Assert.Equal(HarnessPayloadEncoding.Opaque, image.Encoding);
         Assert.Equal(png, image.Plaintext.ToArray());
         // No event names the image: nothing binds it to model context or the client feed.

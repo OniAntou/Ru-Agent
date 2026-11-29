@@ -380,6 +380,15 @@
                       Visibility="{x:Bind ShowTerminalOutput, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                       Tag="{x:Bind TerminalPanelText, Mode=OneWay}"
                       CopyRequested="OnCopyTerminalOutputClick" />
+                  <!--
+                    The image a tool returned (a read image, a browser or computer
+                    screenshot). It shares the panel slot with the edit preview and the
+                    terminal card; a row only ever carries one of them.
+                  -->
+                  <controls:ToolImageCardControl Grid.Row="2"
+                      Item="{x:Bind}" Margin="0,8,0,2"
+                      Visibility="{x:Bind ShowToolImageCard, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                      OpenRequested="OnToolImageOpenClick" />
                 <!--
                   State bindings for automation and contract tests. They sit in their own row
                   and take no space. Anything without a Grid.Row lands in row 0 on top of the

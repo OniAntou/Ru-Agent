@@ -309,34 +309,43 @@ namespace RuApp.Views
             }
         }
 
+        /// <summary>Shows one image at full size in the app's single-dialog slot.</summary>
+        private async Task ShowImageDialogAsync(string title, ImageSource image)
+        {
+            if (XamlRoot is not { } xamlRoot) return;
+            var dialog = new ContentDialog
+            {
+                Title = title,
+                Content = new ScrollViewer
+                {
+                    Content = new Image
+                    {
+                        Source = image,
+                        Stretch = Stretch.Uniform,
+                        MaxWidth = 800,
+                        MaxHeight = 600,
+                    },
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                },
+                CloseButtonText = "Close",
+                XamlRoot = xamlRoot,
+            };
+            await ContentDialogGate.ShowAsync(dialog);
+        }
+
         private async void OnImageAttachmentClick(object sender, RoutedEventArgs e)
         {
             if (sender is FrameworkElement fe && fe.Tag is ImageAttachmentItem item && item.PreviewImage is not null && XamlRoot is not null)
             {
-                var image = new Image
+                try
                 {
                     // Chips hold a small thumbnail; the dialog decodes the stored bytes at full
                     // size for as long as it is open.
-                    Source = await FullSizePreviewAsync(item) ?? item.PreviewImage,
-                    Stretch = Stretch.Uniform,
-                    MaxWidth = 800,
-                    MaxHeight = 600,
-                };
-                var dialog = new ContentDialog
-                {
-                    Title = string.IsNullOrWhiteSpace(item.FileName) ? "Attached image" : item.FileName,
-                    Content = new ScrollViewer
-                    {
-                        Content = image,
-                        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    },
-                    CloseButtonText = "Close",
-                    XamlRoot = XamlRoot,
-                };
-                try
-                {
-                    await ContentDialogGate.ShowAsync(dialog);
+                    var image = await FullSizePreviewAsync(item) ?? item.PreviewImage;
+                    await ShowImageDialogAsync(
+                        string.IsNullOrWhiteSpace(item.FileName) ? "Attached image" : item.FileName,
+                        image);
                 }
                 catch (Exception ex)
                 {
@@ -346,6 +355,56 @@ namespace RuApp.Views
                     GuiDiagnosticWriter.AppendTraceLine($"[ChatView] Image preview dialog failed: {ex.Message}");
                     ShowAgentInlineStatus("Could not open the image preview.");
                 }
+            }
+        }
+
+        /// <summary>
+        /// Opens the full image behind a tool row's card. The card holds only a thumbnail
+        /// decoded at card resolution, so the stored bytes are read again and decoded full
+        /// size for the dialog's lifetime.
+        /// </summary>
+        private async void OnToolImageOpenClick(object? sender, AgentActivityItem item)
+        {
+            if (item.ImagePayloadId is not { Length: > 0 } payloadId
+                || (item.OwnerRunId ?? _agentController?.CurrentRun?.RunId) is not { Length: > 0 } runId)
+            {
+                ShowAgentInlineStatus("Could not open the screenshot.");
+                return;
+            }
+
+            try
+            {
+                var bytes = await ToolImageLoader.ReadFullAsync(runId, payloadId, CancellationToken.None);
+                var image = bytes is null ? null : await DecodeFullImageAsync(bytes);
+                if (image is null)
+                {
+                    ShowAgentInlineStatus("Could not open the screenshot.");
+                    return;
+                }
+
+                await ShowImageDialogAsync(item.ToolImageCaption, image);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[ChatView] Tool image preview failed: {ex.GetType().Name}");
+                ShowAgentInlineStatus("Could not open the screenshot.");
+            }
+        }
+
+        /// <summary>Decodes stored bytes at full size for the dialog; null when they are not an image.</summary>
+        private static async Task<Microsoft.UI.Xaml.Media.Imaging.BitmapImage?> DecodeFullImageAsync(byte[] bytes)
+        {
+            try
+            {
+                var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+                using var source = new MemoryStream(bytes, writable: false);
+                using var stream = source.AsRandomAccessStream();
+                await bitmap.SetSourceAsync(stream);
+                return bitmap;
+            }
+            catch (Exception error) when (error is FormatException or System.Runtime.InteropServices.COMException or ArgumentException)
+            {
+                return null;
             }
         }
 
@@ -1044,6 +1103,10 @@ namespace RuApp.Views
             _taskRefreshCancellation?.Cancel();
             _taskRefreshCancellation?.Dispose();
             _taskRefreshCancellation = null;
+            // Thumbnail reads are view-scoped: stop waiting on any image payload now.
+            _toolImageViewLifetime?.Cancel();
+            _toolImageViewLifetime?.Dispose();
+            _toolImageViewLifetime = null;
             DisposeChatScrolling();
             SidePanel?.ShutdownTerminal();
             SidePanel?.ShutdownPreview();

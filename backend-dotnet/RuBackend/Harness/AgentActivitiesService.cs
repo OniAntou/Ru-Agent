@@ -94,6 +94,10 @@ public sealed partial class AgentActivitiesService
             return BoundedError(404, "run_not_found", "Run not found.");
         }
 
+        // One query per page: replay names a tool image only when its payload still exists, so
+        // an image deleted by an older build (or by session cleanup) leaves the row as text.
+        var toolImagePayloadIds = await ReadToolImagePayloadIdsAsync(runId, cancellationToken).ConfigureAwait(false);
+
         var proposed = new Dictionary<string, ProposedReplayCall>(StringComparer.Ordinal);
         var requestedAt = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
         var completed = new List<CompletedReplayCall>();
@@ -193,7 +197,7 @@ public sealed partial class AgentActivitiesService
             .Concat(thinking.Select(row => new ReplayCandidate(row.Sequence, Thinking: row)))
             .Where(row => row.Sequence < before);
         var page = await RebuildNewestRowsAsync(runId, run.State.IsTerminal(), candidates,
-            proposed, requestedAt, reasoning, limit ?? MaxReplayedActivities,
+            proposed, requestedAt, reasoning, toolImagePayloadIds, limit ?? MaxReplayedActivities,
             pinLatestTodos: beforeSequence is null, cancellationToken).ConfigureAwait(false);
         var cappedRows = page.Rows;
         var wires = new List<JsonElement>(cappedRows.Count);
@@ -552,7 +556,21 @@ public sealed partial class AgentActivitiesService
             durableSequence,
             activity.ExitCode,
             activity.RelativePath,
-            activity.ReasoningPayloadId);
+            activity.ReasoningPayloadId,
+            activity.ImagePayloadId);
+
+    /// <summary>
+    /// The image payload ids this run still stores. Replay derives an image id from the result
+    /// payload id, so one ids-only query per page is enough to tell a row that has a picture
+    /// from one whose image no longer exists.
+    /// </summary>
+    private async Task<IReadOnlySet<string>> ReadToolImagePayloadIdsAsync(
+        RunId runId, CancellationToken cancellationToken)
+    {
+        var ids = await _payloadStore.ListPayloadIdsAsync(runId, HarnessPayloadKind.ToolImage, cancellationToken)
+            .ConfigureAwait(false);
+        return ids.Select(id => id.Value).ToHashSet(StringComparer.Ordinal);
+    }
 
     private sealed record StepTextReplayRow(PayloadId PayloadId, long Sequence);
 

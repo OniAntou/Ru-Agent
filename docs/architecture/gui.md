@@ -883,8 +883,20 @@ pair and the `edit_file` `edits` array are both encoded; multiple replacements
 join in order inside the codec bound. The live publisher redacts decoded values
 before re-encoding; the GUI also reads legacy `@@ old ==> new` session details.
 
-GUI conversation ownership lives in the WinUI-independent
-`ChatSessionPresentation`. It detaches the outgoing event feed, retains its
+Tool images ride the activity feed itself. A completed tool row that returned an
+image (a `read` of a workspace image, a `browser` or `computer` screenshot) carries
+`AgentActivityItem.ImagePayloadId`; `ToolImageCardControl` sits in the same
+`Grid.Row=2` slot as the edit preview and terminal card and draws a 240×150 picture
+under the row. The thumbnail loads lazily when the row is realized (`AttachActivityItem`),
+decodes at 360 px into a 48-entry LRU with at most two concurrent reads, and its
+read is cancelled when the view closes. A read that fails is retried up to three
+times before the card hides and the row keeps its text, because the live activity
+frame is published before the tool payload commits. Clicking the card re-reads the payload and opens
+the full image in a `ContentDialog` through `ContentDialogGate`; an image whose
+payload no longer exists (a run from before 2026-11-29) never draws a card.
+`AgentActivityGrouper` never collapses a row that names an image.
+
+GUI conversation ownership lives in the WinUI-independent `ChatSessionPresentation`. It detaches the outgoing event feed, retains its
 composer draft, then activates only the latest requested session. Activation
 cancels the previous history load; monitor callbacks and turn completion are
 scoped to the active session/turn. `AgentRunController` retains HTTP/SSE run

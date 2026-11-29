@@ -41,4 +41,5 @@ public sealed record AgentActivity(
     IReadOnlyList<AgentTodoRow>? Todos = null,
     int? ExitCode = null,
     string? RelativePath = null,
-    string? ReasoningPayloadId = null);
+    string? ReasoningPayloadId = null,
+    string? ImagePayloadId = null);

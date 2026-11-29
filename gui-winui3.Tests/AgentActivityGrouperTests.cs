@@ -157,6 +157,41 @@ public sealed class AgentActivityGrouperTests
         Assert.Equal("interrupted", items[0].SafeCode);
     }
 
+    [Fact]
+    public void Rows_carrying_a_tool_image_are_never_collapsed()
+    {
+        // Two screenshots of the same page read identically; folding one into the other
+        // would take a picture out of the feed, so an image on either side keeps both.
+        const string firstImage = "payload_0123456789abcdef0123456789abcdef";
+        const string secondImage = "payload_fedcba9876543210fedcba9876543210";
+        var items = new List<AgentActivityItem>
+        {
+            Item(AgentActivityState.Completed, AgentActivityKind.Web, detail: "screenshot", imagePayloadId: firstImage),
+            Item(AgentActivityState.Completed, AgentActivityKind.Web, detail: "screenshot", imagePayloadId: secondImage),
+        };
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.All(items, item => Assert.True(item.IsVisibleInFeed));
+    }
+
+    [Fact]
+    public void An_image_row_keeps_its_plain_neighbour_too()
+    {
+        // The pair only differs by the image: collapsing would hide one of the two rows,
+        // and the one it keeps would drop either the picture or the step that had none.
+        var items = new List<AgentActivityItem>
+        {
+            Item(AgentActivityState.Completed, AgentActivityKind.Web, detail: "screenshot"),
+            Item(AgentActivityState.Completed, AgentActivityKind.Web, detail: "screenshot",
+                imagePayloadId: "payload_0123456789abcdef0123456789abcdef"),
+        };
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.All(items, item => Assert.True(item.IsVisibleInFeed));
+    }
+
     private static AgentActivityItem Item(
         AgentActivityState state,
         AgentActivityKind kind,
@@ -164,7 +199,9 @@ public sealed class AgentActivityGrouperTests
         int? durationMs = null,
         string? symbol = null,
         int? count = null,
-        int? added = null) =>
+        int? added = null,
+        string? detail = null,
+        string? imagePayloadId = null) =>
         new(new AgentActivityModel(
             "act_11111111111111111111111111111111",
             kind,
@@ -180,5 +217,7 @@ public sealed class AgentActivityGrouperTests
             "succeeded",
             null,
             null,
-            null));
+            null,
+            detail,
+            ImagePayloadId: imagePayloadId));
 }

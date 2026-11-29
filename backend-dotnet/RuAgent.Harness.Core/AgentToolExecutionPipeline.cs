@@ -357,12 +357,13 @@ internal sealed partial class AgentToolExecutionPipeline
                     receipt.ModelContent));
                 if (receipt.Image is { } image)
                 {
-                    // Model-only and unbound to a context row: context assembly finds it
-                    // through the id derived from the result payload (ADR 0026).
+                    // Client-visible so the transcript can show what the agent saw; the id is
+                    // derived from the result payload, and context assembly finds it the same
+                    // way (ADR 0026, amendment 2026-11-29).
                     receiptPayloads.Add(new HarnessPayloadIntent(
                         ToolImagePayloadId.For(resultPayloadId),
                         HarnessPayloadKind.ToolImage,
-                        HarnessPayloadAudience.ModelContext,
+                        HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
                         HarnessPayloadEncoding.Opaque,
                         image.Bytes.Length,
                         image.Bytes));

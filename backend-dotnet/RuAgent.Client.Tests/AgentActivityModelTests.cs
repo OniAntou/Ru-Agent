@@ -104,6 +104,39 @@ public sealed class AgentActivityModelTests
         Assert.Null(plain!.Detail);
     }
 
+    [Fact]
+    public void TryParse_Preserves_the_image_payload_id_of_a_completed_tool_row()
+    {
+        const string imagePayloadId = "payload_0123456789abcdef0123456789abcdef";
+        var frame = Frame("agent.activity", new
+        {
+            activity_id = "act_11111111111111111111111111111111",
+            kind = "web",
+            state = "completed",
+            tool_display = "Browser",
+            safe_code = "succeeded",
+            image_payload_id = imagePayloadId,
+        }, transientSequence: 9);
+
+        Assert.True(AgentActivityModel.TryParse(frame, out var model));
+        Assert.Equal(imagePayloadId, model!.ImagePayloadId);
+    }
+
+    [Fact]
+    public void TryParse_defaults_the_image_payload_id_to_null()
+    {
+        var frame = Frame("agent.activity", new
+        {
+            activity_id = "act_11111111111111111111111111111111",
+            kind = "web",
+            state = "completed",
+            safe_code = "succeeded",
+        }, transientSequence: 10);
+
+        Assert.True(AgentActivityModel.TryParse(frame, out var model));
+        Assert.Null(model!.ImagePayloadId);
+    }
+
     private static SseFrame Frame(string kind, object data, long transientSequence)
     {
         var innerJson = JsonSerializer.Serialize(data);

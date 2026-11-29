@@ -425,7 +425,7 @@ _Avoid_: Widening read access to a folder outside the workspace, inlining binary
 
 
 **Tool Image**:
-A workspace PNG, JPEG or WebP image that `read` returned beside its JSON metadata, persisted encrypted for the model-context audience only and attached to its tool result in later requests of the same run. Only a run whose pinned model accepts image input receives one; otherwise the read fails by name.
+A PNG, JPEG or WebP image a tool returned beside its JSON metadata: a workspace image read by `read`, or a browser/computer screenshot. It is persisted encrypted for the authenticated-client and model-context audiences, named by the completed activity row's `image_payload_id`, shown as a picture card in the transcript, and kept until its session is deleted. It is attached to its tool result in later requests of the same run, and only a run whose pinned model accepts image input receives one; otherwise the read fails by name.
 Implementation: [host](docs/architecture/host.md#multimodal-image-attachments), [ADR 0026](docs/adr/0026-read-returns-workspace-images.md).
 _Avoid_: Returning image bytes as text, server-side resizing, silently dropping an image from a request
 

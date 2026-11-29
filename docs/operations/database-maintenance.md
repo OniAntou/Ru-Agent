@@ -75,6 +75,12 @@ have completed earlier IDs; inspect the profile and repeat the dry-run before
 retrying. Deletion is not an archival operation: back up first when retention
 matters.
 
+Tool images returned by `read`, `browser` and `computer` are encrypted `ToolImage`
+payloads of at most 4 MiB each. They are kept for the life of their session — the
+transcript shows them again when a chat is reopened — and are reclaimed by deleting
+the session or by `ru database prune --apply`; they are not removed when the run
+ends.
+
 History access is separate from maintenance:
 
 ```powershell

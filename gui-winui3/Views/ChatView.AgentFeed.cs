@@ -890,6 +890,9 @@ namespace RuApp.Views
         {
             if (sender is not Grid grid) return;
             grid.DataContextChanged -= OnActivityItemDataContextChanged;
+            // A thumbnail read that has not started yet is no longer worth issuing; one that
+            // is already in flight finishes (bounded at two) and is cached for the next visit.
+            if (grid.DataContext is AgentActivityItem item) _toolImageLoader?.CancelPending(item);
             DetachActivityItem(grid);
         }
 
@@ -946,6 +949,7 @@ namespace RuApp.Views
             var wasRunning = item.IsRunning;
 
             LoadFullThinkingIfOpened(item);
+            EnsureToolImageAsync(item);
             PropertyChangedEventHandler handler = null!;
             handler = (s, args) =>
             {
@@ -954,6 +958,15 @@ namespace RuApp.Views
                     && s is AgentActivityItem opened)
                 {
                     LoadFullThinkingIfOpened(opened);
+                    return;
+                }
+
+                // The completion frame that names the stored image can arrive after the
+                // row was realized: start the thumbnail read when it does.
+                if (args.PropertyName == nameof(AgentActivityItem.ImagePayloadId)
+                    && s is AgentActivityItem imaged)
+                {
+                    EnsureToolImageAsync(imaged);
                     return;
                 }
 
@@ -1023,6 +1036,57 @@ namespace RuApp.Views
                 StopTextSweep(thinkingPreview);
             }
             grid.Tag = null;
+        }
+
+        // ── Tool image cards ──────────────────────────────────────────
+        /// <summary>Decoded thumbnails and their reads live for the view's lifetime.</summary>
+        private ToolImagePreviewLoader? _toolImageLoader;
+
+        /// <summary>Cancelled with the view so a closing transcript stops reading images.</summary>
+        private CancellationTokenSource? _toolImageViewLifetime;
+
+        private ToolImagePreviewLoader ToolImageLoader => _toolImageLoader ??= new ToolImagePreviewLoader(
+            (runId, payloadId, cancellationToken) => _apiService is { } api
+                ? api.ReadPayloadBytesAsync(runId, payloadId, cancellationToken)
+                : Task.FromResult<byte[]?>(null),
+            line => GuiDiagnosticWriter.AppendTraceLine(line));
+
+        /// <summary>
+        /// Starts the thumbnail read for a realized row that names a stored image. Only
+        /// realized rows ask, so opening a long chat does not read every image in it.
+        /// </summary>
+        private void EnsureToolImageAsync(AgentActivityItem item)
+        {
+            if (_apiService is null || !item.ShowToolImageCard || item.IsToolImageLoading
+                || item.ToolImagePreview is not null)
+            {
+                return;
+            }
+
+            if ((item.OwnerRunId ?? _agentController?.CurrentRun?.RunId) is not { Length: > 0 } runId)
+            {
+                return;
+            }
+
+            _toolImageViewLifetime ??= new CancellationTokenSource();
+            _ = LoadToolImageAsync(ToolImageLoader, item, runId, _toolImageViewLifetime.Token);
+        }
+
+        /// <summary>A card read is best-effort; a fault must not take the transcript down.</summary>
+        private static async Task LoadToolImageAsync(
+            ToolImagePreviewLoader loader, AgentActivityItem item, string runId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await loader.EnsureAsync(item, runId, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[ChatView] Tool image load failed: {error.GetType().Name}");
+            }
         }
 
         /// <summary>

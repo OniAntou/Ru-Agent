@@ -154,7 +154,9 @@ public sealed partial class HarnessPayloadStore
                 [HarnessPayloadEncoding.Utf8Text]),
             [HarnessPayloadKind.ToolImage] = new(
                 RuAgent.Protocol.ToolOutputImage.MaximumBytes,
-                HarnessPayloadAudience.ModelContext,
+                // Client-visible since 2026-11-29: the transcript shows the image the agent
+                // saw. The bytes stay opaque and are kept until the session is deleted.
+                HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
                 [HarnessPayloadEncoding.Opaque]),
             [HarnessPayloadKind.ModelUsage] = new(
                 16 * 1024,

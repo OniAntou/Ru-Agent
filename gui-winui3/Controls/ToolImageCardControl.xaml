@@ -1,0 +1,41 @@
+<UserControl
+    x:Class="RuApp.Controls.ToolImageCardControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+      The picture a tool returned, under its activity row. The frame is a fixed 240x150 so a
+      thumbnail arriving does not change the row's height; the image is decoded at card
+      resolution and the full image is read again only when the reader opens it.
+    -->
+    <Border Background="{StaticResource RuBackdropSurfaceBrush}"
+            BorderBrush="{StaticResource RuLineBrush}" BorderThickness="1"
+            CornerRadius="{StaticResource AppCardCornerRadius}"
+            HorizontalAlignment="Stretch">
+        <StackPanel Margin="12,10,12,12" Spacing="8">
+            <TextBlock Text="{x:Bind Item.ToolImageCaption, Mode=OneWay}"
+                       FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                       Foreground="{StaticResource RuMutedBrush}"
+                       TextTrimming="CharacterEllipsis" MaxLines="1" />
+            <HyperlinkButton Padding="0"
+                             HorizontalAlignment="Left"
+                             HorizontalContentAlignment="Stretch"
+                             IsEnabled="{x:Bind HasPreview(Item.ToolImagePreview), Mode=OneWay}"
+                             Click="OnOpenClick"
+                             AutomationProperties.Name="Screenshot taken by the agent, open full size">
+                <Border Width="240" Height="150"
+                        Background="{StaticResource RuCanvasBrush}"
+                        CornerRadius="{StaticResource AppCardCornerRadius}">
+                    <Grid>
+                        <Image Source="{x:Bind Item.ToolImagePreview, Mode=OneWay}"
+                               Stretch="Uniform"
+                               AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Text="{x:Bind Item.ToolImageStatusText, Mode=OneWay}"
+                                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                                   Foreground="{StaticResource RuMutedBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </HyperlinkButton>
+        </StackPanel>
+    </Border>
+</UserControl>

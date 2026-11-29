@@ -27,7 +27,8 @@ public sealed record AgentActivityModel(
     IReadOnlyList<AgentTodoWire>? Todos = null,
     int? ExitCode = null,
     string? RelativePath = null,
-    string? ReasoningPayloadId = null)
+    string? ReasoningPayloadId = null,
+    string? ImagePayloadId = null)
 {
     public static bool TryParse(SseFrame frame, out AgentActivityModel? activity)
     {
@@ -95,7 +96,8 @@ public sealed record AgentActivityModel(
                 wire.Todos,
                 wire.ExitCode,
                 wire.RelativePath,
-                wire.ReasoningPayloadId);
+                wire.ReasoningPayloadId,
+                wire.ImagePayloadId);
             return true;
         }
         catch (JsonException)

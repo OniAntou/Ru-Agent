@@ -284,8 +284,11 @@ public sealed class AgentRunQueryService
             // valid document/base64 blob into corrupt data.  Keep the response
             // bounded by rejecting oversized payloads explicitly instead.
             // An image is a data URL up to the per-image bound, which is larger than the
-            // general limit; the response still fits a client's 8 MiB reader.
-            int maxClientPayloadCharacters = kind is HarnessPayloadKind.UserImage or HarnessPayloadKind.SteerImage
+            // general limit; the response still fits a client's 8 MiB reader. A tool image is
+            // an opaque payload, so its content travels as base64 under the same image bound.
+            int maxClientPayloadCharacters = kind is HarnessPayloadKind.UserImage
+                or HarnessPayloadKind.SteerImage
+                or HarnessPayloadKind.ToolImage
                 ? RuAgent.Protocol.Harness.AgentRunLimits.MaxImageDataUrlChars
                 : 4 * 1024 * 1024;
             if (payloadJson.Length > maxClientPayloadCharacters)

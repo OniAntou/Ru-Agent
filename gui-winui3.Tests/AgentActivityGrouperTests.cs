@@ -192,6 +192,79 @@ public sealed class AgentActivityGrouperTests
         Assert.All(items, item => Assert.True(item.IsVisibleInFeed));
     }
 
+    [Fact]
+    public void A_run_of_screenshots_keeps_only_the_newest_at_card_size()
+    {
+        var items = ScreenshotRun(AgentActivityGrouper.CompactScreenshotThreshold);
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.All(items.Take(items.Count - 1), item => Assert.True(item.IsToolImageCompact));
+        Assert.False(items[^1].IsToolImageCompact);
+        // Compacting only changes how a card draws; every row stays in the feed.
+        Assert.All(items, item => Assert.True(item.IsVisibleInFeed));
+    }
+
+    [Fact]
+    public void A_before_and_after_pair_of_screenshots_stays_expanded()
+    {
+        var items = ScreenshotRun(AgentActivityGrouper.CompactScreenshotThreshold - 1);
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.All(items, item => Assert.False(item.IsToolImageCompact));
+    }
+
+    [Fact]
+    public void A_read_image_is_never_compacted_and_does_not_count_toward_the_run()
+    {
+        var items = ScreenshotRun(AgentActivityGrouper.CompactScreenshotThreshold - 1);
+        items.Insert(1, Item(
+            AgentActivityState.Completed, AgentActivityKind.Analyze, detail: "diagram.png",
+            imagePayloadId: "payload_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.All(items, item => Assert.False(item.IsToolImageCompact));
+    }
+
+    [Fact]
+    public void The_run_re_expands_when_a_row_leaves_it_and_compacts_as_a_new_one_arrives()
+    {
+        var items = ScreenshotRun(AgentActivityGrouper.CompactScreenshotThreshold);
+        AgentActivityGrouper.Reconcile(items);
+        Assert.True(items[0].IsToolImageCompact);
+
+        // The previously newest screenshot is now one of the older ones.
+        items.Add(Item(
+            AgentActivityState.Completed, AgentActivityKind.Computer, detail: "step 9",
+            imagePayloadId: "payload_99999999999999999999999999999999"));
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.True(items[^2].IsToolImageCompact);
+        Assert.False(items[^1].IsToolImageCompact);
+
+        items.RemoveRange(1, items.Count - 2);
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.All(items, item => Assert.False(item.IsToolImageCompact));
+    }
+
+    private static List<AgentActivityItem> ScreenshotRun(int count)
+    {
+        var items = new List<AgentActivityItem>();
+        for (var i = 0; i < count; i++)
+        {
+            items.Add(Item(
+                AgentActivityState.Completed,
+                AgentActivityKind.Computer,
+                detail: $"step {i}",
+                imagePayloadId: $"payload_{i:x32}"));
+        }
+
+        return items;
+    }
+
     private static AgentActivityItem Item(
         AgentActivityState state,
         AgentActivityKind kind,

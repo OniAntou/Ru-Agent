@@ -359,14 +359,14 @@ namespace RuApp.Views
         }
 
         /// <summary>
-        /// Opens the full image behind a tool row's card. The card holds only a thumbnail
-        /// decoded at card resolution, so the stored bytes are read again and decoded full
-        /// size for the dialog's lifetime.
+        /// Opens the viewer on the image behind a tool row's card. The card holds only a
+        /// thumbnail, so the viewer reads the stored bytes itself; it can step through the
+        /// other images of the same message.
         /// </summary>
         private async void OnToolImageOpenClick(object? sender, AgentActivityItem item)
         {
-            if (item.ImagePayloadId is not { Length: > 0 } payloadId
-                || (item.OwnerRunId ?? _agentController?.CurrentRun?.RunId) is not { Length: > 0 } runId)
+            var runId = item.OwnerRunId ?? _agentController?.CurrentRun?.RunId;
+            if (item.ImagePayloadId is not { Length: > 0 } || string.IsNullOrEmpty(runId) || XamlRoot is not { } xamlRoot)
             {
                 ShowAgentInlineStatus("Could not open the screenshot.");
                 return;
@@ -374,15 +374,28 @@ namespace RuApp.Views
 
             try
             {
-                var bytes = await ToolImageLoader.ReadFullAsync(runId, payloadId, CancellationToken.None);
-                var image = bytes is null ? null : await DecodeFullImageAsync(bytes);
-                if (image is null)
+                var entries = new List<ToolImageViewerEntry>();
+                var start = 0;
+                foreach (var sibling in ToolImageSiblings(item))
                 {
-                    ShowAgentInlineStatus("Could not open the screenshot.");
-                    return;
+                    if (ReferenceEquals(sibling, item))
+                    {
+                        start = entries.Count;
+                    }
+
+                    entries.Add(new ToolImageViewerEntry(
+                        AgentActivityItem.FormatToolImageLabel(sibling.Kind, sibling.ToolDisplay),
+                        sibling.OwnerRunId ?? runId,
+                        sibling.ImagePayloadId!));
                 }
 
-                await ShowImageDialogAsync(item.ToolImageCaption, image);
+                var viewer = new ToolImageViewerDialog(
+                    xamlRoot,
+                    entries,
+                    start,
+                    (entry, cancellationToken) => ToolImageLoader.ReadFullAsync(entry.RunId, entry.PayloadId, cancellationToken),
+                    line => GuiDiagnosticWriter.AppendTraceLine(line));
+                await viewer.OpenAsync();
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -391,23 +404,31 @@ namespace RuApp.Views
             }
         }
 
-        /// <summary>Decodes stored bytes at full size for the dialog; null when they are not an image.</summary>
-        private static async Task<Microsoft.UI.Xaml.Media.Imaging.BitmapImage?> DecodeFullImageAsync(byte[] bytes)
+        /// <summary>
+        /// The images the viewer can step through: every image row of the message the row
+        /// belongs to, in feed order. A row that is not found stands alone.
+        /// </summary>
+        private IEnumerable<AgentActivityItem> ToolImageSiblings(AgentActivityItem item)
         {
-            try
+            foreach (var message in Messages)
             {
-                var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
-                using var source = new MemoryStream(bytes, writable: false);
-                using var stream = source.AsRandomAccessStream();
-                await bitmap.SetSourceAsync(stream);
-                return bitmap;
+                if (message.AgentActivities is { } activities && activities.Contains(item))
+                {
+                    return activities
+                        .Where(row => row.ShowToolImageCard && row.ImagePayloadId is { Length: > 0 } && row.IsVisibleInFeed)
+                        .ToList();
+                }
             }
-            catch (Exception error) when (error is FormatException or System.Runtime.InteropServices.COMException or ArgumentException)
-            {
-                return null;
-            }
+
+            return new[] { item };
         }
 
+        /// <summary>A failed card asked to read its image again: fresh retry budget, same loader.</summary>
+        private void OnToolImageRetryClick(object? sender, AgentActivityItem item)
+        {
+            item.ResetToolImageFailure();
+            EnsureToolImageAsync(item);
+        }
 
         // The composer view model owns unsent text and attachments per session.
         private void RestoreComposerDraft(string sessionId)

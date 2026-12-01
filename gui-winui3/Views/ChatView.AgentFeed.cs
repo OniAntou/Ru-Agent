@@ -1057,7 +1057,7 @@ namespace RuApp.Views
         /// </summary>
         private void EnsureToolImageAsync(AgentActivityItem item)
         {
-            if (_apiService is null || !item.ShowToolImageCard || item.IsToolImageLoading
+            if (_apiService is null || !item.ShowToolImageCard || item.IsToolImageFailed || item.IsToolImageLoading
                 || item.ToolImagePreview is not null)
             {
                 return;

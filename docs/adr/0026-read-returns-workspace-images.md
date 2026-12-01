@@ -177,8 +177,9 @@ dropping it in its terminal commit. The activity wire gains an optional
 `image_payload_id` on a completed tool row: the payload id is still derived from the
 result payload id, so no event or context row names it, and the field is the only
 thing that points the client at the bytes. The Desktop transcript reads that payload
-through the existing authenticated route and draws a lazy picture card with a
-full-size dialog.
+through the existing authenticated route and draws a lazy picture card that opens
+a full-size viewer (amended 2026-12-01: a larger card, a failed-read state with Retry, compact
+older screenshots, and a viewer with zoom, Copy, Save as and stepping; see `docs/architecture/gui.md`).
 
 The image bytes stay opaque and exempt from text redaction; only an authenticated
 client of the same profile can read them, the payload keeps its 4 MiB per-image bound

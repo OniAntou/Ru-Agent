@@ -886,15 +886,28 @@ before re-encoding; the GUI also reads legacy `@@ old ==> new` session details.
 Tool images ride the activity feed itself. A completed tool row that returned an
 image (a `read` of a workspace image, a `browser` or `computer` screenshot) carries
 `AgentActivityItem.ImagePayloadId`; `ToolImageCardControl` sits in the same
-`Grid.Row=2` slot as the edit preview and terminal card and draws a 240×150 picture
-under the row. The thumbnail loads lazily when the row is realized (`AttachActivityItem`),
-decodes at 360 px into a 48-entry LRU with at most two concurrent reads, and its
-read is cancelled when the view closes. A read that fails is retried up to three
-times before the card hides and the row keeps its text, because the live activity
-frame is published before the tool payload commits. Clicking the card re-reads the payload and opens
-the full image in a `ContentDialog` through `ContentDialogGate`; an image whose
-payload no longer exists (a run from before 2026-11-29) never draws a card.
-`AgentActivityGrouper` never collapses a row that names an image.
+`Grid.Row=2` slot as the edit preview and terminal card. The expanded card draws the
+picture in its own aspect ratio, up to 480×300, inside a 280×140 minimum frame that holds
+the row's place while the thumbnail loads. The thumbnail loads lazily when the row is
+realized (`AttachActivityItem`), decodes at 720 px into a 32-entry LRU with at most two
+concurrent reads, and its read is cancelled when the view closes. A read that fails is
+retried up to three times because the live activity frame is published before the tool
+payload commits; after that the card stays, says "Couldn't load …" in a polite live
+region and offers Retry (`OnToolImageRetryClick` resets the failure and starts a read with
+a fresh budget). The open button's accessibility name follows the image's real kind
+(browser screenshot, computer screenshot, or image).
+
+`AgentActivityGrouper` never collapses a row that names an image. Once a feed holds three
+or more screenshot rows (computer use takes one per step), it marks all but the newest
+compact: a 72×45 thumbnail and the caption on one line, opening the same viewer. Images
+the agent read from the workspace never compact.
+
+Clicking a card opens `ToolImageViewerDialog` through `ContentDialogGate`. It sizes to the
+window (the `ContentDialog` content cap is lifted), offers Fit, 100%, zoom (buttons or
+Ctrl+wheel), Copy and Save as…, and steps through the other images of the same message with
+buttons or Left/Right while the image is fitted. It reads the stored bytes itself, holds
+only the image on screen, and cancels its read when the reader steps on or closes it. An
+image whose payload no longer exists (a run from before 2026-11-29) never draws a card.
 
 GUI conversation ownership lives in the WinUI-independent `ChatSessionPresentation`. It detaches the outgoing event feed, retains its
 composer draft, then activates only the latest requested session. Activation

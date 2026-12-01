@@ -989,7 +989,7 @@ public sealed class AgentActivityItemTests
     [Fact]
     public void The_caption_adds_dimensions_and_size_after_decode()
     {
-        // The size is the image's own pixel size and its encoded size, not the 360 px
+        // The size is the image's own pixel size and its encoded size, not the 720 px
         // thumbnail the card draws. Asserted on the pure formatter because the test host
         // cannot construct the WinUI bitmap that applies the metadata.
         Assert.Equal(
@@ -1001,10 +1001,14 @@ public sealed class AgentActivityItemTests
         Assert.Equal(
             "Computer screenshot · 1×1 · 1 KB",
             AgentActivityItem.FormatToolImageCaption(AgentActivityKind.Computer, null, 1, 1, 400));
+        // The viewer knows the label, not the kind, and builds the same caption from it.
+        Assert.Equal(
+            "Browser screenshot · 1280×720 · 117 KB",
+            AgentActivityItem.FormatToolImageCaption("Browser screenshot", 1280, 720, 120_000));
     }
 
     [Fact]
-    public void A_loading_card_says_so_and_a_missing_thumbnail_hides_it()
+    public void A_loading_card_says_so_and_a_failed_read_keeps_the_card_with_a_retry()
     {
         var item = new AgentActivityItem(Activity(
             AgentActivityState.Completed,
@@ -1015,16 +1019,63 @@ public sealed class AgentActivityItemTests
         item.MarkToolImageLoading();
 
         Assert.True(item.IsToolImageLoading);
-        Assert.Equal("Loading screenshot…", item.ToolImageStatusText);
+        Assert.Equal("Loading browser screenshot…", item.ToolImageStatusText);
         Assert.True(item.ShowToolImageCard);
+        Assert.False(item.ShowToolImageRetry);
 
         item.MarkToolImageUnavailable();
 
         Assert.False(item.IsToolImageLoading);
-        Assert.False(item.ShowToolImageCard);
-        Assert.Equal(string.Empty, item.ToolImageStatusText);
-        // The row keeps the fact that it had an image and its own words; only the card goes.
+        Assert.True(item.IsToolImageFailed);
+        // The picture does not vanish without a word: the card stays, says so, offers Retry.
+        Assert.True(item.ShowToolImageCard);
+        Assert.True(item.ShowToolImageRetry);
+        Assert.Equal("Couldn’t load browser screenshot", item.ToolImageStatusText);
+        Assert.Equal("Browser screenshot, could not be loaded", item.ToolImageOpenAutomationName);
         Assert.True(item.HasToolImage);
+
+        item.ResetToolImageFailure();
+
+        Assert.False(item.IsToolImageFailed);
+        Assert.False(item.ShowToolImageRetry);
+        Assert.Equal(string.Empty, item.ToolImageStatusText);
+    }
+
+    [Theory]
+    [InlineData(AgentActivityKind.Web, "Browser", "Browser screenshot, open full size")]
+    [InlineData(AgentActivityKind.Computer, null, "Computer screenshot, open full size")]
+    [InlineData(AgentActivityKind.Analyze, null, "Image, open full size")]
+    public void The_open_button_names_the_real_kind_of_image(AgentActivityKind kind, string? tool, string expected)
+    {
+        var item = new AgentActivityItem(Activity(
+            AgentActivityState.Completed, kind: kind, toolDisplay: tool, imagePayloadId: ImagePayload));
+
+        // A read file is not announced as a screenshot.
+        Assert.Equal(expected, item.ToolImageOpenAutomationName);
+    }
+
+    [Fact]
+    public void A_card_is_expanded_until_the_grouper_compacts_it()
+    {
+        var item = new AgentActivityItem(Activity(
+            AgentActivityState.Completed,
+            kind: AgentActivityKind.Computer,
+            imagePayloadId: ImagePayload));
+        var changes = new List<string?>();
+        item.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+
+        Assert.True(item.IsToolImageExpanded);
+        Assert.False(item.IsToolImageCompact);
+
+        item.SetToolImageCompact(true);
+
+        Assert.True(item.IsToolImageCompact);
+        Assert.False(item.IsToolImageExpanded);
+        Assert.Contains(nameof(AgentActivityItem.IsToolImageCompact), changes);
+
+        changes.Clear();
+        item.SetToolImageCompact(true);
+        Assert.Empty(changes);
     }
 
     [Fact]

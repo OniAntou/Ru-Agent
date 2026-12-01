@@ -47,13 +47,13 @@ public sealed class ToolImagePreviewLoaderTests
     public void The_retry_budget_is_three_retries_after_the_first_attempt()
     {
         Assert.Equal(new[] { 150, 400, 900 }, ToolImagePreviewLoader.RetryDelaysMs);
-        Assert.Equal(48, ToolImagePreviewLoader.MaximumThumbnails);
+        Assert.Equal(32, ToolImagePreviewLoader.MaximumThumbnails);
         Assert.Equal(2, ToolImagePreviewLoader.MaximumConcurrentReads);
-        Assert.Equal(360, ToolImagePreviewLoader.ThumbnailDecodeWidth);
+        Assert.Equal(720, ToolImagePreviewLoader.ThumbnailDecodeWidth);
     }
 
     [Fact]
-    public async Task A_permanent_failure_marks_the_card_unavailable_after_the_retries()
+    public async Task A_permanent_failure_marks_the_card_failed_after_the_retries()
     {
         var reads = 0;
         var loader = new ToolImagePreviewLoader(
@@ -72,12 +72,43 @@ public sealed class ToolImagePreviewLoaderTests
 
         // One attempt plus a retry for each delay.
         Assert.Equal(4, reads);
-        Assert.False(item.ShowToolImageCard);
+        // The card stays and says it failed, so the picture never vanishes without a word.
+        Assert.True(item.ShowToolImageCard);
+        Assert.True(item.IsToolImageFailed);
         Assert.False(item.IsToolImageLoading);
         Assert.Null(item.ToolImagePreview);
-        // The row keeps its own words and the known payload id; only the card goes away.
+        // The row keeps its own words and the known payload id.
         Assert.True(item.HasToolImage);
         Assert.Equal(Payload, item.ImagePayloadId);
+    }
+
+    [Fact]
+    public async Task A_failed_card_is_not_read_again_until_the_reader_retries()
+    {
+        var reads = 0;
+        var loader = new ToolImagePreviewLoader(
+            (_, _, _) =>
+            {
+                reads++;
+                return Task.FromResult<byte[]?>(null);
+            },
+            _ => { },
+            (_, _) => Task.CompletedTask);
+        var item = ImageItem(Payload);
+
+        await loader.EnsureAsync(item, "run_1", CancellationToken.None);
+        Assert.Equal(4, reads);
+
+        // Scrolling the row back into view realizes it again: a failed card stays failed.
+        await loader.EnsureAsync(item, "run_1", CancellationToken.None);
+        Assert.Equal(4, reads);
+
+        item.ResetToolImageFailure();
+        await loader.EnsureAsync(item, "run_1", CancellationToken.None);
+
+        // Retry earns a fresh budget of one attempt plus three retries.
+        Assert.Equal(8, reads);
+        Assert.True(item.IsToolImageFailed);
     }
 
     [Fact]
@@ -140,8 +171,8 @@ public sealed class ToolImagePreviewLoaderTests
         gateA.SetResult(null);
         gateB.SetResult(null);
         await Task.WhenAll(running).WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.False(first.ShowToolImageCard);
-        Assert.False(second.ShowToolImageCard);
+        Assert.True(first.IsToolImageFailed);
+        Assert.True(second.IsToolImageFailed);
     }
 
     private static AgentActivityItem ImageItem(string payloadId) => new(new AgentActivityModel(

@@ -388,7 +388,8 @@
                   <controls:ToolImageCardControl Grid.Row="2"
                       Item="{x:Bind}" Margin="0,8,0,2"
                       Visibility="{x:Bind ShowToolImageCard, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                      OpenRequested="OnToolImageOpenClick" />
+                      OpenRequested="OnToolImageOpenClick"
+                      RetryRequested="OnToolImageRetryClick" />
                 <!--
                   State bindings for automation and contract tests. They sit in their own row
                   and take no space. Anything without a Grid.Row lands in row 0 on top of the

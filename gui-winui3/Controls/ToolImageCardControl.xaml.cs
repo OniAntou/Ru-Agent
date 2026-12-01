@@ -25,6 +25,21 @@ public sealed partial class ToolImageCardControl : UserControl
     /// <summary>The link is inert until there is an image to open.</summary>
     public bool HasPreview(BitmapImage? preview) => preview is not null;
 
+    /// <summary>The card asked to read the image again after a final failure.</summary>
+    public event EventHandler<AgentActivityItem>? RetryRequested;
+
+    /// <summary>The status line takes space only when it has something to say.</summary>
+    public Visibility StatusVisibility(string? status) =>
+        string.IsNullOrEmpty(status) ? Visibility.Collapsed : Visibility.Visible;
+
+    private void OnRetryClick(object sender, RoutedEventArgs e)
+    {
+        if (Item is { } item)
+        {
+            RetryRequested?.Invoke(this, item);
+        }
+    }
+
     private void OnOpenClick(object sender, RoutedEventArgs e)
     {
         if (Item is { } item)

@@ -3,39 +3,93 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
-      The picture a tool returned, under its activity row. The frame is a fixed 240x150 so a
-      thumbnail arriving does not change the row's height; the image is decoded at card
-      resolution and the full image is read again only when the reader opens it.
+      The picture a tool returned, under its activity row. Two shapes of one card:
+
+      Expanded (the default): the picture at up to 480x300 in its own aspect ratio, with a
+      280x140 minimum so the empty frame does not collapse while the thumbnail loads. A
+      thumbnail arriving resizes the frame once, from that placeholder to the real ratio.
+
+      Compact: one line (a 72x45 thumbnail and the caption) for the older screenshots of a
+      long computer-use run, so the feed reads as a strip. Both open the same viewer.
+
+      A failed read keeps the card, says so and offers Retry; the Retry button sits beside
+      the open link, never inside it, so a button is not nested in a button.
     -->
     <Border Background="{StaticResource RuBackdropSurfaceBrush}"
             BorderBrush="{StaticResource RuLineBrush}" BorderThickness="1"
             CornerRadius="{StaticResource AppCardCornerRadius}"
-            HorizontalAlignment="Stretch">
-        <StackPanel Margin="12,10,12,12" Spacing="8">
-            <TextBlock Text="{x:Bind Item.ToolImageCaption, Mode=OneWay}"
-                       FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
-                       Foreground="{StaticResource RuMutedBrush}"
-                       TextTrimming="CharacterEllipsis" MaxLines="1" />
-            <HyperlinkButton Padding="0"
-                             HorizontalAlignment="Left"
-                             HorizontalContentAlignment="Stretch"
-                             IsEnabled="{x:Bind HasPreview(Item.ToolImagePreview), Mode=OneWay}"
-                             Click="OnOpenClick"
-                             AutomationProperties.Name="Screenshot taken by the agent, open full size">
-                <Border Width="240" Height="150"
-                        Background="{StaticResource RuCanvasBrush}"
-                        CornerRadius="{StaticResource AppCardCornerRadius}">
-                    <Grid>
-                        <Image Source="{x:Bind Item.ToolImagePreview, Mode=OneWay}"
-                               Stretch="Uniform"
-                               AutomationProperties.AccessibilityView="Raw" />
+            HorizontalAlignment="Left">
+        <Grid>
+            <StackPanel Margin="12,10,12,12" Spacing="8"
+                        Visibility="{x:Bind Item.IsToolImageExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <TextBlock Text="{x:Bind Item.ToolImageCaption, Mode=OneWay}"
+                           FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                           Foreground="{StaticResource RuMutedBrush}"
+                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                <Grid>
+                    <HyperlinkButton Padding="0"
+                                     HorizontalAlignment="Left"
+                                     HorizontalContentAlignment="Stretch"
+                                     IsEnabled="{x:Bind HasPreview(Item.ToolImagePreview), Mode=OneWay}"
+                                     Click="OnOpenClick"
+                                     AutomationProperties.Name="{x:Bind Item.ToolImageOpenAutomationName, Mode=OneWay}">
+                        <Border x:Name="ExpandedFrame"
+                                MinWidth="280" MinHeight="140"
+                                Background="{StaticResource RuCanvasBrush}"
+                                CornerRadius="{StaticResource AppCardCornerRadius}">
+                            <Image Source="{x:Bind Item.ToolImagePreview, Mode=OneWay}"
+                                   MaxWidth="480" MaxHeight="300"
+                                   Stretch="Uniform"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                        </Border>
+                    </HyperlinkButton>
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
+                                Visibility="{x:Bind StatusVisibility(Item.ToolImageStatusText), Mode=OneWay}">
                         <TextBlock Text="{x:Bind Item.ToolImageStatusText, Mode=OneWay}"
                                    FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
                                    Foreground="{StaticResource RuMutedBrush}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Grid>
-                </Border>
-            </HyperlinkButton>
-        </StackPanel>
+                                   HorizontalAlignment="Center"
+                                   IsHitTestVisible="False"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button Content="Retry"
+                                HorizontalAlignment="Center"
+                                Click="OnRetryClick"
+                                Visibility="{x:Bind Item.ShowToolImageRetry, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                AutomationProperties.Name="Retry loading the image" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="10,6"
+                        Visibility="{x:Bind Item.IsToolImageCompact, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <HyperlinkButton Padding="0"
+                                 IsEnabled="{x:Bind HasPreview(Item.ToolImagePreview), Mode=OneWay}"
+                                 Click="OnOpenClick"
+                                 AutomationProperties.Name="{x:Bind Item.ToolImageOpenAutomationName, Mode=OneWay}">
+                    <Border Width="72" Height="45"
+                            Background="{StaticResource RuCanvasBrush}"
+                            CornerRadius="{StaticResource AppCardCornerRadius}">
+                        <Image Source="{x:Bind Item.ToolImagePreview, Mode=OneWay}"
+                               Stretch="Uniform"
+                               AutomationProperties.AccessibilityView="Raw" />
+                    </Border>
+                </HyperlinkButton>
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{x:Bind Item.ToolImageCaption, Mode=OneWay}"
+                               FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                               Foreground="{StaticResource RuMutedBrush}"
+                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <TextBlock Text="{x:Bind Item.ToolImageStatusText, Mode=OneWay}"
+                               FontFamily="{StaticResource RuUiFontFamily}" FontSize="11"
+                               Foreground="{StaticResource RuMutedBrush}"
+                               Visibility="{x:Bind StatusVisibility(Item.ToolImageStatusText), Mode=OneWay}" />
+                </StackPanel>
+                <Button Content="Retry" VerticalAlignment="Center"
+                        Click="OnRetryClick"
+                        Visibility="{x:Bind Item.ShowToolImageRetry, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        AutomationProperties.Name="Retry loading the image" />
+            </StackPanel>
+        </Grid>
     </Border>
 </UserControl>

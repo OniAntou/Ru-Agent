@@ -25,9 +25,12 @@ internal sealed record DecodedToolImage(BitmapImage Image, int Width, int Height
 /// </remarks>
 internal sealed class ToolImagePreviewLoader
 {
-    /// <summary>Card width 240 px at 2x high-DPI: about 0.3 MB decoded per thumbnail.</summary>
-    internal const int ThumbnailDecodeWidth = 360;
-    internal const int MaximumThumbnails = 48;
+    /// <summary>
+    /// Card width up to 480 px at 1.5x display scale: about 1.2 MB decoded per 16:9 thumbnail,
+    /// so the 32-entry cache stays near 40 MB.
+    /// </summary>
+    internal const int ThumbnailDecodeWidth = 720;
+    internal const int MaximumThumbnails = 32;
     internal const int MaximumConcurrentReads = 2;
 
     /// <summary>Wait before retry 1, 2 and 3; the payload may still be committing.</summary>
@@ -65,6 +68,7 @@ internal sealed class ToolImagePreviewLoader
             || string.IsNullOrEmpty(runId)
             || item.ImagePayloadId is not { Length: > 0 } payloadId
             || !item.ShowToolImageCard
+            || item.IsToolImageFailed
             || item.ToolImagePreview is not null)
         {
             return;
@@ -141,8 +145,8 @@ internal sealed class ToolImagePreviewLoader
                 }
                 else if (!pending.IsCancellationRequested)
                 {
-                    // Bounded retries ran out, or the bytes are not a decodable image: hide the
-                    // card and keep the row's words.
+                    // Bounded retries ran out, or the bytes are not a decodable image: the card
+                    // says so and offers Retry; the row keeps its words.
                     _trace("[ToolImageLoader] load failed: payload unavailable");
                     item.MarkToolImageUnavailable();
                 }
@@ -264,7 +268,7 @@ internal sealed class ToolImagePreviewLoader
 
     /// <summary>
     /// Decodes the thumbnail at card resolution and reads the image's own pixel size from its
-    /// header, so the caption can say 1280×720 even though the card draws it 360 px wide.
+    /// header, so the caption can say 1280×720 even though the card draws it at most 720 px wide.
     /// </summary>
     private static async Task<DecodedToolImage?> DecodeThumbnailAsync(byte[] bytes, CancellationToken cancellationToken)
     {

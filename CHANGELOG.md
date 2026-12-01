@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Images in the agent activity read better. The picture card is larger and keeps the image's own aspect
+  ratio (up to 480×300, decoded at 720 px), a failed read keeps the card with "Couldn't load …" and a Retry instead of
+  hiding it, and its accessibility name says what the image really is. A long run of screenshots keeps only the newest
+  at card size and shows the older ones as one-line thumbnails. Clicking a card opens a window-sized viewer with Fit,
+  100%, zoom, Copy, Save as… and Left/Right to step through the message's other images.
 - **feat(harness)**: Computer use can work in the background ([ADR 0031](docs/adr/0031-computer-use-through-the-broker.md)
   amendment 2026-12-01). `mode: "background"` with a granted `app` captures that window with `PrintWindow`, reads its UI
   Automation elements and clicks, scrolls, types, presses single keys and sets field values through UI Automation

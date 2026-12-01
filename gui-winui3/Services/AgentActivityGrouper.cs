@@ -10,10 +10,18 @@ namespace RuApp.Services;
 ///   while the model worked, unlike Codex/OpenCode.
 /// - Consecutive identical completed rows (same kind and target) keep the
 ///   last one.
+/// - A long run of screenshots (computer use takes one per step) keeps only the
+///   newest at card size; the older ones draw as one compact line each.
 /// Running, waiting and failed rows are never collapsed.
 /// </summary>
 internal static class AgentActivityGrouper
 {
+    /// <summary>
+    /// How many screenshot rows a feed holds before the older ones compact. Two frames still
+    /// read as a before/after pair; the third makes it a run.
+    /// </summary>
+    internal const int CompactScreenshotThreshold = 3;
+
     public static void Reconcile(IList<AgentActivityItem> items)
     {
         if (items is null)
@@ -24,6 +32,7 @@ internal static class AgentActivityGrouper
         var visible = new bool[items.Count];
         var durations = new int[items.Count];
         var repeated = new bool[items.Count];
+        var compact = new bool[items.Count];
         for (int i = 0; i < items.Count; i++)
         {
             // Narration is the model's own sentence, and the same sentence
@@ -33,6 +42,7 @@ internal static class AgentActivityGrouper
         }
 
         CollapseIdenticalCompleted(items, visible, durations, repeated);
+        CompactOlderScreenshots(items, visible, compact);
         // Publish only final derived values. Resetting bindings first briefly
         // revealed collapsed rows/details on every unrelated feed update.
         for (int i = 0; i < items.Count; i++)
@@ -40,6 +50,35 @@ internal static class AgentActivityGrouper
             items[i].IsVisibleInFeed = visible[i];
             items[i].CollapsedDurationMs = durations[i];
             items[i].SetDetailRepeated(repeated[i]);
+            items[i].SetToolImageCompact(compact[i]);
+        }
+    }
+
+    /// <summary>
+    /// Marks every screenshot row but the newest as compact once the feed holds a run of them.
+    /// Only screenshots compact: an image the agent read from the workspace is content the
+    /// reader asked about and keeps its card. A shorter list stays expanded so a single
+    /// screenshot and a before/after pair never shrink.
+    /// </summary>
+    private static void CompactOlderScreenshots(IList<AgentActivityItem> items, bool[] visible, bool[] compact)
+    {
+        var screenshots = new List<int>();
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (visible[i] && items[i].ShowToolImageCard && items[i].IsToolImageScreenshot)
+            {
+                screenshots.Add(i);
+            }
+        }
+
+        if (screenshots.Count < CompactScreenshotThreshold)
+        {
+            return;
+        }
+
+        for (int n = 0; n < screenshots.Count - 1; n++)
+        {
+            compact[screenshots[n]] = true;
         }
     }
 

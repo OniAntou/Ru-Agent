@@ -176,6 +176,14 @@ Amendment 2026-12-01 (with ADR 0031's background mode):
   the profile kind and that output. Chromium starts with `--enable-logging=stderr
   --log-level=2`. The cause of those exits is still unknown.
 
+Amendment 2026-12-02 (owner's choice):
+
+- **Opening the browser no longer asks in `standard`.** `open` takes the `WorkspaceTerminal`
+  decision like every page action: `plan` denies, `standard` and `full_access` allow. The
+  browser is Ru's own isolated profile (ephemeral, or Ru's persistent one), never the user's.
+  `browser_open_requires_approval` is retired. Uploads still ask every time, bound to the exact
+  files, and a broad allow rule still never covers them.
+
 ## Alternatives and consequences
 
 - **MCP browser server only.** Rejected as the product path: third-party code, a Node.js

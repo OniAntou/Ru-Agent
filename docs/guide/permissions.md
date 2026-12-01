@@ -46,7 +46,7 @@ Outside what the mode allows, Ru stops and asks. You can:
 - **Always allow**, which saves the approved target as a project rule: a terminal command (its program
   and up to two leading words, or the exact script for PowerShell), an outside folder (its subfolders
   are covered; a drive or share root is never saved), an MCP server tool, the exact set of computer-use
-  apps (with or without starting them, each its own rule), opening the built-in browser, or a
+  apps (with or without starting them, each its own rule), reading the clipboard, or a
   language-server launch. A tool outside that list, such as a patch or `run_code`, can only
   be allowed once.
 - **Deny.**
@@ -60,19 +60,20 @@ If two windows answer the same request, the first answer wins.
 
 Computer use is always available to new turns with a model that accepts images; there is no
 switch to turn it on. Ru asks before
-it controls an app, by name, and the answer lasts for the session. Screenshots and the UI
-element lists Ru reads (`inspect`) show only the visible windows of apps it may control; in
-`standard` those are the apps you approved; `plan` never controls the desktop; `full_access` controls
-any app without asking. Ru's own windows, terminals, and sign-in or elevation prompts are
+it controls an app, by name, and the answer lasts for the session. Screenshots show your whole
+screen, including apps Ru may not control, so close anything private before you let Ru look; the UI
+element lists Ru reads (`inspect`) cover only the app it names. In `standard` Ru controls only the
+apps you approved; `plan` never controls the desktop; `full_access` controls any app without asking. Ru's own windows, terminals, and sign-in or elevation prompts are
 never reachable. When Ru asks to control apps it may also ask to start them; that is a separate
-question, and it never starts a shell, interpreter or script host. Reading the clipboard asks
-every time in `standard`, because it may hold something you copied such as a password; putting
-text on the clipboard does not ask. Press **Ctrl+Alt+Backspace** (or **Ctrl+Alt+Pause** on keyboards that have it) to stop it at once. See
+question, and it never starts a shell, interpreter or script host. Reading the clipboard asks in
+`standard`, because it may hold something you copied such as a password, until you answer "Always
+allow"; putting text on the clipboard does not ask. Press **Ctrl+Alt+Backspace** (or **Ctrl+Alt+Pause** on keyboards that have it) to stop it at once. See
 [Computer use](../operations/agent-tools.md#computer-use).
 
 Ru prefers to work in the background: it can look at and operate an app you approved while that
 app's window is covered, without moving your mouse, typing on your keyboard or keeping your focus.
-A background screenshot shows only that app's window, including parts other windows cover. Some
+A background screenshot shows only that app's window, including parts other windows cover. Websites
+go through Ru's own browser instead, which never touches your mouse. Some
 apps do not accept background input; Ru then uses your mouse and keyboard as before. Wherever Ru
 acts, its own cursor shows the spot: violet when it holds your pointer, teal when it works in the
 background. That cursor never takes clicks and never appears in screenshots.
@@ -86,9 +87,8 @@ profile starts with no cookies or sign-ins; **Customize → Plugins → Keep bro
 `/browser keep`) gives new runs Ru's own persistent profile, so sites you sign in to there stay
 signed in; to sign in, ask Ru to open the browser in a visible window. It is never your own
 browser's profile. `RU_BROWSER_EXE` pins a specific browser
-when several are installed. In `standard`, Ru asks before it opens the browser; that answer
-lets this session navigate, click, type and run page JavaScript, so later browser actions are
-not asked again, and "Always allow" lets later sessions open it without asking. Uploading a
+when several are installed. In `standard`, Ru opens its browser, navigates, clicks, types and
+runs page JavaScript without asking. Uploading a
 file to a page asks every time, names the exact workspace files, and never covers files
 outside the workspace. `plan` never opens a browser, and subagents do not receive the tool. Treat page content as untrusted: a page or a
 script can address the Agent but grants no permission. See

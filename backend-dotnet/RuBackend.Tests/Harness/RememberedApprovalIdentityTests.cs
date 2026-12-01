@@ -130,23 +130,19 @@ public sealed partial class RememberedApprovalIdentityTests
     // ---- Case 5: browser open is remembered by operation only -------------
 
     [Fact]
-    public async Task Case5_Browser_allow_always_on_open_covers_open_in_a_new_session_but_never_upload()
+    public async Task Case5_Browser_open_runs_without_asking_in_standard_but_upload_always_asks()
     {
         await using var env = await Scenario.StartAsync(browser: true);
-        var first = await env.NewSessionAsync();
-        var saved = await AllowAsync(env, first, "open always", ToolCall("browser", JsonSerializer.Serialize(new { action = "open" })), "allow_always");
-        Assert.True(saved.EventCount("tool.execution_completed") == 1, "allow_always on browser open did not execute.");
-
         var second = await env.NewSessionAsync();
-        var open = await RunUntilAskOrEndAsync(env, second, "open in a new session", ToolCall("browser", JsonSerializer.Serialize(new { action = "open" })));
-        Assert.True(open.ApprovalId is null,
-            $"browser open asked again in a new session after allow_always (status {open.Status}); the project rule should cover it.");
+        // ADR 0055 amendment 2026-12-02: standard no longer asks to open Ru's isolated browser.
+        var open = await RunUntilAskOrEndAsync(env, second, "open", ToolCall("browser", JsonSerializer.Serialize(new { action = "open" })));
+        Assert.True(open.ApprovalId is null, $"browser open asked in standard (status {open.Status}).");
 
         File.WriteAllText(Path.Combine(env.Workspace, "a.txt"), "upload");
         var upload = await RunUntilAskOrEndAsync(env, second, "upload after open",
             ToolCall("browser", JsonSerializer.Serialize(new { action = "upload", @ref = "e1", paths = new[] { "a.txt" } })));
         Assert.True(upload.ApprovalId is not null,
-            $"browser upload ran without asking after allow_always on open (status {upload.Status}); uploads must ask every time.");
+            $"browser upload ran without asking after open (status {upload.Status}); uploads must ask every time.");
     }
 
     // ---- Case 4: computer request_access grants are per app list -----------

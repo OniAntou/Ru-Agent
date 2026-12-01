@@ -240,6 +240,21 @@ an explicit mode, and a Broker-drawn cursor):
   DPI-unaware apps on scaled monitors and popup windows (dialogs, menus), which a window capture
   does not include, were not measured.
 
+Amendment 2026-12-02 (owner asked to remove part of the security layers and chose which):
+
+- **Screenshots are no longer masked.** Decision 6's blacking-out in `standard` is gone: a
+  screenshot and a `zoom` show the whole monitor in every preset, as `full_access` already did,
+  so a model may see windows of apps without a grant (mail, a password manager). Grants still
+  decide which windows input reaches (decision 4), `inspect` still lists only the named app's
+  visible elements, and window titles in `list` still appear only for apps with access.
+- **A clipboard read can be remembered.** `clipboard_read` still takes the `ExternalTerminal`
+  decision, but "Always allow" now saves a project rule that names `computer:clipboard_read` and
+  nothing else; a broad allow rule still never covers it.
+- **Kept, against the owner's first choice.** The owner also asked to drop the protected-app list
+  (decision 5). It stays: Ru's approval buttons live in its own windows and in the terminal that
+  hosts the TUI, so input reaching them would let model output approve its own requests, which
+  AGENTS.md forbids ("model output never grants execution authority"). The stop hotkey stays too.
+
 ## Alternatives and consequences
 
 - Asking on every click is safe but unusable for multi-step tasks; the owner

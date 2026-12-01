@@ -196,10 +196,10 @@ Implementation: [agent tools](docs/operations/agent-tools.md#background-mode), [
 **Agent Cursor**:
 Ru's own on-screen pointer, drawn by the Broker where computer use acts. It is shown only: never hit-tested, never captured, never given input.
 Implementation: [agent tools](docs/operations/agent-tools.md#agent-cursor), [ADR 0031](docs/adr/0031-computer-use-through-the-broker.md).
-_Avoid_: unmasked screenshots in `standard`, input to Ru's own windows, or treating a grant as confinement
+_Avoid_: input to Ru's own windows, or treating a grant as confinement
 
 **App Grant**:
-The Broker session's record that the user approved computer use for an application, by executable file name, through `request_access`. It lasts for the Agent session, gates every input target and screenshot pixel in `standard`, and never covers a protected application.
+The Broker session's record that the user approved computer use for an application, by executable file name, through `request_access`. It lasts for the Agent session, gates every input target in `standard`, and never covers a protected application. Screenshots show the whole monitor in every preset.
 Implementation: [ADR 0031](docs/adr/0031-computer-use-through-the-broker.md).
 _Avoid_: a durable grant, a grant by window title, or a grant implied by `full_access` for protected apps
 

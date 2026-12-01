@@ -323,7 +323,8 @@ public sealed class PolicySnapshotEvaluator
         // allow). Other actions are checked against the session's app grants when they
         // execute, because their target window is only known at that moment.
         // Reading the clipboard sends whatever the user last copied, possibly a password, to the
-        // provider, so it takes the same decision as a grant on every call (amendment 2026-11-25).
+        // provider, so it takes the same decision as a grant (amendment 2026-11-25) until the user
+        // saves an "Always allow" rule that names computer:clipboard_read (amendment 2026-12-02).
         if (IsComputer(context))
         {
             return context.ToolOp switch
@@ -336,17 +337,15 @@ public sealed class PolicySnapshotEvaluator
             };
         }
 
-        // ADR 0055: opening a browser starts a separate program with the user's rights, the same
-        // authority as an external terminal launch (plan deny, standard ask, full_access allow).
-        // The approved session then owns its page; later actions are allowed in standard and fail
-        // closed at execution when no page was opened through that approval. An upload hands
-        // workspace files to whatever page is open, so it takes the same decision as open on every
-        // call, bound to the exact files (ADR 0055 amendment 2026-11-25).
+        // ADR 0055: the browser runs Ru's own isolated profile, so opening it takes the workspace
+        // terminal decision like every page action (plan deny, standard and full_access allow;
+        // amendment 2026-12-02, owner's choice: standard no longer asks to open it). An upload hands
+        // workspace files to whatever page is open, so it takes the external-terminal decision on
+        // every call, bound to the exact files (ADR 0055 amendment 2026-11-25).
         if (IsBrowser(context))
         {
             return context.ToolOp switch
             {
-                BrowserActions.Open => ProfileDecision(snapshot, AgentPolicySubject.ExternalTerminal, "browser_open_requires_approval"),
                 BrowserActions.Upload => ProfileDecision(snapshot, AgentPolicySubject.ExternalTerminal, "browser_upload_requires_approval"),
                 _ => ProfileDecision(snapshot, AgentPolicySubject.WorkspaceTerminal, "browser_action_session_granted"),
             };

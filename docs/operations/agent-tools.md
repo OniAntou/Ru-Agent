@@ -294,8 +294,8 @@ they do not make a retired public identity executable.
 | `ask_user` | always advertised (`user.input`) | Host-intercepted: the Broker never receives the call. Parks the run in `WaitingUser` with a durable `input.requested` event; the client answers through `POST /agent/v1/runs/{runId}/inputs/{inputId}`, a replayed or foreign id fails as `input_stale`, and the answer completes the parked call durably before the run resumes |
 | `advisor` (optional `model`, `effort`) | advertised only to a root run pinned with the advisor marker; never to subagents | Host-intercepted: the Broker never receives the call. One tool-less request to the pinned advisor model with the run quoted as a transcript; the advice is an ordinary read-only receipt, and every failure is a named `advisor_*` result the run continues past. See [Advisor](#advisor) |
 | `mcp` (`op=list_servers`, `list_tools`, `call`) | advertised while `~/.ru/mcp.json` declares an enabled server; never to subagents | `list_servers` reads the user's file and is automatic; `list_tools` and `call` start or call a server and take the `ExternalTerminal` decision: `plan` deny, `standard` ask (`mcp_call_requires_approval`), `full_access` automatic; "Always allow" remembers one server and op/tool (`call` with its tool name, or `list_tools`), never a whole server or another op; the card names the server and tool. See [MCP servers](#mcp-servers) |
-| `computer` (`action=list`, `request_access`, `focus`, `screenshot`, `zoom`, `inspect`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value`, `wait`, `batch`, `clipboard_read`, `clipboard_write`; `mode=foreground` or `background`) | advertised only to a root run that pinned computer use, which needs image input; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `request_access` takes the `ExternalTerminal` decision: `standard` ask (`computer_access_requires_approval`), `full_access` automatic; other actions are allowed by policy and checked against the session's app grants when they run; `clipboard_read` asks on every call (`computer_clipboard_read_requires_approval`). Protected apps are refused in every preset (`computer_app_protected`). See [Computer use](#computer-use) |
-| `browser` (`action=open`, `navigate`, `back`, `forward`, `reload`, `snapshot`, `find`, `screenshot`, `click`, `hover`, `type`, `fill`, `select`, `press`, `scroll`, `dialog`, `eval`, `wait`, `console`, `network`, `tabs`, `new_tab`, `switch_tab`, `close_tab`, `upload`, `close`, `batch`) | advertised to a root run that pinned the built-in browser marker; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `open` takes the `ExternalTerminal` decision: `standard` ask (`browser_open_requires_approval`), `full_access` automatic; later actions take the `WorkspaceTerminal` decision and fail closed with `browser_not_open` until this session opened a page through that approval; `upload` asks on every call (`browser_upload_requires_approval`). Chromium family over CDP, Firefox over WebDriver BiDi; `RU_BROWSER_EXE` pins one. See [Browser](#browser) |
+| `computer` (`action=list`, `request_access`, `focus`, `screenshot`, `zoom`, `inspect`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value`, `wait`, `batch`, `clipboard_read`, `clipboard_write`; `mode=foreground` or `background`) | advertised only to a root run that pinned computer use, which needs image input; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `request_access` takes the `ExternalTerminal` decision: `standard` ask (`computer_access_requires_approval`), `full_access` automatic; other actions are allowed by policy and checked against the session's app grants when they run; `clipboard_read` asks (`computer_clipboard_read_requires_approval`) until an "Always allow" rule names it; screenshots show the whole monitor in every preset. Protected apps are refused in every preset (`computer_app_protected`). See [Computer use](#computer-use) |
+| `browser` (`action=open`, `navigate`, `back`, `forward`, `reload`, `snapshot`, `find`, `screenshot`, `click`, `hover`, `type`, `fill`, `select`, `press`, `scroll`, `dialog`, `eval`, `wait`, `console`, `network`, `tabs`, `new_tab`, `switch_tab`, `close_tab`, `upload`, `close`, `batch`) | advertised to a root run that pinned the built-in browser marker; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `open` and later actions take the `WorkspaceTerminal` decision (`standard` and `full_access` allow); actions other than `open` fail closed with `browser_not_open` until this session opened a page; `upload` asks on every call (`browser_upload_requires_approval`). Chromium family over CDP, Firefox over WebDriver BiDi; `RU_BROWSER_EXE` pins one. See [Browser](#browser) |
 | connector libraries | not advertised | experimental/unwired |
 
 Large structured tool results are projected into bounded prompt references while
@@ -1056,9 +1056,10 @@ outside folder, the target's own folder as a durable pattern; for `run_process` 
 the resolved executable, argv and canonical cwd (a `powershell` script exactly); for MCP `call` or
 `list_tools`, the server and tool (a remembered listing never covers a call); for computer use, the exact
 app list, so a request that names other apps is not covered (a request with `launch` is its own
-identity); for the browser, `open` only.
+identity); for a computer clipboard read, a rule naming `computer:clipboard_read` and nothing else; for the
+browser, `open` only.
 `apply_patch`, `file_restore`, `run_code`, terminal read and stop, subagent controls,
-web and skill calls, browser uploads and computer clipboard reads are never remembered, and `allow_always` on them is refused with
+web and skill calls and browser uploads are never remembered, and `allow_always` on them is refused with
 `invalid_approval_command`. Rules saved by earlier builds for MCP or computer use carry
 no identity and no longer authorize, so those calls ask again. An allow of a rememberable call additionally remembers the approved
 intent in
@@ -1183,9 +1184,9 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
   any input to the window it replaces. Use it when another window covers the app.
 - `screenshot` returns a PNG of one monitor, at most 1,280 px on the long edge, through the
   [image read](#image-reads) path, so only a model that accepts images receives it and only
-  the newest four images reach a request. In `standard` every pixel outside a granted app's
-  visible windows is black; the window list is read before and after the capture and a pixel
-  stays only when both allow it. The Host passes the run's pinned image-input decision to
+  the newest four images reach a request. It shows the whole monitor in every preset: since
+  2026-12-02 `standard` no longer blacks out apps without access (the owner's choice), so a
+  screenshot can show any window on screen. The Host passes the run's pinned image-input decision to
   both `read` and `computer`; before 2026-11-05 only `read` received it, so every screenshot
   failed with `image_unsupported_by_model`.
 - `inspect` takes one granted `app` and lists the UI Automation elements of its top window
@@ -1207,8 +1208,8 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
 - `wait` pauses for `ms` (100 to 10,000, default 1,000) and reports the focused app, with its
   title only when the app has access. The stop hotkey ends a wait at once.
 - `zoom` takes `x`, `y`, `w`, `h` (at least 8 px each) in pixels of a monitor's latest
-  screenshot and returns that region at up to full physical resolution, masked like a
-  screenshot, to read small text on a high-resolution monitor. It needs a screenshot first and
+  screenshot and returns that region at up to full physical resolution, to read small text on
+  a high-resolution monitor. It needs a screenshot first and
   keeps the screenshot's frame, so later pointer coordinates are unchanged.
 - `click`, `drag` and `scroll` accept `modifiers` (`ctrl`, `shift`, `alt`, joined with `+`),
   pressed for that action only and always released, even when it fails.
@@ -1223,7 +1224,9 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
   `CalculatorApp.exe`) stays in `not_running`; call `list` and request access for that name.
 - `clipboard_write` sets up to 10,000 characters of clipboard text, for example to paste a
   long text with `ctrl+v`. `clipboard_read` returns up to 10,000 characters (`truncated_from`
-  when longer, `empty` when the clipboard holds no text) and asks in `standard` on every call.
+  when longer, `empty` when the clipboard holds no text). In `standard` it asks each time until
+  the user answers "Always allow", which saves a project rule naming only `computer:clipboard_read`;
+  a broader allow rule never covers it.
 - `batch` runs 1 to 10 `focus`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value`, `wait` or
   `clipboard_write` steps in one action and stops at the first failure, naming the step
   (`Step 2 (click): …`). The last step may be a `screenshot` (foreground, or `mode: "background"`
@@ -1425,12 +1428,12 @@ subagents and `run_code` never receive it.
   `browser_upload_paths_required`, `browser_upload_path_invalid`, `browser_upload_file_missing`,
   `browser_upload_file_too_large` and `browser_profile_in_use`.
 
-`plan` denies every browser action. In `standard`, `open` asks once and the approved call
-starts the session's page; later actions are allowed by policy and fail closed until that page
-exists. "Always allow" on `open` saves a project rule bound to opening the browser, so later
-sessions open without asking; it never covers `upload`, which asks every time. The browser
-runs with the user's rights, and `eval` runs arbitrary page JavaScript, so treat a snapshot or
-a page's content as untrusted; the approval on `open` is the boundary. Ru does not confine what
+`plan` denies every browser action. In `standard`, `open` runs without asking (since
+2026-12-02, the owner's choice; it runs Ru's own isolated profile, never the user's) and starts
+the session's page; later actions are allowed by policy and fail closed until that page exists.
+`upload` asks every time. The browser runs with the user's rights, and `eval` runs arbitrary page
+JavaScript, so treat a snapshot or a page's content as untrusted; the `standard` and `plan`
+presets are the boundary. Ru does not confine what
 a visited page does. The MCP recipe below still exists for Playwright's full API, Chrome
 performance traces and Lighthouse audits.
 

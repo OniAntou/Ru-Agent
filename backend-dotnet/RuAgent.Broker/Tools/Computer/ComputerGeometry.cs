@@ -75,32 +75,6 @@ public static class ComputerGeometry
         return visible;
     }
 
-    /// <summary>Blacks out every pixel of a top-down BGRA bitmap of <paramref name="monitor"/> outside the regions.</summary>
-    public static void MaskOutside(byte[] bgra, PixelRect monitor, IReadOnlyList<PixelRect> keep)
-    {
-        var width = monitor.Width;
-        var height = monitor.Height;
-        if (bgra.Length < width * height * 4) throw new ArgumentException("Bitmap is smaller than the monitor.", nameof(bgra));
-        var keepMask = new bool[width * height];
-        foreach (var region in keep)
-        {
-            var local = region.Intersect(monitor);
-            for (var y = local.Top; y < local.Bottom; y++)
-            {
-                Array.Fill(keepMask, true, (y - monitor.Top) * width + (local.Left - monitor.Left), local.Width);
-            }
-        }
-
-        for (var index = 0; index < keepMask.Length; index++)
-        {
-            if (keepMask[index]) continue;
-            var offset = index * 4;
-            bgra[offset] = 0;
-            bgra[offset + 1] = 0;
-            bgra[offset + 2] = 0;
-        }
-    }
-
     /// <summary>The screenshot size for a monitor: the long edge at most <paramref name="maxEdge"/>, aspect kept.</summary>
     public static (int Width, int Height) ScreenshotSize(PixelRect monitor, int maxEdge)
     {

@@ -94,7 +94,7 @@ public static class ApprovalRememberPolicy
                 DurableMatcher: ExternalDirectoryMatcher(identity, context));
         }
 
-        var binding = BindingFor(identity);
+        var binding = BindingFor(identity, context);
         var session = MatcherFor(context, binding, context.Argv);
 
         // Explicit asks and protected-path asks outrank any remembered allow, so they never become a
@@ -141,9 +141,9 @@ public static class ApprovalRememberPolicy
     internal static bool AllowRuleLacksProcessIdentity(MatcherSpec matcher, PolicyContext context) =>
         (RequiresProcessIdentity(context)
             && (matcher.ResolvedExecutable is null || matcher.ArgvPattern.Count == 0))
-        // A browser upload and a clipboard read ask on every call (ADR 0055 and ADR 0031 amendments
-        // 2026-11-25): only an allow rule that names that exact operation may cover them, so a broad
-        // allow rule never sends workspace files or the clipboard on its own.
+        // A browser upload and a clipboard read need an allow rule that names that exact operation
+        // (ADR 0055 and ADR 0031 amendments 2026-11-25), so a broad allow rule never sends workspace
+        // files or the clipboard on its own. "Always allow" on a clipboard read saves such a rule.
         || (matcher.ResolvedExecutable is null && IsPerCallAsk(context));
 
     private static bool IsPerCallAsk(PolicyContext context) =>
@@ -165,7 +165,8 @@ public static class ApprovalRememberPolicy
         ApprovalIdentityClass.FileTarget => true,
         ApprovalIdentityClass.ProcessLaunch => string.Equals(context.OperationClass, PolicyOperationClasses.Terminal, StringComparison.Ordinal),
         ApprovalIdentityClass.McpCall => context.ToolOp is "call" or "list_tools",
-        ApprovalIdentityClass.ComputerGrant => context.ToolOp is "request_access" or "focus",
+        // A clipboard read is remembered only by a rule that names it (amendment 2026-12-02).
+        ApprovalIdentityClass.ComputerGrant => context.ToolOp is "request_access" or "focus" or "clipboard_read",
         // Only open is remembered: an upload hands files to a page and asks every time.
         ApprovalIdentityClass.BrowserOpen => context.ToolOp is "open",
         _ => false,
@@ -173,8 +174,11 @@ public static class ApprovalRememberPolicy
 
     private readonly record struct IdentityBinding(bool Path, bool Executable, bool Argv, bool Cwd);
 
-    private static IdentityBinding BindingFor(ApprovalIdentityClass identity) => identity switch
+    private static IdentityBinding BindingFor(ApprovalIdentityClass identity, PolicyContext context) => identity switch
     {
+        // A clipboard read has no target; its rule names computer:clipboard_read and nothing else.
+        ApprovalIdentityClass.ComputerGrant when context.ToolOp is "clipboard_read"
+            => new(Path: false, Executable: true, Argv: false, Cwd: false),
         ApprovalIdentityClass.FileTarget => new(Path: true, Executable: false, Argv: false, Cwd: false),
         ApprovalIdentityClass.ProcessLaunch => new(Path: false, Executable: true, Argv: true, Cwd: true),
         ApprovalIdentityClass.McpCall or ApprovalIdentityClass.ComputerGrant

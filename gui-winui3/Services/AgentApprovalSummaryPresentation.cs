@@ -37,7 +37,6 @@ public static class AgentApprovalSummaryPresentation
     public const string ComputerAccessRequiresApproval = "computer_access_requires_approval";
     public const string ComputerLaunchRequiresApproval = "computer_launch_requires_approval";
     public const string ComputerClipboardReadRequiresApproval = "computer_clipboard_read_requires_approval";
-    public const string BrowserOpenRequiresApproval = "browser_open_requires_approval";
     public const string BrowserUploadRequiresApproval = "browser_upload_requires_approval";
 
     /// <summary>
@@ -69,7 +68,6 @@ public static class AgentApprovalSummaryPresentation
         ComputerAccessRequiresApproval,
         ComputerLaunchRequiresApproval,
         ComputerClipboardReadRequiresApproval,
-        BrowserOpenRequiresApproval,
         BrowserUploadRequiresApproval,
     ];
 
@@ -101,8 +99,6 @@ public static class AgentApprovalSummaryPresentation
                 "This starts these apps if they are not running and lets Ru see and control them for the rest of the session. Press Ctrl+Alt+Backspace (or Ctrl+Alt+Pause) to stop it.",
             ComputerClipboardReadRequiresApproval =>
                 "This sends the text on your clipboard to the model. It may hold something you copied, such as a password.",
-            BrowserOpenRequiresApproval =>
-                "This opens Ru's browser and lets Ru navigate, click, type and run page scripts in it for the rest of the session.",
             BrowserUploadRequiresApproval =>
                 "This gives these workspace files to the page open in Ru's browser.",
             TerminalUnknownExecutable =>

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(harness)**: Fewer security prompts, as the owner chose ([ADR 0031](docs/adr/0031-computer-use-through-the-broker.md)
+  and [ADR 0055](docs/adr/0055-built-in-browser-tool-through-the-broker.md) amendments 2026-12-02). Computer screenshots
+  and zooms are no longer blacked out in `standard`, so they show the whole monitor; opening the built-in browser no
+  longer asks in `standard`; and "Always allow" on a clipboard read now saves a rule for it. Grants still gate input,
+  uploads still ask every time, and Ru's own windows, terminals and sign-in prompts stay unreachable.
+
 - **feat(rpc)**: Run events report provider prompt-cache usage. The safe event envelope (SSE, `run.event`, NDJSON)
   carries run-total `cache_read_input_tokens` and `cache_write_input_tokens` beside the other token totals, and live
   coding-benchmark trials record them with a `prompt_cache` summary and `cache_hit_ratio`.

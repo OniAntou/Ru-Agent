@@ -24,6 +24,9 @@ public sealed class PromptWorkflowGuidanceTests
         Assert.Contains("that exercises every rule the request states: each rejection, boundary value and immutability "
             + "or isolation rule it names, not only its example flow.", Core, StringComparison.Ordinal);
         Assert.Contains("A passing check that skips a stated rule does not verify that rule.", Core, StringComparison.Ordinal);
+        Assert.Contains("What the specification implies still counts as asked", Core, StringComparison.Ordinal);
+        Assert.Contains("a missing field the operation needs", Core, StringComparison.Ordinal);
+        Assert.Contains("keeps increasing when an owner or run replaces another", Core, StringComparison.Ordinal);
         Assert.DoesNotContain("verify with one short command that exercises the stated requirements", Core, StringComparison.Ordinal);
     }
 

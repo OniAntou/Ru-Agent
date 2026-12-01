@@ -189,8 +189,8 @@ public sealed partial class ComputerUseService
             ComputerActions.List => List(sessionId, fullAccess),
             ComputerActions.RequestAccess => RequestAccess(sessionId, arguments, cancellationToken),
             ComputerActions.Screenshot when background => BackgroundScreenshot(sessionId, fullAccess, imageInputAccepted, arguments),
-            ComputerActions.Screenshot => Screenshot(sessionId, fullAccess, imageInputAccepted, arguments),
-            ComputerActions.Zoom => Zoom(sessionId, fullAccess, imageInputAccepted, arguments),
+            ComputerActions.Screenshot => Screenshot(imageInputAccepted, arguments),
+            ComputerActions.Zoom => Zoom(imageInputAccepted, arguments),
             ComputerActions.Inspect when background => BackgroundInspect(sessionId, fullAccess, arguments, cancellationToken),
             ComputerActions.Inspect => Inspect(sessionId, fullAccess, arguments, cancellationToken),
             ComputerActions.Batch => Batch(sessionId, fullAccess, imageInputAccepted, arguments, cancellationToken),
@@ -254,7 +254,7 @@ public sealed partial class ComputerUseService
                 step = stepAction == ComputerActions.Screenshot
                     ? IsBackground(stepAction, stepArguments)
                         ? BackgroundScreenshot(sessionId, fullAccess, imageInputAccepted, stepArguments)
-                        : Screenshot(sessionId, fullAccess, imageInputAccepted, stepArguments)
+                        : Screenshot(imageInputAccepted, stepArguments)
                     : ExecuteStep(stepAction, sessionId, fullAccess, stepArguments, cancellationToken);
             }
             catch (ComputerUseException error)
@@ -440,13 +440,17 @@ public sealed partial class ComputerUseService
         ComputerProtectedApps.Normalize(Text(arguments, "app"))
         ?? throw new ComputerUseException("computer_arguments_invalid", $"{action} needs app, an executable name such as notepad.exe.");
 
-    private ToolExecutionOutcome Screenshot(string sessionId, bool fullAccess, bool imageInputAccepted, JsonObject arguments)
+    /// <summary>
+    /// Captures one whole monitor in every preset (amendment 2026-12-02, owner's choice: standard
+    /// no longer blacks out apps without access). Grants still decide which windows input reaches.
+    /// </summary>
+    private ToolExecutionOutcome Screenshot(bool imageInputAccepted, JsonObject arguments)
     {
         if (!imageInputAccepted)
             throw new ComputerUseException("image_unsupported_by_model",
                 "The pinned model does not accept images. Use action=inspect with a granted app to read its visible UI elements and clickable coordinates; list, focus, type, key and wait also work without images.");
         var monitor = FindMonitor(arguments);
-        var (pixels, masked) = CaptureMasked(sessionId, fullAccess, monitor);
+        var pixels = _desktop.Capture(monitor.Bounds);
         var (width, height) = ComputerGeometry.ScreenshotSize(monitor.Bounds, ComputerLimits.MaxScreenshotEdge);
         var png = ScreenshotEncoder.EncodePng(pixels, monitor.Bounds.Width, monitor.Bounds.Height, width, height);
         while (png.Length > ToolOutputImage.MaximumBytes && width > 320)
@@ -461,7 +465,6 @@ public sealed partial class ComputerUseService
             ["monitor"] = monitor.Index,
             ["width"] = width,
             ["height"] = height,
-            ["masked"] = masked,
             ["media_type"] = "image/png",
         };
         return new ToolExecutionOutcome(ToolResultStatuses.Succeeded, output, null, "Screenshot captured.",
@@ -469,31 +472,11 @@ public sealed partial class ComputerUseService
     }
 
     /// <summary>
-    /// Captures a monitor and, in standard, blacks out every pixel outside the visible part of a
-    /// granted window. A window that moves, opens or closes during the capture must not show
-    /// through, so only pixels the window lists before and after the capture both allow remain.
-    /// </summary>
-    private (byte[] Pixels, bool Masked) CaptureMasked(string sessionId, bool fullAccess, DesktopMonitor monitor)
-    {
-        var before = fullAccess ? null : _desktop.Windows();
-        var pixels = _desktop.Capture(monitor.Bounds);
-        if (fullAccess) return (pixels, false);
-        var after = _desktop.Windows();
-        var grants = Grants(sessionId);
-        var ruHosts = _desktop.RuHostProcessIds();
-        bool Allowed(DesktopWindow window) => grants.Contains(window.AppName)
-            && !ComputerProtectedApps.IsProtected(window.AppName) && !ruHosts.Contains(window.ProcessId);
-        ComputerGeometry.MaskOutside(pixels, monitor.Bounds, ComputerGeometry.VisibleAllowedRegions(before!, Allowed, monitor.Bounds));
-        ComputerGeometry.MaskOutside(pixels, monitor.Bounds, ComputerGeometry.VisibleAllowedRegions(after, Allowed, monitor.Bounds));
-        return (pixels, true);
-    }
-
-    /// <summary>
     /// Returns one region of a monitor's latest screenshot at up to full physical resolution
-    /// (ADR 0031 amendment 2026-11-25), masked like a screenshot. The region is given in that
+    /// (ADR 0031 amendment 2026-11-25), captured like a screenshot. The region is given in that
     /// screenshot's pixels and the screenshot frame is kept, so pointer coordinates stay in it.
     /// </summary>
-    private ToolExecutionOutcome Zoom(string sessionId, bool fullAccess, bool imageInputAccepted, JsonObject arguments)
+    private ToolExecutionOutcome Zoom(bool imageInputAccepted, JsonObject arguments)
     {
         if (!imageInputAccepted)
             throw new ComputerUseException("image_unsupported_by_model",
@@ -520,7 +503,7 @@ public sealed partial class ComputerUseService
             monitor.Bounds.Top + (int)Math.Floor((double)y * monitor.Bounds.Height / shot.Height),
             monitor.Bounds.Left + (int)Math.Ceiling((double)(x + w) * monitor.Bounds.Width / shot.Width),
             monitor.Bounds.Top + (int)Math.Ceiling((double)(y + h) * monitor.Bounds.Height / shot.Height)).Intersect(monitor.Bounds);
-        var (pixels, masked) = CaptureMasked(sessionId, fullAccess, monitor);
+        var pixels = _desktop.Capture(monitor.Bounds);
         var cropped = new byte[region.Width * region.Height * 4];
         for (var row = 0; row < region.Height; row++)
         {
@@ -550,7 +533,6 @@ public sealed partial class ComputerUseService
             ["h"] = h,
             ["width"] = width,
             ["height"] = height,
-            ["masked"] = masked,
             ["media_type"] = "image/png",
         };
         return new ToolExecutionOutcome(ToolResultStatuses.Succeeded, output, null,
@@ -741,7 +723,7 @@ public sealed partial class ComputerUseService
     /// Reads the visible UI Automation elements of a granted app's window (ADR 0031,
     /// amended 2026-11-05). Only elements whose centre lies in the window's own visible
     /// region before and after the read are returned, so hidden tabs, covered parts and
-    /// other windows never leak, matching what a masked screenshot shows. Coordinates
+    /// other windows never leak into an app's element list. Coordinates
     /// use the monitor's screenshot frame, which this action establishes for pointer input.
     /// </summary>
     private ToolExecutionOutcome Inspect(string sessionId, bool fullAccess, JsonObject arguments, CancellationToken cancellationToken)

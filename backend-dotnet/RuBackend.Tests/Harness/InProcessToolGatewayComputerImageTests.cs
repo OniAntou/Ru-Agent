@@ -100,7 +100,7 @@ public sealed class InProcessToolGatewayComputerImageTests
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.RoundtripKind));
 
-    /// <summary>A 64x32 desktop with no windows: a standard screenshot is fully masked but still an image.</summary>
+    /// <summary>A 64x32 desktop with no windows: a standard screenshot is still an image.</summary>
     private sealed class BlankDesktop : IDesktopController
     {
         private static readonly PixelRect Bounds = new(0, 0, 64, 32);

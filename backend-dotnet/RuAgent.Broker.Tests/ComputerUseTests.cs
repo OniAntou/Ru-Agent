@@ -192,20 +192,6 @@ public sealed class ComputerUseTests
     }
 
     [Fact]
-    public void Mask_blacks_out_everything_outside_the_kept_regions()
-    {
-        var monitor = new PixelRect(10, 10, 14, 12);
-        var pixels = Enumerable.Repeat((byte)200, monitor.Width * monitor.Height * 4).ToArray();
-        ComputerGeometry.MaskOutside(pixels, monitor, [new PixelRect(12, 10, 14, 11)]);
-
-        // Row 0, columns 2 and 3 are kept; everything else is black.
-        Assert.Equal(200, pixels[(0 * 4 + 2) * 4]);
-        Assert.Equal(200, pixels[(0 * 4 + 3) * 4 + 2]);
-        Assert.Equal(0, pixels[(0 * 4 + 1) * 4]);
-        Assert.Equal(0, pixels[(1 * 4 + 3) * 4 + 1]);
-    }
-
-    [Fact]
     public void Screenshot_size_and_coordinates_map_back_to_physical_pixels()
     {
         var monitor = new PixelRect(-1920, 0, 0, 1080);
@@ -283,24 +269,20 @@ public sealed class ComputerUseTests
     }
 
     [Fact]
-    public async Task Standard_screenshot_masks_apps_without_access_and_full_access_does_not()
+    public async Task Screenshots_show_the_whole_monitor_in_every_preset()
     {
         var desktop = new FakeDesktop(
             Window("mail.exe", new PixelRect(0, 0, 100, 100)),
             Window("notepad.exe", new PixelRect(0, 0, 2560, 1440)));
         var service = Service(desktop);
-        await Grant(service, "notepad.exe");
 
+        // Amendment 2026-12-02: standard no longer blacks out apps without access.
         var standard = await service.ExecuteAsync(Run, Session, false, true, Args("screenshot"), CancellationToken.None);
-        Assert.True(standard.Output["masked"]!.GetValue<bool>());
-        Assert.Equal(0, desktop.LastCapture![0]);
-        Assert.Equal(255, desktop.LastCapture[(200 * 2560 + 200) * 4]);
+        Assert.Null(standard.ErrorCode);
+        Assert.Equal(255, desktop.LastCapture![0]);
+        Assert.Null(standard.Output["masked"]);
         Assert.Equal("image/png", standard.Image!.MediaType);
         Assert.Equal(1280, standard.Output["width"]!.GetValue<int>());
-
-        var full = await service.ExecuteAsync(Run, Session, true, true, Args("screenshot"), CancellationToken.None);
-        Assert.False(full.Output["masked"]!.GetValue<bool>());
-        Assert.Equal(255, desktop.LastCapture![0]);
     }
 
     [Fact]
@@ -361,22 +343,6 @@ public sealed class ComputerUseTests
         Assert.Equal("computer_app_protected", result.ErrorCode);
         var listed = await service.ExecuteAsync(Run, Session, true, true, Args("list"), CancellationToken.None);
         Assert.Contains("\"protected\"", listed.Output["apps"]!.ToJsonString());
-    }
-
-    [Fact]
-    public async Task A_window_that_appears_during_capture_is_masked()
-    {
-        var granted = Window("notepad.exe", Primary);
-        var desktop = new FakeDesktop(granted);
-        var service = Service(desktop);
-        await Grant(service, "notepad.exe");
-        desktop.NextWindowLists.Enqueue([granted]);
-        desktop.NextWindowLists.Enqueue([Window("toast.exe", new PixelRect(0, 0, 50, 50)), granted]);
-
-        await service.ExecuteAsync(Run, Session, false, true, Args("screenshot"), CancellationToken.None);
-
-        Assert.Equal(0, desktop.LastCapture![0]);
-        Assert.Equal(255, desktop.LastCapture[(100 * 2560 + 100) * 4]);
     }
 
     [Fact]
@@ -634,7 +600,7 @@ public sealed class ComputerUseTests
         Assert.Equal(expected, ComputerProtectedApps.Normalize(input));
 
     [Fact]
-    public async Task Zoom_returns_a_masked_region_at_full_resolution_and_keeps_the_screenshot_frame()
+    public async Task Zoom_returns_a_region_at_full_resolution_and_keeps_the_screenshot_frame()
     {
         var granted = Window("notepad.exe", new PixelRect(0, 0, 1280, 1440));
         var desktop = new FakeDesktop(granted) { WindowAtPoint = granted };
@@ -653,7 +619,6 @@ public sealed class ComputerUseTests
         // The 1280x720 screenshot shows a 2560x1440 monitor, so the region doubles.
         Assert.Equal(200, zoom.Output["width"]!.GetValue<int>());
         Assert.Equal(100, zoom.Output["height"]!.GetValue<int>());
-        Assert.True(zoom.Output["masked"]!.GetValue<bool>());
 
         var outside = await service.ExecuteAsync(Run, Session, false, true,
             Args("zoom", new JsonObject { ["x"] = 1250, ["y"] = 0, ["w"] = 100, ["h"] = 50 }), CancellationToken.None);

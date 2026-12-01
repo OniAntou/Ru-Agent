@@ -1221,7 +1221,7 @@ public sealed partial class PolicyEvaluationTests
     [Theory]
     [InlineData("plan", "open", "deny", "plan_preset_read_only")]
     [InlineData("plan", "snapshot", "deny", "plan_preset_read_only")]
-    [InlineData("standard", "open", "ask", "browser_open_requires_approval")]
+    [InlineData("standard", "open", "allow", "browser_action_session_granted")]
     [InlineData("standard", "navigate", "allow", "browser_action_session_granted")]
     [InlineData("standard", "snapshot", "allow", "browser_action_session_granted")]
     [InlineData("standard", "click", "allow", "browser_action_session_granted")]
@@ -1279,7 +1279,23 @@ public sealed partial class PolicyEvaluationTests
         var evaluation = new PolicySnapshotEvaluator().Evaluate(lease.Snapshot, context, PolicyRequestInvariants.Valid, Now);
         Assert.Equal(decision, evaluation.Decision);
         Assert.Equal(reason, evaluation.ReasonCode);
-        Assert.False(ApprovalRememberPolicy.IsRememberableTool(context));
+        // A clipboard read may be remembered by a rule that names it (amendment 2026-12-02).
+        Assert.Equal(action == "clipboard_read", ApprovalRememberPolicy.IsRememberableTool(context));
+    }
+
+    [Fact]
+    public void An_always_allowed_clipboard_read_saves_a_rule_that_names_only_clipboard_read()
+    {
+        var context = Bind(PolicyEvalSnapshots.Empty("standard")).Factory.Create("computer", "1.0.0", new JsonObject { ["action"] = "clipboard_read" });
+        var plan = ApprovalRememberPolicy.Build(context, "computer", "1.0.0", "computer_clipboard_read_requires_approval", externalDirectoryRequested: false);
+        Assert.True(plan.IsRememberable);
+        Assert.Equal("computer:clipboard_read", plan.DurableMatcher!.ResolvedExecutable);
+
+        var rule = PolicyEvalSnapshots.Rule("r-clip", "allow", PolicyEvalSnapshots.Matcher(toolId: "computer", resolvedExecutable: "computer:clipboard_read"));
+        var (lease, factory) = Bind(PolicyEvalSnapshots.SnapshotWith(rule));
+        var read = new PolicySnapshotEvaluator().Evaluate(
+            lease.Snapshot, factory.Create("computer", "1.0.0", new JsonObject { ["action"] = "clipboard_read" }), PolicyRequestInvariants.Valid, Now);
+        Assert.Equal("allow", read.Decision);
     }
 
     [Fact]
@@ -1460,7 +1476,7 @@ public sealed partial class PolicyEvaluationTests
     public void A_remembered_browser_open_allows_open_only()
     {
         var context = Bind(PolicyEvalSnapshots.Empty("standard")).Factory.Create("browser", "1.0.0", new JsonObject { ["action"] = "open" });
-        var plan = ApprovalRememberPolicy.Build(context, "browser", "1.0.0", "browser_open_requires_approval", externalDirectoryRequested: false);
+        var plan = ApprovalRememberPolicy.Build(context, "browser", "1.0.0", "browser_action_session_granted", externalDirectoryRequested: false);
         Assert.True(plan.IsRememberable);
         Assert.Equal("browser:open", plan.DurableMatcher!.ResolvedExecutable);
 

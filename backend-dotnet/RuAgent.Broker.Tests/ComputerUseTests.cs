@@ -805,6 +805,221 @@ public sealed class ComputerUseTests
             Args("clipboard_write"), CancellationToken.None)).ErrorCode);
     }
 
+    [Fact]
+    public async Task Background_mode_acts_on_a_covered_granted_window_without_foreground_input()
+    {
+        var notepad = Window("notepad.exe", new PixelRect(100, 100, 740, 580), "Notes");
+        var cover = Window("discord.exe", Primary);
+        var desktop = new FakeDesktop(cover, notepad) { WindowAtPoint = cover, Foreground = cover };
+        var cursor = new FakeCursor();
+        var service = new ComputerUseService(desktop, new FakeHotkey(), cursor: cursor);
+        await Grant(service, "notepad.exe");
+
+        var shot = await service.ExecuteAsync(Run, Session, false, true,
+            Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.Null(shot.ErrorCode);
+        Assert.NotNull(shot.Image);
+        Assert.Equal(640, shot.Output["width"]!.GetValue<int>());
+        Assert.Equal(480, shot.Output["height"]!.GetValue<int>());
+
+        var click = await service.ExecuteAsync(Run, Session, false, true,
+            Args("click", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 10, ["y"] = 20 }), CancellationToken.None);
+        Assert.Null(click.ErrorCode);
+        Assert.Equal("ui_automation:invoke", click.Output["via"]!.GetValue<string>());
+        Assert.Equal("click:110,120:Left:1", Assert.Single(desktop.BackgroundCalls));
+        Assert.Null(desktop.LastClick);
+        Assert.Equal("show:110,120:notepad.exe:background:press", Assert.Single(cursor.Events));
+        Assert.Equal(cover, desktop.Foreground);
+
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
+            Args("type", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["text"] = "hi" }), CancellationToken.None)).ErrorCode);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
+            Args("key", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["keys"] = "enter", ["x"] = 2, ["y"] = 3 }), CancellationToken.None)).ErrorCode);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
+            Args("set_value", new JsonObject { ["app"] = "notepad.exe", ["x"] = 0, ["y"] = 0, ["text"] = "" }), CancellationToken.None)).ErrorCode);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
+            Args("scroll", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1, ["direction"] = "down", ["amount"] = 2 }),
+            CancellationToken.None)).ErrorCode);
+        Assert.Equal(new[] { "type::hi", "key:(102, 103):13", "set_value:100,100:", "scroll:101,101:0,2" }, desktop.BackgroundCalls.Skip(1));
+        Assert.Equal("", desktop.Typed);
+
+        service.ReleaseRun(Run);
+        Assert.Equal("hide", cursor.Events[^1]);
+    }
+
+    [Fact]
+    public async Task Background_coordinates_belong_to_the_same_restored_granted_window()
+    {
+        var notepad = Window("notepad.exe", new PixelRect(0, 0, 640, 480));
+        var desktop = new FakeDesktop(notepad);
+        var service = Service(desktop);
+        static JsonObject Click(int x = 1) => Args("click", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = x, ["y"] = 1 });
+        static JsonObject Screenshot() => Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" });
+
+        Assert.Equal("computer_app_not_granted", (await service.ExecuteAsync(Run, Session, false, true, Screenshot(), CancellationToken.None)).ErrorCode);
+        await Grant(service, "notepad.exe");
+        Assert.Equal("computer_screenshot_required", (await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None)).ErrorCode);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true, Screenshot(), CancellationToken.None)).ErrorCode);
+        Assert.Equal("computer_point_outside_screenshot", (await service.ExecuteAsync(Run, Session, false, true, Click(640), CancellationToken.None)).ErrorCode);
+
+        var moved = notepad with { Bounds = new PixelRect(50, 0, 690, 480) };
+        desktop.TopWindowLookup = _ => moved;
+        Assert.Equal("computer_display_changed", (await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None)).ErrorCode);
+        desktop.TopWindowLookup = null;
+        desktop.WindowLookup = _ => moved;
+        Assert.Equal("computer_target_changed", (await service.ExecuteAsync(Run, Session, false, true, Screenshot(), CancellationToken.None)).ErrorCode);
+        Assert.Empty(desktop.BackgroundCalls);
+
+        var minimized = new FakeDesktop();
+        minimized.Minimized.Add(notepad);
+        var restoredLater = Service(minimized);
+        await Grant(restoredLater, "notepad.exe");
+        Assert.Equal("computer_window_minimized", (await restoredLater.ExecuteAsync(Run, Session, false, true, Screenshot(), CancellationToken.None)).ErrorCode);
+        Assert.Equal("computer_app_protected", (await restoredLater.ExecuteAsync(Run, Session, true, true,
+            Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "ruapp.exe" }), CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Background_mode_never_falls_back_to_foreground_input()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad)
+        {
+            WindowAtPoint = notepad,
+            Foreground = notepad,
+            BackgroundFailure = BackgroundInput.Unsupported("click in the background"),
+        };
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+        await service.ExecuteAsync(Run, Session, false, true,
+            Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" }), CancellationToken.None);
+
+        var click = await service.ExecuteAsync(Run, Session, false, true,
+            Args("click", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1 }), CancellationToken.None);
+        var type = await service.ExecuteAsync(Run, Session, false, true,
+            Args("type", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["text"] = "hi" }), CancellationToken.None);
+
+        Assert.Equal("computer_background_unsupported", click.ErrorCode);
+        Assert.Equal("computer_background_unsupported", type.ErrorCode);
+        Assert.Null(desktop.LastClick);
+        Assert.Equal("", desktop.Typed);
+    }
+
+    [Theory]
+    [InlineData("click", "modifiers", "shift", "computer_background_unsupported")]
+    [InlineData("key", "keys", "ctrl+s", "computer_background_unsupported")]
+    [InlineData("move", null, null, "computer_arguments_invalid")]
+    [InlineData("drag", null, null, "computer_arguments_invalid")]
+    [InlineData("zoom", null, null, "computer_arguments_invalid")]
+    public async Task Background_mode_refuses_what_it_cannot_do_without_the_pointer(string action, string? key, string? value, string code)
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var service = Service(desktop);
+        await service.ExecuteAsync(Run, Session, true, true,
+            Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" }), CancellationToken.None);
+        var arguments = Args(action, new JsonObject
+        {
+            ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1, ["to_x"] = 2, ["to_y"] = 2, ["w"] = 10, ["h"] = 10,
+        });
+        if (key is not null) arguments[key] = value;
+
+        var result = await service.ExecuteAsync(Run, Session, true, true, arguments, CancellationToken.None);
+
+        Assert.Equal(code, result.ErrorCode);
+        Assert.Empty(desktop.BackgroundCalls);
+        Assert.Null(desktop.LastClick);
+        Assert.Empty(desktop.ModifierEvents);
+        Assert.Equal("computer_arguments_invalid", (await service.ExecuteAsync(Run, Session, true, true,
+            Args("set_value", new JsonObject { ["mode"] = "foreground", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1, ["text"] = "a" }), CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task An_app_that_raises_itself_hands_the_focus_back()
+    {
+        var calculator = Window("calculatorapp.exe", new PixelRect(0, 0, 400, 600));
+        var editor = Window("code.exe", Primary);
+        var desktop = new FakeDesktop(editor, calculator) { Foreground = editor };
+        desktop.DuringBackground = () => desktop.Foreground = calculator;
+        var service = Service(desktop);
+        await service.ExecuteAsync(Run, Session, true, true,
+            Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "calculatorapp.exe" }), CancellationToken.None);
+
+        var click = await service.ExecuteAsync(Run, Session, true, true,
+            Args("click", new JsonObject { ["mode"] = "background", ["app"] = "calculatorapp.exe", ["x"] = 5, ["y"] = 5 }), CancellationToken.None);
+
+        Assert.Null(click.ErrorCode);
+        Assert.True(click.Output["focus_taken"]!.GetValue<bool>());
+        Assert.True(click.Output["focus_restored"]!.GetValue<bool>());
+        Assert.Equal(editor, desktop.Foreground);
+    }
+
+    [Fact]
+    public async Task Background_inspect_lists_covered_elements_in_the_window_frame()
+    {
+        var notepad = Window("notepad.exe", new PixelRect(1000, 0, 3560, 1440));
+        var cover = Window("discord.exe", new PixelRect(0, 0, 3560, 1440));
+        var desktop = new FakeDesktop(cover, notepad);
+        desktop.UiElements.AddRange(
+        [
+            new DesktopElement("Button", "Covered", new PixelRect(1100, 100, 1300, 200), false, true),
+            new DesktopElement("Document", "Hidden tab", new PixelRect(1000, 0, 3560, 1440), true, true),
+        ]);
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+
+        var foreground = await service.ExecuteAsync(Run, Session, false, false,
+            Args("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.Equal("computer_window_not_visible", foreground.ErrorCode);
+        var result = await service.ExecuteAsync(Run, Session, false, false,
+            Args("inspect", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" }), CancellationToken.None);
+
+        Assert.Null(result.ErrorCode);
+        var element = Assert.Single(result.Output["elements"]!.AsArray())!;
+        Assert.Equal("Covered", element["name"]!.GetValue<string>());
+        // The 2560x1440 window maps to a 1280x720 frame.
+        Assert.Equal(100, element["x"]!.GetValue<int>());
+        Assert.Equal(75, element["y"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task The_agent_cursor_follows_foreground_input_and_hides_on_stop()
+    {
+        var granted = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(granted) { WindowAtPoint = granted };
+        var cursor = new FakeCursor();
+        var hotkey = new FakeHotkey();
+        var service = new ComputerUseService(desktop, hotkey, cursor: cursor);
+        await service.ExecuteAsync(Run, Session, true, true, Args("screenshot"), CancellationToken.None);
+
+        await service.ExecuteAsync(Run, Session, true, true, Args("click", new JsonObject { ["x"] = 640, ["y"] = 360 }), CancellationToken.None);
+        await service.ExecuteAsync(Run, Session, true, true, Args("move", new JsonObject { ["x"] = 0, ["y"] = 0 }), CancellationToken.None);
+        hotkey.Press();
+
+        Assert.Equal(new[] { "show:1281,721:notepad.exe:foreground:press", "show:1,1:notepad.exe:foreground", "hide" }, cursor.Events);
+    }
+
+    [Fact]
+    public void The_agent_cursor_art_is_an_opaque_arrow_with_a_transparent_margin_and_a_fading_ring()
+    {
+        var label = new AgentCursorLabel(Enumerable.Repeat((byte)255, 20 * 10).ToArray(), 20, 10);
+        var image = AgentCursorArt.Render(1, background: false, label);
+        byte Alpha(byte[] pixels, int x, int y) => pixels[(y * image.Width + x) * 4 + 3];
+        var accent = AgentCursorArt.Accent(background: false);
+
+        // Inside the arrow, a little below and right of the tip, the fill is the accent colour.
+        var inside = ((image.TipY + 10) * image.Width + image.TipX + 3) * 4;
+        Assert.Equal(255, image.Bgra[inside + 3]);
+        Assert.Equal(accent.B, image.Bgra[inside]);
+        Assert.Equal(0, Alpha(image.Bgra, 0, 0));
+        Assert.Equal(0, Alpha(image.Bgra, image.TipX - 8, image.TipY));
+
+        var ring = AgentCursorArt.WithRing(image, 1, background: false, phase: 0);
+        Assert.True(Alpha(ring, image.TipX - 5, image.TipY) > 0);
+        Assert.Equal(image.Bgra, AgentCursorArt.WithRing(image, 1, background: false, phase: 1));
+        Assert.True(AgentCursorArt.Render(2, background: true, label: null).Width > AgentCursorArt.Render(1, background: true, label: null).Width);
+    }
+
     private static async Task Grant(ComputerUseService service, string app) =>
         Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
             Args("request_access", new JsonObject { ["apps"] = new JsonArray(app) }), CancellationToken.None)).ErrorCode);
@@ -854,7 +1069,7 @@ public sealed class ComputerUseTests
         public Action? AfterFocus { get; set; }
 
         public DesktopWindow? TopWindowOf(string appName) =>
-            windows.Concat(Minimized).FirstOrDefault(window => window.AppName == appName);
+            TopWindowLookup?.Invoke(appName) ?? windows.Concat(Minimized).FirstOrDefault(window => window.AppName == appName);
 
         public bool BringToForeground(nint handle)
         {
@@ -935,6 +1150,53 @@ public sealed class ComputerUseTests
         public string? ReadClipboardText() => Clipboard;
 
         public void WriteClipboardText(string text) => Clipboard = text;
+
+        public Func<string, DesktopWindow?>? TopWindowLookup { get; set; }
+        public Func<nint, DesktopWindow?>? WindowLookup { get; set; }
+        public ComputerUseException? BackgroundFailure { get; set; }
+        public Action? DuringBackground { get; set; }
+        public List<string> BackgroundCalls { get; } = [];
+
+        public DesktopWindow? WindowByHandle(nint handle) =>
+            WindowLookup is { } lookup ? lookup(handle) : windows.Concat(Minimized).FirstOrDefault(window => window.Handle == handle);
+
+        public bool IsMinimized(nint handle) => Minimized.Any(window => window.Handle == handle);
+
+        public byte[] CaptureWindow(nint handle, PixelRect bounds) =>
+            Enumerable.Repeat((byte)128, bounds.Width * bounds.Height * 4).ToArray();
+
+        private string Background(string call, string via)
+        {
+            if (BackgroundFailure is { } failure) throw failure;
+            BackgroundCalls.Add(call);
+            DuringBackground?.Invoke();
+            return via;
+        }
+
+        public string BackgroundClick(nint window, int x, int y, PointerButton button, int count, CancellationToken cancellationToken) =>
+            Background($"click:{x},{y}:{button}:{count}", "ui_automation:invoke");
+
+        public string BackgroundScroll(nint window, int x, int y, int stepsX, int stepsY, CancellationToken cancellationToken) =>
+            Background($"scroll:{x},{y}:{stepsX},{stepsY}", "ui_automation:scroll");
+
+        public string BackgroundSetValue(nint window, int x, int y, string text, CancellationToken cancellationToken) =>
+            Background($"set_value:{x},{y}:{text}", "ui_automation:set_value");
+
+        public string BackgroundType(nint window, (int X, int Y)? point, string text, CancellationToken cancellationToken) =>
+            Background($"type:{point}:{text}", "window_message");
+
+        public string BackgroundKey(nint window, (int X, int Y)? point, KeyChord chord, CancellationToken cancellationToken) =>
+            Background($"key:{point}:{chord.Key}", "window_message");
+    }
+
+    private sealed class FakeCursor : IAgentCursor
+    {
+        public List<string> Events { get; } = [];
+
+        public void Show(int x, int y, string app, bool background, bool press) =>
+            Events.Add($"show:{x},{y}:{app}:{(background ? "background" : "foreground")}{(press ? ":press" : "")}");
+
+        public void Hide() => Events.Add("hide");
     }
 
     private sealed class FakeHotkey : IComputerStopHotkey

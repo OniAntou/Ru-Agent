@@ -276,9 +276,12 @@ internal static class PublicHostServiceRegistration
         // Computer use (ADR 0031): one desktop controller per Host. The stop hotkey is
         // registered on the first action, and pressing it cancels the controlling run.
         services.AddSingleton(_ => new RuAgent.Broker.Tools.Computer.ComputerStopHotkey());
+        // Ru's own on-screen cursor shows where computer use acts (amendment 2026-12-01).
+        services.AddSingleton(_ => new RuAgent.Broker.Tools.Computer.WindowsAgentCursor());
         services.AddSingleton(services => new RuAgent.Broker.Tools.Computer.ComputerUseService(
             new RuAgent.Broker.Tools.Computer.WindowsDesktopController(),
-            services.GetRequiredService<RuAgent.Broker.Tools.Computer.ComputerStopHotkey>()));
+            services.GetRequiredService<RuAgent.Broker.Tools.Computer.ComputerStopHotkey>(),
+            cursor: services.GetRequiredService<RuAgent.Broker.Tools.Computer.WindowsAgentCursor>()));
         services.AddHostedService<RuBackend.Harness.ComputerUseStopService>();
         // Built-in browser tool (ADR 0055): one isolated browser process per Host; the first
         // approved action=open starts it and Host disposal closes it with its ephemeral profile.

@@ -96,4 +96,44 @@ public interface IDesktopController
     /// <summary>Replaces the clipboard with Unicode text.</summary>
     void WriteClipboardText(string text) =>
         throw new ComputerUseException("computer_unavailable", "This desktop has no clipboard.");
+
+    // Background mode (ADR 0031 amendment 2026-12-01). These act on one top-level window whether or
+    // not other windows cover it, and never move the user's pointer or send keyboard input to the
+    // foreground window. Each returns how the input reached the app, such as ui_automation:invoke or
+    // window_message, and throws computer_background_unsupported when the app accepts neither.
+
+    /// <summary>The window with this handle as it is now, or null when it closed or is hidden.</summary>
+    DesktopWindow? WindowByHandle(nint handle) => null;
+
+    bool IsMinimized(nint handle) => false;
+
+    /// <summary>A top-down BGRA copy of <paramref name="bounds"/> as the window draws itself, covered or not.</summary>
+    byte[] CaptureWindow(nint handle, PixelRect bounds) => throw BackgroundInput.Unsupported("capture a covered window");
+
+    /// <summary>Clicks the element at a physical point inside the window.</summary>
+    string BackgroundClick(nint window, int x, int y, PointerButton button, int count, CancellationToken cancellationToken) =>
+        throw BackgroundInput.Unsupported("click in the background");
+
+    /// <summary>Scrolls the scrollable element at a physical point by whole steps (positive is down or right).</summary>
+    string BackgroundScroll(nint window, int x, int y, int stepsX, int stepsY, CancellationToken cancellationToken) =>
+        throw BackgroundInput.Unsupported("scroll in the background");
+
+    /// <summary>Replaces the value of the editable element at a physical point.</summary>
+    string BackgroundSetValue(nint window, int x, int y, string text, CancellationToken cancellationToken) =>
+        throw BackgroundInput.Unsupported("set values in the background");
+
+    /// <summary>Types into the control at a physical point, or into the window's focused control when there is none.</summary>
+    string BackgroundType(nint window, (int X, int Y)? point, string text, CancellationToken cancellationToken) =>
+        throw BackgroundInput.Unsupported("type in the background");
+
+    /// <summary>Presses one key without modifiers in the control at a point, or in the window's focused control.</summary>
+    string BackgroundKey(nint window, (int X, int Y)? point, KeyChord chord, CancellationToken cancellationToken) =>
+        throw BackgroundInput.Unsupported("press keys in the background");
+}
+
+/// <summary>Named failures shared by background-mode implementations (ADR 0031 amendment 2026-12-01).</summary>
+public static class BackgroundInput
+{
+    public static ComputerUseException Unsupported(string what) => new("computer_background_unsupported",
+        $"This app cannot {what} without taking over the pointer and keyboard; use the default foreground mode.");
 }

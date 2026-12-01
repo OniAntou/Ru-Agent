@@ -9,18 +9,20 @@ namespace RuAgent.Broker.Tools.Computer;
 /// and the emergency stop. Policy decided whether the action may run at all; this
 /// class decides which window it may reach.
 /// </summary>
-public sealed class ComputerUseService
+public sealed partial class ComputerUseService
 {
     public static readonly TimeSpan OwnerIdleTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(250);
 
     private readonly IDesktopController _desktop;
     private readonly IComputerStopHotkey _hotkey;
+    private readonly IAgentCursor _cursor;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _actionGate = new(1, 1);
     private readonly object _gate = new();
     private readonly Dictionary<string, HashSet<string>> _grants = new(StringComparer.Ordinal);
     private readonly Dictionary<int, Shot> _shots = [];
+    private readonly Dictionary<string, WindowShot> _windowShots = new(StringComparer.Ordinal);
     private string? _ownerRunId;
     private DateTimeOffset _ownerLastUse;
     private string? _stoppedRunId;
@@ -28,11 +30,12 @@ public sealed class ComputerUseService
 
     private sealed record Shot(PixelRect Monitor, int Width, int Height);
 
-    public ComputerUseService(IDesktopController desktop, IComputerStopHotkey hotkey, TimeProvider? time = null)
+    public ComputerUseService(IDesktopController desktop, IComputerStopHotkey hotkey, TimeProvider? time = null, IAgentCursor? cursor = null)
     {
         _desktop = desktop ?? throw new ArgumentNullException(nameof(desktop));
         _hotkey = hotkey ?? throw new ArgumentNullException(nameof(hotkey));
         _time = time ?? TimeProvider.System;
+        _cursor = cursor ?? AgentCursor.None;
         _hotkey.Pressed += OnStopPressed;
     }
 
@@ -147,8 +150,10 @@ public sealed class ComputerUseService
 
     private void ClearOwner()
     {
+        if (_ownerRunId is not null) _cursor.Hide();
         _ownerRunId = null;
         _shots.Clear();
+        _windowShots.Clear();
     }
 
     private bool IsStopped(string runId)
@@ -167,6 +172,8 @@ public sealed class ComputerUseService
             _inFlight?.Cancel();
         }
 
+        _cursor.Hide();
+
         StopRequested?.Invoke(owner);
     }
 
@@ -176,12 +183,15 @@ public sealed class ComputerUseService
         if (!_desktop.IsInputDesktopAvailable())
             throw new ComputerUseException("computer_desktop_unavailable", "The desktop is locked or a secure prompt is showing.");
         var action = Text(arguments, "action");
+        var background = IsBackground(action, arguments);
         return action switch
         {
             ComputerActions.List => List(sessionId, fullAccess),
             ComputerActions.RequestAccess => RequestAccess(sessionId, arguments, cancellationToken),
+            ComputerActions.Screenshot when background => BackgroundScreenshot(sessionId, fullAccess, imageInputAccepted, arguments),
             ComputerActions.Screenshot => Screenshot(sessionId, fullAccess, imageInputAccepted, arguments),
             ComputerActions.Zoom => Zoom(sessionId, fullAccess, imageInputAccepted, arguments),
+            ComputerActions.Inspect when background => BackgroundInspect(sessionId, fullAccess, arguments, cancellationToken),
             ComputerActions.Inspect => Inspect(sessionId, fullAccess, arguments, cancellationToken),
             ComputerActions.Batch => Batch(sessionId, fullAccess, arguments, cancellationToken),
             ComputerActions.ClipboardRead => ClipboardRead(),
@@ -193,6 +203,7 @@ public sealed class ComputerUseService
     private ToolExecutionOutcome ExecuteStep(
         string? action, string sessionId, bool fullAccess, JsonObject arguments, CancellationToken cancellationToken) => action switch
     {
+        _ when IsBackground(action, arguments) => BackgroundInput(action!, sessionId, fullAccess, arguments, cancellationToken),
         ComputerActions.Focus => Focus(sessionId, fullAccess, arguments),
         ComputerActions.Wait => Wait(sessionId, fullAccess, arguments, cancellationToken),
         ComputerActions.Click or ComputerActions.Move or ComputerActions.Scroll or ComputerActions.Drag =>
@@ -625,6 +636,7 @@ public sealed class ComputerUseService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        _cursor.Show(x, y, target.AppName, background: false, press: action == ComputerActions.Click);
         var holding = modifiers.Count > 0;
         if (holding) HoldModifiers(modifiers, target);
         try
@@ -642,6 +654,7 @@ public sealed class ComputerUseService
                     break;
                 default:
                     _desktop.Drag(x, y, destination.X, destination.Y, AuthorizeTargetAt, cancellationToken);
+                    _cursor.Show(destination.X, destination.Y, target.AppName, background: false, press: false);
                     break;
             }
         }

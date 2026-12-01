@@ -199,6 +199,7 @@ public static partial class AgentToolDefinitionCatalog
     internal static JsonObject ComputerSchema() => ObjectSchema(
         ["action"],
         ("action", EnumSchema(ComputerActions.All.ToArray())),
+        ("mode", EnumSchema(ComputerModes.All.ToArray())),
         ("monitor", IntegerSchema(0, ComputerLimits.MaxMonitorIndex)),
         ("x", IntegerSchema(0, ComputerLimits.MaxScreenshotEdge)),
         ("y", IntegerSchema(0, ComputerLimits.MaxScreenshotEdge)),
@@ -208,7 +209,7 @@ public static partial class AgentToolDefinitionCatalog
         ("count", IntegerSchema(1, 3)),
         ("direction", EnumSchema("up", "down", "left", "right")),
         ("amount", IntegerSchema(1, ComputerLimits.MaxScrollAmount)),
-        // type takes at most MaxTypeChars; clipboard_write takes up to MaxClipboardChars.
+        // type and set_value take at most MaxTypeChars; clipboard_write takes up to MaxClipboardChars.
         ("text", StringSchema(maxLength: ComputerLimits.MaxClipboardChars, minLength: 1)),
         ("keys", StringSchema(maxLength: ComputerLimits.MaxKeyChordChars, minLength: 1)),
         ("apps", ArraySchema(maxItems: ComputerLimits.MaxRequestedApps, itemMaxLength: ComputerLimits.MaxAppNameChars)),
@@ -229,6 +230,7 @@ public static partial class AgentToolDefinitionCatalog
     private static JsonObject ComputerStepSchema() => ObjectSchema(
         ["action"],
         ("action", EnumSchema(ComputerActions.Batchable.ToArray())),
+        ("mode", EnumSchema(ComputerModes.All.ToArray())),
         ("monitor", IntegerSchema(0, ComputerLimits.MaxMonitorIndex)),
         ("x", IntegerSchema(0, ComputerLimits.MaxScreenshotEdge)),
         ("y", IntegerSchema(0, ComputerLimits.MaxScreenshotEdge)),

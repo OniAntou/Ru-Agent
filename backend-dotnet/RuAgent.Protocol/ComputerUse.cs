@@ -22,24 +22,50 @@ public static class ComputerActions
     public const string ClipboardRead = "clipboard_read";
     public const string ClipboardWrite = "clipboard_write";
 
+    // ADR 0031 amendment 2026-12-01: background mode.
+    public const string SetValue = "set_value";
+
     public static IReadOnlyList<string> All { get; } =
-        [List, RequestAccess, Focus, Screenshot, Zoom, Inspect, Click, Move, Drag, Scroll, Type, Key, Wait, Batch, ClipboardRead, ClipboardWrite];
+        [List, RequestAccess, Focus, Screenshot, Zoom, Inspect, Click, Move, Drag, Scroll, Type, Key, SetValue, Wait, Batch, ClipboardRead, ClipboardWrite];
 
     /// <summary>
     /// Actions a <c>batch</c> step may name. request_access and clipboard_read carry their own
     /// approval, screenshot and zoom carry an image, so they stay separate tool calls.
     /// </summary>
     public static IReadOnlyList<string> Batchable { get; } =
-        [Focus, Click, Move, Drag, Scroll, Type, Key, Wait, ClipboardWrite];
+        [Focus, Click, Move, Drag, Scroll, Type, Key, SetValue, Wait, ClipboardWrite];
 
     /// <summary>Actions that only observe; they never send input.</summary>
     public static bool IsObservation(string? action) => action is List or Screenshot or Zoom or Inspect or Wait or ClipboardRead;
 
     /// <summary>Actions whose optional or required <c>app</c> names the window they act on.</summary>
-    public static bool NamesApp(string? action) => action is Focus or Inspect or Type or Key;
+    public static bool NamesApp(string? action) => action is Focus or Inspect or Type or Key or SetValue;
+
+    /// <summary>Actions that require <c>app</c> in every mode.</summary>
+    public static bool RequiresApp(string? action) => action is Focus or Inspect or SetValue;
+
+    /// <summary>
+    /// Actions that run in background mode (ADR 0031 amendment 2026-12-01). They act on one granted
+    /// app's top window, named by the required <c>app</c>, through window capture, UI Automation or
+    /// posted window messages, so the user's pointer, keyboard and foreground window stay theirs.
+    /// </summary>
+    public static bool RunsInBackground(string? action) => action is Screenshot or Inspect or Click or Scroll or Type or Key or SetValue;
 
     /// <summary>Actions whose x and y name a point in a monitor's latest screenshot or inspect frame.</summary>
     public static bool IsPointer(string? action) => action is Click or Move or Drag or Scroll;
+}
+
+/// <summary>
+/// How an input action reaches its app (ADR 0031 amendment 2026-12-01). Foreground input is synthetic
+/// pointer and keyboard input on the user's desktop; background input never moves the user's pointer
+/// or takes their keyboard and works while the app's window is covered.
+/// </summary>
+public static class ComputerModes
+{
+    public const string Foreground = "foreground";
+    public const string Background = "background";
+
+    public static IReadOnlyList<string> All { get; } = [Foreground, Background];
 }
 
 /// <summary>Bounds shared by the tool schema and the Broker adapter.</summary>

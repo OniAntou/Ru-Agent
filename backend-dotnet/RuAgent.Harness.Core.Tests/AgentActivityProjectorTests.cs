@@ -738,6 +738,7 @@ public sealed partial class AgentActivityProjectorTests
     [Theory]
     [InlineData("mcp", "{\"op\":\"call\",\"server\":\"github\",\"tool\":\"list_issues\",\"arguments\":\"{}\"}", AgentActivityKind.Mcp, "MCP", "github › list_issues")]
     [InlineData("computer", "{\"action\":\"key\",\"keys\":\"ctrl+s\"}", AgentActivityKind.Computer, "Computer", "key ctrl+s")]
+    [InlineData("computer", "{\"action\":\"set_value\",\"app\":\"notepad.exe\",\"x\":1,\"y\":1,\"text\":\"secret\"}", AgentActivityKind.Computer, "Computer", "set_value (6 characters)")]
     [InlineData("skill", "{\"name\":\"invoice-check\"}", AgentActivityKind.Skill, "Skill", "invoice-check")]
     [InlineData("skill", "{\"query\":\"pdf\"}", AgentActivityKind.Skill, "Skill", "search: pdf")]
     [InlineData("run_code", "{\"code\":\"return 1\"}", AgentActivityKind.Program, "Program", null)]

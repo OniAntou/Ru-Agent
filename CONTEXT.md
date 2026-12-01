@@ -188,6 +188,14 @@ _Avoid_: workspace-declared servers, a per-server tool definition, or a second e
 **Computer Use**:
 The always-on `computer` tool through which a run that pinned `_ru_computer_use_v1` sees monitors, reads the visible UI elements of granted apps and sends pointer and keyboard input as the current Windows user. Terminal scripts that drive the desktop bypass its checks, so it is the only supported path. One run controls the desktop at a time; Ctrl+Alt+Backspace (or Ctrl+Alt+Pause) stops it. `plan` denies it, and Ru's own windows, terminal hosts and credential UI are never targets in any preset.
 Implementation: [agent tools](docs/operations/agent-tools.md#computer-use), [ADR 0031](docs/adr/0031-computer-use-through-the-broker.md).
+
+**Background Mode**:
+The `computer` tool's `mode: "background"`: input and capture that reach one granted app's window through window capture, UI Automation or posted window messages, covered or not, without the user's pointer, keyboard or focus. An app that accepts neither fails with `computer_background_unsupported`; Ru never falls back to foreground input.
+Implementation: [agent tools](docs/operations/agent-tools.md#background-mode), [ADR 0031](docs/adr/0031-computer-use-through-the-broker.md).
+
+**Agent Cursor**:
+Ru's own on-screen pointer, drawn by the Broker where computer use acts. It is shown only: never hit-tested, never captured, never given input.
+Implementation: [agent tools](docs/operations/agent-tools.md#agent-cursor), [ADR 0031](docs/adr/0031-computer-use-through-the-broker.md).
 _Avoid_: unmasked screenshots in `standard`, input to Ru's own windows, or treating a grant as confinement
 
 **App Grant**:

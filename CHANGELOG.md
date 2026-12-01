@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(harness)**: Computer use can work in the background ([ADR 0031](docs/adr/0031-computer-use-through-the-broker.md)
+  amendment 2026-12-01). `mode: "background"` with a granted `app` captures that window with `PrintWindow`, reads its UI
+  Automation elements and clicks, scrolls, types, presses single keys and sets field values through UI Automation
+  patterns or posted window messages, while other windows cover it and without moving the user's pointer, typing on
+  their keyboard or keeping their focus (an app that raises itself gets the focus handed back). A new `set_value`
+  action fills a field. Apps that accept neither fail with `computer_background_unsupported`; there is no fallback
+  to foreground input. Measured on Notepad, Paint, Calculator, Edge and a WinForms window, each fully covered;
+  Calculator and Chromium page windows ignore posted input, so they work in the background through UI Automation
+  (`click`, `set_value`) only.
+- **feat(harness)**: Ru shows its own cursor where computer use acts: an arrow with the app's name, violet in
+  foreground mode and teal in background mode, gliding between points and ringing on clicks. It is click-through,
+  excluded from screenshots and hit testing, and hides on release, stop or after 20 idle seconds.
+- **feat(harness)**: The Firefox engine of the built-in browser starts with occlusion tracking and background
+  timer throttling off, as Chromium already did, so a covered window keeps running (not measured on Firefox).
+
 - **feat(gui)**: Two developer plugins join the Marketplace on a "Developer tools" shelf. **GitHub** runs GitHub's official
   MCP server (`github/github-mcp-server` v2.3.0, MIT) as a hash-pinned download, read-only, with a token stored in
   Windows Credential Manager. **Chrome DevTools** runs Google's `chrome-devtools-mcp` 1.14.0 (Apache-2.0) through

@@ -294,7 +294,7 @@ they do not make a retired public identity executable.
 | `ask_user` | always advertised (`user.input`) | Host-intercepted: the Broker never receives the call. Parks the run in `WaitingUser` with a durable `input.requested` event; the client answers through `POST /agent/v1/runs/{runId}/inputs/{inputId}`, a replayed or foreign id fails as `input_stale`, and the answer completes the parked call durably before the run resumes |
 | `advisor` (optional `model`, `effort`) | advertised only to a root run pinned with the advisor marker; never to subagents | Host-intercepted: the Broker never receives the call. One tool-less request to the pinned advisor model with the run quoted as a transcript; the advice is an ordinary read-only receipt, and every failure is a named `advisor_*` result the run continues past. See [Advisor](#advisor) |
 | `mcp` (`op=list_servers`, `list_tools`, `call`) | advertised while `~/.ru/mcp.json` declares an enabled server; never to subagents | `list_servers` reads the user's file and is automatic; `list_tools` and `call` start or call a server and take the `ExternalTerminal` decision: `plan` deny, `standard` ask (`mcp_call_requires_approval`), `full_access` automatic; "Always allow" remembers one server and op/tool (`call` with its tool name, or `list_tools`), never a whole server or another op; the card names the server and tool. See [MCP servers](#mcp-servers) |
-| `computer` (`action=list`, `request_access`, `focus`, `screenshot`, `zoom`, `inspect`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `wait`, `batch`, `clipboard_read`, `clipboard_write`) | advertised only to a root run that pinned computer use, which needs image input; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `request_access` takes the `ExternalTerminal` decision: `standard` ask (`computer_access_requires_approval`), `full_access` automatic; other actions are allowed by policy and checked against the session's app grants when they run; `clipboard_read` asks on every call (`computer_clipboard_read_requires_approval`). Protected apps are refused in every preset (`computer_app_protected`). See [Computer use](#computer-use) |
+| `computer` (`action=list`, `request_access`, `focus`, `screenshot`, `zoom`, `inspect`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value`, `wait`, `batch`, `clipboard_read`, `clipboard_write`; `mode=foreground` or `background`) | advertised only to a root run that pinned computer use, which needs image input; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `request_access` takes the `ExternalTerminal` decision: `standard` ask (`computer_access_requires_approval`), `full_access` automatic; other actions are allowed by policy and checked against the session's app grants when they run; `clipboard_read` asks on every call (`computer_clipboard_read_requires_approval`). Protected apps are refused in every preset (`computer_app_protected`). See [Computer use](#computer-use) |
 | `browser` (`action=open`, `navigate`, `back`, `forward`, `reload`, `snapshot`, `find`, `screenshot`, `click`, `hover`, `type`, `fill`, `select`, `press`, `scroll`, `dialog`, `eval`, `wait`, `console`, `network`, `tabs`, `new_tab`, `switch_tab`, `close_tab`, `upload`, `close`, `batch`) | advertised to a root run that pinned the built-in browser marker; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `open` takes the `ExternalTerminal` decision: `standard` ask (`browser_open_requires_approval`), `full_access` automatic; later actions take the `WorkspaceTerminal` decision and fail closed with `browser_not_open` until this session opened a page through that approval; `upload` asks on every call (`browser_upload_requires_approval`). Chromium family over CDP, Firefox over WebDriver BiDi; `RU_BROWSER_EXE` pins one. See [Browser](#browser) |
 | connector libraries | not advertised | experimental/unwired |
 
@@ -1224,10 +1224,71 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
 - `clipboard_write` sets up to 10,000 characters of clipboard text, for example to paste a
   long text with `ctrl+v`. `clipboard_read` returns up to 10,000 characters (`truncated_from`
   when longer, `empty` when the clipboard holds no text) and asks in `standard` on every call.
-- `batch` runs 1 to 10 `focus`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `wait` or
+- `batch` runs 1 to 10 `focus`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value`, `wait` or
   `clipboard_write` steps in one action and stops at the first failure, naming the step
   (`Step 2 (click): …`). Each step checks its target as a single call does; an `app` that a
   step names is checked by policy for the whole batch.
+
+### Background mode
+
+`mode: "background"` with a granted `app` works on that app's top window while other windows
+cover it, without moving the user's pointer, pressing keys on their keyboard or keeping their
+focus (ADR 0031, amendment 2026-12-01). It applies to `screenshot`, `inspect`, `click`, `scroll`,
+`type`, `key` and `set_value`; `set_value` always runs in the background. The default
+`foreground` mode is unchanged.
+
+- `screenshot` captures only that window as it draws itself (`PrintWindow` with full content),
+  covered or not, so it needs no masking. A minimized window draws nothing and fails with
+  `computer_window_minimized`.
+- `inspect` lists the window's elements that are not offscreen, covered parts included, because
+  the whole window belongs to the granted app.
+- Coordinates are pixels of the window's latest background `screenshot` or `inspect` frame. The
+  window's handle, process and bounds must still match the frame (`computer_display_changed`
+  otherwise), and grants, protected apps and elevation are checked before every action as in
+  foreground mode.
+- `click` (left, single) first asks UI Automation for the innermost control under the point that
+  can be invoked, toggled, selected or expanded; other clicks, and points with no such control,
+  are posted as window messages to the child window under the point. `scroll` uses the UI
+  Automation scroll pattern, then wheel messages. `set_value` replaces the text of the editable
+  field at the point. `type` and `key` post characters or one key without modifiers to the field
+  at `x`, `y`, or to the window's own focused control when no point is given; an app in the
+  background often has none, so pass the point. Text goes in at that field's caret.
+- The result's `via` names the mechanism (`ui_automation:invoke`, `ui_automation:set_value`,
+  `window_message`, …). Some apps raise themselves when UI Automation acts on them (a WinForms
+  button, the UWP Calculator); Ru then gives the focus back to the window that had it and reports
+  `focus_taken` and `focus_restored`.
+- An app that accepts neither fails with `computer_background_unsupported` and nothing is sent;
+  Ru never falls back to foreground input. UWP and WinUI input windows
+  (`Windows.UI.Core.CoreWindow`, `InputSiteWindowClass`, …) and Chromium page windows
+  (`Chrome_WidgetWin_1` and its relatives, as in Electron apps) ignore posted messages, so only their UI Automation controls
+  work in the background. Modifiers, chords, `move`, `drag` and `zoom`
+  need foreground mode.
+
+`via: window_message` means the messages were posted, not that the app acted on them; the next
+background screenshot shows whether it did. A background screenshot holds the window itself, not
+its separate popup windows such as dialogs and menus.
+
+Measured on Windows 11 (2026-12-01) with every target fully covered by another process's
+window: Notepad, Paint, Calculator and Edge captured correctly; UI Automation set Notepad's text
+(spike), invoked Calculator's digits, a WinForms button and a button in an Edge page, set a
+WinForms text box and an Edge page field, toggled a check box and scrolled a list; posted
+characters reached Notepad's editor (spike) and posted characters and keys a WinForms text box.
+Calculator ignored posted clicks and Edge's page window ignored posted characters and keys, so
+both are refused by name (`Windows.UI.Core.CoreWindow`, the `Chrome_WidgetWin_*` classes); in
+Chromium and Electron apps use `click` and `set_value`, which go through UI Automation. The
+user's pointer did not move and their foreground window stayed in front. Firefox, DPI-unaware apps
+on a scaled monitor and games were not measured.
+
+### Agent cursor
+
+While a run uses computer use, Ru draws its own cursor where it acts: an arrow with the app's
+name, violet in foreground mode and teal in background mode, gliding to each new point and ringing
+on a click. It is a click-through, no-activate, topmost layered window owned by the Broker (its own
+thread, like the stop hotkey), excluded from screen capture (`WDA_EXCLUDEFROMCAPTURE`) and from
+hit testing, so it never receives input, never covers a target for `WindowFromPoint` and never
+appears in a screenshot. It hides when the run releases the desktop, when the user presses the stop
+hotkey, and after 20 seconds without actions. A desktop that refuses the window leaves computer use
+working without it.
 
 UWP apps such as Calculator are named by their own executable, not by
 `ApplicationFrameHost.exe`, which can never be granted. The Windows 11 Start menu belongs to
@@ -1246,6 +1307,10 @@ ends or is idle for two minutes), `computer_desktop_unavailable` (locked or secu
 `computer_stopped_by_user`, `computer_root_run_required` (a subagent or program),
 `computer_window_not_visible` (inspect found the app minimized, covered or off every monitor),
 `computer_inspect_timeout`, `computer_inspect_failed`, `computer_launch_refused`,
+`computer_background_unsupported`, `computer_background_failed` (the control refused, for example
+while disabled), `computer_background_timeout` (the app did not answer UI Automation in eight
+seconds; the action may still have happened), `computer_window_minimized`,
+`computer_capture_failed`,
 `computer_clipboard_unavailable` (another program held the clipboard) and
 `image_unsupported_by_model` (its detail points a text-only model at `inspect`).
 

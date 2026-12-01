@@ -1,0 +1,262 @@
+using System.Text.Json.Nodes;
+using RuAgent.Protocol;
+
+namespace RuAgent.Broker.Tools.Computer;
+
+/// <summary>
+/// Background mode (ADR 0031 amendment 2026-12-01). A background action names one granted app and
+/// reaches that app's top window only, covered or not, through window capture, UI Automation or
+/// posted window messages: the user's pointer, keyboard and foreground window stay theirs.
+/// Coordinates are pixels of the window's latest background screenshot or inspect frame, and the
+/// window's handle, process and bounds must still match that frame. The grant, protected-app,
+/// elevation and stop-hotkey rules are the same as in foreground mode; there is no fallback to
+/// foreground input.
+/// </summary>
+public sealed partial class ComputerUseService
+{
+    private sealed record WindowShot(nint Handle, int ProcessId, PixelRect Bounds, int Width, int Height);
+
+    private static bool IsBackground(string? action, JsonObject arguments)
+    {
+        var mode = Text(arguments, "mode");
+        if (arguments.ContainsKey("mode") && mode is not (ComputerModes.Foreground or ComputerModes.Background))
+            throw new ComputerUseException("computer_arguments_invalid", "mode must be foreground or background.");
+        if (action == ComputerActions.SetValue)
+        {
+            if (mode == ComputerModes.Foreground)
+                throw new ComputerUseException("computer_arguments_invalid", "set_value always runs in the background.");
+            return true;
+        }
+
+        if (mode != ComputerModes.Background) return false;
+        if (!ComputerActions.RunsInBackground(action))
+            throw new ComputerUseException("computer_arguments_invalid",
+                "mode=background works with screenshot, inspect, click, scroll, type, key and set_value.");
+        return true;
+    }
+
+    /// <summary>The granted app's top window, which must be restored: a minimized window draws nothing.</summary>
+    private DesktopWindow BackgroundTarget(string sessionId, bool fullAccess, string app)
+    {
+        var window = GrantedTopWindow(sessionId, fullAccess, app);
+        if (_desktop.IsMinimized(window.Handle))
+            throw new ComputerUseException("computer_window_minimized",
+                $"{app} is minimized, so it cannot be seen or used in the background; ask the user to restore it, or call focus.");
+        return window;
+    }
+
+    private ToolExecutionOutcome BackgroundScreenshot(string sessionId, bool fullAccess, bool imageInputAccepted, JsonObject arguments)
+    {
+        if (!imageInputAccepted)
+            throw new ComputerUseException("image_unsupported_by_model",
+                "The pinned model does not accept images. Use action=inspect with mode=background and app to read the window's UI elements.");
+        var app = RequiredApp(arguments, ComputerActions.Screenshot);
+        var target = BackgroundTarget(sessionId, fullAccess, app);
+        // Only the granted window draws into this image, so nothing else needs masking.
+        var pixels = _desktop.CaptureWindow(target.Handle, target.Bounds);
+        if (_desktop.WindowByHandle(target.Handle) is not { } after || after.Bounds != target.Bounds || after.ProcessId != target.ProcessId)
+            throw new ComputerUseException("computer_target_changed", $"{app}'s window moved or closed during the capture; take a new screenshot.");
+        var (width, height) = ComputerGeometry.ScreenshotSize(target.Bounds, ComputerLimits.MaxScreenshotEdge);
+        var png = ScreenshotEncoder.EncodePng(pixels, target.Bounds.Width, target.Bounds.Height, width, height);
+        while (png.Length > ToolOutputImage.MaximumBytes && width > 320)
+        {
+            (width, height) = (width * 3 / 4, Math.Max(1, height * 3 / 4));
+            png = ScreenshotEncoder.EncodePng(pixels, target.Bounds.Width, target.Bounds.Height, width, height);
+        }
+
+        lock (_gate) _windowShots[app] = new WindowShot(target.Handle, target.ProcessId, target.Bounds, width, height);
+        var output = new JsonObject
+        {
+            ["mode"] = ComputerModes.Background,
+            ["app"] = app,
+            ["title"] = Bound(target.Title, 120),
+            ["width"] = width,
+            ["height"] = height,
+            ["media_type"] = "image/png",
+        };
+        return new ToolExecutionOutcome(ToolResultStatuses.Succeeded, output, null,
+            $"Background screenshot of {app}'s window captured; coordinates are pixels of this image.",
+            ToolVerificationStates.NotRequired, Image: new ToolOutputImage("image/png", png));
+    }
+
+    /// <summary>
+    /// Lists the UI Automation elements of the granted window that are not offscreen, covered or
+    /// not: the whole window belongs to the granted app, so covered parts reveal nothing else.
+    /// </summary>
+    private ToolExecutionOutcome BackgroundInspect(string sessionId, bool fullAccess, JsonObject arguments, CancellationToken cancellationToken)
+    {
+        var app = RequiredApp(arguments, ComputerActions.Inspect);
+        var target = BackgroundTarget(sessionId, fullAccess, app);
+        var elements = _desktop.Elements(target.Handle, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        WindowShot frame;
+        lock (_gate)
+        {
+            // Reuse the latest background screenshot's frame so its coordinates stay valid.
+            if (!_windowShots.TryGetValue(app, out frame!) || frame.Handle != target.Handle || frame.Bounds != target.Bounds)
+            {
+                var (width, height) = ComputerGeometry.ScreenshotSize(target.Bounds, ComputerLimits.MaxScreenshotEdge);
+                frame = new WindowShot(target.Handle, target.ProcessId, target.Bounds, width, height);
+                _windowShots[app] = frame;
+            }
+        }
+
+        var listed = new JsonArray();
+        var seen = new HashSet<(string, PixelRect)>();
+        var visibleCount = 0;
+        foreach (var element in elements)
+        {
+            if (element.Offscreen || element.Bounds.IsEmpty || !IsWorthListing(element)) continue;
+            var x = element.Bounds.Left + element.Bounds.Width / 2;
+            var y = element.Bounds.Top + element.Bounds.Height / 2;
+            if (!target.Bounds.Contains(x, y)) continue;
+            var name = Bound(element.Name.Trim(), ComputerLimits.MaxElementNameChars);
+            if (!seen.Add((name, element.Bounds))) continue;
+            visibleCount++;
+            if (listed.Count >= ComputerLimits.MaxInspectElements) continue;
+            var (shotX, shotY) = ComputerGeometry.ToShot(frame.Bounds, frame.Width, frame.Height, x, y);
+            var entry = new JsonObject
+            {
+                ["role"] = element.Role,
+                ["name"] = name,
+                ["x"] = shotX,
+                ["y"] = shotY,
+                ["w"] = Math.Max(1, (int)Math.Round((double)element.Bounds.Width * frame.Width / frame.Bounds.Width)),
+                ["h"] = Math.Max(1, (int)Math.Round((double)element.Bounds.Height * frame.Height / frame.Bounds.Height)),
+            };
+            if (!element.Enabled) entry["enabled"] = false;
+            listed.Add(entry);
+        }
+
+        var output = new JsonObject
+        {
+            ["action"] = ComputerActions.Inspect,
+            ["mode"] = ComputerModes.Background,
+            ["app"] = app,
+            ["title"] = Bound(target.Title, 120),
+            ["width"] = frame.Width,
+            ["height"] = frame.Height,
+            ["elements"] = listed,
+        };
+        if (visibleCount > listed.Count) output["truncated_from"] = visibleCount;
+        return ToolExecutionOutcome.Succeeded(output, ToolVerificationStates.NotRequired,
+            $"Listed {listed.Count} elements of {app}'s window in the background.");
+    }
+
+    private ToolExecutionOutcome BackgroundInput(
+        string action, string sessionId, bool fullAccess, JsonObject arguments, CancellationToken cancellationToken)
+    {
+        var app = RequiredApp(arguments, action);
+        if (arguments.ContainsKey("modifiers"))
+            throw new ComputerUseException("computer_background_unsupported",
+                "modifiers need foreground mode: background input cannot hold keys without pressing them on the user's keyboard.");
+        // Every argument is read before any input is sent.
+        var text = action is ComputerActions.Type or ComputerActions.SetValue ? Text(arguments, "text") : null;
+        if (action == ComputerActions.Type && (string.IsNullOrEmpty(text) || text.Length > ComputerLimits.MaxTypeChars))
+            throw new ComputerUseException("computer_arguments_invalid", $"type needs text of 1 to {ComputerLimits.MaxTypeChars} characters.");
+        if (action == ComputerActions.SetValue && (text is null || text.Length > ComputerLimits.MaxTypeChars))
+            throw new ComputerUseException("computer_arguments_invalid", $"set_value needs text of 0 to {ComputerLimits.MaxTypeChars} characters.");
+        var chord = action == ComputerActions.Key ? KeyChord.Parse(Text(arguments, "keys")) : null;
+        // A posted key cannot hold ctrl, shift or alt: the app would read the user's real modifier state.
+        if (chord is not null && (chord.Modifiers.Count > 0 || chord.UsesWindowsKey))
+            throw new ComputerUseException("computer_background_unsupported",
+                "Key combinations with ctrl, shift, alt or the Windows key need foreground mode; background mode presses single keys.");
+        var scroll = action == ComputerActions.Scroll ? ScrollSteps(arguments) : default;
+        var button = action == ComputerActions.Click ? Button(arguments) : PointerButton.Left;
+        var count = OptionalInt(arguments, "count") ?? 1;
+        if (action == ComputerActions.Click && count is < 1 or > 3)
+            throw new ComputerUseException("computer_arguments_invalid", "count must be 1, 2 or 3.");
+
+        var target = BackgroundTarget(sessionId, fullAccess, app);
+        (int X, int Y) point = default;
+        // type and key may name their field by a point; the other actions need one.
+        var pointed = action is ComputerActions.Click or ComputerActions.Scroll or ComputerActions.SetValue
+            || arguments.ContainsKey("x") || arguments.ContainsKey("y");
+        if (pointed)
+        {
+            WindowShot? frame;
+            lock (_gate) _windowShots.TryGetValue(app, out frame);
+            if (frame is null)
+                throw new ComputerUseException("computer_screenshot_required",
+                    $"Take a background screenshot or inspect of {app} first; coordinates are pixels of that frame.");
+            if (frame.Handle != target.Handle || frame.ProcessId != target.ProcessId || frame.Bounds != target.Bounds)
+                throw new ComputerUseException("computer_display_changed",
+                    $"{app}'s window moved, resized or was replaced; take a new background screenshot.");
+            int shotX = Int(arguments, "x"), shotY = Int(arguments, "y");
+            if (shotX >= frame.Width || shotY >= frame.Height)
+                throw new ComputerUseException("computer_point_outside_screenshot",
+                    $"The point must lie inside the {frame.Width}x{frame.Height} background frame of {app}.");
+            point = ComputerGeometry.ToPhysical(frame.Bounds, frame.Width, frame.Height, shotX, shotY);
+            _cursor.Show(point.X, point.Y, app, background: true, press: action is ComputerActions.Click or ComputerActions.SetValue);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var before = _desktop.ForegroundWindow();
+        string via;
+        bool? restored;
+        try
+        {
+            via = action switch
+            {
+                ComputerActions.Click => _desktop.BackgroundClick(target.Handle, point.X, point.Y, button, count, cancellationToken),
+                ComputerActions.Scroll => _desktop.BackgroundScroll(target.Handle, point.X, point.Y, scroll.X, scroll.Y, cancellationToken),
+                ComputerActions.SetValue => _desktop.BackgroundSetValue(target.Handle, point.X, point.Y, text!, cancellationToken),
+                ComputerActions.Type => _desktop.BackgroundType(target.Handle, pointed ? point : null, text!, cancellationToken),
+                ComputerActions.Key => _desktop.BackgroundKey(target.Handle, pointed ? point : null, chord!, cancellationToken),
+                _ => throw new ComputerUseException("computer_arguments_invalid", $"{action} does not run in the background."),
+            };
+        }
+        finally
+        {
+            // At once, and also when the action failed: the user's keystrokes must not reach the app.
+            restored = ReturnFocus(before, target);
+        }
+
+        Thread.Sleep(SettleDelay);
+        // An app may raise itself only once it handles the action, after the call returned.
+        restored = ReturnFocus(before, target) ?? restored;
+        var output = new JsonObject
+        {
+            ["action"] = action,
+            ["mode"] = ComputerModes.Background,
+            ["app"] = app,
+            ["via"] = via,
+        };
+        if (restored is { } handedBack)
+        {
+            output["focus_taken"] = true;
+            output["focus_restored"] = handedBack;
+        }
+
+        return ToolExecutionOutcome.Succeeded(output, ToolVerificationStates.NotRequired,
+            $"Computer {action} sent to {app} in the background.");
+    }
+
+    /// <summary>
+    /// Some apps raise themselves when UI Automation acts on them (a WinForms button, the UWP
+    /// Calculator). Background mode must not keep the user's focus, so it is handed back to the
+    /// window that held it. Returns null when the app did not take the focus, otherwise whether
+    /// Windows let Ru hand it back.
+    /// </summary>
+    private bool? ReturnFocus(DesktopWindow? before, DesktopWindow target)
+    {
+        if (before is null || before.ProcessId == target.ProcessId) return null;
+        if (_desktop.ForegroundWindow() is not { } after || after.ProcessId != target.ProcessId) return null;
+        return _desktop.BringToForeground(before.Handle);
+    }
+
+    private static (int X, int Y) ScrollSteps(JsonObject arguments)
+    {
+        var amount = OptionalInt(arguments, "amount") ?? 3;
+        if (amount is < 1 or > ComputerLimits.MaxScrollAmount)
+            throw new ComputerUseException("computer_arguments_invalid", $"amount must be 1 to {ComputerLimits.MaxScrollAmount}.");
+        return Text(arguments, "direction") switch
+        {
+            "up" => (0, -amount),
+            "down" => (0, amount),
+            "left" => (-amount, 0),
+            "right" => (amount, 0),
+            _ => throw new ComputerUseException("computer_arguments_invalid", "scroll needs direction up, down, left or right."),
+        };
+    }
+}

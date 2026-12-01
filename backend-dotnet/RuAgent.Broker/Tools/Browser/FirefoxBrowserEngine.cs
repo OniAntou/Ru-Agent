@@ -1317,6 +1317,15 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
 
         public Uri WebSocketUri { get; }
 
+        /// <summary>
+        /// Firefox treats a covered window as hidden: it stops painting it and throttles its timers.
+        /// These preferences keep a covered window live while the Agent drives it.
+        /// </summary>
+        internal const string BackgroundPreferences =
+            "user_pref(\"widget.windows.window_occlusion_tracking.enabled\", false);\n" +
+            "user_pref(\"dom.min_background_timeout_value\", 4);\n" +
+            "user_pref(\"dom.timeout.enable_budget_timer_throttling\", false);\n";
+
         public static async Task<BidiBrowserProcess> StartAsync(
             string executable,
             bool headless,
@@ -1336,6 +1345,20 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
                 RedirectStandardError = true,
                 WorkingDirectory = BrowserProfileDirectory.Root(),
             };
+            try
+            {
+                // Chromium gets the same through its background-throttling switches: a visible window
+                // behind others keeps painting and running timers like one in front (ADR 0031
+                // amendment 2026-12-01). user.js is Ru's own and is rewritten on every launch.
+                await File.WriteAllTextAsync(Path.Combine(profile.Directory, "user.js"), BackgroundPreferences, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                await profile.DisposeAsync().ConfigureAwait(false);
+                if (error is OperationCanceledException) throw;
+                throw new BrowserEngineException("browser_launch_failed", "The browser profile could not be prepared: " + Bound(error.Message));
+            }
+
             if (headless) startInfo.ArgumentList.Add("-headless");
             startInfo.ArgumentList.Add("-no-remote");
             startInfo.ArgumentList.Add("--remote-debugging-port");

@@ -159,6 +159,16 @@ profile, approval and uploads):
   the files, not the page that receives them.
 - `batch` accepts the new page actions except `screenshot`, the tab actions and `upload`.
 
+Amendment 2026-12-01 (with ADR 0031's background mode):
+
+- Browser input already never touches the user's pointer or keyboard: CDP and BiDi deliver
+  trusted input into the page, and a headless browser has no window at all. Chromium already
+  starts with background and occlusion throttling off. Firefox now gets the same through a
+  `user.js` that Ru writes into its own profile on every launch: window occlusion tracking off,
+  the background timer floor at 4 ms and budget throttling off. These are documented Firefox
+  preferences; their effect on a covered Firefox window was not measured.
+- Not changed: a visible browser window may still take the foreground when it starts.
+
 ## Alternatives and consequences
 
 - **MCP browser server only.** Rejected as the product path: third-party code, a Node.js

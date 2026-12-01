@@ -39,16 +39,30 @@ public sealed partial class WindowsDesktopController
             : throw new ComputerUseException("computer_inspect_failed", "UI Automation needs Windows.");
 
     [SupportedOSPlatform("windows")]
-    private static IReadOnlyList<DesktopElement> ElementsOnReaderThread(nint window, CancellationToken cancellationToken)
+    private static IReadOnlyList<DesktopElement> ElementsOnReaderThread(nint window, CancellationToken cancellationToken) =>
+        OnAutomationThread<IReadOnlyList<DesktopElement>>(
+            () => ReadElements(window, cancellationToken),
+            new ComputerUseException("computer_inspect_timeout", "The app did not answer UI Automation in time; take a screenshot or try again."),
+            new ComputerUseException("computer_inspect_failed", "UI Automation could not read the window."),
+            cancellationToken) ?? [];
+
+    /// <summary>
+    /// Runs UI Automation work on its own MTA thread with a deadline: a hung target can block a
+    /// cross-process call indefinitely and COM calls ignore cancellation. A timed-out call may keep
+    /// its thread until the target answers.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    private static T? OnAutomationThread<T>(Func<T> work, ComputerUseException timeout, ComputerUseException failed,
+        CancellationToken cancellationToken)
     {
-        IReadOnlyList<DesktopElement>? result = null;
+        T? result = default;
         Exception? failure = null;
         var reader = new Thread(() =>
         {
             try
             {
                 using var dpi = DpiScope.Enter();
-                result = ReadElements(window, cancellationToken);
+                result = work();
             }
             catch (Exception error)
             {
@@ -57,7 +71,7 @@ public sealed partial class WindowsDesktopController
         })
         {
             IsBackground = true,
-            Name = "Ru computer inspect",
+            Name = "Ru computer UI Automation",
         };
         reader.SetApartmentState(ApartmentState.MTA);
         reader.Start();
@@ -65,16 +79,12 @@ public sealed partial class WindowsDesktopController
         while (!reader.Join(TimeSpan.FromMilliseconds(50)))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (deadline.IsCompleted)
-                throw new ComputerUseException("computer_inspect_timeout",
-                    "The app did not answer UI Automation in time; take a screenshot or try again.");
+            if (deadline.IsCompleted) throw timeout;
         }
 
-        if (failure is OperationCanceledException) throw failure;
-        if (failure is ComputerUseException) throw failure;
-        if (failure is not null)
-            throw new ComputerUseException("computer_inspect_failed", "UI Automation could not read the window.");
-        return result ?? [];
+        if (failure is OperationCanceledException or ComputerUseException) throw failure;
+        if (failure is not null) throw failed;
+        return result;
     }
 
     [SupportedOSPlatform("windows")]
@@ -212,7 +222,7 @@ public sealed partial class WindowsDesktopController
         nint ControlViewCondition { get; }
     }
 
-    /// <summary>IUIAutomationElement, slots 3 to 10 (through GetCurrentPropertyValue).</summary>
+    /// <summary>IUIAutomationElement, slots 3 to 16 (through GetCurrentPattern).</summary>
     [ComImport, Guid("d22108aa-8ac5-49a5-837b-37bbb3d7591e"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IUIAutomationElement
     {
@@ -225,6 +235,13 @@ public sealed partial class WindowsDesktopController
         void BuildUpdatedCache();
         [return: MarshalAs(UnmanagedType.Struct)]
         object? GetCurrentPropertyValue(int propertyId);
+        void GetCurrentPropertyValueEx();
+        void GetCachedPropertyValue();
+        void GetCachedPropertyValueEx();
+        void GetCurrentPatternAs();
+        void GetCachedPatternAs();
+        [return: MarshalAs(UnmanagedType.IUnknown)]
+        object? GetCurrentPattern(int patternId);
     }
 
     [ComImport, Guid("14314595-b4bc-4055-95f2-58f2e42c9855"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

@@ -70,6 +70,13 @@ every time in `standard`, because it may hold something you copied such as a pas
 text on the clipboard does not ask. Press **Ctrl+Alt+Backspace** (or **Ctrl+Alt+Pause** on keyboards that have it) to stop it at once. See
 [Computer use](../operations/agent-tools.md#computer-use).
 
+Ru prefers to work in the background: it can look at and operate an app you approved while that
+app's window is covered, without moving your mouse, typing on your keyboard or keeping your focus.
+A background screenshot shows only that app's window, including parts other windows cover. Some
+apps do not accept background input; Ru then uses your mouse and keyboard as before. Wherever Ru
+acts, its own cursor shows the spot: violet when it holds your pointer, teal when it works in the
+background. That cursor never takes clicks and never appears in screenshots.
+
 ## Browser
 
 The built-in browser tool is available to new Agent runs; no setting turns it on. It launches

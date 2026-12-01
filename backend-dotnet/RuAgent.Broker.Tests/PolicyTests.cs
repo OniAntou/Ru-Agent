@@ -1253,10 +1253,24 @@ public sealed partial class PolicyEvaluationTests
     [InlineData("standard", "zoom", "allow", "computer_action_grant_checked")]
     [InlineData("standard", "batch", "allow", "computer_action_grant_checked")]
     [InlineData("plan", "batch", "deny", "plan_preset_read_only")]
+    [InlineData("plan", "set_value", "deny", "plan_preset_read_only")]
+    [InlineData("standard", "set_value", "allow", "computer_action_grant_checked")]
+    [InlineData("full_access", "set_value", "allow", "full_access_allow")]
+    [InlineData("plan", "background_click", "deny", "plan_preset_read_only")]
+    [InlineData("standard", "background_click", "allow", "computer_action_grant_checked")]
     public void New_computer_actions_follow_the_preset(string preset, string action, string decision, string reason)
     {
         var (lease, factory) = Bind(PolicyEvalSnapshots.Empty(preset));
         var arguments = new JsonObject { ["action"] = action };
+        if (action == "set_value") { arguments["app"] = "notepad.exe"; arguments["x"] = 1; arguments["y"] = 1; arguments["text"] = "hi"; }
+        if (action == "background_click")
+        {
+            arguments["action"] = "click";
+            arguments["mode"] = "background";
+            arguments["app"] = "notepad.exe";
+            arguments["x"] = 1;
+            arguments["y"] = 1;
+        }
         if (action == "clipboard_write") arguments["text"] = "hello";
         if (action == "zoom") { arguments["x"] = 0; arguments["y"] = 0; arguments["w"] = 50; arguments["h"] = 50; }
         if (action == "batch") arguments["steps"] = new JsonArray(new JsonObject { ["action"] = "type", ["text"] = "a", ["app"] = "notepad.exe" });
@@ -1290,6 +1304,47 @@ public sealed partial class PolicyEvaluationTests
         }));
         Assert.Throws<PolicyContextException>(() => factory.Create("computer", "1.0.0", new JsonObject { ["action"] = "batch" }));
         Assert.Throws<PolicyContextException>(() => factory.Create("computer", "1.0.0", new JsonObject { ["action"] = "click", ["launch"] = true }));
+    }
+
+    [Fact]
+    public void Background_mode_binds_the_named_app_so_protected_apps_are_denied()
+    {
+        var (lease, factory) = Bind(PolicyEvalSnapshots.SnapshotWith(PolicyEvalSnapshots.AllowAllRule()) with { Preset = "full_access" });
+        PolicyEvaluation Evaluate(JsonObject arguments) => new PolicySnapshotEvaluator().Evaluate(
+            lease.Snapshot, factory.Create("computer", "1.0.0", arguments), PolicyRequestInvariants.Valid, Now);
+
+        var click = factory.Create("computer", "1.0.0", new JsonObject
+        {
+            ["action"] = "click", ["mode"] = "background", ["app"] = "Notepad", ["x"] = 1, ["y"] = 1,
+        });
+        Assert.Equal(new[] { "notepad.exe" }, click.Argv);
+        Assert.Equal(new[] { "notepad.exe" }, factory.Create("computer", "1.0.0", new JsonObject
+        {
+            ["action"] = "set_value", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1, ["text"] = "hi",
+        }).Argv);
+        Assert.Equal("computer_app_protected", Evaluate(new JsonObject
+        {
+            ["action"] = "screenshot", ["mode"] = "background", ["app"] = "WindowsTerminal.exe",
+        }).ReasonCode);
+        Assert.Equal("computer_app_protected", Evaluate(new JsonObject
+        {
+            ["action"] = "batch",
+            ["steps"] = new JsonArray(new JsonObject { ["action"] = "click", ["mode"] = "background", ["app"] = "RuApp", ["x"] = 1, ["y"] = 1 }),
+        }).ReasonCode);
+
+        foreach (var malformed in new[]
+        {
+            new JsonObject { ["action"] = "click", ["mode"] = "background", ["x"] = 1, ["y"] = 1 },
+            new JsonObject { ["action"] = "move", ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1 },
+            new JsonObject { ["action"] = "set_value", ["mode"] = "foreground", ["app"] = "notepad.exe", ["text"] = "hi" },
+            new JsonObject { ["action"] = "set_value", ["text"] = "hi" },
+            new JsonObject { ["action"] = "click", ["mode"] = "sideways", ["app"] = "notepad.exe" },
+            new JsonObject { ["action"] = "click", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1 },
+            new JsonObject { ["action"] = "batch", ["mode"] = "background", ["steps"] = new JsonArray(new JsonObject { ["action"] = "wait" }) },
+        })
+        {
+            Assert.Throws<PolicyContextException>(() => factory.Create("computer", "1.0.0", malformed));
+        }
     }
 
     [Fact]

@@ -170,6 +170,59 @@ options):
   because the clipboard may hold anything the user copied, such as a password. An allow rule
   covers it only when it names `computer:clipboard_read`; a broad allow rule never does.
 
+Amendment 2026-12-01 (owner asked for an agent with its own cursor and keyboard that works
+behind other windows without taking the user's; owner chose UI Automation and window messages,
+an explicit mode, and a Broker-drawn cursor):
+
+- **Limit.** One Windows desktop has one pointer and one input queue, and synthetic input goes
+  to the foreground window or the window under the pointer. A pointer and keyboard of Ru's own
+  for every app needs a separate session (a child session, loopback RDP, Windows Sandbox or a
+  VM), which Windows 11 Home, the owner's edition, does not offer. Ru instead reaches one window
+  at a time, for the apps that support it.
+- **Background mode.** `mode` is `foreground` (default, decisions 4 to 7 unchanged) or
+  `background`. Background mode applies to `screenshot`, `inspect`, `click`, `scroll`, `type`,
+  `key` and the new `set_value`, which always runs in the background. It requires `app`, which
+  travels as argv, so protected apps are denied by policy; execution resolves the granted app's
+  top window and applies the grant, protected-app and elevation checks of decision 4 before every
+  action. A minimized window is refused (`computer_window_minimized`).
+- **Capture.** A background screenshot is `PrintWindow` with full content of that window only,
+  covered or not. Decision 6 is met by construction: no other window draws into it. A background
+  `inspect` lists every element of that window that is not offscreen, covered parts included.
+- **Coordinates.** Decision 7 gains a window frame per app: pixels of the window's latest
+  background screenshot or inspect. The window's handle, process and bounds must still match it,
+  otherwise `computer_display_changed`.
+- **Input without the pointer.** This narrows the 2026-11-05 note that input goes "only through
+  pixels and synthetic events". A left single click asks UI Automation for the innermost control
+  under the point that supports invoke, toggle, selection or expand/collapse; `scroll` uses the
+  scroll pattern; `set_value` the value pattern. Otherwise, and for other buttons and counts,
+  input is posted as window messages to the child window under the point; `type` and `key` post
+  to the field at `x`, `y` or the window's own focused control. Only the target window's own UI
+  Automation subtree and child windows are reached, and every posted message re-checks that its
+  control still belongs to the target window. Posted keys cannot hold modifiers, so chords,
+  `modifiers`, `move`, `drag` and `zoom` need foreground mode. The result names the mechanism in
+  `via`.
+- **No silent substitution.** An app that accepts neither fails with
+  `computer_background_unsupported` and nothing is sent; background mode never falls back to
+  foreground input. The model chooses foreground mode explicitly.
+- **Focus.** Some apps raise themselves when UI Automation acts on them. Ru then returns the
+  foreground to the window that held it and reports `focus_taken` and `focus_restored`.
+- **Agent cursor.** The Broker draws Ru's own cursor where computer use acts: a click-through,
+  no-activate, topmost layered window on its own thread, excluded from capture and hit testing,
+  so it cannot take input, change decision 4's target resolution or appear in decision 6's
+  screenshots. It hides on release, stop and after 20 idle seconds.
+- Decisions 1, 3, 5, 8 and 9 are unchanged: one controlling run, the stop hotkey, and the same
+  policy for both modes.
+- Measured on the owner's Windows 11 machine, with each target fully covered by another
+  process's window: capture worked for Notepad, Paint, Calculator and Edge; UI Automation set
+  text in Notepad (spike), a WinForms box and an Edge page and invoked buttons in Calculator,
+  WinForms and Edge, toggled a check box and scrolled a list; posted characters reached Notepad
+  (spike) and posted characters and keys a WinForms box. Calculator's UWP input window ignored
+  posted clicks and Edge's page window ignored posted characters and keys; both window classes
+  are refused by name. `via: window_message` means posted, not confirmed, for apps not on that
+  list. The user's pointer never moved and the covering window stayed in front. Firefox,
+  DPI-unaware apps on scaled monitors and popup windows (dialogs, menus), which a window capture
+  does not include, were not measured.
+
 ## Alternatives and consequences
 
 - Asking on every click is safe but unusable for multi-step tasks; the owner

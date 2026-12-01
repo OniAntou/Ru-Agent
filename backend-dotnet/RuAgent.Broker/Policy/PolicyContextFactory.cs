@@ -405,6 +405,12 @@ public sealed partial class PolicyContextFactory
                     }
                     else if (op == ComputerActions.Batch)
                     {
+                        if (arguments.ContainsKey("mode") || arguments.ContainsKey("app"))
+                        {
+                            throw new PolicyContextException("malformed_call", hint: "mode and app belong on each batch step.");
+                        }
+
+
                         // Every app a step names travels as argv, so the protected-app invariant
                         // denies the whole batch before any step runs.
                         argv = ReadComputerBatchApps(arguments);
@@ -413,19 +419,10 @@ public sealed partial class PolicyContextFactory
                     {
                         throw new PolicyContextException("malformed_call", hint: "apps is only valid with action=request_access.");
                     }
-                    else if (op is ComputerActions.Focus or ComputerActions.Inspect)
+                    else if (ReadComputerApp(arguments, op) is { } app)
                     {
                         // The app travels as argv so the protected-app invariant denies it before execution.
-                        argv = [ComputerProtectedApps.Normalize(OptionalText(arguments, "app"))
-                            ?? throw new PolicyContextException("malformed_call", hint: op + " needs app, an executable name such as notepad.exe.")];
-                    }
-                    else if (arguments.ContainsKey("app"))
-                    {
-                        // type and key may name the app to focus first; other actions never take one.
-                        if (!ComputerActions.NamesApp(op))
-                            throw new PolicyContextException("malformed_call", hint: "app is only valid with focus, inspect, type and key.");
-                        argv = [ComputerProtectedApps.Normalize(OptionalText(arguments, "app"))
-                            ?? throw new PolicyContextException("malformed_call", hint: "app must be an executable name such as notepad.exe.")];
+                        argv = [app];
                     }
 
                     break;
@@ -682,24 +679,58 @@ public sealed partial class PolicyContextFactory
                     hint: "batch steps may use " + string.Join(", ", ComputerActions.Batchable) + ".");
             }
 
-            if (stepAction == ComputerActions.Focus && !step.ContainsKey("app"))
-            {
-                throw new PolicyContextException("malformed_call", hint: "a focus step needs app, an executable name such as notepad.exe.");
-            }
-
-            if (!step.ContainsKey("app")) continue;
-            if (!ComputerActions.NamesApp(stepAction))
-            {
-                throw new PolicyContextException("malformed_call", hint: "app is only valid with focus, type and key steps.");
-            }
-
-            var name = ComputerProtectedApps.Normalize(OptionalText(step, "app"))
-                ?? throw new PolicyContextException("malformed_call", hint: "app must be an executable name such as notepad.exe.");
+            if (ReadComputerApp(step, stepAction) is not { } name) continue;
             if (!names.Contains(name, StringComparer.Ordinal)) names.Add(name);
         }
 
         names.Sort(StringComparer.Ordinal);
         return names.ToArray();
+    }
+
+    /// <summary>
+    /// The normalized <c>app</c> one computer action or batch step names, or null when it names
+    /// none. Focus, inspect and set_value always need it; background mode (ADR 0031 amendment
+    /// 2026-12-01) needs it for every action, because a background action reaches exactly that
+    /// app's window and never the window under the pointer or in the foreground.
+    /// </summary>
+    private static string? ReadComputerApp(JsonObject arguments, string op)
+    {
+        var mode = OptionalText(arguments, "mode");
+        if (arguments.ContainsKey("mode") && (mode is null || !ComputerModes.All.Contains(mode)))
+        {
+            throw new PolicyContextException("malformed_call", hint: "mode must be foreground or background.");
+        }
+
+        if (mode == ComputerModes.Background && !ComputerActions.RunsInBackground(op))
+        {
+            throw new PolicyContextException("malformed_call",
+                hint: "mode=background works with screenshot, inspect, click, scroll, type, key and set_value.");
+        }
+
+        if (op == ComputerActions.SetValue && mode == ComputerModes.Foreground)
+        {
+            throw new PolicyContextException("malformed_call", hint: "set_value always runs in the background.");
+        }
+
+        var background = mode == ComputerModes.Background;
+        if (!arguments.ContainsKey("app"))
+        {
+            if (ComputerActions.RequiresApp(op) || background)
+            {
+                throw new PolicyContextException("malformed_call", hint: op + (background ? " in background mode" : "") + " needs app, an executable name such as notepad.exe.");
+            }
+
+            return null;
+        }
+
+        if (!ComputerActions.NamesApp(op) && !background)
+        {
+            throw new PolicyContextException("malformed_call",
+                hint: "app is only valid with focus, inspect, type, key and set_value, or with mode=background.");
+        }
+
+        return ComputerProtectedApps.Normalize(OptionalText(arguments, "app"))
+            ?? throw new PolicyContextException("malformed_call", hint: "app must be an executable name such as notepad.exe.");
     }
 
     private static string[] ReadComputerApps(JsonObject arguments)

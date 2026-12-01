@@ -151,18 +151,68 @@ namespace RuApp
         {
             try
             {
-                var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
-                _workspaceFolderPicker ??= WorkspaceFolderPicker.For(windowId);
-                var folder = await _workspaceFolderPicker.PickAsync();
-                if (folder is not null)
-                {
-                    Sidebar.Pin(folder);
-                }
+                await PickAndPinWorkspaceAsync();
             }
             catch (Exception ex)
             {
                 // async void: the picker can throw (interop failure) and the
                 // sidebar update must not die silently.
+                GuiDiagnosticWriter.AppendTraceLine($"[MainWindow] Workspace picker failed: {ex.GetType().Name} (0x{ex.HResult:X8})");
+                SetSessionActionError("Could not add the workspace");
+            }
+        }
+
+        /// <summary>Asks for a folder and pins it; null when the picker was cancelled.</summary>
+        private async Task<WorkspaceGroup?> PickAndPinWorkspaceAsync()
+        {
+            var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+            _workspaceFolderPicker ??= WorkspaceFolderPicker.For(windowId);
+            var folder = await _workspaceFolderPicker.PickAsync();
+            if (folder is null) return null;
+            Sidebar.Pin(folder);
+            var canonical = WorkspacePinStore.Canonicalize(folder);
+            return Sidebar.Groups.FirstOrDefault(group => !string.IsNullOrEmpty(group.Path)
+                && string.Equals(group.Path, canonical, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>The composer's folder chip chose another workspace for the empty chat.</summary>
+        private async void OnChatWorkspaceChosen(object? sender, WorkspaceChoice choice)
+        {
+            try
+            {
+                await CreateDraftSessionAsync(choice.Key, choice.Path);
+            }
+            catch (Exception ex)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[MainWindow] Workspace switch failed: {ex.Message}");
+                SetSessionActionError("Could not switch the workspace");
+            }
+        }
+
+        /// <summary>The composer's folder chip chose to work without a folder: a Recents chat.</summary>
+        private async void OnChatNoWorkspaceChosen(object? sender, EventArgs e)
+        {
+            try
+            {
+                await CreateDraftSessionAsync(SidebarSessionOrganization.RecentsKey, Sidebar.AppRoot);
+            }
+            catch (Exception ex)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[MainWindow] Workspace switch failed: {ex.Message}");
+                SetSessionActionError("Could not switch the workspace");
+            }
+        }
+
+        /// <summary>The composer's folder chip asked to add a workspace and start the chat in it.</summary>
+        private async void OnChatAddWorkspaceRequested(object? sender, EventArgs e)
+        {
+            try
+            {
+                if (await PickAndPinWorkspaceAsync() is { Path: { Length: > 0 } path } group)
+                    await CreateDraftSessionAsync(group.Key, path);
+            }
+            catch (Exception ex)
+            {
                 GuiDiagnosticWriter.AppendTraceLine($"[MainWindow] Workspace picker failed: {ex.GetType().Name} (0x{ex.HResult:X8})");
                 SetSessionActionError("Could not add the workspace");
             }

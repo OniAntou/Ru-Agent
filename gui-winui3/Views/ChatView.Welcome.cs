@@ -8,9 +8,8 @@ namespace RuApp.Views;
 
 /// <summary>
 /// The empty-state hero's motion and content: a staggered entrance the first
-/// time it appears, a quick cross-fade with the transcript when the first
-/// message sends or a session clears, and the live workspace line naming where
-/// Ru is working. Transform and opacity only, reduced-motion aware.
+/// time it appears and a quick cross-fade with the transcript when the first
+/// message sends or a session clears. Transform and opacity only, reduced-motion aware.
 /// </summary>
 public sealed partial class ChatView
 {
@@ -26,7 +25,7 @@ public sealed partial class ChatView
             return;
         }
 
-        UpdateWelcomeWorkspaceText();
+        UpdateWorkspaceChip();
 
         bool showHero = !hasMessages;
         if (showHero && !_welcomeHeroEntrancePlayed)
@@ -77,23 +76,6 @@ public sealed partial class ChatView
         }
     }
 
-    /// <summary>Names the folder Ru is working in; refreshed with the session.</summary>
-    private void UpdateWelcomeWorkspaceText()
-    {
-        if (WelcomeWorkspaceText is null)
-        {
-            return;
-        }
-
-        // No chosen project (empty or a Ru-owned scratch folder): the readout has nothing
-        // useful to name, so the row steps aside instead of showing a bare dot.
-        bool hasProject = !_agentWorkspaceIsScratch && !string.IsNullOrWhiteSpace(_agentWorkspace);
-        WelcomeWorkspaceRow.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
-        string workspace = hasProject ? _agentWorkspace : string.Empty;
-        WelcomeWorkspaceText.Text = workspace;
-        ToolTipService.SetToolTip(WelcomeWorkspaceText, hasProject ? workspace : null);
-    }
-
     private void PlayWelcomeHeroEntrance()
     {
         _welcomeHeroFade?.Stop();
@@ -131,8 +113,7 @@ public sealed partial class ChatView
 
         var stagger = new (UIElement Element, int DelayMs)[]
         {
-            (WelcomeWorkspaceRow, 0),
-            (WelcomeTitleText, 50),
+            (WelcomeTitleText, 0),
         };
         foreach (var (element, delayMs) in stagger)
         {
@@ -161,7 +142,6 @@ public sealed partial class ChatView
 
     private void NormalizeWelcomeHeroElements()
     {
-        WelcomeWorkspaceRow.Opacity = 1;
         WelcomeTitleText.Opacity = 1;
     }
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: A folder chip above the composer names the folder the chat works in. While the chat is empty it opens
+  a menu with "No workspace", the sidebar's workspaces (current one ticked) and "Add workspace…", which pins a folder
+  and starts the chat in it. Once the chat has messages or a live run the folder is fixed and the chip is hidden. It
+  replaces the workspace line on the welcome screen.
 - **feat(gui)**: Images in the agent activity read better. The picture card is larger and keeps the image's own aspect
   ratio (up to 480×300, decoded at 720 px), a failed read keeps the card with "Couldn't load …" and a Retry instead of
   hiding it, and its accessibility name says what the image really is. A long run of screenshots keeps only the newest

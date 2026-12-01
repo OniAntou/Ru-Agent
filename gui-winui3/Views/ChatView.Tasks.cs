@@ -64,7 +64,6 @@ public sealed partial class ChatView
         UpdateChatHeaderWorkspace();
         SidePanel.SetTerminalWorkingDirectory(string.IsNullOrWhiteSpace(_agentWorkspace) ? null : _agentWorkspace);
         ApplySidePanelState();
-        UpdateWelcomeWorkspaceText();
         RefreshSidePanelEdits();
 
         if (_sidePanelRunRunning != isRunRunning)

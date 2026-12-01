@@ -718,24 +718,6 @@
                     <TranslateTransform x:Name="WelcomeHeroSlide" />
                 </StackPanel.RenderTransform>
 
-                <!-- Where Ru is working: a live readout, not decoration. -->
-                <Grid x:Name="WelcomeWorkspaceRow"
-                      ColumnDefinitions="Auto,*"
-                      ColumnSpacing="8">
-                    <Ellipse Width="6"
-                             Height="6"
-                             Fill="{StaticResource RuAccentBrush}"
-                             VerticalAlignment="Center" />
-                    <TextBlock x:Name="WelcomeWorkspaceText"
-                               Grid.Column="1"
-                               Text="."
-                               FontFamily="{StaticResource RuMonoFontFamily}"
-                               FontSize="12"
-                               Foreground="{StaticResource RuMutedBrush}"
-                               TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center" />
-                </Grid>
-
                 <TextBlock x:Name="WelcomeTitleText"
                            Text="Hello. Where should we start today?"
                            FontFamily="{StaticResource RuDisplayFontFamily}"
@@ -1143,6 +1125,56 @@
             </Border>
 
             <StackPanel Grid.Row="1">
+            <!-- The folder this chat works in. Shown only while the chat is empty;
+                 hidden once it has messages or a live run (see ChatView.WorkspaceChip). -->
+            <Button x:Name="WorkspaceChipButton"
+                    Margin="8,0,8,6"
+                    Padding="8,4"
+                    HorizontalAlignment="Left"
+                    CornerRadius="{StaticResource AppControlCornerRadius}"
+                    Style="{StaticResource RuToolbarButtonStyle}"
+                    AutomationProperties.AutomationId="WorkspaceChipButton">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE8B7;"
+                              FontSize="13"
+                              Foreground="{StaticResource RuMutedBrush}"
+                              VerticalAlignment="Center"
+                              AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock x:Name="WorkspaceChipText"
+                               FontFamily="{StaticResource RuUiFontFamily}"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource RuInkBrush}"
+                               MaxWidth="180"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                    <FontIcon Glyph="&#xE70D;"
+                              FontSize="9"
+                              Foreground="{StaticResource RuMutedBrush}"
+                              VerticalAlignment="Center"
+                              AutomationProperties.AccessibilityView="Raw" />
+                </StackPanel>
+                <Button.Flyout>
+                    <Flyout x:Name="WorkspaceChipFlyout"
+                            Placement="TopEdgeAlignedLeft"
+                            Opening="OnWorkspaceChipFlyoutOpening">
+                        <Flyout.FlyoutPresenterStyle>
+                            <Style TargetType="FlyoutPresenter">
+                                <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource RuLineBrush}" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Setter Property="CornerRadius" Value="{StaticResource AppFlyoutCornerRadius}" />
+                                <Setter Property="Padding" Value="4" />
+                                <Setter Property="MinWidth" Value="220" />
+                                <Setter Property="MaxWidth" Value="320" />
+                                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                                <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+                            </Style>
+                        </Flyout.FlyoutPresenterStyle>
+                        <StackPanel x:Name="WorkspaceChipOptions" Spacing="0" />
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
             <StackPanel x:Name="AgentInlinePanel"
                         Visibility="Collapsed"
                         Spacing="6"

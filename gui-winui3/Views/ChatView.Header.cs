@@ -48,7 +48,9 @@ namespace RuApp.Views
 
         private void OnChatHeaderRunChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(AgentRunPanelViewModel.IsRunning)) UpdateChatHeaderRunStatus();
+            if (e.PropertyName != nameof(AgentRunPanelViewModel.IsRunning)) return;
+            UpdateChatHeaderRunStatus();
+            UpdateWorkspaceChip();
         }
 
         private void OnChatHeaderHostVisibilityChanged(DependencyObject sender, DependencyProperty property)
@@ -79,6 +81,7 @@ namespace RuApp.Views
             ChatHeaderBreadcrumbSeparator.Visibility = visibility;
             ToolTipService.SetToolTip(ChatHeaderWorkspace, _agentWorkspace);
             AutomationProperties.SetName(ChatHeaderWorkspace, "Workspace: " + name);
+            UpdateWorkspaceChip();
         }
 
         private void UpdateChatHeaderPermission()

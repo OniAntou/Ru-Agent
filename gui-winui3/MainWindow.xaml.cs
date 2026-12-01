@@ -311,6 +311,11 @@ namespace RuApp
                 // The trust prompt names the run's folder from the Host's session record.
                 _chatView.SessionWorkspaceResolver = sessionId =>
                     Sidebar.Sessions.FirstOrDefault(session => session.Id == sessionId)?.WorkspacePath;
+                _chatView.WorkspaceChoicesProvider = () => WorkspaceChoicePresenter.Build(
+                    Sidebar.Groups, Sidebar.AppRoot, _chatView.CurrentWorkspace, _chatView.CurrentWorkspaceIsScratch);
+                _chatView.WorkspaceChosen += OnChatWorkspaceChosen;
+                _chatView.NoWorkspaceChosen += OnChatNoWorkspaceChosen;
+                _chatView.AddWorkspaceRequested += OnChatAddWorkspaceRequested;
                 _chatView.SessionOpened += OnChatSessionOpened;
                 _chatView.SessionStarted += OnChatSessionStarted;
                 _chatView.SessionPresetAdopted += OnChatSessionPresetAdopted;
@@ -782,6 +787,9 @@ namespace RuApp
             if (_chatView != null)
             {
                 ResetSidebarDrag();
+                _chatView.WorkspaceChosen -= OnChatWorkspaceChosen;
+                _chatView.NoWorkspaceChosen -= OnChatNoWorkspaceChosen;
+                _chatView.AddWorkspaceRequested -= OnChatAddWorkspaceRequested;
                 _chatView.SessionOpened -= OnChatSessionOpened;
                 _chatView.SessionStarted -= OnChatSessionStarted;
                 _chatView.SessionPresetAdopted -= OnChatSessionPresetAdopted;

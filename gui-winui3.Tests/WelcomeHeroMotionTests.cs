@@ -10,20 +10,23 @@ namespace RuApp.Tests;
 public sealed class WelcomeHeroMotionTests
 {
     [Fact]
-    public void The_welcome_hero_keeps_the_workspace_line_title_and_a_setup_link_only_when_needed()
+    public void The_welcome_hero_keeps_the_title_and_a_setup_link_only_when_needed()
     {
         // The subtitle and the three starter chips were removed by owner
-        // direction: the empty state keeps the workspace readout and the
-        // greeting. The one later addition (owner direction, 2026-10-22) is the
-        // provider-setup link, shown only before any model is chosen.
+        // direction: the empty state keeps the greeting. The one later addition
+        // (owner direction, 2026-10-22) is the provider-setup link, shown only
+        // before any model is chosen. The workspace readout moved into the
+        // composer's folder chip, which is also where the folder is picked.
         var document = GuiSource.Xml("Views", "ChatView.xaml");
         foreach (var name in new[]
         {
-            "WelcomeHeroPanel", "WelcomeWorkspaceRow", "WelcomeWorkspaceText", "WelcomeTitleText", "WelcomeSetupRow",
+            "WelcomeHeroPanel", "WelcomeTitleText", "WelcomeSetupRow", "WorkspaceChipButton",
         })
         {
             GuiSource.Require(document, name);
         }
+
+        Assert.DoesNotContain("WelcomeWorkspaceRow", GuiSource.NamedElements(document).Keys);
 
         Assert.Equal(
             "{x:Bind ModelSelection.NeedsProviderSetup, Mode=OneWay}",

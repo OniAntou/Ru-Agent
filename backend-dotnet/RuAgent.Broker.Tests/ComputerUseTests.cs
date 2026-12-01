@@ -971,6 +971,8 @@ public sealed class ComputerUseTests
         var foreground = await service.ExecuteAsync(Run, Session, false, false,
             Args("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
         Assert.Equal("computer_window_not_visible", foreground.ErrorCode);
+        // The hint names the pointer-free route first, so the model does not pull the window over the user's.
+        Assert.StartsWith("notepad.exe is covered or minimized. Inspect it with mode=background", foreground.SafeSummary, StringComparison.Ordinal);
         var result = await service.ExecuteAsync(Run, Session, false, false,
             Args("inspect", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" }), CancellationToken.None);
 

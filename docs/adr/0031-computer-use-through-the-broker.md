@@ -212,13 +212,22 @@ an explicit mode, and a Broker-drawn cursor):
   screenshots. It hides on release, stop and after 20 idle seconds.
 - Decisions 1, 3, 5, 8 and 9 are unchanged: one controlling run, the stop hotkey, and the same
   policy for both modes.
+- **Hints steer away from the user's pointer.** The owner's first live session (Shopee, 26 model
+  steps) showed the model following each failure hint: `computer_window_not_visible` said "call
+  focus", which pulled Chrome over the user's window, and the Chromium refusal said "use foreground
+  mode", which took the pointer for five minutes. Hints now name the pointer-free route first
+  (`mode=background`, `set_value`, the `browser` tool) and describe foreground mode as taking over
+  the user's pointer and keyboard. The tool description sends websites to the `browser` tool.
 - Measured on the owner's Windows 11 machine, with each target fully covered by another
   process's window: capture worked for Notepad, Paint, Calculator and Edge; UI Automation set
-  text in Notepad (spike), a WinForms box and an Edge page and invoked buttons in Calculator,
-  WinForms and Edge, toggled a check box and scrolled a list; posted characters reached Notepad
-  (spike) and posted characters and keys a WinForms box. Calculator's UWP input window ignored
-  posted clicks and Edge's page window ignored posted characters and keys; both window classes
-  are refused by name. `via: window_message` means posted, not confirmed, for apps not on that
+  text in Notepad (spike) and a WinForms box and invoked buttons in Calculator and WinForms,
+  toggled a check box and scrolled a list; posted characters reached Notepad (spike) and posted
+  characters and keys a WinForms box. Calculator's UWP input window ignored posted clicks and
+  Edge's window ignored posted characters and keys; both window classes are refused by name.
+  Correction (same day, after the owner's first live session): UI Automation reached an Edge
+  page's button and field only with `--force-renderer-accessibility`. A normally started Chromium
+  browser exposes its toolbar, not the page, so background mode does not operate websites; the
+  `browser` tool does, and the tool description and the refusal hints now say so. `via: window_message` means posted, not confirmed, for apps not on that
   list. The user's pointer never moved and the covering window stayed in front. Firefox,
   DPI-unaware apps on scaled monitors and popup windows (dialogs, menus), which a window capture
   does not include, were not measured.

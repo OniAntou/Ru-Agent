@@ -1259,10 +1259,14 @@ focus (ADR 0031, amendment 2026-12-01). It applies to `screenshot`, `inspect`, `
   `focus_taken` and `focus_restored`.
 - An app that accepts neither fails with `computer_background_unsupported` and nothing is sent;
   Ru never falls back to foreground input. UWP and WinUI input windows
-  (`Windows.UI.Core.CoreWindow`, `InputSiteWindowClass`, …) and Chromium page windows
+  (`Windows.UI.Core.CoreWindow`, `InputSiteWindowClass`, …) and Chromium windows
   (`Chrome_WidgetWin_1` and its relatives, as in Electron apps) ignore posted messages, so only their UI Automation controls
-  work in the background. Modifiers, chords, `move`, `drag` and `zoom`
-  need foreground mode.
+  work in the background. A Chromium browser started normally exposes only its own toolbar to UI
+  Automation, not the page, so websites belong to the [browser](#browser) tool, which never touches
+  the user's pointer. Modifiers, chords, `move`, `drag` and `zoom` need foreground mode.
+- Failures name the pointer-free route first: `computer_window_not_visible` points at
+  `mode=background`, and a Chromium refusal points at the browser tool and `set_value`. The model
+  follows these hints, so they never suggest foreground mode as the first step.
 
 `via: window_message` means the messages were posted, not that the app acted on them; the next
 background screenshot shows whether it did. A background screenshot holds the window itself, not
@@ -1270,14 +1274,15 @@ its separate popup windows such as dialogs and menus.
 
 Measured on Windows 11 (2026-12-01) with every target fully covered by another process's
 window: Notepad, Paint, Calculator and Edge captured correctly; UI Automation set Notepad's text
-(spike), invoked Calculator's digits, a WinForms button and a button in an Edge page, set a
-WinForms text box and an Edge page field, toggled a check box and scrolled a list; posted
-characters reached Notepad's editor (spike) and posted characters and keys a WinForms text box.
-Calculator ignored posted clicks and Edge's page window ignored posted characters and keys, so
-both are refused by name (`Windows.UI.Core.CoreWindow`, the `Chrome_WidgetWin_*` classes); in
-Chromium and Electron apps use `click` and `set_value`, which go through UI Automation. The
-user's pointer did not move and their foreground window stayed in front. Firefox, DPI-unaware apps
-on a scaled monitor and games were not measured.
+(spike), invoked Calculator's digits and a WinForms button, set a WinForms text box, toggled a
+check box and scrolled a list; posted characters reached Notepad's editor (spike) and posted
+characters and keys a WinForms text box. Calculator ignored posted clicks and Edge's window ignored
+posted characters and keys, so both are refused by name (`Windows.UI.Core.CoreWindow`, the
+`Chrome_WidgetWin_*` classes). UI Automation invoked a button and set a field in an Edge page only
+when Edge ran with `--force-renderer-accessibility`; started normally, Edge listed no page elements,
+even on a second `inspect` three seconds later. The user's pointer did not move and their
+foreground window stayed in front. Firefox, DPI-unaware apps on a scaled monitor and games were not
+measured.
 
 ### Agent cursor
 
@@ -1405,6 +1410,10 @@ subagents and `run_code` never receive it.
   every upload, bound to those exact files. The approval names the files, not the page that
   receives them, so check which page is open before you approve. An allow rule covers uploads only
   when it names `browser:upload`; a broader allow rule never does.
+- A browser that dies while starting fails with `browser_launch_failed` naming the executable, the
+  exit code, how long it lived, whether it used Ru's persistent profile, and the last characters it
+  wrote to stdout or stderr; Chromium starts with `--enable-logging=stderr --log-level=2` so its
+  errors land there.
 - Named failures include `browser_unavailable` (no Edge/Chrome found), `browser_launch_failed`,
   `browser_not_open`, `browser_invalid_url`, `browser_element_not_found`, `browser_ref_invalid`,
   `browser_navigation_failed`, `browser_timeout`, `browser_eval_failed`, `browser_key_invalid`,

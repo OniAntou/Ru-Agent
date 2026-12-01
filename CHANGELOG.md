@@ -18,9 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   patterns or posted window messages, while other windows cover it and without moving the user's pointer, typing on
   their keyboard or keeping their focus (an app that raises itself gets the focus handed back). A new `set_value`
   action fills a field. Apps that accept neither fail with `computer_background_unsupported`; there is no fallback
-  to foreground input. Measured on Notepad, Paint, Calculator, Edge and a WinForms window, each fully covered;
-  Calculator and Chromium page windows ignore posted input, so they work in the background through UI Automation
-  (`click`, `set_value`) only.
+  to foreground input. Measured on Notepad, Paint, Calculator, Edge and a WinForms window, each fully covered.
+  Calculator and Chromium windows ignore posted input, and a normally started Chromium browser exposes only its
+  toolbar to UI Automation, so websites go through the `browser` tool, not background mode.
+- **fix(harness)**: Computer-use failure hints no longer push the model onto the user's pointer:
+  `computer_window_not_visible` points at `mode=background`, a Chromium refusal at the `browser` tool and
+  `set_value`, and the tool description sends websites to `browser`. A browser that dies while starting now reports
+  its executable, exit code, lifetime, profile kind and the tail of its output in `browser_launch_failed`.
 - **feat(harness)**: Ru shows its own cursor where computer use acts: a round-cornered arrow with a matching name tag, violet in
   foreground mode and teal in background mode, gliding between points and ringing on clicks. It is click-through,
   excluded from screenshots and hit testing, and hides on release, stop or after 20 idle seconds.

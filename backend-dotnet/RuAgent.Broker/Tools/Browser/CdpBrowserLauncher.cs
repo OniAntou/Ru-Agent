@@ -56,6 +56,9 @@ internal sealed class CdpBrowserProcess : IAsyncDisposable
         startInfo.ArgumentList.Add("--disable-sync");
         startInfo.ArgumentList.Add("--disable-background-networking");
         startInfo.ArgumentList.Add("--disable-component-update");
+        // Errors go to stderr, so a browser that dies during startup says why in the failure detail.
+        startInfo.ArgumentList.Add("--enable-logging=stderr");
+        startInfo.ArgumentList.Add("--log-level=2");
         startInfo.ArgumentList.Add("--disable-default-apps");
         startInfo.ArgumentList.Add("--disable-features=Translate,MediaRouter,OptimizationHints");
         // A visible window behind others keeps painting and running timers, so it never shows
@@ -87,13 +90,12 @@ internal sealed class CdpBrowserProcess : IAsyncDisposable
             throw new BrowserEngineException("browser_launch_failed", "The browser process did not start.");
         }
 
-        // Draining both pipes keeps a chatty browser from blocking on a full pipe.
-        _ = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-        _ = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        var output = BrowserStartupOutput.Drain(process);
         var job = BrowserProcessJob.TryAttach(process);
         try
         {
-            var (port, path) = await WaitForDevToolsAsync(process, profile.Directory, cancellationToken).ConfigureAwait(false);
+            var (port, path) = await WaitForDevToolsAsync(process, profile.Directory, executable, persistentProfile, output, cancellationToken)
+                .ConfigureAwait(false);
             return new CdpBrowserProcess(process, profile, port, new Uri("ws://127.0.0.1:" + port + path), job);
         }
         catch (Exception)
@@ -132,6 +134,9 @@ internal sealed class CdpBrowserProcess : IAsyncDisposable
     private static async Task<(int Port, string Path)> WaitForDevToolsAsync(
         Process process,
         string profile,
+        string executable,
+        bool persistentProfile,
+        BrowserStartupOutput output,
         CancellationToken cancellationToken)
     {
         var activePort = Path.Combine(profile, "DevToolsActivePort");
@@ -139,12 +144,7 @@ internal sealed class CdpBrowserProcess : IAsyncDisposable
         while (DateTime.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (process.HasExited)
-            {
-                throw new BrowserEngineException(
-                    "browser_launch_failed",
-                    "The browser exited during startup with code " + process.ExitCode + ".");
-            }
+            if (process.HasExited) throw output.ExitedDuringStartup(process, executable, persistentProfile);
 
             if (File.Exists(activePort))
             {
@@ -171,9 +171,7 @@ internal sealed class CdpBrowserProcess : IAsyncDisposable
             await Task.Delay(100, cancellationToken).ConfigureAwait(false);
         }
 
-        throw new BrowserEngineException(
-            "browser_launch_failed",
-            "The browser did not open its DevTools port within 20 seconds.");
+        throw output.TimedOut(executable, persistentProfile, "open its DevTools port within 20 seconds");
     }
 
     private static void Kill(Process process)

@@ -1385,12 +1385,12 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
             }
 
             // Draining both pipes keeps a chatty browser from blocking on a full pipe.
-            _ = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-            _ = process.StandardError.ReadToEndAsync(CancellationToken.None);
+            var output = BrowserStartupOutput.Drain(process);
             var job = BrowserProcessJob.TryAttach(process);
             try
             {
-                var webSocketUri = await WaitForServerAsync(process, profile.Directory, cancellationToken).ConfigureAwait(false);
+                var webSocketUri = await WaitForServerAsync(process, profile.Directory, executable, persistentProfile, output, cancellationToken)
+                    .ConfigureAwait(false);
                 return new BidiBrowserProcess(process, profile, webSocketUri, job);
             }
             catch (Exception)
@@ -1426,7 +1426,13 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
             await _profile.DisposeAsync().ConfigureAwait(false);
         }
 
-        private static async Task<Uri> WaitForServerAsync(Process process, string profile, CancellationToken cancellationToken)
+        private static async Task<Uri> WaitForServerAsync(
+            Process process,
+            string profile,
+            string executable,
+            bool persistentProfile,
+            BrowserStartupOutput output,
+            CancellationToken cancellationToken)
         {
             // Firefox writes the actual port after it starts listening; the probe verified the
             // shipped 160.0.1 build writes {"ws_host": "...", "ws_port": <port>}.
@@ -1435,12 +1441,7 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
             while (DateTime.UtcNow < deadline)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (process.HasExited)
-                {
-                    throw new BrowserEngineException(
-                        "browser_launch_failed",
-                        "The browser exited during startup with code " + process.ExitCode + ".");
-                }
+                if (process.HasExited) throw output.ExitedDuringStartup(process, executable, persistentProfile);
 
                 if (File.Exists(serverFile))
                 {
@@ -1460,9 +1461,8 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
                 await Task.Delay(PollInterval, cancellationToken).ConfigureAwait(false);
             }
 
-            throw new BrowserEngineException(
-                "browser_launch_failed",
-                "The browser did not open its WebDriver BiDi port within " + StartupTimeout.TotalSeconds + " seconds.");
+            throw output.TimedOut(executable, persistentProfile,
+                "open its WebDriver BiDi port within " + StartupTimeout.TotalSeconds + " seconds");
         }
 
         private static Uri? TryReadWebSocketUri(string? json)

@@ -159,7 +159,8 @@ public sealed partial class WindowsDesktopController
         if (!OperatingSystem.IsWindows()) throw BackgroundInput.Unsupported("set values in the background");
         return SetValueAt(window, x, y, text, cancellationToken)
             ?? throw new ComputerUseException("computer_background_unsupported",
-                "No editable field that UI Automation can set is at that point; inspect the window to find one, or use foreground mode.");
+                "No editable field that UI Automation can set is at that point; inspect the window with mode=background to find one. " +
+                "Foreground mode takes over the user's pointer and keyboard.");
     }
 
     public string BackgroundType(nint window, (int X, int Y)? point, string text, CancellationToken cancellationToken)
@@ -447,9 +448,16 @@ public sealed partial class WindowsDesktopController
     {
         var name = new StringBuilder(256);
         GetClassName(handle, name, name.Capacity);
-        if (MessageDeafClasses.Contains(name.ToString()))
-            throw new ComputerUseException("computer_background_unsupported",
-                $"This app's {name} window ignores background input, so Ru cannot {what} there without the pointer; use foreground mode.");
+        var hostClass = name.ToString();
+        if (!MessageDeafClasses.Contains(hostClass)) return;
+        // The next step the model takes follows this text, so it names the pointer-free route first.
+        throw new ComputerUseException("computer_background_unsupported", hostClass.StartsWith("Chrome_", StringComparison.Ordinal)
+            || hostClass == "Intermediate D3D Window"
+            ? $"This is a Chromium window, which ignores background input, so Ru cannot {what} there without the pointer. " +
+              "For a website use the browser tool, which never touches the user's pointer; for a field in the browser's own " +
+              "toolbar use set_value; foreground mode takes over the user's pointer and keyboard."
+            : $"This app's {hostClass} window ignores background input, so Ru cannot {what} there without the pointer. " +
+              "Use set_value for a field; foreground mode takes over the user's pointer and keyboard.");
     }
 
     private static nint ClientPoint(nint target, int x, int y)

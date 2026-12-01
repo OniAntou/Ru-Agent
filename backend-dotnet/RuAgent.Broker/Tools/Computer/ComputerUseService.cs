@@ -737,7 +737,8 @@ public sealed partial class ComputerUseService
         var before = ComputerGeometry.VisibleAllowedRegions(_desktop.Windows(), OwnWindow, monitor.Bounds);
         if (before.Count == 0)
             throw new ComputerUseException("computer_window_not_visible",
-                $"{window.AppName} is covered or minimized; call focus with it first.");
+                $"{window.AppName} is covered or minimized. Inspect it with mode=background, which reads a covered window without " +
+                "taking the user's screen; call focus only when the user can spare it, and restore a minimized window that way.");
         var elements = _desktop.Elements(window.Handle, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var after = ComputerGeometry.VisibleAllowedRegions(_desktop.Windows(), OwnWindow, monitor.Bounds);

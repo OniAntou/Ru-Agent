@@ -135,5 +135,6 @@ public interface IDesktopController
 public static class BackgroundInput
 {
     public static ComputerUseException Unsupported(string what) => new("computer_background_unsupported",
-        $"This app cannot {what} without taking over the pointer and keyboard; use the default foreground mode.");
+        $"This app cannot {what} without taking over the pointer and keyboard. Foreground mode does that, so prefer " +
+        "set_value or the browser tool where they apply.");
 }

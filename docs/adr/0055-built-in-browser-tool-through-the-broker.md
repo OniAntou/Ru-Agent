@@ -168,6 +168,13 @@ Amendment 2026-12-01 (with ADR 0031's background mode):
   the background timer floor at 4 ms and budget throttling off. These are documented Firefox
   preferences; their effect on a covered Firefox window was not measured.
 - Not changed: a visible browser window may still take the foreground when it starts.
+- **Startup failures say why.** In the owner's first live session Edge exited with code 0 during
+  startup twice, inside the Host only; the same launch from other processes, with the same
+  arguments and Ru's persistent profile, succeeded, and the browser's output had been drained and
+  discarded. The launchers now keep the last characters the browser writes to stdout and stderr,
+  and `browser_launch_failed` names the executable, the exit code, how long the browser lived,
+  the profile kind and that output. Chromium starts with `--enable-logging=stderr
+  --log-level=2`. The cause of those exits is still unknown.
 
 ## Alternatives and consequences
 

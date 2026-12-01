@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to foreground input. Measured on Notepad, Paint, Calculator, Edge and a WinForms window, each fully covered;
   Calculator and Chromium page windows ignore posted input, so they work in the background through UI Automation
   (`click`, `set_value`) only.
-- **feat(harness)**: Ru shows its own cursor where computer use acts: an arrow with the app's name, violet in
+- **feat(harness)**: Ru shows its own cursor where computer use acts: a round-cornered arrow with a matching name tag, violet in
   foreground mode and teal in background mode, gliding between points and ringing on clicks. It is click-through,
   excluded from screenshots and hit testing, and hides on release, stop or after 20 idle seconds.
 - **feat(harness)**: The Firefox engine of the built-in browser starts with occlusion tracking and background

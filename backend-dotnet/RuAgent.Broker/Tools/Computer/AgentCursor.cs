@@ -37,21 +37,23 @@ public sealed record AgentCursorLabel(byte[] Alpha, int Width, int Height);
 public sealed record AgentCursorImage(byte[] Bgra, int Width, int Height, int TipX, int TipY);
 
 /// <summary>
-/// Draws the agent cursor without an image library: an arrow with a white outline and a soft
-/// shadow, a name tag, and the click ring, antialiased by 4x4 supersampling.
+/// Draws the agent cursor without an image library: a soft, round-cornered arrow with a white rim
+/// and a blurred shadow, a pill-shaped name tag in the same colour tucked under its tail, and the
+/// click ring. Every edge is antialiased from its signed distance, one evaluation per pixel.
 /// </summary>
 public static class AgentCursorArt
 {
     // Ru's accent: violet in foreground mode, where Ru holds the real pointer; teal in background mode.
     private static readonly (byte R, byte G, byte B) Foreground = (124, 92, 255);
     private static readonly (byte R, byte G, byte B) Background = (20, 184, 166);
-    private static readonly (byte R, byte G, byte B) TagFill = (28, 25, 41);
+    private static readonly (byte R, byte G, byte B) White = (255, 255, 255);
+    // White text is too faint on teal; the tag then takes teal's darkest shade.
+    private static readonly (byte R, byte G, byte B) OnBackground = (4, 52, 44);
 
-    // The arrow in its own units, tip at the origin.
-    private static readonly (double X, double Y)[] Arrow =
-        [(0, 0), (0, 21), (5, 16), (8.5, 23.5), (11.6, 22.2), (8.2, 15), (15, 15)];
+    // The arrow's outline with rounded corners, in its own units, tip at the origin.
+    private static readonly (double X, double Y)[] Arrow = Outline();
 
-    private const double ArrowUnit = 1.25;
+    private const double ArrowUnit = 0.9;
     private const double RingPadding = 22;
 
     public static (byte R, byte G, byte B) Accent(bool background) => background ? Background : Foreground;
@@ -62,57 +64,55 @@ public static class AgentCursorArt
         scale = Math.Clamp(scale, 0.5, 4);
         var unit = ArrowUnit * scale;
         var pad = (int)Math.Ceiling(RingPadding * scale);
-        var outline = 1.6 * scale;
-        var arrowRight = 15 * unit + outline;
-        var arrowBottom = 23.5 * unit + outline;
-        int tagLeft = 0, tagTop = 0, tagWidth = 0, tagHeight = 0;
+        var rim = 1.8 * scale;
+        var blur = 3.5 * scale;
+        var (shadowX, shadowY) = (0.8 * scale, 1.8 * scale);
+        var arrowRight = 23 * unit + rim;
+        var arrowBottom = 33 * unit + rim;
+
+        // The tag starts right of the tail and overlaps its lower half, as a collaborator's name does.
+        double tagLeft = 0, tagTop = 0, tagWidth = 0, tagHeight = 0;
         if (label is not null)
         {
-            tagLeft = (int)Math.Round(13 * unit);
-            tagTop = (int)Math.Round(19 * unit);
-            tagHeight = label.Height + (int)Math.Round(6 * scale);
-            tagWidth = label.Width + (int)Math.Round(16 * scale);
+            tagLeft = 21.5 * unit;
+            tagTop = 25 * unit;
+            tagHeight = label.Height + 5 * scale;
+            tagWidth = label.Width + 16 * scale;
         }
 
-        var width = pad + (int)Math.Ceiling(Math.Max(arrowRight, tagLeft + tagWidth) + 3 * scale) + pad / 2;
-        var height = pad + (int)Math.Ceiling(Math.Max(arrowBottom, tagTop + tagHeight) + 4 * scale) + pad / 2;
+        var width = pad + (int)Math.Ceiling(Math.Max(arrowRight, tagLeft + tagWidth + rim) + blur + shadowX) + pad / 2;
+        var height = pad + (int)Math.Ceiling(Math.Max(arrowBottom, tagTop + tagHeight + rim) + blur + shadowY) + pad / 2;
         var pixels = new byte[width * height * 4];
         var accent = Accent(background);
-        var shadowX = 1.2 * scale;
-        var shadowY = 2.2 * scale;
-        var tagRadius = tagHeight / 2.0;
+        var tagRadius = tagHeight / 2;
         for (var py = 0; py < height; py++)
         {
             for (var px = 0; px < width; px++)
             {
-                double shadow = 0, outer = 0, fill = 0, tag = 0;
-                for (var sy = 0; sy < 4; sy++)
-                {
-                    for (var sx = 0; sx < 4; sx++)
-                    {
-                        var x = px - pad + (sx + 0.5) / 4;
-                        var y = py - pad + (sy + 0.5) / 4;
-                        if (InArrow((x - shadowX) / unit, (y - shadowY) / unit, outline / unit)) shadow++;
-                        if (InArrow(x / unit, y / unit, outline / unit)) outer++;
-                        if (InArrow(x / unit, y / unit, 0)) fill++;
-                        if (label is not null && InRoundedRect(x - tagLeft, y - tagTop, tagWidth, tagHeight, tagRadius)) tag++;
-                    }
-                }
+                // The pixel centre, in pixels from the tip.
+                var x = px + 0.5 - pad;
+                var y = py + 0.5 - pad;
+                var arrow = ArrowDistance(x / unit, y / unit) * unit;
+                var arrowShadow = ArrowDistance((x - shadowX) / unit, (y - shadowY) / unit) * unit;
+                var tag = label is null ? double.MaxValue : RoundedBoxDistance(x - tagLeft, y - tagTop, tagWidth, tagHeight, tagRadius);
+                var tagShadow = label is null ? double.MaxValue
+                    : RoundedBoxDistance(x - shadowX - tagLeft, y - shadowY - tagTop, tagWidth, tagHeight, tagRadius);
 
                 var offset = (py * width + px) * 4;
-                // Back to front: shadow, tag, white outline, accent fill.
-                Over(pixels, offset, (0, 0, 0), 0.30 * shadow / 16);
-                Over(pixels, offset, TagFill, 0.92 * tag / 16);
-                Over(pixels, offset, (255, 255, 255), outer / 16);
-                Over(pixels, offset, accent, fill / 16);
+                // Back to front: shadows, tag rim and fill, arrow rim and fill.
+                Over(pixels, offset, (0, 0, 0), 0.32 * Falloff(Math.Min(arrowShadow, tagShadow) - rim, blur));
+                Over(pixels, offset, White, Coverage(tag - rim * 0.6));
+                Over(pixels, offset, accent, Coverage(tag));
+                Over(pixels, offset, White, Coverage(arrow - rim));
+                Over(pixels, offset, accent, Coverage(arrow));
             }
         }
 
         if (label is not null)
         {
-            // The text is centred on the tag.
-            var textLeft = pad + tagLeft + (tagWidth - label.Width) / 2;
-            var textTop = pad + tagTop + (tagHeight - label.Height) / 2;
+            var ink = background ? OnBackground : White;
+            var textLeft = pad + (int)Math.Round(tagLeft + (tagWidth - label.Width) / 2);
+            var textTop = pad + (int)Math.Round(tagTop + (tagHeight - label.Height) / 2);
             for (var row = 0; row < label.Height; row++)
             {
                 for (var column = 0; column < label.Width; column++)
@@ -122,7 +122,7 @@ public static class AgentCursorArt
                     var x = textLeft + column;
                     var y = textTop + row;
                     if (x < 0 || y < 0 || x >= width || y >= height) continue;
-                    Over(pixels, (y * width + x) * 4, (255, 255, 255), alpha / 255.0);
+                    Over(pixels, (y * width + x) * 4, ink, alpha / 255.0);
                 }
             }
         }
@@ -159,40 +159,86 @@ public static class AgentCursorArt
         return result;
     }
 
-    /// <summary>True inside the arrow grown by <paramref name="grow"/> units.</summary>
-    private static bool InArrow(double x, double y, double grow)
+    /// <summary>
+    /// The arrow: straight edges joined by quadratic corners, flattened once. The tip corner is the
+    /// sharpest so the click point stays exact; the tail and wings are soft.
+    /// </summary>
+    private static (double X, double Y)[] Outline()
     {
-        if (x < -grow - 1 || y < -grow - 1 || x > 16 + grow || y > 25 + grow) return false;
+        var points = new List<(double X, double Y)>();
+        void Line(double x, double y) => points.Add((x, y));
+        void Curve(double cx, double cy, double x, double y)
+        {
+            var (sx, sy) = points[^1];
+            for (var step = 1; step <= 8; step++)
+            {
+                var t = step / 8.0;
+                points.Add((
+                    (1 - t) * (1 - t) * sx + 2 * (1 - t) * t * cx + t * t * x,
+                    (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * cy + t * t * y));
+            }
+        }
+
+        Line(0, 1.6);
+        Line(0, 25.6);
+        Curve(0, 28.6, 2.6, 27);
+        Line(8, 22.1);
+        Line(12.2, 31.1);
+        Curve(13, 32.6, 14.6, 31.9);
+        Line(17.4, 30.6);
+        Curve(19, 29.8, 18.2, 28.3);
+        Line(14.2, 19.6);
+        Line(21, 19.6);
+        Curve(24, 19.6, 21.8, 17.4);
+        Line(2.8, 0.2);
+        Curve(0, -2, 0, 1.6);
+        return points.ToArray();
+    }
+
+    /// <summary>Signed distance to the arrow in its units: negative inside.</summary>
+    private static double ArrowDistance(double x, double y)
+    {
+        // Far from the arrow only the sign and a lower bound matter.
+        if (x < -12 || y < -12 || x > 36 || y > 45) return 12;
         var inside = false;
+        var nearest = double.MaxValue;
         for (int index = 0, previous = Arrow.Length - 1; index < Arrow.Length; previous = index++)
         {
             var (x1, y1) = Arrow[index];
             var (x2, y2) = Arrow[previous];
             if ((y1 > y) != (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1) inside = !inside;
+            nearest = Math.Min(nearest, SegmentDistance(x, y, Arrow[previous], Arrow[index]));
         }
 
-        if (inside || grow <= 0) return inside;
-        for (int index = 0, previous = Arrow.Length - 1; index < Arrow.Length; previous = index++)
-        {
-            if (SegmentDistance(x, y, Arrow[previous], Arrow[index]) <= grow) return true;
-        }
-
-        return false;
+        return inside ? -nearest : nearest;
     }
 
     private static double SegmentDistance(double x, double y, (double X, double Y) a, (double X, double Y) b)
     {
         double dx = b.X - a.X, dy = b.Y - a.Y;
-        var t = Math.Clamp(((x - a.X) * dx + (y - a.Y) * dy) / (dx * dx + dy * dy), 0, 1);
+        var length = dx * dx + dy * dy;
+        var t = length == 0 ? 0 : Math.Clamp(((x - a.X) * dx + (y - a.Y) * dy) / length, 0, 1);
         return Math.Sqrt(Math.Pow(x - (a.X + t * dx), 2) + Math.Pow(y - (a.Y + t * dy), 2));
     }
 
-    private static bool InRoundedRect(double x, double y, double width, double height, double radius)
+    /// <summary>Signed distance to a rounded box whose top-left corner is the origin: negative inside.</summary>
+    private static double RoundedBoxDistance(double x, double y, double width, double height, double radius)
     {
-        if (x < 0 || y < 0 || x >= width || y >= height) return false;
-        var cx = Math.Clamp(x, radius, width - radius);
-        var cy = Math.Clamp(y, radius, height - radius);
-        return Math.Pow(x - cx, 2) + Math.Pow(y - cy, 2) <= radius * radius;
+        var qx = Math.Abs(x - width / 2) - (width / 2 - radius);
+        var qy = Math.Abs(y - height / 2) - (height / 2 - radius);
+        return Math.Sqrt(Math.Pow(Math.Max(qx, 0), 2) + Math.Pow(Math.Max(qy, 0), 2)) + Math.Min(Math.Max(qx, qy), 0) - radius;
+    }
+
+    /// <summary>How much of a pixel a shape covers, from the pixel centre's signed distance.</summary>
+    private static double Coverage(double distance) => Math.Clamp(0.5 - distance, 0, 1);
+
+    /// <summary>A soft shadow edge: full inside, fading smoothly to nothing <paramref name="blur"/> outside.</summary>
+    private static double Falloff(double distance, double blur)
+    {
+        if (distance <= 0) return 1;
+        if (distance >= blur) return 0;
+        var t = 1 - distance / blur;
+        return t * t * (3 - 2 * t);
     }
 
     /// <summary>Composites a colour over a premultiplied pixel.</summary>

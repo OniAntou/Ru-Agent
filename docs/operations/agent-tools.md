@@ -1281,8 +1281,8 @@ on a scaled monitor and games were not measured.
 
 ### Agent cursor
 
-While a run uses computer use, Ru draws its own cursor where it acts: an arrow with the app's
-name, violet in foreground mode and teal in background mode, gliding to each new point and ringing
+While a run uses computer use, Ru draws its own cursor where it acts: a round-cornered arrow with a white rim and soft shadow, and a
+pill-shaped tag with the app's name in the same colour; violet in foreground mode and teal in background mode, gliding to each new point and ringing
 on a click. It is a click-through, no-activate, topmost layered window owned by the Broker (its own
 thread, like the stop hotkey), excluded from screen capture (`WDA_EXCLUDEFROMCAPTURE`) and from
 hit testing, so it never receives input, never covers a target for `WindowFromPoint` and never

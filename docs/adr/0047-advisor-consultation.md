@@ -38,7 +38,7 @@ Existing decisions this touches:
   ([ADR 0022](0022-delegated-subagent-runs.md)). Subagents get a brief, not the
   parent transcript.
 - **A pinned profile must not silently gain tools** (`AgentToolProfiles`). Opt-in
-  tools such as `computer` are advertised only for runs that pinned the opt-in
+  tools such as `computer` are advertised only for runs that pinned them
   ([ADR 0031](0031-computer-use-through-the-broker.md)).
 - **Context Checkpoint** already makes a tool-less, bounded model call from the
   Host through `IContextCheckpointSummarizer`. It is the precedent for a model call

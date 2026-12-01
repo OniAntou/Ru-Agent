@@ -512,7 +512,7 @@ public static partial class BusinessEndpoints
         var result = value.Raw.DeepClone().AsObject();
         result.Remove("reasoning_preferences");
         result["reasoning_effort"] = reasoningEffort;
-        result[RuBackend.Providers.ComputerUsePolicy.SettingField] = RuBackend.Providers.ComputerUsePolicy.IsEnabled(value);
+        result.Remove(RuBackend.Providers.ComputerUsePolicy.RetiredSettingField);
         result[RuBackend.Providers.BrowserPolicy.ProfileSettingField] = RuBackend.Providers.BrowserPolicy.IsPersistentProfileEnabled(value);
         result[RuBackend.Providers.ProviderWebSearchPolicy.SettingField] = RuBackend.Providers.ProviderWebSearchPolicy.IsEnabled(value);
         // The advisor belongs to each session (GET /agent/v1/sessions/{id}/advisor).

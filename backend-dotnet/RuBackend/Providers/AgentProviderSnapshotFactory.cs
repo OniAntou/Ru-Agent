@@ -228,7 +228,7 @@ public sealed class AgentProviderSnapshotFactory(
         {
             options[ImageInputPolicy.PinField] = true;
             // Computer use needs screenshots, so it is pinned only with image input (ADR 0031).
-            if (ComputerUsePolicy.IsEnabled(current)) options[ComputerUsePolicy.PinField] = true;
+            options[ComputerUsePolicy.PinField] = true;
         }
         // Eligibility only; the run's policy decides whether it is used (ADR 0033).
         if (ProviderWebSearchPolicy.IsEnabled(current) && ProviderWebSearchPolicy.Supports(selected, options))

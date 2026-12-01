@@ -373,30 +373,24 @@ public sealed partial class BusinessEndpointTests
     }
 
     [Fact]
-    public async Task Computer_use_opt_in_saves_alone_reads_back_and_rejects_a_non_boolean()
+    public async Task Computer_use_is_always_on_so_a_saved_opt_in_is_dropped_and_a_new_one_is_refused()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(data.Paths.SettingsFile, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
+        await File.WriteAllTextAsync(data.Paths.SettingsFile, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\",\"computer_use_enabled\":false}");
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
 
         using (var before = await client.GetAsync("/settings"))
-            Assert.False((await before.Content.ReadFromJsonAsync<JsonObject>())!["computer_use_enabled"]!.GetValue<bool>());
+            Assert.False((await before.Content.ReadFromJsonAsync<JsonObject>())!.ContainsKey("computer_use_enabled"));
 
-        using (var saved = await client.PostAsJsonAsync("/settings", new { computer_use_enabled = true }))
-            Assert.Equal("success", (await saved.Content.ReadFromJsonAsync<JsonObject>())!["status"]!.GetValue<string>());
-
-        using (var after = await client.GetAsync("/settings"))
-        {
-            var body = (await after.Content.ReadFromJsonAsync<JsonObject>())!;
-            Assert.True(body["computer_use_enabled"]!.GetValue<bool>());
-            Assert.Equal("gpt-4o", body["openai_model"]!.GetValue<string>());
-        }
-
-        using (var rejected = await client.PostAsJsonAsync("/settings", new { computer_use_enabled = "yes" }))
+        using (var rejected = await client.PostAsJsonAsync("/settings", new { computer_use_enabled = true }))
             Assert.Equal("error", (await rejected.Content.ReadFromJsonAsync<JsonObject>())!["status"]!.GetValue<string>());
-        using (var unchanged = await client.GetAsync("/settings"))
-            Assert.True((await unchanged.Content.ReadFromJsonAsync<JsonObject>())!["computer_use_enabled"]!.GetValue<bool>());
+
+        using (var saved = await client.PostAsJsonAsync("/settings", new { openai_model = "gpt-4o-mini" }))
+            Assert.Equal("success", (await saved.Content.ReadFromJsonAsync<JsonObject>())!["status"]!.GetValue<string>());
+        var persisted = JsonNode.Parse(await BusinessSqliteTestData.ReadSettingsAsync(data.Paths))!.AsObject();
+        Assert.False(persisted.ContainsKey("computer_use_enabled"));
+        Assert.Equal("gpt-4o-mini", persisted["openai_model"]!.GetValue<string>());
     }
 
     [Fact]

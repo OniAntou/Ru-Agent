@@ -108,12 +108,6 @@ public sealed partial class AgentSlashCommands
             return true;
         }
 
-        if (slashCmd is "/computer")
-        {
-            await HandleComputerUseAsync(arg, cancellationToken).ConfigureAwait(false);
-            return true;
-        }
-
         if (slashCmd is "/browser")
         {
             await HandleBrowserProfileAsync(arg, cancellationToken).ConfigureAwait(false);

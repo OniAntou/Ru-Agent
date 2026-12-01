@@ -29,13 +29,19 @@ invariants:
 
 ## Decision
 
-1. **Opt-in, pinned per run.** A Host setting, `computer_use_enabled`, is off by
-   default. When a new run's provider selection is pinned with the setting on and
-   with image input accepted, the selection carries the `_ru_computer_use_v1`
-   marker. The marker is removed before any request option reaches a provider.
-   Runs pinned without it never see the tool, and a setting change applies to
-   new runs only. With the setting on and a model without image input, the tool
-   is not advertised and the run's selection records no marker.
+1. **Pinned per run.** When a new run's provider selection is pinned with image
+   input accepted, the selection carries the `_ru_computer_use_v1` marker. The
+   marker is removed before any request option reaches a provider. Runs pinned
+   without it never see the tool. With a model without image input, the tool is
+   not advertised and the run's selection records no marker.
+
+   *Amendment 2026-12-01: always on.* This was an opt-in Host setting,
+   `computer_use_enabled`, off by default. The setting, `/computer` and the
+   Customize switch are gone and the marker is pinned with every image-input run.
+   What the tool may control is unchanged and still decided by the permission
+   preset (`plan` denies it, `standard` asks per application, protected apps are
+   never targets) and by Ctrl+Alt+Backspace. A value an older build saved is
+   dropped on read, and a settings save that still sends it is refused.
 2. **One `computer` tool.** `RuAgent.Protocol` gains one definition, `computer`,
    with an `action` of `list`, `request_access`, `focus`, `screenshot`, `click`,
    `move`, `drag`, `scroll`, `type` or `key`. `focus` (amended 2026-10-27) brings a

@@ -13,19 +13,6 @@ namespace RuBackend.Tests.Harness;
 public sealed class ComputerUseHostTests
 {
     [Fact]
-    public void Settings_opt_in_accepts_only_a_boolean()
-    {
-        var raw = new JsonObject();
-        ComputerUsePolicy.Apply(new JsonObject { ["computer_use_enabled"] = true }, raw);
-        Assert.True(raw["computer_use_enabled"]!.GetValue<bool>());
-
-        ComputerUsePolicy.Apply(new JsonObject { ["model"] = "x" }, raw);
-        Assert.True(raw["computer_use_enabled"]!.GetValue<bool>());
-
-        Assert.Throws<ArgumentException>(() => ComputerUsePolicy.Apply(new JsonObject { ["computer_use_enabled"] = "yes" }, raw));
-    }
-
-    [Fact]
     public void The_run_marker_is_removed_before_provider_options_and_read_back_from_the_pin()
     {
         var options = new JsonObject { [ComputerUsePolicy.PinField] = true, ["temperature"] = 0.2 };

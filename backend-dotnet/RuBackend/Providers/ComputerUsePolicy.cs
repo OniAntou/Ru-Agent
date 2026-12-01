@@ -6,26 +6,17 @@ using RuBackend.Business.Settings;
 namespace RuBackend.Providers;
 
 /// <summary>
-/// The computer-use opt-in (ADR 0031). The Host setting is read once, when a new run's
-/// provider selection is pinned, and only together with image input; the run then
-/// carries a marker that is removed before any option reaches a provider.
+/// Computer use (ADR 0031) is always available to a new root run whose model accepts image
+/// input: the run's provider selection carries a marker that is removed before any option
+/// reaches a provider. What the run may then control is still decided by the permission
+/// preset and the per-application grants, never by this marker.
 /// </summary>
 internal static class ComputerUsePolicy
 {
-    internal const string SettingField = "computer_use_enabled";
     internal const string PinField = "_ru_computer_use_v1";
 
-    internal static bool IsEnabled(SettingsSnapshot settings) =>
-        settings.Raw[SettingField] is JsonValue value && value.TryGetValue<bool>(out var enabled) && enabled;
-
-    /// <summary>Applies a settings save's opt-in; anything but a boolean is an invalid payload.</summary>
-    internal static void Apply(JsonObject payload, JsonObject raw)
-    {
-        if (!payload.TryGetPropertyValue(SettingField, out var node)) return;
-        if (node is not JsonValue value || !value.TryGetValue<bool>(out var enabled))
-            throw new ArgumentException("computer_use_enabled must be a boolean.", nameof(payload));
-        raw[SettingField] = enabled;
-    }
+    /// <summary>The retired Host setting. Older builds saved it; it is dropped on read and a save that sends it is refused.</summary>
+    internal const string RetiredSettingField = "computer_use_enabled";
 
     /// <summary>Removes the marker from options bound for a provider; a malformed marker fails closed.</summary>
     internal static bool TakePinnedCapability(JsonObject options)

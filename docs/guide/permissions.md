@@ -58,8 +58,8 @@ If two windows answer the same request, the first answer wins.
 
 ## Computer use
 
-Computer use is off until you turn it on in **Customize → Plugins → Computer use** or with
-`/computer on`. It then applies to new turns with a model that accepts images. Ru asks before
+Computer use is always available to new turns with a model that accepts images; there is no
+switch to turn it on. Ru asks before
 it controls an app, by name, and the answer lasts for the session. Screenshots and the UI
 element lists Ru reads (`inspect`) show only the visible windows of apps it may control; in
 `standard` those are the apps you approved; `plan` never controls the desktop; `full_access` controls

@@ -385,7 +385,10 @@ public sealed partial class SettingsTransitionService : ISettingsTransitionServi
             ?? current.CloudflareAccountId;
 
         var raw = current.Raw.DeepClone().AsObject();
-        Providers.ComputerUsePolicy.Apply(payload, raw);
+        // Computer use is always on now; a setting an older build saved is dropped, and a save
+        // that still sends one is refused rather than ignored.
+        if (payload.ContainsKey(Providers.ComputerUsePolicy.RetiredSettingField)) throw new SettingsPayloadException();
+        raw.Remove(Providers.ComputerUsePolicy.RetiredSettingField);
         Providers.BrowserPolicy.Apply(payload, raw);
         Providers.ProviderWebSearchPolicy.Apply(payload, raw);
         CustomProviders.Apply(payload, raw);

@@ -30,10 +30,11 @@ public static class ComputerActions
 
     /// <summary>
     /// Actions a <c>batch</c> step may name. request_access and clipboard_read carry their own
-    /// approval, screenshot and zoom carry an image, so they stay separate tool calls.
+    /// approval, so they stay separate tool calls. A screenshot may only be the last step (ADR 0031
+    /// amendment 2026-12-01): its image is the batch's one image.
     /// </summary>
     public static IReadOnlyList<string> Batchable { get; } =
-        [Focus, Click, Move, Drag, Scroll, Type, Key, SetValue, Wait, ClipboardWrite];
+        [Focus, Click, Move, Drag, Scroll, Type, Key, SetValue, Wait, ClipboardWrite, Screenshot];
 
     /// <summary>Actions that only observe; they never send input.</summary>
     public static bool IsObservation(string? action) => action is List or Screenshot or Zoom or Inspect or Wait or ClipboardRead;

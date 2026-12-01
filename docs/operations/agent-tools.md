@@ -1226,7 +1226,10 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
   when longer, `empty` when the clipboard holds no text) and asks in `standard` on every call.
 - `batch` runs 1 to 10 `focus`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value`, `wait` or
   `clipboard_write` steps in one action and stops at the first failure, naming the step
-  (`Step 2 (click): …`). Each step checks its target as a single call does; an `app` that a
+  (`Step 2 (click): …`). The last step may be a `screenshot` (foreground, or `mode: "background"`
+  with `app`); its image is the batch's image, so acting and looking at the result cost one model
+  step instead of two. A screenshot anywhere else is refused, and a model without image input is
+  refused before any step runs. Each step checks its target as a single call does; an `app` that a
   step names is checked by policy for the whole batch.
 
 ### Background mode

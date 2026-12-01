@@ -737,7 +737,7 @@ public sealed class ComputerUseTests
         Assert.Equal("computer_app_not_granted", failed.ErrorCode);
         Assert.StartsWith("Step 2 (click)", failed.SafeSummary, StringComparison.Ordinal);
 
-        foreach (var nested in new[] { "request_access", "screenshot", "zoom", "clipboard_read", "batch", "list" })
+        foreach (var nested in new[] { "request_access", "zoom", "clipboard_read", "batch", "list" })
         {
             var refused = await service.ExecuteAsync(Run, Session, false, true, Args("batch", new JsonObject
             {
@@ -1020,6 +1020,62 @@ public sealed class ComputerUseTests
         Assert.True(Alpha(ring, image.TipX - 5, image.TipY) > 0);
         Assert.Equal(image.Bgra, AgentCursorArt.WithRing(image, 1, background: false, phase: 1));
         Assert.True(AgentCursorArt.Render(2, background: true, label: null).Width > AgentCursorArt.Render(1, background: true, label: null).Width);
+    }
+
+    [Fact]
+    public async Task A_batch_may_end_with_a_screenshot_so_acting_and_looking_cost_one_call()
+    {
+        var notepad = Window("notepad.exe", new PixelRect(0, 0, 640, 480));
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+        await service.ExecuteAsync(Run, Session, false, true, Args("screenshot"), CancellationToken.None);
+
+        var foreground = await service.ExecuteAsync(Run, Session, false, true, Args("batch", new JsonObject
+        {
+            ["steps"] = new JsonArray(
+                new JsonObject { ["action"] = "click", ["x"] = 10, ["y"] = 10 },
+                new JsonObject { ["action"] = "wait", ["ms"] = 100 },
+                new JsonObject { ["action"] = "screenshot" }),
+        }), CancellationToken.None);
+        Assert.Null(foreground.ErrorCode);
+        Assert.NotNull(foreground.Image);
+        Assert.Equal(3, foreground.Output["step_count"]!.GetValue<int>());
+        Assert.Equal(1280, foreground.Output["steps"]![2]!["width"]!.GetValue<int>());
+        Assert.NotNull(desktop.LastClick);
+
+        await service.ExecuteAsync(Run, Session, false, true,
+            Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" }), CancellationToken.None);
+        var background = await service.ExecuteAsync(Run, Session, false, true, Args("batch", new JsonObject
+        {
+            ["steps"] = new JsonArray(
+                new JsonObject { ["action"] = "scroll", ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 5, ["y"] = 5, ["direction"] = "down" },
+                new JsonObject { ["action"] = "screenshot", ["mode"] = "background", ["app"] = "notepad.exe" }),
+        }), CancellationToken.None);
+        Assert.Null(background.ErrorCode);
+        Assert.NotNull(background.Image);
+        Assert.Equal("background", background.Output["steps"]![1]!["mode"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_batch_screenshot_is_last_and_a_text_only_model_is_refused_before_any_input()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var service = Service(desktop);
+        await service.ExecuteAsync(Run, Session, true, true, Args("screenshot"), CancellationToken.None);
+        JsonObject Batch(params JsonObject[] steps) => Args("batch", new JsonObject { ["steps"] = new JsonArray(steps) });
+
+        var middle = await service.ExecuteAsync(Run, Session, true, true, Batch(
+            new JsonObject { ["action"] = "screenshot" },
+            new JsonObject { ["action"] = "click", ["x"] = 10, ["y"] = 10 }), CancellationToken.None);
+        Assert.Equal("computer_arguments_invalid", middle.ErrorCode);
+
+        var textOnly = await service.ExecuteAsync(Run, Session, true, false, Batch(
+            new JsonObject { ["action"] = "click", ["x"] = 10, ["y"] = 10 },
+            new JsonObject { ["action"] = "screenshot" }), CancellationToken.None);
+        Assert.Equal("image_unsupported_by_model", textOnly.ErrorCode);
+        Assert.Null(desktop.LastClick);
     }
 
     private static async Task Grant(ComputerUseService service, string app) =>

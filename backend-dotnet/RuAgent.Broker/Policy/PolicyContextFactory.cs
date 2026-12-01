@@ -679,6 +679,11 @@ public sealed partial class PolicyContextFactory
                     hint: "batch steps may use " + string.Join(", ", ComputerActions.Batchable) + ".");
             }
 
+            if (stepAction == ComputerActions.Screenshot && !ReferenceEquals(item, steps[^1]))
+            {
+                throw new PolicyContextException("malformed_call", hint: "screenshot may only be the last batch step.");
+            }
+
             if (ReadComputerApp(step, stepAction) is not { } name) continue;
             if (!names.Contains(name, StringComparer.Ordinal)) names.Add(name);
         }

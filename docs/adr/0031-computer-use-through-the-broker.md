@@ -212,6 +212,14 @@ an explicit mode, and a Broker-drawn cursor):
   screenshots. It hides on release, stop and after 20 idle seconds.
 - Decisions 1, 3, 5, 8 and 9 are unchanged: one controlling run, the stop hotkey, and the same
   policy for both modes.
+- **A batch may end with a screenshot.** In the owner's first live session the model spent 95%
+  of 11 minutes in model steps, and every scroll took two of them: one to act, one to look. The
+  last `batch` step may now be a `screenshot` (foreground or background, with the usual masking,
+  grants and image-input check); its image becomes the batch's one image. A screenshot elsewhere
+  in a batch is refused by policy and at execution, and a text-only model is refused before any
+  step runs. Its app travels as argv like every other step's, so a protected app denies the
+  whole batch. This narrows the 2026-11-25 rule that image actions are not batchable; `zoom`
+  stays a call of its own.
 - **Hints steer away from the user's pointer.** The owner's first live session (Shopee, 26 model
   steps) showed the model following each failure hint: `computer_window_not_visible` said "call
   focus", which pulled Chrome over the user's window, and the Chromium refusal said "use foreground

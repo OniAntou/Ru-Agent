@@ -1307,6 +1307,30 @@ public sealed partial class PolicyEvaluationTests
     }
 
     [Fact]
+    public void A_batch_screenshot_must_be_last_and_its_app_is_bound()
+    {
+        var (lease, factory) = Bind(PolicyEvalSnapshots.SnapshotWith(PolicyEvalSnapshots.AllowAllRule()) with { Preset = "full_access" });
+        var context = factory.Create("computer", "1.0.0", new JsonObject
+        {
+            ["action"] = "batch",
+            ["steps"] = new JsonArray(
+                new JsonObject { ["action"] = "click", ["x"] = 1, ["y"] = 1 },
+                new JsonObject { ["action"] = "screenshot", ["mode"] = "background", ["app"] = "RuApp" }),
+        });
+        Assert.Equal(new[] { "ruapp.exe" }, context.Argv);
+        Assert.Equal("computer_app_protected",
+            new PolicySnapshotEvaluator().Evaluate(lease.Snapshot, context, PolicyRequestInvariants.Valid, Now).ReasonCode);
+
+        Assert.Throws<PolicyContextException>(() => factory.Create("computer", "1.0.0", new JsonObject
+        {
+            ["action"] = "batch",
+            ["steps"] = new JsonArray(
+                new JsonObject { ["action"] = "screenshot" },
+                new JsonObject { ["action"] = "click", ["x"] = 1, ["y"] = 1 }),
+        }));
+    }
+
+    [Fact]
     public void Background_mode_binds_the_named_app_so_protected_apps_are_denied()
     {
         var (lease, factory) = Bind(PolicyEvalSnapshots.SnapshotWith(PolicyEvalSnapshots.AllowAllRule()) with { Preset = "full_access" });

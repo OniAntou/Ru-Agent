@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to foreground input. Measured on Notepad, Paint, Calculator, Edge and a WinForms window, each fully covered.
   Calculator and Chromium windows ignore posted input, and a normally started Chromium browser exposes only its
   toolbar to UI Automation, so websites go through the `browser` tool, not background mode.
+- **feat(harness)**: A computer `batch` may end with a `screenshot` step, so acting and looking at the result cost one
+  model step instead of two (ADR 0031 amendment 2026-12-01).
 - **fix(harness)**: Computer-use failure hints no longer push the model onto the user's pointer:
   `computer_window_not_visible` points at `mode=background`, a Chromium refusal at the `browser` tool and
   `set_value`, and the tool description sends websites to `browser`. A browser that dies while starting now reports

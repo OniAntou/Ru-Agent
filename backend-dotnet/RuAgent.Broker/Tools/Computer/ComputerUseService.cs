@@ -193,7 +193,7 @@ public sealed partial class ComputerUseService
             ComputerActions.Zoom => Zoom(sessionId, fullAccess, imageInputAccepted, arguments),
             ComputerActions.Inspect when background => BackgroundInspect(sessionId, fullAccess, arguments, cancellationToken),
             ComputerActions.Inspect => Inspect(sessionId, fullAccess, arguments, cancellationToken),
-            ComputerActions.Batch => Batch(sessionId, fullAccess, arguments, cancellationToken),
+            ComputerActions.Batch => Batch(sessionId, fullAccess, imageInputAccepted, arguments, cancellationToken),
             ComputerActions.ClipboardRead => ClipboardRead(),
             _ => ExecuteStep(action, sessionId, fullAccess, arguments, cancellationToken),
         };
@@ -217,9 +217,12 @@ public sealed partial class ComputerUseService
     /// Runs up to <see cref="ComputerLimits.MaxBatchSteps"/> input actions in one tool call (ADR 0031
     /// amendment 2026-11-25). The steps run inside this one action, under the same controlling run
     /// and stop hotkey, and each resolves and checks its target window exactly as a single call
-    /// does; the batch stops at the first failure.
+    /// does; the batch stops at the first failure. The last step may be a screenshot (amendment
+    /// 2026-12-01): its image is the batch's image, so an action and a look at its result cost one
+    /// model step instead of two.
     /// </summary>
-    private ToolExecutionOutcome Batch(string sessionId, bool fullAccess, JsonObject arguments, CancellationToken cancellationToken)
+    private ToolExecutionOutcome Batch(
+        string sessionId, bool fullAccess, bool imageInputAccepted, JsonObject arguments, CancellationToken cancellationToken)
     {
         if (arguments["steps"] is not JsonArray steps || steps.Count == 0 || steps.Count > ComputerLimits.MaxBatchSteps)
             throw new ComputerUseException("computer_arguments_invalid", $"batch needs steps: 1 to {ComputerLimits.MaxBatchSteps} actions.");
@@ -228,11 +231,19 @@ public sealed partial class ComputerUseService
         {
             if (item is not JsonObject step || Text(step, "action") is not { } stepAction || !ComputerActions.Batchable.Contains(stepAction))
                 throw new ComputerUseException("computer_arguments_invalid",
-                    "batch steps may use " + string.Join(", ", ComputerActions.Batchable) + "; request_access, screenshot, zoom, inspect, list, clipboard_read and batch cannot be nested.");
+                    "batch steps may use " + string.Join(", ", ComputerActions.Batchable) + "; request_access, zoom, inspect, list, clipboard_read and batch cannot be nested.");
+            if (stepAction == ComputerActions.Screenshot && parsed.Count != steps.Count - 1)
+                throw new ComputerUseException("computer_arguments_invalid", "screenshot may only be the last batch step.");
             parsed.Add((stepAction, step));
         }
 
+        // A text-only model is refused before any input, not after the steps ran.
+        if (!imageInputAccepted && parsed[^1].Action == ComputerActions.Screenshot)
+            throw new ComputerUseException("image_unsupported_by_model",
+                "The pinned model does not accept images; end the batch without a screenshot and use inspect.");
+
         var results = new JsonArray();
+        ToolOutputImage? image = null;
         for (var index = 0; index < parsed.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -240,7 +251,11 @@ public sealed partial class ComputerUseService
             ToolExecutionOutcome step;
             try
             {
-                step = ExecuteStep(stepAction, sessionId, fullAccess, stepArguments, cancellationToken);
+                step = stepAction == ComputerActions.Screenshot
+                    ? IsBackground(stepAction, stepArguments)
+                        ? BackgroundScreenshot(sessionId, fullAccess, imageInputAccepted, stepArguments)
+                        : Screenshot(sessionId, fullAccess, imageInputAccepted, stepArguments)
+                    : ExecuteStep(stepAction, sessionId, fullAccess, stepArguments, cancellationToken);
             }
             catch (ComputerUseException error)
             {
@@ -250,12 +265,16 @@ public sealed partial class ComputerUseService
             var output = step.Output.DeepClone() as JsonObject ?? new JsonObject();
             output["step"] = index + 1;
             results.Add(output);
+            image = step.Image ?? image;
         }
 
-        return ToolExecutionOutcome.Succeeded(
-            new JsonObject { ["action"] = ComputerActions.Batch, ["step_count"] = results.Count, ["steps"] = results },
-            ToolVerificationStates.NotRequired,
-            $"Ran {results.Count} computer steps.");
+        var batch = new JsonObject { ["action"] = ComputerActions.Batch, ["step_count"] = results.Count, ["steps"] = results };
+        if (image is null)
+            return ToolExecutionOutcome.Succeeded(batch, ToolVerificationStates.NotRequired, $"Ran {results.Count} computer steps.");
+        batch["media_type"] = image.MediaType;
+        return new ToolExecutionOutcome(ToolResultStatuses.Succeeded, batch, null,
+            $"Ran {results.Count} computer steps; the last one's screenshot is attached.",
+            ToolVerificationStates.NotRequired, Image: image);
     }
 
     private ToolExecutionOutcome ClipboardRead()

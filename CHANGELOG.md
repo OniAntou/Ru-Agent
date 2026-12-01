@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(harness)**: The core contract says that what a specification implies still counts as asked: a missing field an
+  operation needs makes input malformed, and versions, generations and fencing tokens keep increasing across a
+  replacement. The `process_exit_nonzero` recovery note says that only the same command clears a failed declared
+  check (ADR 0039): a rewritten inline script is a new check, so a faulty check is corrected in the file it runs or
+  named in the final reply. Found in the SWE baseline, where a rewritten scratch check cost about 15 steps.
 - **feat(harness)**: Fewer security prompts, as the owner chose ([ADR 0031](docs/adr/0031-computer-use-through-the-broker.md)
   and [ADR 0055](docs/adr/0055-built-in-browser-tool-through-the-broker.md) amendments 2026-12-02). Computer screenshots
   and zooms are no longer blacked out in `standard`, so they show the whole monitor; opening the built-in browser no

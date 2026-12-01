@@ -20,6 +20,25 @@ public sealed class VerificationCompletionTests
     }
 
     [Fact]
+    public void Failed_check_note_says_only_the_same_command_clears_it()
+    {
+        var note = AgentRecoveryNotes.BuildUnverifiedNote("process_exit_nonzero", verificationBound: true);
+        Assert.Contains("Only the same command (same script or arguments, working directory and expected exit) clears it", note, StringComparison.Ordinal);
+        Assert.Contains("a changed command is a new check and leaves the failed one outstanding", note, StringComparison.Ordinal);
+        Assert.Contains("correct the file it runs and rerun the same command", note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Changed_inline_script_is_a_new_check_and_leaves_the_failure_outstanding()
+    {
+        var failed = Batch(1, "check", "powershell", """{"script":"python -c 'import bad'","purpose":"verification"}""",
+            ToolExecutionOutcome.Failed, "process_exit_nonzero", """{"error":"process_exit_nonzero","exit_code":1}""");
+        var rewritten = failed.Concat(Batch(3, "check2", "powershell", """{"script":"python -c 'import good'","purpose":"verification"}""",
+            ToolExecutionOutcome.Succeeded, "ok", """{"exit_code":0}"""));
+        Assert.True(FailedToolCompletionGuard.TryGetFailure(Snapshot(rewritten), out _));
+    }
+
+    [Fact]
     public void Expected_nonzero_exit_can_complete_without_rewriting_failed_receipt()
     {
         var entries = Batch(1, "negative", "bash",

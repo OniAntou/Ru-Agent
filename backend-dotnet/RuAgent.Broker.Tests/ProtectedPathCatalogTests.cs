@@ -90,6 +90,9 @@ public sealed class ProtectedPathCatalogTests
     [InlineData(@"C:\Users\u\AppData\Local\Ru\plugins\installed\mcp.json")]
     [InlineData(@"C:\Users\u\AppData\Local\Ru\plugin-preferences.json")]
     [InlineData(@"C:\Users\u\AppData\Local\Ru\plugin-preferences.json.")]
+    [InlineData(@"C:\Users\u\AppData\Local\Ru\runtimes")]
+    [InlineData(@"C:\Users\u\AppData\Local\Ru\runtimes\cua-driver\0.70.2-x64\cua-driver.exe")]
+    [InlineData(@"C:\Users\u\AppData\Local\Ru\RUNTIMES\cua-driver\0.70.2-x64\.ru-runtime.json")]
     public void User_plugins_and_their_consent_record_are_protected(string path)
     {
         Assert.True(ProtectedPathCatalog.IsProtected(path, PluginEnvironment));

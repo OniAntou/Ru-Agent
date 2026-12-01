@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using RuAgent.Client;
 using RuApp.Services;
@@ -65,48 +66,136 @@ public sealed partial class CustomizeView
         _pluginsRoot = list.LocalRoot;
         _pluginsById.Clear();
         foreach (var plugin in list.Plugins) _pluginsById[plugin.Id] = plugin;
-        PluginsList.Children.Clear();
-        foreach (var plugin in list.Plugins) PluginsList.Children.Add(PluginCard(plugin));
-        PluginsEmpty.Visibility = list.Plugins.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         PluginsSkippedText.Text = list.Skipped.Count == 0 ? string.Empty : "Not loaded: " + string.Join(" · ", list.Skipped);
         PluginsSkippedText.Visibility = list.Skipped.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        // Until the user picks a view, show the Marketplace when nothing is installed.
+        if (!_pluginsModeChosen) SetPluginsMode(list.Plugins.Count == 0 ? "marketplace" : "installed");
+        RenderInstalledPlugins();
+        FilterMarketplace();
+        RefreshOpenDetail();
+    }
+
+    private bool _pluginsModeChosen;
+
+    /// <summary>The installed rows that match the search box, or all of them when it is empty.</summary>
+    private void RenderInstalledPlugins()
+    {
+        var query = PluginsSearchBox.Text.Trim();
+        PluginsList.Children.Clear();
+        foreach (var plugin in _pluginsById.Values.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            if (query.Length == 0 || MatchesQuery(query, plugin.Name, plugin.Id, plugin.Description))
+                PluginsList.Children.Add(PluginCard(plugin));
+        }
+
+        var none = PluginsList.Children.Count == 0;
+        PluginsEmpty.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
+        var nothingInstalled = _pluginsById.Count == 0;
+        PluginsEmptyTitle.Text = nothingInstalled ? "No plugins yet" : "Nothing matches";
+        PluginsEmptyText.Text = nothingInstalled
+            ? "Pick one from the Marketplace. It stays off until you turn it on."
+            : "No installed plugin matches the search.";
+        PluginsBrowseButton.Visibility = nothingInstalled ? Visibility.Visible : Visibility.Collapsed;
+        var on = _pluginsById.Values.Count(item => item.Enabled);
+        PluginsSummaryText.Text = nothingInstalled ? string.Empty
+            : $"{_pluginsById.Count} installed · {on} on";
+        PluginsSummaryText.Visibility = nothingInstalled ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static bool MatchesQuery(string query, params string?[] fields) =>
+        fields.Any(field => field?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
+
+    private void SetPluginsMode(string mode)
+    {
+        _pluginsMode = mode;
+        // Picking a list leaves any open plugin page.
+        _detailId = null;
+        PluginsDetailView.Visibility = Visibility.Collapsed;
+        PluginsToolbar.Visibility = Visibility.Visible;
+        var market = mode == "marketplace";
+        PluginsMarketplaceMode.IsChecked = market;
+        PluginsInstalledMode.IsChecked = !market;
+        PluginsMarketView.Visibility = market ? Visibility.Visible : Visibility.Collapsed;
+        PluginsInstalledView.Visibility = market ? Visibility.Collapsed : Visibility.Visible;
+        FilterMarketplace();
+    }
+
+    private void OnPluginsModeClick(object sender, RoutedEventArgs e)
+    {
+        _pluginsModeChosen = true;
+        SetPluginsMode(sender is ToggleButton { Tag: string mode } ? mode : "installed");
+    }
+
+    private void OnBrowseMarketplaceClick(object sender, RoutedEventArgs e)
+    {
+        _pluginsModeChosen = true;
+        SetPluginsMode("marketplace");
+    }
+
+    private void OnPluginsSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        RenderInstalledPlugins();
+        FilterMarketplace();
     }
 
     /// <summary>Opens chat with the built-in create-plugin skill in the composer.</summary>
     private void OnAskRuForPluginClick(object sender, RoutedEventArgs e) =>
         UseSkillRequested?.Invoke(this, "create-plugin");
 
-    private void OnPluginsPanelSizeChanged(object sender, SizeChangedEventArgs e)
+    private void OnPluginsPanelSizeChanged(object sender, SizeChangedEventArgs e) => LayoutPluginGrids();
+
+    private void LayoutPluginGrids()
     {
-        var width = e.NewSize.Width - 16;
-        FlowIntoColumns(PluginStartCards, width, minimumColumnWidth: 240);
-        FlowIntoColumns(PluginPartCards, width, minimumColumnWidth: 200);
+        var width = PluginsPanel.ActualWidth - 16;
+        foreach (var grid in _marketGrids) FlowIntoColumns(grid, width, minimumColumnWidth: 360);
     }
 
     /// <summary>
-    /// Lays a grid's children out in equal columns, as many as fit without leaving a short last
-    /// row, so the cards fill a wide window and stack on a narrow one.
+    /// Lays a grid's visible children out in equal columns, as many as fit without leaving a
+    /// short last row, so the entries fill a wide window and stack on a narrow one.
     /// </summary>
     private static void FlowIntoColumns(Grid grid, double width, double minimumColumnWidth)
     {
-        var count = grid.Children.Count;
+        var items = grid.Children.OfType<FrameworkElement>().Where(item => item.Visibility == Visibility.Visible).ToList();
+        var count = items.Count;
         if (count == 0 || width <= 0) return;
         var columns = (int)Math.Clamp(Math.Floor((width + grid.ColumnSpacing) / (minimumColumnWidth + grid.ColumnSpacing)), 1, count);
-        // Prefer even rows (3 → 3 or 1, 4 → 4 or 2) over a lone card on the last row.
+        // Prefer even rows (3 -> 3 or 1, 4 -> 4 or 2) over a lone entry on the last row.
         while (columns > 1 && count % columns != 0) columns--;
         var rows = (count + columns - 1) / columns;
-        if (grid.ColumnDefinitions.Count == columns && grid.RowDefinitions.Count == rows) return;
-        grid.ColumnDefinitions.Clear();
-        grid.RowDefinitions.Clear();
-        for (var column = 0; column < columns; column++)
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (var row = 0; row < rows; row++)
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        if (grid.ColumnDefinitions.Count != columns || grid.RowDefinitions.Count != rows)
+        {
+            grid.ColumnDefinitions.Clear();
+            grid.RowDefinitions.Clear();
+            for (var column = 0; column < columns; column++)
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (var row = 0; row < rows; row++)
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
         for (var index = 0; index < count; index++)
         {
-            Grid.SetColumn((FrameworkElement)grid.Children[index], index % columns);
-            Grid.SetRow((FrameworkElement)grid.Children[index], index / columns);
+            Grid.SetColumn(items[index], index % columns);
+            Grid.SetRow(items[index], index / columns);
         }
+    }
+
+    private static readonly string[] TintPalette = ["#4C8DFF", "#34C38F", "#F5A524", "#9B7BFF", "#2FB8D6", "#E26BA5", "#F0883E"];
+
+    /// <summary>
+    /// An installed plugin's icon: the Marketplace's glyph and tint when it came from there, else
+    /// a tint picked from the id (stable across runs) so the same plugin always looks the same.
+    /// </summary>
+    private Border InstalledTile(PluginItem plugin) => IconTile(StyleFor(plugin), 44, 0.22);
+
+    private BundledPlugin StyleFor(PluginItem plugin)
+    {
+        _catalogView ??= BundledPluginCatalog.Layout();
+        var known = _catalogView.Groups.SelectMany(group => group.Plugins).FirstOrDefault(item => item.Id == plugin.Id);
+        // An installed copy carries its own logo.svg; the catalog supplies glyph and tint when it is a Marketplace plugin.
+        return (known ?? new BundledPlugin(plugin.Id, plugin.Name, null, null, string.Empty, false, false,
+            BundledPluginCatalog.DefaultGlyph, TintPalette[plugin.Id.Sum(character => character) % TintPalette.Length], [], null))
+            with { Logo = BundledPluginCatalog.LogoFile(plugin.Directory) };
     }
 
     private FrameworkElement PluginCard(PluginItem plugin)
@@ -175,29 +264,58 @@ public sealed partial class CustomizeView
         AutomationProperties.SetName(open, $"Open the {plugin.Name} plugin folder");
         open.Click += OnOpenPluginFolderClick;
 
-        var icon = new Border
+        var remove = new Button
         {
-            Width = 32,
-            Height = 32,
-            VerticalAlignment = VerticalAlignment.Top,
-            CornerRadius = (CornerRadius)Application.Current.Resources["AppControlCornerRadius"],
-            Background = Brush("RuSurfaceBrush"),
-            Child = new FontIcon { Glyph = "", FontSize = 14, Foreground = Brush("RuMutedBrush") },
+            Style = (Style)Application.Current.Resources["RuToolbarButtonStyle"],
+            Padding = new Thickness(8, 6, 8, 6),
+            VerticalAlignment = VerticalAlignment.Center,
+            Tag = plugin,
+            Content = new FontIcon { Glyph = "\uE74D", FontSize = 13 },
         };
+        ToolTipService.SetToolTip(remove, "Remove this plugin");
+        AutomationProperties.SetName(remove, $"Remove the {plugin.Name} plugin");
+        remove.Click += OnRemovePluginClick;
+
+        var icon = InstalledTile(plugin);
+        icon.VerticalAlignment = VerticalAlignment.Top;
 
         var row = new Grid { ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(details, 1);
         Grid.SetColumn(open, 2);
-        Grid.SetColumn(toggle, 3);
+        Grid.SetColumn(remove, 3);
+        Grid.SetColumn(toggle, 4);
         row.Children.Add(icon);
         row.Children.Add(details);
         row.Children.Add(open);
+        row.Children.Add(remove);
         row.Children.Add(toggle);
-        return new Border { Style = (Style)Application.Current.Resources["FluentCardStyle"], Padding = new Thickness(16, 12, 16, 12), Child = row };
+        var card = new Border
+        {
+            Padding = new Thickness(12, 12, 12, 12),
+            CornerRadius = (CornerRadius)Application.Current.Resources["AppCardCornerRadius"],
+            BorderThickness = new Thickness(1),
+            BorderBrush = Brush("RuLineBrush"),
+            Background = Brush("RuSurfaceBrush"),
+            Margin = new Thickness(0, 0, 0, 8),
+            Tag = plugin,
+            Child = row,
+        };
+        // The whole row opens the plugin page; its own buttons and switch keep their clicks.
+        card.PointerEntered += (_, _) => card.BorderBrush = Brush("RuAccentBrush");
+        card.PointerExited += (_, _) => card.BorderBrush = Brush("RuLineBrush");
+        card.Tapped += OnInstalledRowTapped;
+        return card;
+    }
+
+    private void OnInstalledRowTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    {
+        if (e.OriginalSource is FrameworkElement source && IsInsideButton(source)) return;
+        if (sender is FrameworkElement { Tag: PluginItem plugin }) OpenPluginDetail(DetailFor(plugin));
     }
 
     private static TextBlock Text(string text, double size, string brush, bool bold = false, bool wrap = false) => new()
@@ -241,11 +359,39 @@ public sealed partial class CustomizeView
                     await UpdatePluginsAsync(new PluginSettingsRequest("approve", id, Digest: plugin.Digest));
             }
 
+            // The program a plugin runs is downloaded only now, after the user approved exactly that download,
+            // and only when it is missing or damaged.
+            if (toggle.IsOn && _pluginsById.TryGetValue(id, out var approved) && approved is { Consent: "approved", NeedsRuntime: true }
+                && !await InstallPluginRuntimeAsync(approved))
+            {
+                await LoadPluginsAsync();
+                return;
+            }
+
             await UpdatePluginsAsync(new PluginSettingsRequest("set_enabled", id, Enabled: toggle.IsOn));
         }
         catch (Exception error)
         {
             GuiDiagnosticWriter.AppendTraceLine($"[Customize] Plugin toggle failed: {error.GetType().Name}");
+        }
+    }
+
+    /// <summary>Asks the Host to download and check the program an approved plugin needs; false when it could not.</summary>
+    private async Task<bool> InstallPluginRuntimeAsync(PluginItem plugin)
+    {
+        if (CreatePluginsClient() is not { } client) return false;
+        var runtime = plugin.Runtimes!.First(item => item.State != "ready");
+        ShowStatus($"Downloading {runtime.Title} {runtime.Version} ({Math.Max(1, runtime.Bytes / (1024 * 1024))} MB) and checking it…");
+        try
+        {
+            RenderPlugins(await client.UpdateAsync(new PluginSettingsRequest("install_runtime", plugin.Id)));
+            ShowStatus($"Downloaded and checked {runtime.Title} {runtime.Version}.");
+            return true;
+        }
+        catch (Exception error) when (error is AgentApiException or HttpRequestException or TaskCanceledException)
+        {
+            ShowStatus(error is AgentApiException api ? api.Message : "Could not download the program.", error.Message);
+            return false;
         }
     }
 
@@ -269,51 +415,103 @@ public sealed partial class CustomizeView
     private enum PluginConsentChoice { Cancel, Allow, WithoutCommands, Revoke }
 
     /// <summary>
-    /// Shows every command the plugin would run, as the Host read them, and asks for consent.
-    /// The approval sent back carries the digest of exactly this list.
+    /// Shows what turning the plugin on does, as the Host read it, and asks for consent: the program it
+    /// downloads (where from, how it is checked, where it is kept) and every command it would run. The approval
+    /// sent back carries the digest of exactly this list.
     /// </summary>
     private async Task<PluginConsentChoice> AskPluginConsentAsync(PluginItem plugin, bool turningOn)
     {
-        var body = new StackPanel { Spacing = 10, MaxWidth = 560 };
-        body.Children.Add(Text(plugin.Consent == "changed"
-            ? "This plugin's commands changed since you approved them, so they are paused. Ru will run these as you, without asking again:"
-            : "When this plugin is on, Ru will run these commands as you, without asking again:", 13, "RuInkBrush", wrap: true));
-        var list = new StackPanel { Spacing = 6 };
-        foreach (var line in plugin.Executable ?? [])
+        // No fixed width: the cards fill the dialog, whatever width the window gives it.
+        var body = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Stretch };
+
+        var header = new Grid { ColumnSpacing = 14 };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var intro = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        intro.Children.Add(Text($"{plugin.Name} wants to run programs on your PC", 14, "RuInkBrush", bold: true, wrap: true));
+        intro.Children.Add(Text(plugin.Consent == "changed"
+            ? "Its commands changed since you approved them, so they are paused."
+            : "Ru will do the following as you, without asking again for each command.", 12.5, plugin.Consent == "changed" ? "RuWarningBrush" : "RuMutedBrush", wrap: true));
+        Grid.SetColumn(intro, 1);
+        header.Children.Add(InstalledTile(plugin));
+        header.Children.Add(intro);
+        body.Children.Add(header);
+
+        var runtimes = plugin.Runtimes?.Where(item => item.Sha256 is not null).ToList() ?? [];
+        foreach (var runtime in runtimes)
         {
-            var text = Text(line, 12, "RuInkBrush", wrap: true);
-            text.FontFamily = (FontFamily)Application.Current.Resources["RuMonoFontFamily"];
-            text.IsTextSelectionEnabled = true;
-            list.Children.Add(new Border
-            {
-                Padding = new Thickness(8, 6, 8, 6),
-                CornerRadius = (CornerRadius)Application.Current.Resources["AppControlCornerRadius"],
-                Background = Brush("RuSurfaceBrush"),
-                Child = text,
-            });
+            var facts = new StackPanel { Spacing = 8 };
+            facts.Children.Add(Fact("From", runtime.Source ?? "—"));
+            facts.Children.Add(Fact("Checked", runtime.Signer is null
+                ? $"SHA-256 {runtime.Sha256![..16]}… (its publisher does not code-sign, so this is the only check)"
+                : $"SHA-256 {runtime.Sha256![..16]}…, and every program signed by {runtime.Signer}"));
+            facts.Children.Add(Fact("Saved to", runtime.Directory ?? "—"));
+            body.Children.Add(DetailSection("\uE896", $"Download {runtime.Title} {runtime.Version} · {Math.Max(1, runtime.Bytes / (1024 * 1024))} MB", "RuAccentBrush", facts));
         }
 
-        body.Children.Add(new ScrollViewer { MaxHeight = 280, Content = list });
-        body.Children.Add(Text("Only allow commands from a plugin you trust. If the plugin changes them later, they stop until you approve again. Tool calls still follow your permission preset.",
-            12, "RuMutedBrush", wrap: true));
+        // Servers get a card of their own; hooks and anything the Host described only as text stay as lines.
+        var servers = plugin.Servers ?? [];
+        var lines = (plugin.Executable ?? [])
+            .Where(line => !(runtimes.Count > 0 && line.StartsWith("Downloads ", StringComparison.Ordinal))
+                && !(servers.Count > 0 && line.StartsWith("MCP server ", StringComparison.Ordinal)))
+            .ToList();
+        if (servers.Count > 0 || lines.Count > 0)
+        {
+            var list = new StackPanel { Spacing = 14 };
+            foreach (var server in servers) list.Children.Add(ServerSummary(server));
+            foreach (var line in lines) list.Children.Add(CodeBlock(line));
+            body.Children.Add(DetailSection("\uE7BA", servers.Count + lines.Count == 1 ? "Runs on your PC" : "Run on your PC", "RuWarningBrush", list));
+        }
+
+        var note = new Grid { ColumnSpacing = 8 };
+        note.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        note.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var lockIcon = new FontIcon { Glyph = "\uE72E", FontSize = 12, Foreground = Brush("RuMutedBrush"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
+        var noteText = Text("Only allow plugins you trust. If the plugin changes these later, they stop until you approve again. Tool calls still follow your permission preset.",
+            12, "RuMutedBrush", wrap: true);
+        Grid.SetColumn(noteText, 1);
+        note.Children.Add(lockIcon);
+        note.Children.Add(noteText);
+        body.Children.Add(note);
 
         var approved = plugin.Consent == "approved";
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Allow commands from {plugin.Name}?",
-            Content = body,
-            PrimaryButtonText = approved ? string.Empty : turningOn ? "Allow and turn on" : "Allow",
-            SecondaryButtonText = turningOn ? "Turn on without commands" : approved ? "Stop allowing" : string.Empty,
+            Title = turningOn ? $"Turn on {plugin.Name}?" : $"Commands of {plugin.Name}",
+            Content = new ScrollViewer
+            {
+                MaxHeight = 480,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = new Grid { Padding = new Thickness(0, 0, 16, 0), Children = { body } },
+            },
+            PrimaryButtonText = approved ? string.Empty : turningOn ? (plugin.NeedsRuntime ? "Allow and download" : "Allow and turn on") : "Allow",
+            SecondaryButtonText = turningOn ? "Without commands" : approved ? "Stop allowing" : string.Empty,
             CloseButtonText = turningOn ? "Cancel" : "Close",
             DefaultButton = ContentDialogButton.Close,
         };
+        // A wider dialog than the default 548 px, so paths and hashes wrap less.
+        dialog.Resources["ContentDialogMaxWidth"] = 720.0;
         return await ContentDialogGate.ShowAsync(dialog) switch
         {
             ContentDialogResult.Primary => PluginConsentChoice.Allow,
             ContentDialogResult.Secondary => turningOn ? PluginConsentChoice.WithoutCommands : PluginConsentChoice.Revoke,
             _ => PluginConsentChoice.Cancel,
         };
+    }
+
+    /// <summary>One MCP server in plain terms: the command a person would recognise, then the details.</summary>
+    private static FrameworkElement ServerSummary(PluginServerItem server)
+    {
+        var stack = new StackPanel { Spacing = 8 };
+        var command = $"{Path.GetFileName(server.Command)} {string.Join(' ', server.Args ?? [])}".TrimEnd();
+        stack.Children.Add(CodeBlock(command));
+        var facts = new StackPanel { Spacing = 6 };
+        facts.Children.Add(Fact("Server", server.Name));
+        facts.Children.Add(Fact("Program", server.Command));
+        if (server.Env is { Count: > 0 } env) facts.Children.Add(Fact("Environment", string.Join(", ", env) + " (values are not shown)"));
+        stack.Children.Add(facts);
+        return stack;
     }
 
     private void OnOpenPluginFolderClick(object sender, RoutedEventArgs e)

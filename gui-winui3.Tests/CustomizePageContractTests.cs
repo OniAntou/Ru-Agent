@@ -23,18 +23,15 @@ public sealed class CustomizePageContractTests
     }
 
     [Fact]
-    public void The_page_has_a_skills_tab_and_a_plugins_tab_holding_computer_use()
+    public void The_page_has_a_skills_tab_and_a_plugins_tab_holding_the_browser_profile_switch()
     {
         var document = GuiSource.Xml("Views", "CustomizeView.xaml");
         Assert.Equal("Skills", GuiSource.Require(document, "SkillsTab").Attribute("Content")?.Value);
         Assert.Equal("Plugins", GuiSource.Require(document, "PluginsTab").Attribute("Content")?.Value);
         GuiSource.Require(document, "SkillsList");
         GuiSource.Require(document, "SearchBox");
-        var computerUse = GuiSource.Require(document, "ComputerUseToggle");
-        Assert.Contains(
-            computerUse.Ancestors(),
-            element => (string?)element.Attribute(GuiSource.Xaml + "Name") == "PluginsPanel");
-        Assert.Equal("OnComputerUseToggled", computerUse.Attribute("Toggled")?.Value);
+        // Computer use is always on: the page has no switch for it.
+        Assert.DoesNotContain(document.Descendants(), element => (string?)element.Attribute(GuiSource.Xaml + "Name") == "ComputerUseToggle");
         var browserProfile = GuiSource.Require(document, "BrowserProfileToggle");
         Assert.Contains(
             browserProfile.Ancestors(),

@@ -21,11 +21,42 @@ public sealed record PluginItem(
     [property: JsonPropertyName("diagnostics")] IReadOnlyList<string> Diagnostics,
     [property: JsonPropertyName("consent")] string Consent = "not_needed",
     [property: JsonPropertyName("executable")] IReadOnlyList<string>? Executable = null,
-    [property: JsonPropertyName("digest")] string? Digest = null)
+    [property: JsonPropertyName("digest")] string? Digest = null,
+    [property: JsonPropertyName("runtimes")] IReadOnlyList<PluginRuntimeItem>? Runtimes = null,
+    [property: JsonPropertyName("servers")] IReadOnlyList<PluginServerItem>? Servers = null,
+    [property: JsonPropertyName("credentials")] IReadOnlyList<PluginCredentialItem>? Credentials = null)
 {
     /// <summary>Hooks or MCP servers that wait on the user's approval, first-time or after a change.</summary>
     public bool NeedsConsent => Consent is "needs_approval" or "changed";
+
+    /// <summary>A downloaded program the plugin needs that is not installed intact (ADR 0044 amendment).</summary>
+    public bool NeedsRuntime => Runtimes?.Any(runtime => runtime.State != "ready") == true;
 }
+
+/// <summary>A Credential Manager entry a plugin's server reads, and whether the user has stored a value for it.</summary>
+public sealed record PluginCredentialItem(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("present")] bool Present);
+
+/// <summary>An MCP server a plugin would start: what runs, where, and the names (never values) of its environment.</summary>
+public sealed record PluginServerItem(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("command")] string Command,
+    [property: JsonPropertyName("args")] IReadOnlyList<string>? Args,
+    [property: JsonPropertyName("cwd")] string? Cwd,
+    [property: JsonPropertyName("env")] IReadOnlyList<string>? Env);
+
+/// <summary>A program Ru downloads for a plugin's MCP server, and whether it is installed.</summary>
+public sealed record PluginRuntimeItem(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("bytes")] long Bytes,
+    [property: JsonPropertyName("state")] string State,
+    [property: JsonPropertyName("source")] string? Source = null,
+    [property: JsonPropertyName("sha256")] string? Sha256 = null,
+    [property: JsonPropertyName("signer")] string? Signer = null,
+    [property: JsonPropertyName("directory")] string? Directory = null);
 
 public sealed record PluginPackageReceipt(
     [property: JsonPropertyName("action")] string Action,
@@ -50,7 +81,8 @@ public sealed record PluginSettingsRequest(
     [property: JsonPropertyName("description")] string? Description = null,
     [property: JsonPropertyName("with_instructions")] bool? WithInstructions = null,
     [property: JsonPropertyName("with_skill")] bool? WithSkill = null,
-    [property: JsonPropertyName("digest")] string? Digest = null);
+    [property: JsonPropertyName("digest")] string? Digest = null,
+    [property: JsonPropertyName("secret")] string? Secret = null);
 
 /// <summary>Authenticated user plugin list, enable switch and creation (ADR 0044).</summary>
 public sealed class PluginsApiClient : IDisposable
@@ -59,12 +91,14 @@ public sealed class PluginsApiClient : IDisposable
     private readonly HttpClient _httpClient;
     private readonly PublicHostSession _session;
     private readonly bool _ownsHttpClient;
+    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(100);
+    private static readonly TimeSpan RuntimeInstallTimeout = TimeSpan.FromMinutes(16);
 
     public PluginsApiClient(PublicHostSession session, HttpClient? httpClient = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _ownsHttpClient = httpClient is null;
-        _httpClient = httpClient ?? new HttpClient();
+        _httpClient = httpClient ?? new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
     }
 
     public void Dispose()
@@ -82,14 +116,16 @@ public sealed class PluginsApiClient : IDisposable
     public async Task<PluginListResponse> UpdateAsync(PluginSettingsRequest settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        if (settings.Action is not ("set_enabled" or "create" or "approve" or "revoke"))
-            throw new ArgumentException("Choose set_enabled, create, approve or revoke.", nameof(settings));
+        if (settings.Action is not ("set_enabled" or "create" or "approve" or "revoke" or "remove" or "install_runtime" or "set_credential" or "clear_credential"))
+            throw new ArgumentException("Choose set_enabled, create, approve, revoke, remove, install_runtime, set_credential or clear_credential.", nameof(settings));
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_session.BaseUri, "agent/v1/plugins/settings"))
         {
             Content = new StringContent(JsonSerializer.Serialize(settings), Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
-        return await SendAsync(request, "plugins_update_failed", cancellationToken).ConfigureAwait(false);
+        // Downloading a runtime can take minutes; every other change is quick.
+        return await SendAsync(request, "plugins_update_failed", cancellationToken,
+            settings.Action == "install_runtime" ? RuntimeInstallTimeout : DefaultTimeout).ConfigureAwait(false);
     }
 
     /// <summary>Installs or updates a plugin from a GitHub tree URL pinned to a full commit.</summary>
@@ -123,8 +159,12 @@ public sealed class PluginsApiClient : IDisposable
         return await SendAsync(request, "plugins_import_failed", cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<PluginListResponse> SendAsync(HttpRequestMessage request, string failureCode, CancellationToken cancellationToken)
+    private async Task<PluginListResponse> SendAsync(
+        HttpRequestMessage request, string failureCode, CancellationToken callerToken, TimeSpan? timeout = null)
     {
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(callerToken);
+        timeoutSource.CancelAfter(timeout ?? DefaultTimeout);
+        var cancellationToken = timeoutSource.Token;
         using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);

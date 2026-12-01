@@ -109,13 +109,15 @@ public static class ProtectedPathCatalog
     /// </summary>
     private static bool IsPluginProtected(string normalized, EnvironmentAccessor environment)
     {
-        var protectedRoots = new List<string>(3);
+        var protectedRoots = new List<string>(4);
         if (environment("USERPROFILE") is { Length: > 0 } profile)
             protectedRoots.Add(Path.Combine(profile, ".ru", "plugins"));
         if (environment("LOCALAPPDATA") is { Length: > 0 } localAppData)
         {
             protectedRoots.Add(Path.Combine(localAppData, "Ru", "plugins"));
             protectedRoots.Add(Path.Combine(localAppData, "Ru", "plugin-preferences.json"));
+            // Programs Ru downloaded for a plugin's MCP server: a swapped file would run as the user.
+            protectedRoots.Add(Path.Combine(localAppData, "Ru", "runtimes"));
         }
 
         foreach (var entry in protectedRoots)

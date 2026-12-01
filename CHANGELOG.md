@@ -7,6 +7,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Two developer plugins join the Marketplace on a "Developer tools" shelf. **GitHub** runs GitHub's official
+  MCP server (`github/github-mcp-server` v2.3.0, MIT) as a hash-pinned download, read-only, with a token stored in
+  Windows Credential Manager. **Chrome DevTools** runs Google's `chrome-devtools-mcp` 1.14.0 (Apache-2.0) through
+  `cmd.exe /c npx`, in a fresh Chrome profile with usage statistics, CrUX lookups and update checks off. Each has credits,
+  a `NOTICE.md` and a Details page; their logos are the GitHub and Chrome marks as drawn in Simple Icons (CC0; the marks remain
+  GitHub's and Google's trademarks, as NOTICE.md and Credits say); both were started through Ru's own MCP client and listed their tools.
+- **feat(harness)**: A plugin page can store the secrets a plugin's servers read: `set_credential` / `clear_credential` write
+  or delete one `ru-mcp-*` Credential Manager entry the plugin declares, write-only (the list says only whether it is
+  stored). **Fix**: a plugin's MCP server could name any Credential Manager entry and get its value as an environment
+  variable; entries outside `ru-mcp-*` are now refused. A runtime pin may now carry no Authenticode signer (SHA-256 only,
+  stated in the consent), and the install dialog says so.
+- **feat(harness)**: A plugin's MCP server can run a program Ru downloads, so the Cua Driver plugin works as
+  soon as it is turned on ([ADR 0044](docs/adr/0044-user-plugins.md) amendment). A plugin only names a
+  runtime (`${ru_runtime:cua-driver}` in `mcp.json`); the version, URL, size, SHA-256 and publisher are
+  pinned in Host code (Cua Driver 0.70.2, `cua-driver-rs-v0.70.2`). Ru downloads it only after the user
+  approved the plugin's commands, which now include that exact download, and then turned it on, never from
+  a model call. It follows redirects only to named GitHub hosts over https, checks the pinned size and
+  SHA-256 and that every executable is signed by Cua AI, Inc., unpacks plain files only, keeps it under
+  `%LOCALAPPDATA%\Ru\runtimes` (a protected path), and re-checks every file against a receipt before the
+  server may start. A missing or changed program suspends the server; Ru never falls back to a program of
+  the same name on `PATH`. `POST /agent/v1/plugins/settings` takes `action: "install_runtime"`, and each
+  plugin in the list reports its runtimes (`ready`, `missing` or `damaged`). Ru turns Cua's telemetry off
+  for the server it starts with `CUA_DRIVER_RS_TELEMETRY_ENABLED=0`. The Cua x64 build was checked end to
+  end; the arm64 pin comes from the same release and has not been run.
+- **feat(harness)**: A user plugin can be removed (ADR 0044). `POST /agent/v1/plugins/settings`
+  takes `action: "remove"`: the plugin is turned off and its approval withdrawn first, then its
+  folder is deleted from `~/.ru/plugins` or the managed root. A folder that is, or holds, a link or
+  junction is refused and nothing is deleted; an unknown id is `plugin_not_found`.
+- **feat(gui)**: A plugin opens on its own page inside the Plugins tab, from a Marketplace card or an
+  installed row, with Back, instead of a popup. The page shows the plugin's skills and full
+  instructions, the commands it runs and what to install first, and its details; before install it
+  has Add, after it has the On/Off switch, Open folder and Remove. Marketplace plugins carry
+  credits: author, licence, source and documentation links (https only), who packaged it, and notices,
+  shown on the page and as "by Author" on cards; the Cua Driver plugin credits Cua AI, Inc. (MIT)
+  and ships a `NOTICE.md` with the verbatim licence text and the logo's origin. The page lists
+  skills as cards, instructions as a rule list, and what to install first with a link. Installed rows now have a Remove
+  button too; Remove asks first and says the folder is deleted.
+- **feat(harness)**: Computer use is always on ([ADR 0031](docs/adr/0031-computer-use-through-the-broker.md)
+  amendment). New runs whose model accepts image input always pin the `computer` tool; the
+  `computer_use_enabled` setting, the `/computer` command and the Customize → Plugins switch
+  are removed. A saved value is dropped on read and a settings save that sends it is
+  refused. Permission presets, per-application grants and the stop chord are unchanged.
+- **feat(gui)**: The Plugins tab follows the Customizations layout: a search box and a
+  Marketplace / Installed switch. The Marketplace opens with a featured banner and shelves
+  of the ready-made plugins that ship with the app (`Assets/plugins`, laid out by
+  `catalog.json`), each with an icon (its own `logo.svg` when it has one), a Details dialog
+  showing its skills, instructions and commands, and an Add button. Adding copies the folder
+  through the Host's existing import, so it lands switched off. The first entry is the Cua
+  Driver plugin ([trycua/cua](https://github.com/trycua/cua)): one stdio MCP server,
+  `cua-driver mcp`, plus a skill and safety instructions; its Details page shows the exact command
+  and what turning it on downloads. Turning it on goes through the plugin consent, and each call asks
+  in Standard (denied in Plan). Installed lists plugins as rows with the same icons, a count
+  summary and an empty state that points to the Marketplace. Making, importing and installing
+  from GitHub moved into the Add menu. The Marketplace opens first when nothing is installed.
+  No remote catalog yet; plugin loading, consent and permissions are unchanged.
 - **feat(gui)**: The transcript shows the images the agent looked at. A completed tool
   result that carried an image — a `read` of a workspace image, a browser or computer
   screenshot — renders as a picture card under its activity row, lazily loaded when

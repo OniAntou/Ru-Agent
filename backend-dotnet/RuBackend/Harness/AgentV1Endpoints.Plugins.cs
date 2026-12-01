@@ -96,7 +96,8 @@ public static partial class AgentV1Endpoints
         [property: JsonPropertyName("with_instructions")] bool? WithInstructions,
         [property: JsonPropertyName("with_skill")] bool? WithSkill,
         [property: JsonPropertyName("digest")] string? Digest,
-        [property: JsonPropertyName("path")] string? Path = null);
+        [property: JsonPropertyName("path")] string? Path = null,
+        [property: JsonPropertyName("secret")] string? Secret = null);
 
     private static IResult GetPlugins() => PluginListResponse();
 
@@ -138,6 +139,23 @@ public static partial class AgentV1Endpoints
                 case "revoke":
                     UserPlugins.SetApproval(request.Id!, null);
                     break;
+                case "remove":
+                    UserPlugins.Remove(request.Id!);
+                    break;
+                case "install_runtime":
+                    return await InstallPluginRuntimeAsync(request.Id!, ct).ConfigureAwait(false);
+                case "set_credential" or "clear_credential":
+                    // The name must be one this plugin's own servers declare, so the page can fill in what the
+                    // plugin reads and nothing else; the value is never echoed back.
+                    var owner = PluginExecutableSurface.ForAll().FirstOrDefault(item => item.Plugin.Id == request.Id);
+                    if (owner is null) return PluginError(404, "plugin_not_found", "No plugin with that id is installed.");
+                    if (request.Name is not { Length: > 0 } entry
+                        || !PluginCredentials.NamesOf(owner.Servers).Contains(entry, StringComparer.Ordinal))
+                        return PluginError(400, "plugin_credential_not_declared", "That plugin does not read that credential.");
+                    var credentials = new PluginCredentials(new RuBackend.Business.Settings.WindowsCredentialApi());
+                    if (request.Action == "clear_credential") credentials.Clear(entry);
+                    else credentials.Set(entry, request.Secret ?? string.Empty);
+                    break;
                 case "create" when request.Name is { Length: > 0 }:
                     UserPlugins.Create(request.Id!, request.Name, request.Description,
                         request.WithInstructions ?? true, request.WithSkill ?? true);
@@ -146,6 +164,10 @@ public static partial class AgentV1Endpoints
                     return PluginError(400, "invalid_request", "Invalid plugin action or arguments.");
             }
         }
+        catch (ArgumentException error) when (error.Message.StartsWith("plugin_credential_", StringComparison.Ordinal))
+        {
+            return PluginError(400, error.Message.Split(' ')[0].Split('(')[0], "That credential name or value is not valid.");
+        }
         catch (ArgumentException error)
         {
             return PluginError(400, error.Message, "The plugin name or description is not valid.");
@@ -153,6 +175,18 @@ public static partial class AgentV1Endpoints
         catch (IOException error) when (error.Message == "plugin_exists")
         {
             return PluginError(409, "plugin_exists", "A plugin with that id already exists.");
+        }
+        catch (IOException error) when (error.Message == "plugin_not_found")
+        {
+            return PluginError(404, "plugin_not_found", "No plugin with that id is installed.");
+        }
+        catch (IOException error) when (error.Message is "plugin_remove_unsafe" or "plugin_root_is_link")
+        {
+            return PluginError(400, error.Message, "The plugin folder contains a link or junction; Ru will not delete it. Remove the folder yourself.");
+        }
+        catch (RuBackend.Business.Settings.CredentialStoreException)
+        {
+            return PluginError(500, "plugin_credential_failed", "Windows Credential Manager did not accept that change.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -203,8 +237,46 @@ public static partial class AgentV1Endpoints
         return PluginListResponse();
     }
 
+    private static readonly HttpClient PluginRuntimeHttp = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        ConnectTimeout = TimeSpan.FromSeconds(30),
+    })
+    { Timeout = TimeSpan.FromMinutes(15) };
+
+    /// <summary>
+    /// Downloads the runtimes an approved plugin's MCP servers need (ADR 0044 amendment). Only the user reaches
+    /// this route, only for a plugin whose current commands, including the pinned download, they approved, and
+    /// never as a side effect of a model call.
+    /// </summary>
+    private static async Task<IResult> InstallPluginRuntimeAsync(string id, CancellationToken ct)
+    {
+        var surface = PluginExecutableSurface.ForAll().FirstOrDefault(item => item.Plugin.Id == id);
+        if (surface is null) return PluginError(404, "plugin_not_found", "No plugin with that id is installed.");
+        if (surface.RuntimeStatuses.Count == 0) return PluginError(400, "plugin_needs_no_runtime", "This plugin does not use a downloaded program.");
+        if (surface.Consent != PluginConsentState.Approved)
+            return PluginError(409, "plugin_not_approved", "Approve the plugin's commands before Ru downloads its program.");
+        var installer = new PluginRuntimeInstaller(PluginRuntimeHttp);
+        try
+        {
+            foreach (var status in surface.RuntimeStatuses)
+                await installer.EnsureAsync(status.Pin, ct).ConfigureAwait(false);
+        }
+        catch (PluginRuntimeException error)
+        {
+            return PluginError(error.Code is "runtime_download_failed" ? 502 : 422, error.Code, error.Message);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return PluginError(500, "plugin_io_failed", "Ru could not write the downloaded program.");
+        }
+
+        return PluginListResponse();
+    }
+
     private static IResult PluginListResponse(object? receipt = null)
     {
+        var credentialStore = new PluginCredentials(new RuBackend.Business.Settings.WindowsCredentialApi());
         var skipped = new List<string>();
         IReadOnlyList<PluginExecutableSurface> plugins;
         try
@@ -243,6 +315,36 @@ public static partial class AgentV1Endpoints
                 },
                 executable = surface.Lines,
                 digest = surface.Digest,
+                servers = surface.Servers.Select(server => new
+                {
+                    name = server.Name,
+                    command = server.Command,
+                    args = server.Arguments,
+                    cwd = server.WorkingDirectory,
+                    env = server.Environment.Keys.Order(StringComparer.Ordinal),
+                }),
+                credentials = PluginCredentials.NamesOf(surface.Servers).Select(name => new
+                {
+                    name,
+                    present = credentialStore.IsStored(name),
+                }),
+                runtimes = surface.RuntimeStatuses.Select(status => new
+                {
+                    name = status.Pin.Name,
+                    title = status.Pin.Title,
+                    version = status.Pin.Version,
+                    bytes = status.Pin.Bytes,
+                    source = status.Pin.Source,
+                    sha256 = status.Pin.Sha256,
+                    signer = status.Pin.SignerName,
+                    directory = PluginRuntimes.Directory(status.Pin),
+                    state = status.State switch
+                    {
+                        PluginRuntimeState.Ready => "ready",
+                        PluginRuntimeState.Damaged => "damaged",
+                        _ => "missing",
+                    },
+                }),
             }),
             skipped,
         });

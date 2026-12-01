@@ -1,0 +1,6 @@
+{
+  "id": "github",
+  "name": "GitHub",
+  "description": "Read repositories, issues, pull requests and code on GitHub through GitHub's official MCP server. Starts read-only.",
+  "version": "1.0.0"
+}

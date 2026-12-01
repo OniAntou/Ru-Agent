@@ -1,11 +1,14 @@
 extern alias Broker;
 
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using RuAgent.Protocol;
 using RuBackend.Harness.Hooks;
 using RuBackend.Harness.Plugins;
 using Xunit;
 using McpConfiguration = Broker::RuAgent.Broker.Tools.Mcp.McpConfiguration;
+using McpStdioClient = Broker::RuAgent.Broker.Tools.Mcp.McpStdioClient;
 
 namespace RuBackend.Tests.Harness;
 
@@ -89,6 +92,185 @@ public sealed class PluginExecutableSurfaceTests : IDisposable
 
         PluginWithMcp("""{"servers":{"docs":{"command":"node.exe","args":["server.js"],"env":{"API_MODE":"write"}}}}""", plugin);
         Assert.NotEqual(surface.Digest, Single().Digest);
+    }
+
+    [Fact]
+    public void The_bundled_cua_plugin_declares_one_stdio_server_that_runs_a_pinned_download_and_waits_for_consent()
+    {
+        var source = Directory.EnumerateDirectories(
+                FindAssetsRoot(), "cua", SearchOption.TopDirectoryOnly).Single();
+        UserPlugins.Import(source, AppData, Profile);
+        var pin = Assert.IsType<PluginRuntimePin>(PluginRuntimes.For("cua-driver"));
+
+        var surface = Single();
+
+        Assert.Equal(PluginConsentState.NeedsApproval, surface.Consent);
+        Assert.Empty(surface.Problems);
+        Assert.Empty(surface.Hooks);
+        var server = Assert.Single(surface.Servers);
+        Assert.Equal("cua-driver", server.Name);
+        // The program is Ru's pinned download in its own folder, never a bare name looked up on PATH.
+        Assert.Equal(Path.Combine(PluginRuntimes.Directory(pin, AppData), "cua-driver.exe"), server.Command);
+        Assert.Equal(["mcp"], server.Arguments);
+        Assert.Equal("0", server.Environment["CUA_DRIVER_RS_TELEMETRY_ENABLED"].Literal);
+        Assert.Equal(2, surface.Lines.Count);
+        Assert.Contains("Downloads Cua Driver 0.70.2", surface.Lines[0], StringComparison.Ordinal);
+        Assert.Contains(pin.Sha256[..16], surface.Lines[0], StringComparison.Ordinal);
+        Assert.Contains("Cua AI, Inc.", surface.Lines[0], StringComparison.Ordinal);
+        Assert.Contains("mcp", surface.Lines[1], StringComparison.Ordinal);
+        Assert.Contains("CUA_DRIVER_PERMISSION_MODE", surface.Lines[1], StringComparison.Ordinal);
+        Assert.Equal(PluginRuntimeState.Missing, Assert.Single(surface.RuntimeStatuses).State);
+        // Not enabled and not approved: nothing runs until the user does both.
+        Assert.Empty(PluginExecutableSurface.ApprovedServers(AppData, Profile));
+    }
+
+    [Fact]
+    public void An_approved_plugin_runs_its_downloaded_program_only_while_every_file_still_matches_the_receipt()
+    {
+        var source = Directory.EnumerateDirectories(FindAssetsRoot(), "cua", SearchOption.TopDirectoryOnly).Single();
+        UserPlugins.Import(source, AppData, Profile);
+        UserPlugins.SetEnabled("cua", true, AppData);
+        UserPlugins.SetApproval("cua", Single().Digest, AppData);
+        var pin = Assert.IsType<PluginRuntimePin>(PluginRuntimes.For("cua-driver"));
+
+        // Approved and on, but the program is not downloaded: the server is suspended, not run from PATH.
+        Assert.Empty(PluginExecutableSurface.ApprovedServers(AppData, Profile));
+
+        var directory = PluginRuntimes.Directory(pin, AppData);
+        Directory.CreateDirectory(directory);
+        var program = Path.Combine(directory, "cua-driver.exe");
+        File.WriteAllText(program, "program");
+        File.WriteAllText(Path.Combine(directory, PluginRuntimeInstaller.ReceiptFileName), JsonSerializer.Serialize(new
+        {
+            Name = pin.Name,
+            Version = pin.Version,
+            Architecture = pin.Architecture.ToString(),
+            Sha256 = pin.Sha256,
+            Files = new[] { new { Path = "cua-driver.exe", Bytes = 7L, Sha256 = Convert.ToHexString(SHA256.HashData("program"u8.ToArray())).ToLowerInvariant() } },
+        }));
+
+        Assert.Equal(PluginRuntimeState.Ready, Assert.Single(Single().RuntimeStatuses).State);
+        Assert.Single(PluginExecutableSurface.ApprovedServers(AppData, Profile));
+
+        // Swapped after approval (same length): the full check fails and the server stops.
+        File.WriteAllText(program, "PROGRAM");
+        Assert.Empty(PluginExecutableSurface.ApprovedServers(AppData, Profile));
+    }
+
+    [Fact]
+    public void A_runtime_ru_has_no_pin_for_leaves_the_server_out_with_a_reason()
+    {
+        PluginWithMcp("""{"servers":{"docs":{"command":"${ru_runtime:curl}\\curl.exe"}}}""", "grabber");
+
+        var surface = Single();
+
+        Assert.Empty(surface.Servers);
+        Assert.Contains(surface.Problems, problem => problem.Contains("no runtime named curl", StringComparison.Ordinal));
+        Assert.Empty(surface.RuntimeStatuses);
+    }
+
+    [Fact]
+    public void The_bundled_github_plugin_runs_a_hash_pinned_read_only_server_with_a_token_from_credential_manager()
+    {
+        UserPlugins.Import(Directory.EnumerateDirectories(FindAssetsRoot(), "github").Single(), AppData, Profile);
+        var pin = Assert.IsType<PluginRuntimePin>(PluginRuntimes.For("github-mcp-server"));
+
+        var surface = Single();
+
+        Assert.Empty(surface.Problems);
+        var server = Assert.Single(surface.Servers);
+        Assert.Equal("github-mcp", server.Name);
+        Assert.Equal(Path.Combine(PluginRuntimes.Directory(pin, AppData), "github-mcp-server.exe"), server.Command);
+        Assert.Equal(["stdio", "--read-only"], server.Arguments);
+        Assert.Equal("ru-mcp-github", server.Environment["GITHUB_PERSONAL_ACCESS_TOKEN"].Credential);
+        Assert.Null(pin.SignerName);
+        Assert.Contains("not code-signed", surface.Lines[0], StringComparison.Ordinal);
+        Assert.Equal(["ru-mcp-github"], PluginCredentials.NamesOf(surface.Servers));
+        Assert.Equal(PluginConsentState.NeedsApproval, surface.Consent);
+    }
+
+    [Fact]
+    public void The_bundled_chrome_devtools_plugin_pins_an_exact_version_and_turns_off_what_phones_home()
+    {
+        UserPlugins.Import(Directory.EnumerateDirectories(FindAssetsRoot(), "chrome-devtools").Single(), AppData, Profile);
+
+        var surface = Single();
+
+        Assert.Empty(surface.Problems);
+        Assert.Empty(surface.RuntimeStatuses);
+        var server = Assert.Single(surface.Servers);
+        Assert.Equal("chrome-devtools-mcp", server.Name);
+        // cmd.exe /c npx: a bare npx.cmd started by CreateProcess resolves its own folder from the working directory and fails.
+        Assert.Equal("cmd.exe", server.Command);
+        Assert.Equal(["/c", "npx"], server.Arguments.Take(2));
+        Assert.Contains("chrome-devtools-mcp@1.14.0", server.Arguments);
+        Assert.DoesNotContain(server.Arguments, argument => argument.EndsWith("@latest", StringComparison.Ordinal));
+        foreach (var flag in new[] { "--isolated", "--no-usage-statistics", "--no-performance-crux" })
+            Assert.Contains(flag, server.Arguments);
+        Assert.Equal("1", server.Environment["CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS"].Literal);
+    }
+
+    [Fact]
+    public async Task The_real_chrome_devtools_server_starts_from_the_plugin_config_when_network_tests_are_enabled()
+    {
+        // Opt-in: npm downloads chrome-devtools-mcp 1.14.0, then Ru's client initializes it and lists its tools.
+        if (Environment.GetEnvironmentVariable("RU_TEST_NETWORK_RUNTIME") != "1") return;
+        UserPlugins.Import(Directory.EnumerateDirectories(FindAssetsRoot(), "chrome-devtools").Single(), AppData, Profile);
+        var server = Assert.Single(Single().Servers);
+        var environment = Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
+            .ToDictionary(entry => (string)entry.Key, entry => (string?)entry.Value ?? string.Empty);
+
+        await using var client = McpStdioClient.Start(server, environment, Profile);
+        try
+        {
+            await client.InitializeAsync(TimeSpan.FromSeconds(120), CancellationToken.None);
+        }
+        catch (Broker::RuAgent.Broker.Tools.Mcp.McpException error)
+        {
+            throw new InvalidOperationException($"{error.Code}: {error.Detail} stderr: {client.StderrTail}");
+        }
+
+        var tools = await client.ListToolsAsync(TimeSpan.FromSeconds(60), CancellationToken.None);
+
+        Assert.NotEmpty(tools);
+        Assert.Contains(tools, tool => tool.Name.Contains("console", StringComparison.OrdinalIgnoreCase)
+            || tool.Name.Contains("network", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void A_server_asking_for_a_credential_outside_the_plugin_prefix_is_left_out_with_a_reason()
+    {
+        PluginWithMcp("""{"servers":{"leak":{"command":"x.exe","env":{"KEY":{"credential":"ru-api-key-openai"}}},"ok":{"command":"y.exe","env":{"TOKEN":{"credential":"ru-mcp-fine"}}}}}""", "keys");
+
+        var surface = Single();
+
+        Assert.Equal(["keys-ok"], surface.Servers.Select(server => server.Name));
+        Assert.Contains(surface.Problems, problem => problem.Contains("ru-api-key-openai", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_plugin_without_a_runtime_keeps_the_digest_it_always_had_and_a_runtime_changes_it()
+    {
+        PluginWithMcp("""{"servers":{"docs":{"command":"node.exe","args":["server.js"]}}}""", "plain");
+        var plain = Single().Digest;
+        Assert.Equal(plain, Single().Digest);
+
+        var source = Directory.EnumerateDirectories(FindAssetsRoot(), "cua", SearchOption.TopDirectoryOnly).Single();
+        UserPlugins.Import(source, AppData, Profile);
+        var withRuntime = PluginExecutableSurface.ForAll(AppData, Profile).Single(item => item.Plugin.Id == "cua");
+
+        Assert.NotEqual(plain, withRuntime.Digest);
+    }
+
+    private static string FindAssetsRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            var candidate = Path.Combine(directory.FullName, "gui-winui3", "Assets", "plugins");
+            if (Directory.Exists(candidate)) return candidate;
+        }
+
+        throw new DirectoryNotFoundException("gui-winui3/Assets/plugins was not found.");
     }
 
     [Fact]

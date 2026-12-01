@@ -52,7 +52,7 @@ public sealed partial class CustomizeView : UserControl, IDisposable
         _skillsLoader.Attach(skills.ListAsync, _workspace);
         if (_active)
         {
-            _ = LoadComputerUseAsync();
+            _ = LoadBuiltInSettingsAsync();
             _ = LoadPluginsAsync();
         }
     }
@@ -69,7 +69,7 @@ public sealed partial class CustomizeView : UserControl, IDisposable
             return;
         }
 
-        _ = LoadComputerUseAsync();
+        _ = LoadBuiltInSettingsAsync();
         _ = LoadPluginsAsync();
     }
 

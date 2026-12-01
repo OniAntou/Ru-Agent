@@ -1,0 +1,6 @@
+{
+  "id": "chrome-devtools",
+  "name": "Chrome DevTools",
+  "description": "Debug and inspect web pages in a fresh Chrome through Google's Chrome DevTools MCP server: console, network, performance traces and DOM.",
+  "version": "1.0.0"
+}

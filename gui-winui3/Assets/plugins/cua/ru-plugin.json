@@ -1,0 +1,6 @@
+{
+  "id": "cua",
+  "name": "Cua Driver",
+  "description": "Background desktop control through the open-source Cua Driver MCP server. Needs cua-driver installed on this PC.",
+  "version": "1.0.0"
+}

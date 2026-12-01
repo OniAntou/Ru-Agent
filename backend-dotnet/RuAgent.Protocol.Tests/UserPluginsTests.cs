@@ -34,6 +34,45 @@ public sealed class UserPluginsTests : IDisposable
     }
 
     [Fact]
+    public void Removing_a_plugin_deletes_its_folder_and_forgets_it_was_enabled_and_approved()
+    {
+        var directory = WritePlugin(UserPlugins.LocalRoot(Profile), "team-rules", "Team rules");
+        Directory.CreateDirectory(Path.Combine(directory, "skills", "release"));
+        File.WriteAllText(Path.Combine(directory, "skills", "release", "SKILL.md"), "x");
+        WritePlugin(UserPlugins.LocalRoot(Profile), "keeper", "Keeper");
+        var digest = new string('a', 64);
+        UserPlugins.SetEnabled("team-rules", true, AppData);
+        UserPlugins.SetApproval("team-rules", digest, AppData);
+
+        UserPlugins.Remove("team-rules", AppData, Profile);
+
+        Assert.False(Directory.Exists(directory));
+        Assert.Equal(["keeper"], UserPlugins.Discover(AppData, Profile).Select(plugin => plugin.Id));
+        Assert.False(UserPlugins.ReadApprovals(AppData).ContainsKey("team-rules"));
+        // Added again with the same id, it starts off and unapproved.
+        WritePlugin(UserPlugins.LocalRoot(Profile), "team-rules", "Team rules");
+        Assert.False(UserPlugins.Discover(AppData, Profile).Single(plugin => plugin.Id == "team-rules").Enabled);
+    }
+
+    [Fact]
+    public void Removing_refuses_an_unknown_id_a_bad_id_and_a_folder_holding_a_link()
+    {
+        Assert.Equal("plugin_not_found", Assert.Throws<IOException>(() => UserPlugins.Remove("missing", AppData, Profile)).Message);
+        Assert.Throws<ArgumentException>(() => UserPlugins.Remove("../escape", AppData, Profile));
+
+        var directory = WritePlugin(UserPlugins.LocalRoot(Profile), "linked", "Linked");
+        var outside = Path.Combine(_root, "outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "keep.txt"), "keep");
+        try { Directory.CreateSymbolicLink(Path.Combine(directory, "link"), outside); }
+        catch (Exception error) when (error is UnauthorizedAccessException or IOException) { return; }
+
+        Assert.Equal("plugin_remove_unsafe", Assert.Throws<IOException>(() => UserPlugins.Remove("linked", AppData, Profile)).Message);
+        Assert.True(File.Exists(Path.Combine(outside, "keep.txt")));
+        Assert.True(Directory.Exists(directory));
+    }
+
+    [Fact]
     public void Enabling_adds_the_skill_folder_and_disabling_removes_it()
     {
         var directory = WritePlugin(UserPlugins.LocalRoot(Profile), "team-rules", "Team rules");

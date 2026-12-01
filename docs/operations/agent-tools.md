@@ -294,7 +294,7 @@ they do not make a retired public identity executable.
 | `ask_user` | always advertised (`user.input`) | Host-intercepted: the Broker never receives the call. Parks the run in `WaitingUser` with a durable `input.requested` event; the client answers through `POST /agent/v1/runs/{runId}/inputs/{inputId}`, a replayed or foreign id fails as `input_stale`, and the answer completes the parked call durably before the run resumes |
 | `advisor` (optional `model`, `effort`) | advertised only to a root run pinned with the advisor marker; never to subagents | Host-intercepted: the Broker never receives the call. One tool-less request to the pinned advisor model with the run quoted as a transcript; the advice is an ordinary read-only receipt, and every failure is a named `advisor_*` result the run continues past. See [Advisor](#advisor) |
 | `mcp` (`op=list_servers`, `list_tools`, `call`) | advertised while `~/.ru/mcp.json` declares an enabled server; never to subagents | `list_servers` reads the user's file and is automatic; `list_tools` and `call` start or call a server and take the `ExternalTerminal` decision: `plan` deny, `standard` ask (`mcp_call_requires_approval`), `full_access` automatic; "Always allow" remembers one server and op/tool (`call` with its tool name, or `list_tools`), never a whole server or another op; the card names the server and tool. See [MCP servers](#mcp-servers) |
-| `computer` (`action=list`, `request_access`, `focus`, `screenshot`, `zoom`, `inspect`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `wait`, `batch`, `clipboard_read`, `clipboard_write`) | advertised only to a root run that pinned the computer-use opt-in with image input; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `request_access` takes the `ExternalTerminal` decision: `standard` ask (`computer_access_requires_approval`), `full_access` automatic; other actions are allowed by policy and checked against the session's app grants when they run; `clipboard_read` asks on every call (`computer_clipboard_read_requires_approval`). Protected apps are refused in every preset (`computer_app_protected`). See [Computer use](#computer-use) |
+| `computer` (`action=list`, `request_access`, `focus`, `screenshot`, `zoom`, `inspect`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `wait`, `batch`, `clipboard_read`, `clipboard_write`) | advertised only to a root run that pinned computer use, which needs image input; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `request_access` takes the `ExternalTerminal` decision: `standard` ask (`computer_access_requires_approval`), `full_access` automatic; other actions are allowed by policy and checked against the session's app grants when they run; `clipboard_read` asks on every call (`computer_clipboard_read_requires_approval`). Protected apps are refused in every preset (`computer_app_protected`). See [Computer use](#computer-use) |
 | `browser` (`action=open`, `navigate`, `back`, `forward`, `reload`, `snapshot`, `find`, `screenshot`, `click`, `hover`, `type`, `fill`, `select`, `press`, `scroll`, `dialog`, `eval`, `wait`, `console`, `network`, `tabs`, `new_tab`, `switch_tab`, `close_tab`, `upload`, `close`, `batch`) | advertised to a root run that pinned the built-in browser marker; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `open` takes the `ExternalTerminal` decision: `standard` ask (`browser_open_requires_approval`), `full_access` automatic; later actions take the `WorkspaceTerminal` decision and fail closed with `browser_not_open` until this session opened a page through that approval; `upload` asks on every call (`browser_upload_requires_approval`). Chromium family over CDP, Firefox over WebDriver BiDi; `RU_BROWSER_EXE` pins one. See [Browser](#browser) |
 | connector libraries | not advertised | experimental/unwired |
 
@@ -1155,10 +1155,22 @@ DevTools server for DOM, console and network access, and which of its tools to k
 
 ## Computer use
 
-[ADR 0031](../adr/0031-computer-use-through-the-broker.md) defines this surface. It is off by
-default: turn it on in **Customize → Plugins → Computer use**, or with `/computer on` in the
-terminal UI. The setting is read when a new run pins its provider, and only a model that
-accepts images gets the tool, so a run never changes mid-way.
+[ADR 0031](../adr/0031-computer-use-through-the-broker.md) defines this surface. It is always
+on, with no setting. A new run pins it with its provider, and only a model that accepts
+images gets the tool, so a run never changes mid-way. The permission preset and the
+per-app grants below decide what it may control.
+
+The Marketplace's **Cua Driver** plugin ([ADR 0044](../adr/0044-user-plugins.md)) is a separate
+path: an MCP server reached through the `mcp` tool, not this tool. It follows MCP policy
+(`plan` denies, `standard` asks for each call) but not the app grants, protected-app list or
+`computer` stop chord described here, and Cua's own permission mode applies inside it. The plugin's
+program is a pinned Cua Driver release that Ru downloads when the user turns the plugin on, checks
+against a SHA-256 and Cua AI, Inc.'s signature, and keeps under `%LOCALAPPDATA%\Ru\runtimes`.
+
+Plugin MCP servers follow the same MCP policy. A plugin may read only Credential Manager entries named `ru-mcp-…`
+(its page stores them), may run a pinned download (Cua Driver, GitHub MCP Server) or a pinned-version `npx` package
+(Chrome DevTools, launched as `cmd.exe /c npx`, where Node's own integrity check applies and Ru adds no hash), and a
+bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.ru/mcp.json`).
 
 - `list` returns monitors (primary first) and apps with visible windows, each marked
   `granted`, `not_granted`, `full_access` or `protected`; window titles appear only for apps

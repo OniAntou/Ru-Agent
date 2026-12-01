@@ -1,0 +1,16 @@
+{
+  "servers": {
+    "driver": {
+      "command": "${ru_runtime:cua-driver}\\cua-driver.exe",
+      "args": [
+        "mcp"
+      ],
+      "env": {
+        "CUA_DRIVER_PERMISSION_MODE": "standard",
+        "CUA_DRIVER_RS_TELEMETRY_ENABLED": "0"
+      },
+      "description": "Cua Driver: read and control desktop apps",
+      "timeout_seconds": 120
+    }
+  }
+}

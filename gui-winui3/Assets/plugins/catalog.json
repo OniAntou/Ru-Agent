@@ -1,0 +1,122 @@
+{
+  "featured": "cua",
+  "plugins": {
+    "cua": {
+      "glyph": "\ue7f4",
+      "tint": "#7C6CF2"
+    },
+    "github": {
+      "glyph": "\ue943",
+      "tint": "#2DA44E"
+    },
+    "chrome-devtools": {
+      "glyph": "\ue774",
+      "tint": "#F5A524"
+    }
+  },
+  "setup": {
+    "cua": {
+      "text": "When you turn the plugin on, Ru shows what it will download, asks, then fetches Cua Driver 0.70.2 (about 31 MB) from GitHub, checks its SHA-256 and Cua AI's signature, and keeps it in Ru's own folder. It installs nothing system-wide and adds no startup task. Ru turns Cua's telemetry off for the server it starts.",
+      "link": {
+        "label": "Read the Cua Driver release",
+        "url": "https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.70.2"
+      }
+    },
+    "github": {
+      "text": "When you turn the plugin on, Ru shows what it will download, asks, then fetches GitHub MCP Server 2.3.0 (about 9 MB) from github.com and keeps it in Ru's own folder. GitHub does not code-sign it, so Ru checks its SHA-256 only. Then paste a GitHub token below; it is kept in Windows Credential Manager. The plugin starts read-only.",
+      "link": {
+        "label": "Create a GitHub token",
+        "url": "https://github.com/settings/personal-access-tokens/new"
+      }
+    },
+    "chrome-devtools": {
+      "text": "Needs Node.js 20.19 or newer and Google Chrome on this PC. The first time the server starts, Node downloads chrome-devtools-mcp 1.14.0 from npm. Ru does not pin a hash for it (npm's own check applies). It opens a fresh Chrome profile and turns off usage statistics, CrUX lookups and update checks.",
+      "link": {
+        "label": "Read the Chrome DevTools MCP README",
+        "url": "https://github.com/ChromeDevTools/chrome-devtools-mcp"
+      }
+    }
+  },
+  "groups": [
+    {
+      "title": "Developer tools",
+      "description": "Read GitHub and debug web pages. These run a program on your PC, so Ru asks first.",
+      "plugins": [
+        "github",
+        "chrome-devtools"
+      ]
+    },
+    {
+      "title": "Desktop control",
+      "description": "Let Ru see and operate other apps. These run a program on your PC, so Ru asks first.",
+      "plugins": [
+        "cua"
+      ]
+    }
+  ],
+  "credits": {
+    "cua": {
+      "author": "Cua AI, Inc.",
+      "authorUrl": "https://cua.ai",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/trycua/cua/blob/main/LICENSE.md",
+      "packagedBy": "Packaged for Ru. This is not an official Cua release.",
+      "links": [
+        {
+          "label": "Source code (trycua/cua)",
+          "url": "https://github.com/trycua/cua"
+        },
+        {
+          "label": "Cua Driver documentation",
+          "url": "https://cua.ai/docs/cua-driver/quickstart"
+        }
+      ],
+      "notes": [
+        "Cua Driver, the Cua name and the Cua logo belong to Cua AI, Inc. The logo is a copy of img/logo_black.svg from the Cua repository, whose code is MIT licensed; the licence text is in NOTICE.md in this plugin's folder. Cua Driver itself is downloaded from Cua's GitHub release, not copied into Ru.",
+        "Use of the Cua name and logo is covered by Cua's own trademark policy (legal/TRADEMARKS.md in their repository)."
+      ]
+    },
+    "github": {
+      "author": "GitHub, Inc.",
+      "authorUrl": "https://github.com",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/github/github-mcp-server/blob/main/LICENSE",
+      "packagedBy": "Packaged for Ru. This is not an official GitHub release.",
+      "links": [
+        {
+          "label": "Source code (github/github-mcp-server)",
+          "url": "https://github.com/github/github-mcp-server"
+        }
+      ],
+      "notes": [
+        "GitHub MCP Server and the GitHub name belong to GitHub, Inc. The server is downloaded from GitHub's own release, not copied into Ru; its licence ships inside the download, and NOTICE.md in this plugin's folder says where it comes from.",
+        "The logo is the GitHub mark as drawn in Simple Icons (CC0). The mark itself is GitHub's trademark; this plugin is not an official GitHub release and does not imply endorsement."
+      ]
+    },
+    "chrome-devtools": {
+      "author": "Google LLC",
+      "authorUrl": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/LICENSE",
+      "packagedBy": "Packaged for Ru. This is not an official Google release.",
+      "links": [
+        {
+          "label": "Source code (ChromeDevTools/chrome-devtools-mcp)",
+          "url": "https://github.com/ChromeDevTools/chrome-devtools-mcp"
+        }
+      ],
+      "notes": [
+        "Chrome DevTools MCP, Google and Chrome belong to Google LLC. The package is fetched from npm when the server first starts, not copied into Ru; NOTICE.md in this plugin's folder says what Ru turns off and what it does not pin.",
+        "The logo is the Chrome mark as drawn in Simple Icons (CC0). The mark itself is Google's trademark and stands for the browser the plugin drives; this plugin is not an official Google release and does not imply endorsement."
+      ]
+    }
+  },
+  "credentials": {
+    "github": {
+      "ru-mcp-github": {
+        "label": "GitHub personal access token",
+        "help": "A fine-grained token with read access to the repositories you want Ru to read. Ru stores it in Windows Credential Manager and gives it to the server when it starts; it is never shown again."
+      }
+    }
+  }
+}

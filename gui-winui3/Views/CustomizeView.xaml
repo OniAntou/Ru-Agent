@@ -16,80 +16,6 @@
             <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
         </Style>
 
-        <!-- Plugins empty state: a whole card is one button, lifted on hover. -->
-        <Style x:Key="PluginStartCardStyle" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource AppCardBackgroundBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource RuLineBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="{StaticResource AppCardCornerRadius}" />
-            <Setter Property="Padding" Value="16" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="VerticalContentAlignment" Value="Top" />
-            <Setter Property="UseSystemFocusVisuals" Value="True" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="RootBorder" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="{TemplateBinding CornerRadius}">
-                            <VisualStateManager.VisualStateGroups>
-                                <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal" />
-                                    <VisualState x:Name="PointerOver">
-                                        <VisualState.Setters>
-                                            <Setter Target="RootBorder.BorderBrush" Value="{StaticResource RuAccentBrush}" />
-                                            <Setter Target="HoverLayer.Opacity" Value="1" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                    <VisualState x:Name="Pressed">
-                                        <VisualState.Setters>
-                                            <Setter Target="RootBorder.BorderBrush" Value="{StaticResource RuAccentBrush}" />
-                                            <Setter Target="PressLayer.Opacity" Value="1" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                    <VisualState x:Name="Disabled">
-                                        <VisualState.Setters>
-                                            <Setter Target="RootBorder.Opacity" Value="0.5" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                </VisualStateGroup>
-                            </VisualStateManager.VisualStateGroups>
-                            <Grid>
-                                <Border x:Name="HoverLayer" Background="{StaticResource RuAccentSoftBrush}"
-                                        CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
-                                <Border x:Name="PressLayer" Background="{StaticResource RuLineBrush}"
-                                        CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
-                                <ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
-                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                            </Grid>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="PluginStartIconStyle" TargetType="Border">
-            <Setter Property="Width" Value="40" />
-            <Setter Property="Height" Value="40" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
-            <Setter Property="Background" Value="{StaticResource RuAccentSoftBrush}" />
-        </Style>
-        <Style x:Key="PluginStartTitleStyle" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{StaticResource RuInkBrush}" />
-        </Style>
-        <Style x:Key="PluginStartBodyStyle" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
-            <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="{StaticResource RuMutedBrush}" />
-        </Style>
-
         <DataTemplate x:Key="SkillRowTemplate" x:DataType="models:CustomizeSkillRow">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Padding="4,12"
                   BorderBrush="{StaticResource RuLineBrush}" BorderThickness="0,0,0,1">
@@ -206,185 +132,135 @@
 
             <ScrollViewer x:Name="PluginsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                           SizeChanged="OnPluginsPanelSizeChanged">
-                <StackPanel Spacing="32" Padding="4,4,12,32">
-                    <!-- User plugins (ADR 0044): bundles of skills and instructions, off
-                         until enabled, applied to new turns. -->
-                    <StackPanel Spacing="12">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                            <StackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="Your plugins" FontFamily="{StaticResource RuUiFontFamily}" FontSize="16"
+                <StackPanel Spacing="20" Padding="4,4,12,32">
+                    <!-- Plugins (ADR 0044) in the Customizations layout: a search box and a
+                         Marketplace / Installed switch, then one of two views. -->
+                    <Grid x:Name="PluginsToolbar" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                        <TextBox x:Name="PluginsSearchBox" MinHeight="32" PlaceholderText="Search plugins"
+                                 FontFamily="{StaticResource RuUiFontFamily}" TextChanged="OnPluginsSearchChanged"
+                                 AutomationProperties.Name="Search plugins" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Padding="4"
+                                    Background="{StaticResource RuSurfaceBrush}" CornerRadius="{StaticResource AppControlCornerRadius}">
+                            <ToggleButton x:Name="PluginsMarketplaceMode" Content="Marketplace" Tag="marketplace" Click="OnPluginsModeClick"
+                                          Style="{StaticResource CustomizeTabStyle}" AutomationProperties.AutomationId="PluginsMarketplaceMode" />
+                            <ToggleButton x:Name="PluginsInstalledMode" Content="Installed" IsChecked="True" Tag="installed" Click="OnPluginsModeClick"
+                                          Style="{StaticResource CustomizeTabStyle}" AutomationProperties.AutomationId="PluginsInstalledMode" />
+                        </StackPanel>
+                        <Button x:Name="OpenPluginsFolderButton" Grid.Column="2" Click="OnOpenPluginsFolderClick"
+                                Style="{StaticResource RuToolbarButtonStyle}" Padding="8,6" VerticalAlignment="Center"
+                                ToolTipService.ToolTip="Open the plugins folder"
+                                AutomationProperties.Name="Open the plugins folder">
+                            <FontIcon Glyph="&#xE838;" FontSize="13" />
+                        </Button>
+                        <Button x:Name="NewPluginButton" Grid.Column="3" VerticalAlignment="Center"
+                                Style="{StaticResource RuSecondaryButtonStyle}" Padding="12,6"
+                                AutomationProperties.Name="Add a plugin">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE710;" FontSize="12" />
+                                <TextBlock Text="Add" />
+                                <FontIcon Glyph="&#xE70D;" FontSize="10" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuFlyoutItem Text="New plugin…" Click="OnNewPluginClick">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="Ask Ru to build one…" Click="OnAskRuForPluginClick">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8BD;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="Add from folder…" Click="OnImportPluginClick">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem Text="Install from GitHub…" Tag="install" Click="OnInstallPluginPackageClick">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE896;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="Update from GitHub…" Tag="update" Click="OnInstallPluginPackageClick">
+                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
+
+                    <!-- Installed: your plugins as flat rows, then what ships with Ru. -->
+                    <StackPanel x:Name="PluginsInstalledView" Spacing="28">
+                        <StackPanel Spacing="12">
+                            <TextBlock x:Name="PluginsSummaryText" Visibility="Collapsed" FontFamily="{StaticResource RuUiFontFamily}"
+                                       FontSize="12.5" Foreground="{StaticResource RuMutedBrush}" />
+                            <StackPanel x:Name="PluginsList" AutomationProperties.Name="Your plugins" />
+                            <StackPanel x:Name="PluginsEmpty" Visibility="Collapsed" Spacing="6" Padding="0,36" HorizontalAlignment="Center">
+                                <Border Width="56" Height="56" HorizontalAlignment="Center" CornerRadius="16"
+                                        Background="{StaticResource RuAccentSoftBrush}">
+                                    <FontIcon Glyph="&#xE8F1;" FontSize="24" Foreground="{StaticResource RuAccentBrush}"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                </Border>
+                                <TextBlock x:Name="PluginsEmptyTitle" Margin="0,8,0,0" HorizontalAlignment="Center"
+                                           FontFamily="{StaticResource RuUiFontFamily}" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{StaticResource RuInkBrush}" Text="No plugins yet" />
+                                <TextBlock x:Name="PluginsEmptyText" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="360"
+                                           FontFamily="{StaticResource RuUiFontFamily}" FontSize="13"
+                                           Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"
+                                           Text="Pick one from the Marketplace. It stays off until you turn it on." />
+                                <Button x:Name="PluginsBrowseButton" Margin="0,10,0,0" HorizontalAlignment="Center"
+                                        Style="{StaticResource RuPrimaryButtonStyle}" Padding="16,6"
+                                        Click="OnBrowseMarketplaceClick" Content="Browse the Marketplace" />
+                            </StackPanel>
+                            <TextBlock x:Name="PluginsSkippedText" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{StaticResource RuWarningBrush}" IsTextSelectionEnabled="True" />
+                        </StackPanel>
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Built in" FontFamily="{StaticResource RuUiFontFamily}" FontSize="16"
                                            FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
                                 <TextBlock FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" TextWrapping="Wrap"
-                                           Foreground="{StaticResource RuMutedBrush}"
-                                           Text="Bundles of skills, instructions and tools. Turn one on and Ru uses it from your next message." />
+                                           Foreground="{StaticResource RuMutedBrush}" Text="Abilities that ship with Ru." />
                             </StackPanel>
-                            <Button x:Name="OpenPluginsFolderButton" Grid.Column="1" Click="OnOpenPluginsFolderClick"
-                                    Style="{StaticResource RuToolbarButtonStyle}" Padding="8,6" VerticalAlignment="Center"
-                                    ToolTipService.ToolTip="Open the plugins folder"
-                                    AutomationProperties.Name="Open the plugins folder">
-                                <FontIcon Glyph="&#xE838;" FontSize="13" />
-                            </Button>
-                            <Button x:Name="NewPluginButton" Grid.Column="2" VerticalAlignment="Center"
-                                    Style="{StaticResource RuPrimaryButtonStyle}" Padding="12,6"
-                                    AutomationProperties.Name="Add a plugin">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE710;" FontSize="12" />
-                                    <TextBlock Text="Add plugin" />
-                                    <FontIcon Glyph="&#xE70D;" FontSize="10" />
-                                </StackPanel>
-                                <Button.Flyout>
-                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                        <MenuFlyoutItem Text="New plugin…" Click="OnNewPluginClick">
-                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon>
-                                        </MenuFlyoutItem>
-                                        <MenuFlyoutItem Text="Add from folder…" Click="OnImportPluginClick">
-                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutItem.Icon>
-                                        </MenuFlyoutItem>
-                                        <MenuFlyoutSeparator />
-                                        <MenuFlyoutItem Text="Install from GitHub…" Tag="install" Click="OnInstallPluginPackageClick">
-                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE896;" /></MenuFlyoutItem.Icon>
-                                        </MenuFlyoutItem>
-                                        <MenuFlyoutItem Text="Update from GitHub…" Tag="update" Click="OnInstallPluginPackageClick">
-                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
-                                        </MenuFlyoutItem>
-                                    </MenuFlyout>
-                                </Button.Flyout>
-                            </Button>
-                        </Grid>
-
-                        <StackPanel x:Name="PluginsList" Spacing="8" AutomationProperties.Name="Your plugins" />
-
-                        <!-- Empty state: three ways to start, then what a plugin can hold. -->
-                        <StackPanel x:Name="PluginsEmpty" Visibility="Collapsed" Spacing="24">
-                            <Grid x:Name="PluginStartCards" ColumnSpacing="12" RowSpacing="12">
-                                <Button Click="OnNewPluginClick" Style="{StaticResource PluginStartCardStyle}"
-                                        AutomationProperties.Name="Start a plugin from scratch">
-                                    <StackPanel Spacing="8">
-                                        <Border Style="{StaticResource PluginStartIconStyle}">
-                                            <FontIcon Glyph="&#xE710;" FontSize="16" Foreground="{StaticResource RuAccentBrush}" />
-                                        </Border>
-                                        <TextBlock Text="Start from scratch" Style="{StaticResource PluginStartTitleStyle}" />
-                                        <TextBlock Style="{StaticResource PluginStartBodyStyle}"
-                                                   Text="Make a plugin folder with an example skill and instructions, then edit it." />
+                            <Border Style="{StaticResource FluentCardStyle}" Padding="16,12">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <Border Grid.Column="0" Width="32" Height="32" VerticalAlignment="Top"
+                                            CornerRadius="{StaticResource AppControlCornerRadius}"
+                                            Background="{StaticResource RuSurfaceBrush}">
+                                        <FontIcon Glyph="&#xE774;" FontSize="14" Foreground="{StaticResource RuMutedBrush}"
+                                                  AutomationProperties.AccessibilityView="Raw" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="Keep browser sign-ins" FontFamily="{StaticResource RuUiFontFamily}" FontSize="13.5"
+                                                   FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
+                                        <TextBlock FontSize="12.5" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"
+                                                   Text="Ru's built-in browser keeps its own profile between sessions, so sites you sign in to there stay signed in, for new turns. It never uses your own browser's profile. Off: every session starts with no cookies." />
                                     </StackPanel>
-                                </Button>
-                                <Button Click="OnAskRuForPluginClick" Style="{StaticResource PluginStartCardStyle}"
-                                        AutomationProperties.Name="Ask Ru to build a plugin">
-                                    <StackPanel Spacing="8">
-                                        <Border Style="{StaticResource PluginStartIconStyle}">
-                                            <FontIcon Glyph="&#xE8BD;" FontSize="16" Foreground="{StaticResource RuAccentBrush}" />
-                                        </Border>
-                                        <TextBlock Text="Ask Ru to build it" Style="{StaticResource PluginStartTitleStyle}" />
-                                        <TextBlock Style="{StaticResource PluginStartBodyStyle}"
-                                                   Text="Describe it in chat. Ru writes a draft in your project that you add from a folder." />
-                                    </StackPanel>
-                                </Button>
-                                <Button Click="OnInstallPluginPackageClick" Tag="install" Style="{StaticResource PluginStartCardStyle}"
-                                        AutomationProperties.Name="Install a plugin from GitHub">
-                                    <StackPanel Spacing="8">
-                                        <Border Style="{StaticResource PluginStartIconStyle}">
-                                            <FontIcon Glyph="&#xE896;" FontSize="16" Foreground="{StaticResource RuAccentBrush}" />
-                                        </Border>
-                                        <TextBlock Text="Install from GitHub" Style="{StaticResource PluginStartTitleStyle}" />
-                                        <TextBlock Style="{StaticResource PluginStartBodyStyle}"
-                                                   Text="Paste a plugin folder URL pinned to a commit. Nothing runs while installing." />
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
-
-                            <StackPanel Spacing="12">
-                                <TextBlock Text="What a plugin can hold" FontFamily="{StaticResource RuUiFontFamily}" FontSize="13"
-                                           FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
-                                <Grid x:Name="PluginPartCards" ColumnSpacing="12" RowSpacing="12">
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                        <FontIcon Glyph="&#xE8F1;" FontSize="14" VerticalAlignment="Top" Margin="0,2,0,0"
-                                                  Foreground="{StaticResource RuMutedBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="2">
-                                            <TextBlock Text="Skills" Style="{StaticResource PluginStartTitleStyle}" FontSize="13" />
-                                            <TextBlock Style="{StaticResource PluginStartBodyStyle}" Text="Workflows Ru loads when they help." />
-                                        </StackPanel>
-                                    </Grid>
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                        <FontIcon Glyph="&#xE8A5;" FontSize="14" VerticalAlignment="Top" Margin="0,2,0,0"
-                                                  Foreground="{StaticResource RuMutedBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="2">
-                                            <TextBlock Text="Instructions" Style="{StaticResource PluginStartTitleStyle}" FontSize="13" />
-                                            <TextBlock Style="{StaticResource PluginStartBodyStyle}" Text="Rules Ru follows in every message." />
-                                        </StackPanel>
-                                    </Grid>
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                        <FontIcon Glyph="&#xE945;" FontSize="14" VerticalAlignment="Top" Margin="0,2,0,0"
-                                                  Foreground="{StaticResource RuMutedBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="2">
-                                            <TextBlock Text="Hooks" Style="{StaticResource PluginStartTitleStyle}" FontSize="13" />
-                                            <TextBlock Style="{StaticResource PluginStartBodyStyle}" Text="Commands around tool calls. Ru asks before they run." />
-                                        </StackPanel>
-                                    </Grid>
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                        <FontIcon Glyph="&#xE968;" FontSize="14" VerticalAlignment="Top" Margin="0,2,0,0"
-                                                  Foreground="{StaticResource RuMutedBrush}" />
-                                        <StackPanel Grid.Column="1" Spacing="2">
-                                            <TextBlock Text="MCP servers" Style="{StaticResource PluginStartTitleStyle}" FontSize="13" />
-                                            <TextBlock Style="{StaticResource PluginStartBodyStyle}" Text="Extra tools. Ru asks before they start." />
-                                        </StackPanel>
-                                    </Grid>
+                                    <ToggleSwitch x:Name="BrowserProfileToggle" Grid.Column="2" VerticalAlignment="Center"
+                                                  OnContent="" OffContent="" MinWidth="0"
+                                                  Toggled="OnBrowserProfileToggled"
+                                                  AutomationProperties.Name="Keep browser sign-ins" />
                                 </Grid>
-                                <HyperlinkButton Content="Already have a draft folder? Add it from a folder" Padding="0"
-                                                 Click="OnImportPluginClick" />
-                            </StackPanel>
+                            </Border>
                         </StackPanel>
-
-                        <TextBlock x:Name="PluginsSkippedText" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
-                                   Foreground="{StaticResource RuWarningBrush}" IsTextSelectionEnabled="True" />
                     </StackPanel>
 
-                    <StackPanel Spacing="12">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="Built in" FontFamily="{StaticResource RuUiFontFamily}" FontSize="16"
-                                       FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
-                            <TextBlock FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" TextWrapping="Wrap"
-                                       Foreground="{StaticResource RuMutedBrush}" Text="Abilities that ship with Ru." />
-                        </StackPanel>
-                        <Border Style="{StaticResource FluentCardStyle}" Padding="16,12">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                <Border Grid.Column="0" Width="32" Height="32" VerticalAlignment="Top"
-                                        CornerRadius="{StaticResource AppControlCornerRadius}"
-                                        Background="{StaticResource RuSurfaceBrush}">
-                                    <FontIcon Glyph="&#xE7F4;" FontSize="14" Foreground="{StaticResource RuMutedBrush}"
-                                              AutomationProperties.AccessibilityView="Raw" />
-                                </Border>
-                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Text="Computer use" FontFamily="{StaticResource RuUiFontFamily}" FontSize="13.5"
-                                               FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
-                                    <TextBlock FontSize="12.5" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"
-                                               Text="Lets Ru see your screen and use apps you approve, for new turns with an image-capable model. Press Ctrl+Alt+Backspace (or Ctrl+Alt+Pause) to stop it." />
-                                </StackPanel>
-                                <ToggleSwitch x:Name="ComputerUseToggle" Grid.Column="2" VerticalAlignment="Center"
-                                              OnContent="" OffContent="" MinWidth="0"
-                                              Toggled="OnComputerUseToggled"
-                                              AutomationProperties.Name="Computer use" />
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource FluentCardStyle}" Padding="16,12">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                <Border Grid.Column="0" Width="32" Height="32" VerticalAlignment="Top"
-                                        CornerRadius="{StaticResource AppControlCornerRadius}"
-                                        Background="{StaticResource RuSurfaceBrush}">
-                                    <FontIcon Glyph="&#xE774;" FontSize="14" Foreground="{StaticResource RuMutedBrush}"
-                                              AutomationProperties.AccessibilityView="Raw" />
-                                </Border>
-                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Text="Keep browser sign-ins" FontFamily="{StaticResource RuUiFontFamily}" FontSize="13.5"
-                                               FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
-                                    <TextBlock FontSize="12.5" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"
-                                               Text="Ru's built-in browser keeps its own profile between sessions, so sites you sign in to there stay signed in, for new turns. It never uses your own browser's profile. Off: every session starts with no cookies." />
-                                </StackPanel>
-                                <ToggleSwitch x:Name="BrowserProfileToggle" Grid.Column="2" VerticalAlignment="Center"
-                                              OnContent="" OffContent="" MinWidth="0"
-                                              Toggled="OnBrowserProfileToggled"
-                                              AutomationProperties.Name="Keep browser sign-ins" />
-                            </Grid>
-                        </Border>
+                    <!-- One plugin on its own page; built in CustomizeView.PluginDetail.cs. -->
+                    <StackPanel x:Name="PluginsDetailView" Visibility="Collapsed" Spacing="16" SizeChanged="OnPluginDetailSizeChanged">
+                        <Button x:Name="PluginsBackButton" HorizontalAlignment="Left" Padding="8,6"
+                                Style="{StaticResource RuToolbarButtonStyle}" Click="OnPluginsBackClick"
+                                AutomationProperties.Name="Back to plugins">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE72B;" FontSize="12" />
+                                <TextBlock Text="Plugins" FontFamily="{StaticResource RuUiFontFamily}" />
+                            </StackPanel>
+                        </Button>
+                        <StackPanel x:Name="PluginDetailBody" Spacing="20" />
+                    </StackPanel>
+
+                    <!-- Marketplace: a featured banner and shelves of the ready-made plugins that ship
+                         with Ru, built in CustomizeView.Marketplace.cs. Making or importing your own
+                         lives in the Add menu above. -->
+                    <StackPanel x:Name="PluginsMarketView" Visibility="Collapsed" Spacing="28">
+                        <Border x:Name="PluginsFeatured" />
+                        <StackPanel x:Name="PluginsMarketGroups" Spacing="28" AutomationProperties.Name="Ready-made plugins" />
+                        <TextBlock x:Name="PluginCatalogEmpty" Visibility="Collapsed" Margin="4,8" FontSize="13"
+                                   Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"
+                                   Text="No ready-made plugins match." />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

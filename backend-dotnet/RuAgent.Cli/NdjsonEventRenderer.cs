@@ -37,6 +37,8 @@ public static class NdjsonEventRenderer
             ["input_tokens"] = envelope.InputTokens,
             ["output_tokens"] = envelope.OutputTokens,
             ["total_tokens"] = envelope.TotalTokens,
+            ["cache_read_input_tokens"] = envelope.CacheReadInputTokens,
+            ["cache_write_input_tokens"] = envelope.CacheWriteInputTokens,
         };
         // A headless consumer waits on an approval it cannot see otherwise: the
         // id is the only handle `agent approve` accepts.

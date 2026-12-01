@@ -13,7 +13,9 @@ MAX_RPC_LINE_BYTES = 1024 * 1024
 MAX_EVENTS = 1000
 MAX_QUEUED_RESPONSES = 16
 MAX_SAFE_SUMMARY_CHARS = 500
-TOKEN_FIELDS = ("input_tokens", "output_tokens", "total_tokens")
+TOKEN_FIELDS = (
+    "input_tokens", "output_tokens", "total_tokens", "cache_read_input_tokens", "cache_write_input_tokens",
+)
 RPC_TIMEOUT_SECONDS = 10
 CANCEL_TIMEOUT_SECONDS = 5
 

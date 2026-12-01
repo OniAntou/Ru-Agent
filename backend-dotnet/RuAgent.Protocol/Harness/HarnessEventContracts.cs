@@ -17,7 +17,13 @@ public sealed record HarnessSafeEventEnvelope(
     [property: JsonPropertyName("input_tokens")] long? InputTokens = null,
     [property: JsonPropertyName("output_tokens")] long? OutputTokens = null,
     [property: JsonPropertyName("total_tokens")] long? TotalTokens = null,
-    [property: JsonPropertyName("model_step_id")] string? ModelStepId = null)
+    [property: JsonPropertyName("model_step_id")] string? ModelStepId = null,
+    // Run-cumulative provider cache counts, beside the other token totals. Whether
+    // input_tokens already includes them follows the run's protocol convention
+    // (inclusive for chat_completions/openai_responses, separate buckets for
+    // anthropic_messages); null means no step reported that count.
+    [property: JsonPropertyName("cache_read_input_tokens")] long? CacheReadInputTokens = null,
+    [property: JsonPropertyName("cache_write_input_tokens")] long? CacheWriteInputTokens = null)
 {
     public const int CurrentProtocolVersion = 1;
 

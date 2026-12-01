@@ -164,7 +164,7 @@ Details that are easy to get wrong:
 ```
 
 ```json
-{"jsonrpc":"2.0","method":"run.event","params":{"subscription_id":"sub_1","protocol_version":1,"event_id":"4d5e6f708192a3b4c5d6e7f8091a2b3c","run_id":"run_0123456789abcdef0123456789abcdef","session_id":"7b1e4f5a9c2d4e6f8a0b1c2d3e4f5061","sequence":1,"event_type":"run.state_changed","occurred_at":"2026-09-30T00:00:00Z","status":"running","safe_summary":"Run is running.","payload_ref":null,"input_tokens":null,"output_tokens":null,"total_tokens":null}}
+{"jsonrpc":"2.0","method":"run.event","params":{"subscription_id":"sub_1","protocol_version":1,"event_id":"4d5e6f708192a3b4c5d6e7f8091a2b3c","run_id":"run_0123456789abcdef0123456789abcdef","session_id":"7b1e4f5a9c2d4e6f8a0b1c2d3e4f5061","sequence":1,"event_type":"run.state_changed","occurred_at":"2026-09-30T00:00:00Z","status":"running","safe_summary":"Run is running.","payload_ref":null,"input_tokens":null,"output_tokens":null,"total_tokens":null,"cache_read_input_tokens":null,"cache_write_input_tokens":null}}
 ```
 
 ## Notifications
@@ -172,7 +172,10 @@ Details that are easy to get wrong:
 - **`run.event`** — one durable event per run, replayed from `afterSequence`. Params:
   `subscription_id`, `protocol_version`, `event_id`, `run_id`, `session_id`, `sequence`,
   `event_type`, `occurred_at`, `status`, `safe_summary`, `payload_ref`, `input_tokens`,
-  `output_tokens`, `total_tokens`. The envelope is safe by construction: it carries a
+  `output_tokens`, `total_tokens`, `cache_read_input_tokens`, `cache_write_input_tokens`.
+  Token counts are run totals so far; `null` means no step reported that count. Cache
+  counts follow the run's protocol: `chat_completions` and `openai_responses` include
+  them in `input_tokens`, `anthropic_messages` reports them as separate buckets. The envelope is safe by construction: it carries a
   summary and a payload reference, never raw model or tool text. The bridge never
   follows `payload_ref` on its own — a client that wants the bytes calls `run.output`.
 - **`run.transient`** — live frames delivered **only** when the subscription was

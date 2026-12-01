@@ -156,6 +156,25 @@ def _catch_up_terminal_events(bridge, subscription_id, state, deadline):
         time.sleep(min(0.05, max(0, stop_at - time.monotonic())))
 
 
+def prompt_cache_summary(usage, protocol):
+    """Run-level provider cache reads against prompt tokens, in the protocol's own accounting.
+
+    Chat Completions and Responses report input_tokens inclusive of cached tokens; Anthropic
+    Messages reports input, cache reads and cache writes as separate buckets. An unknown
+    protocol or a missing count leaves the ratio unknown rather than guessed.
+    """
+    read = usage.get("cache_read_input_tokens")
+    write = usage.get("cache_write_input_tokens")
+    prompt = usage.get("input_tokens")
+    if protocol == "anthropic_messages":
+        prompt = None if prompt is None and read is None and write is None else (prompt or 0) + (read or 0) + (write or 0)
+    elif protocol not in ("chat_completions", "openai_responses"):
+        prompt = None
+    ratio = round(read / prompt, 4) if read is not None and prompt else None
+    return {"prompt_tokens": prompt, "cache_read_input_tokens": read,
+            "cache_write_input_tokens": write, "cache_hit_ratio": ratio}
+
+
 def _write_trajectory(trial_dir, result):
     path = Path(trial_dir)
     path.mkdir(parents=True, exist_ok=True)
@@ -323,6 +342,7 @@ def run_ru(
         "events_complete": completeness,
         "usage_complete": completeness,
         "token_usage": state["token_usage"],
+        "prompt_cache": prompt_cache_summary(state["token_usage"], provider_protocol),
         "tool_metrics": measure_events(state["events"], complete=completeness is True and not state["events_truncated"]),
     }
     if tool_calls is not None:

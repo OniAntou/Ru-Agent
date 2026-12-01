@@ -21,6 +21,26 @@ public sealed class RunUsageTrackerTests
     }
 
     [Fact]
+    public void Tracker_Accumulates_Cache_Counts_And_Stamps_Envelopes()
+    {
+        var tracker = new RuBackend.Harness.RunUsageTracker();
+        var envelope = new RuAgent.Protocol.Harness.HarnessSafeEventEnvelope(1, "evt", "run", "session", 1,
+            "model.usage_recorded", "2026-12-02T00:00:00Z", "running", "reported");
+        Assert.Same(envelope, tracker.Enrich(envelope));
+
+        tracker.Track(new ModelUsage(inputTokens: 1000, outputTokens: 10, totalTokens: null, cacheReadInputTokens: 800, cacheWriteInputTokens: null));
+        tracker.Track(new ModelUsage(inputTokens: 1200, outputTokens: 20, totalTokens: null, cacheReadInputTokens: 900, cacheWriteInputTokens: null));
+
+        Assert.Equal((1700L, (long?)null), tracker.CacheSnapshot());
+        var stamped = tracker.Enrich(envelope);
+        Assert.Equal(2200, stamped.InputTokens);
+        Assert.Equal(30, stamped.OutputTokens);
+        Assert.Null(stamped.TotalTokens);
+        Assert.Equal(1700, stamped.CacheReadInputTokens);
+        Assert.Null(stamped.CacheWriteInputTokens);
+    }
+
+    [Fact]
     public void Tracker_Ignores_Null_Usage()
     {
         var tracker = new RuBackend.Harness.RunUsageTracker();

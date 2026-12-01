@@ -130,6 +130,7 @@ def test_completed_run_uses_documented_snake_case_rpc_and_collects_bounded_safe_
             "input_tokens": 123,
             "output_tokens": 45,
             "total_tokens": 168,
+            "cache_read_input_tokens": 100,
             "payload_ref": {"id": "never-fetch"},
         },
     }]
@@ -137,7 +138,7 @@ def test_completed_run_uses_documented_snake_case_rpc_and_collects_bounded_safe_
         {"run_id": RUN_ID, "status": "running", "last_sequence": 7,
          "provider_backend": "local", "provider_model": "model-a"},
         {"run_id": RUN_ID, "status": "completed", "provider_backend": "local", "provider_model": "model-a",
-         "provider_protocol": "responses", "tool_profile": "coding_v2", "terminal_error_code": None, "last_sequence": 7},
+         "provider_protocol": "openai_responses", "tool_profile": "coding_v2", "terminal_error_code": None, "last_sequence": 7},
     ]
     bridges = []
     result = ru_trial.run_ru(
@@ -155,13 +156,16 @@ def test_completed_run_uses_documented_snake_case_rpc_and_collects_bounded_safe_
     assert result["session_id"] == "session-1"
     assert result["provider_backend"] == "local"
     assert result["provider_model"] == "model-a"
-    assert result["provider_protocol"] == "responses"
+    assert result["provider_protocol"] == "openai_responses"
     assert result["tool_profile"] == "coding_v2"
     assert result["terminal_error_code"] is None
     assert result["last_sequence_seen"] == result["expected_sequence"] == 7
     assert result["events_complete"] is True
     assert result["usage_complete"] is True
-    assert result["token_usage"] == {"input_tokens": 123, "output_tokens": 45, "total_tokens": 168}
+    assert result["token_usage"] == {"input_tokens": 123, "output_tokens": 45, "total_tokens": 168,
+                                     "cache_read_input_tokens": 100, "cache_write_input_tokens": None}
+    assert result["prompt_cache"] == {"prompt_tokens": 123, "cache_read_input_tokens": 100,
+                                      "cache_write_input_tokens": None, "cache_hit_ratio": 0.813}
     assert result["events"] == [{
         "subscription_id": "sub-1",
         "sequence": 7,
@@ -171,6 +175,7 @@ def test_completed_run_uses_documented_snake_case_rpc_and_collects_bounded_safe_
         "input_tokens": 123,
         "output_tokens": 45,
         "total_tokens": 168,
+        "cache_read_input_tokens": 100,
     }]
     rpc = bridges[0]
     assert rpc.calls[0][0] == "initialize"
@@ -460,7 +465,8 @@ def test_terminal_run_waits_briefly_for_final_sequence_before_reporting_complete
     assert result["last_sequence_seen"] == result["expected_sequence"] == 4
     assert result["events_complete"] is True
     assert result["usage_complete"] is True
-    assert result["token_usage"] == {"input_tokens": 13, "output_tokens": 5, "total_tokens": 18}
+    assert result["token_usage"] == {"input_tokens": 13, "output_tokens": 5, "total_tokens": 18,
+                                     "cache_read_input_tokens": None, "cache_write_input_tokens": None}
     assert bridges[0].drain_calls >= 2
 
 
@@ -512,3 +518,15 @@ def test_short_terminal_catch_up_labels_partial_usage_incomplete(tmp_path, monke
     assert result["expected_sequence"] == 4
     assert result["events_complete"] is False
     assert result["usage_complete"] is False
+
+
+@pytest.mark.parametrize(("usage", "protocol", "expected"), [
+    ({"input_tokens": 1000, "cache_read_input_tokens": 750}, "chat_completions", (1000, 0.75)),
+    ({"input_tokens": 100, "cache_read_input_tokens": 800, "cache_write_input_tokens": 100},
+     "anthropic_messages", (1000, 0.8)),
+    ({"input_tokens": 1000, "cache_read_input_tokens": None}, "chat_completions", (1000, None)),
+    ({"input_tokens": 1000, "cache_read_input_tokens": 500}, "unknown_protocol", (None, None)),
+])
+def test_prompt_cache_summary_follows_the_protocol_accounting(usage, protocol, expected):
+    summary = ru_trial.prompt_cache_summary(usage, protocol)
+    assert (summary["prompt_tokens"], summary["cache_hit_ratio"]) == expected

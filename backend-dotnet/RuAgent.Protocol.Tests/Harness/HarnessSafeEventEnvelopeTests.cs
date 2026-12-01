@@ -21,7 +21,9 @@ public sealed class HarnessSafeEventEnvelopeTests
             SafeSummary: "step done",
             InputTokens: 1200,
             OutputTokens: 300,
-            TotalTokens: 1500);
+            TotalTokens: 1500,
+            CacheReadInputTokens: 900,
+            CacheWriteInputTokens: 40);
 
         var json = JsonSerializer.Serialize(envelope);
         var back = JsonSerializer.Deserialize<HarnessSafeEventEnvelope>(json)!;
@@ -29,6 +31,9 @@ public sealed class HarnessSafeEventEnvelopeTests
         Assert.Equal(1200, back.InputTokens);
         Assert.Equal(300, back.OutputTokens);
         Assert.Equal(1500, back.TotalTokens);
+        Assert.Equal(900, back.CacheReadInputTokens);
+        Assert.Equal(40, back.CacheWriteInputTokens);
+        Assert.Contains("\"cache_read_input_tokens\":900", json, StringComparison.Ordinal);
         Assert.Equal(1, HarnessSafeEventEnvelope.CurrentProtocolVersion);
     }
 
@@ -41,5 +46,7 @@ public sealed class HarnessSafeEventEnvelopeTests
         Assert.Null(back.InputTokens);
         Assert.Null(back.OutputTokens);
         Assert.Null(back.TotalTokens);
+        Assert.Null(back.CacheReadInputTokens);
+        Assert.Null(back.CacheWriteInputTokens);
     }
 }

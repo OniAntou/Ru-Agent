@@ -26,7 +26,7 @@ public sealed class AgentUsageEnrichmentTests
             ?? throw new InvalidOperationException("run not found");
 
         var usagePayloadId = new PayloadId("payload_" + new string('d', 32));
-        var usageBytes = Encoding.UTF8.GetBytes("""{"input_tokens":1000,"output_tokens":200,"total_tokens":1200}""");
+        var usageBytes = Encoding.UTF8.GetBytes("""{"input_tokens":1000,"output_tokens":200,"total_tokens":1200,"cache_read_input_tokens":600,"input_tokens_include_cache":true}""");
         var usagePayload = new HarnessPayloadIntent(
             usagePayloadId,
             HarnessPayloadKind.ModelUsage,
@@ -67,6 +67,8 @@ public sealed class AgentUsageEnrichmentTests
         Assert.Equal(1200, totalProp.GetInt64());
         Assert.Equal(1000, usageEnvelope.GetProperty("input_tokens").GetInt64());
         Assert.Equal(200, usageEnvelope.GetProperty("output_tokens").GetInt64());
+        Assert.Equal(600, usageEnvelope.GetProperty("cache_read_input_tokens").GetInt64());
+        Assert.False(usageEnvelope.TryGetProperty("cache_write_input_tokens", out _));
         Assert.Equal(stepId.Value, usageEnvelope.GetProperty("model_step_id").GetString());
         Assert.Equal(stepId.Value, events.Single(e => TypeOf(e) == "model.step_completed").GetProperty("model_step_id").GetString());
     }
@@ -110,6 +112,8 @@ public sealed class AgentUsageEnrichmentTests
             Assert.False(e.TryGetProperty("total_tokens", out _));
             Assert.False(e.TryGetProperty("input_tokens", out _));
             Assert.False(e.TryGetProperty("output_tokens", out _));
+            Assert.False(e.TryGetProperty("cache_read_input_tokens", out _));
+            Assert.False(e.TryGetProperty("cache_write_input_tokens", out _));
         }
     }
 

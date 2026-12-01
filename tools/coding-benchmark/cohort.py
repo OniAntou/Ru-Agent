@@ -212,7 +212,7 @@ def record_ru_attempt(manifest, task_id, attempt, execution, grade, *, base_comm
         usage = {
             "input_tokens": raw_usage.get("input_tokens") if complete else None,
             "output_tokens": raw_usage.get("output_tokens") if complete else None,
-            "cached_input_tokens": None,
+            "cached_input_tokens": raw_usage.get("cache_read_input_tokens") if complete else None,
             "search_calls": None,
             "cost": None,
         }

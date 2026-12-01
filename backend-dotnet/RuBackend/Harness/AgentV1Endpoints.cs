@@ -410,10 +410,7 @@ public static partial class AgentV1Endpoints
                         continue;
                     }
                     await TrackUsageAsync(evt);
-                    var safe = HarnessEventMapper.ToSafeEnvelope(evt, run);
-                    var (usedInput, usedOutput, usedTotal) = usageTracker.Snapshot();
-                    if (usedInput is not null || usedOutput is not null || usedTotal is not null)
-                        safe = safe with { InputTokens = usedInput, OutputTokens = usedOutput, TotalTokens = usedTotal };
+                    var safe = usageTracker.Enrich(HarnessEventMapper.ToSafeEnvelope(evt, run));
                     var urgent = evt.Kind is "approval.requested" or "input.requested" or "run.state_changed" or "run.failed";
                     // The writer validates and serializes once. Suppressed frames still
                     // advance this connection's scan cursor without exposing their data.

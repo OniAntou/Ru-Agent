@@ -272,6 +272,8 @@ public sealed class RpcRunBridge : IRunBridge, IDisposable
             ["input_tokens"] = envelope.InputTokens,
             ["output_tokens"] = envelope.OutputTokens,
             ["total_tokens"] = envelope.TotalTokens,
+            ["cache_read_input_tokens"] = envelope.CacheReadInputTokens,
+            ["cache_write_input_tokens"] = envelope.CacheWriteInputTokens,
         };
         if (NdjsonEventRenderer.ContainsForbidden(parameters.ToJsonString()))
         {

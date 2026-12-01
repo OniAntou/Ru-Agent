@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(rpc)**: Run events report provider prompt-cache usage. The safe event envelope (SSE, `run.event`, NDJSON)
+  carries run-total `cache_read_input_tokens` and `cache_write_input_tokens` beside the other token totals, and live
+  coding-benchmark trials record them with a `prompt_cache` summary and `cache_hit_ratio`.
 - **feat(gui)**: A folder chip above the composer names the folder the chat works in. While the chat is empty it opens
   a menu with "No workspace", the sidebar's workspaces (current one ticked) and "Add workspace…", which pins a folder
   and starts the chat in it. Once the chat has messages or a live run the folder is fixed and the chip is hidden. It

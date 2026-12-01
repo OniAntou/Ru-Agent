@@ -69,6 +69,32 @@ public sealed class RpcRunBridgeTests
     }
 
     [Fact]
+    public async Task Run_events_carry_the_run_cache_totals()
+    {
+        var published = new List<JsonObject>();
+        var usage = Envelope(1, "model.usage_recorded", "running", "reported").TrimEnd('}')
+            + ",\"input_tokens\":2200,\"output_tokens\":30,\"cache_read_input_tokens\":1700}";
+        var body = "id: 1\nevent: durable\ndata: " + usage + "\n\n";
+        using var bridge = new RpcRunBridge(
+            new AgentSseClient(RpcTestHost.CreateSession(), Sse(body)),
+            new AgentApiClient(RpcTestHost.CreateSession(), TerminalRun()),
+            publish: notification =>
+            {
+                published.Add(notification);
+                return true;
+            });
+
+        bridge.Attach(RunId, 0, includeTransient: false);
+        await bridge.WaitForSubscriptionsAsync(TimeSpan.FromSeconds(5));
+
+        var parameters = Assert.Single(published, p => p["method"]!.GetValue<string>() == "run.event")["params"]!.AsObject();
+        Assert.Equal(2200, parameters["input_tokens"]!.GetValue<long>());
+        Assert.Equal(1700, parameters["cache_read_input_tokens"]!.GetValue<long>());
+        Assert.True(parameters.ContainsKey("cache_write_input_tokens"));
+        Assert.Null(parameters["cache_write_input_tokens"]);
+    }
+
+    [Fact]
     public async Task A_stream_that_dies_before_terminal_publishes_run_detached()
     {
         var published = new List<JsonObject>();

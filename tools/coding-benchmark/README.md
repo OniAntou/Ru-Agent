@@ -402,11 +402,14 @@ GUI results can be imported with `cohort.load_observations`.
 
 `trajectory` and `usage` fields carry counts only when authoritative; missing or
 partial event streams remain null in aggregate totals. Current RPC records can
-count model steps, outer tool dispatches/receipts and complete-stream
-compactions. Multi-step fixture acceptance does not prove behavior across a
+count model steps, outer tool dispatches/receipts, complete-stream
+compactions and provider-reported cache reads (`usage.cached_input_tokens`).
+Each live trial also records `prompt_cache`: run-total prompt tokens, cache
+reads/writes and `cache_hit_ratio`, using the protocol's accounting (cached
+tokens are inside `input_tokens` for Chat/Responses and separate buckets for
+Anthropic Messages); a missing count leaves the ratio null. Multi-step fixture acceptance does not prove behavior across a
 forced compaction or restart, so no continuity score is inferred. Nested tool
-errors, repeated reads, recovery behavior, cached
-tokens, search usage, cost and skill selection remain unknown unless a future
+errors, repeated reads, recovery behavior, search usage, cost and skill selection remain unknown unless a future
 adapter supplies direct evidence. A parked attempt may pass the external
 grader, but it does not count as unattended completion. Aggregate and compare:
 

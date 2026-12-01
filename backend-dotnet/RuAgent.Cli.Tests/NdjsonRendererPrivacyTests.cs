@@ -339,13 +339,15 @@ public sealed class NdjsonRendererPrivacyTests
     [Fact]
     public void Ndjson_Emits_Usage_Totals_When_Present()
     {
-        var env = MakeEnvelope() with { InputTokens = 1000, OutputTokens = 200, TotalTokens = 1200 };
+        var env = MakeEnvelope() with { InputTokens = 1000, OutputTokens = 200, TotalTokens = 1200, CacheReadInputTokens = 700, CacheWriteInputTokens = 50 };
         var sw = new StringWriter();
         NdjsonEventRenderer.Render(env, sw);
         var doc = JsonDocument.Parse(sw.ToString().Trim());
         Assert.Equal(1000, doc.RootElement.GetProperty("input_tokens").GetInt64());
         Assert.Equal(200, doc.RootElement.GetProperty("output_tokens").GetInt64());
         Assert.Equal(1200, doc.RootElement.GetProperty("total_tokens").GetInt64());
+        Assert.Equal(700, doc.RootElement.GetProperty("cache_read_input_tokens").GetInt64());
+        Assert.Equal(50, doc.RootElement.GetProperty("cache_write_input_tokens").GetInt64());
         Assert.False(NdjsonEventRenderer.ContainsForbidden(sw.ToString()));
     }
 

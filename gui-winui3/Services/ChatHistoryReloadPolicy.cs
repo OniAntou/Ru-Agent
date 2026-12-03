@@ -48,4 +48,21 @@ public static class ChatHistoryReloadPolicy
         return !string.Equals(lastRole, "assistant", StringComparison.Ordinal)
             || !string.Equals(lastContent, streamedReply, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Whether the live bubble no longer shows the reply the run persisted. The bubble
+    /// holds the whole run's text, so commentary from earlier steps may precede the
+    /// final reply, but it always ends with it. A lost delta frame or reset breaks that
+    /// ("localhost:300" for a persisted "localhost:3000"), and the persisted copy must
+    /// replace what streamed instead of being hidden behind it until the chat is reopened.
+    /// </summary>
+    public static bool StreamedReplyDiverges(string? streamedReply, string? persistedReply)
+    {
+        var persisted = Normalize(persistedReply);
+        if (persisted.Length == 0) return false;
+        return !Normalize(streamedReply).EndsWith(persisted, StringComparison.Ordinal);
+
+        static string Normalize(string? text) =>
+            ChatDisplayMarkers.Strip(text).Replace("\r\n", "\n", StringComparison.Ordinal);
+    }
 }

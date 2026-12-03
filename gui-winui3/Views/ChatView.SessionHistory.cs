@@ -178,6 +178,22 @@ namespace RuApp.Views
                 preserveLiveTurn = false;
             }
 
+            // Streamed text that lost a frame no longer ends with the persisted reply: rebuild
+            // this turn from durable history, as reopening the chat would, instead of keeping it.
+            if (preserveLiveTurn
+                && runId is not null
+                && _agentController?.CurrentRun is { } finishedRun
+                && string.Equals(finishedRun.RunId, runId, StringComparison.Ordinal)
+                && IsTerminalStatus(finishedRun.Status)
+                && history.LastOrDefault(row => row.Role is "ai" or "assistant"
+                    && string.Equals(row.SourceRunId, runId, StringComparison.Ordinal)
+                    && !string.IsNullOrWhiteSpace(row.Content)) is { } persisted
+                && ChatHistoryReloadPolicy.StreamedReplyDiverges(streamedReply, persisted.Content))
+            {
+                GuiDiagnosticWriter.AppendTraceLine("[ChatView] Streamed reply diverged from the persisted reply; replaying history.");
+                preserveLiveTurn = false;
+            }
+
             var projectedHistory = SessionHistoryProjection.Project(history.Select(row => (row.Role, row.Content)));
             var normalizedHistory = projectedHistory
                 .Select(row => (row.Role, row.Content))

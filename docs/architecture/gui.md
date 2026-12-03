@@ -989,7 +989,10 @@ A same-session reload (end of turn, rewind, paging refresh) merges the rebuilt r
 into the bound transcript with `TranscriptReconciler` instead of a reset: a row that
 renders the same keeps its instance and container, a locally sent row adopts its
 durable identity, the streamed reply keeps its segments when the history holds the
-same text, and only changed rows are replaced. A reset re-created every container and
+same text, and only changed rows are replaced. At the end of a turn the streamed
+text must end with the reply the run persisted (earlier commentary may precede it);
+when it does not, because a live frame was lost, the turn is rebuilt from durable
+history as reopening the chat would. A reset re-created every container and
 painted the transcript's top before its scroll returned. Opening another session still
 replaces the list in one reset. The transcript ListView sets
 `ShowsScrollingPlaceholders="False"`: with placeholders, a reset prepared empty rows at

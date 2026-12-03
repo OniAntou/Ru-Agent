@@ -71,6 +71,21 @@ public sealed class ChatHistoryReloadPolicyTests
             envelope));
     }
 
+    [Theory]
+    // A frame carrying "0" was lost while streaming; the persisted reply is whole.
+    [InlineData("Web đã chạy tại **http://localhost:300**.", "Web đã chạy tại **http://localhost:3000**.", true)]
+    // Commentary from earlier steps precedes the final reply in the live bubble.
+    [InlineData("Checking the port.\n\nWeb đã chạy tại **http://localhost:3000**.", "Web đã chạy tại **http://localhost:3000**.", false)]
+    [InlineData("Done.\r\n- item", "Done.\n- item", false)]
+    // Nothing persisted yet is delivery lag, not divergence.
+    [InlineData("hello", null, false)]
+    [InlineData(null, "hello", true)]
+    public void A_streamed_reply_that_does_not_end_with_the_persisted_one_diverges(
+        string? streamed, string? persisted, bool diverges)
+    {
+        Assert.Equal(diverges, ChatHistoryReloadPolicy.StreamedReplyDiverges(streamed, persisted));
+    }
+
     [Fact]
     public void An_empty_snapshot_is_delivery_lag_and_keeps_the_reply()
     {

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(gui)**: A reply that lost a live text frame while streaming (for example `localhost:300` for a saved
+  `localhost:3000`) is replaced by the saved reply when the turn ends, instead of staying wrong until the chat is
+  reopened.
+
 - **fix(harness)**: The agent no longer claims nothing needed approval. A tool result that ran after the user
   approved its card now carries `"approval":"user_approved"`, and the system prompt says the model never sees the
   card itself, so it can tell the user which steps they approved.

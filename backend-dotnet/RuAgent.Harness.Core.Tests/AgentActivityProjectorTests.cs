@@ -784,6 +784,49 @@ public sealed partial class AgentActivityProjectorTests
         Assert.Null(AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Started).ExitCode);
     }
 
+    [Fact]
+    public void A_finished_question_row_carries_the_question_and_its_answer()
+    {
+        var proposal = Proposal("ask_user", "{\"question\":\"Comment bằng ngôn ngữ nào?\",\"options\":[\"Tiếng Việt\",\"Tiếng Anh\"]}");
+        var answer = new ToolExecutionReceipt(
+            new ExecutionId("exec_55555555555555555555555555555555"),
+            new ToolCallId("call_44444444444444444444444444444444"),
+            ToolExecutionOutcome.Succeeded,
+            "input_answered",
+            null,
+            sideEffectsPossible: false,
+            modelContent: Encoding.UTF8.GetBytes("Tiếng Việt"),
+            contentEncoding: Persistence.HarnessPayloadEncoding.Utf8Text);
+
+        var asked = AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Started);
+        var answered = AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Completed, answer);
+
+        var unanswered = AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Failed);
+        var longAnswer = AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Completed, new ToolExecutionReceipt(
+            new ExecutionId("exec_55555555555555555555555555555555"),
+            new ToolCallId("call_44444444444444444444444444444444"),
+            ToolExecutionOutcome.Succeeded,
+            "input_answered",
+            null,
+            sideEffectsPossible: false,
+            modelContent: Encoding.UTF8.GetBytes(new string('x', 8_000)),
+            contentEncoding: Persistence.HarnessPayloadEncoding.Utf8Text));
+
+        // A question written over several lines is one line, so the answer stays on line two.
+        var multiLine = AgentActivityProjector.ProjectTool(
+            Proposal("ask_user", "{\"question\":\"Which one?\\n1. A\\n2. B\"}"), AgentActivityState.Completed, answer);
+        Assert.Equal("Which one? 1. A 2. B\n" + AgentActivityProjector.AnswerPrefix + "Tiếng Việt", multiLine.Detail);
+
+        // A long answer is cut to the protocol's detail bound rather than dropping the row.
+        Assert.Equal(AgentActivityProjector.MaximumDetailLength, longAnswer.Detail!.Length);
+        Assert.EndsWith("…", longAnswer.Detail);
+        Assert.Equal("Question", asked.ToolDisplay);
+        // While open, the question panel shows the question; the row repeats nothing.
+        Assert.Null(asked.Detail);
+        Assert.Equal("Comment bằng ngôn ngữ nào?", unanswered.Detail);
+        Assert.Equal("Comment bằng ngôn ngữ nào?\n" + AgentActivityProjector.AnswerPrefix + "Tiếng Việt", answered.Detail);
+    }
+
     private static ToolProposal Proposal(string toolId, string arguments)
     {
         using var document = JsonDocument.Parse(arguments);

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(harness)**: The agent no longer claims nothing needed approval. A tool result that ran after the user
+  approved its card now carries `"approval":"user_approved"`, and the system prompt says the model never sees the
+  card itself, so it can tell the user which steps they approved.
+- **fix(harness)**: A finished `ask_user` row keeps the question and the user's answer, in the live feed and when a
+  session is reopened. The GUI and TUI show it as "question → answer"; before, the exchange vanished from history
+  because the conversation keeps only each run's prompt and final reply.
+- **fix(gui)**: The meteor-shower background no longer throws `ObjectDisposedException` when its composition tree is
+  rebuilt or disposed while meteors are in flight.
+- **fix(gui)**: Empty "New Chat" sessions left by an earlier run (a draft open when the app closed or crashed) are
+  deleted on start, so they stop piling up in `ru agent session list`. Only the GUI's own empty, idle sessions from
+  before the current launch are removed, and the Host still deletes a session only if it has no messages.
+
 - **style(gui)**: The permission, question and workspace trust cards are borderless and rounder, with fewer icon boxes.
   Their buttons, order, focus, keys and permission wording are unchanged.
 

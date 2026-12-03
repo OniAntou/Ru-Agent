@@ -104,6 +104,7 @@ public sealed partial class AgentActivityItem
             ? $"\"{skill["search: ".Length..]}\"" : Detail?.Trim() ?? string.Empty,
         AgentActivityKind.Todo => Todos is { Count: > 0 } todos ? TodoSubject(todos) : Count is { } planned ? Plural(planned, "task") : string.Empty,
         AgentActivityKind.Compaction => Count is { } compacted ? Plural(compacted, "item") : string.Empty,
+        AgentActivityKind.Status when ToolDisplay == AgentQuestionActivity.ToolDisplay => QuestionSubject(Detail),
         // Rows that name no subject of their own still show the short context they carry.
         _ => ShowPlainDetail ? CommandLine(Detail) : string.Empty,
     };
@@ -193,6 +194,12 @@ public sealed partial class AgentActivityItem
         var line = detail.Trim().Split('\n')[0].Trim();
         return line.Length <= 200 ? line : line[..199] + "…";
     }
+
+    /// <summary>
+    /// A finished question row as "question → answer": the conversation keeps only the
+    /// prompt and final reply, so this row is where the exchange stays visible.
+    /// </summary>
+    private static string QuestionSubject(string? detail) => CommandLine(AgentQuestionActivity.OneLine(detail));
 
     private static string TodoSubject(IReadOnlyList<TodoItemModel> todos)
     {

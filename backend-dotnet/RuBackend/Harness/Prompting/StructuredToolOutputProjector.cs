@@ -40,7 +40,7 @@ internal static class StructuredToolOutputProjector
             {
                 var program = JsonNode.Parse(content) as JsonObject ?? throw ProjectionFailure();
                 var visible = new JsonObject();
-                foreach (var name in new[] { "program_id", "program_revision", "status", "error", "result", "tool_count", "effects_unknown", "blocked_call" })
+                foreach (var name in new[] { "approval", "program_id", "program_revision", "status", "error", "result", "tool_count", "effects_unknown", "blocked_call" })
                     if (program.TryGetPropertyValue(name, out var value)) visible[name] = value?.DeepClone();
                 content = visible.ToJsonString();
             }

@@ -135,6 +135,7 @@ public static class SystemPromptComposer
         lines.Add("Results return in model order; dependent calls wait for earlier results.");
         lines.Add("mutations and terminal calls are ordered barriers. Batch execution is not a multi-file transaction.");
         lines.Add("A call that needs approval pauses and is not executed; an approved proposal resumes without a new model proposal. A denied call returns a repair hint: use it, don't repeat or route around it.");
+        lines.Add("You never see the approval card itself: a result carrying \"approval\":\"user_approved\" ran only after the user approved it. A result without that field needed no approval.");
         lines.Add("Call only advertised capabilities; no aliases or fallbacks.");
         return string.Join("\n", lines);
     }

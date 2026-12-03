@@ -343,6 +343,9 @@ public sealed partial class TuiTranscript
                     or AgentActivityKind.Computer or AgentActivityKind.Skill or AgentActivityKind.Advisor)
             && !string.IsNullOrWhiteSpace(activity.Detail))
             return ChatDisplayText.Sanitize(activity.Detail, 160);
+        // A finished question shows what was asked and what the user answered.
+        if (activity.ToolDisplay == AgentQuestionActivity.ToolDisplay && !string.IsNullOrWhiteSpace(activity.Detail))
+            return ChatDisplayText.Sanitize(AgentQuestionActivity.OneLine(activity.Detail), 160);
         if (activity.Kind == AgentActivityKind.Terminal && !string.IsNullOrWhiteSpace(activity.Detail))
         {
             // The row keeps the start and end of a long target, so the remaining

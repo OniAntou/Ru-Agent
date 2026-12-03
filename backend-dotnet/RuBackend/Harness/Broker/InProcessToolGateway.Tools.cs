@@ -116,7 +116,8 @@ public sealed partial class InProcessToolGateway
                 lease,
                 hostApprovalId.Value,
                 brokerApprovalId,
-                argsKey))
+                argsKey,
+                proposal.ToolCallId.Value))
         {
             throw new ToolTransportException("broker_lease_generation_changed");
         }
@@ -137,11 +138,16 @@ public sealed partial class InProcessToolGateway
         var preparedArgs = BrokerGatewayContracts.ParseArguments(execution.Proposal.Arguments);
         var accessKind = BrokerGatewayContracts.AccessKindForTool(execution.Proposal.ToolId, preparedArgs);
         var canonicalToken = execution.CanonicalIntentToken;
-        var authorizationToken = canonicalToken.StartsWith(
-                BrokerGatewayContracts.AuthorizationTokenPrefix,
-                StringComparison.Ordinal)
+        var hasApprovalToken = canonicalToken.StartsWith(
+            BrokerGatewayContracts.AuthorizationTokenPrefix,
+            StringComparison.Ordinal);
+        var authorizationToken = hasApprovalToken
             ? canonicalToken[BrokerGatewayContracts.AuthorizationTokenPrefix.Length..]
             : canonicalToken;
+        // A resumed call either spends the token its approval issued or is allowed again
+        // by the intent the approval remembered; either way the user approved this call.
+        var approvedByUser = hasApprovalToken
+            || _approvals?.IsUserApproved(_runId, execution.Proposal.ToolCallId.Value) == true;
 
         long generation;
         lock (_sync)
@@ -159,7 +165,8 @@ public sealed partial class InProcessToolGateway
                 accessKind,
                 authorizationToken,
                 execution.Proposal.Arguments.GetRawText(),
-                execution.Proposal);
+                execution.Proposal,
+                approvedByUser);
         }
 
         return Task.FromResult(new PreparedToolExecution(
@@ -276,26 +283,32 @@ public sealed partial class InProcessToolGateway
             if (pending.ToolId == "run_code")
                 return new ToolExecutionReceipt(execution.ExecutionId, execution.ToolCallId,
                     ToolExecutionOutcome.OutcomeUnknown, "program_execution_unknown", null, sideEffectsPossible: true,
-                    modelContent: System.Text.Encoding.UTF8.GetBytes("{\"error\":\"program_execution_unknown\",\"effects_unknown\":true}"));
+                    modelContent: BrokerGatewayContracts.ModelContentBytes(BrokerGatewayContracts.WithApproval(
+                        new JsonObject { ["error"] = "program_execution_unknown", ["effects_unknown"] = true },
+                        pending.ApprovedByUser)));
             return BrokerGatewayContracts.FailedReceipt(
                 execution,
                 reply.ErrorCode is { Length: > 0 } errorCode ? errorCode : "tool_failed",
-                reply.SafeSummary);
+                reply.SafeSummary,
+                approvedByUser: pending.ApprovedByUser);
         }
 
         var result = reply.Receipt;
         if (_observeToolResult is not null && result.Status == ToolResultStatuses.Succeeded)
             await _observeToolResult(Lease, pending.ToolId, result.Output, cancellationToken).ConfigureAwait(false);
+        // The model never sees an approval card; without this it reads an approved call
+        // as one that ran unasked and reports that no approval happened.
+        var modelOutput = BrokerGatewayContracts.WithApproval(result.Output, pending.ApprovedByUser);
         if (pending.ToolId == "run_code")
             return new ToolExecutionReceipt(execution.ExecutionId, execution.ToolCallId,
                 result.Output["effects_unknown"]?.GetValue<bool>() == true ? ToolExecutionOutcome.OutcomeUnknown
                     : result.Status == ToolResultStatuses.Succeeded ? ToolExecutionOutcome.Succeeded : ToolExecutionOutcome.Failed,
                 result.ErrorCode ?? "ok", null, sideEffectsPossible: true,
-                modelContent: BrokerGatewayContracts.ModelContentBytes(result.Output), contentEncoding: RuAgent.Harness.Core.Persistence.HarnessPayloadEncoding.Json);
+                modelContent: BrokerGatewayContracts.ModelContentBytes(modelOutput), contentEncoding: RuAgent.Harness.Core.Persistence.HarnessPayloadEncoding.Json);
         switch (result.Status)
         {
             case ToolResultStatuses.Succeeded:
-                return BrokerGatewayContracts.SucceededReceipt(execution, result.Output, pending.AccessKind, result.Image);
+                return BrokerGatewayContracts.SucceededReceipt(execution, modelOutput, pending.AccessKind, result.Image);
             case ToolResultStatuses.Cancelled:
                 return new ToolExecutionReceipt(
                     execution.ExecutionId,
@@ -309,7 +322,8 @@ public sealed partial class InProcessToolGateway
                     execution,
                     result.ErrorCode is { Length: > 0 } failedCode ? failedCode : "tool_failed",
                     result.SafeSummary,
-                    result.Output);
+                    result.Output,
+                    pending.ApprovedByUser);
         }
     }
 

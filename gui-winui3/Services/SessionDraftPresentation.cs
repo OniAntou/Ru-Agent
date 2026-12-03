@@ -56,6 +56,9 @@ internal sealed class SessionDraftPresentation
 
     internal void Remove(string sessionId) => _drafts.Remove(sessionId);
 
+    /// <summary>True for any draft this window created and still tracks, started or not.</summary>
+    internal bool Tracks(string sessionId) => _drafts.ContainsKey(sessionId);
+
     /// <summary>True for a draft with no prompt yet, created for the same workspace group.</summary>
     internal bool IsUnstarted(string sessionId, string? workspaceKey) =>
         _drafts.TryGetValue(sessionId, out var draft) && !draft.Started

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Context;
 using RuAgent.Harness.Core.Prompting;
@@ -48,10 +49,33 @@ public sealed partial class AgentInputEndpointTests
             Assert.DoesNotContain(eventsBefore, item => item.GetProperty("event_type").GetString() == "tool.execution_completed");
             Assert.DoesNotContain(eventsBefore, item => item.GetProperty("event_type").GetString() == "tool.execution_requested");
 
+            var hub = factory.Services.GetRequiredService<RuBackend.Harness.HarnessLiveEventHub>();
+            await using var lease = hub.Subscribe(new RunId(runId));
             using var answerResponse = await client.PostAsJsonAsync(
                 $"/agent/v1/runs/{runId}/inputs/{inputId}",
                 new { answer = "staging" });
             Assert.Equal(HttpStatusCode.OK, answerResponse.StatusCode);
+
+            // The open feed settles the question row as soon as the answer is durable.
+            using (var liveWait = new CancellationTokenSource(StateDeadline))
+            {
+                string? liveDetail = null;
+                while (liveDetail is null)
+                {
+                    var frame = await lease.ActivityReader.ReadAsync(liveWait.Token);
+                    using var row = JsonDocument.Parse(frame.Data);
+                    if (row.RootElement.TryGetProperty("tool_display", out var liveDisplay)
+                        && liveDisplay.GetString() == "Question"
+                        && row.RootElement.GetProperty("state").GetString() == "completed")
+                    {
+                        liveDetail = row.RootElement.GetProperty("detail").GetString();
+                    }
+                }
+
+                Assert.Equal(
+                    "Which environment?\n" + RuAgent.Harness.Core.AgentActivityProjector.AnswerPrefix + "staging",
+                    liveDetail);
+            }
             var answerJson = await answerResponse.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal("answered", answerJson.GetProperty("status").GetString());
             Assert.Equal("running", answerJson.GetProperty("run_state").GetString());
@@ -83,6 +107,18 @@ public sealed partial class AgentInputEndpointTests
             Assert.Contains(
                 runner.SeenContexts,
                 entries => entries.Any(entry => entry.Content?.Contains("staging", StringComparison.Ordinal) == true));
+
+            // Reopening the session replays the question with its answer: the conversation
+            // keeps only the prompt and final reply, so this row is the only record of it.
+            using var activitiesResponse = await client.GetAsync($"/agent/v1/runs/{runId}/activities");
+            activitiesResponse.EnsureSuccessStatusCode();
+            var activities = await activitiesResponse.Content.ReadFromJsonAsync<JsonElement>();
+            var questionRow = Assert.Single(
+                activities.GetProperty("activities").EnumerateArray(),
+                item => item.TryGetProperty("tool_display", out var display) && display.GetString() == "Question");
+            Assert.Equal(
+                "Which environment?\n" + RuAgent.Harness.Core.AgentActivityProjector.AnswerPrefix + "staging",
+                questionRow.GetProperty("detail").GetString());
         }
         finally
         {

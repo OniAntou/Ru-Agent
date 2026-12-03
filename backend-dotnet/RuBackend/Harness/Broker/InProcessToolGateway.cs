@@ -37,7 +37,8 @@ public sealed partial class InProcessToolGateway : IToolGateway, IToolRunCancell
         ToolAccessKind AccessKind,
         string AuthorizationToken,
         string ArgumentsJson,
-        ToolProposal Proposal);
+        ToolProposal Proposal,
+        bool ApprovedByUser);
 
     public InProcessToolGateway(
         BrokerExecutionRuntime runtime,

@@ -24,7 +24,8 @@ public sealed class BrokerApprovalState
     private sealed record AskEntry(
         string BrokerApprovalId,
         string ArgsKey,
-        BrokerRunLeaseIdentity Lease);
+        BrokerRunLeaseIdentity Lease,
+        string? ToolCallId);
 
     private sealed record TokenEntry(
         string Token,
@@ -39,6 +40,15 @@ public sealed class BrokerApprovalState
             new(StringComparer.Ordinal);
 
         public readonly Dictionary<TokenKey, TokenEntry> Tokens = new();
+
+        /// <summary>
+        /// Tool calls the user approved in this run. An approval can change the run's
+        /// policy (a remembered intent), which renews the lease and drops the asks, so
+        /// this record outlives lease changes. It grants nothing: it only lets the
+        /// approved call's result tell the model that the user approved it.
+        /// </summary>
+        public readonly HashSet<string> UserApprovedCalls = new(StringComparer.Ordinal);
+
         public BrokerRunLeaseIdentity? ActiveLease;
     }
 
@@ -95,7 +105,8 @@ public sealed class BrokerApprovalState
         BrokerRunLeaseIdentity lease,
         string hostApprovalId,
         string brokerApprovalId,
-        string argsKey)
+        string argsKey,
+        string? toolCallId = null)
     {
         ValidateRunLease(runId, lease);
         ArgumentException.ThrowIfNullOrWhiteSpace(hostApprovalId);
@@ -109,7 +120,7 @@ public sealed class BrokerApprovalState
                 return false;
             }
 
-            run.Asks[hostApprovalId] = new AskEntry(brokerApprovalId, argsKey, lease);
+            run.Asks[hostApprovalId] = new AskEntry(brokerApprovalId, argsKey, lease, toolCallId);
             return true;
         }
     }
@@ -137,6 +148,33 @@ public sealed class BrokerApprovalState
             }
 
             return false;
+        }
+    }
+
+    /// <summary>Records that the user authorized the tool call this ask was raised for.</summary>
+    public void RecordUserApproval(
+        string runId,
+        BrokerRunLeaseIdentity lease,
+        string hostApprovalId)
+    {
+        ValidateRunLease(runId, lease);
+        lock (_sync)
+        {
+            if (_runs.TryGetValue(runId, out var run)
+                && run.Asks.TryGetValue(hostApprovalId, out var ask)
+                && ask.ToolCallId is { Length: > 0 } toolCallId)
+            {
+                run.UserApprovedCalls.Add(toolCallId);
+            }
+        }
+    }
+
+    /// <summary>Whether the user approved this tool call in this run.</summary>
+    public bool IsUserApproved(string runId, string toolCallId)
+    {
+        lock (_sync)
+        {
+            return _runs.TryGetValue(runId, out var run) && run.UserApprovedCalls.Contains(toolCallId);
         }
     }
 

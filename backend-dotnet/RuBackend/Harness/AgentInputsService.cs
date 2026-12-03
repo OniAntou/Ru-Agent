@@ -4,6 +4,7 @@ using System.Text.Json;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Persistence;
+using RuAgent.Protocol.Harness;
 using static RuBackend.Harness.AgentV1Shared;
 
 namespace RuBackend.Harness;
@@ -15,15 +16,18 @@ public sealed class AgentInputsService
     private readonly ITimeProvider _time;
     private readonly HarnessPayloadStore _payloadStore;
     private readonly AgentV1SubagentGuard _subagentGuard;
+    private readonly IAgentActivitySink? _liveActivities;
 
     public AgentInputsService(IHarnessEventStore store, IIdGenerator ids, ITimeProvider time,
-        HarnessPayloadStore payloadStore, AgentV1SubagentGuard subagentGuard)
+        HarnessPayloadStore payloadStore, AgentV1SubagentGuard subagentGuard,
+        AgentRunSummaryLivePublisher? liveActivities = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _ids = ids ?? throw new ArgumentNullException(nameof(ids));
         _time = time ?? throw new ArgumentNullException(nameof(time));
         _payloadStore = payloadStore ?? throw new ArgumentNullException(nameof(payloadStore));
         _subagentGuard = subagentGuard ?? throw new ArgumentNullException(nameof(subagentGuard));
+        _liveActivities = liveActivities;
     }
 
     private const int MaxInputAnswerLength = 8192;
@@ -222,6 +226,23 @@ public sealed class AgentInputsService
             return BoundedError(409, "commit_conflict", "Commit conflict.");
         }
 
+        PublishAnsweredQuestion(
+            runId,
+            modelStepId,
+            toolCallId,
+            pendingInputEvent.ProviderCallId!,
+            request.Question,
+            new ToolExecutionReceipt(
+                executionId,
+                toolCallId,
+                ToolExecutionOutcome.Succeeded,
+                "input_answered",
+                answerPayloadId,
+                sideEffectsPossible: false,
+                answerBytes,
+                HarnessPayloadEncoding.Utf8Text,
+                pendingInputEvent.ProviderCallId));
+
         return new AgentServiceResult(200, new
         {
             input_id = inputIdRaw,
@@ -288,4 +309,36 @@ public sealed class AgentInputsService
     }
 
     private sealed record InputRequestRecord(string InputId, string Question);
+
+    /// <summary>
+    /// Settles the live question row once the answer is durable. The answer route, not the
+    /// tool pipeline, completes an <c>ask_user</c> call, so without this the open feed kept
+    /// "Asking a question" until the session was reopened and replayed. The proposal is
+    /// rebuilt only for projection: the row is keyed by the tool call ID and reads the
+    /// question; model order and version play no part in it.
+    /// </summary>
+    private void PublishAnsweredQuestion(
+        RunId runId,
+        ModelStepId modelStepId,
+        ToolCallId toolCallId,
+        string providerCallId,
+        string question,
+        ToolExecutionReceipt receipt)
+    {
+        if (_liveActivities is null) return;
+        try
+        {
+            using var arguments = JsonDocument.Parse(JsonSerializer.Serialize(new { question }));
+            var proposal = new ToolProposal(
+                runId, modelStepId, toolCallId, providerCallId, 1, "ask_user", "1", arguments.RootElement);
+            AgentActivityProjector.PublishSafe(
+                _liveActivities,
+                runId,
+                AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Completed, receipt));
+        }
+        catch (ArgumentException)
+        {
+            // The durable answer stands; replay still shows the row when the session reopens.
+        }
+    }
 }

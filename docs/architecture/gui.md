@@ -1135,7 +1135,11 @@ The WinUI workspace `+` creates and opens this record immediately. Its empty
 row is a UI draft named `New Session`, visible only while open. Leaving without
 sending hides the row; the first accepted chat keeps the same session ID and
 shows a prompt-derived title until durable history supplies the server title.
-Hiding an empty draft does not delete the Host record.
+Hiding an empty draft asks the Host to delete its record after a short delay, only if it is
+still empty (`?if_empty=true`). Because the app is single-instance, the first session listing
+also tidies empty GUI sessions created before this app run started (a draft open when the app
+closed or crashed); CLI sessions, running or waiting sessions, forks and anything with activity
+are left alone. A question row reads "question → answer" once the user has answered.
 Replacing an unstarted draft publishes one sidebar render, without an intermediate
 empty section. Workspace expansion state survives that render, and unchanged
 workspace headers keep their container identity. Sidebar rows use repositioning

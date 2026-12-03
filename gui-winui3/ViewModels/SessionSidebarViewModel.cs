@@ -115,6 +115,10 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
 
     /// <summary>How long an abandoned draft waits before its empty Host session is removed.</summary>
     internal TimeSpan DraftCleanupDelay { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>When this view model, and so this single-instance app, started.</summary>
+    internal DateTimeOffset OpenedAt { get; init; } = DateTimeOffset.UtcNow;
+    private readonly HashSet<string> _sweptDrafts = new(StringComparer.Ordinal);
     private readonly SidebarOrganizationStore _organization;
     private readonly WorkspaceGroupPreferenceStore _groupPreferences;
     private readonly WorkspacePinStore _pins;
@@ -298,6 +302,7 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
         _nextCursor = result.NextCursor;
         _loadedPageCount = Math.Max(1, result.PageCount);
         IsTruncated = _nextCursor is not null;
+        SweepLeftoverDrafts(result.Sessions);
         var before = SidebarRowFingerprint.ForSessions(Sessions);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         int insertAt = 0;
@@ -642,6 +647,40 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
             {
                 GuiDiagnosticWriter.AppendTraceLine($"[Sidebar] Draft cleanup failed: {error.GetType().Name}");
             }
+        }
+    }
+
+    /// <summary>
+    /// Tidies New Chat drafts an earlier run of the app left behind: one still open when
+    /// the app closed or crashed, or one discarded too close to exit for its delayed cleanup
+    /// to run. The app is single-instance, so an empty GUI session created before it
+    /// started belongs to no open window. The Host still deletes it only if it is empty.
+    /// </summary>
+    private void SweepLeftoverDrafts(IReadOnlyList<SessionInfo> rows)
+    {
+        if (_disposed || _searchQuery is not null) return;
+        foreach (var row in rows)
+        {
+            if (row.MessageCount != 0
+                || row.ClientSource != "gui"
+                || row.IsAgentRunning
+                || row.AgentWait is not null
+                || !string.IsNullOrEmpty(row.LastAgentActivityAt)
+                || row.ParentSessionId is not null
+                || row.Id == ActiveSessionId
+                || _drafts.Tracks(row.Id)
+                || !DateTimeOffset.TryParse(
+                    row.CreatedAt,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind,
+                    out var createdAt)
+                || createdAt >= OpenedAt
+                || !_sweptDrafts.Add(row.Id))
+            {
+                continue;
+            }
+
+            CleanupLater(row.Id);
         }
     }
 

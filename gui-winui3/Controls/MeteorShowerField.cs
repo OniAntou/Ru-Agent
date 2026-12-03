@@ -149,6 +149,7 @@ public sealed class MeteorShowerField : Canvas, IDisposable
 
         if (_rootVisual is not null)
         {
+            RetireMeteors();
             ElementCompositionPreview.SetElementChildVisual(this, null);
             _rootVisual.Dispose();
             _rootVisual = null;
@@ -407,6 +408,15 @@ public sealed class MeteorShowerField : Canvas, IDisposable
         _currentRestDuration = 0.35 + (Random.Shared.NextDouble() * 0.65);
     }
 
+    private void RetireMeteors()
+    {
+        if (_meteorVisuals is null) return;
+        foreach (var visual in _meteorVisuals)
+        {
+            visual.Retire();
+        }
+    }
+
     private void ResetSequence()
     {
         _phase = Phase.Idle;
@@ -475,6 +485,7 @@ public sealed class MeteorShowerField : Canvas, IDisposable
 
         if (_rootVisual is not null)
         {
+            RetireMeteors();
             ElementCompositionPreview.SetElementChildVisual(this, null);
             _rootVisual.Dispose();
             _rootVisual = null;
@@ -573,6 +584,15 @@ public sealed class MeteorShowerField : Canvas, IDisposable
     private sealed class MeteorVisual
     {
         public ContainerVisual Layer { get; }
+
+        /// <summary>
+        /// Counts launches and hides. A batch's completion only acts for the launch
+        /// that started it, and never after <see cref="Retire"/>: a theme change or
+        /// unload disposes the composition tree while a meteor is still in flight,
+        /// and touching the disposed layer threw ObjectDisposedException.
+        /// </summary>
+        private int _launch;
+        private bool _retired;
         private readonly SpriteVisual _outerMist;
         private readonly SpriteVisual _haloStreak;
         private readonly SpriteVisual _coreStreak;
@@ -660,8 +680,17 @@ public sealed class MeteorShowerField : Canvas, IDisposable
             Layer.Children.InsertAtTop(_headCore);
         }
 
+        /// <summary>Detaches in-flight completions before the layer is disposed.</summary>
+        public void Retire()
+        {
+            _retired = true;
+            _launch++;
+        }
+
         public void Hide()
         {
+            _launch++;
+            if (_retired) return;
             Layer.IsVisible = false;
             Layer.Opacity = 0;
             Layer.StopAnimation("Offset");
@@ -725,12 +754,14 @@ public sealed class MeteorShowerField : Canvas, IDisposable
             opacityAnim.InsertKeyFrame(0.96f, spec.Opacity);
             opacityAnim.InsertKeyFrame(1.0f, 0.0f);
 
+            var launch = ++_launch;
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             Layer.StartAnimation("Offset", offsetAnim);
             Layer.StartAnimation("Opacity", opacityAnim);
 
             batch.Completed += (s, e) =>
             {
+                if (_retired || launch != _launch) return;
                 Layer.IsVisible = false;
                 onCompleted?.Invoke();
             };

@@ -145,7 +145,11 @@ Asking first scales with what a wrong guess would cost: clear or cheap-to-redo w
 starts at once, and only expensive-to-redo, ambiguous work asks first. Without anyone
 to answer, the model states the reading it took and continues; it stops only at an
 irreversible decision that could go either way. ADR 0048's run endings and
-Host-intercepted `ask_user` remain the actual controls. Progress reporting is one
+Host-intercepted `ask_user` remain the actual controls. Because the conversation keeps only each
+run's prompt and final reply, a finished `ask_user` activity row carries the question and, once
+answered, a second line `Answer: <text>` (bounded to the activity detail limit); while the question is
+open the row carries no detail, since the question panel shows it. The answer route publishes the
+answered row to the live feed once the answer is durable; replay rebuilds the same row. Progress reporting is one
 opening sentence, minimal narration and a closing outcome without a recap. Project
 memory records what the user asked to remember, not model conclusions or one-run
 results. When `agent_spawn` is advertised, delegation uses non-overlapping,

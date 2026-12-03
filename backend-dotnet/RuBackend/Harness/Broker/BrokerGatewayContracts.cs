@@ -127,13 +127,42 @@ internal static class BrokerGatewayContracts
             image: image);
     }
 
+    /// <summary>The model-visible field that says the user approved this exact call.</summary>
+    internal const string ApprovalField = "approval";
+    internal const string UserApprovedValue = "user_approved";
+
+    /// <summary>
+    /// The output the model sees, marked when the call ran on the user's approval. The
+    /// authority's own output is never changed: the mark is added to a copy.
+    /// </summary>
+    internal static JsonObject WithApproval(JsonObject output, bool approvedByUser)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        if (!approvedByUser && !output.ContainsKey(ApprovalField)) return output;
+        // Only the Broker states an approval: a field of that name from a tool's own
+        // output is dropped. The mark goes first so a cut that keeps the head of a long
+        // result keeps it too.
+        var marked = new JsonObject();
+        if (approvedByUser) marked[ApprovalField] = UserApprovedValue;
+        foreach (var (name, value) in output)
+        {
+            if (name != ApprovalField) marked[name] = value?.DeepClone();
+        }
+        return marked;
+    }
+
     internal static ToolExecutionReceipt FailedReceipt(
         PreparedToolExecution execution,
         string code,
         string? safeSummary = null,
-        JsonObject? output = null)
+        JsonObject? output = null,
+        bool approvedByUser = false)
     {
         var content = new JsonObject { ["error"] = code };
+        if (approvedByUser)
+        {
+            content[ApprovalField] = UserApprovedValue;
+        }
         if (BoundRepairHint(safeSummary) is { } hint)
         {
             content["hint"] = hint;

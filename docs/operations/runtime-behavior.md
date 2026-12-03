@@ -378,8 +378,10 @@ shows `New Session` in the chosen workspace even before any messages exist;
 session polling preserves this temporary row. The first accepted chat uses the
 same ID and replaces the placeholder with its first prompt, then adopts the
 durable server title. Switching sessions or leaving Chat before sending hides
-the empty draft, as does restarting the app. This is a UI visibility rule:
-empty Host records are retained, and unrelated empty sessions stay hidden.
+the empty draft, as does restarting the app. A hidden draft's Host record is
+deleted shortly after if it is still empty, and on start the app removes empty
+GUI drafts left by an earlier run (closed or crashed with a draft open). CLI
+sessions and sessions with any messages or activity are never touched.
 Log, Diagnostics, and Settings retain their existing layout
 in this phase while inheriting the active shared Light or Dark token set.
 The application keeps Light as its fallback and MainWindow can request the

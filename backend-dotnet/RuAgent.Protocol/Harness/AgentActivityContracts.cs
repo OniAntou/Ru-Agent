@@ -51,6 +51,29 @@ public static class AgentTodoStatuses
 }
 
 /// <summary>
+/// The shape of a finished <c>ask_user</c> row's detail: the question, then, when the user
+/// answered, a second line that starts with <see cref="AnswerPrefix"/>. Clients render the
+/// pair; the conversation itself keeps only each run's prompt and final reply.
+/// </summary>
+public static class AgentQuestionActivity
+{
+    public const string ToolDisplay = "Question";
+    public const string AnswerPrefix = "Answer: ";
+
+    /// <summary>"question → answer" on one line, or the question alone.</summary>
+    public static string OneLine(string? detail)
+    {
+        if (string.IsNullOrWhiteSpace(detail)) return string.Empty;
+        var lines = detail.Trim().Split('\n', 2);
+        var question = lines[0].Trim();
+        if (lines.Length < 2 || !lines[1].StartsWith(AnswerPrefix, StringComparison.Ordinal)) return question;
+        var answer = string.Join(' ', lines[1][AnswerPrefix.Length..]
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return answer.Length == 0 ? question : $"{question} → {answer}";
+    }
+}
+
+/// <summary>
 /// One row of the agent's task list.
 /// </summary>
 /// <remarks>

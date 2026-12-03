@@ -91,6 +91,13 @@ surfaces from Phase 3:
     durable pattern when one was saved, the exact intent otherwise, and external-directory approvals
     keep the Broker folder grant and write no entry — so a matching call — including later in the
     same run — evaluates as allowed without another prompt.
+  - The model never sees the approval card. A call that ran after the user approved it carries
+    `"approval":"user_approved"` in its tool result (success or failure); a call allowed by policy or by
+    a remembered intent without a card in this run carries no such field. The mark is the result's first
+    field, so a result cut to its head keeps it, and a top-level `approval` field in a tool's own output is
+    dropped: only the Broker states an approval. The Broker records the
+    approved tool call ID when the Host routes an allow, and that record outlives lease changes but grants
+    nothing by itself.
   - Approvals use first-writer-wins `approval_stale`, matcher preview, 30-min expiry, old-snapshot
     execution ordering, and explicit rules deny before ask before allow.
   - Different sessions always share a workspace;

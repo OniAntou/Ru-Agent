@@ -176,6 +176,46 @@ public sealed partial class SessionSidebarViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Empty_gui_drafts_left_by_an_earlier_run_are_tidied_once()
+    {
+        var leftover = Session("leftover", "Cuộc trò chuyện mới");
+        leftover.MessageCount = 0;
+        leftover.ClientSource = "gui";
+        var cli = Session("cli-empty", "CLI");
+        cli.MessageCount = 0;
+        cli.ClientSource = "cli";
+        var fresh = Session("fresh", "New");
+        fresh.MessageCount = 0;
+        fresh.ClientSource = "gui";
+        fresh.CreatedAt = "2026-10-21T00:00:00Z";
+        var started = Session("started", "Work");
+        started.ClientSource = "gui";
+        var backend = new FakeSessions(leftover, cli, fresh, started);
+        var viewModel = new SessionSidebarViewModel(
+            backend,
+            action => action(),
+            new SidebarOrganizationStore(Path.Combine(_root, "organization.json")),
+            new WorkspaceGroupPreferenceStore(Path.Combine(_root, "groups.json")),
+            new WorkspacePinStore(Path.Combine(_root, "pins.json")),
+            new SessionWorkspaceMapStore(Path.Combine(_root, "workspaces.json")))
+        {
+            DraftCleanupDelay = TimeSpan.Zero,
+            OpenedAt = DateTimeOffset.Parse("2026-10-20T12:00:00Z", System.Globalization.CultureInfo.InvariantCulture),
+        };
+        viewModel.SetAppRoot(AppRoot);
+        viewModel.SetRefreshActive(true);
+
+        Assert.True(await viewModel.RefreshAsync());
+        await backend.WaitForCleanupAsync("leftover");
+        Assert.True(await viewModel.RefreshAsync());
+        await Task.Delay(50);
+
+        // Only the GUI's own empty session from before this run goes; a CLI session, one
+        // created since the app opened and a started chat stay, and each is asked once.
+        Assert.Equal(["leftover"], backend.CleanedUp.ToArray());
+    }
+
+    [Fact]
     public async Task A_create_overtaken_by_a_newer_navigation_is_dropped()
     {
         var backend = new FakeSessions(Session("old", "Existing"));

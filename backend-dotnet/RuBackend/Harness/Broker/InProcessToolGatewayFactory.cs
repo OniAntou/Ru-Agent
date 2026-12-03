@@ -411,9 +411,15 @@ public sealed partial class InProcessToolGatewayFactory : IToolGatewayFactory
             return (false, null, null);
         }
 
-        return await gateway
+        var response = await gateway
             .RespondApprovalAsync(brokerApprovalId, command, argsKey, cancellationToken)
             .ConfigureAwait(false);
+        if (response.Authorized)
+        {
+            _approvals.RecordUserApproval(runId, lease, hostApprovalId);
+        }
+
+        return response;
     }
 
     /// <summary>

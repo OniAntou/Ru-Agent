@@ -42,6 +42,25 @@ public sealed partial class StructuredTranscriptWorkflowTests
         });
 
     [Fact]
+    public Task An_answered_question_row_shows_the_question_and_the_answer() =>
+        RunWorker(async ui =>
+        {
+            ui.Renderer.BeginTurn();
+            var activity = InspectionActivity("asked", AgentActivityKind.Status, AgentQuestionActivity.ToolDisplay) with
+            {
+                Detail = "Which branch?\n" + AgentQuestionActivity.AnswerPrefix + "main",
+            };
+            ui.Renderer.Transcript.ApplyActivity(activity);
+            SettleInspectionActivity(ui.Renderer, 1);
+            ui.Renderer.Transcript.EndTurn(TuiTurnOutcome.Completed, null);
+            await ui.OnUi(() =>
+            {
+                var row = Assert.Single(ui.View.Lines, row => row.Style == TranscriptStyle.Tool);
+                Assert.Contains("Which branch? → main", row.Text);
+            });
+        });
+
+    [Fact]
     public Task Late_failure_after_a_compact_success_is_visible_and_counted_once() =>
         RunWorker(async ui =>
         {

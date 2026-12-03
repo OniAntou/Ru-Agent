@@ -180,6 +180,8 @@ public static class AgentActivityProjector
                 ? ExtractSkillTarget(proposal)
             : kind == AgentActivityKind.Advisor
                 ? ExtractAdvisorTarget(proposal)
+            : proposal.ToolId == "ask_user"
+                ? ExtractQuestionAndAnswer(proposal, state, receipt)
             : state == AgentActivityState.Started && kind == AgentActivityKind.Edit
                 ? ExtractEditPreview(proposal)
                 : null;
@@ -215,6 +217,60 @@ public static class AgentActivityProjector
                 : null,
             ImagePayloadId: imagePayload?.Value);
     }
+
+    /// <summary>
+    /// The question a finished <c>ask_user</c> row asked and, when answered, the user's
+    /// answer. The conversation keeps only each run's prompt and final reply, so without
+    /// this the reply that followed answered nothing visible. While the question is open
+    /// the question panel shows it, so the row carries nothing.
+    /// </summary>
+    private static string? ExtractQuestionAndAnswer(
+        ToolProposal proposal,
+        AgentActivityState state,
+        ToolExecutionReceipt? receipt)
+    {
+        if (proposal.Arguments.ValueKind != JsonValueKind.Object
+            || !proposal.Arguments.TryGetProperty("question", out var questionValue)
+            || questionValue.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        if (state is AgentActivityState.Started or AgentActivityState.Waiting) return null;
+        // One line, so the answer is always the second line of the detail.
+        var question = string.Join(' ', questionValue.GetString()!
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (question.Length == 0 || question.Contains('\0')) return null;
+        if (state != AgentActivityState.Completed
+            || receipt is null
+            || receipt.Outcome != ToolExecutionOutcome.Succeeded
+            || receipt.ContentEncoding != HarnessPayloadEncoding.Utf8Text
+            || receipt.ModelContent.IsEmpty)
+        {
+            return question;
+        }
+
+        string answer;
+        try
+        {
+            answer = new System.Text.UTF8Encoding(false, true).GetString(receipt.ModelContent.Span).Trim();
+        }
+        catch (System.Text.DecoderFallbackException)
+        {
+            return question;
+        }
+
+        if (answer.Length == 0 || answer.Contains('\0')) return question;
+        var detail = question + "\n" + AnswerPrefix + answer;
+        if (detail.Length <= MaximumDetailLength) return detail;
+        // A long answer is cut, never the whole row: the protocol rejects an oversized detail.
+        var length = MaximumDetailLength - 1;
+        if (char.IsHighSurrogate(detail[length - 1])) length--;
+        return detail[..length].TrimEnd() + "…";
+    }
+
+    /// <summary>Marks the user's answer under the question on an <c>ask_user</c> row.</summary>
+    public const string AnswerPrefix = AgentQuestionActivity.AnswerPrefix;
 
     /// <summary>
     /// The skill a row loaded, or "search: query" for a catalog search. Names are
@@ -759,7 +815,7 @@ public static class AgentActivityProjector
             ("advisor", _) => "Advisor",
             ("browser", _) => "Browser",
             // Host-intercepted, but its proposal is durable and replays as a row.
-            ("ask_user", _) => "Question",
+            ("ask_user", _) => AgentQuestionActivity.ToolDisplay,
             _ => null,
         };
 

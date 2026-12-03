@@ -45,6 +45,37 @@ public sealed partial class AgentApprovalEndpointTests
         return json.GetProperty("session_id").GetString()!;
     }
 
+    /// <summary>
+    /// The approval mark wherever the payload envelope keeps the tool output: as an
+    /// object or as its serialized JSON text.
+    /// </summary>
+    private static string? FindApprovalMark(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                if (obj["approval"] is JsonValue mark && mark.TryGetValue<string>(out var value)) return value;
+                foreach (var (_, child) in obj)
+                {
+                    if (FindApprovalMark(child) is { } nested) return nested;
+                }
+
+                return null;
+            case JsonArray array:
+                foreach (var child in array)
+                {
+                    if (FindApprovalMark(child) is { } nested) return nested;
+                }
+
+                return null;
+            case JsonValue text when text.TryGetValue<string>(out var raw) && raw.TrimStart().StartsWith('{'):
+                try { return FindApprovalMark(JsonNode.Parse(raw)); }
+                catch (JsonException) { return null; }
+            default:
+                return null;
+        }
+    }
+
     private static string CreateTempWorkspace(out RuBackend.Business.DataPaths dataPaths)
     {
         var root = Path.Combine(Path.GetTempPath(), "ru-approval-test-" + Guid.NewGuid().ToString("N"));
@@ -793,7 +824,27 @@ public sealed partial class AgentApprovalEndpointTests
                 "second identical call asked again instead of reusing the session allow");
             var events = await ReadEventsAsync(client, runId);
             Assert.Equal(1, events.Count(e => e.TryGetProperty("event_type", out var type) && type.GetString() == "approval.requested"));
-            Assert.Equal(2, events.Count(e => e.TryGetProperty("event_type", out var type) && type.GetString() == "tool.execution_completed"));
+            var completions = events
+                .Where(e => e.TryGetProperty("event_type", out var type) && type.GetString() == "tool.execution_completed")
+                .ToList();
+            Assert.Equal(2, completions.Count);
+
+            // The model never sees the approval card, so the result it reads is the
+            // only evidence. The approved call says so; the call the run's allow
+            // covered needed no approval and must not claim one.
+            var approvalMarks = new List<string?>();
+            var raw = new List<string>();
+            foreach (var completion in completions)
+            {
+                var payloadId = completion.GetProperty("payload_ref").GetString();
+                var text = await client.GetStringAsync($"/agent/v1/runs/{runId}/payloads/{payloadId}");
+                raw.Add(text);
+                approvalMarks.Add(FindApprovalMark(JsonNode.Parse(text)));
+            }
+
+            Assert.True(
+                approvalMarks.SequenceEqual(new string?[] { "user_approved", null }),
+                "approval marks: " + string.Join(" | ", raw));
         }
         finally
         {

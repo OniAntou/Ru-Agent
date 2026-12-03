@@ -40,6 +40,10 @@ public sealed class ActivityRowHeadlineTests
         Assert.Equal("github › list_issues", Item(AgentActivityKind.Mcp, AgentActivityState.Completed, detail: "github › list_issues").RowSubject);
         Assert.Equal("invoice-check", Item(AgentActivityKind.Skill, AgentActivityState.Completed, detail: "invoice-check").RowSubject);
         Assert.Equal("claude-opus-5-5", Item(AgentActivityKind.Advisor, AgentActivityState.Completed, detail: "claude-opus-5-5").RowSubject);
+        Assert.Equal("Which branch? → main", Item(AgentActivityKind.Status, AgentActivityState.Completed,
+            toolDisplay: "Question", detail: "Which branch?\nAnswer: main").RowSubject);
+        Assert.Equal("Which branch?", Item(AgentActivityKind.Status, AgentActivityState.Failed,
+            toolDisplay: "Question", detail: "Which branch?").RowSubject);
         var search = Item(AgentActivityKind.Skill, AgentActivityState.Completed, detail: "search: pdf");
         Assert.Equal("\"pdf\"", search.RowSubject);
         Assert.Equal("Searched skills", search.RowVerb);

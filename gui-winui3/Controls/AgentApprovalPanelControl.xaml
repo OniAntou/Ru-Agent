@@ -10,9 +10,7 @@
     <Border x:Name="Panel"
             Visibility="Collapsed"
             Background="{StaticResource RuBackdropSurfaceBrush}"
-            BorderBrush="{StaticResource RuHairlineBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource AppCardCornerRadius}"
+            CornerRadius="{StaticResource AppModalCornerRadius}"
             Padding="12,10"
             Margin="0,0,0,4"
             KeyDown="OnPanelKeyDown"
@@ -20,12 +18,11 @@
         <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
             <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <FontIcon Glyph="&#xE7BA;" FontSize="13" Foreground="{StaticResource RuWarningBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="PERMISSION REQUIRED"
+                <TextBlock Text="Permission required"
                            FontFamily="{StaticResource RuUiFontFamily}"
-                           FontSize="10.5"
+                           FontSize="13"
                            FontWeight="SemiBold"
-                           CharacterSpacing="100"
-                           Foreground="{StaticResource RuWarningBrush}"
+                           Foreground="{StaticResource RuInkBrush}"
                            VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock x:Name="SummaryText"
@@ -42,8 +39,6 @@
                     Grid.Row="2"
                     Visibility="Collapsed"
                     Background="{StaticResource RuBackdropInsetBrush}"
-                    BorderBrush="{StaticResource RuHairlineBrush}"
-                    BorderThickness="1"
                     CornerRadius="{StaticResource AppInsetCornerRadius}"
                     Padding="8,6">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -97,10 +92,9 @@
                          Visibility="Collapsed"
                          AutomationProperties.AutomationId="AgentRememberButton"
                          AutomationProperties.Name="Always allow and remember this action as a project rule"
-                         Background="Transparent"
+                         Background="{StaticResource RuBackdropBubbleBrush}"
                          Foreground="{StaticResource RuInkBrush}"
-                         BorderBrush="{StaticResource RuHairlineBrush}"
-                         BorderThickness="1"
+                         BorderThickness="0"
                          CornerRadius="{StaticResource AppControlCornerRadius}"
                          Padding="12,5"
                          Height="30">
@@ -119,10 +113,9 @@
                         Click="OnDenyClick"
                         AutomationProperties.AutomationId="AgentDenyButton"
                         AutomationProperties.Name="Deny agent action"
-                        Background="Transparent"
+                        Background="{StaticResource RuBackdropBubbleBrush}"
                         Foreground="{StaticResource RuInkBrush}"
-                        BorderBrush="{StaticResource RuHairlineBrush}"
-                        BorderThickness="1"
+                        BorderThickness="0"
                         CornerRadius="{StaticResource AppControlCornerRadius}"
                         Padding="12,5"
                         Height="30">

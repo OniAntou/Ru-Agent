@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **style(gui)**: The permission, question and workspace trust cards are borderless and rounder, with fewer icon boxes.
+  Their buttons, order, focus, keys and permission wording are unchanged.
+
 - **fix(gui)**: Sidebar navigation no longer keeps the previous theme's colour, Escape clears the Settings search
   before closing Settings, which also forgets the search on close, and Customize uses the shared corner and spacing
   scales.

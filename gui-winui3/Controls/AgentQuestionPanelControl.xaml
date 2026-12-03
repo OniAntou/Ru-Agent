@@ -14,42 +14,18 @@
             Visibility="Collapsed"
             Background="{StaticResource RuBackdropSurfaceBrush}"
             BorderThickness="0"
-            CornerRadius="{StaticResource AppCardCornerRadius}"
+            CornerRadius="{StaticResource AppModalCornerRadius}"
             Padding="16,14"
             Margin="0,0,0,4"
             Translation="0,0,8"
             Shadow="{StaticResource RuRestShadow}"
             KeyDown="OnPanelKeyDown"
-            AutomationProperties.AutomationId="AgentQuestionPanel">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                <Border Grid.Column="0"
-                        Width="28"
-                        Height="28"
-                        CornerRadius="8"
-                        Background="{StaticResource RuAccentSoftBrush}">
-                    <FontIcon Glyph="&#xE897;"
-                              FontSize="14"
-                              Foreground="{StaticResource RuAccentBrush}"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center" />
-                </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                    <TextBlock Text="Agent question"
-                               FontFamily="{StaticResource RuUiFontFamily}"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource RuMutedBrush}" />
-                    <TextBlock Text="Reply to resume the run"
-                               FontFamily="{StaticResource RuUiFontFamily}"
-                               FontSize="11"
-                               Foreground="{StaticResource RuMutedBrush}" />
-                </StackPanel>
-            </Grid>
-            <!-- The question is what the user must answer, so it carries the card:
-                 ink at reading size, above the muted header that only names the card. -->
+            AutomationProperties.AutomationId="AgentQuestionPanel"
+            AutomationProperties.Name="Agent question">
+        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+            <!-- The question is what the user must answer, so it opens the card. -->
             <TextBlock x:Name="QuestionText"
-                       Grid.Row="1"
+                       Grid.Row="0"
                        TextWrapping="Wrap"
                        FontFamily="{StaticResource RuUiFontFamily}"
                        FontSize="15"
@@ -58,7 +34,7 @@
                        Foreground="{StaticResource RuInkBrush}"
                        AutomationProperties.AutomationId="AgentQuestionText"
                        AutomationProperties.LiveSetting="Polite" />
-            <ScrollViewer Grid.Row="2"
+            <ScrollViewer Grid.Row="1"
                           MaxHeight="200"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
@@ -78,30 +54,24 @@
                                     MinHeight="40"
                                     Padding="0"
                                     AutomationProperties.Name="{Binding}"
-                                    Background="{StaticResource RuBackdropInsetBrush}"
+                                    Background="{StaticResource RuBackdropBubbleBrush}"
                                     Foreground="{StaticResource RuInkBrush}"
                                     BorderThickness="0"
                                     CornerRadius="{StaticResource AppInsetCornerRadius}">
-                                <Grid ColumnDefinitions="*,Auto" Padding="12,6">
+                                <Grid Padding="12,6">
                                     <TextBlock Text="{Binding}"
                                                TextWrapping="Wrap"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="13"
                                                VerticalAlignment="Center"
                                                Foreground="{StaticResource RuInkBrush}" />
-                                    <FontIcon Grid.Column="1"
-                                              Glyph="&#xE76C;"
-                                              FontSize="12"
-                                              Foreground="{StaticResource RuMutedBrush}"
-                                              VerticalAlignment="Center"
-                                              Margin="8,0,0,0" />
                                 </Grid>
                             </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
-            <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox x:Name="AnswerTextBox"
                          Grid.Column="0"
                          PlaceholderText="Type your answer"

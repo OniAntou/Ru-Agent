@@ -17,25 +17,14 @@
     <Border x:Name="Panel"
             Visibility="Collapsed"
             Background="{StaticResource RuBackdropSurfaceBrush}"
-            BorderBrush="{StaticResource RuHairlineBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource AppCardCornerRadius}"
+            CornerRadius="{StaticResource AppModalCornerRadius}"
             Padding="16,14"
             Margin="0,0,0,4"
             KeyDown="OnPanelKeyDown"
             AutomationProperties.AutomationId="WorkspaceTrustPanel"
             AutomationProperties.Name="Workspace trust">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <Border Width="28" Height="28" VerticalAlignment="Top"
-                    CornerRadius="{StaticResource AppControlCornerRadius}"
-                    Background="{StaticResource RuAccentSoftBrush}">
-                <FontIcon Glyph="&#xEA18;" FontSize="15"
-                          Foreground="{StaticResource RuWarningBrush}"
-                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                          AutomationProperties.AccessibilityView="Raw" />
-            </Border>
-
-            <StackPanel Grid.Column="1" Spacing="10">
+        <Grid>
+            <StackPanel Spacing="8">
                 <TextBlock x:Name="TitleText"
                            FontFamily="{StaticResource RuUiFontFamily}"
                            FontSize="14"
@@ -51,8 +40,6 @@
                            Foreground="{StaticResource RuMutedBrush}" />
 
                 <Border Background="{StaticResource RuBackdropInsetBrush}"
-                        BorderBrush="{StaticResource RuHairlineBrush}"
-                        BorderThickness="1"
                         CornerRadius="{StaticResource AppInsetCornerRadius}"
                         Padding="10,8">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -90,10 +77,9 @@
                             Click="OnCancelClick"
                             AutomationProperties.AutomationId="WorkspaceTrustCancelButton"
                             AutomationProperties.Name="Cancel, do not trust this workspace"
-                            Background="Transparent"
+                            Background="{StaticResource RuBackdropBubbleBrush}"
                             Foreground="{StaticResource RuInkBrush}"
-                            BorderBrush="{StaticResource RuHairlineBrush}"
-                            BorderThickness="1"
+                            BorderThickness="0"
                             CornerRadius="{StaticResource AppControlCornerRadius}"
                             Padding="14,6"
                             Height="32">

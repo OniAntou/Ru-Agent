@@ -75,7 +75,7 @@ public sealed partial class AgentSidePanelControl
             ? (Brush)Application.Current.Resources["RuBackdropSurfaceBrush"]
             : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         chip.BorderBrush = isActive
-            ? (Brush)Application.Current.Resources["RuLineBrush"]
+            ? (Brush)Application.Current.Resources["RuHairlineBrush"]
             : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         labelText.Foreground = (Brush)Application.Current.Resources[raised ? "RuInkBrush" : "RuMutedBrush"];
         labelText.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal;

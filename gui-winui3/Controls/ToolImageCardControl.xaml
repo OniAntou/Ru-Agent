@@ -16,7 +16,7 @@
       the open link, never inside it, so a button is not nested in a button.
     -->
     <Border Background="{StaticResource RuBackdropSurfaceBrush}"
-            BorderBrush="{StaticResource RuLineBrush}" BorderThickness="1"
+            BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
             CornerRadius="{StaticResource AppCardCornerRadius}"
             HorizontalAlignment="Left">
         <Grid>

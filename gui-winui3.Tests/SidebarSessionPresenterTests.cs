@@ -73,7 +73,7 @@ public sealed class SidebarSessionPresenterTests
             sessions, "C:\\app", new SidebarOrganizationPreferences(), [],
             activeSessionId: "old", expanded: (_, fallback) => fallback, showAll: _ => false);
 
-        Assert.Equal(new[] { "WORKSPACES", "project", "RECENTS", "CLI SESSIONS" },
+        Assert.Equal(new[] { "Workspaces", "project", "Recents", "CLI sessions" },
             result.Rows.Select(row => row switch
             {
                 SidebarSectionRow section => section.Label,
@@ -102,9 +102,9 @@ public sealed class SidebarSessionPresenterTests
             activeSessionId: null, expanded: (_, fallback) => fallback, showAll: _ => false);
 
         Assert.Equal(
-            new[] { "WORKSPACES", "RECENTS", "CLI SESSIONS" },
+            new[] { "Workspaces", "Recents", "CLI sessions" },
             result.Rows.OfType<SidebarSectionRow>().Select(section => section.Label));
-        // Each section says what it holds when it is empty, WORKSPACES included.
+        // Each section says what it holds when it is empty, Workspaces included.
         Assert.Equal(
             new[] { SidebarSessionPresenter.NoWorkspacesLabel, "No recent sessions", "No CLI sessions" },
             result.Rows.OfType<SidebarEmptyRow>().Select(empty => empty.Label));

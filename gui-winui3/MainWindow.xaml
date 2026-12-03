@@ -18,18 +18,8 @@
                 <Setter Property="Foreground" Value="{StaticResource RuInkBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
-                <Setter Property="Background">
-                    <Setter.Value>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="{ThemeResource RuNewChatStartColor}" Offset="0" />
-                            <GradientStop Color="{ThemeResource RuNewChatMiddleColor}" Offset="0.5" />
-                            <GradientStop Color="{ThemeResource RuNewChatEndColor}" Offset="1" />
-                        </LinearGradientBrush>
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="BorderBrush">
-                    <Setter.Value><SolidColorBrush Color="{ThemeResource RuNewChatBorderColor}" /></Setter.Value>
-                </Setter>
+                <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource RuHairlineBrush}" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
@@ -392,7 +382,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <FontIcon Glyph="&#xE81C;" FontSize="12" Width="14" Height="14" Foreground="{StaticResource RuMutedBrush}"
                                       IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
-                            <TextBlock x:Name="RecentsHeader" Text="RECENTS" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="RecentsHeader" Text="Recents" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                         <FontIcon Grid.Column="1" Glyph="{x:Bind ChevronGlyph}" FontSize="10" Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
                     </Grid>
@@ -409,7 +399,7 @@
                                   Stroke="{StaticResource RuMutedBrush}" StrokeThickness="1.2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                   IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
-                            <TextBlock Text="{x:Bind Label}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{x:Bind Label}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                         <FontIcon Grid.Column="1" Glyph="{x:Bind ChevronGlyph}" FontSize="10" Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
                     </Grid>
@@ -424,7 +414,7 @@
                                           Data="M2,2 H6 V6 H2 Z M8,2 H12 V6 H8 Z M2,8 H6 V12 H2 Z M8,8 H12 V12 H8 Z"
                                           Stroke="{StaticResource RuMutedBrush}" StrokeThickness="1.2" StrokeLineJoin="Round"
                                           IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
-                                    <TextBlock x:Name="WorkspaceHeader" Text="WORKSPACES" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" FontWeight="Bold"
+                                    <TextBlock x:Name="WorkspaceHeader" Text="Workspaces" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12" FontWeight="SemiBold"
                                                Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
                                 </StackPanel>
                                 <Button x:Name="WorkspaceNewButton" Grid.Column="1" Click="OnWorkspaceAddClick" Background="Transparent" BorderThickness="0" Padding="6,4"
@@ -463,7 +453,7 @@
                             <Border x:Name="HoverFill" Opacity="0" IsHitTestVisible="False" CornerRadius="{TemplateBinding CornerRadius}" Background="{StaticResource RuSurfaceBrush}" />
                             <Border x:Name="StrongFill" Opacity="0" IsHitTestVisible="False" CornerRadius="{TemplateBinding CornerRadius}" Background="{StaticResource RuLineBrush}" />
                             <Border x:Name="SelectFill" Opacity="0" IsHitTestVisible="False" CornerRadius="{TemplateBinding CornerRadius}" Background="{StaticResource RuAccentSoftBrush}" />
-                            <Border x:Name="SelectEdge" Opacity="0" IsHitTestVisible="False" CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{StaticResource RuLineBrush}" BorderThickness="1" />
+                            <Border x:Name="SelectEdge" Opacity="0" IsHitTestVisible="False" CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1" />
                             <Border x:Name="StrongEdge" Opacity="0" IsHitTestVisible="False" CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{StaticResource RuMutedBrush}" BorderThickness="1" />
                             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" />
@@ -825,7 +815,7 @@
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Top"
                     Background="{StaticResource RuSurfaceBrush}"
-                    BorderBrush="{StaticResource RuLineBrush}"
+                    BorderBrush="{StaticResource RuHairlineBrush}"
                     BorderThickness="1"
                     CornerRadius="{StaticResource AppCardCornerRadius}"
                     Translation="0,0,24"
@@ -848,7 +838,7 @@
                                  PreviewKeyDown="OnCommandPaletteQueryKeyDown"
                                  AutomationProperties.Name="Search commands and sessions" />
                     </Grid>
-                    <Border Grid.Row="1" Height="1" Background="{StaticResource RuLineBrush}" />
+                    <Border Grid.Row="1" Height="1" Background="{StaticResource RuHairlineBrush}" />
                     <ListView x:Name="CommandPaletteList"
                               Grid.Row="2"
                               Padding="6"
@@ -892,7 +882,7 @@
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                         <Border Visibility="{x:Bind HasShortcut}"
                                                 Padding="6,2"
-                                                BorderBrush="{StaticResource RuLineBrush}"
+                                                BorderBrush="{StaticResource RuHairlineBrush}"
                                                 BorderThickness="1"
                                                 CornerRadius="{StaticResource AppMicroPillCornerRadius}">
                                             <TextBlock Text="{x:Bind Shortcut}"
@@ -919,7 +909,7 @@
                                FontSize="13"
                                Foreground="{StaticResource RuMutedBrush}" />
                     <Border Grid.Row="3"
-                            BorderBrush="{StaticResource RuLineBrush}"
+                            BorderBrush="{StaticResource RuHairlineBrush}"
                             BorderThickness="0,1,0,0"
                             Padding="16,8">
                         <TextBlock Text="&#x2191; &#x2193; to move &#xB7; Enter to run &#xB7; Esc to close"

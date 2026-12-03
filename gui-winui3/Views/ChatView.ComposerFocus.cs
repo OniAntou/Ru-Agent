@@ -12,7 +12,7 @@ public sealed partial class ChatView
 {
     private void OnComposerFocusChanged(object sender, RoutedEventArgs e)
     {
-        var key = ChatInputTextBox.FocusState == FocusState.Unfocused ? "RuLineBrush" : "RuMutedBrush";
+        var key = ChatInputTextBox.FocusState == FocusState.Unfocused ? "RuHairlineBrush" : "RuMutedBrush";
         UiMotion.FadeBrush(InputBorder, Border.BorderBrushProperty, (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[key]);
     }
 }

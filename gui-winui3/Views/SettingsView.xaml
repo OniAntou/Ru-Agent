@@ -103,7 +103,7 @@
         <!-- ==================== LEFT COLUMN: SIDEBAR ==================== -->
         <Border x:Name="SettingsNavigation" Grid.Column="0" Grid.RowSpan="2"
                 Background="{StaticResource RuCanvasBrush}"
-                BorderBrush="{StaticResource RuLineBrush}"
+                BorderBrush="{StaticResource RuHairlineBrush}"
                 BorderThickness="0,0,1,0">
             <Grid Padding="12,16,12,16">
                 <ScrollViewer x:Name="SettingsNavigationScroll"
@@ -166,12 +166,12 @@
         <!-- ==================== RIGHT COLUMN: CONTENT ==================== -->
         <Grid x:Name="SettingsBody" Grid.Column="1" Grid.RowSpan="2" Background="{StaticResource RuSurfaceBrush}" RowDefinitions="Auto,*">
             <!-- Header Bar (Category Title & Subtitle) -->
-            <Grid Grid.Row="0" Padding="28,20,56,16" BorderBrush="{StaticResource RuLineBrush}" BorderThickness="0,0,0,1">
+            <Grid Grid.Row="0" Padding="28,20,56,16" BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="0,0,0,1">
                 <StackPanel Spacing="4">
                     <TextBlock x:Name="CategoryTitleText"
                                Text="General"
                                FontSize="20"
-                               FontWeight="Bold"
+                               FontWeight="SemiBold"
                                FontFamily="{StaticResource RuDisplayFontFamily}"
                                Foreground="{StaticResource RuInkBrush}" />
                     <TextBlock x:Name="CategorySubtitleText"
@@ -205,7 +205,7 @@
                                         VerticalAlignment="Center"
                                         Padding="3"
                                         Background="{StaticResource RuCanvasBrush}"
-                                        BorderBrush="{StaticResource RuLineBrush}"
+                                        BorderBrush="{StaticResource RuHairlineBrush}"
                                         BorderThickness="1"
                                         CornerRadius="{StaticResource AppControlCornerRadius}"
                                         AutomationProperties.Name="Appearance theme">
@@ -299,7 +299,7 @@
                                     VerticalAlignment="Center"
                                     Padding="3"
                                     Background="{StaticResource RuCanvasBrush}"
-                                    BorderBrush="{StaticResource RuLineBrush}"
+                                    BorderBrush="{StaticResource RuHairlineBrush}"
                                     BorderThickness="1"
                                     CornerRadius="{StaticResource AppControlCornerRadius}"
                                     AutomationProperties.LabeledBy="{Binding ElementName=AgentActivityStyleLabel}">
@@ -668,7 +668,7 @@
                                                         </TextBox.Resources>
                                                     </TextBox>
                                                 </Grid>
-                                                <Border Height="1" Background="{StaticResource RuLineBrush}" Opacity="0.5" />
+                                                <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                                                 <!--
                                                   Small, letter-spaced, muted: a section label
                                                   that names the list and then gets out of the
@@ -795,7 +795,7 @@
                         <StackPanel Spacing="12">
                             <TextBlock Text="Your providers" Style="{StaticResource SettingLabelStyle}" />
                             <Border x:Name="ProvidersEmptyState" Padding="20" BorderThickness="1"
-                                    BorderBrush="{StaticResource RuLineBrush}" CornerRadius="12"
+                                    BorderBrush="{StaticResource RuHairlineBrush}" CornerRadius="12"
                                     Visibility="{x:Bind ViewModel.HasNoConfiguredProviders, Mode=OneWay}">
                                 <StackPanel Spacing="6">
                                     <TextBlock Text="No providers added yet" Style="{StaticResource SettingLabelStyle}" />
@@ -817,7 +817,7 @@
                                                            TextTrimming="CharacterEllipsis" />
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                                     <Border Padding="5,1" CornerRadius="3" BorderThickness="1"
-                                                            BorderBrush="{StaticResource RuLineBrush}" Visibility="{x:Bind IsCustom}">
+                                                            BorderBrush="{StaticResource RuHairlineBrush}" Visibility="{x:Bind IsCustom}">
                                                         <TextBlock Text="Custom" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
                                                     </Border>
                                                     <TextBlock Text="{x:Bind Status}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12" Foreground="{StaticResource RuMutedBrush}"
@@ -858,7 +858,7 @@
                             </StackPanel>
                             <!-- Provider API key row: the key comes before the test. -->
                             <StackPanel x:Name="ModelsDevApiKeyRow" Spacing="16" Visibility="{x:Bind ViewModel.IsModelsDevKeyVisible, Mode=OneWay}">
-                                <Border Height="1" Background="{StaticResource RuLineBrush}" Opacity="0.6" />
+                                <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                                 <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                         <TextBlock x:Name="ModelsDevApiKeyLabel" Text="{x:Bind ViewModel.ModelsDevKeyLabel, Mode=OneWay}" Style="{StaticResource SettingLabelStyle}" />
@@ -902,7 +902,7 @@
 
                             <!-- Custom Endpoint URL Row -->
                             <StackPanel x:Name="CustomEndpointRow" Spacing="16" Visibility="{x:Bind ViewModel.IsCustomProviderVisible, Mode=OneWay}">
-                                <Border Height="1" Background="{StaticResource RuLineBrush}" Opacity="0.6" />
+                                <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                                 <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                         <TextBlock x:Name="CustomServerUrlLabel" Text="Custom Server URL" Style="{StaticResource SettingLabelStyle}" />
@@ -921,7 +921,7 @@
 
                             <!-- Custom API Key Row -->
                             <StackPanel x:Name="CustomApiKeyRow" Spacing="16" Visibility="{x:Bind ViewModel.IsCustomProviderVisible, Mode=OneWay}">
-                                <Border Height="1" Background="{StaticResource RuLineBrush}" Opacity="0.6" />
+                                <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                                 <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                         <TextBlock x:Name="CustomApiKeyLabel" Text="Custom API Key" Style="{StaticResource SettingLabelStyle}" />
@@ -991,7 +991,7 @@
                                         Command="{x:Bind ViewModel.TestConnectionCommand}" />
                             </Grid>
 
-                            <Border Height="1" Background="{StaticResource RuLineBrush}" Opacity="0.6" />
+                            <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                             <TextBlock Text="Keys are stored in Windows Credential Manager and sent only to the provider you choose."
                                        Style="{StaticResource SettingDescStyle}"
                                        TextWrapping="Wrap" />
@@ -1031,7 +1031,7 @@
                                         <Setter Property="VerticalContentAlignment" Value="Top" />
                                         <Setter Property="Padding" Value="12" />
                                         <Setter Property="BorderThickness" Value="1" />
-                                        <Setter Property="BorderBrush" Value="{StaticResource RuLineBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource RuHairlineBrush}" />
                                         <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
                                         <Setter Property="Background" Value="Transparent" />
                                     </Style>
@@ -1217,7 +1217,7 @@
                                 </StackPanel>
                             </Grid>
                             <ProgressBar x:Name="UpdateProgress" Minimum="0" Maximum="100" MinHeight="2" Visibility="Collapsed" />
-                            <Border Height="1" Background="{StaticResource RuLineBrush}" Opacity="0.5" />
+                            <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                     <TextBlock x:Name="UpdateChannelLabel" Text="Release channel" Style="{StaticResource SettingLabelStyle}" />
@@ -1227,7 +1227,7 @@
                                         VerticalAlignment="Center"
                                         Padding="3"
                                         Background="{StaticResource RuCanvasBrush}"
-                                        BorderBrush="{StaticResource RuLineBrush}"
+                                        BorderBrush="{StaticResource RuHairlineBrush}"
                                         BorderThickness="1"
                                         CornerRadius="{StaticResource AppControlCornerRadius}"
                                         AutomationProperties.LabeledBy="{Binding ElementName=UpdateChannelLabel}">

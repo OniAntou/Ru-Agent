@@ -137,7 +137,7 @@ namespace RuApp.Views
                     Height = 16,
                     CornerRadius = UiCornerRadius.MicroPill,
                     BorderThickness = new Thickness(1),
-                    BorderBrush = (Brush)Application.Current.Resources["RuLineBrush"],
+                    BorderBrush = (Brush)Application.Current.Resources["RuHairlineBrush"],
                 };
                 var value = new TextBlock
                 {

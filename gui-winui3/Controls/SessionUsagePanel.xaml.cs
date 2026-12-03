@@ -515,7 +515,7 @@ namespace RuApp.Controls
             // is underlined reads as an unfinished table.
             var line = new Border
             {
-                BorderBrush = ThemeBrush("RuLineBrush"),
+                BorderBrush = ThemeBrush("RuHairlineBrush"),
                 BorderThickness = new Thickness(0, 0, 0, 1),
                 Padding = new Thickness(0, 8, 0, 8),
                 Child = column,

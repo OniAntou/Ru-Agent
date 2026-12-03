@@ -242,7 +242,7 @@ public sealed class AgentSessionUiSourceContractTests
         var document = GuiSource.Xml("MainWindow.xaml");
 
         var header = GuiSource.Require(document, "WorkspaceHeader");
-        Assert.Equal("WORKSPACES", GuiSource.AttributeValue(header, "Text"));
+        Assert.Equal("Workspaces", GuiSource.AttributeValue(header, "Text"));
 
         foreach (var name in new[] { "WorkspaceNewButton" })
         {

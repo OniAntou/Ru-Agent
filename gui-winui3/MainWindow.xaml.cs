@@ -445,7 +445,7 @@ namespace RuApp
             var muted = (SolidColorBrush)Application.Current.Resources["RuMutedBrush"];
             var ink = (SolidColorBrush)Application.Current.Resources["RuInkBrush"];
             var surface = (SolidColorBrush)Application.Current.Resources["RuSurfaceBrush"];
-            var line = (SolidColorBrush)Application.Current.Resources["RuLineBrush"];
+            var line = (SolidColorBrush)Application.Current.Resources["RuHairlineBrush"];
             var navCorner = UiCornerRadius.Control;
 
             foreach (var button in new[] { NavChat, NavCustomize, NavSettings })

@@ -18,7 +18,7 @@
 
         <DataTemplate x:Key="SkillRowTemplate" x:DataType="models:CustomizeSkillRow">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Padding="4,12"
-                  BorderBrush="{StaticResource RuLineBrush}" BorderThickness="0,0,0,1">
+                  BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="0,0,0,1">
                 <Border Grid.Column="0" Width="32" Height="32" VerticalAlignment="Top"
                         CornerRadius="{StaticResource AppControlCornerRadius}"
                         Background="{StaticResource RuSurfaceBrush}">
@@ -56,7 +56,7 @@
 
         <DataTemplate x:Key="SkillSkeletonTemplate">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="4,16"
-                  BorderBrush="{StaticResource RuLineBrush}" BorderThickness="0,0,0,1">
+                  BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="0,0,0,1">
                 <Border Width="32" Height="32" CornerRadius="{StaticResource AppControlCornerRadius}"
                         Background="{StaticResource RuLineBrush}" Opacity="0.5" />
                 <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">

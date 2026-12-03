@@ -28,7 +28,7 @@
                 Height="34"
                 CornerRadius="{StaticResource AppInsetCornerRadius}"
                 Background="{StaticResource RuCanvasBrush}"
-                BorderBrush="{StaticResource RuLineBrush}"
+                BorderBrush="{StaticResource RuHairlineBrush}"
                 BorderThickness="1">
             <Grid ColumnDefinitions="Auto,*"
                   Padding="11,0,8,0">
@@ -96,7 +96,7 @@
         </ScrollViewer>
 
         <!-- The keys the list answers to, so the arrows are not a secret. -->
-        <Border BorderBrush="{StaticResource RuLineBrush}" BorderThickness="0,1,0,0" Margin="6,0,6,0" Padding="5,7,5,6"
+        <Border BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="0,1,0,0" Margin="6,0,6,0" Padding="5,7,5,6"
                 AutomationProperties.AccessibilityView="Raw">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="↑↓ select · Enter confirm" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11"

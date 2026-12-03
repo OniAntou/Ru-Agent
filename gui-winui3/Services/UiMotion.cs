@@ -163,6 +163,20 @@ namespace RuApp.Services
             }
         }
 
+        // The fade runs on a fresh brush that only carries a colour, so a source
+        // brush's Opacity (the hairline) has to travel in the alpha channel.
+        private static Windows.UI.Color EffectiveColor(SolidColorBrush? brush)
+        {
+            if (brush is null)
+            {
+                return Microsoft.UI.Colors.Transparent;
+            }
+
+            var color = brush.Color;
+            color.A = (byte)Math.Round(color.A * brush.Opacity);
+            return color;
+        }
+
         /// <summary>
         /// Cross-fades one brush-valued property to <paramref name="target"/>. The
         /// theme brushes are shared instances, so animating one of those would repaint
@@ -187,8 +201,8 @@ namespace RuApp.Services
 
             // Read the live colour first: replacing the brush strands the old one,
             // and with it the animated value a second fade would start from.
-            var from = (owner.GetValue(property) as SolidColorBrush)?.Color ?? Microsoft.UI.Colors.Transparent;
-            var to = (target as SolidColorBrush)?.Color ?? Microsoft.UI.Colors.Transparent;
+            var from = EffectiveColor(owner.GetValue(property) as SolidColorBrush);
+            var to = EffectiveColor(target as SolidColorBrush);
             if (from == to)
             {
                 return;

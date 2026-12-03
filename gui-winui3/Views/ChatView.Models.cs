@@ -124,7 +124,7 @@ namespace RuApp.Views
             var resources = Application.Current.Resources;
             var font = (FontFamily)resources["RuUiFontFamily"];
             var muted = (Brush)resources["RuMutedBrush"];
-            var line = (Brush)resources["RuLineBrush"];
+            var line = (Brush)resources["RuHairlineBrush"];
             var rowStyle = (Style)resources["RuOptionRowStyle"];
 
             ReasoningOptionsContainer.Children.Add(new TextBlock

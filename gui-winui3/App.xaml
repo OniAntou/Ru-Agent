@@ -28,10 +28,6 @@
                     <Color x:Key="RuInfoColor">#075985</Color>
                     <Color x:Key="RuBrandGreenColor">#137A3D</Color>
                     <Color x:Key="RuVioletColor">#7E22CE</Color>
-                    <Color x:Key="RuNewChatStartColor">#DEF0E5</Color>
-                    <Color x:Key="RuNewChatMiddleColor">#E6EEF8</Color>
-                    <Color x:Key="RuNewChatEndColor">#DDD8F1</Color>
-                    <Color x:Key="RuNewChatBorderColor">#8B7AB5</Color>
                     <Color x:Key="RuPinkColor">#BE123C</Color>
 
                     <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#1E293B" />
@@ -135,10 +131,6 @@
                     <Color x:Key="RuInfoColor">#38BDF8</Color>
                     <Color x:Key="RuBrandGreenColor">#4ADE80</Color>
                     <Color x:Key="RuVioletColor">#C084FC</Color>
-                    <Color x:Key="RuNewChatStartColor">#203E34</Color>
-                    <Color x:Key="RuNewChatMiddleColor">#293847</Color>
-                    <Color x:Key="RuNewChatEndColor">#403858</Color>
-                    <Color x:Key="RuNewChatBorderColor">#8D7DB6</Color>
                     <Color x:Key="RuPinkColor">#F472B6</Color>
 
                     <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#E2E8F0" />
@@ -255,6 +247,9 @@
             <SolidColorBrush x:Key="RuInkBrush" Color="{ThemeResource RuInkColor}" />
             <SolidColorBrush x:Key="RuMutedBrush" Color="{ThemeResource RuMutedColor}" />
             <SolidColorBrush x:Key="RuLineBrush" Color="{ThemeResource RuLineColor}" />
+            <!-- Card edges, dividers and soft outlines: the theme's line colour, softened, so a user's
+                 "Borders" override still applies. ComboBox and dropdown triggers keep RuLineBrush. -->
+            <SolidColorBrush x:Key="RuHairlineBrush" Color="{ThemeResource RuLineColor}" Opacity="0.6" />
             <SolidColorBrush x:Key="RuAccentBrush" Color="{ThemeResource RuAccentColor}" />
             <SolidColorBrush x:Key="RuAccentSoftBrush" Color="{ThemeResource RuAccentSoftColor}" />
             <SolidColorBrush x:Key="RuAccentHoverBrush" Color="{ThemeResource RuAccentHoverColor}" />
@@ -275,8 +270,8 @@
             <!-- Legacy resource names remain available to untouched views. -->
             <SolidColorBrush x:Key="AppCardBackgroundBrush" Color="{ThemeResource RuSurfaceColor}" />
             <SolidColorBrush x:Key="AppCardBackgroundHoverBrush" Color="{ThemeResource RuAccentSoftColor}" />
-            <SolidColorBrush x:Key="AppCardBorderBrush" Color="{ThemeResource RuLineColor}" />
-            <SolidColorBrush x:Key="AppCardBorderSubtleBrush" Color="{ThemeResource RuLineColor}" />
+            <SolidColorBrush x:Key="AppCardBorderBrush" Color="{ThemeResource RuLineColor}" Opacity="0.6" />
+            <SolidColorBrush x:Key="AppCardBorderSubtleBrush" Color="{ThemeResource RuLineColor}" Opacity="0.6" />
 
             <SolidColorBrush x:Key="AppAccentHoverBrush" Color="{ThemeResource RuAccentColor}" />
             <SolidColorBrush x:Key="AppAccentSubtleBrush" Color="{ThemeResource RuAccentSoftColor}" />
@@ -587,7 +582,7 @@
             <!-- Ru Dropdown Flyout: same presenter chrome as the prompt ModelPicker -->
             <Style x:Key="RuDropdownFlyoutStyle" TargetType="FlyoutPresenter">
                 <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
-                <Setter Property="BorderBrush" Value="{StaticResource RuLineBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource RuHairlineBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="{StaticResource AppFlyoutCornerRadius}" />
                 <Setter Property="Padding" Value="4" />
@@ -704,7 +699,7 @@
             <Style x:Key="RuNavLabelStyle" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
                 <Setter Property="FontSize" Value="13.5" />
-                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="FontWeight" Value="Medium" />
                 <Setter Property="Foreground" Value="{StaticResource RuInkBrush}" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
@@ -712,7 +707,7 @@
             <Style x:Key="RuViewHeaderStyle" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource RuDisplayFontFamily}" />
                 <Setter Property="FontSize" Value="22" />
-                <Setter Property="FontWeight" Value="Bold" />
+                <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
             </Style>
 

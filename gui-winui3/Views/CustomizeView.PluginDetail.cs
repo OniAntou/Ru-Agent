@@ -556,7 +556,7 @@ public sealed partial class CustomizeView
             Padding = new Thickness(14, 12, 14, 12),
             CornerRadius = new CornerRadius(12),
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush("RuLineBrush"),
+            BorderBrush = Brush("RuHairlineBrush"),
             Background = Brush("RuCanvasBrush"),
             Child = row,
         };
@@ -607,7 +607,7 @@ public sealed partial class CustomizeView
             Padding = new Thickness(22, 20, 22, 20),
             CornerRadius = (CornerRadius)Application.Current.Resources["AppCardCornerRadius"],
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush("RuLineBrush"),
+            BorderBrush = Brush("RuHairlineBrush"),
             Background = Brush("RuSurfaceBrush"),
             Child = stack,
         };
@@ -647,7 +647,7 @@ public sealed partial class CustomizeView
             Padding = new Thickness(18, 16, 18, 16),
             CornerRadius = (CornerRadius)Application.Current.Resources["AppCardCornerRadius"],
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush("RuLineBrush"),
+            BorderBrush = Brush("RuHairlineBrush"),
             Background = Brush("RuSurfaceBrush"),
             Child = stack,
         };
@@ -665,7 +665,7 @@ public sealed partial class CustomizeView
             CornerRadius = (CornerRadius)Application.Current.Resources["AppControlCornerRadius"],
             Background = Brush("RuCanvasBrush"),
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush("RuLineBrush"),
+            BorderBrush = Brush("RuHairlineBrush"),
             Child = block,
         };
     }

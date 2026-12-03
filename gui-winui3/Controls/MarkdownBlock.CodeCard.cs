@@ -164,7 +164,7 @@ namespace RuApp.Controls
                 var outer = new Border
                 {
                     Background = (Brush?)Application.Current?.Resources["RuBackdropSurfaceBrush"],
-                    BorderBrush = ThemeBrush("RuLineBrush", 203, 213, 225),
+                    BorderBrush = ThemeBrush("RuHairlineBrush", 203, 213, 225),
                     BorderThickness = new Thickness(1),
                     CornerRadius = Services.UiCornerRadius.Inset,
                     Child = frame,

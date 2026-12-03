@@ -17,7 +17,7 @@
     <Border x:Name="Panel"
             Visibility="Collapsed"
             Background="{StaticResource RuBackdropSurfaceBrush}"
-            BorderBrush="{StaticResource RuLineBrush}"
+            BorderBrush="{StaticResource RuHairlineBrush}"
             BorderThickness="1"
             CornerRadius="{StaticResource AppCardCornerRadius}"
             Padding="16,14"
@@ -51,7 +51,7 @@
                            Foreground="{StaticResource RuMutedBrush}" />
 
                 <Border Background="{StaticResource RuBackdropInsetBrush}"
-                        BorderBrush="{StaticResource RuLineBrush}"
+                        BorderBrush="{StaticResource RuHairlineBrush}"
                         BorderThickness="1"
                         CornerRadius="{StaticResource AppInsetCornerRadius}"
                         Padding="10,8">
@@ -92,7 +92,7 @@
                             AutomationProperties.Name="Cancel, do not trust this workspace"
                             Background="Transparent"
                             Foreground="{StaticResource RuInkBrush}"
-                            BorderBrush="{StaticResource RuLineBrush}"
+                            BorderBrush="{StaticResource RuHairlineBrush}"
                             BorderThickness="1"
                             CornerRadius="{StaticResource AppControlCornerRadius}"
                             Padding="14,6"

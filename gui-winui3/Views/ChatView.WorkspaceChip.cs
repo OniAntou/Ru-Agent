@@ -84,7 +84,7 @@ public sealed partial class ChatView
         {
             Height = 1,
             Margin = new Thickness(6, 4, 6, 4),
-            Background = (Brush)resources["RuLineBrush"],
+            Background = (Brush)resources["RuHairlineBrush"],
         });
 
         WorkspaceChipOptions.Children.Add(CreateWorkspaceRow(

@@ -354,7 +354,7 @@ remains a user-run acceptance check.
 
 The current Agent composer uses the same tiers. The shell and conversation view use the
 Editorial reading room presentation: the approved light mineral palette as the
-baseline, a sidebar with `WORKSPACES` above `RECENTS`, collapsible folder
+baseline, a sidebar with `Workspaces` above `Recents`, collapsible folder
 groups and relative timestamps, and a centered document-style reading column.
 Section headings have separate container styling; their spacing sits outside
 the hit area and does not inherit session-row hover or selection fills.

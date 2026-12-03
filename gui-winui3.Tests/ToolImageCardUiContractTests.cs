@@ -74,7 +74,7 @@ public sealed class ToolImageCardUiContractTests
         // The card itself uses the shared card chrome, not new colours.
         var root = document.Root!.Elements().Single(element => element.Name.LocalName == "Border");
         Assert.Contains("RuBackdropSurfaceBrush", GuiSource.AttributeValue(root, "Background")!, StringComparison.Ordinal);
-        Assert.Contains("RuLineBrush", GuiSource.AttributeValue(root, "BorderBrush")!, StringComparison.Ordinal);
+        Assert.Contains("RuHairlineBrush", GuiSource.AttributeValue(root, "BorderBrush")!, StringComparison.Ordinal);
         Assert.Contains("AppCardCornerRadius", GuiSource.AttributeValue(root, "CornerRadius")!, StringComparison.Ordinal);
     }
 

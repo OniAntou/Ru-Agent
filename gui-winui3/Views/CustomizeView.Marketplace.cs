@@ -211,14 +211,14 @@ public sealed partial class CustomizeView
             Padding = new Thickness(16),
             CornerRadius = (CornerRadius)Application.Current.Resources["AppCardCornerRadius"],
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush("RuLineBrush"),
+            BorderBrush = Brush("RuHairlineBrush"),
             Background = Brush("RuSurfaceBrush"),
             Tag = plugin,
             Child = row,
         };
         // The whole card opens the plugin page; the accent border says it is clickable.
         card.PointerEntered += (_, _) => card.BorderBrush = Brush("RuAccentBrush");
-        card.PointerExited += (_, _) => card.BorderBrush = Brush("RuLineBrush");
+        card.PointerExited += (_, _) => card.BorderBrush = Brush("RuHairlineBrush");
         card.Tapped += OnBundledRowTapped;
         return card;
     }
@@ -298,7 +298,7 @@ public sealed partial class CustomizeView
             CornerRadius = new CornerRadius(Math.Max(10, size * 0.26)),
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xF4, 0xF4, 0xF6)),
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush("RuLineBrush"),
+            BorderBrush = Brush("RuHairlineBrush"),
             Child = image,
         };
     }

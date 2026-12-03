@@ -151,7 +151,7 @@ public sealed partial class SubagentTreeView
         {
             block.Children.Add(new Border
             {
-                BorderBrush = Brush("RuLineBrush"),
+                BorderBrush = Brush("RuHairlineBrush"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = UiCornerRadius.Control,
                 Padding = new Thickness(10, 8, 10, 8),

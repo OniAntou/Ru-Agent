@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **style(gui)**: A quieter, macOS-leaning pass over the shell. Card edges and dividers are softened hairlines that
+  still follow the "Borders" appearance colour, New Chat is a flat neutral button, sidebar section headers are
+  sentence case ("Workspaces", "Recents", "CLI sessions"), and headings and labels are one weight lighter.
 - **fix(harness)**: The core contract says that what a specification implies still counts as asked: a missing field an
   operation needs makes input malformed, and versions, generations and fencing tokens keep increasing across a
   replacement. The `process_exit_nonzero` recovery note says that only the same command clears a failed declared

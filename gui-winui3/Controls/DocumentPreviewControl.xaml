@@ -44,7 +44,7 @@
             </Grid>
             <!-- A hairline separates the header from the editor pane; the pane itself
                  carries no card, border or rounding. -->
-            <Border Height="1" Background="{StaticResource RuLineBrush}" />
+            <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
         </StackPanel>
         <!-- Paged documents: the page number is an input, so a long report is one
              keystroke away instead of a stepper walk. -->

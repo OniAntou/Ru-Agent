@@ -195,7 +195,7 @@
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
                 Background="{StaticResource RuBackdropSurfaceBrush}"
-                BorderBrush="{StaticResource RuLineBrush}"
+                BorderBrush="{StaticResource RuHairlineBrush}"
                 BorderThickness="1"
                 CornerRadius="{StaticResource AppCardCornerRadius}"
                 Padding="12"

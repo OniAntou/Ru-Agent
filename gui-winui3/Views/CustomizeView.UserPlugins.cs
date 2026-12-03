@@ -299,7 +299,7 @@ public sealed partial class CustomizeView
             Padding = new Thickness(12, 12, 12, 12),
             CornerRadius = (CornerRadius)Application.Current.Resources["AppCardCornerRadius"],
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush("RuLineBrush"),
+            BorderBrush = Brush("RuHairlineBrush"),
             Background = Brush("RuSurfaceBrush"),
             Margin = new Thickness(0, 0, 0, 8),
             Tag = plugin,
@@ -307,7 +307,7 @@ public sealed partial class CustomizeView
         };
         // The whole row opens the plugin page; its own buttons and switch keep their clicks.
         card.PointerEntered += (_, _) => card.BorderBrush = Brush("RuAccentBrush");
-        card.PointerExited += (_, _) => card.BorderBrush = Brush("RuLineBrush");
+        card.PointerExited += (_, _) => card.BorderBrush = Brush("RuHairlineBrush");
         card.Tapped += OnInstalledRowTapped;
         return card;
     }

@@ -92,7 +92,7 @@
                        Text="This address uses plain http:// to another computer, so Ru will not send a key to it. Use https://, or leave the key empty." />
         </StackPanel>
 
-        <Border Height="1" Background="{StaticResource RuLineBrush}" />
+        <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
 
         <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,Auto">
@@ -153,7 +153,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="viewmodels:DiscoveredModelRow">
                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Padding="4,6"
-                                      BorderBrush="{StaticResource RuLineBrush}" BorderThickness="0,0,0,1">
+                                      BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="0,0,0,1">
                                     <TextBlock Text="{x:Bind Id}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="13"
                                                Foreground="{StaticResource RuInkBrush}" TextTrimming="CharacterEllipsis"
                                                VerticalAlignment="Center" />

@@ -68,7 +68,7 @@ internal static class SidebarSessionPresenter
         var recents = groups.FirstOrDefault(group => group.Key == SidebarSessionOrganization.RecentsKey)
             ?? new WorkspaceGroup(SidebarSessionOrganization.RecentsKey, "Recents", null, []);
         bool recentExpanded = expanded(recents.Key, true);
-        rows.Add(new SidebarSectionRow(SidebarSessionOrganization.WorkspacesKey, "WORKSPACES"));
+        rows.Add(new SidebarSectionRow(SidebarSessionOrganization.WorkspacesKey, "Workspaces"));
 
         bool firstWorkspace = true;
         foreach (var group in groups.Where(group => group.Path is not null))
@@ -81,19 +81,19 @@ internal static class SidebarSessionPresenter
             AppendSessions(rows, group, isExpanded, showAll(group.Key), activeSessionId, pageSize);
         }
 
-        // An empty WORKSPACES header with its tools beside it read as a broken section
-        // while the chats sat under RECENTS. Say that the section is simply empty.
+        // An empty Workspaces header with its tools beside it read as a broken section
+        // while the chats sat under Recents. Say that the section is simply empty.
         if (firstWorkspace)
         {
             rows.Add(new SidebarEmptyRow(SidebarSessionOrganization.WorkspacesKey, NoWorkspacesLabel));
         }
 
-        rows.Add(new SidebarSectionRow(recents.Key, "RECENTS", recentExpanded));
+        rows.Add(new SidebarSectionRow(recents.Key, "Recents", recentExpanded));
         AppendSessions(rows, recents, recentExpanded, showAll(recents.Key), activeSessionId, pageSize);
         var cli = groups.FirstOrDefault(group => group.Key == SidebarSessionOrganization.CliKey)
             ?? new WorkspaceGroup(SidebarSessionOrganization.CliKey, "CLI Session", null, []);
         bool cliExpanded = expanded(cli.Key, true);
-        rows.Add(new SidebarSectionRow(cli.Key, "CLI SESSIONS", cliExpanded));
+        rows.Add(new SidebarSectionRow(cli.Key, "CLI sessions", cliExpanded));
         AppendSessions(rows, cli, cliExpanded, showAll(cli.Key), activeSessionId, pageSize);
 
         return new SidebarSessionProjection(groups, rows);

@@ -45,7 +45,7 @@
                        AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
 
-        <Border Grid.Row="1" Height="1" Background="{StaticResource RuLineBrush}" Opacity="0.6" />
+        <Border Grid.Row="1" Height="1" Background="{StaticResource RuHairlineBrush}" />
 
         <ScrollViewer Grid.Row="2"
                       Padding="24,18,24,18"
@@ -127,7 +127,7 @@
                 <!-- The window right now, beside the session total: the two answer different
                      questions. Shown only for the session that is open in the chat. -->
                 <Grid x:Name="ContextNowRow" ColumnDefinitions="*,Auto" Visibility="Collapsed">
-                    <Border Height="1" Background="{StaticResource RuLineBrush}" Opacity="0.6" VerticalAlignment="Top" Margin="0,-8,0,0" Grid.ColumnSpan="2" />
+                    <Border Height="1" Background="{StaticResource RuHairlineBrush}" VerticalAlignment="Top" Margin="0,-8,0,0" Grid.ColumnSpan="2" />
                     <TextBlock Text="Context now" Margin="0,8,0,0"
                                FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5"
                                Foreground="{StaticResource RuMutedBrush}" />
@@ -138,7 +138,7 @@
 
                 <!-- The runs, folded. The header is the toggle; the rows open beneath it. -->
                 <StackPanel Spacing="0">
-                    <Border Height="1" Background="{StaticResource RuLineBrush}" Opacity="0.6" Margin="0,0,0,2" />
+                    <Border Height="1" Background="{StaticResource RuHairlineBrush}" Margin="0,0,0,2" />
                     <Button x:Name="RunsToggleButton"
                             Click="OnRunsToggleClick"
                             HorizontalAlignment="Stretch"
@@ -181,7 +181,7 @@
 
         <Border Grid.Row="3"
                 Background="{StaticResource RuCanvasBrush}"
-                BorderBrush="{StaticResource RuLineBrush}"
+                BorderBrush="{StaticResource RuHairlineBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="24,10">
             <TextBlock x:Name="FooterText"

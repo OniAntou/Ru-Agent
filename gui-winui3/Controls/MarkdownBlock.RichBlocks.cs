@@ -208,7 +208,7 @@ namespace RuApp.Controls
                     .Select(row => row.OfType<TableCell>().ToArray())
                     .ToArray();
                 int columns = presentation.Columns;
-                var line = ThemeBrush("RuLineBrush", 203, 213, 225);
+                var line = ThemeBrush("RuHairlineBrush", 203, 213, 225);
                 var grid = new Grid { MinWidth = columns * 120 };
                 for (int index = 0; index < columns; index++)
                 {

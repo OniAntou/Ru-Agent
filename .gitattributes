@@ -1,1 +1,4 @@
 tools/coding-benchmark/** text eol=lf
+# Vendored third-party bundles keep their upstream bytes; the CI whitespace gate skips them.
+gui-winui3/Assets/render/mermaid.min.js -whitespace
+gui-winui3/Assets/render/tex-svg.js -whitespace

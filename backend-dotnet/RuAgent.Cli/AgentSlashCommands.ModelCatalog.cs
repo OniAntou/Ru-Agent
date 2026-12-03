@@ -574,4 +574,3 @@ public sealed partial class AgentSlashCommands
         await _humanOut.FlushAsync().ConfigureAwait(false);
     }
 }
-

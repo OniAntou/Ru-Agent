@@ -241,7 +241,7 @@ public sealed class AppearancePreferencesTests : IDisposable
         Assert.Contains("double surfaceOpacity = showing ? preferences.PanelOpacity : 1;", shell, StringComparison.Ordinal);
         Assert.Contains("foreach (var key in BackdropSurfaceBrushKeys) SetBrushOpacity(key, surfaceOpacity);", shell, StringComparison.Ordinal);
         var app = GuiSource.Text("App.xaml");
-        foreach (var key in new[] { "RuBackdropSurfaceBrush", "RuBackdropInsetBrush", "RuBackdropCodeBrush" })
+        foreach (var key in new[] { "RuBackdropSurfaceBrush", "RuBackdropInsetBrush", "RuBackdropCodeBrush", "RuBackdropBubbleBrush" })
         {
             Assert.Contains($"\"{key}\"", shell, StringComparison.Ordinal);
             Assert.Contains($"x:Key=\"{key}\"", app, StringComparison.Ordinal);
@@ -253,12 +253,14 @@ public sealed class AppearancePreferencesTests : IDisposable
                  {
                      GuiSource.Require(chat, "InputBorder"),
                      GuiSource.Require(chat, "TodoPanel"),
-                     GuiSource.Require(chat, "UserTextBubble"),
                      GuiSource.Require(card, "CardHost"),
                  })
         {
             Assert.Equal("{StaticResource RuBackdropSurfaceBrush}", GuiSource.AttributeValue(surface, "Background"));
         }
+
+        Assert.Equal("{StaticResource RuBackdropBubbleBrush}",
+            GuiSource.AttributeValue(GuiSource.Require(chat, "UserTextBubble"), "Background"));
 
         // Transcript cards, prompts, code blocks and the side panel's tabs follow too.
         foreach (var (file, key) in new[]

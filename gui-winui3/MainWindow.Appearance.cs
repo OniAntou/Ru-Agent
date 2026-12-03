@@ -16,7 +16,7 @@ public sealed partial class MainWindow
 
     /// <summary>The fills on the chat and docked side panel that follow the panel opacity over a background.</summary>
     private static readonly string[] BackdropSurfaceBrushKeys =
-        ["RuBackdropSurfaceBrush", "RuBackdropInsetBrush", "RuBackdropCodeBrush"];
+        ["RuBackdropSurfaceBrush", "RuBackdropInsetBrush", "RuBackdropCodeBrush", "RuBackdropBubbleBrush"];
 
     private static AppearanceState Appearance => AppearanceState.Instance;
 

@@ -131,7 +131,7 @@ namespace RuApp.Views
         /// <summary>
         /// A card the search brings back fades in with a XAML opacity storyboard only.
         /// <see cref="UiMotion.SetVisible"/> would run the composition entrance, which on
-        /// a card (it carries a XAML Translation for its shadow) moves the hit-test
+        /// a card that carries a XAML Translation moves the hit-test
         /// bounds off the drawn card, so every card but the first stopped taking clicks.
         /// </summary>
         private static void SetSearchCardVisible(FrameworkElement card, bool visible)

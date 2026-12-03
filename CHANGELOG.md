@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **style(gui)**: Quieter cards. The user's message and the session card lose their outlines, edited files read as a
+  plain list, the Settings rail takes the sidebar tone, and Settings pages drop their divider lines and card
+  shadows. The composer and send button are unchanged.
+- **fix(gui)**: The Settings rail no longer keeps the previous theme's text colour after a theme change.
 - **style(gui)**: A quieter, macOS-leaning pass over the shell. Card edges and dividers are softened hairlines that
   still follow the "Borders" appearance colour, New Chat is a flat neutral button, sidebar section headers are
   sentence case ("Workspaces", "Recents", "CLI sessions"), and headings and labels are one weight lighter.

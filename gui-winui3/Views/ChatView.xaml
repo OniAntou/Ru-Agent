@@ -141,9 +141,8 @@
                         </ScrollViewer>
                         <Border x:Name="UserTextBubble" MaxWidth="{x:Bind ContentWidth, Mode=OneWay}"
                                 HorizontalAlignment="Right"
-                                Background="{StaticResource RuBackdropSurfaceBrush}"
-                                BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
-                                CornerRadius="14,14,4,14" Padding="16,12"
+                                Background="{StaticResource RuBackdropBubbleBrush}"
+                                CornerRadius="18,18,6,18" Padding="16,12"
                                 Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                             <controls:MarkdownBlock x:Name="UserTextBlock"
                                                     MarkdownText="{x:Bind Content, Mode=OneWay}"

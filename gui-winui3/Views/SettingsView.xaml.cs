@@ -85,6 +85,9 @@ namespace RuApp.Views
         {
             ViewModel.SetCurrentTheme(theme);
             SetAppearanceTheme(theme);
+            // A rail fade leaves its own copy of the colour on the button, which would keep
+            // the previous theme; selecting the shown tab again binds the live brushes.
+            if (_shownTab is { } shown) SelectTab(shown);
         }
 
         public void SetCurrentPreset(AgentPermissionPreset preset) => ViewModel.SetCurrentPreset(preset);

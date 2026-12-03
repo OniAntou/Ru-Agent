@@ -4,21 +4,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:services="using:RuApp.Services"
     IsTabStop="False" Visibility="Collapsed">
-    <UserControl.Resources>
-        <SolidColorBrush x:Key="SummaryOutlineBrush" Color="{ThemeResource RuLineColor}" Opacity="0.65" />
-    </UserControl.Resources>
     <Border Background="{StaticResource RuBackdropSurfaceBrush}"
-            BorderBrush="{StaticResource SummaryOutlineBrush}" BorderThickness="1"
             CornerRadius="{StaticResource AppCardCornerRadius}">
         <StackPanel>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="12,8"
-                  BorderBrush="{StaticResource SummaryOutlineBrush}" BorderThickness="0,0,0,1">
-                <Border Width="28" Height="28" CornerRadius="6" Background="{StaticResource RuBackdropInsetBrush}"
-                        VerticalAlignment="Center">
-                    <FontIcon Glyph="&#xE943;" FontSize="14" Foreground="{StaticResource RuMutedBrush}"
-                              AutomationProperties.AccessibilityView="Raw" />
-                </Border>
-                <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="12"
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="12,8"
+                  BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"
                       HorizontalAlignment="Left" VerticalAlignment="Center">
                     <TextBlock x:Name="SummaryTitle" FontFamily="{StaticResource RuUiFontFamily}"
                                FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
@@ -30,12 +21,13 @@
                                    Foreground="{StaticResource RuDangerBrush}" />
                     </StackPanel>
                 </Grid>
-                <Button Grid.Column="2" Content="View changes" Click="OnViewChangesClick"
-                        Padding="10,5" FontSize="11" VerticalAlignment="Center"
+                <Button Grid.Column="1" Content="View changes ›" Click="OnViewChangesClick"
+                        Background="Transparent" BorderThickness="0" Foreground="{StaticResource RuMutedBrush}"
+                        Padding="8,5" FontSize="11" VerticalAlignment="Center"
                         AutomationProperties.Name="View changes in this turn" />
             </Grid>
             <ListView x:Name="FilesList" SelectionMode="None" IsTabStop="False"
-                      MaxHeight="320" Padding="6,4" Background="Transparent" BorderThickness="0"
+                      MaxHeight="320" Padding="8,0" Background="Transparent" BorderThickness="0"
                       ScrollViewer.HorizontalScrollMode="Disabled"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       AutomationProperties.Name="Files edited in this turn">
@@ -50,7 +42,7 @@
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="services:TurnChangedFile">
                         <Button Click="OnFileClick" Tag="{x:Bind}" Background="Transparent"
-                                BorderThickness="0" Padding="6,6" HorizontalAlignment="Stretch"
+                                BorderThickness="0" Padding="4,8" HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Stretch" MinHeight="32"
                                 AutomationProperties.Name="{x:Bind AccessibleName}"
                                 ToolTipService.ToolTip="{x:Bind Path}">

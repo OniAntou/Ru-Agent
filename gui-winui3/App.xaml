@@ -242,6 +242,8 @@
                  flyouts, menus and popups on the stock brushes stay opaque. -->
             <SolidColorBrush x:Key="RuBackdropSurfaceBrush" Color="{ThemeResource RuSurfaceColor}" />
             <SolidColorBrush x:Key="RuBackdropInsetBrush" Color="{ThemeResource RuCanvasColor}" />
+            <!-- The user's own message: one step off the canvas, so it needs no outline. -->
+            <SolidColorBrush x:Key="RuBackdropBubbleBrush" Color="{ThemeResource RuAccentSoftColor}" />
             <SolidColorBrush x:Key="RuBackdropCodeBrush" Color="{ThemeResource RuSidebarColor}" />
             <SolidColorBrush x:Key="RuSurfaceBrush" Color="{ThemeResource RuSurfaceColor}" />
             <SolidColorBrush x:Key="RuInkBrush" Color="{ThemeResource RuInkColor}" />
@@ -250,6 +252,9 @@
             <!-- Card edges, dividers and soft outlines: the theme's line colour, softened, so a user's
                  "Borders" override still applies. ComboBox and dropdown triggers keep RuLineBrush. -->
             <SolidColorBrush x:Key="RuHairlineBrush" Color="{ThemeResource RuLineColor}" Opacity="0.6" />
+            <!-- Row hover and selection: translucent ink, visible on any theme's fill. -->
+            <SolidColorBrush x:Key="RuSelectionHoverBrush" Color="{ThemeResource RuInkColor}" Opacity="0.06" />
+            <SolidColorBrush x:Key="RuSelectionBrush" Color="{ThemeResource RuInkColor}" Opacity="0.1" />
             <SolidColorBrush x:Key="RuAccentBrush" Color="{ThemeResource RuAccentColor}" />
             <SolidColorBrush x:Key="RuAccentSoftBrush" Color="{ThemeResource RuAccentSoftColor}" />
             <SolidColorBrush x:Key="RuAccentHoverBrush" Color="{ThemeResource RuAccentHoverColor}" />

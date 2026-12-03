@@ -41,7 +41,7 @@
                 <Setter Property="HorizontalContentAlignment" Value="Left" />
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="CornerRadius" Value="{StaticResource AppInsetCornerRadius}" />
                 <Setter Property="Padding" Value="10,4" />
                 <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
                 <Setter Property="FontSize" Value="12.5" />
@@ -61,14 +61,14 @@
                                         <VisualState x:Name="PointerOver">
                                             <Storyboard>
                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Background">
-                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource RuAccentSoftBrush}" />
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource RuSelectionHoverBrush}" />
                                                 </ObjectAnimationUsingKeyFrames>
                                             </Storyboard>
                                         </VisualState>
                                         <VisualState x:Name="Pressed">
                                             <Storyboard>
                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Background">
-                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource RuLineBrush}" />
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource RuSelectionBrush}" />
                                                 </ObjectAnimationUsingKeyFrames>
                                             </Storyboard>
                                         </VisualState>
@@ -102,9 +102,7 @@
 
         <!-- ==================== LEFT COLUMN: SIDEBAR ==================== -->
         <Border x:Name="SettingsNavigation" Grid.Column="0" Grid.RowSpan="2"
-                Background="{StaticResource RuCanvasBrush}"
-                BorderBrush="{StaticResource RuHairlineBrush}"
-                BorderThickness="0,0,1,0">
+                Background="{StaticResource RuSidebarBrush}">
             <Grid Padding="12,16,12,16">
                 <ScrollViewer x:Name="SettingsNavigationScroll"
                               HorizontalScrollBarVisibility="Disabled"
@@ -166,7 +164,7 @@
         <!-- ==================== RIGHT COLUMN: CONTENT ==================== -->
         <Grid x:Name="SettingsBody" Grid.Column="1" Grid.RowSpan="2" Background="{StaticResource RuSurfaceBrush}" RowDefinitions="Auto,*">
             <!-- Header Bar (Category Title & Subtitle) -->
-            <Grid Grid.Row="0" Padding="28,20,56,16" BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="0,0,0,1">
+            <Grid Grid.Row="0" Padding="28,20,56,16">
                 <StackPanel Spacing="4">
                     <TextBlock x:Name="CategoryTitleText"
                                Text="General"
@@ -194,7 +192,7 @@
                           Visibility="Visible">
                 <StackPanel Spacing="16">
                     <!-- Appearance Card -->
-                    <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                    <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="16">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
@@ -262,7 +260,7 @@
                     sizes sit in the open as live specimens, each set in its
                     own size, so the choice is seen rather than read.
                   -->
-                  <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                  <Border Style="{StaticResource FluentCardStyle}">
                       <StackPanel Spacing="12">
                           <StackPanel Spacing="2">
                               <TextBlock Text="Message text size" Style="{StaticResource SettingLabelStyle}" />
@@ -285,7 +283,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                    <Border Style="{StaticResource FluentCardStyle}">
                         <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                             <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                 <TextBlock x:Name="AgentActivityStyleLabel" Text="Agent activity" Style="{StaticResource SettingLabelStyle}" />
@@ -348,7 +346,7 @@
 
                     <!-- What Enter does while a run is working (ADR 0056). Steer is the
                          default: the message reaches the run at its next step. -->
-                    <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                    <Border Style="{StaticResource FluentCardStyle}">
                         <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                             <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                 <TextBlock x:Name="WhileRunningLabel" Text="Sending while Ru is working" Style="{StaticResource SettingLabelStyle}" />
@@ -366,7 +364,7 @@
 
                     <!-- Notifications: only while Ru is in the background. Windows
                          notifications are opt-in because they register Ru with Windows. -->
-                    <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                    <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <StackPanel Spacing="2">
                                 <TextBlock Text="Notifications" Style="{StaticResource SettingLabelStyle}" />
@@ -434,7 +432,7 @@
                           VerticalScrollBarVisibility="Auto"
                           Visibility="Collapsed">
                 <StackPanel Spacing="16">
-                    <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                    <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
@@ -483,7 +481,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                    <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Spacing="2" Margin="0,0,16,0">
@@ -499,7 +497,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                    <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
@@ -558,7 +556,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                    <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
@@ -668,7 +666,6 @@
                                                         </TextBox.Resources>
                                                     </TextBox>
                                                 </Grid>
-                                                <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                                                 <!--
                                                   Small, letter-spaced, muted: a section label
                                                   that names the list and then gets out of the
@@ -858,7 +855,6 @@
                             </StackPanel>
                             <!-- Provider API key row: the key comes before the test. -->
                             <StackPanel x:Name="ModelsDevApiKeyRow" Spacing="16" Visibility="{x:Bind ViewModel.IsModelsDevKeyVisible, Mode=OneWay}">
-                                <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                                 <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                         <TextBlock x:Name="ModelsDevApiKeyLabel" Text="{x:Bind ViewModel.ModelsDevKeyLabel, Mode=OneWay}" Style="{StaticResource SettingLabelStyle}" />
@@ -902,7 +898,6 @@
 
                             <!-- Custom Endpoint URL Row -->
                             <StackPanel x:Name="CustomEndpointRow" Spacing="16" Visibility="{x:Bind ViewModel.IsCustomProviderVisible, Mode=OneWay}">
-                                <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                                 <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                         <TextBlock x:Name="CustomServerUrlLabel" Text="Custom Server URL" Style="{StaticResource SettingLabelStyle}" />
@@ -921,7 +916,6 @@
 
                             <!-- Custom API Key Row -->
                             <StackPanel x:Name="CustomApiKeyRow" Spacing="16" Visibility="{x:Bind ViewModel.IsCustomProviderVisible, Mode=OneWay}">
-                                <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                                 <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                         <TextBlock x:Name="CustomApiKeyLabel" Text="Custom API Key" Style="{StaticResource SettingLabelStyle}" />
@@ -991,7 +985,6 @@
                                         Command="{x:Bind ViewModel.TestConnectionCommand}" />
                             </Grid>
 
-                            <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                             <TextBlock Text="Keys are stored in Windows Credential Manager and sent only to the provider you choose."
                                        Style="{StaticResource SettingDescStyle}"
                                        TextWrapping="Wrap" />
@@ -1014,7 +1007,7 @@
                           Visibility="Collapsed">
                 <StackPanel Spacing="16">
                     <!-- Permission preset: three named cards, so what each one allows is read before choosing. -->
-                    <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                    <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <StackPanel Spacing="2">
                                 <TextBlock Text="Permission preset" Style="{StaticResource SettingLabelStyle}" />
@@ -1197,7 +1190,7 @@
                     </StackPanel>
 
                     <TextBlock Text="Updates" Style="{StaticResource SidebarCategoryHeadingStyle}" Margin="0,8,0,0" />
-                    <Border Style="{StaticResource FluentCardStyle}" Translation="0,0,4">
+                    <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <!-- One row, one state: the headline names it and the buttons follow it. -->
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
@@ -1217,7 +1210,6 @@
                                 </StackPanel>
                             </Grid>
                             <ProgressBar x:Name="UpdateProgress" Minimum="0" Maximum="100" MinHeight="2" Visibility="Collapsed" />
-                            <Border Height="1" Background="{StaticResource RuHairlineBrush}" />
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                     <TextBlock x:Name="UpdateChannelLabel" Text="Release channel" Style="{StaticResource SettingLabelStyle}" />

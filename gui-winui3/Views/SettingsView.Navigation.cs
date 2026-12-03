@@ -107,7 +107,7 @@ namespace RuApp.Views
         {
             var resources = Application.Current.Resources;
             var background = active
-                ? (Microsoft.UI.Xaml.Media.Brush)resources["RuLineBrush"]
+                ? (Microsoft.UI.Xaml.Media.Brush)resources["RuSelectionBrush"]
                 : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
             var foreground = (Microsoft.UI.Xaml.Media.Brush)resources[active ? "RuInkBrush" : "RuMutedBrush"];
             if (animate)

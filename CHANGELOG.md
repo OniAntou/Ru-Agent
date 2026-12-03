@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(gui)**: Sidebar navigation no longer keeps the previous theme's colour, Escape clears the Settings search
+  before closing Settings, which also forgets the search on close, and Customize uses the shared corner and spacing
+  scales.
 - **style(gui)**: Dialogs, menus and tooltips are flat, rounded and in the theme's colours instead of the stock
   Windows look. Dialogs are compact, with buttons at the right (Cancel first, the action last); buttons that delete or overwrite are red. System file and folder pickers are unchanged.
 - **style(gui)**: The composer frame is rounder and has no outline until the text box has focus.

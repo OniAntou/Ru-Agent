@@ -113,7 +113,7 @@ public sealed partial class CustomizeView
         var tint = TintColor(detail.Style.Tint);
         var panel = new Border
         {
-            CornerRadius = new CornerRadius(20),
+            CornerRadius = Services.UiCornerRadius.Modal,
             Padding = new Thickness(36, 32, 36, 30),
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(WithAlpha(tint, 0x44)),
@@ -227,7 +227,7 @@ public sealed partial class CustomizeView
             strip.Children.Add(new Border
             {
                 Padding = new Thickness(14, 9, 18, 9),
-                CornerRadius = new CornerRadius(12),
+                CornerRadius = Services.UiCornerRadius.Card,
                 BorderThickness = new Thickness(1),
                 BorderBrush = new SolidColorBrush(WithAlpha(tint, 0x38)),
                 Background = new SolidColorBrush(WithAlpha(tint, 0x14)),
@@ -539,7 +539,7 @@ public sealed partial class CustomizeView
         {
             Width = 40,
             Height = 40,
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = Services.UiCornerRadius.Card,
             Background = new SolidColorBrush(WithAlpha(tint, 0x26)),
             Child = new FontIcon { Glyph = "", FontSize = 16, Foreground = new SolidColorBrush(tint) },
         };
@@ -554,7 +554,7 @@ public sealed partial class CustomizeView
         return new Border
         {
             Padding = new Thickness(14, 12, 14, 12),
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = Services.UiCornerRadius.Card,
             BorderThickness = new Thickness(1),
             BorderBrush = Brush("RuHairlineBrush"),
             Background = Brush("RuCanvasBrush"),

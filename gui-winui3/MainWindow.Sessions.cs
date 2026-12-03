@@ -273,6 +273,8 @@ namespace RuApp
                 if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(SettingsModalOverlay.XamlRoot)
                     .Any(popup => popup.Child is FlyoutPresenter or MenuFlyoutPresenter)) return;
                 e.Handled = true;
+                // This runs before the search box sees the key, so clearing happens here.
+                if (_settingsView?.TryClearSearch() == true) return;
                 CloseSettingsPopup();
                 return;
             }

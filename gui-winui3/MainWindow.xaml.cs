@@ -229,6 +229,7 @@ namespace RuApp
             ThemeToggleIcon.Glyph = Shell.ThemeToggleGlyph;
             AutomationProperties.SetName(ThemeToggleButton, Shell.ThemeToggleLabel);
             ApplyTitleBarTheme();
+            RefreshNavColors();
             _chatView?.RefreshBackdropEffect();
         }
 
@@ -439,6 +440,25 @@ namespace RuApp
             };
         }
 
+        /// <summary>
+        /// A nav fade leaves its own copy of a colour on the button, which would keep the
+        /// previous theme; after a theme change the live brushes are assigned again.
+        /// </summary>
+        private void RefreshNavColors()
+        {
+            if (_activeNavButton is null) return;
+            var resources = Application.Current.Resources;
+            foreach (var button in new[] { NavChat, NavCustomize, NavSettings })
+            {
+                bool active = button == _activeNavButton;
+                bool settings = button == NavSettings && Shell.IsSettingsOpen;
+                button.Background = active ? (Brush)resources["RuSurfaceBrush"]
+                    : settings ? (Brush)resources["RuCanvasBrush"] : null;
+                button.Foreground = (Brush)resources[active || settings ? "RuInkBrush" : "RuMutedBrush"];
+                button.BorderBrush = active ? (Brush)resources["RuHairlineBrush"] : null;
+            }
+        }
+
         private void SetActiveNav(Button activeBtn)
         {
             _activeNavButton = activeBtn;
@@ -535,6 +555,7 @@ namespace RuApp
             if (!Shell.CloseSettings()) return;
 
             _settingsView?.DismissFlyouts();
+            _settingsView?.TryClearSearch();
             ShellInteractionHost.IsEnabled = true;
 
             if (_activeNavButton != NavSettings)

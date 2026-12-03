@@ -132,7 +132,7 @@
 
             <ScrollViewer x:Name="PluginsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                           SizeChanged="OnPluginsPanelSizeChanged">
-                <StackPanel Spacing="20" Padding="4,4,12,32">
+                <StackPanel Spacing="16" Padding="4,4,12,32">
                     <!-- Plugins (ADR 0044) in the Customizations layout: a search box and a
                          Marketplace / Installed switch, then one of two views. -->
                     <Grid x:Name="PluginsToolbar" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
@@ -184,7 +184,7 @@
                     </Grid>
 
                     <!-- Installed: your plugins as flat rows, then what ships with Ru. -->
-                    <StackPanel x:Name="PluginsInstalledView" Spacing="28">
+                    <StackPanel x:Name="PluginsInstalledView" Spacing="24">
                         <StackPanel Spacing="12">
                             <TextBlock x:Name="PluginsSummaryText" Visibility="Collapsed" FontFamily="{StaticResource RuUiFontFamily}"
                                        FontSize="12.5" Foreground="{StaticResource RuMutedBrush}" />
@@ -249,15 +249,15 @@
                                 <TextBlock Text="Plugins" FontFamily="{StaticResource RuUiFontFamily}" />
                             </StackPanel>
                         </Button>
-                        <StackPanel x:Name="PluginDetailBody" Spacing="20" />
+                        <StackPanel x:Name="PluginDetailBody" Spacing="16" />
                     </StackPanel>
 
                     <!-- Marketplace: a featured banner and shelves of the ready-made plugins that ship
                          with Ru, built in CustomizeView.Marketplace.cs. Making or importing your own
                          lives in the Add menu above. -->
-                    <StackPanel x:Name="PluginsMarketView" Visibility="Collapsed" Spacing="28">
+                    <StackPanel x:Name="PluginsMarketView" Visibility="Collapsed" Spacing="24">
                         <Border x:Name="PluginsFeatured" />
-                        <StackPanel x:Name="PluginsMarketGroups" Spacing="28" AutomationProperties.Name="Ready-made plugins" />
+                        <StackPanel x:Name="PluginsMarketGroups" Spacing="24" AutomationProperties.Name="Ready-made plugins" />
                         <TextBlock x:Name="PluginCatalogEmpty" Visibility="Collapsed" Margin="4,8" FontSize="13"
                                    Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"
                                    Text="No ready-made plugins match." />

@@ -75,7 +75,7 @@ public sealed partial class CustomizeView
         var tint = TintColor(plugin.Tint);
         var panel = new Border
         {
-            CornerRadius = new CornerRadius(18),
+            CornerRadius = Services.UiCornerRadius.Modal,
             Padding = new Thickness(36, 30, 36, 30),
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(WithAlpha(tint, 0x44)),

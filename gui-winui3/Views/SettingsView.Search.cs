@@ -28,11 +28,17 @@ namespace RuApp.Views
         private void OnSettingsSearchChanged(object sender, TextChangedEventArgs e) =>
             ApplySettingsSearch(SettingsSearchBox.Text);
 
+        /// <summary>Empties the search box; false when there was nothing to clear.</summary>
+        public bool TryClearSearch()
+        {
+            if (SettingsSearchBox.Text.Length == 0) return false;
+            SettingsSearchBox.Text = string.Empty;
+            return true;
+        }
+
         private void OnSettingsSearchKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (e.Key != Windows.System.VirtualKey.Escape || SettingsSearchBox.Text.Length == 0) return;
-            SettingsSearchBox.Text = string.Empty;
-            e.Handled = true;
+            if (e.Key == Windows.System.VirtualKey.Escape && TryClearSearch()) e.Handled = true;
         }
 
         private List<SearchEntry> BuildSearchIndex()

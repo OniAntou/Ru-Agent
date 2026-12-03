@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **style(gui)**: Dialogs, menus and tooltips are flat, rounded and in the theme's colours instead of the stock
+  Windows look. Dialogs are compact, with buttons at the right (Cancel first, the action last); buttons that delete or overwrite are red. System file and folder pickers are unchanged.
 - **style(gui)**: The composer frame is rounder and has no outline until the text box has focus.
 - **style(gui)**: Quieter cards. The user's message and the session card lose their outlines, edited files read as a
   plain list, the Settings rail takes the sidebar tone, and Settings pages drop their divider lines and card

@@ -172,6 +172,7 @@ public sealed partial class CustomizeView
             Title = "File changed outside Ru",
             Content = $"{path} was edited since you opened it here. Overwrite it with your text?",
             PrimaryButtonText = "Overwrite",
+            PrimaryButtonStyle = (Microsoft.UI.Xaml.Style)Microsoft.UI.Xaml.Application.Current.Resources["RuDangerButtonStyle"],
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
         };

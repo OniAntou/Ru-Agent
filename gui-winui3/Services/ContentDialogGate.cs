@@ -1,3 +1,4 @@
+using Microsoft.UI.Xaml;
 using System;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -21,6 +22,20 @@ public static class ContentDialogGate
     private static readonly TimeSpan ConflictRetryDelay = TimeSpan.FromMilliseconds(125);
 
     /// <summary>
+    /// AccentButtonStyle looks these up by key, and the app's theme dictionaries do
+    /// not reach it, so they go on the dialog itself.
+    /// </summary>
+    private static void ApplyRuColors(ContentDialog dialog)
+    {
+        var resources = Application.Current.Resources;
+        dialog.Resources["AccentButtonBackground"] = resources["RuAccentBrush"];
+        dialog.Resources["AccentButtonBackgroundPointerOver"] = resources["RuAccentHoverBrush"];
+        dialog.Resources["AccentButtonBackgroundPressed"] = resources["RuAccentPressedBrush"];
+        foreach (var key in new[] { "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed" })
+            dialog.Resources[key] = resources["RuOnAccentBrush"];
+    }
+
+    /// <summary>
     /// Shows one dialog, waiting for any other app dialog to close first and
     /// retrying briefly when WinUI is still dismissing the previous one. The
     /// wait resumes on the caller's thread, which must be the UI thread:
@@ -29,6 +44,10 @@ public static class ContentDialogGate
     public static async Task<ContentDialogResult> ShowAsync(ContentDialog dialog, Func<bool>? isCurrent = null)
     {
         ArgumentNullException.ThrowIfNull(dialog);
+        // Code-built dialogs do not reliably pick up an implicit style, and every
+        // dialog passes through here.
+        dialog.Style ??= (Style)Application.Current.Resources["RuDialogStyle"];
+        ApplyRuColors(dialog);
 
         await Gate.WaitAsync();
         try

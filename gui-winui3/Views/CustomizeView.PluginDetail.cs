@@ -690,6 +690,7 @@ public sealed partial class CustomizeView
                 Title = $"Remove {plugin.Name}?",
                 Content = body,
                 PrimaryButtonText = "Remove",
+                PrimaryButtonStyle = (Microsoft.UI.Xaml.Style)Microsoft.UI.Xaml.Application.Current.Resources["RuDangerButtonStyle"],
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close,
             };

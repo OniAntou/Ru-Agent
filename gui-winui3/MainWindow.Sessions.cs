@@ -95,6 +95,7 @@ namespace RuApp
                             + "Files stored by Ru for those chats are also deleted. "
                             + "The project folder and its files stay on disk. This cannot be undone.",
                     PrimaryButtonText = "Delete",
+                    PrimaryButtonStyle = (Microsoft.UI.Xaml.Style)Microsoft.UI.Xaml.Application.Current.Resources["RuDangerButtonStyle"],
                     CloseButtonText = "Cancel",
                     DefaultButton = ContentDialogButton.Close,
                     XamlRoot = ShellRoot.XamlRoot,

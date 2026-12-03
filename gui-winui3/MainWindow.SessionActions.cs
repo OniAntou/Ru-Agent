@@ -97,6 +97,7 @@ namespace RuApp
                     Title = "Confirm delete chat",
                     Content = "Are you sure you want to permanently delete this chat?",
                     PrimaryButtonText = "Delete",
+                    PrimaryButtonStyle = (Microsoft.UI.Xaml.Style)Microsoft.UI.Xaml.Application.Current.Resources["RuDangerButtonStyle"],
                     CloseButtonText = "Cancel",
                     DefaultButton = ContentDialogButton.Close,
                     XamlRoot = window.ShellRoot.XamlRoot,

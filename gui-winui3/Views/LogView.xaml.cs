@@ -332,6 +332,7 @@ namespace RuApp.Views
                 Title = "Clear Logs",
                 Content = "Clear all current activity logs?",
                 PrimaryButtonText = "Clear",
+                PrimaryButtonStyle = (Microsoft.UI.Xaml.Style)Microsoft.UI.Xaml.Application.Current.Resources["RuDangerButtonStyle"],
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close,
                 XamlRoot = this.XamlRoot,

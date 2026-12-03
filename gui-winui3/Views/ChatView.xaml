@@ -976,7 +976,7 @@
                     Background="{StaticResource RuBackdropSurfaceBrush}"
                     BorderBrush="{StaticResource RuHairlineBrush}"
                     BorderThickness="1,1,1,0"
-                    CornerRadius="12,12,0,0"
+                    CornerRadius="16,16,0,0"
                     AutomationProperties.Name="Agent task list">
                 <Border.Resources>
                     <Style x:Key="TodoToggleButtonStyle" TargetType="Button">
@@ -1203,9 +1203,9 @@
             <Border x:Name="InputBorder"
                     Grid.Row="3"
                     Background="{StaticResource RuBackdropSurfaceBrush}"
-                    BorderBrush="{StaticResource RuHairlineBrush}"
+                    BorderBrush="Transparent"
                     BorderThickness="1"
-                    CornerRadius="{StaticResource AppCardCornerRadius}"
+                    CornerRadius="{StaticResource AppModalCornerRadius}"
                     Translation="0,0,6"
                     Shadow="{StaticResource RuRestShadow}"
                     Padding="12,10,12,8"

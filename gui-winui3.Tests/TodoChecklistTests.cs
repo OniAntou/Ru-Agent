@@ -144,7 +144,7 @@ public sealed class TodoChecklistTests
 
         Assert.Equal("Border", panel.Name.LocalName);
         Assert.Equal("1,1,1,0", GuiSource.AttributeValue(panel, "BorderThickness"));
-        Assert.Equal("12,12,0,0", GuiSource.AttributeValue(panel, "CornerRadius"));
+        Assert.Equal("16,16,0,0", GuiSource.AttributeValue(panel, "CornerRadius"));
         Assert.Equal(GuiSource.AttributeValue(composer, "Background"), GuiSource.AttributeValue(panel, "Background"));
         Assert.Contains("RuBackdropSurfaceBrush", GuiSource.AttributeValue(panel, "Background"), StringComparison.Ordinal);
         Assert.Equal("14,0,14,0", GuiSource.AttributeValue(panel, "Margin"));

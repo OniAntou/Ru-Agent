@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **style(gui)**: The composer frame is rounder and has no outline until the text box has focus.
 - **style(gui)**: Quieter cards. The user's message and the session card lose their outlines, edited files read as a
   plain list, the Settings rail takes the sidebar tone, and Settings pages drop their divider lines and card
   shadows. The composer and send button are unchanged.

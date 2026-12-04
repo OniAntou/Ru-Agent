@@ -67,8 +67,6 @@ namespace RuApp.Views
         {
             this.InitializeComponent();
             _brushes = PickerBrushes.Resolve();
-            PickerSearchBox.GotFocus += OnSearchFocusChanged;
-            PickerSearchBox.LostFocus += OnSearchFocusChanged;
         }
 
         public event EventHandler<string>? SearchTextChanged;
@@ -315,23 +313,6 @@ namespace RuApp.Views
 
         private void OnPickerSearchTextChanged(object sender, TextChangedEventArgs e) =>
             SearchTextChanged?.Invoke(this, PickerSearchBox.Text);
-
-        /// <summary>
-        /// Repaints the well's border when it takes or loses the caret.
-        /// </summary>
-        /// <remarks>
-        /// The TextBox carries no border of its own, so without this there is no cue at
-        /// all that the field is focused: a transparent field in a list of rows looks
-        /// like a label. The accent is the app's own, and the well is already the one
-        /// bounded surface on the panel, so focus has an edge to answer on.
-        /// </remarks>
-        private void OnSearchFocusChanged(object sender, RoutedEventArgs e)
-        {
-            UiMotion.FadeBrush(
-                PickerSearchWell,
-                Border.BorderBrushProperty,
-                PickerSearchBox.FocusState == FocusState.Unfocused ? _brushes.Line : _brushes.Accent);
-        }
 
         /// <summary>
         /// Resolved once instead of per row. The previous shape read these from

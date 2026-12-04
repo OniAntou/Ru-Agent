@@ -46,6 +46,8 @@ public sealed class ReasoningPanelTests
         string cursorBody = GuiSource.MethodBody(picker, "OnCursorChanged");
         Assert.Contains(".Background = i == index ? _brushes.Cursor : _brushes.Rest", cursorBody, StringComparison.Ordinal);
         Assert.DoesNotContain("FadeBrush", cursorBody, StringComparison.Ordinal);
-        Assert.Contains("UiMotion.FadeBrush", GuiSource.MethodBody(picker, "OnSearchFocusChanged"), StringComparison.Ordinal);
+        // The search well carries no outline (owner decision, 2026-12-05): the caret marks focus.
+        Assert.Null(GuiSource.AttributeValue(
+            GuiSource.Require(GuiSource.Xml("Views", "ProviderModelPicker.xaml"), "PickerSearchWell"), "BorderThickness"));
     }
 }

@@ -20,16 +20,12 @@
              is the width the row reserves for the selection bar on the left and the
              row's right padding on the right. A panel whose whole argument is a
              column of numbers cannot open with its own field hanging out of line
-             with the column it filters. Focus repaints the well's border in
-             code-behind: a TextBox with no border of its own cannot say where the
-             caret is. -->
+             with the column it filters. -->
         <Border x:Name="PickerSearchWell"
                 Margin="6,8,6,0"
                 Height="34"
                 CornerRadius="{StaticResource AppInsetCornerRadius}"
-                Background="{StaticResource RuCanvasBrush}"
-                BorderBrush="{StaticResource RuHairlineBrush}"
-                BorderThickness="1">
+                Background="{StaticResource RuCanvasBrush}">
             <Grid ColumnDefinitions="Auto,*"
                   Padding="11,0,8,0">
                 <FontIcon Glyph="&#xE721;"
@@ -95,15 +91,5 @@
             <StackPanel x:Name="PickerListContainer" Spacing="2" />
         </ScrollViewer>
 
-        <!-- The keys the list answers to, so the arrows are not a secret. -->
-        <Border BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="0,1,0,0" Margin="6,0,6,0" Padding="5,7,5,6"
-                AutomationProperties.AccessibilityView="Raw">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="↑↓ select · Enter confirm" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11"
-                           Foreground="{StaticResource RuMutedBrush}" />
-                <TextBlock Grid.Column="1" Text="Esc close" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11"
-                           Foreground="{StaticResource RuMutedBrush}" />
-            </Grid>
-        </Border>
     </StackPanel>
 </UserControl>

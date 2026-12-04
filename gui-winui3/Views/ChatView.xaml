@@ -1592,9 +1592,8 @@
                                         <Flyout.FlyoutPresenterStyle>
                                             <Style TargetType="FlyoutPresenter">
                                                 <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
-                                                <Setter Property="BorderBrush" Value="{StaticResource RuHairlineBrush}" />
-                                                <Setter Property="BorderThickness" Value="1" />
-                                                <Setter Property="CornerRadius" Value="{StaticResource AppFlyoutCornerRadius}" />
+                                                <Setter Property="BorderThickness" Value="0" />
+                                                <Setter Property="CornerRadius" Value="{StaticResource AppModalCornerRadius}" />
                                                 <Setter Property="Padding" Value="4" />
                                                 <Setter Property="Width" Value="352" />
                                                 <Setter Property="MinWidth" Value="352" />

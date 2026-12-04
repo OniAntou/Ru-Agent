@@ -125,7 +125,7 @@ public sealed partial class MainWindow
         _paletteFocusReturn = FocusManager.GetFocusedElement(Content.XamlRoot);
         Palette.Open();
         CommandPaletteOverlay.Visibility = Visibility.Visible;
-        UiMotion.Enter(CommandPaletteOverlay);
+        UiMotion.EnterModal(CommandPaletteOverlay, CommandPaletteCard);
         CommandPaletteQuery.Focus(FocusState.Keyboard);
     }
 
@@ -133,7 +133,7 @@ public sealed partial class MainWindow
     {
         if (Palette.IsOpen) Palette.Close();
         if (CommandPaletteOverlay.Visibility != Visibility.Visible) return;
-        UiMotion.Exit(CommandPaletteOverlay, () =>
+        UiMotion.ExitModal(CommandPaletteOverlay, CommandPaletteCard, () =>
         {
             if (Palette.IsOpen) return;
             CommandPaletteOverlay.Visibility = Visibility.Collapsed;

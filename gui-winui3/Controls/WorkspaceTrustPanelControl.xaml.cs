@@ -21,7 +21,7 @@ namespace RuApp.Controls
             InitializeComponent();
         }
 
-        public bool IsShown => Panel.Visibility == Visibility.Visible;
+        public bool IsShown => Panel.Visibility == Visibility.Visible && !UiMotion.IsLeaving(Panel);
 
         /// <summary>Presents one trust prompt and puts the keyboard on Cancel.</summary>
         public void Show(WorkspaceTrustPromptPolicy.Prompt prompt)
@@ -42,7 +42,12 @@ namespace RuApp.Controls
 
         public void Hide()
         {
-            Panel.Visibility = Visibility.Collapsed;
+            // The content stays while the card fades, so it does not leave as an empty box.
+            UiMotion.SetVisible(Panel, false, animateExit: true, gone: ClearPrompt);
+        }
+
+        private void ClearPrompt()
+        {
             TitleText.Text = string.Empty;
             ContentText.Text = string.Empty;
             PathText.Text = string.Empty;
@@ -81,6 +86,7 @@ namespace RuApp.Controls
         // One answer per prompt: the buttons go dead until the next Show.
         private void Decide(bool approved)
         {
+            if (!IsShown) return;
             SetDecisionEnabled(false);
             DecisionRequested?.Invoke(this, approved);
         }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -19,10 +20,17 @@ namespace RuApp.Services
     /// </summary>
     public static class UiMotion
     {
-        public const double EntranceMilliseconds = 160;
-        public const double ExitMilliseconds = 120;
-        public const double SwapOutMilliseconds = 100;
-        public const double SwapInMilliseconds = 140;
+        // Three steps: leaving, a routine arrival, a modal arrival.
+        private const double QuickMilliseconds = 120;
+        private const double StandardMilliseconds = 180;
+        public const double EntranceMilliseconds = StandardMilliseconds;
+        public const double ExitMilliseconds = QuickMilliseconds;
+        public const double SwapOutMilliseconds = QuickMilliseconds;
+        public const double SwapInMilliseconds = StandardMilliseconds;
+        public const double ModalEnterMilliseconds = 240;
+        public const double ModalExitMilliseconds = QuickMilliseconds;
+        private const float ModalEnterScale = 0.97f;
+        private const float ModalExitScale = 0.985f;
         public const double BrushFadeMilliseconds = 140;
         public const double StateFadeMilliseconds = 120;
         private const double RiseDistance = 8;
@@ -78,7 +86,7 @@ namespace RuApp.Services
             try
             {
                 var visual = ElementVisual(element);
-                Animate(visual, toOpacity: 0f, translationY: (float)RiseDistance, ExitMilliseconds);
+                Animate(visual, toOpacity: 0f, translationY: (float)RiseDistance, ExitMilliseconds, leaving: true);
                 After(ExitMilliseconds + CompletionSlackMilliseconds, completed);
             }
             catch (Exception error)
@@ -108,7 +116,7 @@ namespace RuApp.Services
             try
             {
                 var visual = ElementVisual(host);
-                Animate(visual, toOpacity: 0f, translationY: 0f, SwapOutMilliseconds);
+                Animate(visual, toOpacity: 0f, translationY: 0f, SwapOutMilliseconds, leaving: true);
                 After(SwapOutMilliseconds, () => CompleteSwap(swap,
                     () => Animate(ElementVisual(host), toOpacity: 1f, translationY: 0f, SwapInMilliseconds),
                     () => Reset(host)));
@@ -138,11 +146,12 @@ namespace RuApp.Services
         }
 
         /// <summary>
-        /// Shows or hides a small panel: showing plays the entrance once, hiding
-        /// collapses immediately because the content around a small panel reflows
-        /// either way and a delayed collapse would race the next show.
+        /// Shows or hides a small panel: showing plays the entrance once. Hiding
+        /// collapses at once unless <paramref name="animateExit"/> asks for the exit,
+        /// and a show during that exit cancels the pending collapse.
+        /// <paramref name="gone"/> runs once the panel has really collapsed.
         /// </summary>
-        public static void SetVisible(FrameworkElement? element, bool visible)
+        public static void SetVisible(FrameworkElement? element, bool visible, bool animateExit = false, Action? gone = null)
         {
             if (element is null)
             {
@@ -151,17 +160,155 @@ namespace RuApp.Services
 
             if (!visible)
             {
-                element.Visibility = Visibility.Collapsed;
+                if (!animateExit || element.Visibility != Visibility.Visible)
+                {
+                    EndLeaving(element);
+                    element.Visibility = Visibility.Collapsed;
+                    gone?.Invoke();
+                    return;
+                }
+
+                if (IsLeaving(element))
+                {
+                    return;
+                }
+
+                var token = new object();
+                Leaving.Add(element, token);
+                // A card on its way out takes no more clicks.
+                element.IsHitTestVisible = false;
+                Exit(element, () =>
+                {
+                    if (!Leaving.TryGetValue(element, out var current) || !ReferenceEquals(current, token))
+                    {
+                        return;
+                    }
+
+                    EndLeaving(element);
+                    element.Visibility = Visibility.Collapsed;
+                    Reset(element);
+                    gone?.Invoke();
+                });
                 return;
             }
 
+            bool returning = EndLeaving(element);
             bool wasVisible = element.Visibility == Visibility.Visible;
             element.Visibility = Visibility.Visible;
-            if (!wasVisible)
+            if (!wasVisible || returning)
             {
                 Enter(element);
             }
         }
+
+        /// <summary>Whether an element is still drawn only because its exit is playing.</summary>
+        public static bool IsLeaving(FrameworkElement element) => Leaving.TryGetValue(element, out _);
+
+        private static readonly ConditionalWeakTable<FrameworkElement, object> Leaving = new();
+
+        private static bool EndLeaving(FrameworkElement element)
+        {
+            if (!Leaving.Remove(element))
+            {
+                return false;
+            }
+
+            element.IsHitTestVisible = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Opens a modal: the overlay (scrim and card) fades in where it is while the
+        /// card alone grows to size, so the dim never slides across the window.
+        /// </summary>
+        public static void EnterModal(FrameworkElement overlay, FrameworkElement card)
+        {
+            ArgumentNullException.ThrowIfNull(overlay);
+            ArgumentNullException.ThrowIfNull(card);
+            Reset(overlay);
+            if (!UiTiming.AnimationsEnabled)
+            {
+                card.Scale = Vector3.One;
+                return;
+            }
+
+            try
+            {
+                var visual = ElementVisual(overlay);
+                visual.Opacity = 0f;
+                Animate(visual, toOpacity: 1f, translationY: 0f, ModalEnterMilliseconds);
+                overlay.UpdateLayout();
+                ScaleCard(card, ModalEnterScale, 1f, ModalEnterMilliseconds, EnterCurve(visual.Compositor));
+            }
+            catch (Exception error)
+            {
+                Trace("modal enter", error);
+                Reset(overlay);
+                card.Scale = Vector3.One;
+            }
+        }
+
+        /// <summary>Closes a modal: a quicker fade in place while the card settles back a little.</summary>
+        public static void ExitModal(FrameworkElement overlay, FrameworkElement card, Action completed)
+        {
+            ArgumentNullException.ThrowIfNull(overlay);
+            ArgumentNullException.ThrowIfNull(card);
+            ArgumentNullException.ThrowIfNull(completed);
+            if (!UiTiming.AnimationsEnabled)
+            {
+                Reset(overlay);
+                card.Scale = Vector3.One;
+                completed();
+                return;
+            }
+
+            try
+            {
+                var visual = ElementVisual(overlay);
+                Animate(visual, toOpacity: 0f, translationY: 0f, ModalExitMilliseconds, leaving: true);
+                ScaleCard(card, null, ModalExitScale, ModalExitMilliseconds, ExitCurve(visual.Compositor));
+                After(ModalExitMilliseconds + CompletionSlackMilliseconds, completed);
+            }
+            catch (Exception error)
+            {
+                Trace("modal exit", error);
+                Reset(overlay);
+                completed();
+            }
+        }
+
+        // The modal cards cast their shadow through UIElement.Translation, so they are
+        // scaled through the same UIElement properties, not through their hand-out visual.
+        private static void ScaleCard(
+            FrameworkElement card, float? from, float to, double milliseconds, CompositionEasingFunction ease)
+        {
+            card.CenterPoint = new Vector3((float)card.ActualWidth / 2f, (float)card.ActualHeight / 2f, 0f);
+            var scale = CompositionTarget.GetCompositorForCurrentThread().CreateVector3KeyFrameAnimation();
+            scale.Target = "Scale";
+            if (from is { } start)
+            {
+                scale.InsertKeyFrame(0f, new Vector3(start, start, 1f));
+            }
+
+            scale.InsertKeyFrame(1f, new Vector3(to, to, 1f), ease);
+            scale.Duration = TimeSpan.FromMilliseconds(milliseconds);
+            card.StartAnimation(scale);
+        }
+
+        // One curve for arriving and one for leaving, in both animation systems.
+        private static CompositionEasingFunction EnterCurve(Compositor compositor) =>
+            compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+
+        private static CompositionEasingFunction ExitCurve(Compositor compositor) =>
+            compositor.CreateCubicBezierEasingFunction(new Vector2(0.4f, 0f), new Vector2(1f, 1f));
+
+        /// <summary>The storyboard counterpart of the composition arrival curve.</summary>
+        public static EasingFunctionBase StoryboardEnterEase() =>
+            new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 6 };
+
+        /// <summary>The storyboard counterpart of the composition leaving curve.</summary>
+        public static EasingFunctionBase StoryboardExitEase() =>
+            new CubicEase { EasingMode = EasingMode.EaseIn };
 
         // The fade runs on a fresh brush that only carries a colour, so a source
         // brush's Opacity (the hairline) has to travel in the alpha channel.
@@ -283,7 +430,7 @@ namespace RuApp.Services
                     return;
                 }
 
-                var ease = visual.Compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+                var ease = EnterCurve(visual.Compositor);
                 var glide = visual.Compositor.CreateVector3KeyFrameAnimation();
                 glide.InsertKeyFrame(1f, target, ease);
                 glide.Duration = TimeSpan.FromMilliseconds(SlideMilliseconds);
@@ -334,11 +481,12 @@ namespace RuApp.Services
         }
 
         private static void Animate(
-            ContainerVisual visual, float toOpacity, float translationY, double milliseconds, double delayMilliseconds = 0)
+            ContainerVisual visual, float toOpacity, float translationY, double milliseconds,
+            double delayMilliseconds = 0, bool leaving = false)
         {
             var compositor = visual.Compositor;
             var duration = TimeSpan.FromMilliseconds(milliseconds);
-            var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+            var ease = leaving ? ExitCurve(compositor) : EnterCurve(compositor);
 
             var fade = compositor.CreateScalarKeyFrameAnimation();
             fade.InsertKeyFrame(1f, toOpacity, ease);
@@ -371,7 +519,7 @@ namespace RuApp.Services
         /// </summary>
         private static readonly List<DispatcherQueueTimer> PendingCompletions = new();
 
-        private static void After(double milliseconds, Action? completed)
+        internal static void After(double milliseconds, Action? completed)
         {
             if (completed is null)
             {

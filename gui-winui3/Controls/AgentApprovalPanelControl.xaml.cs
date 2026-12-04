@@ -42,7 +42,7 @@ namespace RuApp.Controls
             InitializeComponent();
         }
 
-        public bool IsShown => Panel.Visibility == Visibility.Visible;
+        public bool IsShown => Panel.Visibility == Visibility.Visible && !RuApp.Services.UiMotion.IsLeaving(Panel);
 
         public bool IsDecisionEnabled => ApproveButton.IsEnabled;
 
@@ -139,7 +139,12 @@ namespace RuApp.Controls
 
         public void Hide()
         {
-            Panel.Visibility = Visibility.Collapsed;
+            // The content stays while the card fades, so it does not leave as an empty box.
+            RuApp.Services.UiMotion.SetVisible(Panel, false, animateExit: true, gone: ClearPrompt);
+        }
+
+        private void ClearPrompt()
+        {
             CommandText.Text = string.Empty;
             CommandContainer.Visibility = Visibility.Collapsed;
             RememberButton.Visibility = Visibility.Collapsed;
@@ -187,7 +192,7 @@ namespace RuApp.Controls
         /// </remarks>
         private void OnPanelKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (e.Key != Windows.System.VirtualKey.Escape || !IsDecisionEnabled)
+            if (e.Key != Windows.System.VirtualKey.Escape || !IsDecisionEnabled || !IsShown)
             {
                 return;
             }
@@ -197,14 +202,20 @@ namespace RuApp.Controls
         }
 
         private void OnApproveClick(object sender, RoutedEventArgs e) =>
-            DecisionRequested?.Invoke(this, new AgentApprovalDecidedEventArgs(
+            Decide(new AgentApprovalDecidedEventArgs(
                 approved: true,
                 scope: _approvesSessionFolder ? "session" : "once"));
 
         private void OnRememberClick(object sender, RoutedEventArgs e) =>
-            DecisionRequested?.Invoke(this, new AgentApprovalDecidedEventArgs(approved: true, scope: "always"));
+            Decide(new AgentApprovalDecidedEventArgs(approved: true, scope: "always"));
 
         private void OnDenyClick(object sender, RoutedEventArgs e) =>
-            DecisionRequested?.Invoke(this, new AgentApprovalDecidedEventArgs(approved: false));
+            Decide(new AgentApprovalDecidedEventArgs(approved: false));
+
+        // A card that is fading out can still hold keyboard focus; it decides nothing.
+        private void Decide(AgentApprovalDecidedEventArgs decision)
+        {
+            if (IsShown) DecisionRequested?.Invoke(this, decision);
+        }
     }
 }

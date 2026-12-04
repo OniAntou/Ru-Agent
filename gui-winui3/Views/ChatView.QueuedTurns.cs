@@ -86,7 +86,7 @@ namespace RuApp.Views
             Composer.SetRunInHand(_isSendButtonInStopMode || IsActiveAgentRunPending());
             if (QueuedTurnsPanel is not null)
             {
-                Services.UiMotion.SetVisible(QueuedTurnsPanel, Composer.HasQueuedTurns);
+                Services.UiMotion.SetVisible(QueuedTurnsPanel, Composer.HasQueuedTurns, animateExit: true);
             }
         }
     }

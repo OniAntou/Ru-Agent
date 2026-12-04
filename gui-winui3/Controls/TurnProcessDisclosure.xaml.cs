@@ -290,9 +290,9 @@ public sealed partial class TurnProcessDisclosure : UserControl
         {
             From = from,
             To = to,
-            Duration = new Duration(TimeSpan.FromMilliseconds(180)),
+            Duration = new Duration(TimeSpan.FromMilliseconds(UiMotion.SlideMilliseconds)),
             EnableDependentAnimation = true,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            EasingFunction = UiMotion.StoryboardEnterEase(),
         };
         Storyboard.SetTarget(animation, BodyHost);
         Storyboard.SetTargetProperty(animation, "Height");

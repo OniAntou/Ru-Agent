@@ -656,16 +656,10 @@
                 <Grid Background="Transparent" />
             </controls:SidebarResizerControl>
 
-            <!-- Content Frame with Smooth Native Transition -->
+            <!-- Content Frame: screen switches are dip-faded by UiMotion.SwapContent -->
             <ContentControl x:Name="ContentFrame" Grid.Column="2" Margin="0"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                            Background="Transparent">
-                <ContentControl.ContentTransitions>
-                    <TransitionCollection>
-                        <EntranceThemeTransition FromVerticalOffset="8" IsStaggeringEnabled="False"/>
-                    </TransitionCollection>
-                </ContentControl.ContentTransitions>
-            </ContentControl>
+                            Background="Transparent" />
         </Grid>
 
         </ContentControl>
@@ -679,12 +673,6 @@
               AutomationProperties.Name="Settings dialog"
               Visibility="Collapsed"
               SizeChanged="OnSettingsModalOverlaySizeChanged">
-            <Grid.ChildrenTransitions>
-                <TransitionCollection>
-                    <EntranceThemeTransition FromVerticalOffset="16" IsStaggeringEnabled="False" />
-                </TransitionCollection>
-            </Grid.ChildrenTransitions>
-
             <!-- Dimmed Backdrop (Click outside card to close) -->
             <Border x:Name="SettingsBackdrop"
                     Background="{StaticResource RuModalScrimBrush}"
@@ -741,12 +729,6 @@
               Canvas.ZIndex="510"
               Visibility="Collapsed"
               SizeChanged="OnSessionUsageOverlaySizeChanged">
-            <Grid.ChildrenTransitions>
-                <TransitionCollection>
-                    <EntranceThemeTransition FromVerticalOffset="16" IsStaggeringEnabled="False" />
-                </TransitionCollection>
-            </Grid.ChildrenTransitions>
-
             <!-- Dimmed Backdrop (Click outside card to close) -->
             <Border x:Name="SessionUsageBackdrop"
                     Background="{StaticResource RuModalScrimBrush}"

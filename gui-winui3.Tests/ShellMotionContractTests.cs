@@ -45,20 +45,50 @@ public sealed class ShellMotionContractTests
         var code = GuiSource.ViewText("MainWindow");
 
         var settingsClose = GuiSource.MethodBody(code, "CloseSettingsPopup");
-        Assert.Contains("UiMotion.Exit", settingsClose, StringComparison.Ordinal);
+        Assert.Contains("UiMotion.ExitModal", settingsClose, StringComparison.Ordinal);
         Assert.Contains("SettingsModalOverlay.Visibility = Visibility.Collapsed", settingsClose, StringComparison.Ordinal);
         // A reopen during the fade keeps the overlay: the callback re-reads the shell.
         Assert.Contains("Shell.IsSettingsOpen", settingsClose, StringComparison.Ordinal);
         Assert.Contains("Focus", settingsClose, StringComparison.Ordinal);
 
-        Assert.Contains("UiMotion.Enter", GuiSource.MethodBody(code, "OpenSettingsPopup"), StringComparison.Ordinal);
+        Assert.Contains("UiMotion.EnterModal", GuiSource.MethodBody(code, "OpenSettingsPopup"), StringComparison.Ordinal);
 
         var usageClose = GuiSource.MethodBody(code, "CloseSessionUsage");
-        Assert.Contains("UiMotion.Exit", usageClose, StringComparison.Ordinal);
+        Assert.Contains("UiMotion.ExitModal", usageClose, StringComparison.Ordinal);
         Assert.Contains("SessionUsageOverlay.Visibility = Visibility.Collapsed", usageClose, StringComparison.Ordinal);
         Assert.Contains("_isSessionUsageOpen", usageClose, StringComparison.Ordinal);
 
-        Assert.Contains("UiMotion.Enter", GuiSource.MethodBody(code, "OpenSessionUsageAsync"), StringComparison.Ordinal);
+        Assert.Contains("UiMotion.EnterModal", GuiSource.MethodBody(code, "OpenSessionUsageAsync"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_modal_has_one_entrance_and_its_scrim_does_not_move()
+    {
+        var shell = GuiSource.Text("MainWindow.xaml");
+        Assert.DoesNotContain("EntranceThemeTransition", shell, StringComparison.Ordinal);
+
+        var motion = GuiSource.Text("Services", "UiMotion.cs");
+        foreach (var member in new[] { "EnterModal", "ExitModal" })
+        {
+            var body = GuiSource.MethodBody(motion, member);
+            Assert.Contains("UiTiming.AnimationsEnabled", body, StringComparison.Ordinal);
+            Assert.Contains("translationY: 0f", body, StringComparison.Ordinal);
+            Assert.Contains("ScaleCard", body, StringComparison.Ordinal);
+        }
+
+        Assert.InRange(UiMotion.ModalExitMilliseconds, 60, UiMotion.ModalEnterMilliseconds - 1);
+    }
+
+    [Theory]
+    [InlineData("AgentApprovalPanelControl", "Decide")]
+    [InlineData("AgentQuestionPanelControl", "Submit")]
+    [InlineData("WorkspaceTrustPanelControl", "Decide")]
+    public void A_prompt_card_that_is_fading_out_answers_nothing(string control, string member)
+    {
+        var code = GuiSource.Text("Controls", control + ".xaml.cs");
+        Assert.Contains("UiMotion.IsLeaving(Panel)", code, StringComparison.Ordinal);
+        Assert.Contains("animateExit: true", GuiSource.MethodBody(code, "Hide"), StringComparison.Ordinal);
+        Assert.Contains("IsShown", GuiSource.MethodBody(code, member), StringComparison.Ordinal);
     }
 
     [Fact]

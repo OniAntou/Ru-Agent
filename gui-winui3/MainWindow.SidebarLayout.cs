@@ -49,8 +49,51 @@ public sealed partial class MainWindow
         if (SettingsModalOverlay.Visibility == Visibility.Visible) return;
         EndSidebarResize();
         _sidebarLayout.Toggle();
-        ApplySidebarLayout();
+        PlaySidebarToggle();
         if (_sidebarLayout.IsHidden) NavigationSidebarToggleButton.Focus(FocusState.Programmatic);
+    }
+
+    private int _sidebarMotion;
+
+    /// <summary>
+    /// The sidebar slides and the content moves with it as one sheet. The column width
+    /// changes only once (before a show, after a hide), so the transcript is not laid
+    /// out again on every frame.
+    /// </summary>
+    private void PlaySidebarToggle()
+    {
+        int motion = ++_sidebarMotion;
+        SlideShell(0, animate: false);
+        double away = -SidebarDragDirection * (_sidebarLayout.ExpandedWidth + SidebarResizer.Width);
+        if (!_sidebarLayout.IsHidden)
+        {
+            ApplySidebarLayout();
+            SlideShell(away, animate: false);
+            SlideShell(0);
+            return;
+        }
+
+        if (!UiTiming.AnimationsEnabled)
+        {
+            ApplySidebarLayout();
+            return;
+        }
+
+        SlideShell(away);
+        UiMotion.After(UiMotion.SlideMilliseconds, () =>
+        {
+            if (motion != _sidebarMotion) return;
+            ApplySidebarLayout();
+            RootLayoutGrid.UpdateLayout();
+            SlideShell(0, animate: false);
+        });
+    }
+
+    private void SlideShell(double x, bool animate = true)
+    {
+        UiMotion.SlideX(NavigationSidebar, x, animate);
+        UiMotion.SlideX(SidebarResizer, x, animate);
+        UiMotion.SlideX(ContentFrame, x, animate);
     }
 
     private void OnSidebarWidthRequested(object? sender, double width) => SetSidebarWidth(width);

@@ -40,7 +40,7 @@ namespace RuApp.Controls
             AnswerTextBox.MaxLength = AgentQuestionPresentation.MaximumAnswerLength;
         }
 
-        public bool IsShown => Panel.Visibility == Visibility.Visible;
+        public bool IsShown => Panel.Visibility == Visibility.Visible && !RuApp.Services.UiMotion.IsLeaving(Panel);
 
         public bool IsSubmitEnabled => SubmitButton.IsEnabled;
 
@@ -85,13 +85,18 @@ namespace RuApp.Controls
 
         public void Hide()
         {
-            Panel.Visibility = Visibility.Collapsed;
+            _options = Array.Empty<string>();
+            _inputId = null;
+            // The content stays while the card fades, so it does not leave as an empty box.
+            RuApp.Services.UiMotion.SetVisible(Panel, false, animateExit: true, gone: ClearPrompt);
+        }
+
+        private void ClearPrompt()
+        {
             QuestionText.Text = string.Empty;
             AnswerTextBox.Text = string.Empty;
             OptionsList.ItemsSource = null;
             OptionsList.Visibility = Visibility.Collapsed;
-            _options = Array.Empty<string>();
-            _inputId = null;
         }
 
         /// <summary>
@@ -146,7 +151,7 @@ namespace RuApp.Controls
         private void Submit(string? answer)
         {
             string trimmed = answer?.Trim() ?? string.Empty;
-            if (!IsSubmitEnabled || !AgentQuestionPresentation.IsAnswerWithinBounds(trimmed))
+            if (!IsShown || !IsSubmitEnabled || !AgentQuestionPresentation.IsAnswerWithinBounds(trimmed))
             {
                 return;
             }

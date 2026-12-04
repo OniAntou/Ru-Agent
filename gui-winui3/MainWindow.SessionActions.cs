@@ -244,7 +244,7 @@ namespace RuApp
 
             _isSessionUsageOpen = true;
             SessionUsageOverlay.Visibility = Visibility.Visible;
-            Services.UiMotion.Enter(SessionUsageOverlay);
+            Services.UiMotion.EnterModal(SessionUsageOverlay, SessionUsageCard);
             ApplySessionUsageCardSize();
             _sessionUsagePreviousFocus = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement();
             CloseSessionUsageButton?.Focus(FocusState.Programmatic);
@@ -273,7 +273,7 @@ namespace RuApp
 
             // The overlay leaves with a fade; the collapse and the focus hand-back
             // follow it, unless the panel was reopened while it faded.
-            Services.UiMotion.Exit(SessionUsageOverlay, () =>
+            Services.UiMotion.ExitModal(SessionUsageOverlay, SessionUsageCard, () =>
             {
                 if (_isSessionUsageOpen)
                 {

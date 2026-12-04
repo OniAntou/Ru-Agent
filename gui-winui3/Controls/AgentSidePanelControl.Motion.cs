@@ -64,14 +64,15 @@ public sealed partial class AgentSidePanelControl
         slide.X = fromX;
         var animation = new Storyboard();
         var duration = TimeSpan.FromMilliseconds(exiting ? UiMotion.ExitMilliseconds : UiMotion.SlideMilliseconds);
-        var fade = new DoubleAnimation { To = exiting ? 0 : 1, Duration = duration };
+        var ease = exiting ? UiMotion.StoryboardExitEase() : UiMotion.StoryboardEnterEase();
+        var fade = new DoubleAnimation { To = exiting ? 0 : 1, Duration = duration, EasingFunction = ease };
         Storyboard.SetTarget(fade, host);
         Storyboard.SetTargetProperty(fade, "Opacity");
         var glide = new DoubleAnimation
         {
             To = exiting ? 12 : 0,
             Duration = duration,
-            EasingFunction = new ExponentialEase { EasingMode = exiting ? EasingMode.EaseIn : EasingMode.EaseOut },
+            EasingFunction = ease,
         };
         Storyboard.SetTarget(glide, slide);
         Storyboard.SetTargetProperty(glide, "X");

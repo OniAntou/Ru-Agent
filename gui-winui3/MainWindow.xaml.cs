@@ -526,7 +526,7 @@ namespace RuApp
                 _settingsModalPreviousFocus = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement();
             ShellInteractionHost.IsEnabled = false;
             SettingsModalOverlay.Visibility = Visibility.Visible;
-            Services.UiMotion.Enter(SettingsModalOverlay);
+            Services.UiMotion.EnterModal(SettingsModalOverlay, SettingsModalCard);
             if (SettingsModalOverlay.ActualWidth > 0 && SettingsModalOverlay.ActualHeight > 0)
             {
                 FitSettingsModalCard(SettingsModalOverlay.ActualWidth, SettingsModalOverlay.ActualHeight);
@@ -566,7 +566,7 @@ namespace RuApp
 
             // The overlay leaves with a fade; the collapse and the focus hand-back
             // follow it, unless the modal was reopened while it faded.
-            Services.UiMotion.Exit(SettingsModalOverlay, () =>
+            Services.UiMotion.ExitModal(SettingsModalOverlay, SettingsModalCard, () =>
             {
                 if (Shell.IsSettingsOpen)
                 {

@@ -96,9 +96,8 @@ public sealed class SessionUsagePanelUiSourceContractTests
         var document = GuiSource.Xml("MainWindow.xaml");
         var element = GuiSource.Require(document, backdrop);
 
-        // The modal's EntranceThemeTransition animates the backdrop's own opacity to 1.
-        // An element-level 0.75 therefore drew a solid canvas for the whole entrance and
-        // then snapped back: the window went black for half a second on every open.
+        // Translucency belongs to the brush: an entrance that animates opacity to 1 would
+        // otherwise paint an element-level 0.75 as a solid canvas and then snap back.
         Assert.Null(GuiSource.AttributeValue(element, "Opacity"));
         Assert.Equal("{StaticResource RuModalScrimBrush}", GuiSource.AttributeValue(element, "Background"));
 

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Motion is calmer and consistent. Settings, Session usage and the command palette fade in place
+  while only the card scales, and each has one entrance. Hiding the sidebar slides it with the content, prompt cards,
+  the todo shelf and the queue fade out instead of vanishing (a fading prompt card accepts no input), and shared
+  motion uses one arrival curve, one leaving curve and 120/180/240 ms steps. Reduced-motion settings still apply.
+
 - **perf(agent)**: Ru spends less of its own time around model steps. `grep`, `glob`, `list` and skill
   discovery resolve protected-path roots once per call instead of once per file (`grep` over
   `backend-dotnet`: about 41 s to 2.3 s). The workspace baseline is hashed in parallel and in the

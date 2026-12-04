@@ -65,7 +65,7 @@ public sealed partial class ChatView
 
         // An approval or question card takes the prompt slot above the composer; the
         // shelf yields while one is up so the two surfaces do not stack.
-        UiMotion.SetVisible(TodoPanel, !IsPromptCardShown);
+        UiMotion.SetVisible(TodoPanel, !IsPromptCardShown, animateExit: true);
     }
 
     private void UpdateTodoHeader(AgentTodoPanelPresentation state, bool listOpen)
@@ -427,7 +427,7 @@ public sealed partial class ChatView
     private void ApplyTodoShelfForPromptCard()
     {
         if (TodoPanel is null) return;
-        if (IsPromptCardShown) UiMotion.SetVisible(TodoPanel, false);
+        if (IsPromptCardShown) UiMotion.SetVisible(TodoPanel, false, animateExit: true);
         else if (_latestTodos is not null) UpdateTodoPanel(_latestTodos);
     }
 

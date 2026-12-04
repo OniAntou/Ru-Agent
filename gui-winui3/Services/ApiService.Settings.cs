@@ -22,6 +22,32 @@ namespace RuApp.Services
             }
         }
 
+        /// <summary>
+        /// The web search card's state, read on its own: it is not part of
+        /// <see cref="AppSettingsDto"/>, so a provider settings save can never send back a
+        /// search provider the user has since changed.
+        /// </summary>
+        public async Task<WebSearchSettings?> GetWebSearchSettingsAsync()
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(await _httpClient.GetStringAsync($"{_baseUrl}/settings"));
+                var root = document.RootElement;
+                var provider = root.TryGetProperty("web_search_provider", out var chosen) && chosen.ValueKind == JsonValueKind.String
+                    ? chosen.GetString()
+                    : null;
+                var keys = new List<string>();
+                if (root.TryGetProperty("web_search_keys", out var stored) && stored.ValueKind == JsonValueKind.Array)
+                    keys.AddRange(stored.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!));
+                return new WebSearchSettings(string.IsNullOrEmpty(provider) ? null : provider, keys);
+            }
+            catch (Exception ex)
+            {
+                LogApiError("GetWebSearchSettingsAsync", ex);
+                return null;
+            }
+        }
+
         public async Task<bool> SaveSettingsAsync(AppSettingsDto settings)
         {
             try
@@ -69,6 +95,30 @@ namespace RuApp.Services
             {
                 LogApiError("SaveBrowserProfileAsync", ex);
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Saves the search API web_search uses: null goes back to the free engines. A key is
+        /// sent only with its provider, and an empty key keeps the one already stored.
+        /// Returns null when saved, otherwise the Host's rejection code.
+        /// </summary>
+        public async Task<string?> SaveWebSearchProviderAsync(string? provider, string? apiKey)
+        {
+            try
+            {
+                var payload = new System.Text.Json.Nodes.JsonObject { ["web_search_provider"] = provider };
+                if (provider is not null && !string.IsNullOrEmpty(apiKey)) payload["web_search_api_key"] = apiKey;
+                using var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/settings", payload);
+                if (await HasOkEnvelopeAsync(response)) return null;
+                var code = await RejectionCodeAsync(response);
+                GuiDiagnosticWriter.WriteGuiError("web_search_save", code);
+                return code;
+            }
+            catch (Exception ex)
+            {
+                LogApiError("SaveWebSearchProviderAsync", ex);
+                return "request_failed";
             }
         }
 

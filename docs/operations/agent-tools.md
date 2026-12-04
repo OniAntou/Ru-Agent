@@ -239,6 +239,33 @@ invalid JSON as `web_json_invalid`, and unusable/empty results remain named
 failures. Redirects, public-result validation and response bounds still apply.
 The default `html_race` mode retains the fixed engine set above.
 
+**Search with your own key.** Customize > Plugins > Web search picks a search API
+(Brave Search, Tavily or Exa) and saves its key. The choice is the
+`web_search_provider` setting (`brave`, `tavily`, `exa`, or absent); each
+provider's key is its own Windows Credential Manager entry
+(`web_search_<provider>_api_key`) and a save must name the provider with its key,
+so a key is only ever sent to the service it was saved for. `GET /settings`
+reports `web_search_provider` and `web_search_keys` (the providers with a stored
+key), never a key; choosing a provider with no stored key is refused as
+`web_search_key_required`. The Broker reads the choice and key on every search,
+sends the key only in a request header (never a URL), refuses redirects, and
+masks the key in run output. With a provider chosen, it answers alone, with no
+race. When it refuses the key (`web_search_key_rejected`: 401/403, Brave
+404/422), its quota or rate limit is used up (`web_search_quota_exceeded`: 402,
+429, Tavily 432/433) or the key cannot be read (`web_search_key_missing`,
+`web_search_key_unavailable`), that one search goes to the free engines instead
+and the result carries `fallback: {provider, code, notice, note}`. The model is
+told to pass the notice on; the activity row shows it too (GUI: "free engines
+used" in the warning colour with the notice as tooltip; TUI: "query — notice"
+with "free engines used" leading the metrics, so a narrow row keeps it).
+If the free engines fail as well, the search fails with the key's code. Other
+provider failures keep their codes without a fallback:
+`web_search_provider_failed` (other statuses, a non-JSON or unreadable answer)
+and `web_search_no_results`. Without a provider, web_search uses the free engines as above. A run that
+pinned provider-hosted search (ADR 0033) keeps searching through its model provider
+and does not use the key. The tool's description and schema are the same either way
+([ADR 0058](../adr/0058-web-tools-keyed-search-and-rendered-fetch.md)).
+
 HTTP failures surface as `web_http_<status>` (for example 403, 404, 429) and
 connection failures as `web_network_error`, rather than generic `adapter_error`.
 Use another source or report unavailable evidence; do not bypass an access error
@@ -268,13 +295,27 @@ page, separate from the download bound. Output includes `offset`, `next_offset`
 and `truncated`; pass `next_offset` as the next request's `offset`. Each page
 fetches the source again, so a changed page can shift offsets. Offsets beyond
 the extracted document fail as `web_offset_out_of_range`. Recognized challenge
-forms fail as `web_page_blocked`; empty JavaScript-only shells fail as
-`web_content_empty`. A PDF (`application/pdf`) is parsed with PdfPig, which
+forms fail as `web_page_blocked`. An HTML page whose markup has no readable
+text (a JavaScript-only shell) is rendered once in a throwaway headless Chromium
+(Edge, Chrome, ...): ephemeral profile with no cookies or sign-ins, downloads
+denied, images off, and every connection the page opens forced through the
+Broker's `WebRenderProxy`, which allows ports 80 and 443 only, resolves the host
+itself and connects only to an address that passed web_fetch's private-range
+checks, so page scripts cannot reach loopback or the LAN (DNS rebinding
+included). Before the page, the browser must load a probe on
+`ru-render-probe.invalid` that only this proxy answers with a per-render nonce, so
+a machine-wide proxy policy that overrides the command line stops the render
+instead of letting the page out directly. The render is bounded (30 s, four times the download bound for all
+of the page's traffic, the HTML itself within the download bound), runs one at
+a time, and the page it ends on must pass `WebPolicy` again. The result then
+carries `"rendered": true`. Without a Chromium browser, or when the render fails,
+the call keeps `web_content_empty`. A PDF (`application/pdf`) is parsed with PdfPig, which
 renders and executes nothing: up to 500 pages are read in content order, and the
 text pages like any other document. Scanned or malformed PDFs fail as
 `web_pdf_unreadable`, password-protected ones as `web_pdf_encrypted`.
-Authentication, JavaScript execution and other binary formats are not provided
-by these tools (`web_content_type_not_supported`).
+Authentication, interaction with a page and other binary formats are not
+provided by these tools (`web_content_type_not_supported`); the `browser` tool
+covers interaction.
 Model exposure in this table applies only to profiles containing the named ID.
 Modern file and terminal tools use the existing policy families and Broker
 authority. Retained rules matching old tool-family names can still deny or ask;
@@ -288,7 +329,7 @@ they do not make a retired public identity executable.
 | `apply_patch` | `coding_v3` | workspace-scoped unified patches, including renames (checked as a delete plus a create); all targets are checked under the same policy, approval is one-time, and patch rollback preserves intervening edits |
 | `powershell`, `run_process` | present in supported coding profiles | `plan`: deny; `standard`: workspace cwd executable/shell auto, external cwd asks; explicit ask/deny and long foreground rules apply; `full_access`: arbitrary current-Windows-user terminal auto. Children run as the current user without an OS filesystem/network sandbox. Obsolete sandbox arguments are rejected. Output, timeout, cancellation and process-tree bounds apply. |
 | `terminal_read`, `terminal_stop` | present in supported coding profiles | read retained terminal output or stop a running task by its opaque execution ID; session ownership and existing approval rules apply |
-| `web_search`, `web_fetch` | advertised when managed Web is enabled | automatic in canonical `plan`/`standard`/`full_access`, bounded, sanitized, explicitly untrusted; an explicit ask rule may still return `web_approval_required`; the primary engine races the fixed free fallbacks and the first usable result answers, every engine's failure is bounded rather than silently empty, and redirect targets are revalidated |
+| `web_search`, `web_fetch` | advertised when managed Web is enabled | automatic in canonical `plan`/`standard`/`full_access`, bounded, sanitized, explicitly untrusted; an explicit ask rule may still return `web_approval_required`; the primary engine races the fixed free fallbacks and the first usable result answers (a user-chosen search API answers alone, and a rejected key or spent quota falls back to the free engines with a `fallback` notice), every engine's failure is bounded rather than silently empty, and redirect targets are revalidated |
 | `help` | always advertised | offline, workspace-independent, approval-free search over five embedded documents; never reads workspace files |
 | `skill` (workspace SKILL.md body) | always advertised (`system.read`) | loads one name + description-listed body as untrusted prompt guidance; grants nothing |
 | `ask_user` | always advertised (`user.input`) | Host-intercepted: the Broker never receives the call. Parks the run in `WaitingUser` with a durable `input.requested` event; the client answers through `POST /agent/v1/runs/{runId}/inputs/{inputId}`, a replayed or foreign id fails as `input_stale`, and the answer completes the parked call durably before the run resumes |
@@ -787,7 +828,8 @@ same parser and renders only bounded result metadata.
 
 ## Web tool gates
 
-For the managed Agent path, Web tools use the configured Bing HTML search
+For the managed Agent path, Web tools use the search API the user chose with
+their own key (see "Search with your own key"), or else the configured Bing HTML search
 engine, `https://www.bing.com/search`, raced against fixed free fallbacks
 (DuckDuckGo HTML, Mojeek); the first engine with usable results answers,
 so one blocked or slow engine no longer delays the answer. The remaining

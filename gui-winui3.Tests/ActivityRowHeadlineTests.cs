@@ -50,6 +50,32 @@ public sealed class ActivityRowHeadlineTests
     }
 
     [Fact]
+    public void A_search_the_free_engines_answered_keeps_the_query_and_carries_the_notice()
+    {
+        const string notice = "Tavily's rate limit or quota is used up, so the free engines searched instead.";
+        var fellBack = Item(AgentActivityKind.Web, AgentActivityState.Completed, toolDisplay: "Web search",
+            detail: "gold price\n" + WebSearchFallbackActivity.NoticePrefix + notice);
+        Assert.Equal("gold price", fellBack.RowSubject);
+        Assert.Equal(notice, fellBack.RowNotice);
+
+        var plain = Item(AgentActivityKind.Web, AgentActivityState.Completed, toolDisplay: "Web search", detail: "gold price");
+        Assert.Equal("gold price", plain.RowSubject);
+        Assert.Equal(string.Empty, plain.RowNotice);
+        Assert.Equal(string.Empty, Item(AgentActivityKind.Web, AgentActivityState.Completed, toolDisplay: "Fetch",
+            detail: "example.com\n" + WebSearchFallbackActivity.NoticePrefix + notice).RowNotice);
+
+        // Live, the row starts with the query alone and the notice arrives with the settled frame.
+        var live = Item(AgentActivityKind.Web, AgentActivityState.Started, toolDisplay: "Web search", detail: "gold price");
+        var changed = new List<string?>();
+        live.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        live.UpdateFrom(Model(AgentActivityKind.Web, AgentActivityState.Completed, toolDisplay: "Web search",
+            detail: "gold price\n" + WebSearchFallbackActivity.NoticePrefix + notice));
+        Assert.Equal("gold price", live.RowSubject);
+        Assert.Equal(notice, live.RowNotice);
+        Assert.Contains(nameof(AgentActivityItem.Detail), changed);
+    }
+
+    [Fact]
     public void Numbers_follow_the_subject_in_the_tail()
     {
         Assert.Equal("L40–120", Item(AgentActivityKind.Analyze, AgentActivityState.Completed, fileName: "a.py", lineStart: 40, lineEnd: 120).RowMeta);

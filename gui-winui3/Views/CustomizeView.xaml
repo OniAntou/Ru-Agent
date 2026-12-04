@@ -233,6 +233,40 @@
                                                   AutomationProperties.Name="Keep browser sign-ins" />
                                 </Grid>
                             </Border>
+                            <Border Style="{StaticResource FluentCardStyle}" Padding="16,12">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <Border Grid.Column="0" Width="32" Height="32" VerticalAlignment="Top"
+                                            CornerRadius="{StaticResource AppControlCornerRadius}"
+                                            Background="{StaticResource RuSurfaceBrush}">
+                                        <FontIcon Glyph="&#xE721;" FontSize="14" Foreground="{StaticResource RuMutedBrush}"
+                                                  AutomationProperties.AccessibilityView="Raw" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="8">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="Web search" FontFamily="{StaticResource RuUiFontFamily}" FontSize="13.5"
+                                                       FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
+                                            <TextBlock FontSize="12.5" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"
+                                                       Text="Search with your own API key for steadier results. The key is kept in Windows Credential Manager and sent only to the provider you pick. If that provider refuses the key or its quota runs out, the built-in engines answer that search and the chat says so. Runs on Anthropic's or OpenAI's own API search through that provider instead." />
+                                        </StackPanel>
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                            <ComboBox x:Name="WebSearchProviderBox" Grid.Column="0" MinWidth="170"
+                                                      SelectionChanged="OnWebSearchProviderChanged"
+                                                      AutomationProperties.Name="Web search provider">
+                                                <ComboBoxItem Content="Built-in engines" Tag="" />
+                                                <ComboBoxItem Content="Brave Search" Tag="brave" />
+                                                <ComboBoxItem Content="Tavily" Tag="tavily" />
+                                                <ComboBoxItem Content="Exa" Tag="exa" />
+                                            </ComboBox>
+                                            <PasswordBox x:Name="WebSearchKeyBox" Grid.Column="1" PlaceholderText="API key"
+                                                         AutomationProperties.Name="Web search API key" />
+                                            <Button x:Name="WebSearchSaveButton" Grid.Column="2" Content="Save" Padding="14,5"
+                                                    Style="{StaticResource RuPrimaryButtonStyle}" Click="OnWebSearchSaveClick" />
+                                        </Grid>
+                                        <TextBlock x:Name="WebSearchStatusText" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource RuMutedBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
                         </StackPanel>
                     </StackPanel>
 

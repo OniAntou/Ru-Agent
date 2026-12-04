@@ -96,6 +96,30 @@ public sealed class TuiTranscriptTests
         Assert.Contains("b.cs", rows[1]);
     }
 
+    [Fact]
+    public void A_search_the_free_engines_answered_shows_why_on_its_row()
+    {
+        const string notice = "Exa rejected the saved API key, so the free engines searched instead.";
+        foreach (var (width, query) in new[] { (240, "gold price"), (80, "gold price today in Hanoi and Ho Chi Minh City per tael") })
+        {
+            var (transcript, output) = Create();
+            transcript.FullScreenCards = true;
+            transcript.Width = width;
+            var search = Activity(AgentActivityKind.Web, AgentActivityState.Started, toolDisplay: "Web search")
+                with { ActivityId = "act_search", Detail = query };
+            transcript.ApplyActivity(search);
+            transcript.ApplyActivity(search with
+            {
+                State = AgentActivityState.Completed, Detail = query + "\n" + WebSearchFallbackActivity.NoticePrefix + notice,
+            });
+            transcript.ApplyDurable(Durable("tool.execution_completed", "succeeded", "ok", 10));
+            var row = Assert.Single(Rows(output), line => line.Contains("✓ Search", StringComparison.Ordinal));
+            // A narrow row cuts the query and notice, never the label that says the free engines answered.
+            Assert.EndsWith(WebSearchFallbackActivity.Label, row, StringComparison.Ordinal);
+            if (width == 240) Assert.Contains("gold price — " + notice, row, StringComparison.Ordinal);
+        }
+    }
+
     private static readonly string[] Empty = [];
 
     private static (TuiTranscript Transcript, StringBuilder Output) Create()

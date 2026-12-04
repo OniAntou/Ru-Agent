@@ -21,6 +21,7 @@ public sealed partial class CustomizeView
         if (settings is not null)
         {
             SetBrowserProfileToggle(settings.BrowserPersistentProfile);
+            await LoadWebSearchSettingsAsync(api, generation);
         }
         else if (PluginsTab.IsChecked == true) ShowStatus("Could not load plugin settings.");
     }

@@ -1014,15 +1014,24 @@ public sealed partial class ToolExecutionService
             throw new UnauthorizedAccessException("web_disabled");
         }
 
-        var citations = await _webSearch.SearchAsync(
+        var searched = await _webSearch.SearchWithNoticeAsync(
             ReadString(arguments, "query"),
             ReadMaxResults(arguments),
             cancellationToken).ConfigureAwait(false);
         var output = new JsonObject
         {
             ["untrusted"] = true,
-            ["citations"] = new JsonArray(citations.Select(ToJson).Cast<JsonNode?>().ToArray()),
+            ["citations"] = new JsonArray(searched.Results.Select(ToJson).Cast<JsonNode?>().ToArray()),
         };
+        // The user's chosen provider could not answer; the model must say so.
+        if (searched.Fallback is { } fallback)
+            output["fallback"] = new JsonObject
+            {
+                ["provider"] = fallback.ProviderId,
+                ["code"] = fallback.Code,
+                ["notice"] = fallback.Notice,
+                ["note"] = "Tell the user this notice in your reply so they can fix the key in Customize > Plugins > Web search.",
+            };
         return ToolExecutionOutcome.Succeeded(
             output,
             ToolVerificationStates.NotRequired,
@@ -1048,8 +1057,7 @@ public sealed partial class ToolExecutionService
         var fetched = await _webFetch.FetchAsync(uri, cancellationToken,
             ReadOptionalInt(arguments, "offset") ?? 0,
             ReadOptionalInt(arguments, "limit") ?? WebContentSanitizer.DefaultMaxCharacters).ConfigureAwait(false);
-        return ToolExecutionOutcome.Succeeded(
-            new JsonObject
+        var output = new JsonObject
             {
                 ["untrusted"] = true,
                 ["source"] = ToJson(fetched.Source),
@@ -1058,9 +1066,10 @@ public sealed partial class ToolExecutionService
                 ["offset"] = fetched.Offset,
                 ["next_offset"] = fetched.NextOffset,
                 ["truncated"] = fetched.NextOffset is not null,
-            },
-            ToolVerificationStates.NotRequired,
-            "Web page fetched.");
+            };
+        // The text came from running the page's scripts, not from its HTML alone.
+        if (fetched.Rendered) output["rendered"] = true;
+        return ToolExecutionOutcome.Succeeded(output, ToolVerificationStates.NotRequired, "Web page fetched.");
     }
 
     private static JsonObject ToJson(SourceCitation citation) => new()

@@ -332,6 +332,16 @@ Definition: [Execution Authority](../../CONTEXT.md) (glossary).
 the `ask_user` interception only; no second copy of tool semantics, policy, or
 adapters may exist.
 
+Network tools stay inside this authority. `web_search` with the user's own key
+(Brave Search, Tavily, Exa) reads the key through `IWebSearchKeySource` at call
+time and sends it only in a request header; a rejected key or spent quota sends
+that search to the free engines with a `fallback` notice in the result, never
+silently. `web_fetch` may render a
+script-only page in a throwaway headless Chromium it starts itself; that
+browser's only route out is `WebRenderProxy`, which applies the same
+`WebConnectionPolicy` checks as web_fetch's own requests, so rendering never
+widens what `network.fetch` may reach.
+
 ## Tool Manifest
 
 Definition: [Tool Manifest](../../CONTEXT.md) (glossary).

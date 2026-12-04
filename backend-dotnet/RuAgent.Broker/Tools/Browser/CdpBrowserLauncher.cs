@@ -32,7 +32,8 @@ internal sealed class CdpBrowserProcess : IAsyncDisposable
         string executable,
         bool headless,
         bool persistentProfile,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<string>? extraArguments = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(executable);
         var profile = persistentProfile
@@ -69,6 +70,7 @@ internal sealed class CdpBrowserProcess : IAsyncDisposable
         startInfo.ArgumentList.Add("--metrics-recording-only");
         startInfo.ArgumentList.Add("--window-size=" + RuAgent.Protocol.BrowserLimits.MaxPageWidth + "," + RuAgent.Protocol.BrowserLimits.MaxPageHeight);
         if (headless) startInfo.ArgumentList.Add("--headless=new");
+        foreach (var argument in extraArguments ?? []) startInfo.ArgumentList.Add(argument);
         startInfo.ArgumentList.Add("about:blank");
 
         Process? process;

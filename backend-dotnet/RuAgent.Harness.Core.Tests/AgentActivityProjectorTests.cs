@@ -387,6 +387,26 @@ public sealed partial class AgentActivityProjectorTests
     }
 
     [Fact]
+    public void A_search_the_free_engines_answered_carries_the_key_notice_for_the_user()
+    {
+        var proposal = Proposal("web_search", "{\"query\":\"gold price\"}");
+        const string notice = "Brave Search rejected the saved API key, so the free engines searched instead.";
+        var fellBack = AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Completed,
+            Receipt("{\"citations\":[],\"fallback\":{\"provider\":\"brave\",\"code\":\"web_search_key_rejected\",\"notice\":\"" + notice + "\"}}"));
+        Assert.Equal("gold price\n" + WebSearchFallbackActivity.NoticePrefix + notice, fellBack.Detail);
+        Assert.Equal(("gold price", notice), WebSearchFallbackActivity.Split(fellBack.Detail));
+        Assert.Equal("gold price — " + notice, WebSearchFallbackActivity.OneLine(fellBack.Detail));
+
+        // A normal search, a started row and a notice that is not the Broker's plain sentence stay the query alone.
+        Assert.Equal("gold price", AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Completed,
+            Receipt("{\"citations\":[]}")).Detail);
+        Assert.Equal("gold price", AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Started).Detail);
+        Assert.Equal("gold price", AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Completed,
+            Receipt("{\"fallback\":{\"notice\":\"line\\nbreak\"}}")).Detail);
+        Assert.Equal(("gold price", (string?)null), WebSearchFallbackActivity.Split("gold price"));
+    }
+
+    [Fact]
     public void Web_fetch_exposes_only_the_host_without_private_url_metadata()
     {
         var proposal = Proposal(

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(tools)**: `web_fetch` reads JavaScript-only pages. When a page's HTML has no readable text, Ru runs it once
+  in a throwaway headless Edge/Chrome and reads the result (`"rendered": true`). Every connection the page makes goes
+  through a Broker proxy that applies web_fetch's own rules (ports 80/443, public addresses only, checked at connect
+  time), so page scripts cannot reach this computer or the local network. Without a Chromium browser the page still
+  fails with `web_content_empty`.
+- **feat(tools)**: `web_search` can use a search API with your own key: Brave Search, Tavily or Exa, chosen in
+  Customize > Plugins > Web search. The key is stored per provider in Windows Credential Manager, sent only to that
+  provider in a request header, and never shown again. When the provider rejects the key or its quota runs out, that
+  search falls back to the free engines (still the default) and says so: the result carries a `fallback` notice the
+  model tells you about, and the activity row shows "free engines used" (TUI: the notice after the query). Runs that search through Anthropic's or OpenAI's own API (ADR 0033) keep doing so
+  (ADR 0058).
+
 - **feat(gui)**: The black hole easter egg is slower and heavier (9 s): one continuous fall with almost no shake, a still, dimming pause and a beat of black before the blast, and the window returns behind one slow shock front. The interface crumbles into grains and the photon ring is thinner.
 - **style(gui)**: The reasoning effort popup is borderless and no longer prints a sentence for the selected level.
 - **style(gui)**: The model picker is borderless and rounder, without the keyboard hint line; its keys are unchanged.

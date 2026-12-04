@@ -244,9 +244,12 @@ public sealed partial class ActivityRowTail : ActivityRowPart
         FollowClock(item);
         var meta = item.RowMeta;
         if (LiveClockText(item) is { } clock) meta = meta.Length > 0 ? meta + " · " + clock : clock;
+        var notice = item.RowNotice;
+        if (notice.Length > 0) meta = meta.Length > 0 ? meta + " · " + WebSearchFallbackActivity.Label : WebSearchFallbackActivity.Label;
         _meta.Text = meta;
         _meta.Visibility = meta.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _meta.Foreground = Brush("RuMutedBrush");
+        _meta.Foreground = Brush(notice.Length > 0 ? "RuWarningBrush" : "RuMutedBrush");
+        ToolTipService.SetToolTip(_meta, notice.Length > 0 ? notice : null);
         _meta.FontSize = FontSizeFor(mono: true);
         _dot.Background = Brush("RuMutedBrush");
         _dot.Visibility = subject.Length > 0 || meta.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

@@ -9,14 +9,14 @@ public sealed partial class TuiTranscript
     private sealed record ToolDetail(
         string ActivityId, AgentActivityState State, string Verb, string LiveVerb,
         string? Display, string? Target, int? Count, int? Added, int? Removed, int? DurationMs,
-        AgentActivityKind Kind, int? ExitCode, string SafeCode, string? Context);
+        AgentActivityKind Kind, int? ExitCode, string SafeCode, string? Context, bool SearchFellBack = false);
 
     private static ToolDetail DescribeTool(AgentActivityModel activity) =>
         new(activity.ActivityId, activity.State, TuiToolVerbs.Past(activity.Kind, activity.ToolDisplay),
             TuiToolVerbs.Present(activity.Kind, activity.ToolDisplay), activity.ToolDisplay,
             BuildTarget(activity), activity.Count, activity.Added, activity.Removed, activity.DurationMs,
             activity.Kind, activity.ExitCode, ChatDisplayText.Sanitize(activity.SafeCode, 120),
-            ToolContext(activity));
+            ToolContext(activity), SearchFellBack(activity));
 
     private static ToolDetail MergeTool(ToolDetail previous, AgentActivityModel activity) => previous with
     {
@@ -29,7 +29,13 @@ public sealed partial class TuiTranscript
         ExitCode = activity.ExitCode ?? previous.ExitCode,
         SafeCode = ChatDisplayText.Sanitize(activity.SafeCode, 120),
         Context = HasToolContext(activity) ? ToolContext(activity) ?? previous.Context : previous.Context ?? ToolContext(activity),
+        SearchFellBack = previous.SearchFellBack || SearchFellBack(activity),
     };
+
+    /// <summary>A search the free engines answered because the user's own search key failed.</summary>
+    private static bool SearchFellBack(AgentActivityModel activity) =>
+        activity.Kind == AgentActivityKind.Web && activity.ToolDisplay == "Web search"
+        && WebSearchFallbackActivity.Split(activity.Detail).Notice is { Length: > 0 };
 
     private static bool HasToolContext(AgentActivityModel activity) =>
         !string.IsNullOrWhiteSpace(activity.Detail) || !string.IsNullOrWhiteSpace(activity.FileName)

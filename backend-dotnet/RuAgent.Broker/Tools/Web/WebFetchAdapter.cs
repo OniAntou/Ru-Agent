@@ -8,12 +8,14 @@ public sealed class WebFetchAdapter
     private readonly WebPolicy _policy;
     private readonly WebContentSanitizer _sanitizer;
     private readonly int _maxResponseBytes;
+    private readonly IWebPageRenderer? _renderer;
 
     public WebFetchAdapter(
         HttpClient http,
         WebPolicy policy,
         WebContentSanitizer sanitizer,
-        int maxResponseBytes = WebOptions.DefaultMaxResponseBytes)
+        int maxResponseBytes = WebOptions.DefaultMaxResponseBytes,
+        IWebPageRenderer? renderer = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
         _policy = policy ?? throw new ArgumentNullException(nameof(policy));
@@ -24,6 +26,7 @@ public sealed class WebFetchAdapter
         }
 
         _maxResponseBytes = maxResponseBytes;
+        _renderer = renderer;
     }
 
     public async Task<WebFetchResult> FetchAsync(Uri uri, CancellationToken cancellationToken,
@@ -79,13 +82,30 @@ public sealed class WebFetchAdapter
             }
 
             var text = await WebResponseReader.ReadAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
-            var extracted = _sanitizer.Extract(current.Host, current, text,
-                contentType.Contains("html", StringComparison.OrdinalIgnoreCase),
-                Math.Min(limit, _maxResponseBytes), offset);
-            return new WebFetchResult(
-                new SourceCitation(extracted.Title, current),
-                extracted.Text,
-                contentType, offset, extracted.NextOffset);
+            var isHtml = contentType.Contains("html", StringComparison.OrdinalIgnoreCase);
+            try
+            {
+                var extracted = _sanitizer.Extract(current.Host, current, text, isHtml, Math.Min(limit, _maxResponseBytes), offset);
+                return new WebFetchResult(
+                    new SourceCitation(extracted.Title, current),
+                    extracted.Text,
+                    contentType, offset, extracted.NextOffset);
+            }
+            catch (InvalidDataException error) when (isHtml && error.Message == "web_content_empty" && _renderer is not null)
+            {
+                // The HTML is only a script shell. Run its scripts once in a throwaway headless
+                // browser held to this tool's network boundary; if that fails, the original
+                // failure stands.
+                var rendered = await _renderer.RenderAsync(current, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+                if (rendered is null) throw;
+                await _policy.ValidateAsync(rendered.FinalUrl, cancellationToken).ConfigureAwait(false);
+                var page = _sanitizer.Extract(rendered.FinalUrl.Host, rendered.FinalUrl, rendered.Html, isHtml: true,
+                    Math.Min(limit, _maxResponseBytes), offset);
+                return new WebFetchResult(
+                    new SourceCitation(page.Title, rendered.FinalUrl),
+                    page.Text,
+                    contentType, offset, page.NextOffset, Rendered: true);
+            }
         }
 
         throw new InvalidDataException("web_redirect_limit");

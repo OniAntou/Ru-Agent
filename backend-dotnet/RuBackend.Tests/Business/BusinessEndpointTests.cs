@@ -78,6 +78,41 @@ public sealed partial class BusinessEndpointTests
     }
 
     [Fact]
+    public async Task A_search_provider_is_saved_with_its_own_key_and_only_its_presence_is_read_back()
+    {
+        using var data = TemporaryBusinessData.Create();
+        await File.WriteAllTextAsync(data.Paths.SettingsFile, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
+        var credentials = new FakeCredentialStore();
+        using var factory = CreateAspNetFactory(data.Paths, credentials: credentials);
+        using var client = factory.CreateAuthenticatedClient();
+
+        // A provider without a key would fail every search, so the save is refused.
+        using var keyless = await client.PostAsJsonAsync("/settings", new { web_search_provider = "brave" });
+        Assert.Contains("web_search_key_required", await keyless.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        // A key must name its provider, so it cannot land under another service's account.
+        using var orphan = await client.PostAsJsonAsync("/settings", new { web_search_api_key = "private-search-key" });
+        Assert.NotEqual("success", (string?)JsonNode.Parse(await orphan.Content.ReadAsStringAsync())!["status"]);
+
+        using var saved = await client.PostAsJsonAsync("/settings",
+            new { web_search_provider = "brave", web_search_api_key = "private-search-key" });
+        Assert.Equal("success", (string?)JsonNode.Parse(await saved.Content.ReadAsStringAsync())!["status"]);
+
+        using var settings = await client.GetAsync("/settings");
+        var raw = await settings.Content.ReadAsStringAsync();
+        var body = JsonNode.Parse(raw)!;
+        Assert.Equal("brave", (string?)body["web_search_provider"]);
+        Assert.Equal("brave", (string?)Assert.Single(body["web_search_keys"]!.AsArray()));
+        Assert.DoesNotContain("private-search-key", raw, StringComparison.Ordinal);
+
+        // Back to the free engines; the key stays in the vault for a later switch back.
+        using var cleared = await client.PostAsJsonAsync("/settings", new JsonObject { ["web_search_provider"] = null });
+        Assert.Equal("success", (string?)JsonNode.Parse(await cleared.Content.ReadAsStringAsync())!["status"]);
+        var after = JsonNode.Parse(await (await client.GetAsync("/settings")).Content.ReadAsStringAsync())!;
+        Assert.Null(after["web_search_provider"]);
+        Assert.Single(after["web_search_keys"]!.AsArray());
+    }
+
+    [Fact]
     public async Task PostSettingsProviderRemove_deletes_only_the_named_provider_credential()
     {
         using var data = TemporaryBusinessData.Create();

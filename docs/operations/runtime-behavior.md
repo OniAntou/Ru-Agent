@@ -661,8 +661,9 @@ The tools above are the model surface. `read`, `list`, `grep`,
 `glob`, and `help` are separate definitions. Modern file and terminal operations
 have their own schemas, alongside `todo_write`, `skill`, `web_search`,
 `web_fetch`, `browser`, and the Host-intercepted `ask_user`. Managed startup constructs an enabled WebOptions instance with
-Google HTML as the primary search engine `https://www.google.com/search`, raced
-against the fixed free fallbacks (DuckDuckGo HTML, Bing, Mojeek); the bounded
+Bing HTML as the primary search engine `https://www.bing.com/search`, raced
+against the fixed free fallbacks (DuckDuckGo HTML, Mojeek), unless the user chose a
+search API with their own key; the bounded
 responses carry an explicit `untrusted` marker and
 never become instructions. `grep`
 searches the workspace, `web_search` searches the public web, and `help`
@@ -708,11 +709,16 @@ for retention, usage accounting, native request estimates and tool excerpts.
 
 ### Web access
 
-The managed Agent constructs an enabled WebOptions object with Google HTML as
-the primary search engine `https://www.google.com/search`, raced against fixed
-free fallbacks (DuckDuckGo HTML, Bing, Mojeek); the first engine with usable
+The managed Agent constructs an enabled WebOptions object with Bing HTML as
+the primary search engine `https://www.bing.com/search`, raced against fixed
+free fallbacks (DuckDuckGo HTML, Mojeek); the first engine with usable
 results answers and the rest are cancelled, and a total failure surfaces the
-earliest engine's bounded error instead of an empty result. It
+earliest engine's bounded error instead of an empty result. When the user chose
+a search API (Brave Search, Tavily or Exa) with their own key in Customize >
+Plugins, that provider alone answers. When it refuses the key, its quota is
+used up or the key cannot be read, that search goes to the free engines and its
+result carries a `fallback` notice the model passes on and the activity row
+shows; other provider failures keep their own codes. It
 maps standalone `web_search` to `network.search` and standalone
 `web_fetch` to `network.fetch`;
 the canonical Broker policy remains authoritative for each read-only call:

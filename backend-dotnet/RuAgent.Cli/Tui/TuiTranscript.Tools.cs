@@ -338,6 +338,10 @@ public sealed partial class TuiTranscript
 
     private static string? BuildTarget(AgentActivityModel activity)
     {
+        // A search the free engines answered because the user's search key failed says so.
+        if (activity.Kind == AgentActivityKind.Web && activity.ToolDisplay == "Web search"
+            && !string.IsNullOrWhiteSpace(activity.Detail))
+            return ChatDisplayText.Sanitize(WebSearchFallbackActivity.OneLine(activity.Detail), 240);
         if ((activity.ToolDisplay is "Search" or "Fetch"
                 || activity.Kind is AgentActivityKind.Web or AgentActivityKind.Mcp
                     or AgentActivityKind.Computer or AgentActivityKind.Skill or AgentActivityKind.Advisor)
@@ -498,6 +502,7 @@ public sealed partial class TuiTranscript
         if (detail?.DurationMs is > 0)
             meta = string.IsNullOrWhiteSpace(meta) ? FormatDuration(detail.DurationMs.Value)
                 : meta + " · " + FormatDuration(detail.DurationMs.Value);
+        meta = WithSearchFallbackLabel(detail, meta);
 
         // The count-derived target ("3 results") would duplicate the "(3 matches)" meta.
         if (detail?.Count is not null
@@ -526,7 +531,17 @@ public sealed partial class TuiTranscript
                 : meta + " · " + FormatDuration(detail.DurationMs.Value);
         if (includeExitCode && detail.ExitCode is { } code)
             meta = string.IsNullOrWhiteSpace(meta) ? $"exit {code}" : $"exit {code} · " + meta;
-        return meta;
+        return WithSearchFallbackLabel(detail, meta);
+    }
+
+    /// <summary>
+    /// Leads the metrics with "free engines used" for a search the user's own key could not
+    /// answer: first, so a narrow row that drops later metrics and cuts the notice still says so.
+    /// </summary>
+    private static string? WithSearchFallbackLabel(ToolDetail? detail, string? meta)
+    {
+        if (detail?.SearchFellBack != true) return meta;
+        return string.IsNullOrWhiteSpace(meta) ? WebSearchFallbackActivity.Label : WebSearchFallbackActivity.Label + " · " + meta;
     }
 
     /// <summary>

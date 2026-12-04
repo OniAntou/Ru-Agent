@@ -74,6 +74,36 @@ public static class AgentQuestionActivity
 }
 
 /// <summary>
+/// A web search row whose chosen provider (the user's own key) could not answer and was
+/// replaced by the free engines. The row's detail is the query, then a line starting
+/// with <see cref="NoticePrefix"/> that tells the user why.
+/// </summary>
+public static class WebSearchFallbackActivity
+{
+    public const string NoticePrefix = "Notice: ";
+
+    /// <summary>Short label for the row's tail; the full notice is its tooltip.</summary>
+    public const string Label = "free engines used";
+
+    public static (string Target, string? Notice) Split(string? detail)
+    {
+        if (string.IsNullOrWhiteSpace(detail)) return (string.Empty, null);
+        var lines = detail.Trim().Split('\n', 2);
+        var target = lines[0].Trim();
+        return lines.Length == 2 && lines[1].StartsWith(NoticePrefix, StringComparison.Ordinal)
+            ? (target, lines[1][NoticePrefix.Length..].Trim())
+            : (target, null);
+    }
+
+    /// <summary>"query — notice" on one line, or the query alone.</summary>
+    public static string OneLine(string? detail)
+    {
+        var (target, notice) = Split(detail);
+        return notice is { Length: > 0 } ? $"{target} — {notice}" : target;
+    }
+}
+
+/// <summary>
 /// One row of the agent's task list.
 /// </summary>
 /// <remarks>

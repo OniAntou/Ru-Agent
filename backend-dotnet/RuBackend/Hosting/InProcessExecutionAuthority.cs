@@ -34,6 +34,7 @@ internal sealed class InProcessExecutionAuthority : IDisposable, IAsyncDisposabl
     private readonly RuAgent.Broker.Tools.Mcp.McpServerHost? _mcpServers;
     private readonly RuAgent.Broker.Tools.Computer.ComputerUseService? _computer;
     private readonly RuAgent.Broker.Tools.Browser.BrowserUseService? _browser;
+    private readonly RuAgent.Broker.Tools.Web.IWebSearchKeySource? _webSearchKeys;
     private readonly object _lifetimeGate = new();
     private readonly RuAgent.Protocol.Programs.IProgramJournal? _programJournal;
 
@@ -45,8 +46,10 @@ internal sealed class InProcessExecutionAuthority : IDisposable, IAsyncDisposabl
         RuAgent.Broker.Tools.Mcp.McpServerHost? mcpServers = null,
         RuAgent.Protocol.Programs.IProgramJournal? programJournal = null,
         RuAgent.Broker.Tools.Computer.ComputerUseService? computer = null,
-        RuAgent.Broker.Tools.Browser.BrowserUseService? browser = null)
+        RuAgent.Broker.Tools.Browser.BrowserUseService? browser = null,
+        RuAgent.Broker.Tools.Web.IWebSearchKeySource? webSearchKeys = null)
     {
+        _webSearchKeys = webSearchKeys;
         _mcpServers = mcpServers;
         _computer = computer;
         _browser = browser;
@@ -113,7 +116,11 @@ internal sealed class InProcessExecutionAuthority : IDisposable, IAsyncDisposabl
                 WorkspaceRoot,
                 WebOptions,
                 terminalSpoolRoot: SpoolRoot,
-                terminalConcurrencyOptions: TerminalConcurrency);
+                terminalConcurrencyOptions: TerminalConcurrency,
+                webSearchKeys: _webSearchKeys,
+                // web_fetch renders script-only pages in a throwaway headless browser (Broker-side,
+                // behind WebRenderProxy); without a Chromium browser the page keeps web_content_empty.
+                webPageRenderer: new RuAgent.Broker.Tools.Web.ChromiumWebPageRenderer());
             // The child cleaned its spool root once at startup; the in-process
             // authority does the same on first composition, scoped to its root.
             tools.CleanStaleSpoolFiles();

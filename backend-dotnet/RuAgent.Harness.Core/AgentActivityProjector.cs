@@ -164,7 +164,9 @@ public static class AgentActivityProjector
         // row printed twice — the command is the only thing telling them apart.
         var detail = kind == AgentActivityKind.Terminal
             ? ExtractTerminalCommand(proposal)
-            : proposal.ToolId is "web_search" or "web_fetch"
+            : proposal.ToolId == "web_search"
+                ? WithSearchFallbackNotice(ExtractWebTarget(proposal), state, receipt)
+            : proposal.ToolId == "web_fetch"
                 ? ExtractWebTarget(proposal)
             : proposal.ToolId == "browser"
                 ? ExtractBrowserTarget(proposal)
@@ -397,6 +399,33 @@ public static class AgentActivityProjector
             "call" when Text("server") is { Length: > 0 } server && Text("tool") is { Length: > 0 } tool => server + " › " + tool,
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// Adds the notice a search carries when the user's own search provider could not
+    /// answer and the free engines did, so the row tells the user, not only the model.
+    /// The notice is the Broker's fixed sentence, never page or model text.
+    /// </summary>
+    private static string? WithSearchFallbackNotice(string? query, AgentActivityState state, ToolExecutionReceipt? receipt)
+    {
+        if (query is null || state != AgentActivityState.Completed || receipt is null
+            || receipt.Outcome != ToolExecutionOutcome.Succeeded || receipt.ModelContent.IsEmpty) return query;
+        try
+        {
+            using var document = JsonDocument.Parse(receipt.ModelContent);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("fallback", out var fallback)
+                || fallback.ValueKind != JsonValueKind.Object
+                || !fallback.TryGetProperty("notice", out var notice)
+                || notice.ValueKind != JsonValueKind.String) return query;
+            var text = notice.GetString()!.Trim();
+            if (text.Length is 0 or > 200 || text.Any(char.IsControl)) return query;
+            return query + "\n" + WebSearchFallbackActivity.NoticePrefix + text;
+        }
+        catch (JsonException)
+        {
+            return query;
+        }
     }
 
     private static string? ExtractWebTarget(ToolProposal proposal)

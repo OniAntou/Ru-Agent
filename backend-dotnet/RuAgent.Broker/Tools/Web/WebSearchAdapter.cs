@@ -6,7 +6,7 @@ using RuAgent.Broker.Configuration;
 
 namespace RuAgent.Broker.Tools.Web;
 
-public sealed class WebSearchAdapter
+public sealed partial class WebSearchAdapter
 {
     private static readonly string[] GoogleUserAgents =
     [
@@ -18,6 +18,7 @@ public sealed class WebSearchAdapter
     private readonly IReadOnlyList<Uri> _fallbackEndpoints;
     private readonly int _maxResponseBytes;
     private readonly WebSearchMode _searchMode;
+    private readonly IWebSearchKeySource? _keys;
 
     public WebSearchAdapter(
         HttpClient http,
@@ -26,7 +27,8 @@ public sealed class WebSearchAdapter
         Uri endpoint,
         int maxResponseBytes = WebOptions.DefaultMaxResponseBytes,
         IReadOnlyList<Uri>? fallbackEndpoints = null,
-        WebSearchMode searchMode = WebSearchMode.HtmlRace)
+        WebSearchMode searchMode = WebSearchMode.HtmlRace,
+        IWebSearchKeySource? keys = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
         _policy = policy ?? throw new ArgumentNullException(nameof(policy));
@@ -41,12 +43,23 @@ public sealed class WebSearchAdapter
         _maxResponseBytes = maxResponseBytes;
         if (!Enum.IsDefined(searchMode)) throw new ArgumentOutOfRangeException(nameof(searchMode));
         _searchMode = searchMode;
+        _keys = keys;
     }
 
     public Task<IReadOnlyList<SourceCitation>> SearchAsync(string query, CancellationToken cancellationToken) =>
         SearchAsync(query, 10, cancellationToken);
 
-    public async Task<IReadOnlyList<SourceCitation>> SearchAsync(string query, int maxResults, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<SourceCitation>> SearchAsync(string query, int maxResults, CancellationToken cancellationToken) =>
+        (await SearchWithNoticeAsync(query, maxResults, cancellationToken).ConfigureAwait(false)).Results;
+
+    /// <summary>
+    /// Searches with the provider the user chose, if any. When its key is rejected, its
+    /// quota is spent or the key cannot be read, the free engines answer instead and the
+    /// outcome names why, so the tool result tells the model and the activity row tells
+    /// the user. Other provider failures keep their own codes. If the free engines fail
+    /// too, the key's failure is the one reported.
+    /// </summary>
+    public async Task<WebSearchOutcome> SearchWithNoticeAsync(string query, int maxResults, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(query) || query.Length > 512)
         {
@@ -54,6 +67,38 @@ public sealed class WebSearchAdapter
         }
 
         maxResults = Math.Clamp(maxResults, 1, 10);
+        if (_keys is null) return new(await SearchFreeAsync(query, maxResults, cancellationToken).ConfigureAwait(false), null);
+        WebSearchFallback fallback;
+        try
+        {
+            if (await _keys.GetAsync(cancellationToken).ConfigureAwait(false) is not { } key)
+                return new(await SearchFreeAsync(query, maxResults, cancellationToken).ConfigureAwait(false), null);
+            try
+            {
+                return new(await SearchWithKeyAsync(key, query, maxResults, cancellationToken).ConfigureAwait(false), null);
+            }
+            catch (InvalidDataException error) when (WebSearchFallback.Covers(error.Message))
+            {
+                fallback = new WebSearchFallback(key.Provider, error.Message);
+            }
+        }
+        catch (WebSearchKeyException error) when (WebSearchFallback.Covers(error.Message))
+        {
+            fallback = new WebSearchFallback(error.Provider, error.Message);
+        }
+
+        try
+        {
+            return new(await SearchFreeAsync(query, maxResults, cancellationToken).ConfigureAwait(false), fallback);
+        }
+        catch (Exception error) when (error is InvalidDataException or HttpRequestException or UnauthorizedAccessException)
+        {
+            throw new InvalidDataException(fallback.Code, error);
+        }
+    }
+
+    private async Task<IReadOnlyList<SourceCitation>> SearchFreeAsync(string query, int maxResults, CancellationToken cancellationToken)
+    {
         if (_searchMode == WebSearchMode.ConfiguredJson)
             return await SearchEngineAsync(_endpoint, query, maxResults, cancellationToken).ConfigureAwait(false);
         // Fixed engine set: the configured primary first, then the built-in
@@ -222,40 +267,7 @@ public sealed class WebSearchAdapter
             var candidates = isJson
                 ? ParseJsonCandidates(body)
                 : WebSearchHtmlParser.Parse(body, endpoint).Select(candidate => new SearchCandidate(candidate.Url, candidate.Title, candidate.Snippet)).ToArray();
-            var results = new List<SourceCitation>();
-            var seenUrls = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var candidate in candidates)
-            {
-                if (!TryResolveCandidateUrl(current, candidate.Url, out var url)
-                    || !seenUrls.Add(url.AbsoluteUri))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    await _policy.ValidateAsync(url, cancellationToken).ConfigureAwait(false);
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    continue;
-                }
-
-                var title = CleanText(candidate.Title, 256);
-                if (string.IsNullOrWhiteSpace(title))
-                {
-                    title = url.Host;
-                }
-
-                var snippet = string.IsNullOrWhiteSpace(candidate.Snippet)
-                    ? "Search result"
-                    : CleanText(candidate.Snippet, 512);
-                results.Add(new SourceCitation(Bound(title, 256), url, snippet));
-                if (results.Count == maxResults)
-                {
-                    break;
-                }
-            }
+            var results = await ProjectAsync(current, candidates, maxResults, cancellationToken).ConfigureAwait(false);
 
             // An unreadable layout is a failure, never an empty answer: the tool
             // description and agent-tools.md both promise a bounded error
@@ -272,6 +284,54 @@ public sealed class WebSearchAdapter
         }
 
         throw new InvalidDataException("web_redirect_limit");
+    }
+
+    /// <summary>
+    /// Turns raw candidates into citations: resolves engine redirect links, drops
+    /// duplicates and anything WebPolicy refuses, and bounds titles and snippets.
+    /// </summary>
+    private async Task<List<SourceCitation>> ProjectAsync(
+        Uri responseUri,
+        IEnumerable<SearchCandidate> candidates,
+        int maxResults,
+        CancellationToken cancellationToken)
+    {
+        var results = new List<SourceCitation>();
+        var seenUrls = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var candidate in candidates)
+        {
+            if (!TryResolveCandidateUrl(responseUri, candidate.Url, out var url)
+                || !seenUrls.Add(url.AbsoluteUri))
+            {
+                continue;
+            }
+
+            try
+            {
+                await _policy.ValidateAsync(url, cancellationToken).ConfigureAwait(false);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            var title = CleanText(candidate.Title, 256);
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                title = url.Host;
+            }
+
+            var snippet = string.IsNullOrWhiteSpace(candidate.Snippet)
+                ? "Search result"
+                : CleanText(candidate.Snippet, 512);
+            results.Add(new SourceCitation(Bound(title, 256), url, snippet));
+            if (results.Count == maxResults)
+            {
+                break;
+            }
+        }
+
+        return results;
     }
 
     private static void ApplyBrowserHeaders(HttpRequestMessage request, Uri endpoint)
@@ -442,7 +502,7 @@ public sealed class WebSearchAdapter
         return Bound(clean, max);
     }
 
-    private sealed record SearchCandidate(string Url, string Title, string? Snippet);
+    internal sealed record SearchCandidate(string Url, string Title, string? Snippet);
 
     private static string Bound(string value, int max) =>
         value.Length <= max ? value : value[..max];

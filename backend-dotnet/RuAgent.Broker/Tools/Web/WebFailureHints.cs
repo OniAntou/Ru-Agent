@@ -23,6 +23,22 @@ internal static class WebFailureHints
         "web_search_irrelevant_results" =>
             "The engines answered, but no result matched the query's terms. Retry once with fewer, more "
             + "distinctive keywords (drop dates and filler words), or web_fetch a known authoritative URL.",
+        // The user's search provider failed on its key or quota and the free engines,
+        // tried instead, failed too.
+        "web_search_key_rejected" =>
+            "The search provider rejected the API key saved in Settings, and the free engines found nothing "
+            + "usable either. Tell the user to check or replace the key (Customize > Plugins > Web search); "
+            + "web_fetch a known authoritative URL instead of searching again now.",
+        "web_search_key_missing" or "web_search_key_unavailable" =>
+            "A search provider is selected in Settings but its API key could not be read, and the free engines "
+            + "found nothing usable either. Tell the user to save the key again (Customize > Plugins > Web search).",
+        "web_search_quota_exceeded" =>
+            "The search provider's rate limit or plan quota is used up, and the free engines found nothing "
+            + "usable either. Tell the user; web_fetch a known authoritative URL instead of searching again now.",
+        "web_search_provider_failed" =>
+            "The search provider failed to answer. Retry once later, or web_fetch a known authoritative URL.",
+        "web_search_no_results" =>
+            "The search provider found nothing for this query. Retry once with fewer, more general keywords.",
         "web_content_type_not_supported" =>
             "The URL is not a text page or PDF (for example an image, archive or other binary download). "
             + "Look for an HTML version, such as an abstract or documentation page, or another source.",
@@ -34,8 +50,8 @@ internal static class WebFailureHints
         "web_page_blocked" =>
             "The site answered with a bot challenge. " + UseAnotherSource,
         "web_content_empty" =>
-            "The page has no readable text without JavaScript. Try the site's documentation, an article URL "
-            + "or another source.",
+            "The page has no readable text, even with its scripts run where a browser is available. Try the "
+            + "site's documentation, an article URL or another source.",
         "web_response_too_large" =>
             "The page is larger than the download bound. Fetch a more specific URL or another source.",
         "web_offset_out_of_range" =>

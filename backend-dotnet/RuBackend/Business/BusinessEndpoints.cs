@@ -74,6 +74,15 @@ public static partial class BusinessEndpoints
                 hasAnthropic,
                 catalog.ReadSavedReasoningEffort(snapshot));
             response["custom_provider_keys"] = customProviderKeys;
+            // Which search providers have a key; like every key, it never leaves the vault.
+            var webSearchKeys = new JsonArray();
+            foreach (var id in RuBackend.Providers.WebSearchProviderSettings.Ids)
+            {
+                if (await HasCredentialAsync(credentials, RuBackend.Providers.WebSearchProviderSettings.Account(id), cancellationToken).ConfigureAwait(false))
+                    webSearchKeys.Add(id);
+            }
+
+            response[RuBackend.Providers.WebSearchProviderSettings.KeysField] = webSearchKeys;
             return Results.Json(response);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -527,6 +536,7 @@ public static partial class BusinessEndpoints
                      "custom_api_key",
                      "openai_api_key",
                      "anthropic_api_key",
+                     RuBackend.Providers.WebSearchProviderSettings.KeyField,
                      "allow_web_search",
                      "allow_online_search",
                  })

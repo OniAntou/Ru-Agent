@@ -296,7 +296,11 @@ internal static class PublicHostServiceRegistration
             mcpServers: services.GetRequiredService<RuAgent.Broker.Tools.Mcp.McpServerHost>(),
             programJournal: services.GetRequiredService<HarnessPayloadStore>(),
             computer: services.GetRequiredService<RuAgent.Broker.Tools.Computer.ComputerUseService>(),
-            browser: services.GetRequiredService<RuAgent.Broker.Tools.Browser.BrowserUseService>()));
+            browser: services.GetRequiredService<RuAgent.Broker.Tools.Browser.BrowserUseService>(),
+            webSearchKeys: new RuBackend.Providers.CredentialWebSearchKeySource(
+                services.GetRequiredService<ISettingsStore>(),
+                services.GetRequiredService<ICredentialStore>(),
+                services.GetRequiredService<KnownSecretRedactor>())));
         services.AddSingleton<IToolGatewayFactory>(services =>
             new InProcessToolGatewayFactory(
                 services.GetRequiredService<InProcessExecutionAuthority>().Runtime,

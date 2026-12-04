@@ -97,6 +97,7 @@ public sealed partial class AgentActivityItem
             Detail is { Length: > 0 } scope ? $"in {scope}" : string.Empty,
         }.Where(part => part.Length > 0)),
         AgentActivityKind.Web when ToolDisplay == "Browser" => BrowserSubject,
+        AgentActivityKind.Web when ToolDisplay == "Web search" => WebSearchFallbackActivity.Split(Detail).Target,
         AgentActivityKind.Terminal => CommandLine(TerminalInputPreview),
         AgentActivityKind.Web or AgentActivityKind.Mcp or AgentActivityKind.Computer
             or AgentActivityKind.Advisor => Detail?.Trim() ?? string.Empty,
@@ -110,6 +111,15 @@ public sealed partial class AgentActivityItem
     };
 
     public bool HasRowSubject => RowSubject.Length > 0;
+
+    /// <summary>
+    /// Why the free engines answered a search instead of the provider the user chose
+    /// (a rejected key, a spent quota); empty otherwise. The row shows a short label in
+    /// a warning colour with this sentence as its tooltip.
+    /// </summary>
+    public string RowNotice => Kind == AgentActivityKind.Web && ToolDisplay == "Web search"
+        ? WebSearchFallbackActivity.Split(Detail).Notice ?? string.Empty
+        : string.Empty;
 
     /// <summary>The browser action a row names, the first word of its Host-written detail.</summary>
     private string BrowserAction => Detail?.Split(' ', 2)[0] ?? string.Empty;

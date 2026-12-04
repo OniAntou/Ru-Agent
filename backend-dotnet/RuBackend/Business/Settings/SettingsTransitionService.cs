@@ -77,6 +77,9 @@ public sealed partial class SettingsTransitionService : ISettingsTransitionServi
                 if (await SendsKeyInsecurelyAsync(previous, candidate, updates, cancellationToken).ConfigureAwait(false))
                     return new(false, "Key not sent: this endpoint uses plain HTTP to another computer. Use HTTPS, or remove the key.",
                         CustomProviders.InsecureEndpointCode);
+                if (await ChoosesSearchProviderWithoutKeyAsync(previous, candidate, updates, cancellationToken).ConfigureAwait(false))
+                    return new(false, "Choose a search provider together with its API key.",
+                        Providers.WebSearchProviderSettings.KeyRequiredCode);
                 if (payload.ContainsKey(ValidateKeyField))
                 {
                     if (payload[ValidateKeyField] is not JsonValue flag || !flag.TryGetValue<bool>(out var validate) || !validate
@@ -391,6 +394,7 @@ public sealed partial class SettingsTransitionService : ISettingsTransitionServi
         raw.Remove(Providers.ComputerUsePolicy.RetiredSettingField);
         Providers.BrowserPolicy.Apply(payload, raw);
         Providers.ProviderWebSearchPolicy.Apply(payload, raw);
+        Providers.WebSearchProviderSettings.Apply(payload, raw);
         CustomProviders.Apply(payload, raw);
         // The advisor is chosen per session now (PUT /agent/v1/sessions/{id}/advisor); a
         // global choice an older build saved is dropped, and a save that still sends one is
@@ -464,7 +468,28 @@ public sealed partial class SettingsTransitionService : ISettingsTransitionServi
             updates[normalized["models.dev:".Length..] + "_api_key"] = modelsDevKey;
         }
 
+        if (OptionalSecret(payload, Providers.WebSearchProviderSettings.KeyField) is { } searchKey)
+            updates[Providers.WebSearchProviderSettings.KeyAccount(payload)!] = searchKey;
+
         return updates.Select(pair => new CredentialUpdate(pair.Key, pair.Value)).ToArray();
+    }
+
+    /// <summary>
+    /// A search provider newly chosen without a stored key or one in the same save would
+    /// fail every search with web_search_key_missing, so the save is refused instead.
+    /// </summary>
+    private async Task<bool> ChoosesSearchProviderWithoutKeyAsync(
+        SettingsSnapshot previous,
+        SettingsSnapshot candidate,
+        IReadOnlyList<CredentialUpdate> updates,
+        CancellationToken cancellationToken)
+    {
+        if (Providers.WebSearchProviderSettings.Read(candidate) is not { } id
+            || id == Providers.WebSearchProviderSettings.Read(previous)) return false;
+        var account = Providers.WebSearchProviderSettings.Account(id);
+        if (updates.Any(update => update.Account == account)) return false;
+        var stored = await _credentials.GetAsync(ServiceName, account, cancellationToken).ConfigureAwait(false);
+        return string.IsNullOrWhiteSpace(stored);
     }
 
     private static string NormalizeBackend(string value) =>

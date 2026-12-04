@@ -70,7 +70,9 @@ public sealed partial class ToolExecutionService : IDisposable, IAsyncDisposable
         Func<string, bool>? skillCapabilityAvailable = null,
         AgentCommandEnvironment? commandEnvironment = null,
         TerminalOutputSpool? terminalSpool = null,
-        BackgroundTaskRegistry? backgroundTaskRegistry = null)
+        BackgroundTaskRegistry? backgroundTaskRegistry = null,
+        IWebSearchKeySource? webSearchKeys = null,
+        IWebPageRenderer? webPageRenderer = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentException.ThrowIfNullOrWhiteSpace(workspaceRoot);
@@ -122,10 +124,10 @@ public sealed partial class ToolExecutionService : IDisposable, IAsyncDisposable
 
             var webPolicy = new WebPolicy();
             var sanitizer = new WebContentSanitizer();
-            _webFetch = new WebFetchAdapter(webClient, webPolicy, sanitizer, _webOptions.MaxResponseBytes);
+            _webFetch = new WebFetchAdapter(webClient, webPolicy, sanitizer, _webOptions.MaxResponseBytes, webPageRenderer);
             if (_webOptions.SearchEndpoint is not null)
             {
-                _webSearch = new WebSearchAdapter(webClient, webPolicy, sanitizer, _webOptions.SearchEndpoint, _webOptions.MaxResponseBytes, WebOptions.DefaultFallbackEndpoints, _webOptions.SearchMode);
+                _webSearch = new WebSearchAdapter(webClient, webPolicy, sanitizer, _webOptions.SearchEndpoint, _webOptions.MaxResponseBytes, WebOptions.DefaultFallbackEndpoints, _webOptions.SearchMode, webSearchKeys);
             }
         }
 

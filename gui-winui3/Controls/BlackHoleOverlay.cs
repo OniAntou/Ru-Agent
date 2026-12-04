@@ -17,24 +17,27 @@ namespace RuApp.Controls;
 /// (<see cref="BlackHoleShader"/>) that renders it as the sky behind a black hole: a speck
 /// appears and bends the interface around itself, the camera falls toward it while the whole UI
 /// spirals in and is swallowed and the accretion disk flares up, it throbs, collapses to a point,
-/// explodes, and the shockwave sweeps outward and leaves the window exactly as it was.
+/// goes still and dark, then blasts, and the window returns behind one slow shock front.
 /// Purely visual: the real controls are untouched underneath, input is held off while it plays,
 /// and it is skipped when Windows animations are off or the GPU path is unavailable.
 /// </summary>
 public sealed class BlackHoleOverlay : Grid
 {
-    // Timeline, in seconds.
-    private const float FormedAt = 1.0f;
-    private const float CriticalAt = 4.4f;
-    private const float ImplodeAt = 5.05f;
-    private const float ExplodeAt = 5.3f;
-    private const float ShockSeconds = 1.5f;
-    private const float Total = 7.4f;
+    // Timeline, in seconds. Slow and deliberate: one continuous fall, a held breath while the
+    // disk dies down, a moment of black, then a blast that gives the window back behind its front.
+    private const float FormedAt = 1.4f;
+    private const float CriticalAt = 5.0f;  // the fall ends and the stillness begins
+    private const float CollapseAt = 5.9f;  // the hole draws away to a point
+    private const float BlackAt = 6.25f;    // nothing at all
+    private const float ExplodeAt = 6.5f;
+    private const float ShockSeconds = 2.0f;
+    private const float Total = 9.0f;
 
     private const float TanHalf = 0.4663f; // tan(25°): a 50° vertical field of view
-    private const float StartDistance = 6000f;
+    private const float StartDistance = 1400f;
     private const float ApproachDistance = 240f;
     private const float ClosestDistance = 20f;
+    private const float StillDistance = 19f; // the camera barely drifts during the stillness
 
     public BlackHoleOverlay()
     {
@@ -95,11 +98,7 @@ public sealed class BlackHoleOverlay : Grid
         }
     }
 
-    /// <summary>
-    /// Renders on every composition frame until the timeline ends. The timeline runs on its own
-    /// clock, which slows to a crawl in the instant before the blast (a cinematic slow-motion
-    /// beat) and then snaps back to full speed.
-    /// </summary>
+    /// <summary>Renders on every composition frame until the timeline ends.</summary>
     private Task RunAsync(BlackHoleRenderer renderer)
     {
         var done = new TaskCompletionSource();
@@ -112,18 +111,18 @@ public sealed class BlackHoleOverlay : Grid
             var now = (float)clock.Elapsed.TotalSeconds;
             var dt = Math.Min(now - last, 0.05f);
             last = now;
-            var beat = (story - (ExplodeAt - 0.06f)) / 0.16f;
-            story += dt * (1 - 0.78f * MathF.Exp(-beat * beat));
+            story += dt;
             if (story >= Total)
             {
                 done.TrySetResult();
                 return;
             }
 
-            var feeding = Smooth(0.3f, CriticalAt, story) + 2.5f * Smooth(CriticalAt, ImplodeAt, story);
-            phase += dt * (0.9f + 2.2f * feeding);
-            // Gravitational waves quicken as the hole feeds and race during the throb.
-            wavePhase += dt * (4 + 10 * feeding);
+            // The disk spins up as the hole feeds, then almost stops for the stillness.
+            var feeding = Smooth(0.3f, CriticalAt, story);
+            var calm = 1 - 0.9f * Smooth(CriticalAt, CollapseAt, story);
+            phase += dt * (0.8f + 2.0f * feeding) * calm;
+            wavePhase += dt * (4 + 8 * feeding) * calm;
             try
             {
                 renderer.Render(Frame(renderer, story, phase, wavePhase));
@@ -161,30 +160,31 @@ public sealed class BlackHoleOverlay : Grid
     private BlackHoleRenderer.Scene Frame(BlackHoleRenderer renderer, float t, float phase, float wavePhase)
     {
         var resolution = new Vector2(renderer.Width, renderer.Height);
+        var dive = Dive(t);
         var cameraDistance = t switch
         {
-            < FormedAt => LogLerp(StartDistance, ApproachDistance, EaseOut(t / FormedAt)),
-            < CriticalAt => LogLerp(ApproachDistance, ClosestDistance, EaseInOut((t - FormedAt) / (CriticalAt - FormedAt))),
-            // Unstable: it throbs, faster and harder, before it gives way.
-            < ImplodeAt => ClosestDistance * (1 + 0.09f * MathF.Sin((t - CriticalAt) * (30 + 40 * (t - CriticalAt)))),
-            < ExplodeAt => LogLerp(ClosestDistance, 9000, MathF.Pow((t - ImplodeAt) / (ExplodeAt - ImplodeAt), 2.2f)),
+            // A speck that hardly moves.
+            < FormedAt => LogLerp(StartDistance, ApproachDistance, EaseInOut(t / FormedAt)),
+            // One unbroken fall, only ever gaining speed.
+            < CriticalAt => LogLerp(ApproachDistance, ClosestDistance, MathF.Pow((t - FormedAt) / (CriticalAt - FormedAt), 1.8f)),
+            < CollapseAt => LogLerp(ClosestDistance, StillDistance, (t - CriticalAt) / (CollapseAt - CriticalAt)),
+            < BlackAt => LogLerp(StillDistance, 9000, MathF.Pow((t - CollapseAt) / (BlackAt - CollapseAt), 2.6f)),
             _ => 1e6f,
         };
 
+        var since = t - ExplodeAt;
         var maxShock = resolution.Length() * 0.5f + 260;
-        var shock = t >= ExplodeAt ? maxShock * EaseOut(Math.Min(1, (t - ExplodeAt) / ShockSeconds)) : -1;
-        var flash = t < ExplodeAt - 0.04f ? 0
-            : t < ExplodeAt + 0.04f ? 0.9f * (t - ExplodeAt + 0.04f) / 0.08f
-            : 0.9f * MathF.Exp(-(t - ExplodeAt - 0.04f) * 4.6f);
+        var travelled = Math.Clamp(since / ShockSeconds, 0, 1);
+        var shock = since >= 0 ? maxShock * (1 - (1 - travelled) * (1 - travelled)) : -1;
+        // The light swells and fades; it does not pop.
+        var flash = since < 0 ? 0 : 0.75f * Smooth(0, 0.14f, since) * MathF.Exp(-MathF.Max(since - 0.14f, 0) * 2.6f);
 
-        var shake = t switch
-        {
-            < FormedAt => 0.6f * t,
-            < CriticalAt => 0.6f + 2.4f * (t - FormedAt) / (CriticalAt - FormedAt),
-            < ExplodeAt => 3f + 9f * (t - CriticalAt) / (ExplodeAt - CriticalAt),
-            _ => 22f * MathF.Exp(-(t - ExplodeAt) * 3.5f),
-        } * (renderer.Height / 900f);
+        // A low rumble deep in the fall, silence in the stillness, one heavy jolt at the blast.
+        var shake = (since < 0
+            ? 0.9f * Smooth(2.5f, CriticalAt, t) * (1 - Smooth(CriticalAt, CriticalAt + 0.4f, t))
+            : 6f * MathF.Exp(-since * 4f)) * (renderer.Height / 900f);
 
+        var stillness = Smooth(CriticalAt, CollapseAt, t);
         var shadowAngle = 5.196f / MathF.Max(cameraDistance, 6);
         return new BlackHoleRenderer.Scene
         {
@@ -193,36 +193,40 @@ public sealed class BlackHoleOverlay : Grid
             Time = t,
             TanHalf = TanHalf,
             CameraDistance = cameraDistance,
-            HoleOn = t < ExplodeAt ? 1 : 0,
-            Disk = t < ExplodeAt ? Smooth(0.35f, 3.4f, t) : 0,
-            Heat = t < ExplodeAt ? Smooth(CriticalAt - 0.3f, ImplodeAt + 0.1f, t) : 0,
-            Pull = MathF.Pow(Smooth(0.9f, CriticalAt, t), 1.3f),
-            Swirl = 3.4f * MathF.Pow(Smooth(0.6f, CriticalAt, t), 1.5f),
+            HoleOn = since < 0 ? 1 : 0,
+            Disk = since < 0 ? Smooth(0.9f, 4.4f, t) : 0,
+            Heat = since < 0 ? 0.4f * Smooth(3.8f, CriticalAt, t) * (1 - stillness) : 0,
+            Pull = MathF.Pow(Smooth(1.5f, CollapseAt, t), 2.0f),
+            Swirl = 3.4f * MathF.Pow(Smooth(0.9f, CriticalAt, t), 1.5f),
             Phase = phase,
-            Flash = Math.Clamp(flash, 0, 1),
+            Flash = flash,
             Shock = shock,
             MaxShock = maxShock,
             ShadowPx = MathF.Tan(shadowAngle) / TanHalf * renderer.Height * 0.5f,
-            // Smooth handheld shake: a few incommensurate sines, not per-frame noise.
             ShakeOffset = new Vector2(
-                MathF.Sin(t * 37.1f) + 0.6f * MathF.Sin(t * 23.3f + 1.7f) + 0.3f * MathF.Sin(t * 61.7f + 0.4f),
-                MathF.Sin(t * 31.7f + 0.6f) + 0.6f * MathF.Sin(t * 19.1f + 2.3f) + 0.3f * MathF.Sin(t * 57.3f + 1.1f)) / 1.9f * shake,
+                MathF.Sin(t * 29.3f) + 0.5f * MathF.Sin(t * 17.9f + 1.7f),
+                MathF.Sin(t * 23.7f + 0.6f) + 0.5f * MathF.Sin(t * 13.1f + 2.3f)) / 1.5f * shake,
             Fade = Smooth(Total - 0.45f, Total - 0.05f, t),
 
-            // Camera: sweeps a third of the way round while sinking from 20° to graze the disk.
-            Elevation = 0.36f - 0.18f * EaseInOut(t / CriticalAt) + 0.03f * MathF.Sin(t * 1.7f),
-            Azimuth = 1.25f * EaseInOut(t / CriticalAt) + 0.35f * Smooth(CriticalAt, ExplodeAt, t),
-            Roll = -0.06f - 0.26f * Smooth(0.4f, CriticalAt, t) + 0.05f * MathF.Sin(t * 1.3f + 0.5f),
+            // Camera: one slow turn and bank in a single direction while sinking toward the disk.
+            Elevation = 0.36f - 0.18f * dive,
+            Azimuth = 0.8f * dive,
+            Roll = -0.05f - 0.17f * dive,
 
-            Jets = t < ExplodeAt ? Smooth(CriticalAt - 0.9f, CriticalAt, t) : 0,
-            Waves = t < ExplodeAt ? 0.5f * Smooth(1.2f, CriticalAt, t) + 1.1f * Smooth(CriticalAt, ImplodeAt, t) : 0,
+            Jets = since < 0 ? Smooth(3.9f, CriticalAt, t) * (1 - stillness) : 0,
+            Waves = since < 0 ? 0.4f * Smooth(1.8f, CriticalAt, t) * (1 - stillness) : 0,
             WavePhase = wavePhase,
-            Tear = Smooth(1.6f, 3.9f, t),
-            Streak = (t < ExplodeAt ? 0.25f * Smooth(0.35f, 3.4f, t) + 0.45f * Smooth(CriticalAt, ImplodeAt, t) : 0)
-                + (t >= ExplodeAt ? 2.2f * MathF.Exp(-(t - ExplodeAt) * 2.4f) : 0),
-            Shards = t >= ExplodeAt ? 1 : 0,
+            Tear = Smooth(2.8f, CriticalAt + 0.2f, t),
+            Streak = since < 0 ? 0.25f * Smooth(1.0f, 4.0f, t) * (1 - stillness) : 0,
+            Rebuild = since >= 0 ? since : -1,
+            Shatter = since < 0 ? Smooth(2.8f, CriticalAt, t) : 0,
+            // Everything sinks toward black, and is black for a beat before the blast.
+            Dim = since >= 0 ? 0 : 0.55f * stillness + 0.45f * Smooth(CollapseAt, BlackAt, t),
         };
     }
+
+    /// <summary>How far through the fall the camera is: from rest, accelerating until the hole turns unstable.</summary>
+    private static float Dive(float t) => MathF.Pow(Math.Clamp(t / CriticalAt, 0, 1), 1.6f);
 
     private static float LogLerp(float from, float to, float t) => MathF.Exp(MathF.Log(from) + (MathF.Log(to) - MathF.Log(from)) * t);
 

@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: The black hole easter egg is slower and heavier (9 s): one continuous fall with almost no shake, a still, dimming pause and a beat of black before the blast, and the window returns behind one slow shock front. The interface crumbles into grains and the photon ring is thinner.
 - **style(gui)**: The reasoning effort popup is borderless and no longer prints a sentence for the selected level.
 - **style(gui)**: The model picker is borderless and rounder, without the keyboard hint line; its keys are unchanged.
 - **style(gui)**: Customize drops the lines between skills (command and path move to a tooltip), flattens the

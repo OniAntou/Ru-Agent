@@ -9,7 +9,7 @@ namespace RuApp.Controls;
 /// one that passes through the flared accretion slab gathers glowing gas on the way (filaments
 /// sheared by Keplerian rotation, relativistic beaming, plasma flares); one that escapes looks up
 /// the "sky", which is a snapshot of the window itself. So the real interface is lensed around
-/// the hole into an Einstein ring, spirals in and is swallowed, and the explosion's shockwave
+/// the hole into an Einstein ring, spirals in and is swallowed, and after the explosion the window returns behind a slow shockwave that
 /// refracts it and puts it back.
 /// </para>
 /// </summary>
@@ -25,7 +25,7 @@ cbuffer Scene : register(b0)
     float2 ShakeOffset; float MaxShock; float Fade;
     float Elevation; float Azimuth; float Roll; float Jets;
     float Waves; float WavePhase; float Tear; float Streak;
-    float Shards; float3 ScenePad;
+    float Rebuild; float Shatter; float Dim; float ScenePad;
 };
 
 Texture2D Ui : register(t0);
@@ -133,29 +133,41 @@ float3 Sky(float3 d, float3 camF, float3 camR, float3 camU)
     q = float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
     q *= 1 + Pull * drag * restore * (Resolution.y * 0.42) / (rr + 24);
 
-    if (Shock >= 0)
-    {
-        float w = rr - Shock;
-        q += radial * 34 * exp(-w * w / 5200) * (1 - Shock / MaxShock);
-        // Shards: just behind the front the window comes back as tiles flying into place.
-        float flying = (1 - restore) * smoothstep(Shock - 260, Shock - 20, rr) * Shards;
-        float2 cell = floor(screen / 72);
-        float2 middle = (cell + 0.5) * 72 - Center;
-        float spin = (Hash31(float3(cell, 3)) - 0.5) * 1.4 * flying;
-        float ss, sc;
-        sincos(spin, ss, sc);
-        float2 local = q - middle;
-        local = float2(sc * local.x - ss * local.y, ss * local.x + sc * local.y);
-        q = middle + local
-            + radial * flying * (40 + 90 * Hash31(float3(cell, 5)))
-            + float2(-radial.y, radial.x) * flying * (Hash31(float3(cell, 8)) - 0.5) * 60;
-    }
-
     float2 uv = (Center + q) / Resolution;
     if (any(uv < 0) || any(uv > 1)) return Space(d);
     float3 ui = Ui.SampleLevel(LinearClamp, uv, 0).rgb;
     float edge = smoothstep(0, 0.006, min(min(uv.x, uv.y), min(1 - uv.x, 1 - uv.y)));
+
+    // Close to the hole the window crumbles: each small cell shrinks to a grain, and some are
+    // lost outright. The grains live in window coordinates, so the warp draws them into threads.
+    float crumble = saturate(Shatter * 1.9 - rr / (Resolution.y * 0.75));
+    if (crumble > 0)
+    {
+        float2 source = (Center + q) / 7;
+        float2 cell = floor(source);
+        float2 inside = abs(frac(source) - 0.5) * 2;
+        float h = Hash31(float3(cell, 11));
+        float size = 1 - crumble * (0.35 + 0.55 * h);
+        float grain = 1 - smoothstep(size - 0.12, size + 0.12, max(inside.x, inside.y));
+        edge *= grain * step(crumble * 0.45, Hash31(float3(cell, 23)));
+    }
     return lerp(Space(d), ui, edge);
+}
+
+// After the blast the window comes back behind the shock front: bent where the front is
+// passing, still rippling just inside it, then still.
+float3 Reveal(float2 frag, float3 d)
+{
+    float2 q = frag - Center;
+    float rr = length(q) + 1e-3;
+    float2 radial = q / rr;
+    float w = rr - Shock;
+    float strength = 1 - Shock / MaxShock;
+    q += radial * strength * (30 * exp(-w * w / 5200) + 7 * sin(w * 0.03) * step(w, 0) * exp(w / 240));
+    float2 uv = (Center + q) / Resolution;
+    if (any(uv < 0) || any(uv > 1)) return Space(d);
+    float shown = (1 - smoothstep(Shock - 150, Shock + 10, rr)) * smoothstep(0, 0.35, Rebuild);
+    return lerp(Space(d), Ui.SampleLevel(LinearClamp, uv, 0).rgb, shown);
 }
 
 struct SceneOut
@@ -323,11 +335,11 @@ SceneOut PSScene(VsOut input)
             float3 outward = cs * e1 + sn * e2;
             float3 around = -sn * e1 + cs * e2;
             dOut = normalize((-v / (u * u)) * outward + (1 / u) * around);
-            ring = rmin >= 3 ? exp(-(rmin - 3) / 0.05) : 0;
+            ring = rmin >= 3 ? exp(-(rmin - 3) / 0.016) : 0;
         }
     }
 
-    float3 bg = captured ? 0 : Sky(dOut, f, camR, camU);
+    float3 bg = captured ? 0 : Rebuild >= 0 ? Reveal(frag, d) : Sky(dOut, f, camR, camU);
     // The window darkens and reddens as the hole grows and feeds.
     // Strong enough that a light theme still sinks into darkness and the disk keeps its contrast.
     bg *= lerp(float3(1, 1, 1), float3(0.3, 0.21, 0.17), saturate(Disk * 0.95 + Heat * 0.3)) * (1 - 0.45 * Heat);
@@ -335,7 +347,10 @@ SceneOut PSScene(VsOut input)
 
     if (HoleOn > 0.5)
     {
-        light += float3(1.0, 0.9, 0.78) * ring * 1.6 * transmit;
+        float2 ringDir = normalize(frag - Center + 1e-4);
+        float side = pow(0.5 + 0.5 * dot(ringDir, normalize(float2(1, -0.35))), 2);
+        float flicker = 0.55 + 0.9 * Noise3(float3(ringDir * 5, Phase * 1.4));
+        light += lerp(float3(1.0, 0.62, 0.36), float3(0.95, 0.96, 1.0), side) * ring * (0.35 + 2.6 * side) * flicker * transmit;
         float rr = length(frag - Center);
         float halo = exp(-max(rr - ShadowPx, 0) / (ShadowPx * 1.1 + 1)) * (0.08 + 0.3 * Heat) * Disk;
         // Glow around the hole, never inside its shadow.
@@ -344,23 +359,19 @@ SceneOut PSScene(VsOut input)
 
     if (Shock >= 0)
     {
+        // One thin round front with a faint even wake. Noise on its radius or wake reads as
+        // a cartoon starburst, so only its brightness varies, and only slightly.
         float rr = length(frag - Center);
-        float fade = saturate(1 - Shock / MaxShock);
+        float2 dir = (frag - Center) / (rr + 1e-3);
+        float fade = pow(saturate(1 - Shock / MaxShock), 2.2) * smoothstep(10, 90, Shock);
+        float vary = 0.8 + 0.4 * Noise3(float3(dir * 2.5, 2));
         float w = rr - Shock;
-        light += float3(1.0, 0.86, 0.72) * exp(-abs(w) / 10) * fade * 2.2;
-        light += float3(0.42, 0.58, 1.0) * exp(-abs(w + 46) / 30) * fade * 0.8;
-        // Echo rings: slower shells of hot gas and a violet afterglow.
-        light += float3(1.0, 0.55, 0.25) * exp(-abs(rr - Shock * 0.68) / 16) * fade * 1.1;
-        light += float3(0.6, 0.4, 1.0) * exp(-abs(rr - Shock * 0.4) / 28) * fade * 0.7;
-        // Sparks: radial streaks thrown out behind the front.
-        float a = atan2(frag.y - Center.y, frag.x - Center.x);
-        float cell = (a + Pi) / (2 * Pi) * 260;
-        float bin = floor(cell);
-        float lane = 1 - abs(frac(cell) - 0.5) * 2;
-        float reach = Shock * (0.45 + 0.7 * Hash31(float3(bin, 1, 2)));
-        float streak = exp(-abs(rr - reach) / 7) * step(0.5, Hash31(float3(bin, 3, 4))) * smoothstep(0.55, 1, lane);
-        light += float3(1.0, 0.78, 0.55) * streak * fade * 2.4;
+        light += float3(0.96, 0.95, 0.94) * exp(-w * w / 7) * fade * vary * 0.9;
+        light += float3(0.8, 0.5, 0.3) * exp(-max(-w, 0) / 40) * step(w, 0) * fade * 0.07;
     }
+
+    bg *= 1 - Dim;
+    light *= 1 - Dim;
 
     SceneOut o;
     o.Background = float4(bg * transmit, 1);
@@ -419,7 +430,8 @@ float4 PSComposite(VsOut input) : SV_Target
     float2 uv = input.Position.xy / Resolution;
     float2 fromCenter = uv - 0.5;
     // Lens: colours split toward the edges as the hole and the blast overdrive the optics.
-    float split = 0.0012 + 0.006 * Heat + 0.014 * Flash + 0.004 * Disk;
+    // No colour fringes once it has blown: they turned the shock front into a rainbow ring.
+    float split = Rebuild >= 0 ? 0 : 0.0012 + 0.006 * Heat + 0.004 * Disk;
     float2 shift = fromCenter * split;
     float3 light;
     light.r = LightTex.SampleLevel(LinearClamp, uv + shift, 0).r;
@@ -453,7 +465,8 @@ float4 PSComposite(VsOut input) : SV_Target
     col *= 1 - intensity * 0.45 * smoothstep(0.35, 1.05, edge);
     col += (Hash31(float3(input.Position.xy, floor(Time * 48))) - 0.5) * 0.04 * saturate(intensity + Flash);
 
-    col = lerp(col, float3(1.0, 0.97, 0.92), Flash);
+    float away = length(fromCenter * float2(Resolution.x / Resolution.y, 1));
+    col += float3(1.0, 0.92, 0.82) * Flash * (exp(-away * away * 38) + 0.06);
     // Fade hands back to the real window on the last frames.
     float3 ui = Ui.SampleLevel(LinearClamp, uv, 0).rgb;
     col = lerp(col, ui, Fade);

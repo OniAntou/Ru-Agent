@@ -48,8 +48,10 @@ internal sealed unsafe class BlackHoleRenderer : IDisposable
         public float WavePhase;
         public float Tear;
         public float Streak;
-        public float Shards;
-        public Vector3 Pad;
+        public float Rebuild; // seconds since the blast, -1 before it
+        public float Shatter; // how far the window has crumbled into grains
+        public float Dim; // how far everything has sunk to black
+        public float Pad;
     }
 
     [StructLayout(LayoutKind.Sequential)]

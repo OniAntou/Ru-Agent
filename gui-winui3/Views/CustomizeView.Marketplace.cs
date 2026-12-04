@@ -77,19 +77,7 @@ public sealed partial class CustomizeView
         {
             CornerRadius = Services.UiCornerRadius.Modal,
             Padding = new Thickness(36, 30, 36, 30),
-            BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(WithAlpha(tint, 0x44)),
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new Windows.Foundation.Point(0, 0),
-                EndPoint = new Windows.Foundation.Point(1, 1),
-                GradientStops =
-                {
-                    new GradientStop { Color = WithAlpha(tint, 0x55), Offset = 0 },
-                    new GradientStop { Color = WithAlpha(tint, 0x16), Offset = 0.6 },
-                    new GradientStop { Color = WithAlpha(tint, 0x06), Offset = 1 },
-                },
-            },
+            Background = Brush("RuSurfaceBrush"),
         };
 
         var label = Chip("Featured", "RuInkBrush");
@@ -211,14 +199,14 @@ public sealed partial class CustomizeView
             Padding = new Thickness(16),
             CornerRadius = (CornerRadius)Application.Current.Resources["AppCardCornerRadius"],
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush("RuHairlineBrush"),
+            BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             Background = Brush("RuSurfaceBrush"),
             Tag = plugin,
             Child = row,
         };
         // The whole card opens the plugin page; the accent border says it is clickable.
         card.PointerEntered += (_, _) => card.BorderBrush = Brush("RuAccentBrush");
-        card.PointerExited += (_, _) => card.BorderBrush = Brush("RuHairlineBrush");
+        card.PointerExited += (_, _) => card.BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         card.Tapped += OnBundledRowTapped;
         return card;
     }

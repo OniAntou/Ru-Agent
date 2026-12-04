@@ -389,8 +389,9 @@
 
             <!-- Secondary CTA: transparent well, accent outline, soft hover -->
             <Style x:Key="RuSecondaryButtonStyle" TargetType="Button">
+                <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
                 <Setter Property="Background" Value="Transparent" />
-                <Setter Property="BorderBrush" Value="{StaticResource RuAccentBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource RuLineBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="Foreground" Value="{StaticResource RuInkBrush}" />
                 <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
@@ -452,6 +453,7 @@
 
             <!-- Primary CTA: solid accent fill, canvas glyph, tonal hover/pressed -->
             <Style x:Key="RuPrimaryButtonStyle" TargetType="Button">
+                <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
                 <Setter Property="Background" Value="{StaticResource RuAccentBrush}" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Foreground" Value="{StaticResource RuOnAccentBrush}" />

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **style(gui)**: Customize drops the lines between skills (command and path move to a tooltip), flattens the
+  featured plugin and its cards, and secondary and primary buttons are rounded with a quieter outline.
+
 - **fix(gui)**: A reply that lost a live text frame while streaming (for example `localhost:300` for a saved
   `localhost:3000`) is replaced by the saved reply when the turn ends, instead of staying wrong until the chat is
   reopened.

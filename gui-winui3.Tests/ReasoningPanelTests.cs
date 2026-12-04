@@ -33,12 +33,11 @@ public sealed class ReasoningPanelTests
     }
 
     [Fact]
-    public void The_reasoning_panel_glides_a_pill_fades_its_sentence_and_the_picker_fades_its_cursor()
+    public void The_reasoning_panel_glides_a_pill_and_the_picker_fades_its_cursor()
     {
         string chat = GuiSource.ViewText("ChatView");
         string cursor = GuiSource.MethodBody(chat, "OnReasoningCursorChanged");
         Assert.Contains("MoveReasoningPill", cursor, StringComparison.Ordinal);
-        Assert.Contains("UiMotion.FadeOpacity(_reasoningDescription", cursor, StringComparison.Ordinal);
         Assert.Contains("UiMotion.SlideX", GuiSource.MethodBody(chat, "MoveReasoningPill"), StringComparison.Ordinal);
 
         string picker = GuiSource.Text("Views", "ProviderModelPicker.xaml.cs");

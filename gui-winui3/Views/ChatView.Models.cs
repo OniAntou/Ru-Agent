@@ -35,7 +35,6 @@ namespace RuApp.Views
         private OptionListKeyboard _reasoningKeyboard = new(0, _ => { }, () => { });
         private Border? _reasoningPill;
         private Grid? _reasoningSegments;
-        private TextBlock? _reasoningDescription;
         private bool _reasoningPillPlaced;
         /// <summary>The composer's provider/model and reasoning-effort state.</summary>
         public ChatModelPickerViewModel ModelSelection { get; }
@@ -96,15 +95,13 @@ namespace RuApp.Views
             ChatModelFlyout.Hide();
 
         /// <summary>
-        /// Builds the reasoning panel: one segmented choice and a sentence for the segment
-        /// under the cursor.
+        /// Builds the reasoning panel: one segmented choice.
         /// </summary>
         /// <remarks>
         /// A pill marks the segment the pointer or the keys are on and glides between
-        /// segments; the sentence below fades when it changes. Clicking or pressing Enter
-        /// commits the marked effort and closes the panel, and leaving without a commit
-        /// changes nothing. The sentences come from <see cref="ReasoningEffortDescriptions"/>
-        /// and say what a setting asks of the model, never how a provider behaves. A model
+        /// segments. Clicking or pressing Enter commits the marked effort and closes the
+        /// panel, and leaving without a commit changes nothing. Each segment carries its
+        /// <see cref="ReasoningEffortDescriptions"/> sentence for screen readers only. A model
         /// that offers only its default shows a single dimmed segment and says so.
         ///
         /// The container takes the focus and the segments are not tab stops, so Tab leaves
@@ -124,7 +121,6 @@ namespace RuApp.Views
             var resources = Application.Current.Resources;
             var font = (FontFamily)resources["RuUiFontFamily"];
             var muted = (Brush)resources["RuMutedBrush"];
-            var line = (Brush)resources["RuHairlineBrush"];
             var rowStyle = (Style)resources["RuOptionRowStyle"];
 
             ReasoningOptionsContainer.Children.Add(new TextBlock
@@ -179,6 +175,7 @@ namespace RuApp.Views
                     Tag = index,
                 };
                 AutomationProperties.SetName(btn, $"Reasoning effort: {label}");
+                AutomationProperties.SetHelpText(btn, ReasoningEffortDescriptions.For(option.Value));
                 btn.PointerEntered += OnReasoningRowPointerEntered;
                 btn.Click += OnReasoningOptionClicked;
                 Grid.SetColumn(btn, index);
@@ -193,25 +190,25 @@ namespace RuApp.Views
             ReasoningOptionsContainer.Children.Add(new Border
             {
                 Background = (Brush)resources["RuCanvasBrush"],
-                BorderBrush = line,
-                BorderThickness = new Thickness(1),
-                CornerRadius = Services.UiCornerRadius.Control,
+                CornerRadius = Services.UiCornerRadius.Inset,
                 Padding = new Thickness(3),
                 Opacity = adjustable ? 1 : 0.55,
                 Child = segments,
             });
 
-            _reasoningDescription = new TextBlock
+            // A model with one fixed level says why the track is dimmed.
+            if (!adjustable)
             {
-                FontFamily = font,
-                FontSize = 12,
-                LineHeight = 17,
-                Foreground = muted,
-                TextWrapping = TextWrapping.Wrap,
-                MinHeight = 34,
-                Margin = new Thickness(4, 10, 4, 2),
-            };
-            ReasoningOptionsContainer.Children.Add(_reasoningDescription);
+                ReasoningOptionsContainer.Children.Add(new TextBlock
+                {
+                    Text = ReasoningEffortDescriptions.NotAdjustable,
+                    FontFamily = font,
+                    FontSize = 12,
+                    Foreground = muted,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(4, 8, 4, 2),
+                });
+            }
 
             _reasoningKeyboard = new OptionListKeyboard(
                 _reasoningRows.Count,
@@ -224,18 +221,17 @@ namespace RuApp.Views
             ReasoningOptionsContainer.Focus(FocusState.Programmatic);
         }
 
-        // The flyout's content width at its 300px minimum (12px padding and a 1px border
-        // each side), the track's border and padding, and the room each label keeps from
+        // The flyout's content width at its 300px minimum (12px padding each side), the track's padding, and the room each label keeps from
         // the edges of the pill.
-        private const double ReasoningMinimumContentWidth = 274;
-        private const double ReasoningTrackChrome = 8;
+        private const double ReasoningMinimumContentWidth = 276;
+        private const double ReasoningTrackChrome = 6;
         private const double ReasoningSegmentInset = 12;
 
         /// <summary>
         /// The segments share the width equally (the pill is one segment wide), so every
         /// segment must fit the widest label at the SemiBold weight the cursor gives it.
         /// The label is measured rather than assumed because the user picks the UI font.
-        /// The width is fixed so the header and description wrap instead of widening the flyout.
+        /// The width is fixed so the header wraps instead of widening the flyout.
         /// </summary>
         private static double ReasoningContentWidth(IReadOnlyList<TextBlock> labels)
         {
@@ -313,24 +309,8 @@ namespace RuApp.Views
             }
 
             MoveReasoningPill(index, animate: _reasoningPillPlaced);
-
-            if (_reasoningDescription is not null && index >= 0 && index < _reasoningEfforts.Count)
-            {
-                string text = _reasoningEfforts.Count > 1
-                    ? ReasoningEffortDescriptions.For(_reasoningEfforts[index])
-                    : ReasoningEffortDescriptions.NotAdjustable;
-                if (!string.Equals(_reasoningDescription.Text, text, StringComparison.Ordinal))
-                {
-                    _reasoningDescription.Text = text;
-                    if (_reasoningPillPlaced)
-                    {
-                        // The sentence follows the cursor: it fades in rather than swapping.
-                        _reasoningDescription.Opacity = 0;
-                        UiMotion.FadeOpacity(_reasoningDescription, 1);
-                    }
-                }
-            }
         }
+
         private void OnReasoningContainerKeyDown(object sender, KeyRoutedEventArgs e)
         {
             // The segments run left to right, so Left and Right walk them like Up and Down.

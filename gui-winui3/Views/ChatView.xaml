@@ -1643,9 +1643,8 @@
                                         <Flyout.FlyoutPresenterStyle>
                                             <Style TargetType="FlyoutPresenter">
                                                 <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
-                                                <Setter Property="BorderBrush" Value="{StaticResource RuHairlineBrush}" />
-                                                <Setter Property="BorderThickness" Value="1" />
-                                                <Setter Property="CornerRadius" Value="{StaticResource AppFlyoutCornerRadius}" />
+                                                <Setter Property="BorderThickness" Value="0" />
+                                                <Setter Property="CornerRadius" Value="{StaticResource AppModalCornerRadius}" />
                                                 <Setter Property="Padding" Value="12" />
                                                 <!-- The content sets its own width from the widest effort label
                                                      (OnChatReasoningFlyoutOpened); these only bound it. -->

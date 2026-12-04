@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **style(gui)**: The reasoning effort popup is borderless and no longer prints a sentence for the selected level.
 - **style(gui)**: The model picker is borderless and rounder, without the keyboard hint line; its keys are unchanged.
 - **style(gui)**: Customize drops the lines between skills (command and path move to a tooltip), flattens the
   featured plugin and its cards, and secondary and primary buttons are rounded with a quieter outline.

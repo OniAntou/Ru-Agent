@@ -1,5 +1,6 @@
 using RuAgent.Harness.Core;
 using System.Collections.Concurrent;
+using System.IO.Enumeration;
 using System.Security.Cryptography;
 
 namespace RuBackend.Harness;
@@ -101,6 +102,9 @@ public sealed class WorkspaceExternalChangeMonitor
     /// </summary>
     public const long MaxCaptureTotalBytes = 64L * 1024 * 1024;
 
+    /// <summary>Concurrent file reads while a baseline is captured.</summary>
+    private static readonly int CaptureParallelism = Math.Clamp(Environment.ProcessorCount, 1, 8);
+
     /// <summary>
     /// Whether a file churns on its own (database files and their write-ahead logs, logs, lock and
     /// temporary files) or lives in a generated or version-control folder. The bulk baseline skips
@@ -162,33 +166,81 @@ public sealed class WorkspaceExternalChangeMonitor
                 ReturnSpecialDirectories = false,
                 AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Offline,
             };
-            foreach (var path in Directory.EnumerateFiles(workspaceRoot, "*", enumerationOptions))
+            // The enumeration carries each file's size, so an oversized file costs no extra
+            // stat (and never a read that could hydrate a cloud placeholder). Generated and
+            // version-control folders are never entered: every file below one is volatile.
+            var files = new FileSystemEnumerable<(string Path, long Length)>(
+                workspaceRoot,
+                (ref FileSystemEntry entry) => (entry.ToFullPath(), entry.Length),
+                enumerationOptions)
             {
-                if (captured >= maxFiles || totalBytes >= maxTotalBytes)
+                ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
+                ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+                    !VolatileDirectories.Contains(entry.FileName.ToString(), StringComparer.OrdinalIgnoreCase),
+            };
+            using var enumerator = files.GetEnumerator();
+            var exhausted = false;
+            var batch = new List<(string Path, string Normalized, long Length)>();
+            while (!exhausted && captured < maxFiles && totalBytes < maxTotalBytes)
+            {
+                // Select in enumeration order exactly as a one-file-at-a-time pass would if
+                // every read succeeded, then hash the selection in parallel: opening files
+                // dominates the cost (an on-access scanner inspects every open), so a
+                // sequential pass stalled a large workspace's first model step for seconds.
+                // A failed read frees its slot and the next batch continues the enumeration,
+                // so the captured set and both caps match the sequential pass.
+                batch.Clear();
+                var selectedBytes = totalBytes;
+                while (captured + batch.Count < maxFiles && selectedBytes < maxTotalBytes)
                 {
-                    break;
-                }
+                    if (!enumerator.MoveNext())
+                    {
+                        exhausted = true;
+                        break;
+                    }
 
-                try
-                {
-                    // Size first so an oversized file costs a stat, never a
-                    // multi-gigabyte read (and never hydrates a cloud placeholder).
-                    var length = new FileInfo(path).Length;
+                    var (path, length) = enumerator.Current;
+                    // The directory entry's size can lag a file another process is still
+                    // writing. A file that outgrew the cap is hashed anyway, which costs time
+                    // but no memory: retained content stays bounded by MaxRetainedContentBytes.
                     if (length > MaxHashedFileBytes)
                     {
                         continue;
                     }
 
-                    var relative = Path.GetRelativePath(workspaceRoot, path);
-                    var normalized = NormalizeRelativePath(relative);
+                    var normalized = NormalizeRelativePath(Path.GetRelativePath(workspaceRoot, path));
                     if (IsVolatilePath(normalized))
                     {
                         continue;
                     }
 
-                    var snapshot = ComputeHashAndOptionalContent(path);
-                    totalBytes += length;
-                    var key = ExpectedKey(workspaceRoot, normalized);
+                    batch.Add((path, normalized, length));
+                    selectedBytes += length;
+                }
+
+                var snapshots = new (string Hash, byte[]? Content)?[batch.Count];
+                Parallel.For(0, batch.Count, new ParallelOptions { MaxDegreeOfParallelism = CaptureParallelism }, index =>
+                {
+                    try
+                    {
+                        snapshots[index] = ComputeHashAndOptionalContent(batch[index].Path);
+                    }
+                    catch (IOException)
+                    {
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                    }
+                });
+                for (var index = 0; index < batch.Count; index++)
+                {
+                    if (snapshots[index] is not { } snapshot)
+                    {
+                        continue;
+                    }
+
+                    totalBytes += batch[index].Length;
+                    var key = ExpectedKey(workspaceRoot, batch[index].Normalized);
                     _expectedHashes[key] = snapshot.Hash;
                     _lastObservedHashes.TryRemove(key, out _);
                     if (snapshot.Content is not null)
@@ -200,12 +252,6 @@ public sealed class WorkspaceExternalChangeMonitor
                         _expectedContents.TryRemove(key, out _);
                     }
                     captured++;
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
                 }
             }
         }

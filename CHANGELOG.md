@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **perf(agent)**: Ru spends less of its own time around model steps. `grep`, `glob`, `list` and skill
+  discovery resolve protected-path roots once per call instead of once per file (`grep` over
+  `backend-dotnet`: about 41 s to 2.3 s). The workspace baseline is hashed in parallel and in the
+  background, so the first model step no longer waits for it; tools wait for it before they run, and a
+  failed capture ends the run with `workspace_baseline_unavailable`. The Git snapshot runs its reads
+  concurrently (about 710 ms to 550 ms on this repository) and the PATH tool inventory is probed once
+  per drive instead of every step.
+
 - **feat(tools)**: `web_fetch` reads JavaScript-only pages. When a page's HTML has no readable text, Ru runs it once
   in a throwaway headless Edge/Chrome and reads the result (`"rendered": true`). Every connection the page makes goes
   through a Broker proxy that applies web_fetch's own rules (ports 80/443, public addresses only, checked at connect

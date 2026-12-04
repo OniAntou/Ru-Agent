@@ -18,6 +18,7 @@ public sealed class FileListAdapter
 
     public JsonObject Execute(JsonObject arguments)
     {
+        using var bulkRead = ProtectedPathCatalog.BeginBulkReadScope();
         ArgumentNullException.ThrowIfNull(arguments);
         var path = GetOptionalString(arguments, "path") ?? ".";
         if (string.IsNullOrWhiteSpace(path))

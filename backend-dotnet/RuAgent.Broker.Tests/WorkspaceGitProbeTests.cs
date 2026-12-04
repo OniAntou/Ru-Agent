@@ -97,6 +97,63 @@ public sealed class WorkspaceGitProbeTests
     }
 
     [Fact]
+    public async Task Identity_branch_and_history_reads_run_together_and_status_waits_for_a_repository()
+    {
+        var git = new OverlappingGit(argv => argv switch
+        {
+            _ when argv.Contains("status") => Ok("? new.txt\0"),
+            _ when argv.Contains("symbolic-ref") => Ok("dev\n"),
+            _ when argv.Contains("-5") => Ok("abc123\tfix the build\n"),
+            _ when argv.Contains("rev-parse") => Ok("D:\\work\\repo\n"),
+            _ => Ok(string.Empty),
+        }, overlapping: 3);
+
+        var snapshot = await new WorkspaceGitProbe(git).ReadAsync(@"D:\work\repo", CancellationToken.None);
+
+        // The three independent reads were all in flight before any of them finished.
+        Assert.Equal(3, git.MaximumInFlight);
+        Assert.Equal("dev", snapshot!.Branch);
+        Assert.Equal("abc123", snapshot.HeadCommit);
+        Assert.Equal(["new.txt"], snapshot.ChangedPaths);
+    }
+
+    [Fact]
+    public async Task A_folder_outside_a_repository_runs_no_status_read()
+    {
+        var fake = new FakeGit(argv => argv.Contains("rev-parse")
+            ? new GitCliResult(false, 128, string.Empty, "fatal: not a git repository", "git_exit_nonzero")
+            : Ok(string.Empty));
+
+        var snapshot = await new WorkspaceGitProbe(fake).ReadAsync(@"C:\work\plain", CancellationToken.None);
+
+        Assert.False(snapshot!.IsRepository);
+        Assert.DoesNotContain(fake.Calls, argv => argv.Contains("status"));
+    }
+
+    private sealed class OverlappingGit(Func<IReadOnlyList<string>, GitCliResult> handler, int overlapping) : IGitCli
+    {
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _inFlight;
+
+        public int MaximumInFlight { get; private set; }
+
+        public async Task<GitCliResult> RunAsync(
+            IReadOnlyList<string> arguments,
+            string workingDirectory,
+            CancellationToken cancellationToken,
+            IReadOnlyDictionary<string, string>? additionalEnvironment = null)
+        {
+            var now = Interlocked.Increment(ref _inFlight);
+            lock (this) MaximumInFlight = Math.Max(MaximumInFlight, now);
+            if (now >= overlapping) _released.TrySetResult();
+            // A sequential caller would wait here forever; the bound keeps the test finite.
+            await Task.WhenAny(_released.Task, Task.Delay(TimeSpan.FromSeconds(5), cancellationToken)).ConfigureAwait(false);
+            Interlocked.Decrement(ref _inFlight);
+            return handler(arguments);
+        }
+    }
+
+    [Fact]
     public async Task A_truncated_status_is_not_read_as_a_clean_tree()
     {
         var fake = new FakeGit(argv => argv.Contains("status")

@@ -177,6 +177,12 @@ preparation, provider output and tool work without recording content or ids.
 See [performance diagnostics](../operations/agent-performance.md) for bounds,
 measurement definitions and the synthetic CI workload.
 
+The coordinator accepts an optional tool-dispatch barrier that every tool
+execution, resumes included, awaits before it is prepared and before any
+`ToolExecutionRequested` commit. The Host uses it so the first model step runs
+while the workspace baseline is still being captured; a stop during the wait
+records no tool request.
+
 For every accepted model step, the Host rebuilds a bounded context and the
 in-process step service composes exactly one `system` message. The seven ordered
 blocks are the neutral Ru Agent runtime contract, Agent execution contract,

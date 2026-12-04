@@ -18,6 +18,7 @@ public sealed class FileGlobAdapter
 
     public JsonObject Execute(JsonObject arguments, CancellationToken cancellationToken = default, int? deadlineMs = null)
     {
+        using var bulkRead = ProtectedPathCatalog.BeginBulkReadScope();
         var sw = Stopwatch.StartNew();
         if (deadlineMs is { } milliseconds) ArgumentOutOfRangeException.ThrowIfNegativeOrZero(milliseconds);
         void ObserveBoundary()

@@ -104,7 +104,7 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _summaryPublisher = summaryPublisher;
         _workspaceChangeMonitor = workspaceChangeMonitor;
-        _workspaceWatches = workspaceChangeMonitor is null ? null : new WorkspaceWatchRegistry(workspaceChangeMonitor);
+        _workspaceWatches = workspaceChangeMonitor is null ? null : new WorkspaceWatchRegistry(workspaceChangeMonitor, logger);
         _workspaceCoordinatorStore = workspaceCoordinatorStore ?? throw new ArgumentNullException(nameof(workspaceCoordinatorStore));
         _workspaceJournalProtector = workspaceJournalProtector ?? throw new ArgumentNullException(nameof(workspaceJournalProtector));
         _brokerGateways = brokerGateways ?? throw new ArgumentNullException(nameof(brokerGateways));
@@ -479,7 +479,7 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
     {
         var runId = new RunId(runIdValue);
         AgentRunCoordinator? coordinator = null;
-        IDisposable? workspaceWatcher = null;
+        WorkspaceWatchLease? workspaceWatcher = null;
         WorkspaceRunMembershipRecord? membership = null;
         WorkspaceMembershipHeartbeat? membershipHeartbeat = null;
         try
@@ -533,6 +533,10 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
                 workspaceRun.SessionId.Value,
                 DateTimeOffset.UtcNow);
             coordinator = await _coordinatorFactory.CreateAsync(workspaceRoot, effectivePolicySnapshot, runId, workspaceRun.SessionId.Value, cancellationToken).ConfigureAwait(false);
+            // The baseline is captured while the first model step runs; no tool, including
+            // a resumed approval or input below, is prepared before it is ready.
+            if (workspaceWatcher is not null)
+                coordinator.SetToolDispatchBarrier(workspaceWatcher.WaitReadyAsync);
             _roots.RegisterCoordinator(runId, coordinator);
 
             if (policySnapshot is null)

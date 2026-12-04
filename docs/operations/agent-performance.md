@@ -49,6 +49,19 @@ for the per-source run, memory, lifetime and revision bounds.
 Parsed values stay in managed memory only, scoped to the source lifetime;
 there is no plaintext checkpoint on disk. This is not a memory-zeroization claim.
 
+## Ru-side work between model steps
+
+On a real workspace most wall time is the provider stream. Ru's own share is
+kept off the critical path:
+
+- The workspace baseline (file hashes for the external-change journal) is
+  captured in the background with up to eight parallel reads; only tool
+  dispatch waits for it, not the first model step.
+- `grep`, `glob`, `list` and skill discovery resolve protected-path roots once
+  per call, not once per file.
+- The Git snapshot reads identity, branch and recent history concurrently, then
+  status; the PATH tool inventory is probed once per drive.
+
 ## Reproducible Host benchmark
 
 Run `scripts/benchmark_agent_loop.ps1` on Windows while other test/process

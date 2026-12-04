@@ -154,6 +154,7 @@ public sealed partial class SkillCatalog
 
     private SkillCatalogResult DiscoverCore(string? query, bool refresh, CancellationToken cancellationToken)
     {
+        using var bulkRead = ProtectedPathCatalog.BeginBulkReadScope();
         cancellationToken.ThrowIfCancellationRequested();
         RefreshRoots();
         string[] roots;

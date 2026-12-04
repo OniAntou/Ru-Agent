@@ -425,6 +425,13 @@ public sealed partial class AgentRunCoordinator
         CancellationToken cancellationToken) =>
         _lifecycle.ResumeAfterApprovalAsync(runId, cancellationToken);
 
+    /// <summary>
+    /// Makes every tool of this coordinator wait for <paramref name="barrier"/> before it is
+    /// prepared, so the model step can run while the Host finishes drive-start work (the
+    /// workspace baseline) that only tools depend on.
+    /// </summary>
+    public void SetToolDispatchBarrier(Func<CancellationToken, Task>? barrier) => _tools.SetDispatchBarrier(barrier);
+
     public void RestoreRetainedApproval(RunId runId, RetainedApprovalStep step)
     {
         ArgumentNullException.ThrowIfNull(step);

@@ -70,6 +70,9 @@ public sealed partial class RuPromptContextProvider : ISystemPromptContextProvid
     private DateTimeOffset _workspaceSnapshotBuiltAt;
     private string? _machineSnapshotText;
     private bool _machineSnapshotRead;
+    // Probed once per provider, which lives for one drive of one run: probing every
+    // PATH entry before every model step only delayed the step.
+    private string? _toolInventory;
 
     public RuPromptContextProvider(
         string workspaceRoot,
@@ -128,7 +131,7 @@ public sealed partial class RuPromptContextProvider : ISystemPromptContextProvid
             TimeZoneInfo.Local.Id,
             now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             WorkspaceLabel(_canonicalRoot),
-            ToolInventoryProbe.Probe(), metadata?.ImageInputAccepted);
+            _toolInventory ??= ToolInventoryProbe.Probe(), metadata?.ImageInputAccepted);
         var runtime = await BuildRuntimeContextAsync(run, modelContext, cancellationToken).ConfigureAwait(false);
         var projectMemory = await ProjectMemoryReferenceAsync(cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();

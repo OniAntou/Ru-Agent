@@ -65,6 +65,68 @@ public sealed class ProtectedPathCatalogTests
     }
 
     [Fact]
+    public void Bulk_read_scope_resolves_each_root_once_and_releases_it_on_dispose()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ru-protected-" + Guid.NewGuid().ToString("N"));
+        var first = Path.Combine(root, "first");
+        var second = Path.Combine(root, "second");
+        var link = Path.Combine(root, "link");
+        Directory.CreateDirectory(first);
+        Directory.CreateDirectory(second);
+        var firstFile = Path.Combine(first, "secret.txt");
+        var secondFile = Path.Combine(second, "secret.txt");
+        File.WriteAllText(firstFile, "x");
+        File.WriteAllText(secondFile, "x");
+        ProtectedPathCatalog.EnvironmentAccessor environment =
+            name => name == ProtectedPathCatalog.ExtraPathsEnvironmentVariable ? link : null;
+        try
+        {
+            MakeJunction(link, first);
+            using (ProtectedPathCatalog.BeginBulkReadScope())
+            {
+                // The root still resolves through the junction inside the scope.
+                Assert.True(ProtectedPathCatalog.IsProtected(firstFile, environment));
+                Assert.False(ProtectedPathCatalog.IsProtected(secondFile, environment));
+
+                // The scope fixes the root's resolution for the operation; a nested
+                // scope shares it and leaving the nested scope keeps it.
+                Directory.Delete(link);
+                MakeJunction(link, second);
+                using (ProtectedPathCatalog.BeginBulkReadScope())
+                    Assert.True(ProtectedPathCatalog.IsProtected(firstFile, environment));
+                Assert.True(ProtectedPathCatalog.IsProtected(firstFile, environment));
+                Assert.False(ProtectedPathCatalog.IsProtected(secondFile, environment));
+            }
+
+            // Outside a scope every call resolves the root again and follows the new target.
+            Assert.True(ProtectedPathCatalog.IsProtected(secondFile, environment));
+            Assert.False(ProtectedPathCatalog.IsProtected(firstFile, environment));
+        }
+        finally
+        {
+            try { if (Directory.Exists(link)) Directory.Delete(link); } catch (IOException) { }
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    private static void MakeJunction(string link, string target)
+    {
+        using var made = Process.Start(new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = $"/c mklink /J \"{link}\" \"{target}\"",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+        });
+        Assert.NotNull(made);
+        var output = made!.StandardOutput.ReadToEnd() + made.StandardError.ReadToEnd();
+        made.WaitForExit();
+        Assert.True(made.ExitCode == 0, output);
+    }
+
+    [Fact]
     public void Catalog_version_is_locked_at_4()
     {
         Assert.Equal("4", ProtectedPathCatalog.Version);

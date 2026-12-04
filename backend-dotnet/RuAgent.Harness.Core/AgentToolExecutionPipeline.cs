@@ -32,6 +32,7 @@ internal sealed partial class AgentToolExecutionPipeline
     private readonly IRetainedApprovalStash _retainedStash;
     private readonly bool _allowUserInput;
     private readonly IAdvisorConsultant? _advisor;
+    private Func<CancellationToken, Task>? _dispatchBarrier;
 
     internal AgentToolExecutionPipeline(
         IToolGateway gateway,
@@ -58,6 +59,12 @@ internal sealed partial class AgentToolExecutionPipeline
         _retainedStash = retainedStash ?? new InMemoryRetainedApprovalStash(time);
         _allowUserInput = allowUserInput;
     }
+
+    /// <summary>
+    /// Work every tool waits for before it is prepared. Preparation precedes the durable
+    /// execution request, so a stop during the wait leaves no request without a receipt.
+    /// </summary>
+    internal void SetDispatchBarrier(Func<CancellationToken, Task>? barrier) => _dispatchBarrier = barrier;
 
     internal async Task<AgentToolPipelineResult> ExecuteAsync(
         AgentRun run,
@@ -198,6 +205,8 @@ internal sealed partial class AgentToolExecutionPipeline
             _ids.NewExecutionId(),
             decision.CanonicalIntentToken,
             decision.GatewayGeneration);
+        if (_dispatchBarrier is { } barrier)
+            await barrier(cancellationToken).ConfigureAwait(false);
         var preparedCall = await _gateway
             .PrepareAsync(approved, cancellationToken)
             .ConfigureAwait(false)

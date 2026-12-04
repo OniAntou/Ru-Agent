@@ -19,6 +19,7 @@ public sealed class WorkspaceWatchRegistryTests
             var registry = new WorkspaceWatchRegistry(monitor);
             var changes = new System.Collections.Concurrent.ConcurrentQueue<WorkspaceExternalChangeEvent>();
             using var lease = registry.Acquire(root, change => { changes.Enqueue(change); return Task.FromResult(true); });
+            await lease.Ready;
             await File.WriteAllTextAsync(path, "tool edit");
             await registry.ObserveKnownPathAsync(root, "app.txt", default);
             Assert.Single(changes);
@@ -44,6 +45,7 @@ public sealed class WorkspaceWatchRegistryTests
             var monitor = new WorkspaceExternalChangeMonitor();
             var registry = new WorkspaceWatchRegistry(monitor);
             using var lease = registry.Acquire(root, _ => Task.FromResult(false));
+            await lease.Ready;
             await File.WriteAllTextAsync(path, "tool edit");
             var error = await Assert.ThrowsAsync<RuAgent.Harness.Persistence.HarnessStoreException>(() =>
                 registry.ObserveKnownPathAsync(root, "app.txt", default));
@@ -55,7 +57,7 @@ public sealed class WorkspaceWatchRegistryTests
     }
 
     [Fact]
-    public void Peer_leases_share_original_content_until_the_last_release_then_recapture()
+    public async Task Peer_leases_share_original_content_until_the_last_release_then_recapture()
     {
         var root = Path.Combine(Path.GetTempPath(), "ru-watch-lease-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -66,8 +68,10 @@ public sealed class WorkspaceWatchRegistryTests
             var monitor = new WorkspaceExternalChangeMonitor();
             var registry = new WorkspaceWatchRegistry(monitor);
             using var first = registry.Acquire(root, _ => Task.FromResult(false));
+            await first.Ready;
             File.WriteAllText(path, "external edit");
             using var second = registry.Acquire(root + Path.DirectorySeparatorChar, _ => Task.FromResult(false));
+            Assert.Same(first.Ready, second.Ready);
             Assert.True(monitor.TryGetExpectedContent(root, "app.txt", out var original));
             Assert.Equal("original", Encoding.UTF8.GetString(original!));
 
@@ -75,9 +79,11 @@ public sealed class WorkspaceWatchRegistryTests
             first.Dispose();
             Assert.True(monitor.TryGetExpectedContent(root, "app.txt", out _));
             second.Dispose();
+            await registry.WhenSettledAsync(root);
             Assert.False(monitor.TryGetExpectedContent(root, "app.txt", out _));
 
             using var replacement = registry.Acquire(root, _ => Task.FromResult(false));
+            await replacement.Ready;
             Assert.True(monitor.TryGetExpectedContent(root, "app.txt", out var updated));
             Assert.Equal("external edit", Encoding.UTF8.GetString(updated!));
         }
@@ -97,6 +103,7 @@ public sealed class WorkspaceWatchRegistryTests
             var registry = new WorkspaceWatchRegistry(monitor);
             var calls = 0;
             using var lease = registry.Acquire(root, _ => Task.FromResult(Interlocked.Increment(ref calls) > 1));
+            await lease.Ready;
 
             File.WriteAllText(path, "external edit");
             await WaitForAsync(() => Volatile.Read(ref calls) >= 1);
@@ -129,11 +136,99 @@ public sealed class WorkspaceWatchRegistryTests
                 Task.Run(() => registry.Acquire(root, _ => Task.FromResult(false)))));
             try
             {
+                await Task.WhenAll(leases.Select(lease => lease.Ready));
                 await Task.WhenAll(leases.Take(15).Select(lease => Task.Run(lease.Dispose)));
+                await registry.WhenSettledAsync(root);
                 Assert.True(monitor.TryGetExpectedContent(root, "app.txt", out _));
             }
             finally { foreach (var lease in leases) lease.Dispose(); }
+            await registry.WhenSettledAsync(root);
             Assert.False(monitor.TryGetExpectedContent(root, "app.txt", out _));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public async Task Acquire_returns_before_the_baseline_and_ready_completes_after_it()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ru-watch-ready-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "app.txt"), "original");
+            var monitor = new WorkspaceExternalChangeMonitor();
+            var gate = new ManualResetEventSlim();
+            var registry = new WorkspaceWatchRegistry(monitor, captureBaseline: path =>
+            {
+                gate.Wait(TimeSpan.FromSeconds(10));
+                return monitor.CaptureExpectedHashes(path);
+            });
+
+            using var lease = registry.Acquire(root, _ => Task.FromResult(true));
+
+            Assert.False(lease.Ready.IsCompleted);
+            Assert.False(monitor.TryGetExpectedContent(root, "app.txt", out _));
+            gate.Set();
+            await lease.WaitReadyAsync(default).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.True(monitor.TryGetExpectedContent(root, "app.txt", out _));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public async Task A_release_during_capture_never_clears_the_next_drives_baseline()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ru-watch-reacquire-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "app.txt"), "original");
+            var monitor = new WorkspaceExternalChangeMonitor();
+            var gate = new ManualResetEventSlim();
+            var firstCaptureEntered = new ManualResetEventSlim();
+            var captures = 0;
+            var registry = new WorkspaceWatchRegistry(monitor, captureBaseline: path =>
+            {
+                if (Interlocked.Increment(ref captures) == 1)
+                {
+                    firstCaptureEntered.Set();
+                    gate.Wait(TimeSpan.FromSeconds(10));
+                }
+
+                return monitor.CaptureExpectedHashes(path);
+            });
+
+            var first = registry.Acquire(root, _ => Task.FromResult(true));
+            Assert.True(firstCaptureEntered.Wait(TimeSpan.FromSeconds(10)));
+            first.Dispose();
+            using var second = registry.Acquire(root, _ => Task.FromResult(true));
+            Assert.NotSame(first.Ready, second.Ready);
+            gate.Set();
+            await second.WaitReadyAsync(default).WaitAsync(TimeSpan.FromSeconds(10));
+            await registry.WhenSettledAsync(root);
+
+            // The first drive's cleanup ran before the second capture, not after it.
+            Assert.Equal(2, Volatile.Read(ref captures));
+            Assert.True(monitor.TryGetExpectedContent(root, "app.txt", out _));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public async Task A_failed_baseline_ends_the_wait_with_a_named_code()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ru-watch-failed-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var registry = new WorkspaceWatchRegistry(new WorkspaceExternalChangeMonitor(),
+                captureBaseline: _ => throw new InvalidOperationException("capture failed"));
+
+            using var lease = registry.Acquire(root, _ => Task.FromResult(true));
+
+            var error = await Assert.ThrowsAsync<RuAgent.Harness.Persistence.HarnessStoreException>(
+                () => lease.WaitReadyAsync(default));
+            Assert.Equal("workspace_baseline_unavailable", error.Code);
         }
         finally { Directory.Delete(root, recursive: true); }
     }

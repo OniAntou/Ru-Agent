@@ -48,6 +48,7 @@ public sealed class FileSearchAdapter
 
     private async Task<JsonObject> ExecuteConcurrentAsync(JsonObject arguments, CancellationToken cancellationToken)
     {
+        using var bulkRead = ProtectedPathCatalog.BeginBulkReadScope();
         ArgumentNullException.ThrowIfNull(arguments);
         var basePath = GetOptionalString(arguments, "path") ?? ".";
         var query = GetRequiredString(arguments, "query");

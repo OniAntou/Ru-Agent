@@ -63,15 +63,40 @@ public sealed class WorkspaceGitProbe
 
     private async Task<WorkspaceGitSnapshot?> ReadCoreAsync(string root, CancellationToken cancellationToken)
     {
+        // The branch and history reads do not depend on the identity read, so they run
+        // beside it: the snapshot is rebuilt between model steps, and four Git launches
+        // in a row cost the user a visible pause before every step. Status follows the
+        // identity read so a folder that is not a repository still costs no status run.
+        using var siblings = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var branchRead = RunWithoutFiltersAsync(
+            root,
+            ["symbolic-ref", "--quiet", "--short", "HEAD"],
+            siblings.Token);
+        var historyRead = RunWithoutFiltersAsync(
+            root,
+            ["log", "-5", "--format=%h%x09%s"],
+            siblings.Token);
+
         // One identity read returns the repository root and the workspace prefix
         // inside it, so changed paths can be rendered workspace-relative.
-        var identity = await RunWithoutFiltersAsync(
-                root,
-                ["rev-parse", "--show-toplevel", "--show-prefix"],
-                cancellationToken)
-            .ConfigureAwait(false);
+        GitCliResult identity;
+        try
+        {
+            identity = await RunWithoutFiltersAsync(
+                    root,
+                    ["rev-parse", "--show-toplevel", "--show-prefix"],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            await AbandonAsync(siblings, branchRead, historyRead).ConfigureAwait(false);
+            throw;
+        }
+
         if (!identity.Succeeded)
         {
+            await AbandonAsync(siblings, branchRead, historyRead).ConfigureAwait(false);
             // Exit 128 is Git's "not a repository"; anything else is unavailability.
             return identity.ExitCode == 128
                 ? WorkspaceGitSnapshot.NotRepository
@@ -86,18 +111,17 @@ public sealed class WorkspaceGitProbe
             prefix += "/";
         }
 
-        var branchResult = await RunWithoutFiltersAsync(
-                root,
-                ["symbolic-ref", "--quiet", "--short", "HEAD"],
-                cancellationToken)
-            .ConfigureAwait(false);
+        // The pathspec keeps the working-tree sample inside the run's own workspace:
+        // a workspace below the repository root must not report sibling directory names.
+        var statusRead = RunAsync(
+            root,
+            ["status", "--porcelain=v2", "--branch", "-z", "--", "."],
+            cancellationToken);
+        await Task.WhenAll(branchRead, historyRead, statusRead).ConfigureAwait(false);
+        var branchResult = await branchRead.ConfigureAwait(false);
         string? branch = branchResult.Succeeded ? branchResult.Stdout.Trim() : null;
-
-        var history = await RunWithoutFiltersAsync(
-                root,
-                ["log", "-5", "--format=%h%x09%s"],
-                cancellationToken)
-            .ConfigureAwait(false);
+        var history = await historyRead.ConfigureAwait(false);
+        var status = await statusRead.ConfigureAwait(false);
         var recentCommits = new List<string>();
         if (history.Succeeded)
         {
@@ -119,13 +143,6 @@ public sealed class WorkspaceGitProbe
             (headCommit, headSubject) = SplitCommitLine(recentCommits[0]);
         }
 
-        // The pathspec keeps the working-tree sample inside the run's own workspace:
-        // a workspace below the repository root must not report sibling directory names.
-        var status = await RunAsync(
-                root,
-                ["status", "--porcelain=v2", "--branch", "-z", "--", "."],
-                cancellationToken)
-            .ConfigureAwait(false);
         var truncated = status.FailureReason == "git_output_truncated";
         var statusSample = status.Succeeded
             ? ParseStatus(status.Stdout, prefix)
@@ -147,6 +164,20 @@ public sealed class WorkspaceGitProbe
             RecentCommits: recentCommits,
             Truncated: truncated,
             StatusUnavailable: !status.Succeeded && !truncated);
+    }
+
+    /// <summary>Stops reads whose result is no longer needed and observes their outcome.</summary>
+    private static async Task AbandonAsync(CancellationTokenSource siblings, params Task[] reads)
+    {
+        siblings.Cancel();
+        try
+        {
+            await Task.WhenAll(reads).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Canceled or failed reads of an abandoned snapshot have nothing to report.
+        }
     }
 
     private Task<GitCliResult> RunAsync(string root, string[] argv, CancellationToken cancellationToken) =>

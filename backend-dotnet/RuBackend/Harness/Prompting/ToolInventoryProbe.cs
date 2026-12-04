@@ -2,9 +2,9 @@ namespace RuBackend.Harness.Prompting;
 
 /// <summary>
 /// What shells and helper tools this machine actually has, resolved by PATH
-/// probing with no execution. Re-resolved every run so a mid-session install
-/// shows up on the next prompt, and every user gets their own truth instead
-/// of the model guessing pwsh exists.
+/// probing with no execution. Resolved once per run drive (the prompt provider
+/// keeps it), so a mid-session install shows up on the next run, and every user
+/// gets their own truth instead of the model guessing pwsh exists.
 /// </summary>
 public static class ToolInventoryProbe
 {

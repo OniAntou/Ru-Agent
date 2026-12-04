@@ -189,6 +189,40 @@ public sealed class WorkspaceExternalChangeMonitorTests
         }
     }
 
+    [Theory]
+    [InlineData(5, 1_000_000, 5)]
+    [InlineData(100, 25, 3)]
+    public async Task Parallel_capture_keeps_the_sequential_caps_and_skips_unreadable_and_volatile_files(
+        int maxFiles, long maxTotalBytes, int expected)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ru-workspace-watch", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "bin"));
+        Directory.CreateDirectory(Path.Combine(root, ".git"));
+        try
+        {
+            for (var index = 0; index < 10; index++)
+                await File.WriteAllTextAsync(Path.Combine(root, $"a{index}.txt"), "0123456789");
+            await File.WriteAllTextAsync(Path.Combine(root, "bin", "out.txt"), "0123456789");
+            await File.WriteAllTextAsync(Path.Combine(root, ".git", "HEAD"), "0123456789");
+            var monitor = new WorkspaceExternalChangeMonitor();
+
+            // An unreadable file frees its slot: the caps count only captured files.
+            using (new FileStream(Path.Combine(root, "a0.txt"), FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.Equal(expected, monitor.CaptureExpectedHashes(root, maxFiles, maxTotalBytes));
+
+            Assert.False(monitor.TryGetExpectedContent(root, "a0.txt", out _));
+            Assert.False(monitor.TryGetExpectedContent(root, "bin/out.txt", out _));
+            Assert.False(monitor.TryGetExpectedContent(root, ".git/HEAD", out _));
+            var captured = Enumerable.Range(0, 10)
+                .Count(index => monitor.TryGetExpectedContent(root, $"a{index}.txt", out _));
+            Assert.Equal(expected, captured);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task Capturing_a_workspace_replaces_stale_baseline_entries()
     {

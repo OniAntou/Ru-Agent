@@ -146,6 +146,9 @@ surfaces from Phase 3:
     structured file tools;
   - catalog protection is the preset guard that `plan` and `standard` deny and `full_access` is
     literally full about.
+  - `grep`, `glob`, `list` and skill discovery resolve the catalog's configured roots (plugin
+    folders, `RU_PROTECTED_PATHS` entries) once per call inside a bulk-read scope instead of once
+    per visited file; each visited path is still checked, and the scope ends with the call.
   - Canonical fallback ask reasons are `external_directory_required`,
     `terminal_external_cwd_requires_approval`, `terminal_protected_path_requires_approval` and
     `terminal_timeout_requires_approval`;

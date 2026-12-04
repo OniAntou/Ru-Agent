@@ -1,13 +1,65 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace RuBackend.Harness;
 
-/// <summary>Owns one baseline and watcher until the last drive leaves a workspace.</summary>
-internal sealed class WorkspaceWatchRegistry(WorkspaceExternalChangeMonitor monitor)
+/// <summary>
+/// A drive's hold on its workspace baseline and watcher. <see cref="Ready"/> completes once
+/// the baseline is captured and the watcher runs; tools wait for it before they are prepared.
+/// </summary>
+internal sealed class WorkspaceWatchLease(Task ready, Action release) : IDisposable
 {
-    private readonly ConcurrentDictionary<string, Entry> _workspaces = new(StringComparer.OrdinalIgnoreCase);
+    private Action? _release = release;
 
-    public IDisposable Acquire(string workspaceRoot, Func<WorkspaceExternalChangeEvent, Task<bool>> persistChange)
+    public Task Ready { get; } = ready;
+
+    /// <summary>
+    /// Waits for the baseline. A capture or watcher start that failed ends the run with a
+    /// bounded code at its first tool request (it used to fail drive setup); a drive that
+    /// requests no tool only logs the failure.
+    /// </summary>
+    public async Task WaitReadyAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Ready.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            throw new RuAgent.Harness.Persistence.HarnessStoreException("workspace_baseline_unavailable");
+        }
+    }
+
+    public void Dispose() => Interlocked.Exchange(ref _release, null)?.Invoke();
+}
+
+/// <summary>Owns one baseline and watcher until the last drive leaves a workspace.</summary>
+/// <remarks>
+/// The baseline is captured in the background so the first model step does not wait for
+/// thousands of file reads; tools wait on <see cref="WorkspaceWatchLease.Ready"/> instead.
+/// Capture, watcher start and the cleanup after the last release run one after another per
+/// workspace root, so a cleanup can never clear a later drive's baseline.
+/// </remarks>
+internal sealed class WorkspaceWatchRegistry
+{
+    private readonly WorkspaceExternalChangeMonitor _monitor;
+    private readonly Func<string, int> _captureBaseline;
+    private readonly ILogger _logger;
+    private readonly ConcurrentDictionary<string, Entry> _workspaces = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Task> _baselineWork = new(StringComparer.OrdinalIgnoreCase);
+
+    public WorkspaceWatchRegistry(
+        WorkspaceExternalChangeMonitor monitor,
+        ILogger? logger = null,
+        Func<string, int>? captureBaseline = null)
+    {
+        _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
+        _logger = logger ?? NullLogger.Instance;
+        _captureBaseline = captureBaseline ?? (root => monitor.CaptureExpectedHashes(root));
+    }
+
+    public WorkspaceWatchLease Acquire(string workspaceRoot, Func<WorkspaceExternalChangeEvent, Task<bool>> persistChange)
     {
         ArgumentNullException.ThrowIfNull(persistChange);
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(workspaceRoot));
@@ -16,32 +68,16 @@ internal sealed class WorkspaceWatchRegistry(WorkspaceExternalChangeMonitor moni
             var entry = _workspaces.GetOrAdd(root, _ => new Entry());
             lock (entry.Gate)
             {
+                // A retired entry has already left the map, so the next pass makes a new one.
                 if (entry.Retired) continue;
                 if (entry.References == 0)
                 {
-                    try
-                    {
-                        monitor.CaptureExpectedHashes(root);
-                        entry.PersistChange = persistChange;
-                        entry.Watcher = monitor.StartWatchingAsync(root, async change =>
-                        {
-                            try { await PersistObservedAsync(root, entry, change, CancellationToken.None).ConfigureAwait(false); }
-                            catch
-                            {
-                                monitor.ForgetObservation(root, change.NormalizedPath);
-                                throw;
-                            }
-                        });
-                    }
-                    catch
-                    {
-                        Retire(root, entry);
-                        throw;
-                    }
+                    entry.PersistChange = persistChange;
+                    entry.Ready = Enqueue(root, () => Start(root, entry));
                 }
 
                 entry.References++;
-                return new Lease(() => Release(root, entry));
+                return new WorkspaceWatchLease(entry.Ready!, () => Release(root, entry));
             }
         }
     }
@@ -56,6 +92,69 @@ internal sealed class WorkspaceWatchRegistry(WorkspaceExternalChangeMonitor moni
             throw new RuAgent.Harness.Persistence.HarnessStoreException("workspace_change_store_failed");
     }
 
+    /// <summary>Completes when the baseline work queued so far for the root has run.</summary>
+    internal Task WhenSettledAsync(string workspaceRoot)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(workspaceRoot));
+        lock (_baselineWork)
+            return (_baselineWork.GetValueOrDefault(root) ?? Task.CompletedTask)
+                .ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    private void Start(string root, Entry entry)
+    {
+        lock (entry.Gate) { if (entry.Retired) return; }
+        _captureBaseline(root);
+        lock (entry.Gate)
+        {
+            // Released while the capture ran: the cleanup queued behind this work clears it.
+            if (entry.Retired) return;
+            entry.Watcher = _monitor.StartWatchingAsync(root, async change =>
+            {
+                try { await PersistObservedAsync(root, entry, change, CancellationToken.None).ConfigureAwait(false); }
+                catch
+                {
+                    _monitor.ForgetObservation(root, change.NormalizedPath);
+                    throw;
+                }
+            });
+        }
+    }
+
+    private Task Enqueue(string root, Action work)
+    {
+        lock (_baselineWork)
+        {
+            var previous = _baselineWork.GetValueOrDefault(root) ?? Task.CompletedTask;
+            // Runs whatever the previous work's outcome: a cleanup must follow a failed capture.
+            var next = previous.ContinueWith(
+                _ => work(),
+                CancellationToken.None,
+                TaskContinuationOptions.DenyChildAttach,
+                TaskScheduler.Default);
+            _baselineWork[root] = next;
+            _ = next.ContinueWith(
+                failed => _logger.LogWarning(failed.Exception?.GetBaseException(),
+                    "workspace baseline work failed for a workspace"),
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            _ = next.ContinueWith(
+                _ =>
+                {
+                    lock (_baselineWork)
+                    {
+                        if (_baselineWork.TryGetValue(root, out var tail) && ReferenceEquals(tail, next))
+                            _baselineWork.Remove(root);
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            return next;
+        }
+    }
+
     private async Task<bool> PersistObservedAsync(string root, Entry entry, WorkspaceExternalChangeEvent candidate, CancellationToken ct)
     {
         await entry.ChangeGate.WaitAsync(ct).ConfigureAwait(false);
@@ -64,15 +163,15 @@ internal sealed class WorkspaceWatchRegistry(WorkspaceExternalChangeMonitor moni
             lock (entry.Gate) { if (entry.Retired) return true; }
             // A queued watcher event may describe an already acknowledged tool
             // write. Re-read just this path under the shared persistence gate.
-            var change = monitor.RefreshObservation(root, candidate);
+            var change = _monitor.RefreshObservation(root, candidate);
             if (change is null) return true;
             if (!await entry.PersistChange!(change).ConfigureAwait(false))
             {
-                monitor.ForgetObservation(root, change.NormalizedPath);
+                _monitor.ForgetObservation(root, change.NormalizedPath);
                 return false;
             }
             lock (entry.Gate)
-                if (!entry.Retired) monitor.RegisterExpectedHash(root, change.NormalizedPath, change.ObservedSha256);
+                if (!entry.Retired) _monitor.RegisterExpectedHash(root, change.NormalizedPath, change.ObservedSha256);
             return true;
         }
         finally { entry.ChangeGate.Release(); }
@@ -82,19 +181,17 @@ internal sealed class WorkspaceWatchRegistry(WorkspaceExternalChangeMonitor moni
     {
         lock (entry.Gate)
         {
-            if (--entry.References == 0) Retire(root, entry);
-        }
-    }
-
-    private void Retire(string root, Entry entry)
-    {
-        entry.Retired = true;
-        try { entry.Watcher?.Dispose(); }
-        finally
-        {
-            monitor.ClearExpectedHashes(root);
+            if (--entry.References != 0) return;
+            entry.Retired = true;
             _workspaces.TryRemove(new KeyValuePair<string, Entry>(root, entry));
         }
+
+        // Queued behind this entry's capture, and ahead of any later drive's capture.
+        _ = Enqueue(root, () =>
+        {
+            try { entry.Watcher?.Dispose(); }
+            finally { _monitor.ClearExpectedHashes(root); }
+        });
     }
 
     private sealed class Entry
@@ -102,14 +199,9 @@ internal sealed class WorkspaceWatchRegistry(WorkspaceExternalChangeMonitor moni
         public object Gate { get; } = new();
         public SemaphoreSlim ChangeGate { get; } = new(1, 1);
         public Func<WorkspaceExternalChangeEvent, Task<bool>>? PersistChange;
+        public Task? Ready;
         public int References;
         public bool Retired;
         public IDisposable? Watcher;
-    }
-
-    private sealed class Lease(Action release) : IDisposable
-    {
-        private Action? _release = release;
-        public void Dispose() => Interlocked.Exchange(ref _release, null)?.Invoke();
     }
 }

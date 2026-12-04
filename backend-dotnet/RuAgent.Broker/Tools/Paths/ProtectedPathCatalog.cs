@@ -23,6 +23,34 @@ public static class ProtectedPathCatalog
     /// <summary>Environment variables the extra-path rules resolve against.</summary>
     public delegate string? EnvironmentAccessor(string name);
 
+    private static readonly AsyncLocal<System.Collections.Concurrent.ConcurrentDictionary<string, string>?> BulkReadRoots = new();
+
+    /// <summary>
+    /// Starts a read-only bulk operation (search, glob, list, skill discovery) that resolves
+    /// many paths at once. Inside the scope each configured root is canonicalized once, on
+    /// first use, instead of once per resolved path: walking every ancestor of every root
+    /// for every file made one search of a two-thousand-file folder take over thirty seconds.
+    /// The roots are still resolved during the operation, through links, exactly as before;
+    /// the scope only fixes that resolution for the operation's duration. Single-path
+    /// resolves and every write stay outside a scope and resolve the roots per call.
+    /// </summary>
+    public static IDisposable BeginBulkReadScope()
+    {
+        var previous = BulkReadRoots.Value;
+        BulkReadRoots.Value = previous ?? new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        return new BulkReadScope(previous);
+    }
+
+    private sealed class BulkReadScope(System.Collections.Concurrent.ConcurrentDictionary<string, string>? previous) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0) BulkReadRoots.Value = previous;
+        }
+    }
+
     private static readonly string[] ProtectedFileNames =
     [
         "runtime_descriptor.json",
@@ -175,7 +203,12 @@ public static class ProtectedPathCatalog
     /// target unprotected. Resolve every existing ancestor and the entry itself; a
     /// missing tail keeps its path, because there is nothing to resolve yet.
     /// </summary>
-    private static string CanonicalizeConfiguredRoot(string rawEntry)
+    private static string CanonicalizeConfiguredRoot(string rawEntry) =>
+        BulkReadRoots.Value is { } roots
+            ? roots.GetOrAdd(rawEntry, ResolveConfiguredRoot)
+            : ResolveConfiguredRoot(rawEntry);
+
+    private static string ResolveConfiguredRoot(string rawEntry)
     {
         var separators = new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
         var full = Path.GetFullPath(rawEntry.Trim().TrimEnd(separators));

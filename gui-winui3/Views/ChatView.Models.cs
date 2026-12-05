@@ -63,7 +63,6 @@ namespace RuApp.Views
         private void OnChatModelFlyoutOpened(object sender, object e)
         {
             AttachChatFlyoutEscape(ChatModelFlyout);
-            UiMotion.Enter(ModelPicker);
             ModelPicker.FocusSearch();
             ModelSelection.OnPickerOpened();
         }
@@ -217,7 +216,6 @@ namespace RuApp.Views
             _reasoningKeyboard.CursorChanged += OnReasoningCursorChanged;
             _reasoningKeyboard.MoveCursor(selectedIndex);
 
-            UiMotion.Enter(ReasoningOptionsContainer);
             ReasoningOptionsContainer.Focus(FocusState.Programmatic);
         }
 

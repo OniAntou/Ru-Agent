@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Menus use Ru's own flat, text-only design (no icons or divider lines) and grow out of the button
+  or click that opened them, as do the model and reasoning effort pickers. "Copy Content" is now "Copy",
+  "Rewind to Here" is "Rewind to here" and the skill toggle reads "Use automatically".
+
 - **feat(gui)**: Motion is calmer and consistent. Settings, Session usage and the command palette fade in place
   while only the card scales, and each has one entrance. Hiding the sidebar slides it with the content, prompt cards,
   the todo shelf and the queue fade out instead of vanishing (a fading prompt card accepts no input), and shared

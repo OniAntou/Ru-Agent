@@ -97,6 +97,9 @@ namespace RuApp
             try
             {
                 this.InitializeComponent();
+                // Menus grow from where they were asked for.
+                ((UIElement)Content).AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(
+                    (_, e) => Services.MenuMotion.RecordPress(e.GetCurrentPoint(null).Position)), handledEventsToo: true);
                 InitializeSessionTitleMotion();
             SidebarResizer.WidthRequested += OnSidebarWidthRequested;
                 this.Title = "Ru — Conversational Runtime";

@@ -63,18 +63,10 @@
                     <!-- Attachments have their own row; only the typed text gets a bubble. -->
                     <StackPanel MaxWidth="{x:Bind ContentWidth, Mode=OneWay}" HorizontalAlignment="Right" Spacing="8">
                         <StackPanel.ContextFlyout>
-                            <MenuFlyout>
-                                <MenuFlyoutItem Text="Copy Content" Click="OnCopyMessageContentClick" Tag="{x:Bind}">
-                                    <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE8C8;" />
-                                    </MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutItem Text="Rewind to Here" Click="OnRewindToMessageClick" Tag="{x:Bind}"
-                                                Visibility="{x:Bind CanRewind, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE7A7;" />
-                                    </MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
+                            <MenuFlyout AreOpenCloseAnimationsEnabled="False">
+                                <MenuFlyoutItem Text="Copy" Click="OnCopyMessageContentClick" Tag="{x:Bind}" />
+                                <MenuFlyoutItem Text="Rewind to here" Click="OnRewindToMessageClick" Tag="{x:Bind}"
+                                                Visibility="{x:Bind CanRewind, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </MenuFlyout>
                         </StackPanel.ContextFlyout>
                         <!-- A reopened turn keeps the recorded image count but not the
@@ -406,18 +398,10 @@
         <DataTemplate x:Key="AssistantMessageTemplate" x:DataType="models:ChatMessageItem">
             <Grid Margin="0,28" HorizontalAlignment="Stretch">
                 <Grid.ContextFlyout>
-                    <MenuFlyout>
-                        <MenuFlyoutItem Text="Copy Content" Click="OnCopyMessageContentClick" Tag="{x:Bind}">
-                            <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE8C8;" />
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutItem Text="Rewind to Here" Click="OnRewindToMessageClick" Tag="{x:Bind}"
-                                        Visibility="{x:Bind CanRewind, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE7A7;" />
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
+                    <MenuFlyout AreOpenCloseAnimationsEnabled="False">
+                        <MenuFlyoutItem Text="Copy" Click="OnCopyMessageContentClick" Tag="{x:Bind}" />
+                        <MenuFlyoutItem Text="Rewind to here" Click="OnRewindToMessageClick" Tag="{x:Bind}"
+                                        Visibility="{x:Bind CanRewind, Converter={StaticResource BoolToVisibilityConverter}}" />
                     </MenuFlyout>
                 </Grid.ContextFlyout>
                 <Grid x:Name="MessageColumn"
@@ -1588,9 +1572,10 @@
                                                VerticalAlignment="Center" />
                                 </StackPanel>
                                 <Button.Flyout>
-                                    <Flyout x:Name="ChatModelFlyout" Placement="Top" Opened="OnChatModelFlyoutOpened" Closed="OnChatModelFlyoutClosed">
+                                    <Flyout x:Name="ChatModelFlyout" Placement="Top" AreOpenCloseAnimationsEnabled="False" Opened="OnChatModelFlyoutOpened" Closed="OnChatModelFlyoutClosed">
                                         <Flyout.FlyoutPresenterStyle>
                                             <Style TargetType="FlyoutPresenter">
+                                                <Setter Property="services:MenuMotion.GrowsFromPress" Value="True" />
                                                 <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
                                                 <Setter Property="BorderThickness" Value="0" />
                                                 <Setter Property="CornerRadius" Value="{StaticResource AppModalCornerRadius}" />
@@ -1639,9 +1624,10 @@
                                               VerticalAlignment="Center" />
                                 </StackPanel>
                                 <Button.Flyout>
-                                    <Flyout x:Name="ChatReasoningFlyout" Placement="Top" Opened="OnChatReasoningFlyoutOpened" Closed="OnChatReasoningFlyoutClosed">
+                                    <Flyout x:Name="ChatReasoningFlyout" Placement="Top" AreOpenCloseAnimationsEnabled="False" Opened="OnChatReasoningFlyoutOpened" Closed="OnChatReasoningFlyoutClosed">
                                         <Flyout.FlyoutPresenterStyle>
                                             <Style TargetType="FlyoutPresenter">
+                                                <Setter Property="services:MenuMotion.GrowsFromPress" Value="True" />
                                                 <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
                                                 <Setter Property="BorderThickness" Value="0" />
                                                 <Setter Property="CornerRadius" Value="{StaticResource AppModalCornerRadius}" />

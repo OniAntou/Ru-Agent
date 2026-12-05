@@ -636,7 +636,7 @@
                             ToolTipService.ToolTip="All panel views"
                             AutomationProperties.Name="Open panel tab">
                         <Button.Flyout>
-                            <MenuFlyout>
+                            <MenuFlyout AreOpenCloseAnimationsEnabled="False">
                                 <MenuFlyoutItem Text="Files" Tag="Files" Click="OnOpenPanelTabClick" AutomationProperties.Name="Open Files tab" />
                                 <MenuFlyoutItem Text="Changes" Tag="Changes" Click="OnOpenPanelTabClick" AutomationProperties.Name="Open Changes tab" />
                                 <MenuFlyoutItem Text="Background tasks" Tag="Tasks" Click="OnOpenPanelTabClick" AutomationProperties.Name="Open Background tasks tab" />
@@ -824,18 +824,12 @@
                                                     AutomationProperties.Name="File actions">
                                                 <FontIcon Glyph="&#xE712;" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
                                                 <Button.Flyout>
-                                                    <MenuFlyout>
+                                                    <MenuFlyout AreOpenCloseAnimationsEnabled="False">
                                                         <MenuFlyoutItem Text="Open preview" Tag="{x:Bind}" Click="OnChangeOpenPreviewClick"
-                                                                        IsEnabled="{x:Bind HasRelativePath}">
-                                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE890;" /></MenuFlyoutItem.Icon>
-                                                        </MenuFlyoutItem>
+                                                                        IsEnabled="{x:Bind HasRelativePath}" />
                                                         <MenuFlyoutItem Text="Reveal in File Explorer" Tag="{x:Bind}" Click="OnChangeRevealClick"
-                                                                        IsEnabled="{x:Bind HasRelativePath}">
-                                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE838;" /></MenuFlyoutItem.Icon>
-                                                        </MenuFlyoutItem>
-                                                        <MenuFlyoutItem Text="Copy path" Tag="{x:Bind}" Click="OnChangeCopyPathClick">
-                                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
-                                                        </MenuFlyoutItem>
+                                                                        IsEnabled="{x:Bind HasRelativePath}" />
+                                                        <MenuFlyoutItem Text="Copy path" Tag="{x:Bind}" Click="OnChangeCopyPathClick" />
                                                     </MenuFlyout>
                                                 </Button.Flyout>
                                             </Button>

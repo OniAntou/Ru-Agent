@@ -261,17 +261,13 @@
                             <TextBlock Text="…" FontFamily="{StaticResource RuUiFontFamily}" FontSize="14"
                                        Foreground="{StaticResource RuInkBrush}" Margin="0,-6,0,0" />
                             <Button.Flyout>
-                                <MenuFlyout Opening="OnSessionMenuOpening" Closed="OnSessionMenuClosed">
+                                <MenuFlyout AreOpenCloseAnimationsEnabled="False" Opening="OnSessionMenuOpening" Closed="OnSessionMenuClosed">
                                     <MenuFlyoutSubItem Text="Move to" Tag="{x:Bind Id}"/>
                                     <MenuFlyoutSeparator/>
                                     <MenuFlyoutItem x:Name="SessionUsageItem"
                                                     Text="Session usage"
                                                     Click="OnSessionUsageClick"
-                                                    Tag="{x:Bind Id}">
-                                        <MenuFlyoutItem.Icon>
-                                            <FontIcon Glyph="&#xE712;" />
-                                        </MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
+                                                    Tag="{x:Bind Id}" />
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
@@ -352,12 +348,8 @@
                     Style="{StaticResource WorkspaceRowButtonStyle}"
                     ToolTipService.ToolTip="{x:Bind Group.Path}">
                 <Button.ContextFlyout>
-                    <MenuFlyout>
-                        <MenuFlyoutItem Text="Delete workspace…" Click="OnWorkspaceDeleteClick" Tag="{x:Bind Group.Key}">
-                            <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE74D;" Foreground="{StaticResource AppDangerBrush}"/>
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
+                    <MenuFlyout AreOpenCloseAnimationsEnabled="False">
+                        <MenuFlyoutItem Text="Delete workspace…" Foreground="{StaticResource RuDangerBrush}" Click="OnWorkspaceDeleteClick" Tag="{x:Bind Group.Key}" />
                     </MenuFlyout>
                 </Button.ContextFlyout>
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">

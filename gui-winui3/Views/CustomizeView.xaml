@@ -42,10 +42,10 @@
                         ToolTipService.ToolTip="Skill actions">
                     <FontIcon Glyph="&#xE712;" FontSize="13" />
                     <Button.Flyout>
-                        <MenuFlyout Opening="OnSkillMenuOpening">
+                        <MenuFlyout AreOpenCloseAnimationsEnabled="False" Opening="OnSkillMenuOpening">
                             <MenuFlyoutItem Text="Use in chat" Tag="{x:Bind}" IsEnabled="{x:Bind CanUse}" Click="OnUseSkillClick" />
                             <MenuFlyoutSeparator />
-                            <ToggleMenuFlyoutItem Text="Ru may use it automatically" Tag="{x:Bind}" IsEnabled="{x:Bind CanManage}" Click="OnSkillAutomaticClick" />
+                            <ToggleMenuFlyoutItem Text="Use automatically" AutomationProperties.Name="Ru may use it automatically" Tag="{x:Bind}" IsEnabled="{x:Bind CanManage}" Click="OnSkillAutomaticClick" />
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -102,7 +102,7 @@
                     <FontIcon Glyph="&#xE70D;" FontSize="10" />
                 </StackPanel>
                 <Button.Flyout>
-                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                    <MenuFlyout AreOpenCloseAnimationsEnabled="False" Placement="BottomEdgeAlignedRight">
                         <MenuFlyoutItem Text="Local skill folder…" Click="OnAddFolderClick" />
                         <MenuFlyoutItem Text="Install from GitHub…" Click="OnInstallPackageClick" />
                         <MenuFlyoutItem Text="Update a GitHub package…" Click="OnUpdatePackageClick" />
@@ -158,23 +158,13 @@
                                 <FontIcon Glyph="&#xE70D;" FontSize="10" />
                             </StackPanel>
                             <Button.Flyout>
-                                <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                    <MenuFlyoutItem Text="New plugin…" Click="OnNewPluginClick">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem Text="Ask Ru to build one…" Click="OnAskRuForPluginClick">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8BD;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem Text="Add from folder…" Click="OnImportPluginClick">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
+                                <MenuFlyout AreOpenCloseAnimationsEnabled="False" Placement="BottomEdgeAlignedRight">
+                                    <MenuFlyoutItem Text="New plugin…" Click="OnNewPluginClick" />
+                                    <MenuFlyoutItem Text="Ask Ru to build one…" Click="OnAskRuForPluginClick" />
+                                    <MenuFlyoutItem Text="Add from folder…" Click="OnImportPluginClick" />
                                     <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem Text="Install from GitHub…" Tag="install" Click="OnInstallPluginPackageClick">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE896;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem Text="Update from GitHub…" Tag="update" Click="OnInstallPluginPackageClick">
-                                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="Install from GitHub…" Tag="install" Click="OnInstallPluginPackageClick" />
+                                    <MenuFlyoutItem Text="Update from GitHub…" Tag="update" Click="OnInstallPluginPackageClick" />
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>

@@ -221,14 +221,88 @@ public sealed class WorkspaceWatchRegistryTests
         Directory.CreateDirectory(root);
         try
         {
+            var captures = 0;
             var registry = new WorkspaceWatchRegistry(new WorkspaceExternalChangeMonitor(),
-                captureBaseline: _ => throw new InvalidOperationException("capture failed"));
+                captureBaseline: _ =>
+                {
+                    Interlocked.Increment(ref captures);
+                    throw new InvalidOperationException("capture failed");
+                });
 
             using var lease = registry.Acquire(root, _ => Task.FromResult(true));
 
             var error = await Assert.ThrowsAsync<RuAgent.Harness.Persistence.HarnessStoreException>(
                 () => lease.WaitReadyAsync(default));
             Assert.Equal("workspace_baseline_unavailable", error.Code);
+            // The failure was retried exactly once before the run was told.
+            Assert.Equal(2, Volatile.Read(ref captures));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public async Task A_failed_baseline_is_retried_once_and_the_retry_is_used()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ru-watch-retry-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "app.txt"), "original");
+            var monitor = new WorkspaceExternalChangeMonitor();
+            var captures = 0;
+            var registry = new WorkspaceWatchRegistry(monitor, captureBaseline: path =>
+            {
+                if (Interlocked.Increment(ref captures) == 1)
+                    throw new IOException("transient");
+                return monitor.CaptureExpectedHashes(path);
+            });
+
+            using var lease = registry.Acquire(root, _ => Task.FromResult(true));
+            await Assert.ThrowsAnyAsync<Exception>(() => lease.Ready);
+
+            await lease.WaitReadyAsync(default).WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal(2, Volatile.Read(ref captures));
+            Assert.True(lease.Ready.IsCompletedSuccessfully);
+            Assert.True(monitor.TryGetExpectedContent(root, "app.txt", out _));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public async Task Peers_waiting_on_one_failure_share_a_single_retry()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ru-watch-peer-retry-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var monitor = new WorkspaceExternalChangeMonitor();
+            var retryGate = new ManualResetEventSlim();
+            var captures = 0;
+            var registry = new WorkspaceWatchRegistry(monitor, captureBaseline: path =>
+            {
+                if (Interlocked.Increment(ref captures) == 1)
+                    throw new IOException("transient");
+                retryGate.Wait(TimeSpan.FromSeconds(10));
+                return monitor.CaptureExpectedHashes(path);
+            });
+
+            using var first = registry.Acquire(root, _ => Task.FromResult(true));
+            using var second = registry.Acquire(root, _ => Task.FromResult(true));
+            await Assert.ThrowsAnyAsync<Exception>(() => first.Ready);
+
+            var firstWait = first.WaitReadyAsync(default);
+            var secondWait = second.WaitReadyAsync(default);
+            retryGate.Set();
+            await Task.WhenAll(firstWait, secondWait).WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal(2, Volatile.Read(ref captures));
+            Assert.Same(first.Ready, second.Ready);
+
+            // A drive that joins after the retry gets the retried baseline, not the failure.
+            using var later = registry.Acquire(root, _ => Task.FromResult(true));
+            await later.WaitReadyAsync(default).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(2, Volatile.Read(ref captures));
         }
         finally { Directory.Delete(root, recursive: true); }
     }

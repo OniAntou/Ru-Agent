@@ -48,8 +48,9 @@ or setup failure only releases that drive's lease. The final release stops the
 watcher and clears its baseline, so a later drive captures fresh content.
 The first drive captures the baseline in the background while its first model
 step runs; a tool request waits for the capture and watcher before it is
-prepared, so no Ru tool writes into a workspace without a baseline. A capture
-that fails ends the run with `workspace_baseline_unavailable`. As before, an
+prepared, so no Ru tool writes into a workspace without a baseline. A failed
+capture is retried once, and peer drives share that retry; a second failure
+ends the run with `workspace_baseline_unavailable`. As before, an
 external edit made while the capture is still running is not journaled.
 An already-running journal callback from a retired watcher cannot acknowledge
 its hash into a replacement baseline. This lifetime does not grant file access

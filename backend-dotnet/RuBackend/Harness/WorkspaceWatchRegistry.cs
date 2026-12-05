@@ -8,28 +8,22 @@ namespace RuBackend.Harness;
 /// A drive's hold on its workspace baseline and watcher. <see cref="Ready"/> completes once
 /// the baseline is captured and the watcher runs; tools wait for it before they are prepared.
 /// </summary>
-internal sealed class WorkspaceWatchLease(Task ready, Action release) : IDisposable
+internal sealed class WorkspaceWatchLease(
+    Func<Task> ready,
+    Func<CancellationToken, Task> waitReady,
+    Action release) : IDisposable
 {
     private Action? _release = release;
 
-    public Task Ready { get; } = ready;
+    /// <summary>The workspace's current baseline work, shared by every peer lease.</summary>
+    public Task Ready => ready();
 
     /// <summary>
-    /// Waits for the baseline. A capture or watcher start that failed ends the run with a
-    /// bounded code at its first tool request (it used to fail drive setup); a drive that
-    /// requests no tool only logs the failure.
+    /// Waits for the baseline. A failed capture or watcher start is retried once; a second
+    /// failure ends the run with <c>workspace_baseline_unavailable</c> at its first tool
+    /// request. A drive that requests no tool only logs the failure.
     /// </summary>
-    public async Task WaitReadyAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Ready.WaitAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-        {
-            throw new RuAgent.Harness.Persistence.HarnessStoreException("workspace_baseline_unavailable");
-        }
-    }
+    public Task WaitReadyAsync(CancellationToken cancellationToken) => waitReady(cancellationToken);
 
     public void Dispose() => Interlocked.Exchange(ref _release, null)?.Invoke();
 }
@@ -77,7 +71,10 @@ internal sealed class WorkspaceWatchRegistry
                 }
 
                 entry.References++;
-                return new WorkspaceWatchLease(entry.Ready!, () => Release(root, entry));
+                return new WorkspaceWatchLease(
+                    () => CurrentReady(entry),
+                    cancellationToken => WaitReadyAsync(root, entry, cancellationToken),
+                    () => Release(root, entry));
             }
         }
     }
@@ -99,6 +96,51 @@ internal sealed class WorkspaceWatchRegistry
         lock (_baselineWork)
             return (_baselineWork.GetValueOrDefault(root) ?? Task.CompletedTask)
                 .ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    private static Task CurrentReady(Entry entry)
+    {
+        lock (entry.Gate) return entry.Ready!;
+    }
+
+    private async Task WaitReadyAsync(string root, Entry entry, CancellationToken cancellationToken)
+    {
+        var ready = CurrentReady(entry);
+        try
+        {
+            await ready.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // Retried below; the queued work already logged the failure.
+        }
+
+        // One retry per failure: the first waiter to see this failure queues a fresh capture
+        // and replaces the shared task, so peers and later drives wait on the retry instead
+        // of inheriting the failure until every lease is released.
+        Task retry;
+        lock (entry.Gate)
+        {
+            if (entry.Retired)
+                throw new RuAgent.Harness.Persistence.HarnessStoreException("workspace_baseline_unavailable");
+            if (ReferenceEquals(entry.Ready, ready))
+                entry.Ready = Enqueue(root, () => Start(root, entry));
+            retry = entry.Ready!;
+        }
+
+        try
+        {
+            await retry.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            throw new RuAgent.Harness.Persistence.HarnessStoreException("workspace_baseline_unavailable");
+        }
     }
 
     private void Start(string root, Entry entry)

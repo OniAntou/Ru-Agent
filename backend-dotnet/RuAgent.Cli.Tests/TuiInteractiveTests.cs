@@ -411,6 +411,13 @@ public sealed class TuiInteractiveTests
         var cmdRewind = Assert.IsType<SessionRewindCommand>(resRewind.Command);
         Assert.Equal("sess_parent_123", cmdRewind.SessionId);
         Assert.Equal(1, cmdRewind.ToMessageIndex);
+        Assert.False(cmdRewind.RestoreFiles);
+
+        var withFiles = Assert.IsType<SessionRewindCommand>(
+            AgentCliParser.Parse(["session", "rewind", "sess_parent_123", "--index", "1", "--files"]).Command);
+        Assert.True(withFiles.RestoreFiles);
+        Assert.Equal("duplicate_switch",
+            AgentCliParser.Parse(["session", "rewind", "sess_parent_123", "--index", "1", "--files", "--files"]).ErrorCode);
     }
 
     [Fact]

@@ -21,6 +21,7 @@ public sealed partial class DatabaseMaintenanceService
         "agent_subagent_workspace_allocations",
         "agent_subagent_change_chunks",
         "agent_subagent_apply_files",
+        "agent_file_checkpoints",
     ];
 
     /// <summary>

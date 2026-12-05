@@ -7,7 +7,7 @@ using RuApp.Services;
 
 namespace RuApp.Views;
 
-/// <summary>The sent time and Copy button that fade in under a user's bubble.</summary>
+/// <summary>The sent time, Copy and Rewind buttons that fade in under a user's bubble.</summary>
 public sealed partial class ChatView
 {
     private const string CopyGlyph = "\uE8C8";
@@ -19,7 +19,7 @@ public sealed partial class ChatView
     private void OnUserMessagePointerExited(object sender, PointerRoutedEventArgs e) => ShowUserMessageActions(sender, false);
 
     // Keyboard focus reveals the row too, or Tab would land on an invisible button.
-    private void OnUserMessageCopyGotFocus(object sender, RoutedEventArgs e)
+    private void OnUserMessageActionGotFocus(object sender, RoutedEventArgs e)
     {
         if (sender is Button { FocusState: FocusState.Keyboard, Parent: FrameworkElement actions })
         {
@@ -27,12 +27,24 @@ public sealed partial class ChatView
         }
     }
 
-    private void OnUserMessageCopyLostFocus(object sender, RoutedEventArgs e)
+    private void OnUserMessageActionLostFocus(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Parent: FrameworkElement actions })
+        // Tabbing from Copy to Rewind stays inside the row, so it stays shown.
+        if (sender is Button { Parent: FrameworkElement actions, XamlRoot: { } root }
+            && !IsWithin(FocusManager.GetFocusedElement(root) as DependencyObject, actions))
         {
             UiMotion.FadeOpacity(actions, 0);
         }
+    }
+
+    private static bool IsWithin(DependencyObject? element, DependencyObject container)
+    {
+        for (var current = element; current is not null; current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current))
+        {
+            if (ReferenceEquals(current, container)) return true;
+        }
+
+        return false;
     }
 
     private static void ShowUserMessageActions(object message, bool show)

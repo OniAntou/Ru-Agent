@@ -229,8 +229,9 @@ past 96 px and the scope hint at two lines.
 
 ## User message actions
 
-Hovering a user message (or tabbing to its button) fades in a row under the bubble with the
-sent time and Copy. The row is always laid out, so hover moves nothing. Session history stores
+Hovering a user message (or tabbing to its buttons) fades in a row under the bubble with the
+sent time, Copy and Rewind (the same rewind as the context menu's "Rewind to here"; hidden for
+an observed run's message). The row is always laid out, so hover moves nothing. Session history stores
 no per-message time: a restored message takes the start of the run it began
 (`SessionRunReplay.StartedAt`), and a steer or a message without a known run shows only Copy.
 
@@ -1014,7 +1015,11 @@ never reflow first.
 Persisted transcript rows retain their raw server message index independently
 of hidden or synthetic display rows. Rewind uses that index, then reloads only
 while the requesting session still owns the view, without restoring live text
-removed by the rewind. Synthetic rows cannot be rewind targets. Queued turns
+removed by the rewind. Before rewinding, the view asks the Host for a file preview.
+When the rewound turns changed files, a dialog lists each one (capped at eight lines)
+and offers "Rewind chat and files", "Rewind chat only" or Cancel. After a file rewind,
+the inline status counts the restored files and names the first one left unchanged
+(`RewindFileReport`; [ADR 0059](../adr/0059-session-rewind-restores-files.md)). Synthetic rows cannot be rewind targets. Queued turns
 remain queued until the Host's acceptance callback, including pre-accept errors.
 The GUI right-side surface keeps its floating session summary and adjacent details
 panel; narrow windows temporarily hide it without replacing session mode, active

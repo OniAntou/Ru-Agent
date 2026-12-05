@@ -125,6 +125,22 @@ public sealed partial class RpcDispatchSurfaceTests
             CancellationToken.None);
         Assert.Contains("POST /sessions/sess_1/rewind", seen);
         Assert.Contains("\"to_message_index\":3", body);
+        Assert.DoesNotContain("restore_files", body);
+    }
+
+    [Fact]
+    public async Task Session_rewind_with_restore_files_asks_the_host_to_restore_them()
+    {
+        string? body = null;
+        var dispatcher = await CreateInitializedAsync(async request =>
+        {
+            body = await request.Content!.ReadAsStringAsync();
+            return RpcTestHost.Json("{\"status\":\"ok\",\"files\":{\"files\":[]}}");
+        }, []);
+        await dispatcher.DispatchAsync(
+            Req("session.rewind", "{\"sessionId\":\"sess_1\",\"index\":3,\"restoreFiles\":true}"),
+            CancellationToken.None);
+        Assert.Contains("\"restore_files\":true", body);
     }
 
     [Fact]

@@ -304,6 +304,51 @@ namespace RuApp.Services
             }
         }
 
+        /// <summary>What a rewind with file restore would do; null when the Host could not say.</summary>
+        internal async Task<RewindFileReport?> PreviewRewindAsync(string sessionId, int toMessageIndex)
+        {
+            try
+            {
+                var payload = new { to_message_index = toMessageIndex };
+                using var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/sessions/{sessionId}/rewind/preview", payload);
+                if (!response.IsSuccessStatusCode) return null;
+                var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+                return result.TryGetProperty("status", out var status) && status.GetString() == "ok"
+                    && result.TryGetProperty("files", out var files)
+                    ? RewindFileReport.Parse(files)
+                    : null;
+            }
+            catch (Exception ex)
+            {
+                LogApiError("PreviewRewindAsync", ex);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Rewinds the chat and the files; returns null on failure and otherwise the file report
+        /// (empty when the Host sent none).
+        /// </summary>
+        internal async Task<RewindFileReport?> RewindSessionWithFilesAsync(string sessionId, int toMessageIndex)
+        {
+            try
+            {
+                var payload = new { to_message_index = toMessageIndex, restore_files = true };
+                using var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/sessions/{sessionId}/rewind", payload);
+                if (!response.IsSuccessStatusCode) return null;
+                var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+                if (!result.TryGetProperty("status", out var status) || status.GetString() != "ok") return null;
+                return result.TryGetProperty("files", out var files) && RewindFileReport.Parse(files) is { } report
+                    ? report
+                    : new RewindFileReport([], 0, false, false);
+            }
+            catch (Exception ex)
+            {
+                LogApiError("RewindSessionWithFilesAsync", ex);
+                return null;
+            }
+        }
+
         public async Task<bool> RewindSessionAsync(string sessionId, int toMessageIndex)
         {
             try

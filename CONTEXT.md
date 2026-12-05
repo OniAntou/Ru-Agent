@@ -103,6 +103,13 @@ Implementation: [Harness persistence](docs/architecture/harness.md#data-ownershi
 _Avoid_: treating the newest display window as complete durable history
 
 
+**File Checkpoint**:
+The encrypted content a file held before a root run first changed it through a structured
+file tool, plus the latest hash the run left. A rewind with files restores that content only
+while the file still holds that hash; terminal and git changes have none.
+Implementation: [ADR 0059](docs/adr/0059-session-rewind-restores-files.md).
+_Avoid_: snapshot, undo history, Context Checkpoint
+
 **Session Work State**:
 A bounded encrypted workflow record for one conversation and canonical workspace identity, linking intent, tasks and receipt-backed observations. It supplies context, never authority or proof of current file state. Explicit imperative constraints retain provenance; model-facing intent follows visible history after rewind.
 Implementation: [harness](docs/architecture/harness.md#session-work-state).

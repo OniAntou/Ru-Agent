@@ -145,7 +145,8 @@ public sealed record SessionHistoryCommand(
 public sealed record SessionRewindCommand(
     string SessionId,
     int ToMessageIndex,
-    bool Json) : AgentCommand(CliCommandKind.SessionRewind, Json);
+    bool Json,
+    bool RestoreFiles = false) : AgentCommand(CliCommandKind.SessionRewind, Json);
 
 /// <summary>
 /// `agent session delete <session-id> [--yes]`. Without <c>--yes</c> the command asks the

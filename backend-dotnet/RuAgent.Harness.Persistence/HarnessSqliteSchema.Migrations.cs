@@ -81,6 +81,7 @@ public static partial class HarnessSqliteSchema
             new(40, 41, RunSteerImageMigration),
             new(41, 42, RunSteerCarryMigration),
             new(42, 43, SubagentDetachedMigration),
+            new(43, 44, FileCheckpointMigration),
         ];
     }
 }

@@ -3,8 +3,8 @@
 `RuBackend` is the only public backend for Ru. When started as
 `RuBackend.exe --managed-runtime`, it asks Kestrel to bind an available loopback
 port and publishes the selected address in its runtime descriptor after bind.
-It owns all 60 HTTP routes
-(24 non-Agent routes plus 36 additive
+It owns all 61 HTTP routes
+(25 non-Agent routes plus 36 additive
 `/agent/v1/*`). Text turns use the current in-process-model-step Agent HTTP/SSE
 contract; no Chat WebSocket is exposed.
 
@@ -144,7 +144,7 @@ and the raw route fallback no longer exist.
 
 ## Conversation sessions
 
-Ru retains its own session history, search, fork and rewind operations. External
+Ru retains its own session history, search, fork and rewind operations; a rewind can also restore the files the rewound turns changed (ADR 0059). External
 agent session import/export and format adapters are no longer supported.
 
 ## Build and verification

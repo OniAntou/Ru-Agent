@@ -10,7 +10,8 @@ public sealed partial class AgentCommands
     {
         try
         {
-            var element = await _sessionClient.RewindAsync(cmd.SessionId, cmd.ToMessageIndex, cancellationToken).ConfigureAwait(false);
+            var element = await _sessionClient.RewindAsync(cmd.SessionId, cmd.ToMessageIndex, cmd.RestoreFiles, cancellationToken)
+                .ConfigureAwait(false);
             if (cmd.Json)
             {
                 await _out.WriteLineAsync(JsonEnvelope("session_rewind", element)).ConfigureAwait(false);
@@ -18,6 +19,7 @@ public sealed partial class AgentCommands
             }
 
             await _out.WriteLineAsync(Tui.TuiPalette.Ok($"✓ Successfully rewound session {cmd.SessionId} to message {cmd.ToMessageIndex}")).ConfigureAwait(false);
+            if (cmd.RestoreFiles) await WriteRewoundFilesAsync(element).ConfigureAwait(false);
             return 0;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -29,6 +31,29 @@ public sealed partial class AgentCommands
             await _err.WriteLineAsync($"session_rewind_error: {ex.Message}").ConfigureAwait(false);
             return 1;
         }
+    }
+
+    /// <summary>One line per file a rewind restored or left alone, then any file the report could not cover.</summary>
+    private async Task WriteRewoundFilesAsync(JsonElement element)
+    {
+        if (!element.TryGetProperty("files", out var report) || report.ValueKind != JsonValueKind.Object) return;
+        if (report.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var file in files.EnumerateArray())
+            {
+                var path = file.TryGetProperty("path", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : "?";
+                var status = file.TryGetProperty("status", out var s) ? s.GetString() : null;
+                var code = file.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+                await _out.WriteLineAsync(status == "skipped"
+                    ? $"  left unchanged  {path} ({code})"
+                    : $"  {status?.Replace('_', ' '),-15} {path}").ConfigureAwait(false);
+            }
+        }
+
+        if (report.TryGetProperty("outside_workspace_count", out var outside) && outside.TryGetInt32(out var count) && count > 0)
+            await _out.WriteLineAsync($"  {count} file(s) outside the workspace were not restored").ConfigureAwait(false);
+        if (report.TryGetProperty("incomplete", out var incomplete) && incomplete.ValueKind == JsonValueKind.True)
+            await _out.WriteLineAsync("  some changes of the rewound turns were not recorded and could not be restored").ConfigureAwait(false);
     }
 
     /// <summary>

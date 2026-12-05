@@ -6,6 +6,7 @@ using System.Text;
 using Microsoft.Data.Sqlite;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Persistence;
+using RuAgent.Harness.Persistence.FileCheckpoints;
 using RuAgent.Harness.Persistence.Maintenance;
 using RuAgent.Harness.Persistence.Privacy;
 using Xunit;
@@ -56,6 +57,38 @@ public sealed class DatabaseMaintenanceExportTests
         Assert.Equal(WindowsIdentity.GetCurrent().User, rule.IdentityReference);
 
         Assert.Equal(sourceTables, await TableNamesAsync(fixture.Options.DatabasePath));
+    }
+
+    [Fact]
+    public async Task Export_decrypts_a_file_checkpoint_bound_to_its_run_and_path_and_skips_one_without_content()
+    {
+        await using var fixture = await HarnessStoreTestFixture.CreateAsync();
+        var workspace = await fixture.RegisterWorkspaceAsync(1);
+        var run = fixture.NewRun(1, 1, 1);
+        await fixture.CreateEventStore().TryCreateRunAsync(run, CancellationToken.None);
+        var runId = run.Run.RunId.Value;
+        // Encrypted exactly as FileCheckpointRecorder does: workspace, run and relative path.
+        var content = await new WorkspaceJournalProtector(new FakeHarnessKeyStore()).EncryptAsync(
+            workspace.WorkspaceId, runId, "src/app.cs", "before the agent"u8.ToArray(), CancellationToken.None);
+        await new SqliteFileCheckpointStore(fixture.Options).RecordAsync(runId,
+            [
+                new(new string('a', 64), "src/app.cs", 10, new string('1', 64), new string('2', 64),
+                    FileCheckpointContentStates.Stored, content.Ciphertext.Length, content),
+                new(new string('b', 64), "src/new.cs", 11, SqliteFileCheckpointStore.MissingSha256, new string('3', 64),
+                    FileCheckpointContentStates.Absent, 0, null),
+            ],
+            HarnessStoreTestFixture.Timestamp, 1024, CancellationToken.None);
+        WriteFixtureKeyFile(fixture);
+        var destination = Path.Combine(fixture.RootPath, "exports", "checkpoints.db");
+
+        await Maintenance(fixture).ExportDecryptedAsync(destination, CancellationToken.None);
+
+        await using var export = Open(destination);
+        Assert.Equal("before the agent", await ScalarAsync(export,
+            "SELECT plaintext FROM agent_file_checkpoints_plaintext WHERE normalized_path = 'src/app.cs'"));
+        Assert.Equal(1L, await ScalarAsync(export,
+            "SELECT count(*) FROM agent_file_checkpoints_plaintext WHERE plaintext IS NOT NULL"));
+        Assert.Equal(2L, await ScalarAsync(export, "SELECT count(*) FROM agent_file_checkpoints"));
     }
 
     [Fact]

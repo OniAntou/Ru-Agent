@@ -210,6 +210,7 @@ public static partial class AgentCliParser
         bool json = false;
         bool jsonSeen = false;
         bool indexSeen = false;
+        bool files = false;
 
         for (int i = startIndex; i < args.Length; i++)
         {
@@ -219,6 +220,12 @@ public static partial class AgentCliParser
                 if (jsonSeen) return Fail("duplicate_switch", "Duplicate --json.");
                 json = true;
                 jsonSeen = true;
+                continue;
+            }
+            if (token == "--files")
+            {
+                if (files) return Fail("duplicate_switch", "Duplicate --files.");
+                files = true;
                 continue;
             }
             if (token == "--index")
@@ -248,6 +255,6 @@ public static partial class AgentCliParser
         if (!indexSeen)
             return Fail("missing_index", "Missing required --index for session rewind.");
 
-        return Success(new SessionRewindCommand(sessionId, toIndex, json));
+        return Success(new SessionRewindCommand(sessionId, toIndex, json, files));
     }
 }

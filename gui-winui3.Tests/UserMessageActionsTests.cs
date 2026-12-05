@@ -6,7 +6,7 @@ using Xunit;
 
 namespace RuApp.Tests;
 
-/// <summary>The sent time and Copy button under a user's bubble.</summary>
+/// <summary>The sent time, Copy and Rewind buttons under a user's bubble.</summary>
 public sealed class UserMessageActionsTests
 {
     [Theory]
@@ -51,5 +51,17 @@ public sealed class UserMessageActionsTests
         Assert.Equal("0", GuiSource.AttributeValue(actions, "Opacity"));
         Assert.Equal("24", GuiSource.AttributeValue(actions, "Height"));
         Assert.Null(GuiSource.AttributeValue(actions, "Visibility"));
+    }
+
+    [Fact]
+    public void Rewind_sits_in_the_hover_row_and_runs_the_context_menus_rewind()
+    {
+        var markup = GuiSource.Xml("Views", "ChatView.xaml");
+        var rewind = GuiSource.Require(markup, "UserMessageRewind");
+
+        Assert.Same(GuiSource.Require(markup, "UserMessageActions"), rewind.Parent);
+        Assert.Equal("OnRewindToMessageClick", GuiSource.AttributeValue(rewind, "Click"));
+        Assert.Contains("CanRewind", GuiSource.AttributeValue(rewind, "Visibility"));
+        Assert.Equal("OnUserMessageActionGotFocus", GuiSource.AttributeValue(rewind, "GotFocus"));
     }
 }

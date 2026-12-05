@@ -96,7 +96,7 @@ truncating it.
 | `host.status` | — | `{ "ready": true, "base_url": "http://127.0.0.1:..." }` | `GET /settings` |
 | `session.create` | — | `{ "session_id": "..." }` | `POST /sessions/new` |
 | `session.list` | — | session list (passthrough) | `GET /sessions` |
-| `session.rewind` | `sessionId`, `index` | rewind payload (passthrough) | `POST /sessions/{sessionId}/rewind` |
+| `session.rewind` | `sessionId`, `index`, `restoreFiles`? (also restores the files the rewound turns changed; ADR 0059) | rewind payload (passthrough), with a `files` report when `restoreFiles` is set | `POST /sessions/{sessionId}/rewind` |
 | `run.start` | `workspace`, `prompt`, `preset`?, `sessionId`?, `trustWorkspace`?, `confirmFullAccess`?; `prompt` is bounded to 1,000,000 characters and 1 MiB of UTF-8 text (`AgentRunLimits.MaxPromptChars` / `MaxPromptBytes`; one RPC frame is 1 MiB, so over RPC the frame bound applies first) | `{ "run_id", "session_id", "status", "workspace_id" }` | `POST /agent/v1/runs` |
 | `run.attach` | `runId`, `afterSequence`?, `includeTransient`? | `{ "subscription_id", "run_id", "include_transient" }` | `GET /agent/v1/runs/{runId}/events` (SSE) |
 | `run.detach` | `subscriptionId` (or `runId` for cleanup) | `{ "detached": "<subscriptionId>" }` or `{ "detached": <count>, "run_id": "<runId>" }` | internal |

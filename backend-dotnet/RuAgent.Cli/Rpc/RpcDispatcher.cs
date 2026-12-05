@@ -209,7 +209,8 @@ public sealed partial class RpcDispatcher
     {
         var sessionId = RequireString(request, "sessionId", 64);
         var index = RequireInt(request, "index");
-        var result = await _sessionClient.RewindAsync(sessionId, index, ct).ConfigureAwait(false);
+        var restoreFiles = OptionalBool(request, "restoreFiles") ?? false;
+        var result = await _sessionClient.RewindAsync(sessionId, index, restoreFiles, ct).ConfigureAwait(false);
         return JsonNode.Parse(result.GetRawText())!;
     }
 

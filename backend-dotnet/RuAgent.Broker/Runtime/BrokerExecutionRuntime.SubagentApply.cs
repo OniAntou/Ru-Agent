@@ -85,7 +85,12 @@ public sealed partial class BrokerExecutionRuntime
             }
             finally { _lifecycleGate.Release(); }
 
-            return await new SubagentApplyAdapter(journal).ApplyAsync(root, preparation, true, GuardWrite, operation.Token)
+            // The apply writes the root run's workspace, so its changes are that run's checkpoints.
+            Task<SubagentApplyOutcome> Apply() =>
+                new SubagentApplyAdapter(journal).ApplyAsync(root, preparation, true, GuardWrite, operation.Token);
+            return await (_withFileCheckpoints is { } withCheckpoints
+                    ? withCheckpoints(runId, root.CanonicalRoot, Apply)
+                    : Apply())
                 .ConfigureAwait(false);
 
             async Task GuardWrite(Action write, CancellationToken cancellation)

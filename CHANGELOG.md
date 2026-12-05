@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(rewind)**: Rewind can put back the files the rewound turns changed. "Rewind to here" lists each file the
+  agent changed after that message and offers "Rewind chat and files", "Rewind chat only" or Cancel. A file is
+  restored only when it still holds what the agent left. A file changed since by you or another tool, a protected
+  or outside path, or one whose saved copy is too large or older than 30 days is left unchanged and named. Files the
+  agent created are deleted and files it deleted come back. Changes made by terminal or git commands are not undone.
+  The Broker saves each file's earlier content, encrypted, when a run first changes it (schema v44, ADR 0059). The
+  CLI has `session rewind --files`, RPC `session.rewind` takes `restoreFiles`, and `POST /sessions/{id}/rewind/preview`
+  reports the plan without changing anything. A Rewind button now sits beside Copy under each user message on hover.
+
 - **feat(database)**: `ru database export --out FILE` writes a readable copy of the database for debugging:
   every encrypted value is decrypted with your Windows key into `ru_plaintext` and a `<table>_plaintext`
   view per table, so it opens in any SQLite browser. The live database stays encrypted and unchanged; the

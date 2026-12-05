@@ -37,6 +37,7 @@ internal sealed class InProcessExecutionAuthority : IDisposable, IAsyncDisposabl
     private readonly RuAgent.Broker.Tools.Web.IWebSearchKeySource? _webSearchKeys;
     private readonly object _lifetimeGate = new();
     private readonly RuAgent.Protocol.Programs.IProgramJournal? _programJournal;
+    private readonly RuAgent.Broker.Tools.Files.IFileCheckpointSink? _fileCheckpoints;
 
     internal InProcessExecutionAuthority(
         DataPaths paths,
@@ -47,9 +48,11 @@ internal sealed class InProcessExecutionAuthority : IDisposable, IAsyncDisposabl
         RuAgent.Protocol.Programs.IProgramJournal? programJournal = null,
         RuAgent.Broker.Tools.Computer.ComputerUseService? computer = null,
         RuAgent.Broker.Tools.Browser.BrowserUseService? browser = null,
-        RuAgent.Broker.Tools.Web.IWebSearchKeySource? webSearchKeys = null)
+        RuAgent.Broker.Tools.Web.IWebSearchKeySource? webSearchKeys = null,
+        RuAgent.Broker.Tools.Files.IFileCheckpointSink? fileCheckpoints = null)
     {
         _webSearchKeys = webSearchKeys;
+        _fileCheckpoints = fileCheckpoints;
         _mcpServers = mcpServers;
         _computer = computer;
         _browser = browser;
@@ -127,6 +130,7 @@ internal sealed class InProcessExecutionAuthority : IDisposable, IAsyncDisposabl
             if (_mcpServers is not null) tools.UseMcpServers(_mcpServers);
             if (_computer is not null) tools.UseComputer(_computer);
             if (_browser is not null) tools.UseBrowser(_browser);
+            if (_fileCheckpoints is not null) tools.UseFileCheckpoints(_fileCheckpoints);
             _tools = tools;
             _composedRuntime = new BrokerExecutionRuntime(
                 session,

@@ -62,6 +62,22 @@ public sealed class SessionStoreDurableHistoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Rewound_run_ids_name_the_distinct_runs_of_exactly_the_rows_a_rewind_removes()
+    {
+        var store = new SessionStore(Paths);
+        var sessionId = (await store.CreateAsync(default))!;
+        Assert.Equal(SessionAppendOutcome.Appended, await store.AppendIfAbsentAsync(sessionId, new("user", "one", "evt_one", "run_one"), default));
+        Assert.Equal(SessionAppendOutcome.Appended, await store.AppendIfAbsentAsync(sessionId, new("ai", "one reply", "evt_one_reply", "run_one"), default));
+        Assert.Equal(SessionAppendOutcome.Appended, await store.AppendIfAbsentAsync(sessionId, new("user", "two", "evt_two", "run_two"), default));
+        Assert.True(await store.AppendAsync(sessionId, [new("ai", "unsourced")], default));
+
+        Assert.Equal(["run_two"], await store.ListRewoundRunIdsAsync(sessionId, 1, default));
+        Assert.Equal(["run_one", "run_two"], (await store.ListRewoundRunIdsAsync(sessionId, -1, default))!.Order());
+        Assert.Empty((await store.ListRewoundRunIdsAsync(sessionId, 3, default))!);
+        Assert.Null(await store.ListRewoundRunIdsAsync("missing-session", 0, default));
+    }
+
+    [Fact]
     public async Task Rewind_keeps_source_receipts_and_delete_cascades_messages_and_search_rows()
     {
         var store = new SessionStore(Paths);

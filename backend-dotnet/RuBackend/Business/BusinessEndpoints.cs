@@ -31,6 +31,7 @@ public static partial class BusinessEndpoints
         app.MapPost("/sessions/{sessionId}/workspace/scratch", EnsureScratchWorkspaceAsync);
         app.MapPost("/sessions/{sessionId}/activate", ActivateSessionAsync);
         app.MapPost("/sessions/{sessionId}/rewind", RewindSessionAsync);
+        app.MapPost("/sessions/{sessionId}/rewind/preview", PreviewRewindAsync);
         app.MapPost("/sessions/{sessionId}/fork", ForkSessionAsync);
         app.MapDelete("/sessions/{sessionId}", DeleteSessionAsync);
         app.MapGet("/activity-log", GetActivityAsync);
@@ -439,22 +440,35 @@ public static partial class BusinessEndpoints
     }
 
     public sealed record RewindSessionRequest(
-        [property: JsonPropertyName("to_message_index")] int ToMessageIndex);
+        [property: JsonPropertyName("to_message_index")] int ToMessageIndex,
+        [property: JsonPropertyName("restore_files")] bool RestoreFiles = false);
 
+    /// <summary>
+    /// Rewinds the chat to a message; with <c>restore_files</c> the files the rewound runs changed
+    /// go back too (ADR 0059) and the result lists each file.
+    /// </summary>
     private static async Task<IResult> RewindSessionAsync(
         string sessionId,
         RewindSessionRequest? request,
-        ISessionStore sessions,
+        RuBackend.Harness.FileCheckpoints.SessionRewindService rewinds,
         ILoggerFactory loggers,
         CancellationToken cancellationToken)
     {
         try
         {
             var toIndex = request?.ToMessageIndex ?? 0;
-            var doc = await sessions.RewindAsync(sessionId, toIndex, cancellationToken).ConfigureAwait(false);
-            return doc is null
-                ? Results.Ok(new { status = "error", message = "Không tìm thấy session để rewind." })
-                : Results.Ok(new { status = "ok", session = doc });
+            var outcome = await rewinds.RewindAsync(sessionId, toIndex, request?.RestoreFiles == true, cancellationToken)
+                .ConfigureAwait(false);
+            return outcome.Status switch
+            {
+                RuBackend.Harness.FileCheckpoints.SessionRewindStatus.Ok when outcome.Files is null =>
+                    Results.Ok(new { status = "ok", session = outcome.Session }),
+                RuBackend.Harness.FileCheckpoints.SessionRewindStatus.Ok =>
+                    Results.Ok(new { status = "ok", session = outcome.Session, files = outcome.Files }),
+                RuBackend.Harness.FileCheckpoints.SessionRewindStatus.RunActive =>
+                    Results.Ok(new { status = "error", code = outcome.Code, message = "Hãy dừng lượt đang chạy trước khi rewind." }),
+                _ => Results.Ok(new { status = "error", message = "Không tìm thấy session để rewind." }),
+            };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -464,6 +478,36 @@ public static partial class BusinessEndpoints
         {
             LogFailure(loggers, "session rewind", error);
             return Results.Ok(new { status = "error", message = "Lỗi khi rewind session." });
+        }
+    }
+
+    public sealed record PreviewRewindRequest(
+        [property: JsonPropertyName("to_message_index")] int ToMessageIndex);
+
+    /// <summary>What a rewind with <c>restore_files</c> would do to each file, without changing anything.</summary>
+    private static async Task<IResult> PreviewRewindAsync(
+        string sessionId,
+        PreviewRewindRequest? request,
+        RuBackend.Harness.FileCheckpoints.SessionRewindService rewinds,
+        ILoggerFactory loggers,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var outcome = await rewinds.PreviewAsync(sessionId, request?.ToMessageIndex ?? 0, cancellationToken)
+                .ConfigureAwait(false);
+            return outcome.Files is { } files
+                ? Results.Ok(new { status = "ok", files })
+                : Results.Ok(new { status = "error", message = "Không tìm thấy session để rewind." });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            LogFailure(loggers, "session rewind preview", error);
+            return Results.Ok(new { status = "error", message = "Lỗi khi xem trước rewind." });
         }
     }
 

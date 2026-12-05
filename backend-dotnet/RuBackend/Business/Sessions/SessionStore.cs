@@ -167,6 +167,51 @@ public sealed partial class SessionStore : ISessionStore
         return SessionContextTurns.Select(tail.Messages, maxTurns);
     }
 
+    public async Task<IReadOnlyList<string>?> ListRewoundRunIdsAsync(
+        string sessionId,
+        int toMessageIndex,
+        CancellationToken cancellationToken)
+    {
+        if (!IsValidSessionId(sessionId))
+        {
+            return null;
+        }
+
+        try
+        {
+            await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+            using var transaction = connection.BeginTransaction(deferred: true);
+            var original = await LoadUnlockedAsync(sessionId, cancellationToken, connection, transaction).ConfigureAwait(false);
+            if (original is null)
+            {
+                return null;
+            }
+
+            // The same clamp RewindAsync applies, so both name the same removed rows.
+            var count = Math.Clamp((long)toMessageIndex + 1, 0L, original.TotalMessageCount ?? 0);
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                SELECT DISTINCT source_run_id FROM business_session_messages
+                WHERE session_id = $id AND message_index >= $index AND source_run_id IS NOT NULL;
+                """;
+            command.Parameters.AddWithValue("$id", sessionId);
+            command.Parameters.AddWithValue("$index", count);
+            var runs = new List<string>();
+            await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) runs.Add(reader.GetString(0));
+            }
+
+            transaction.Commit();
+            return runs;
+        }
+        catch (SqliteException)
+        {
+            return null;
+        }
+    }
+
     public async Task<SessionDocument?> RewindAsync(
         string sessionId,
         int toMessageIndex,

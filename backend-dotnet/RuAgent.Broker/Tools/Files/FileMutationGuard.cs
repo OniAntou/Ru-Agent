@@ -39,6 +39,8 @@ internal static class FileMutationGuard
             if (FileHashService.IsMissing(expectedHash))
             {
                 ReplaceWhenMissing(path, content);
+                if (FileCheckpointCapture.IsActive)
+                    FileCheckpointCapture.Observe(path, FileHashService.Missing, null, FileHashService.ComputeBytesHash(content));
                 return 0;
             }
 
@@ -52,7 +54,9 @@ internal static class FileMutationGuard
             RequireSameFileIdentity(held, path);
             HardLinkGuard.RequireFinalPathMatches(held.SafeFileHandle, path);
             if (!overwrite) throw new IOException("file_exists");
-            WriteValidatedFile(held, content);
+            var original = WriteValidatedFile(held, content);
+            if (FileCheckpointCapture.IsActive)
+                FileCheckpointCapture.Observe(path, expectedHash, original, FileHashService.ComputeBytesHash(content));
             return 0;
         });
     }
@@ -88,7 +92,12 @@ internal static class FileMutationGuard
 
             RequireSameFileIdentity(held, path);
             HardLinkGuard.RequireFinalPathMatches(held.SafeFileHandle, path);
+            // A rewind needs the deleted bytes; read them only while a capture is listening.
+            var original = FileCheckpointCapture.IsActive && held.Length <= FileCheckpointCapture.MaxContentBytes
+                ? ReadAll(held)
+                : null;
             FileDeletionHandle.Delete(held);
+            FileCheckpointCapture.Observe(path, expectedHash, original, FileHashService.Missing);
             return 0;
         });
     }
@@ -122,11 +131,10 @@ internal static class FileMutationGuard
         }
     }
 
-    private static void WriteValidatedFile(FileStream held, byte[] content)
+    /// <summary>Writes and verifies the new content; returns the bytes it replaced.</summary>
+    private static byte[] WriteValidatedFile(FileStream held, byte[] content)
     {
-        held.Position = 0;
-        var original = new byte[checked((int)held.Length)];
-        held.ReadExactly(original);
+        var original = ReadAll(held);
         try
         {
             WriteAndFlush(held, content);
@@ -139,6 +147,17 @@ internal static class FileMutationGuard
             WriteAndFlush(held, original);
             throw;
         }
+
+        return original;
+    }
+
+    private static byte[] ReadAll(FileStream held)
+    {
+        held.Position = 0;
+        var bytes = new byte[checked((int)held.Length)];
+        held.ReadExactly(bytes);
+        held.Position = 0;
+        return bytes;
     }
 
     private static void WriteAndFlush(FileStream held, byte[] content)

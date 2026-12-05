@@ -131,14 +131,20 @@ public sealed partial class SessionApiClient
         return listRoot;
     }
 
-    public async Task<JsonElement> RewindAsync(string sessionId, int toMessageIndex, CancellationToken cancellationToken = default)
+    public Task<JsonElement> RewindAsync(string sessionId, int toMessageIndex, CancellationToken cancellationToken = default) =>
+        RewindAsync(sessionId, toMessageIndex, restoreFiles: false, cancellationToken);
+
+    /// <summary>
+    /// Rewinds the chat to a message; with <paramref name="restoreFiles"/> the files the rewound
+    /// runs changed go back too and the result carries a <c>files</c> report (ADR 0059).
+    /// </summary>
+    public async Task<JsonElement> RewindAsync(string sessionId, int toMessageIndex, bool restoreFiles, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         var url = new Uri(_session.BaseUri, $"sessions/{Uri.EscapeDataString(sessionId)}/rewind");
-        var payload = JsonSerializer.Serialize(new
-        {
-            to_message_index = toMessageIndex,
-        });
+        var payload = restoreFiles
+            ? JsonSerializer.Serialize(new { to_message_index = toMessageIndex, restore_files = true })
+            : JsonSerializer.Serialize(new { to_message_index = toMessageIndex });
         using var request = new HttpRequestMessage(HttpMethod.Post, url)
         {
             Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json")

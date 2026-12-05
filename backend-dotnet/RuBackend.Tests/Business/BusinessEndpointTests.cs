@@ -713,6 +713,33 @@ public sealed partial class BusinessEndpointTests
         var rewound = await rewindResponse.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("ok", rewound.GetProperty("status").GetString());
         Assert.Equal(sessionId, rewound.GetProperty("session").GetProperty("id").GetString());
+        Assert.False(rewound.TryGetProperty("files", out _));
+    }
+
+    [Fact]
+    public async Task Session_rewind_preview_and_file_rewind_report_the_files()
+    {
+        using var data = TemporaryBusinessData.Create();
+        using var factory = CreateAspNetFactory(data.Paths);
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var createdResponse = await client.PostAsync("/sessions/new", null);
+        var sessionId = (await createdResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("session_id").GetString()!;
+
+        using var previewResponse = await client.PostAsJsonAsync($"/sessions/{sessionId}/rewind/preview", new { to_message_index = 0 });
+        var preview = await previewResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("ok", preview.GetProperty("status").GetString());
+        Assert.Equal(0, preview.GetProperty("files").GetProperty("files").GetArrayLength());
+        Assert.False(preview.GetProperty("files").GetProperty("run_active").GetBoolean());
+
+        using var rewindResponse = await client.PostAsJsonAsync($"/sessions/{sessionId}/rewind",
+            new { to_message_index = 0, restore_files = true });
+        var rewound = await rewindResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("ok", rewound.GetProperty("status").GetString());
+        Assert.Equal(0, rewound.GetProperty("files").GetProperty("files").GetArrayLength());
+
+        using var missingResponse = await client.PostAsJsonAsync("/sessions/missing-session/rewind/preview", new { to_message_index = 0 });
+        Assert.Equal("error", (await missingResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
     }
 
     [Fact]

@@ -233,6 +233,16 @@ public sealed partial class DatabaseMaintenanceService
             FROM workspace_change_journal ORDER BY change_id;
             """, cancellationToken).ConfigureAwait(false);
 
+        // Checkpoint pre-images bind the run (as the change id) and the workspace-relative path.
+        await DecryptWorkspaceRowsAsync(connection, protector, "agent_file_checkpoints", visit, """
+            SELECT run.workspace_id, checkpoint.run_id, checkpoint.normalized_path, checkpoint.protection_version,
+                   checkpoint.nonce, checkpoint.ciphertext, checkpoint.authentication_tag, checkpoint.rowid
+            FROM agent_file_checkpoints AS checkpoint
+            JOIN agent_runs AS run ON run.run_id = checkpoint.run_id
+            WHERE checkpoint.ciphertext IS NOT NULL
+            ORDER BY checkpoint.run_id, checkpoint.path_key;
+            """, cancellationToken).ConfigureAwait(false);
+
         await DecryptWorkspaceRowsAsync(connection, protector, "agent_subagent_scopes", visit, """
             SELECT root.workspace_id, scope.run_id, 'subagent.scope', scope.protection_version,
                    scope.nonce, scope.ciphertext, scope.authentication_tag, scope.rowid

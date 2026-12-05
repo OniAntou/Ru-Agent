@@ -20,7 +20,7 @@ namespace RuAgent.Broker.Tests;
 /// full_access boundaries that the deleted wire suite exercised.
 /// </summary>
 [Collection(nameof(WindowsProcessCollection))]
-public sealed class BrokerExecutionRuntimeTests
+public sealed partial class BrokerExecutionRuntimeTests
 {
     [Fact]
     public async Task Retired_supersedes_field_is_rejected_before_authorization()

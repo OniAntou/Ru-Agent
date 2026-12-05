@@ -197,7 +197,7 @@ public static class Program
         Console.Error.WriteLine("  agent session list [--cursor TOKEN] [--limit N] [--query TEXT] [--json]");
         Console.Error.WriteLine("  agent session history <session-id> [--cursor TOKEN] [--limit N] [--json]");
         Console.Error.WriteLine("  agent session search <query> [--limit N] [--json]");
-        Console.Error.WriteLine("  agent session rewind <session-id> --index <n> [--json]");
+        Console.Error.WriteLine("  agent session rewind <session-id> --index <n> [--files] [--json]");
         Console.Error.WriteLine("  agent session delete <session-id> [--yes]");
         Console.Error.WriteLine("  agent attach <run-id> [--json]");
         Console.Error.WriteLine("  agent trust <run-id> --approve|--deny");

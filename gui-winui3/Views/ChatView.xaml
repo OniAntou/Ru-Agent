@@ -157,11 +157,22 @@
                                     Background="Transparent" BorderThickness="0"
                                     CornerRadius="{StaticResource AppControlCornerRadius}"
                                     Click="OnCopyUserMessageClick" Tag="{x:Bind}"
-                                    GotFocus="OnUserMessageCopyGotFocus" LostFocus="OnUserMessageCopyLostFocus"
+                                    GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
                                     Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                     AutomationProperties.Name="Copy message"
                                     ToolTipService.ToolTip="Copy">
                                 <FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{StaticResource RuMutedBrush}" />
+                            </Button>
+                            <!-- The same rewind as the context menu's "Rewind to here", one click away. -->
+                            <Button x:Name="UserMessageRewind" Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
+                                    Background="Transparent" BorderThickness="0"
+                                    CornerRadius="{StaticResource AppControlCornerRadius}"
+                                    Click="OnRewindToMessageClick" Tag="{x:Bind}"
+                                    GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
+                                    Visibility="{x:Bind CanRewind, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    AutomationProperties.Name="Rewind to this message"
+                                    ToolTipService.ToolTip="Rewind to here">
+                                <FontIcon Glyph="&#xE7A7;" FontSize="13" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </StackPanel>
                     </StackPanel>

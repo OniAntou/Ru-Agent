@@ -1108,20 +1108,101 @@ namespace RuApp.Views
             var generation = _sessionOpenGeneration;
             bool OwnsSession() => !_scrollingDisposed && generation == _sessionOpenGeneration
                 && sessionId == _activeSessionId && ReferenceEquals(api, _apiService);
-            await _sessionHistoryPresenter.RewindAsync(
+            bool rowBelongs = Messages.Contains(message) && message.SessionId == sessionId;
+
+            // The files the rewound turns changed can go back too (ADR 0059): ask first, but only
+            // when the rewind could start at all; the presenter reports every other refusal.
+            var restoreFiles = false;
+            RewindFileReport? restored = null;
+            if (SessionHistoryPresenter.EvaluateRewind(_isSessionHistoryLoading,
+                    _sessionHistoryPresenter.IsRewindInProgress || _sessionHistoryPresenter.IsActionPending,
+                    IsActiveAgentRunPending(), message.SourceMessageIndex is >= 0, rowBelongs) == RewindEligibility.Allowed)
+            {
+                var preview = await api.PreviewRewindAsync(sessionId, message.SourceMessageIndex!.Value);
+                if (!OwnsSession()) return;
+                if (preview is null)
+                {
+                    ShowAgentInlineStatus("Could not check which files this rewind would restore. Try again.");
+                    return;
+                }
+
+                if (preview.NeedsChoice)
+                {
+                    var choice = await ConfirmRewindFilesAsync(preview);
+                    if (choice is null || !OwnsSession()) return;
+                    restoreFiles = choice.Value;
+                }
+            }
+
+            var rewound = await _sessionHistoryPresenter.RewindAsync(
                 sessionId,
                 message.SourceMessageIndex,
                 _isSessionHistoryLoading,
                 IsActiveAgentRunPending(),
-                Messages.Contains(message) && message.SessionId == sessionId,
+                rowBelongs,
                 OwnsSession,
-                api.RewindSessionAsync,
+                restoreFiles
+                    ? async (id, index) => (restored = await api.RewindSessionWithFilesAsync(id, index)) is not null
+                    : api.RewindSessionAsync,
                 async () => await ReloadSessionHistoryAsync(CancellationToken.None, preserveLiveTurn: false) is not null,
                 _sessionHistoryPresenter.IsActionPending,
                 () => ShowAgentInlineStatus("Finish or stop the current turn before rewinding."),
                 () => ShowAgentInlineStatus("This row has no saved message to rewind to. Reopen the session to refresh history."),
                 () => ShowAgentInlineStatus("Could not rewind the session. Try again."),
                 ex => GuiDiagnosticWriter.AppendTraceLine($"[ChatView] Error rewinding session: {ex.Message}"));
+            if (rewound && OwnsSession() && restored?.ResultSummary() is { } summary) ShowAgentInlineStatus(summary);
+        }
+
+        /// <summary>
+        /// Lists what a rewind would do to the files and asks whether to restore them. Returns
+        /// true for chat and files, false for chat only, and null when the user cancels.
+        /// </summary>
+        private async Task<bool?> ConfirmRewindFilesAsync(RewindFileReport preview)
+        {
+            if (XamlRoot is not { } xamlRoot) return null;
+            var body = new StackPanel { Spacing = 8, MaxWidth = 520 };
+            body.Children.Add(new TextBlock
+            {
+                Text = preview.CanRestore
+                    ? "Messages after this one will be removed. Files the agent changed after it can go back to how they were:"
+                    : "Messages after this one will be removed. None of the files the agent changed after it can be restored:",
+                TextWrapping = TextWrapping.Wrap,
+            });
+            var list = new StackPanel { Spacing = 2 };
+            foreach (var line in preview.PreviewLines())
+            {
+                list.Children.Add(new TextBlock
+                {
+                    Text = line,
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 12,
+                });
+            }
+
+            body.Children.Add(new ScrollViewer { Content = list, MaxHeight = 240 });
+            body.Children.Add(new TextBlock
+            {
+                Text = "Changes made by terminal or git commands are not undone.",
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12,
+                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RuMutedBrush"],
+            });
+            var dialog = new ContentDialog
+            {
+                Title = "Rewind to here",
+                Content = body,
+                PrimaryButtonText = preview.CanRestore ? "Rewind chat and files" : string.Empty,
+                SecondaryButtonText = "Rewind chat only",
+                CloseButtonText = "Cancel",
+                DefaultButton = preview.CanRestore ? ContentDialogButton.Primary : ContentDialogButton.Secondary,
+                XamlRoot = xamlRoot,
+            };
+            return await ContentDialogGate.ShowAsync(dialog) switch
+            {
+                ContentDialogResult.Primary => true,
+                ContentDialogResult.Secondary => false,
+                _ => null,
+            };
         }
 
         public void Dispose()

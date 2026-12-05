@@ -160,4 +160,13 @@ public interface ISessionStore
         string sessionId,
         int toMessageIndex,
         CancellationToken cancellationToken) => Task.FromResult<SessionDocument?>(null);
+
+    /// <summary>
+    /// The distinct runs of the messages a rewind to <paramref name="toMessageIndex"/> would
+    /// remove, or null when the session is unknown.
+    /// </summary>
+    Task<IReadOnlyList<string>?> ListRewoundRunIdsAsync(
+        string sessionId,
+        int toMessageIndex,
+        CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>?>(null);
 }

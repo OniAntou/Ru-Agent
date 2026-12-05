@@ -13,6 +13,9 @@ namespace RuBackend.Harness;
 public sealed class WorkspaceJournalRetentionService : BackgroundService
 {
     public static readonly TimeSpan Retention = TimeSpan.FromDays(14);
+
+    /// <summary>How long a rewind can restore a file from its stored pre-image (ADR 0059).</summary>
+    public static readonly TimeSpan CheckpointContentRetention = TimeSpan.FromDays(30);
     public const long MaxPayloadBytesPerWorkspace = 64L * 1024 * 1024;
 
     private readonly WorkspaceCoordinatorStore _store;
@@ -20,14 +23,17 @@ public sealed class WorkspaceJournalRetentionService : BackgroundService
     private readonly ILogger<WorkspaceJournalRetentionService> _logger;
     private readonly TimeSpan _startupDelay;
     private readonly TimeSpan _interval;
+    private readonly RuAgent.Harness.Persistence.FileCheckpoints.SqliteFileCheckpointStore? _checkpoints;
 
     public WorkspaceJournalRetentionService(
         WorkspaceCoordinatorStore store,
         TimeProvider clock,
         ILogger<WorkspaceJournalRetentionService> logger,
         TimeSpan? startupDelay = null,
-        TimeSpan? interval = null)
+        TimeSpan? interval = null,
+        RuAgent.Harness.Persistence.FileCheckpoints.SqliteFileCheckpointStore? checkpoints = null)
     {
+        _checkpoints = checkpoints;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -69,12 +75,28 @@ public sealed class WorkspaceJournalRetentionService : BackgroundService
                     result.RemovedByBudget);
             }
 
+            await ExpireCheckpointContentAsync(cancellationToken).ConfigureAwait(false);
             return result;
         }
         catch (HarnessStoreException error)
         {
             _logger.LogWarning(error, "Workspace change journal retention pass failed; it will run again later");
             return null;
+        }
+    }
+
+    private async Task ExpireCheckpointContentAsync(CancellationToken cancellationToken)
+    {
+        if (_checkpoints is null) return;
+        try
+        {
+            var expired = await _checkpoints.ExpireContentAsync(_clock.GetUtcNow() - CheckpointContentRetention, cancellationToken)
+                .ConfigureAwait(false);
+            if (expired > 0) _logger.LogInformation("File checkpoint retention dropped {Expired} old pre-images", expired);
+        }
+        catch (HarnessStoreException error)
+        {
+            _logger.LogWarning(error, "File checkpoint retention pass failed; it will run again later");
         }
     }
 }

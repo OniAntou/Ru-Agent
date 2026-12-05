@@ -110,6 +110,25 @@ internal static class PublicHostServiceRegistration
             new WorkspaceCoordinatorStore(services.GetRequiredService<HarnessSqliteOptions>()));
         services.AddSingleton<WorkspaceExternalChangeMonitor>();
         services.AddHostedService<WorkspaceJournalRetentionService>();
+        // Session rewind file checkpoints (ADR 0059): the Broker reports each structured file
+        // change through the recorder; the rewind service restores through the Broker.
+        services.AddSingleton(services => new RuAgent.Harness.Persistence.FileCheckpoints.SqliteFileCheckpointStore(
+            services.GetRequiredService<HarnessSqliteOptions>()));
+        services.AddSingleton<RuBackend.Harness.FileCheckpoints.FileCheckpointRecorder>();
+        services.AddSingleton(services => new RuBackend.Harness.FileCheckpoints.SessionRewindService(
+            services.GetRequiredService<ISessionStore>(),
+            services.GetRequiredService<RuAgent.Harness.Persistence.FileCheckpoints.SqliteFileCheckpointStore>(),
+            services.GetRequiredService<IWorkspaceJournalProtector>(),
+            async (workspaceId, ct) =>
+            {
+                var stored = await services.GetRequiredService<SqliteWorkspaceStore>()
+                    .GetAsync(new WorkspaceId(workspaceId), ct).ConfigureAwait(false);
+                return stored is null
+                    ? null
+                    : await services.GetRequiredService<WorkspaceTrustService>().DecryptCanonicalRootAsync(stored, ct)
+                        .ConfigureAwait(false);
+            },
+            services.GetRequiredService<ILogger<RuBackend.Harness.FileCheckpoints.SessionRewindService>>()));
         services.AddSingleton<WorkspaceTrustRequestStore>(services =>
             new WorkspaceTrustRequestStore(services.GetRequiredService<HarnessSqliteOptions>()));
         services.AddSingleton<WorkspaceTrustService>();
@@ -297,6 +316,7 @@ internal static class PublicHostServiceRegistration
             programJournal: services.GetRequiredService<HarnessPayloadStore>(),
             computer: services.GetRequiredService<RuAgent.Broker.Tools.Computer.ComputerUseService>(),
             browser: services.GetRequiredService<RuAgent.Broker.Tools.Browser.BrowserUseService>(),
+            fileCheckpoints: services.GetRequiredService<RuBackend.Harness.FileCheckpoints.FileCheckpointRecorder>(),
             webSearchKeys: new RuBackend.Providers.CredentialWebSearchKeySource(
                 services.GetRequiredService<ISettingsStore>(),
                 services.GetRequiredService<ICredentialStore>(),

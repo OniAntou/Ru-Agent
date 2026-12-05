@@ -23,6 +23,7 @@ public sealed partial class BrokerExecutionRuntime : IDisposable
     private readonly Func<string, SessionTaskRequest, JsonObject>? _sessionTasksHandler;
     private readonly Func<string, Task>? _sessionClosedHandler;
     private readonly Func<string, Task>? _sessionGrantsRevokedHandler;
+    private readonly Func<string, string, Func<Task<RuAgent.Protocol.Subagents.SubagentApplyOutcome>>, Task<RuAgent.Protocol.Subagents.SubagentApplyOutcome>>? _withFileCheckpoints;
     private readonly PendingApprovalStore _pendingV2;
     private readonly ApprovalTokenService _authTokens;
     private readonly IReadOnlyList<string>? _advertisedCapabilities;
@@ -105,6 +106,7 @@ public sealed partial class BrokerExecutionRuntime : IDisposable
         _sessionTasksHandler = backend.SessionTasksHandler;
         _sessionClosedHandler = backend.SessionClosedHandler;
         _sessionGrantsRevokedHandler = backend.SessionGrantsRevokedHandler;
+        _withFileCheckpoints = backend.WithFileCheckpoints;
         _pendingV2 = pendingV2Store ?? new PendingApprovalStore();
         _authTokens = approvalTokenService ?? new ApprovalTokenService();
         _advertisedCapabilities = advertisedCapabilities;
@@ -544,7 +546,8 @@ public sealed partial class BrokerExecutionRuntime : IDisposable
         Func<string, SessionTaskRequest, JsonObject>? SessionTasksHandler,
         Func<string, Task>? SessionClosedHandler,
         Func<string, Task>? SessionGrantsRevokedHandler = null,
-        Func<AgentEnvelope, CanonicalCommandIntent, CancellationToken, TerminalOutputDeltaHandler?, Task<ToolResult>>? AuthenticatedTerminalHandler = null)
+        Func<AgentEnvelope, CanonicalCommandIntent, CancellationToken, TerminalOutputDeltaHandler?, Task<ToolResult>>? AuthenticatedTerminalHandler = null,
+        Func<string, string, Func<Task<RuAgent.Protocol.Subagents.SubagentApplyOutcome>>, Task<RuAgent.Protocol.Subagents.SubagentApplyOutcome>>? WithFileCheckpoints = null)
     {
         public static ToolExecutionBackend From(ToolExecutionService tools)
         {
@@ -555,7 +558,8 @@ public sealed partial class BrokerExecutionRuntime : IDisposable
                 tools.HandleSessionTasks,
                 tools.RemoveSessionAsync,
                 tools.RevokeSessionGrantsAsync,
-                tools.ExecuteAuthenticatedV2Async);
+                tools.ExecuteAuthenticatedV2Async,
+                tools.WithFileCheckpointsAsync);
         }
     }
 }

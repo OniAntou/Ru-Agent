@@ -61,7 +61,7 @@ implementation](https://github.com/dotnet/efcore/blob/v10.0.11/src/Microsoft.Dat
 disposes the reader in `ExecuteNonQuery`, which can suppress errors from later
 batch statements. Release migration tests build the original released v18 DDL and frozen
 development DDL independently of current schema creation. The selected upgrade suffix commits atomically
-at v43. Version 29 consolidated earlier development changes; v30
+at v44. Version 29 consolidated earlier development changes; v30
 normalizes retained conversation history and source receipts. Version 31 adds
 context mutation fences and indexed compaction/intent lookup; v32 indexes exact
 execution-request provenance. The schema keeps this index, but verification no longer reads the
@@ -612,6 +612,25 @@ The canonical data-location contract is documented in
 [ADR 0004](../adr/0004-canonical-ru-data-location.md).
 
 
+
+## File checkpoints
+
+Schema v44 adds `agent_file_checkpoints` and `agent_file_checkpoint_gaps`
+([ADR 0059](../adr/0059-session-rewind-restores-files.md)). `FileMutationGuard`
+reports each change it verifies to an async-local capture scope. `ToolExecutionService`
+opens the scope per tool call, and the subagent apply opens one per root run. The
+scope is flushed to `FileCheckpointRecorder` even when the call fails.
+
+The recorder keeps one row per root run and file: the earliest pre-image (encrypted
+with the workspace journal key, at most 4 MiB per file and 64 MiB per run) and the
+latest after-hash. A row is marked broken when its hashes stop chaining. Internal
+runs record nothing. A failed flush writes a gap row.
+
+`SessionRewindService` plans a rewind from the runs created at or after the earliest
+removed run. It rewinds the chat, then restores through `FileCheckpointRestorer`,
+which writes only when the file still holds the agent's last hash. It then drops
+the rewound runs' rows. Retention expires pre-images after 30 days and keeps the
+rows for reporting.
 
 ## Session Work State
 

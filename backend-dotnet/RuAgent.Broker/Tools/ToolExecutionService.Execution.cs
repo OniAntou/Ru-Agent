@@ -284,6 +284,10 @@ public sealed partial class ToolExecutionService
             TerminalOutput = output,
         };
         ToolExecutionOutcome outcome;
+        // Every change the guard makes during this call is recorded for session rewind; the
+        // scope is flushed even when the tool failed, was cancelled or timed out, since those
+        // are the calls that can leave partial writes behind.
+        using var checkpoints = BeginFileCheckpoints(context);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (!OwnsToolDeadline(ReadString(request.Payload, "tool_id")))
         {
@@ -396,6 +400,7 @@ public sealed partial class ToolExecutionService
             ToolVerificationStates.NotRequired);
         }
 
+        await FlushFileCheckpointsAsync(runId, checkpoints).ConfigureAwait(false);
         if (binding.Manifest.Id is "powershell" or "run_process" && context.AuthorizedTerminalIntent is { } terminalIntent)
             AddVerificationIdentity(outcome.Output, terminalIntent);
         outcome = outcome with

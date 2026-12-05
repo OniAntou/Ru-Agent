@@ -530,7 +530,11 @@ sequential, with execution authority and retained-run continuation unchanged.
 
 Conversation history is retained as indexed message rows; GUI and CLI read bounded
 pages with absolute indices. Rewind invalidates older history cursors, while append
-preserves older-page navigation. The initial display window is not a retention
+preserves older-page navigation. A rewind with `restore_files` also puts back the files
+the rewound root runs changed through structured file tools. It restores a file only
+when the file still holds what the agent left, names every file it leaves unchanged,
+and refuses while a run of the session is working. Terminal and git changes are not
+restored ([ADR 0059](../adr/0059-session-rewind-restores-files.md)). The initial display window is not a retention
 policy. See [database maintenance](database-maintenance.md) for full-history export,
 backup/restore and opt-in pruning.
 

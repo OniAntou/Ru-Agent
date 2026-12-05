@@ -42,7 +42,6 @@ public sealed partial class WelcomeOverlay
         Width = viewportWidth;
         Height = viewportHeight;
         _content.MaxWidth = Math.Min(480, Math.Max(0, viewportWidth - 48));
-        _brandHost.Width = Math.Min(340, _content.MaxWidth);
-        _brandHost.Height = viewportHeight < 300 ? 56 : 76;
+        SizeMark(compact: viewportHeight < 300);
     }
 }

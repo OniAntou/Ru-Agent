@@ -291,7 +291,7 @@ public sealed class VisualPolishContractTests
         foreach (var token in new[]
                  {
                      "RuCanvasBrush", "RuSurfaceBrush", "RuInkBrush", "RuMutedBrush",
-                     "RuLineBrush", "RuBrandGreenBrush", "RuInfoBrush", "RuDangerBrush",
+                     "RuLineBrush", "RuBrandGreenBrush", "RuDangerBrush",
                  })
         {
             Assert.Contains(token, overlay, StringComparison.Ordinal);

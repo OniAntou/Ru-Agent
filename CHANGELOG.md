@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: A new startup screen: the app icon is drawn stroke by stroke above "Ru Agent" and repeats while
+  loading, with the version in the corner. The meteor shower, vignette, zoom and colour wave are gone, and the
+  status line appears only when startup takes more than two seconds or fails.
+
 - **feat(rewind)**: Rewind can put back the files the rewound turns changed. "Rewind to here" lists each file the
   agent changed after that message and offers "Rewind chat and files", "Rewind chat only" or Cancel. A file is
   restored only when it still holds what the agent left. A file changed since by you or another tool, a protected

@@ -47,24 +47,35 @@ public sealed class WelcomeOverlayContractTests
     }
 
     [Fact]
-    public void WelcomeOverlay_gates_decorative_motion_and_cleans_up_on_disposal()
+    public void WelcomeOverlay_loops_its_mark_only_while_loading_and_cleans_up_on_disposal()
     {
-        // The backdrop is the meteor shower; the meteor field and the wave timer both follow OS preferences.
         var source = GuiSource.ViewText("WelcomeOverlay");
 
-        Assert.DoesNotContain("BackgroundPaths", source, StringComparison.Ordinal);
+        var loop = GuiSource.MethodBody(source, "StartBrandLoop");
+        Assert.Contains("UiTiming.AnimationsEnabled", loop, StringComparison.Ordinal);
+        Assert.Contains("_markLooping ||", loop, StringComparison.Ordinal);
+        Assert.Contains("AnimationIterationBehavior.Forever", loop, StringComparison.Ordinal);
+        Assert.Contains("StartBrandLoop", GuiSource.MethodBody(source, "OnLoaded"), StringComparison.Ordinal);
+        // Stopping removes the clip, which leaves the complete mark.
+        Assert.Contains("Clip = null", GuiSource.MethodBody(source, "StopBrandMotion"), StringComparison.Ordinal);
+        Assert.Contains("StopBrandMotion", GuiSource.MethodBody(source, "NotifyReady"), StringComparison.Ordinal);
+        // Turning animations off mid-load completes the mark.
+        Assert.Contains("StopBrandMotion", GuiSource.MethodBody(source, "OnWatchTick"), StringComparison.Ordinal);
+        // No backdrop, camera or per-frame loop sits behind the mark.
+        Assert.DoesNotContain("MeteorShowerField", source, StringComparison.Ordinal);
         Assert.DoesNotContain("CompositionTarget.Rendering", source, StringComparison.Ordinal);
-        var pulse = GuiSource.MethodBody(source, "StartLoadingSweep");
-        Assert.Contains("UiTiming.AnimationsEnabled", pulse, StringComparison.Ordinal);
-        // The wave on the wordmark is the loader: no separate rail or sweep remains.
-        Assert.Contains("StartWaveMotion", pulse, StringComparison.Ordinal);
-        Assert.DoesNotContain("_accent", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("_wordmark", pulse, StringComparison.Ordinal);
+        Assert.Contains("StopBrandMotion", GuiSource.MethodBody(source, "CompleteDismiss"), StringComparison.Ordinal);
         Assert.Contains("StopBrandMotion", GuiSource.MethodBody(source, "Dispose"), StringComparison.Ordinal);
         Assert.Contains("_watchTimer?.Stop()", GuiSource.MethodBody(source, "Dispose"), StringComparison.Ordinal);
-        Assert.Contains("UiTiming.AnimationsEnabled", GuiSource.MethodBody(source, "OnWaveTick"), StringComparison.Ordinal);
-        Assert.Contains("StopWaveMotion", GuiSource.MethodBody(source, "StopBrandMotion"), StringComparison.Ordinal);
-        Assert.Contains("DisposeBackdrop", GuiSource.MethodBody(source, "Dispose"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Status_text_waits_for_a_slow_start_and_shows_at_once_on_an_error()
+    {
+        var source = GuiSource.ViewText("WelcomeOverlay");
+        Assert.Contains("_statusLabel.Opacity = 1", GuiSource.MethodBody(source, "OnWatchTick"), StringComparison.Ordinal);
+        Assert.Contains("_statusLabel.Opacity = 1", GuiSource.MethodBody(source, "NotifyReady"), StringComparison.Ordinal);
+        Assert.DoesNotContain("_statusLabel.Visibility", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -93,7 +104,7 @@ public sealed class WelcomeOverlayContractTests
     }
 
     [Fact]
-    public void GUI_brand_uses_native_type_instead_of_blocky_art()
+    public void GUI_brand_pairs_the_icon_mark_with_native_type_not_terminal_art()
     {
         var source = GuiSource.ViewText("WelcomeOverlay");
         Assert.Contains("RuUiFontFamily", source, StringComparison.Ordinal);

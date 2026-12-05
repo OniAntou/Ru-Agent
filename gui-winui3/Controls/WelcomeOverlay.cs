@@ -9,18 +9,17 @@ using RuApp.Services;
 namespace RuApp.Controls;
 
 /// <summary>
-/// GUI startup identity: native Inter wordmark with a colour wave, over the meteor shower.
-/// Startup never waits for the animation.
+/// GUI startup identity: the app icon is drawn stroke by stroke, on a loop, above the Inter wordmark. Status text
+/// appears only when startup is slow or fails. Startup never waits for the animation.
 /// </summary>
 public sealed partial class WelcomeOverlay : Grid, IDisposable
 {
     private readonly StackPanel _content;
-    private readonly Viewbox _brandHost;
     private readonly TextBlock _wordmark;
     private readonly TextBlock _statusLabel;
+    private readonly TextBlock _versionLabel;
     private readonly TextBlock _slowHint;
     private readonly Button _continueButton;
-    private readonly TranslateTransform _brandSlide = new();
     private bool _isDismissed;
     private bool _isReady;
     private bool _hasError;
@@ -35,22 +34,20 @@ public sealed partial class WelcomeOverlay : Grid, IDisposable
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
         AutomationProperties.SetName(this, "Ru Agent startup");
-        InitializeBackdrop();
         var font = (FontFamily)Application.Current.Resources["RuUiFontFamily"];
-        _wordmark = BuildWordmark(font);
-        var wordmark = new StackPanel { Orientation = Orientation.Horizontal };
-        wordmark.Children.Add(_wordmark);        _brandHost = new Viewbox
+        BuildMark();
+        _wordmark = new TextBlock
         {
-            Child = wordmark, Width = 340, Height = 76,
-            Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 18), RenderTransform = _brandSlide,
+            Text = "Ru Agent", FontFamily = font, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 16),
         };
         _statusLabel = new TextBlock
         {
             Text = "Getting Ru ready…", FontFamily = font, FontSize = 13,
             TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
             LineHeight = 20, MinHeight = 20,
+            // Laid out from the start so revealing it never moves the mark; automation reads it throughout.
+            Opacity = 0,
         };
         AutomationProperties.SetLiveSetting(_statusLabel, AutomationLiveSetting.Polite);
         _slowHint = new TextBlock
@@ -75,7 +72,8 @@ public sealed partial class WelcomeOverlay : Grid, IDisposable
             MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _content.Children.Add(_brandHost);
+        _content.Children.Add(_mark);
+        _content.Children.Add(_wordmark);
         _content.Children.Add(_statusLabel);
         _content.Children.Add(_slowHint);
         _content.Children.Add(_continueButton);
@@ -89,7 +87,13 @@ public sealed partial class WelcomeOverlay : Grid, IDisposable
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
         Children.Add(contentScroller);
-        AttachCamera(contentScroller);
+        _versionLabel = new TextBlock
+        {
+            Text = RuAgent.Updates.InstalledRelease.SoftwareVersion, FontFamily = font, FontSize = 11,
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(16, 0, 0, 12),
+        };
+        Children.Add(_versionLabel);
         ApplyTheme();
         SizeChanged += (_, _) => ApplyResponsiveLayout();
         ActualThemeChanged += (_, _) => ApplyTheme();
@@ -103,8 +107,9 @@ public sealed partial class WelcomeOverlay : Grid, IDisposable
     private void ApplyTheme()
     {
         Background = ThemeBrush("RuCanvasBrush");
-        ApplyBackdropTheme();
-        ApplyWordmarkResting();
+        ApplyMarkTheme();
+        _wordmark.Foreground = ThemeBrush("RuInkBrush");
+        _versionLabel.Foreground = ThemeBrush("RuMutedBrush");
         _statusLabel.Foreground = ThemeBrush(_hasError ? "RuDangerBrush" : "RuMutedBrush");
         _slowHint.Foreground = ThemeBrush("RuMutedBrush");
         _continueButton.Foreground = ThemeBrush("RuInkBrush");
@@ -138,7 +143,8 @@ public sealed partial class WelcomeOverlay : Grid, IDisposable
         ApplyTheme();
         if (isError)
         {
-            StopBrandMotion(settle: true);
+            StopBrandMotion();
+            _statusLabel.Opacity = 1;
             _continueButton.Visibility = Visibility.Visible;
             if (IsLoaded) _continueButton.Focus(FocusState.Programmatic);
             return;

@@ -57,7 +57,8 @@ workspace trust).
   dark visual language rather than replacing it.
 - Name and wordmark: "ru agent" (`docs/assets/wordmark-clean.svg`, `wordmark.svg`).
 - GUI wordmarks use smooth Inter typography; blocky lettering belongs to the CLI
-  (user decision, 2026-10-24). The desktop startup animation follows this distinction.
+  (user decision, 2026-10-24). The desktop startup screen draws the app's pixel icon
+  stroke by stroke on a loop above an Inter "Ru Agent", flat and without effects (user decision, 2026-12-05).
 
 ## Evidence on Hand
 

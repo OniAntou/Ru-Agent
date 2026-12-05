@@ -71,32 +71,21 @@ Current reference. [System ownership](../architecture.md) · [Domain glossary](.
 
 ## Startup screen
 
-The desktop startup wordmark is "Ru Agent" written out in Inter, one run per letter
-(`WelcomeOverlay.Wave.cs`). While the app loads, a colour wave travels through the letters:
-each takes its colour from a point on a looping ink, brand green, info blue, ink ramp
-(`StartupWordmarkWave`, 3.6 s per loop), offset by a fixed share of a loop per letter so the colour
-moves through the word. The wave is the loading indicator: there is no progress rail or sweep.
-Ready, error and reduced motion use the resting colours instead: Ru in the brand green, Agent in
-ink, and grey after an error. There is no glow or gradient on the text.
+The startup screen is the app icon above "Ru Agent" in Inter on the plain canvas, with the
+software version in the bottom-left corner. The icon is five rectangles on a 4 × 6 grid
+(`WelcomeOverlay.Mark.cs`), filled with the brand green and grey after an error. While loading,
+a Composition inset clip draws each block along its stroke, holds the mark, retracts each block
+the same way and repeats every 3.2 s. There is no fade, movement, glow or backdrop. The complete
+mark is the resting state, used on errors and for reduced motion.
 
-The backdrop is the app's own meteor shower (`MeteorShowerField`, also the Meteor Shower theme's
-backdrop), not a separate field. It runs while loading and stops on an error, when Windows
-animations are off, in high contrast, and on dismissal. A neutral Composition vignette
-(`WelcomeOverlay.Vignette.cs`, black corners, clear centre, no brand colour) frames the screen in
-Dark only; it is hidden in Light and in high contrast. A slow push-in (16 seconds, ease-out)
-scales the meteor field (5%) and the wordmark (9%) at different rates so they read as depth; on
-ready the push continues for the 180 ms exit and the wordmark swells as the screen clears.
-
-`WelcomeOverlay` owns layout/status and its Motion partial owns a bounded entrance and the exit;
-the Backdrop partial owns the meteor field and the 50 ms timer that drives the wave. Real startup
-readiness interrupts the entrance; there is no minimum display time, invented percentage or
-completion delay, and the colour wave exposes nothing to automation. Large text and narrow/short
-windows scale the wordmark down inside a scrollable content host. The content StackPanel
-explicitly centers on both axes. The overlay is pinned to the actual `XamlRoot.Size`, aligned
-top-left, and follows viewport changes rather than inheriting a possibly wider shell layout. Its
-Layout partial releases the XamlRoot subscription on unload/close. The wave timer stops on
-readiness, error, exit, unload and disposal; the display never waits for a wave cycle. No web
-surface or per-frame rendering event is used.
+`WelcomeOverlay` owns layout/status, its Mark partial the loop and its Motion partial the watch
+timer and the 180 ms fade out. Real startup readiness does not wait for a cycle; there is no
+minimum display time, invented percentage or completion delay. The status line is laid out and
+exposed to automation from the start but only drawn after two seconds or on an error. The content
+StackPanel explicitly centers on both axes inside a scrollable host, and short windows use a
+smaller mark. The overlay is pinned to the actual `XamlRoot.Size`, aligned top-left, and follows
+viewport changes rather than inheriting a possibly wider shell layout. Its Layout partial
+releases the XamlRoot subscription on unload/close.
 
 `StartupScreenPresentation` maps the shell's startup phase to reader-facing copy.
 Host readiness waits for `MainWindow` to compose the chat surface before dismissal;
@@ -105,12 +94,10 @@ the screen. Slow startup shows a factual hint after eight seconds. Missing-root,
 Host failure and unexpected startup exceptions stop motion and remain visible with
 an Open app action; Enter/Space also dismiss those settled error states.
 
-The loading watch checks the shared OS animation gate every 250 ms, replacing
-motion with the resting wordmark and a still backdrop when animations are disabled,
-including live changes.
-Unloading/window close stops timers and storyboards and completes any pending
-dismissal task; repeated dismissal shares the in-flight completion. Ready/error
-status is applied immediately and announced politely rather than delayed by a fade.
+The loading watch checks the shared OS animation gate every 250 ms, stopping or resuming the
+loop on live changes. Dismissal, errors, unloading and window close stop the loop; repeated
+dismissal shares the in-flight completion. Ready/error status is applied immediately and
+announced politely rather than delayed by a fade.
 ## Model picker loading
 
 `ChatModelPickerViewModel` refreshes the selected provider in parallel with the

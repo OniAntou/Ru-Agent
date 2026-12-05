@@ -24,8 +24,13 @@ namespace RuApp.Controls
 
         private static readonly FontFamily UiFont = new FontFamily("ms-appx:///Assets/Fonts/Inter-Variable.ttf#Inter, Segoe UI Variable, Segoe UI, Segoe UI Emoji");
         private static readonly FontFamily DisplayFont = new FontFamily("ms-appx:///Assets/Fonts/Inter-Variable.ttf#Inter, Segoe UI Variable, Segoe UI, Segoe UI Emoji");
+        // Draws both task boxes as plain text glyphs of one size; the UI font's fallback
+        // paints the ticked one as a coloured emoji.
+        private static readonly FontFamily SymbolFont = new FontFamily("Segoe UI Symbol");
         private static readonly FontFamily MonoFont = new FontFamily("Cascadia Code, Consolas");
         private readonly RichTextBlock _richTextBlock;
+        private readonly Canvas _quoteBars = new() { IsHitTestVisible = false };
+        private readonly Grid _surface = new();
         private readonly List<(FrameworkElement Element, double Inset)> _embeddedBlocks = [];
 
         public static readonly DependencyProperty MarkdownTextProperty =
@@ -83,9 +88,19 @@ namespace RuApp.Controls
                 _richTextBlock.Foreground = Foreground;
             });
             RegisterPropertyChangedCallback(Control.FontSizeProperty, (_, _) => RenderMarkdown());
-            Content = _richTextBlock;
-            _richTextBlock.SizeChanged += (_, _) => ResizeEmbeddedBlocks();
-            ActualThemeChanged += (_, _) => RedrawForTheme();
+            _surface.Children.Add(_quoteBars);
+            _surface.Children.Add(_richTextBlock);
+            Content = _surface;
+            _richTextBlock.SizeChanged += (_, _) =>
+            {
+                ResizeEmbeddedBlocks();
+                QueueQuoteBars();
+            };
+            ActualThemeChanged += (_, _) =>
+            {
+                RedrawForTheme();
+                QueueQuoteBars();
+            };
         }
 
         // InlineUIContainer measures its child to content, even in a stretched
@@ -161,7 +176,7 @@ namespace RuApp.Controls
 
             try
             {
-                var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_richTextBlock);
+                var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_surface);
                 var compositor = visual.Compositor;
                 var duration = TimeSpan.FromMilliseconds(Services.UiTiming.ReplyTextArrivalMilliseconds);
 
@@ -187,7 +202,7 @@ namespace RuApp.Controls
                 Services.GuiDiagnosticWriter.AppendTraceLine($"[MarkdownBlock] Arrival animation failed: {error.Message}");
                 try
                 {
-                    Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_richTextBlock).Opacity = 1f;
+                    Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_surface).Opacity = 1f;
                 }
                 catch (Exception restoreError)
                 {
@@ -240,6 +255,17 @@ namespace RuApp.Controls
         /// <summary>The reference marker a footnote link carried in the source.</summary>
         internal static string FootnoteMarker(FootnoteLink link) =>
             "[" + (link.Footnote?.Label ?? "^" + link.Index) + "]";
+
+        /// <summary>
+        /// What leads a list item. A task item's checkbox replaces the bullet and follows
+        /// an ordered number.
+        /// </summary>
+        internal static string ListMarker(bool ordered, int number, bool? taskChecked)
+        {
+            string box = taskChecked switch { true => "\u2611  ", false => "\u2610  ", null => string.Empty };
+            if (ordered) return $"{number}.  {box}";
+            return box.Length > 0 ? box : "\u2022  ";
+        }
 
         /// <summary>The source number of an ordered list; unordered lists use 1.</summary>
         internal static int OrderedListStart(ListBlock list) =>
@@ -430,7 +456,8 @@ namespace RuApp.Controls
             Brush? foreground,
             Action<FrameworkElement, double> fitBlock,
             Action<string>? openLocalLink,
-            MarkdownPictureContext? pictures = null)
+            MarkdownPictureContext? pictures = null,
+            List<QuoteSpan>? quotes = null)
         {
             /// <summary>Line height tracks the reader's size choice (22px at 14).</summary>
             private double TextLineHeight => LineHeightFor(bodySize);
@@ -461,14 +488,18 @@ namespace RuApp.Controls
                 var rows = new List<Paragraph>();
                 int number = OrderedListStart(list);
                 var items = list.OfType<Markdig.Syntax.ListItemBlock>()
-                    .Select(item => (Item: item, Marker: list.IsOrdered ? $"{number++}.  " : "\u2022  "))
-                    .Select(row => (row.Item, row.Marker, Width: MarkerWidth(row.Marker)))
+                    .Select(item => (Item: item, Task: TaskState(item)))
+                    .Select(row => (row.Item, row.Task,
+                        Marker: ListMarker(list.IsOrdered, number++, row.Task)))
+                    .Select(row => (row.Item, row.Marker, row.Task, Width: MarkerWidth(row.Marker)))
                     .ToArray();
                 // One text column per list, set by its widest marker ("10." beside "9.").
                 double column = items.Length > 0 ? items.Max(row => row.Width) : 0;
-                foreach (var (item, marker, width) in items)
+                foreach (var (item, marker, task, width) in items)
                 {
-                    rows.AddRange(BuildListItem(item, marker, width, column, indent));
+                    // A task's own text starts with a space, which completes its marker.
+                    string shown = task is null ? marker : marker[..^1];
+                    rows.AddRange(BuildListItem(item, shown, width, column, indent));
                 }
 
                 // Items sit close together; the list as a whole keeps its distance from what follows.
@@ -481,19 +512,38 @@ namespace RuApp.Controls
                 return rows;
             }
 
+            /// <summary>A marker as runs: any number in the UI font, a task box in the symbol font.</summary>
+            private IEnumerable<Run> MarkerRuns(string marker)
+            {
+                int box = marker.IndexOfAny(['\u2610', '\u2611']);
+                if (box != 0)
+                    yield return new Run { Text = box < 0 ? marker : marker[..box], FontFamily = UiFont, FontSize = bodySize };
+                if (box >= 0)
+                    yield return new Run { Text = marker[box..], FontFamily = SymbolFont, FontSize = bodySize };
+            }
+
+            private static bool? TaskState(Markdig.Syntax.ListItemBlock item) =>
+                item.Count > 0 && item[0] is ParagraphBlock { Inline.FirstChild: TaskList task }
+                    ? task.Checked
+                    : null;
+
             /// <summary>The advance of a marker, trailing spaces included (a lone measure trims them).</summary>
             private double MarkerWidth(string marker)
             {
                 if (MarkerWidths.TryGetValue((marker, bodySize), out double known)) return known;
 
-                double Measure(string text)
+                // The last space is measured in the UI font: a task's comes from its own text.
+                double Measure(string lead, string tail)
                 {
-                    var probe = new TextBlock { Text = text, FontFamily = UiFont, FontSize = bodySize };
+                    var probe = new TextBlock { FontSize = bodySize };
+                    if (lead.Length > 0)
+                        foreach (var run in MarkerRuns(lead)) probe.Inlines.Add(run);
+                    probe.Inlines.Add(new Run { Text = tail, FontFamily = UiFont, FontSize = bodySize });
                     probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
                     return probe.DesiredSize.Width;
                 }
 
-                return MarkerWidths[(marker, bodySize)] = Math.Max(0, Measure(marker + "x") - Measure("x"));
+                return MarkerWidths[(marker, bodySize)] = Math.Max(0, Measure(marker[..^1], marker[^1..] + "x") - Measure(string.Empty, "x"));
             }
 
             private List<Paragraph> BuildListItem(Markdig.Syntax.ListItemBlock listItem, string marker,
@@ -523,7 +573,7 @@ namespace RuApp.Controls
                         {
                             // Hanging indent: wrapped lines return under the text, not the marker.
                             current.TextIndent = -markerWidth;
-                            current.Inlines.Add(new Run { Text = marker, FontFamily = UiFont, FontSize = bodySize });
+                            foreach (var run in MarkerRuns(marker)) current.Inlines.Add(run);
                         }
                     }
 
@@ -595,19 +645,24 @@ namespace RuApp.Controls
             private List<Paragraph> Quote(QuoteBlock quote, int indent)
             {
                 var rows = new List<Paragraph>();
+                int nested = quotes?.Count ?? 0;
                 foreach (var child in quote)
                 {
                     foreach (var row in BuildBlocks(child, indent))
                     {
-                        // The quote bar owns the left edge, so a quoted list does not hang.
-                        row.TextIndent = 0;
-                        row.Margin = new Thickness(16 + indent * 20, row.Margin.Top, row.Margin.Right, row.Margin.Bottom);
+                        row.Margin = new Thickness(row.Margin.Left + QuoteInset, row.Margin.Top, row.Margin.Right, row.Margin.Bottom);
                         row.Foreground = MutedOrDefault();
-                        // RichText paragraphs carry no border, so the accent bar
-                        // is a muted glyph run keeping the quote selectable.
-                        row.Inlines.Insert(0, new Run { Text = "▌ ", FontFamily = UiFont, FontSize = bodySize, Foreground = MutedOrDefault() });
                         rows.Add(row);
                     }
+                }
+
+                if (quotes is not null && rows.Count > 0)
+                {
+                    // Bars of quotes inside this one move in with their rows.
+                    for (int index = nested; index < quotes.Count; index++)
+                        quotes[index] = quotes[index] with { Left = quotes[index].Left + QuoteInset };
+                    // RichText paragraphs carry no border: the bar is drawn beside them.
+                    quotes.Add(new QuoteSpan(rows[0], rows[^1], indent * 20 + 2));
                 }
 
                 return rows;
@@ -635,13 +690,8 @@ namespace RuApp.Controls
             {
                 switch (inline)
                 {
-                    case TaskList task:
-                        target.Add(new Run
-                        {
-                            Text = task.Checked ? "\u2612  " : "\u2610  ",
-                            FontFamily = UiFont,
-                            FontSize = size,
-                        });
+                    case TaskList:
+                        // The checkbox is the item's list marker (see ListMarker).
                         break;
                     case LiteralInline literal:
                         target.Add(CreateRun(literal.Content.ToString(), size, weight, fontFamily));

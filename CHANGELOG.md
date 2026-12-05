@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: A quote in a reply has one continuous bar beside all its lines, and a task list shows its checkbox in
+  place of the bullet, with a plain ticked box instead of the crossed one.
+
 - **feat(gui)**: Replies read more evenly: wrapped list lines align under their text, line height, paragraph and
   list spacing are tighter, and inline code is slightly smaller. A streaming reply now types out in small steps
   instead of jumping with each burst; with Windows animations off it appears as it arrives.

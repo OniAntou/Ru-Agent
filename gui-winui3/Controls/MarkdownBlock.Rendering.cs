@@ -7,7 +7,7 @@ namespace RuApp.Controls;
 public sealed partial class MarkdownBlock
 {
     private sealed record RenderedBlock(MarkdownRenderKey Key, Paragraph[] Paragraphs,
-        List<(FrameworkElement Element, double Inset)> Embedded, bool Settled);
+        List<(FrameworkElement Element, double Inset)> Embedded, bool Settled, List<QuoteSpan> Quotes);
 
     private readonly List<RenderedBlock> _renderedBlocks = [];
 
@@ -29,10 +29,11 @@ public sealed partial class MarkdownBlock
             var embedded = new List<(FrameworkElement Element, double Inset)>();
             bool settled = MarkdownPictures.IsSettled(index, document.Count, IsStreaming);
             var pictures = new MarkdownPictureContext(settled, style);
+            var quotes = new List<QuoteSpan>();
             var renderer = new BlockRenderer(bodySize, Foreground,
-                (element, inset) => FitEmbeddedBlock(element, inset, embedded), OpenLocalLink, pictures);
+                (element, inset) => FitEmbeddedBlock(element, inset, embedded), OpenLocalLink, pictures, quotes);
             var paragraphs = renderer.BuildBlocks(document[index], 0).ToArray();
-            staged.Add(new(keys[index], paragraphs, embedded, settled));
+            staged.Add(new(keys[index], paragraphs, embedded, settled, quotes));
         }
 
         int paragraphCount = _renderedBlocks.Take(retained).Sum(row => row.Paragraphs.Length);
@@ -46,6 +47,7 @@ public sealed partial class MarkdownBlock
         }
         _embeddedBlocks.Clear();
         foreach (var row in _renderedBlocks) _embeddedBlocks.AddRange(row.Embedded);
+        QueueQuoteBars();
     }
 
     /// <summary>Pictures take the reader's theme, text color and size.</summary>

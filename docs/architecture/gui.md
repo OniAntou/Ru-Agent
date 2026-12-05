@@ -829,8 +829,12 @@ Deny and ask rules retain pattern matching.
 
 Reply prose uses a line height of 1.57 times the body size, 10px after a
 paragraph or list and 4px between list items. A list item hangs its marker: every
-line of text starts at one column set by the list's widest marker (quoted lists
-keep the quote's edge instead). Inline code is 1.5px under the surrounding text.
+line of text starts at one column set by the list's widest marker. A task item's
+checkbox is its marker (after the number in an ordered list), drawn in Segoe UI
+Symbol so the ticked box is not an emoji. A quote indents its rows 16px and
+`MarkdownBlock.QuoteBars.cs` draws one bar per quote on a canvas behind the text,
+placed from character positions after each layout; the bar is not part of the
+selectable text. Inline code is 1.5px under the surrounding text.
 While a reply streams, the view renders it every 50ms and `ReplyTextPacer`
 reveals a fifth of the backlog per render, ending on a word, so provider bursts
 read as typing. Tool activity, steering, settle, reload and adoption flush the

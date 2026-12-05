@@ -94,12 +94,12 @@ internal sealed class SubagentTranscript
         }
         if (_prompt is null)
         {
-            _prompt = new ChatMessageItem { Role = "user", IsObserved = true, SourceRunId = RunId };
+            _prompt = new ChatMessageItem { Role = "user", IsObserved = true, SourceRunId = RunId, HasSentTime = started is not null };
             Messages.Insert(0, _prompt);
         }
         _prompt.Content = task;
         _prompt.CompactAgentActivity = compact;
-        if (started is { } origin) _prompt.Timestamp = origin;
+        if (started is { } origin) { _prompt.HasSentTime = true; _prompt.Timestamp = origin; }
     }
 
     private void ApplyActivities(ChatMessageItem reply, AgentRunActivityReplay replay)

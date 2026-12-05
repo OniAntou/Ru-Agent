@@ -57,6 +57,8 @@ internal static class TranscriptSteerSplitter
                 SourceSteerId = ReplayImageAssignment.SteerIdFromActivityId(steer.Item.ActivityId),
                 Attachments = new ObservableCollection<ImageAttachmentItem>(),
                 MissingImageCount = imageCount,
+                // A steer is sent mid-run and its replayed activity carries no time.
+                HasSentTime = false,
             };
             // Files the steer carried show as chips and its images as a count, as on a reopened turn.
             AttachedPromptDisplay.Apply(said);
@@ -82,6 +84,7 @@ internal static class TranscriptSteerSplitter
             SessionId = source.SessionId,
             SourceRunId = source.SourceRunId,
             SourceMessageIndex = source.SourceMessageIndex,
+            HasSentTime = false,
         };
         var activities = part.OfType<ActivitySegment>().Select(segment => segment.Item).ToList();
         target.Content = string.Concat(part.OfType<TextSegment>().Select(text => text.Text));

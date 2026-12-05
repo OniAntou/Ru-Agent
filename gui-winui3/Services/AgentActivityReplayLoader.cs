@@ -28,7 +28,7 @@ internal static class AgentActivityReplayLoader
         for (int index = 0; index < runs.Count; index++)
         {
             int slot = index;
-            tasks[slot] = LoadSlotAsync(slot, runs[slot].RunId);
+            tasks[slot] = LoadSlotAsync(slot, runs[slot]);
         }
 
         try
@@ -40,26 +40,27 @@ internal static class AgentActivityReplayLoader
             return empty;
         }
 
-        return slots.Select((slot, index) => slot ?? EmptyReplay(runs[index].RunId)).ToArray();
+        return slots.Select((slot, index) => slot ?? EmptyReplay(runs[index])).ToArray();
 
-        async Task LoadSlotAsync(int slot, string runId)
+        async Task LoadSlotAsync(int slot, ApiService.SessionRunRef run)
         {
             try
             {
                 await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    var replay = await listActivities(runId, cancellationToken).ConfigureAwait(false);
+                    var replay = await listActivities(run.RunId, cancellationToken).ConfigureAwait(false);
                     slots[slot] = replay is null
-                        ? EmptyReplay(runId)
+                        ? EmptyReplay(run)
                         : new SessionRunReplay(
-                            runId,
-                            RunActivityPageMerger.Items(replay, runId),
+                            run.RunId,
+                            RunActivityPageMerger.Items(replay, run.RunId),
                             replay.Transcript,
                             // A run still working is drawn by its live feed; rebuilding it from
                             // an older page would replace rows that arrived since the open.
-                            runs[slot].IsTerminal ? replay.NextBeforeSequence : null,
-                            runs[slot].IsTerminal ? replay.OlderCount : 0);
+                            run.IsTerminal ? replay.NextBeforeSequence : null,
+                            run.IsTerminal ? replay.OlderCount : 0,
+                            run.CreatedAt);
                 }
                 finally
                 {
@@ -68,17 +69,18 @@ internal static class AgentActivityReplayLoader
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                slots[slot] = EmptyReplay(runId);
+                slots[slot] = EmptyReplay(run);
             }
             catch (Exception)
             {
                 // A damaged activity read preserves the transcript slot and lets
                 // other runs render instead of shifting later assistant turns.
-                slots[slot] = EmptyReplay(runId);
+                slots[slot] = EmptyReplay(run);
             }
         }
     }
 
-    private static SessionRunReplay EmptyReplay(string runId) =>
-        new(runId, Array.Empty<AgentActivityItem>(), Array.Empty<ApiService.RunTranscriptEntry>());
+    private static SessionRunReplay EmptyReplay(ApiService.SessionRunRef run) =>
+        new(run.RunId, Array.Empty<AgentActivityItem>(), Array.Empty<ApiService.RunTranscriptEntry>(),
+            StartedAt: run.CreatedAt);
 }

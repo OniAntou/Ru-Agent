@@ -1078,20 +1078,26 @@ namespace RuApp.Views
                 }
             }
         }
-        private void OnCopyMessageContentClick(object sender, RoutedEventArgs e)
+        private void OnCopyMessageContentClick(object sender, RoutedEventArgs e) => TryCopyMessage(sender);
+
+        private static bool TryCopyMessage(object sender)
         {
-            if (sender is FrameworkElement element && element.Tag is ChatMessageItem msg && !string.IsNullOrEmpty(msg.Content))
+            if (sender is not FrameworkElement { Tag: ChatMessageItem msg } || string.IsNullOrEmpty(msg.Content))
             {
-                try
-                {
-                    var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
-                    package.SetText(msg.Content);
-                    Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-                }
-                catch (Exception ex)
-                {
-                    GuiDiagnosticWriter.AppendTraceLine($"[ChatView] Error copying content: {ex.Message}");
-                }
+                return false;
+            }
+
+            try
+            {
+                var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                package.SetText(msg.Content);
+                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[ChatView] Error copying content: {ex.Message}");
+                return false;
             }
         }
 

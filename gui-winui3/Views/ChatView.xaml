@@ -56,12 +56,17 @@
 
         <DataTemplate x:Key="UserMessageTemplate" x:DataType="models:ChatMessageItem">
             <!-- More air above than below: the gap marks where a new turn begins. -->
-            <Grid Margin="0,28,0,16" HorizontalAlignment="Stretch">
+            <Grid Margin="0,28,0,0" HorizontalAlignment="Stretch">
                 <Grid x:Name="MessageColumn"
                       HorizontalAlignment="Center"
                       Loaded="OnMessageColumnLoaded">
                     <!-- Attachments have their own row; only the typed text gets a bubble. -->
-                    <StackPanel MaxWidth="{x:Bind ContentWidth, Mode=OneWay}" HorizontalAlignment="Right" Spacing="8">
+                    <!-- The transparent background keeps the pointer "over the message" in
+                         the gaps, so the actions under the bubble stay reachable. -->
+                    <StackPanel MaxWidth="{x:Bind ContentWidth, Mode=OneWay}" HorizontalAlignment="Right" Spacing="8"
+                                Background="Transparent"
+                                PointerEntered="OnUserMessagePointerEntered"
+                                PointerExited="OnUserMessagePointerExited">
                         <StackPanel.ContextFlyout>
                             <MenuFlyout AreOpenCloseAnimationsEnabled="False">
                                 <MenuFlyoutItem Text="Copy" Click="OnCopyMessageContentClick" Tag="{x:Bind}" />
@@ -141,6 +146,24 @@
                                                     Foreground="{StaticResource RuInkBrush}"
                                                     FontFamily="{StaticResource RuUiFontFamily}" />
                         </Border>
+                        <!-- Always laid out and only faded, so hovering never moves the chat. -->
+                        <StackPanel x:Name="UserMessageActions" Opacity="0" Height="24" Margin="0,-8,0,0"
+                                    Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
+                            <TextBlock Text="{x:Bind SentTimeLabel, Mode=OneWay}"
+                                       FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                                       Foreground="{StaticResource RuMutedBrush}"
+                                       VerticalAlignment="Center" />
+                            <Button Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
+                                    Background="Transparent" BorderThickness="0"
+                                    CornerRadius="{StaticResource AppControlCornerRadius}"
+                                    Click="OnCopyUserMessageClick" Tag="{x:Bind}"
+                                    GotFocus="OnUserMessageCopyGotFocus" LostFocus="OnUserMessageCopyLostFocus"
+                                    Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    AutomationProperties.Name="Copy message"
+                                    ToolTipService.ToolTip="Copy">
+                                <FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{StaticResource RuMutedBrush}" />
+                            </Button>
+                        </StackPanel>
                     </StackPanel>
                 </Grid>
             </Grid>

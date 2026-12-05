@@ -219,13 +219,15 @@ namespace RuApp.Views
         /// as chips rather than as their inlined text. This window's own steer shows its images;
         /// one read from the Host shows how many it carried, as a reopened turn does.
         /// </summary>
-        private Models.ChatMessageItem SteerMessage(string text, IReadOnlyList<Models.ImageAttachmentItem>? sentAttachments = null)
+        private Models.ChatMessageItem SteerMessage(
+            string text, IReadOnlyList<Models.ImageAttachmentItem>? sentAttachments = null, bool sentNow = true)
         {
             var (written, imageCount) = AgentSteerText.Split(text);
             var message = new Models.ChatMessageItem
             {
                 Role = "user",
                 ArrivesLive = true,
+                HasSentTime = sentNow,
                 Content = written,
                 SessionId = _activeSessionId,
                 Attachments = new ObservableCollection<Models.ImageAttachmentItem>(),
@@ -267,7 +269,7 @@ namespace RuApp.Views
             if (_liveSteerActivityIds.Add(activityId) && !string.IsNullOrWhiteSpace(text))
             {
                 // Sent from another window: its images are read back like a reopened chat's.
-                var steer = SteerMessage(text);
+                var steer = SteerMessage(text, sentNow: false);
                 steer.SourceRunId = _agentController?.CurrentRun?.RunId;
                 steer.SourceSteerId = ReplayImageAssignment.SteerIdFromActivityId(activityId);
                 ContinueTurnAfterSteer(steer);
@@ -401,7 +403,7 @@ namespace RuApp.Views
                     continue;
                 }
 
-                var waiting = SteerMessage(steer.Text);
+                var waiting = SteerMessage(steer.Text, sentNow: false);
                 waiting.MissingImageCount = steer.ImageCount;
                 if (!_waitingSteers.TryAdd(sessionId, activityId, waiting)) continue;
                 Messages.Add(waiting);

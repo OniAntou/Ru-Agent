@@ -92,7 +92,7 @@ namespace RuApp.Models
             {
                 if (SetProperty(ref _timestamp, value))
                 {
-                    OnPropertyChanged(nameof(TimeLabel));
+                    OnPropertyChanged(nameof(SentTimeLabel));
                     OnPropertyChanged(nameof(Duration));
                     OnPropertyChanged(nameof(ProcessHeader));
                 }
@@ -417,7 +417,18 @@ namespace RuApp.Models
             return start + length < text.Length ? $"{RoleLabel}: {excerpt}…" : $"{RoleLabel}: {excerpt}";
         }
 
-        public string TimeLabel => Timestamp.ToString("HH:mm");
+        /// <summary>
+        /// False for a row restored without a recorded time, whose <see cref="Timestamp"/>
+        /// is only when it was loaded. Such a row shows no time rather than a guessed one.
+        /// </summary>
+        public bool HasSentTime { get; set; } = true;
+
+        /// <summary>"14:32" today, with the date otherwise; empty when the time is unknown.</summary>
+        public string SentTimeLabel => HasSentTime ? FormatSentTime(Timestamp, DateTime.Now) : string.Empty;
+
+        internal static string FormatSentTime(DateTime sent, DateTime now) => sent.ToString(
+            sent.Date == now.Date ? "HH:mm" : sent.Year == now.Year ? "dd/MM HH:mm" : "dd/MM/yyyy HH:mm",
+            System.Globalization.CultureInfo.InvariantCulture);
 
         public event PropertyChangedEventHandler? PropertyChanged;
 

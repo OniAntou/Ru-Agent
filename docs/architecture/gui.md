@@ -227,6 +227,13 @@ row instead of moving the composer. The approval card is bounded so a long promp
 cannot take the window: the summary caps at three lines, the command block scrolls
 past 96 px and the scope hint at two lines.
 
+## User message actions
+
+Hovering a user message (or tabbing to its button) fades in a row under the bubble with the
+sent time and Copy. The row is always laid out, so hover moves nothing. Session history stores
+no per-message time: a restored message takes the start of the run it began
+(`SessionRunReplay.StartedAt`), and a steer or a message without a known run shows only Copy.
+
 ## Session usage panel
 
 Opened from a session row's menu, the panel reports what the session's runs cost: price,

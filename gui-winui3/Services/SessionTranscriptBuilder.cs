@@ -100,7 +100,8 @@ internal sealed record SessionRunReplay(
     IReadOnlyList<AgentActivityItem> Activities,
     IReadOnlyList<ApiService.RunTranscriptEntry> Transcript,
     long? NextBeforeSequence = null,
-    int OlderCount = 0)
+    int OlderCount = 0,
+    DateTimeOffset? StartedAt = null)
 {
     /// <summary>Older activity of this run is still unread on the Host.</summary>
     public bool HasMore => NextBeforeSequence is not null;
@@ -140,13 +141,23 @@ internal static class SessionTranscriptBuilder
         var messages = new List<ChatMessageItem>();
         string? pendingUserRun = null;
 
+        // Messages carry no time of their own. A run starts when its message is sent, so
+        // the run's start stands for it; a row with no known run shows none.
+        ChatMessageItem Timed(string role, string? runId)
+        {
+            var started = runId is not null && byId.TryGetValue(runId, out var run) ? run.StartedAt : null;
+            return started is { } at
+                ? new ChatMessageItem { Role = role, SourceRunId = runId, Timestamp = at.LocalDateTime }
+                : new ChatMessageItem { Role = role, SourceRunId = runId, HasSentTime = false };
+        }
+
         void AppendUnansweredRun()
         {
             if (pendingUserRun is { } id && !renderedRunIds.Contains(id)
                 && !applied.Contains(id) && byId.TryGetValue(id, out var replay)
                 && (replay.Activities.Count > 0 || replay.Transcript.Count > 0))
             {
-                var item = new ChatMessageItem { Role = "assistant", SourceRunId = id };
+                var item = Timed("assistant", id);
                 messages.AddRange(ApplyReplayAndSplit(item, replay));
                 applied.Add(id);
             }
@@ -171,11 +182,10 @@ internal static class SessionTranscriptBuilder
                 pendingUserRun = row.SourceRunId;
             }
             if (!projected[i].Render) continue;
-            var item = new ChatMessageItem
-            {
-                Role = row.Role, Content = projected[i].Content, SourceRunId = row.SourceRunId,
-                SourceMessageIndex = row.MessageIndex ?? i, SessionId = sessionId,
-            };
+            var item = Timed(row.Role, row.SourceRunId);
+            item.Content = projected[i].Content;
+            item.SourceMessageIndex = row.MessageIndex ?? i;
+            item.SessionId = sessionId;
             if (row.Role == "user") AttachedPromptDisplay.Apply(item);
             if (row.Role == "user" && row.ImageAttachmentCount > 0)
             {

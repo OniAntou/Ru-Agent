@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Hovering your own message shows when it was sent and a Copy button. A reopened chat takes the
+  time from the run that message started; messages with no recorded time (steers, older history) show only Copy,
+  and the message rail no longer labels restored messages with the time the chat was opened.
+
 - **feat(gui)**: Session usage is flat and shows the cache hit rate: cost, tokens and the share of input read
   from the provider's cache sit side by side, with a note when only some runs were measured. The token split is
   an aligned list with percentages and runs open as a table (time, duration, tokens, hit, cost); the input/output

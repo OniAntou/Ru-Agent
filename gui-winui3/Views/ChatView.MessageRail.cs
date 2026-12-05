@@ -58,7 +58,7 @@ namespace RuApp.Views
                 var item = message;
                 entries.Add(new MessageRailEntry(
                     () => MessageRailPolicy.Preview(item.Content, item.Role == "user"),
-                    $"{item.RoleLabel} · {item.TimeLabel}"));
+                    item.HasSentTime ? $"{item.RoleLabel} · {item.SentTimeLabel}" : item.RoleLabel));
             }
 
             MessageRail.SetEntries(entries);

@@ -184,6 +184,13 @@ public sealed record SessionUsageSummary(
     public double? CacheHitPercent => MeasuredCachePromptTokens > 0
         ? MeasuredCacheReadTokens * 100.0 / MeasuredCachePromptTokens : null;
 
+    /// <summary>What the hit rate does not say by itself, or empty.</summary>
+    public string CacheHitNote => Runs == 0 ? string.Empty
+        : CacheHitPercent is null ? "not reported"
+        : CacheReportedRuns < ReportedRuns ? $"{CacheReportedRuns} of {ReportedRuns} runs measured"
+        : MeasuredCacheReadTokens == 0 ? "nothing reused"
+        : string.Empty;
+
     /// <summary>Share of the measured tokens that arrived as input, in percent.</summary>
     public double InputShare => Share(TotalInput);
 
@@ -219,10 +226,6 @@ public sealed record SessionUsageSummary(
           + $"cache read {ModelContextSpecs.FormatTokens(CacheRead)}"
           + $" · write {ModelContextSpecs.FormatTokens(CacheWrite)}"
         : string.Empty;
-
-    /// <summary>Every reported run's share of the billed total, in percent.</summary>
-    public double ShareOfBilled(int value) =>
-        BilledTokens > 0 && value > 0 ? Math.Clamp(value * 100.0 / BilledTokens, 0.0, 100.0) : 0.0;
 }
 
 /// <summary>
@@ -236,22 +239,6 @@ public static class SessionUsagePolicy
     /// its distinct step-usage payloads, fetched with bounded concurrency.
     /// </summary>
     public const int MaxReportedRuns = 8;
-
-    /// <summary>
-    /// One run's size as a share of the session's largest single report, in percent.
-    /// Steps are compared against each other, never against a model window: the panel
-    /// does not know which model each run used, and a share of a limit it guessed
-    /// would be a number nobody could act on.
-    /// </summary>
-    public static double ShareOfPeak(int value, int peak)
-    {
-        if (peak <= 0 || value <= 0)
-        {
-            return 0.0;
-        }
-
-        return Math.Clamp(value * 100.0 / peak, 0.0, 100.0);
-    }
 
     public static SessionUsageSummary Summarize(IEnumerable<SessionUsageRow> rows)
     {

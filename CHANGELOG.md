@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Session usage is flat and shows the cache hit rate: cost, tokens and the share of input read
+  from the provider's cache sit side by side, with a note when only some runs were measured. The token split is
+  an aligned list with percentages and runs open as a table (time, duration, tokens, hit, cost); the input/output
+  split of one run is in its tooltip.
+
 - **feat(gui)**: Menus use Ru's own flat, text-only design (no icons or divider lines) and grow out of the button
   or click that opened them, as do the model and reasoning effort pickers. "Copy Content" is now "Copy",
   "Rewind to Here" is "Rewind to here" and the skill toggle reads "Use automatically".

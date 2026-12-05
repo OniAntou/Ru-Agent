@@ -58,6 +58,10 @@ public sealed record AgentModelUsage(
         return display.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "%";
     }
 
+    /// <summary>One decimal, floored like <see cref="FormatCacheHit"/>, for headline figures.</summary>
+    public static string FormatCacheHitShort(double percent) =>
+        (Math.Floor(percent * 10) / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
     public bool HasAny => InputTokens is not null
         || OutputTokens is not null
         || TotalTokens is not null

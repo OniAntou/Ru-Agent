@@ -125,7 +125,8 @@ public sealed class SessionUsagePanelUiSourceContractTests
         GuiSource.Require(document, "CacheWriteValueText");
         GuiSource.Require(document, "RowsPanel");
         GuiSource.Require(document, "EmptyText");
-        GuiSource.Require(document, "FooterText");
+        GuiSource.Require(document, "CacheHitValueText");
+        GuiSource.Require(document, "CacheHitNoteText");
     }
 
     [Fact]
@@ -145,7 +146,10 @@ public sealed class SessionUsagePanelUiSourceContractTests
             radii,
             value => value.Contains("AppMicroPillCornerRadius", StringComparison.Ordinal));
 
-        // The two figures sit on the surface, separated by one rule.
+        // The figures sit directly on the surface, with no rules between sections.
+        Assert.DoesNotContain(
+            document.Descendants().SelectMany(node => node.Attributes()),
+            attribute => attribute.Value.Contains("RuHairlineBrush", StringComparison.Ordinal));
         Assert.DoesNotContain(
             radii,
             value => value.Contains("AppCardCornerRadius", StringComparison.Ordinal)
@@ -193,8 +197,8 @@ public sealed class SessionUsagePanelUiSourceContractTests
         // "billed": cache reads are billed at a fraction and made the number look huge.
         string code = GuiSource.Text("Controls", "SessionUsagePanel.xaml.cs");
         Assert.Contains("ContextNowRow", GuiSource.MethodBody(code, "Render"), StringComparison.Ordinal);
-        Assert.Contains(" tokens", GuiSource.MethodBody(code, "Render"), StringComparison.Ordinal);
         var document = GuiSource.Xml("Controls", "SessionUsagePanel.xaml");
+        Assert.Contains("Tokens", GuiSource.AttributeValues(document, "Text"));
         Assert.Equal("Collapsed", GuiSource.AttributeValue(GuiSource.Require(document, "RowsPanel"), "Visibility"));
         Assert.DoesNotContain(
             GuiSource.AttributeValues(document, "Text"),
@@ -208,17 +212,16 @@ public sealed class SessionUsagePanelUiSourceContractTests
         // reported no usage as "no provider report", which is true of a failed run and
         // of a successful one and so says nothing about either.
         var document = GuiSource.Xml("Controls", "SessionUsagePanel.xaml");
-        var runsHeader = GuiSource.Require(document, "RunsHeaderText").Parent!;
-        Assert.Contains(
-            runsHeader.Elements()
-                .Select(element => GuiSource.AttributeValue(element, "Text")),
-            label => label is not null && label.Contains("largest", StringComparison.Ordinal));
+        var columns = GuiSource.Require(document, "RunsColumnsHeader")
+            .Elements()
+            .Select(element => GuiSource.AttributeValue(element, "Text"));
+        Assert.Equal(new[] { "Time", "Duration", "Tokens", "Hit", "Cost" }, columns);
 
         string code = GuiSource.Text("Controls", "SessionUsagePanel.xaml.cs");
         string row = GuiSource.MethodBody(code, "BuildRow");
         Assert.Contains("row.Outcome", row, StringComparison.Ordinal);
         Assert.Contains("FormatDuration", row, StringComparison.Ordinal);
-        Assert.Contains("ShareOfBilled", row, StringComparison.Ordinal);
+        Assert.Contains("CacheHitPercent", row, StringComparison.Ordinal);
         Assert.DoesNotContain("no provider report", row, StringComparison.Ordinal);
     }
 
@@ -284,7 +287,6 @@ public sealed class SessionUsagePanelUiSourceContractTests
 
         string row = GuiSource.MethodBody(code, "BuildRow");
         Assert.Contains("AutomationProperties.SetName", row, StringComparison.Ordinal);
-        Assert.Contains("ShareOfPeak", row, StringComparison.Ordinal);
     }
 
     [Fact]

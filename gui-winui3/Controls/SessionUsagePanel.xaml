@@ -11,23 +11,21 @@
     <!--
       What one session's runs cost. The context meter answers "how full is the window
       right now" from a single step; this answers "what has this session cost", which
-      the meter cannot know, so the panel shows both on one line and the two figures
-      stop looking like a disagreement: a session re-sends its whole context on every
-      step, so the total is many windows, not one.
+      the meter cannot know, so the panel shows both and the two figures stop looking
+      like a disagreement: a session re-sends its whole context on every step, so the
+      total is many windows, not one.
 
-      Minimal on purpose: cost and token total, one bar for where the tokens went, the
-      current context when this session is open, and the runs folded behind a header.
-      Every bar is square; the legend swatches are the same shape as the bar they name.
+      Flat on purpose: no rules, no cards. Cost, tokens and cache hit side by side, one
+      bar and its list for where the tokens went, the current context when this session
+      is open, and the runs folded behind a header.
     -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Padding="24,20,60,14" Spacing="2">
+        <StackPanel Padding="24,24,64,0" Spacing="2">
             <TextBlock x:Name="SessionTitleText"
                        FontFamily="{StaticResource RuUiFontFamily}"
                        FontSize="19"
@@ -35,7 +33,7 @@
                        Foreground="{StaticResource RuInkBrush}"
                        TextTrimming="CharacterEllipsis"
                        MaxLines="1" />
-            <!-- How many runs, and how long they took: facts about the data. -->
+            <!-- Which runs the figures cover, and how long they took. -->
             <TextBlock x:Name="CoverageText"
                        FontFamily="{StaticResource RuUiFontFamily}"
                        FontSize="12"
@@ -45,16 +43,14 @@
                        AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
 
-        <Border Grid.Row="1" Height="1" Background="{StaticResource RuHairlineBrush}" />
-
-        <ScrollViewer Grid.Row="2"
-                      Padding="24,18,24,18"
+        <ScrollViewer Grid.Row="1"
+                      Padding="24,24,24,24"
                       MaxHeight="440"
                       HorizontalScrollBarVisibility="Disabled"
                       HorizontalScrollMode="Disabled"
                       VerticalScrollBarVisibility="Auto"
                       VerticalScrollMode="Auto">
-            <StackPanel x:Name="BodyPanel" Spacing="16">
+            <StackPanel x:Name="BodyPanel" Spacing="24">
                 <StackPanel x:Name="LoadingPanel"
                             Orientation="Horizontal"
                             Spacing="8"
@@ -69,76 +65,116 @@
                                VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- The answer first: what it cost, then how many tokens that was. -->
-                <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
+                <!-- The three answers first: what it cost, how many tokens that was, and
+                     how much of the input came back out of the provider's cache. -->
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                    <StackPanel Grid.Column="0" Spacing="2">
+                        <TextBlock Text="Cost"
+                                   FontFamily="{StaticResource RuUiFontFamily}"
+                                   FontSize="12"
+                                   Foreground="{StaticResource RuMutedBrush}" />
                         <TextBlock x:Name="CostValueText"
                                    Text="—"
                                    FontFamily="{StaticResource RuUiFontFamily}"
                                    FontSize="28"
                                    FontWeight="SemiBold"
-                                   Foreground="{StaticResource RuInkBrush}"
-                                   VerticalAlignment="Bottom" />
+                                   Foreground="{StaticResource RuInkBrush}" />
+                        <TextBlock x:Name="CostCoverageText"
+                                   FontFamily="{StaticResource RuUiFontFamily}"
+                                   FontSize="11"
+                                   Foreground="{StaticResource RuMutedBrush}"
+                                   TextWrapping="Wrap"
+                                   Visibility="Collapsed" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="Tokens"
+                                   FontFamily="{StaticResource RuUiFontFamily}"
+                                   FontSize="12"
+                                   Foreground="{StaticResource RuMutedBrush}" />
                         <TextBlock x:Name="BilledValueText"
                                    Text="—"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="13"
-                                   Foreground="{StaticResource RuMutedBrush}"
-                                   VerticalAlignment="Bottom"
-                                   Margin="0,0,0,4" />
+                                   FontSize="28"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource RuInkBrush}" />
                     </StackPanel>
-                    <TextBlock x:Name="CostCoverageText"
-                               FontFamily="{StaticResource RuUiFontFamily}"
-                               FontSize="10.5"
-                               Foreground="{StaticResource RuMutedBrush}"
-                               TextWrapping="Wrap" />
-                </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="2">
+                        <TextBlock Text="Cache hit"
+                                   FontFamily="{StaticResource RuUiFontFamily}"
+                                   FontSize="12"
+                                   Foreground="{StaticResource RuMutedBrush}" />
+                        <TextBlock x:Name="CacheHitValueText"
+                                   Text="—"
+                                   FontFamily="{StaticResource RuUiFontFamily}"
+                                   FontSize="28"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource RuInkBrush}" />
+                        <TextBlock x:Name="CacheHitNoteText"
+                                   FontFamily="{StaticResource RuUiFontFamily}"
+                                   FontSize="11"
+                                   Foreground="{StaticResource RuMutedBrush}"
+                                   TextWrapping="Wrap"
+                                   Visibility="Collapsed" />
+                    </StackPanel>
+                </Grid>
 
-                <!-- Where the tokens went: one bar, one legend. Each segment is sized by
-                     its measured share; a part nobody measured draws nothing. -->
-                <StackPanel Spacing="8">
-                    <Grid x:Name="ShareBarGrid" Height="6" ColumnDefinitions="*,*,*,*"
+                <!-- Where the tokens went: one bar, then the same parts as an aligned
+                     list. Segments are sized by measured share; an unmeasured part draws nothing. -->
+                <StackPanel Spacing="4">
+                    <Grid x:Name="ShareBarGrid" Height="6" Margin="0,0,0,8" ColumnDefinitions="*,*,*,*"
                           Background="{StaticResource RuCanvasBrush}">
                         <Border x:Name="InputShareBar" Grid.Column="0" Background="{StaticResource RuAccentBrush}" />
                         <Border x:Name="OutputShareBar" Grid.Column="1" Background="{StaticResource RuVioletBrush}" />
                         <Border x:Name="CacheReadShareBar" Grid.Column="2" Background="{StaticResource RuInfoBrush}" />
                         <Border x:Name="CacheWriteShareBar" Grid.Column="3" Background="{StaticResource RuPinkBrush}" />
                     </Grid>
-                    <StackPanel Orientation="Horizontal" Spacing="16">
-                        <StackPanel x:Name="InputLegendItem" Orientation="Horizontal" Spacing="5">
+                    <Grid x:Name="InputLegendItem" ColumnDefinitions="*,72,56" ColumnSpacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                             <Border Width="7" Height="7" Background="{StaticResource RuAccentBrush}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="InputValueText" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
+                            <TextBlock Text="Input" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuInkBrush}" />
                         </StackPanel>
-                        <StackPanel x:Name="OutputLegendItem" Orientation="Horizontal" Spacing="5">
+                        <TextBlock x:Name="InputValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuInkBrush}" />
+                        <TextBlock x:Name="InputShareText" Grid.Column="2" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuMutedBrush}" />
+                    </Grid>
+                    <Grid x:Name="OutputLegendItem" ColumnDefinitions="*,72,56" ColumnSpacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                             <Border Width="7" Height="7" Background="{StaticResource RuVioletBrush}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="OutputValueText" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
+                            <TextBlock Text="Output" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuInkBrush}" />
                         </StackPanel>
-                        <StackPanel x:Name="CacheReadLegendItem" Orientation="Horizontal" Spacing="5">
+                        <TextBlock x:Name="OutputValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuInkBrush}" />
+                        <TextBlock x:Name="OutputShareText" Grid.Column="2" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuMutedBrush}" />
+                    </Grid>
+                    <Grid x:Name="CacheReadLegendItem" ColumnDefinitions="*,72,56" ColumnSpacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                             <Border Width="7" Height="7" Background="{StaticResource RuInfoBrush}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="CacheReadValueText" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
+                            <TextBlock Text="Cache read" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuInkBrush}" />
                         </StackPanel>
-                        <StackPanel x:Name="CacheWriteLegendItem" Orientation="Horizontal" Spacing="5">
+                        <TextBlock x:Name="CacheReadValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuInkBrush}" />
+                        <TextBlock x:Name="CacheReadShareText" Grid.Column="2" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuMutedBrush}" />
+                    </Grid>
+                    <Grid x:Name="CacheWriteLegendItem" ColumnDefinitions="*,72,56" ColumnSpacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                             <Border Width="7" Height="7" Background="{StaticResource RuPinkBrush}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="CacheWriteValueText" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
+                            <TextBlock Text="Cache write" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuInkBrush}" />
                         </StackPanel>
-                    </StackPanel>
+                        <TextBlock x:Name="CacheWriteValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuInkBrush}" />
+                        <TextBlock x:Name="CacheWriteShareText" Grid.Column="2" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" Foreground="{StaticResource RuMutedBrush}" />
+                    </Grid>
                 </StackPanel>
 
                 <!-- The window right now, beside the session total: the two answer different
                      questions. Shown only for the session that is open in the chat. -->
                 <Grid x:Name="ContextNowRow" ColumnDefinitions="*,Auto" Visibility="Collapsed">
-                    <Border Height="1" Background="{StaticResource RuHairlineBrush}" VerticalAlignment="Top" Margin="0,-8,0,0" Grid.ColumnSpan="2" />
-                    <TextBlock Text="Context now" Margin="0,8,0,0"
+                    <TextBlock Text="Context now"
                                FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5"
                                Foreground="{StaticResource RuMutedBrush}" />
-                    <TextBlock x:Name="ContextNowValueText" Grid.Column="1" Margin="0,8,0,0"
+                    <TextBlock x:Name="ContextNowValueText" Grid.Column="1"
                                FontFamily="{StaticResource RuMonoFontFamily}" FontSize="12.5"
                                Foreground="{StaticResource RuInkBrush}" />
                 </Grid>
 
                 <!-- The runs, folded. The header is the toggle; the rows open beneath it. -->
                 <StackPanel Spacing="0">
-                    <Border Height="1" Background="{StaticResource RuHairlineBrush}" Margin="0,0,0,2" />
                     <Button x:Name="RunsToggleButton"
                             Click="OnRunsToggleClick"
                             HorizontalAlignment="Stretch"
@@ -147,26 +183,25 @@
                             Background="Transparent"
                             BorderThickness="0"
                             AutomationProperties.Name="Show runs">
-                        <Grid ColumnSpacing="12" ColumnDefinitions="Auto,*,Auto">
+                        <Grid ColumnSpacing="12" ColumnDefinitions="*,Auto">
                             <TextBlock x:Name="RunsHeaderText"
-                                       Grid.Column="0"
                                        Text="Runs"
                                        FontFamily="{StaticResource RuUiFontFamily}"
                                        FontSize="12.5"
                                        Foreground="{StaticResource RuMutedBrush}" />
-                            <TextBlock x:Name="RunsScaleText"
-                                       Grid.Column="1"
-                                       Text="newest first · bar against the largest"
-                                       FontFamily="{StaticResource RuUiFontFamily}"
-                                       FontSize="10.5"
-                                       Foreground="{StaticResource RuMutedBrush}"
-                                       HorizontalAlignment="Right"
-                                       VerticalAlignment="Center"
-                                       Visibility="Collapsed" />
-                            <FontIcon x:Name="RunsChevron" Grid.Column="2" Glyph="&#xE70D;" FontSize="11"
+                            <FontIcon x:Name="RunsChevron" Grid.Column="1" Glyph="&#xE70D;" FontSize="11"
                                       Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
+                    <!-- The column widths are repeated by BuildRow. -->
+                    <Grid x:Name="RunsColumnsHeader" ColumnDefinitions="44,*,64,56,56" ColumnSpacing="8"
+                          Margin="0,4,0,0" Visibility="Collapsed">
+                        <TextBlock Grid.Column="0" Text="Time" HorizontalAlignment="Left" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                        <TextBlock Grid.Column="1" Text="Duration" HorizontalAlignment="Left" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                        <TextBlock Grid.Column="2" Text="Tokens" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                        <TextBlock Grid.Column="3" Text="Hit" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                        <TextBlock Grid.Column="4" Text="Cost" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                    </Grid>
                     <StackPanel x:Name="RowsPanel" Visibility="Collapsed" />
                     <TextBlock x:Name="EmptyText"
                                FontFamily="{StaticResource RuUiFontFamily}"
@@ -178,17 +213,5 @@
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
-
-        <Border Grid.Row="3"
-                Background="{StaticResource RuCanvasBrush}"
-                BorderBrush="{StaticResource RuHairlineBrush}"
-                BorderThickness="0,1,0,0"
-                Padding="24,10">
-            <TextBlock x:Name="FooterText"
-                       FontFamily="{StaticResource RuUiFontFamily}"
-                       FontSize="10.5"
-                       Foreground="{StaticResource RuMutedBrush}"
-                       TextWrapping="Wrap" />
-        </Border>
     </Grid>
 </UserControl>

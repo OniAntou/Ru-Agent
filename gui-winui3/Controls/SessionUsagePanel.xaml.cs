@@ -15,15 +15,12 @@ using RuApp.Services;
 namespace RuApp.Controls
 {
     /// <summary>
-    /// The per-session token report: what the session was billed for, where the measured
-    /// tokens went, and one ledger entry per recent run.
+    /// The per-session token report: cost, tokens and cache hit rate, where the measured
+    /// tokens went, and one table line per recent run.
     ///
     /// It is a panel rather than a chip because the question it answers is about a
     /// session, including one that is not the session on screen, while the composer
-    /// only ever speaks for the conversation in front of the user. Everything it shows
-    /// is measured against the session's own largest step: it has no idea which model
-    /// each run used, and a share of a limit it guessed would be a number nobody could
-    /// act on.
+    /// only ever speaks for the conversation in front of the user.
     /// </summary>
     public sealed partial class SessionUsagePanel : UserControl
     {
@@ -98,6 +95,7 @@ namespace RuApp.Controls
             CostValueText.Text = "—";
             CostCoverageText.Text = string.Empty;
             CostCoverageText.Visibility = Visibility.Collapsed;
+            PaintCacheHit(null);
             InputValueText.Text = "—";
             OutputValueText.Text = "—";
             CacheReadValueText.Text = "—";
@@ -158,18 +156,22 @@ namespace RuApp.Controls
             int count = rows?.Count ?? 0;
 
             string elapsed = FormatElapsed(rows);
+            // The figures cover the newest runs only, so say so once the read is full.
             CoverageText.Text = rows is null
                 ? "unavailable"
                 : count == 0
                     ? "no runs"
-                    : (count == 1 ? "1 run" : $"{count} runs")
+                    : (count >= SessionUsagePolicy.MaxReportedRuns
+                        ? $"Newest {count} runs"
+                        : count == 1 ? "1 run" : $"{count} runs")
                         + (summary.ReportedRuns < count ? $" · {summary.ReportedRuns} reported" : string.Empty)
                         + (elapsed != "—" ? $" · {elapsed}" : string.Empty);
 
-            BilledValueText.Text = summary.HasAny ? ModelContextSpecs.FormatTokens(summary.BilledTokens) + " tokens" : "—";
+            BilledValueText.Text = summary.HasAny ? ModelContextSpecs.FormatTokens(summary.BilledTokens) : "—";
 
             var prices = SessionUsagePricing.PriceRuns(all, rates);
             PaintCost(prices.Values, count, rates.Count);
+            PaintCacheHit(summary);
             PaintSplit(summary);
 
             if (_contextNow is not null)
@@ -184,8 +186,6 @@ namespace RuApp.Controls
                 _ => $"{count} runs",
             };
             RunsToggleButton.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
-            ApplyRunsExpanded();
-
             RowsPanel.Children.Clear();
             // Newest first: the run the user just watched is the one they opened the
             // panel for, and counting down from it is how a log reads.
@@ -193,8 +193,10 @@ namespace RuApp.Controls
             {
                 var row = rows![index];
                 prices.TryGetValue(row.RunId, out var price);
-                RowsPanel.Children.Add(BuildRow(count - index, row, summary, price));
+                RowsPanel.Children.Add(BuildRow(count - index, row, price));
             }
+
+            ApplyRunsExpanded();
 
             EmptyText.Visibility = count == 0 ? Visibility.Visible : Visibility.Collapsed;
             EmptyText.Text = rows is null
@@ -202,10 +204,6 @@ namespace RuApp.Controls
                 : count == 0
                     ? "This session has no runs yet. Reports arrive with the first completed step."
                     : "No run in this session has reported usage yet.";
-
-            FooterText.Text = count < SessionUsagePolicy.MaxReportedRuns && count > 0
-                ? $"Whole session · {count} run{(count == 1 ? string.Empty : "s")}"
-                : $"Newest {SessionUsagePolicy.MaxReportedRuns} runs";
 
             PlayArrival();
         }
@@ -235,7 +233,7 @@ namespace RuApp.Controls
 
             var total = SessionUsagePricing.Total(all);
             CostValueText.Text = SessionUsagePricing.FormatDollars(total);
-            CostValueText.Foreground = ThemeBrush(total is null ? "RuMutedBrush" : "RuAccentBrush");
+            CostValueText.Foreground = ThemeBrush(total is null ? "RuMutedBrush" : "RuInkBrush");
 
             if (all.Count == 0)
             {
@@ -261,6 +259,21 @@ namespace RuApp.Controls
             }
 
             CostCoverageText.Visibility = CostCoverageText.Text.Length > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// The session's input hit rate. Unmeasured is a dash, never zero; a partial
+        /// measurement says how many runs it covers.
+        /// </summary>
+        private void PaintCacheHit(SessionUsageSummary? summary)
+        {
+            double? hit = summary?.CacheHitPercent;
+            CacheHitValueText.Text = hit is { } percent ? AgentModelUsage.FormatCacheHitShort(percent) : "—";
+            CacheHitValueText.Foreground = ThemeBrush(hit is null ? "RuMutedBrush" : "RuInfoBrush");
+            CacheHitNoteText.Text = summary?.CacheHitNote ?? string.Empty;
+            CacheHitNoteText.Visibility = CacheHitNoteText.Text.Length > 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }
@@ -308,7 +321,7 @@ namespace RuApp.Controls
 
         /// <summary>
         /// Paints the split: one bar of four segments sized by their measured shares, and
-        /// a legend naming each part with its figure.
+        /// a list naming each part with its figure and share of all tokens.
         /// </summary>
         /// <remarks>
         /// Reads and writes stay separate parts. Adding them hid the one thing the split
@@ -332,15 +345,24 @@ namespace RuApp.Controls
                 ShareBarGrid.ColumnDefinitions[index].Width = new GridLength(Math.Max(0, shares[index]), GridUnitType.Star);
             }
 
-            InputValueText.Text = "Input " + (summary.InputComplete ? ModelContextSpecs.FormatTokens(summary.TotalInput) : "—");
-            OutputValueText.Text = "Output " + (summary.OutputComplete ? ModelContextSpecs.FormatTokens(summary.TotalOutput) : "—");
-            CacheReadValueText.Text = "Cache " + (summary.CacheReadComplete ? ModelContextSpecs.FormatTokens(summary.CacheRead) : "—");
-            CacheWriteValueText.Text = "Cache write " + (summary.CacheWriteComplete ? ModelContextSpecs.FormatTokens(summary.CacheWrite) : "—");
+            InputValueText.Text = summary.InputComplete ? ModelContextSpecs.FormatTokens(summary.TotalInput) : "—";
+            OutputValueText.Text = summary.OutputComplete ? ModelContextSpecs.FormatTokens(summary.TotalOutput) : "—";
+            CacheReadValueText.Text = summary.CacheReadComplete ? ModelContextSpecs.FormatTokens(summary.CacheRead) : "—";
+            CacheWriteValueText.Text = summary.CacheWriteComplete ? ModelContextSpecs.FormatTokens(summary.CacheWrite) : "—";
+
+            InputShareText.Text = FormatShare(shares[0]);
+            OutputShareText.Text = FormatShare(shares[1]);
+            CacheReadShareText.Text = FormatShare(shares[2]);
+            CacheWriteShareText.Text = FormatShare(shares[3]);
 
             // Cache parts appear only when something was read or written.
             CacheReadLegendItem.Visibility = summary.CacheRead > 0 ? Visibility.Visible : Visibility.Collapsed;
             CacheWriteLegendItem.Visibility = summary.CacheWrite > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        private static string FormatShare(double share) => share <= 0
+            ? string.Empty
+            : share < 1 ? "<1%" : share.ToString("0", CultureInfo.InvariantCulture) + "%";
 
         private void OnRunsToggleClick(object sender, RoutedEventArgs e)
         {
@@ -351,23 +373,24 @@ namespace RuApp.Controls
         private void ApplyRunsExpanded()
         {
             RowsPanel.Visibility = _runsExpanded ? Visibility.Visible : Visibility.Collapsed;
-            RunsScaleText.Visibility = _runsExpanded ? Visibility.Visible : Visibility.Collapsed;
+            RunsColumnsHeader.Visibility = _runsExpanded && RowsPanel.Children.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             RunsChevron.Glyph = _runsExpanded ? "\uE70E" : "\uE70D";
             AutomationProperties.SetName(RunsToggleButton, _runsExpanded ? "Hide runs" : "Show runs");
         }
         /// <summary>
-        /// One run: when it ran, how it ended, how long it took, what the provider
-        /// counted, and its share of the session's billed total.
+        /// One run as a table line: when it started, how long it took, what it billed,
+        /// its cache hit rate and its cost.
         /// </summary>
         /// <remarks>
-        /// Two lines, because one line cannot hold all of it at a legible size. The
-        /// entry announces the whole thing, so a screen reader does not have to stitch
-        /// the lines together.
+        /// The provider's input/output split stays one hover away, and the line
+        /// announces all of it, so a screen reader does not have to stitch cells
+        /// together.
         /// </remarks>
         private static FrameworkElement BuildRow(
             int position,
             SessionUsageRow row,
-            SessionUsageSummary summary,
             SessionRunPrice? price)
         {
             var ink = ThemeBrush("RuInkBrush");
@@ -375,35 +398,30 @@ namespace RuApp.Controls
             var mono = (FontFamily)Application.Current.Resources["RuMonoFontFamily"];
             var ui = (FontFamily)Application.Current.Resources["RuUiFontFamily"];
 
-            var place = new TextBlock
-            {
-                Text = $"#{position}",
-                FontFamily = mono,
-                FontSize = 11,
-                Foreground = muted,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 1, 0, 0),
-            };
-
-            // The bar compares the run's own requests with the session's peak; its share of
-            // the billed total also counts its advisor consultations (ADR 0047).
-            int measured = row.Usage?.ResolvedTotal ?? 0;
-            double share = SessionUsagePolicy.ShareOfPeak(measured, summary.PeakTotal);
-            int billed = row.BilledTokens;
-            string shareText = billed > 0 && summary.HasAny
-                ? summary.ShareOfBilled(billed).ToString("0", CultureInfo.InvariantCulture) + "%"
-                : string.Empty;
-
             string started = row.CreatedAt is { } created
                 ? created.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)
-                : string.Empty;
+                : "—";
             string took = SessionTimeFormatter.FormatDuration(row.Duration);
+            string tokens = row.BilledTokens > 0 ? ModelContextSpecs.FormatTokens(row.BilledTokens) : "—";
+            string hit = row.Usage?.CacheHitPercent is { } percent
+                ? AgentModelUsage.FormatCacheHitShort(percent)
+                : "—";
+            // An unpriced run leaves the cell empty: the reason is counted under Cost.
+            string cost = price is { IsPriced: true } ? SessionUsagePricing.FormatDollars(price.Dollars) : string.Empty;
 
-            var head = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Top };
-            var facts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            if (started.Length > 0)
+            var line = new Grid { ColumnSpacing = 8, Padding = new Thickness(0, 4, 0, 4), Background = ThemeBrush("RuSurfaceBrush") };
+            foreach (var width in new[] { 44d, double.NaN, 64d, 56d, 56d })
             {
-                facts.Children.Add(Fact(started, mono, muted));
+                line.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = double.IsNaN(width) ? new GridLength(1, GridUnitType.Star) : new GridLength(width),
+                });
+            }
+
+            var facts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            if (took.Length > 0)
+            {
+                facts.Children.Add(Fact(took, mono, muted));
             }
 
             if (!row.HasUsage || row.DidNotSucceed)
@@ -414,121 +432,42 @@ namespace RuApp.Controls
                 facts.Children.Add(Fact(row.Outcome, ui, ThemeBrush(OutcomeBrush(row)), semiBold: true));
             }
 
-            if (took.Length > 0)
-            {
-                facts.Children.Add(Fact(took, mono, muted));
-            }
-
+            var detail = new StackPanel { Spacing = 2 };
+            detail.Children.Add(facts);
             if (row.HasAdvisorUsage)
             {
                 // Shown apart from the run's own model, as the advisor bills its own.
-                facts.Children.Add(Fact(
+                detail.Children.Add(Fact(
                     "advisor " + ModelContextSpecs.FormatTokens(row.AdvisorUsage!.ResolvedTotal), mono, muted));
             }
 
-            // The run's own cost, when it could be worked out. An unpriced run says
-            // nothing here rather than showing a dash: a dash in a facts row reads as a
-            // measurement that came back empty, and the reason is already counted in
-            // the summary above.
-            if (price is { IsPriced: true })
+            void Place(FrameworkElement cell, int column, bool right = false)
             {
-                facts.Children.Add(Fact(
-                    SessionUsagePricing.FormatDollars(price.Dollars), mono, ThemeBrush("RuAccentBrush")));
+                cell.HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+                cell.VerticalAlignment = VerticalAlignment.Top;
+                Grid.SetColumn(cell, column);
+                line.Children.Add(cell);
             }
 
-            if (facts.Children.Count > 0)
-            {
-                head.Children.Add(facts);
-            }
+            Place(Fact(started, mono, muted), 0);
+            Place(detail, 1);
+            Place(Fact(tokens, mono, ink), 2, right: true);
+            Place(Fact(hit, mono, ink), 3, right: true);
+            Place(Fact(cost, mono, ink), 4, right: true);
 
-            // Thinner than the split bars above, in the same colours: the two carry the
-            // same kind of reading on a different scale, and a table column that weighs
-            // as much as the composition it sits under reads as a second composition.
-            const double TrackWidth = 56;
-            var track = new Grid { Width = TrackWidth, Height = 3, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) };
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            track.Children.Add(new Border
-            {
-                Background = ThemeBrush("RuCanvasBrush"),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch,
-            });
-
-            if (share > 0)
-            {
-                var fill = new Border
-                {
-                    Background = ThemeBrush("RuAccentBrush"),
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Stretch,
-                    Width = TrackWidth * share / 100.0,
-                };
-                Grid.SetColumn(fill, 0);
-                track.Children.Add(fill);
-            }
-
-            var headGrid = new Grid { ColumnSpacing = 10 };
-            headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26, GridUnitType.Pixel) });
-            headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(TrackWidth, GridUnitType.Pixel) });
-            Grid.SetColumn(place, 0);
-            Grid.SetColumn(head, 1);
-            if (shareText.Length > 0)
-            {
-                var shareBlock = new TextBlock
-                {
-                    Text = shareText,
-                    FontFamily = mono,
-                    FontSize = 11,
-                    Foreground = muted,
-                    VerticalAlignment = VerticalAlignment.Top,
-                };
-                Grid.SetColumn(shareBlock, 2);
-                headGrid.Children.Add(shareBlock);
-            }
-
-            Grid.SetColumn(track, 3);
-            headGrid.Children.Add(place);
-            headGrid.Children.Add(head);
-            headGrid.Children.Add(track);
-
-            var body = new StackPanel();
             if (row.HasUsage)
             {
-                body.Children.Add(new TextBlock
-                {
-                    Text = row.Detail,
-                    FontFamily = mono,
-                    FontSize = 11,
-                    Foreground = ink,
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(36, 2, TrackWidth + 10, 0),
-                });
+                ToolTipService.SetToolTip(line, row.Detail);
             }
-
-            var column = new StackPanel { Spacing = 2 };
-            column.Children.Add(headGrid);
-            column.Children.Add(body);
-
-            // The rule belongs to the row, not to a container: a ledger whose last line
-            // is underlined reads as an unfinished table.
-            var line = new Border
-            {
-                BorderBrush = ThemeBrush("RuHairlineBrush"),
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(0, 8, 0, 8),
-                Child = column,
-            };
 
             AutomationProperties.SetName(
                 line,
                 $"Run {position}, {row.Outcome}"
                 + (row.CreatedAt is { } at ? $", started {at.ToLocalTime():HH:mm}" : string.Empty)
                 + (row.Duration is { } duration ? $", took {SessionTimeFormatter.FormatDuration(duration)}" : string.Empty)
+                + (row.BilledTokens > 0 ? $", {tokens} tokens" : string.Empty)
                 + (row.HasUsage ? $", {row.Detail}" : string.Empty)
-                + (price is { IsPriced: true } ? $", cost {SessionUsagePricing.FormatDollars(price.Dollars)}" : string.Empty)
-                + (shareText.Length > 0 ? $", {shareText} of the session" : string.Empty));
+                + (cost.Length > 0 ? $", cost {cost}" : string.Empty));
             return line;
         }
 

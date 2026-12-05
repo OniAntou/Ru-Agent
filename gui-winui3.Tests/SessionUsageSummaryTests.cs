@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RuApp.Models;
 using RuApp.Services;
 using Xunit;
@@ -141,27 +142,6 @@ public sealed class SessionUsageSummaryTests
     }
 
     [Fact]
-    public void A_run_can_state_its_share_of_what_the_session_was_billed()
-    {
-        var rows = new[]
-        {
-            Row("run_1", true, new AgentModelUsage(700, 100, 800, null, null)),
-            Row("run_2", true, new AgentModelUsage(100, 100, 200, null, null)),
-        };
-
-        var summary = SessionUsagePolicy.Summarize(rows);
-
-        // Billed is 800 + 200 = 1000, so the two runs are 80% and 20% of it.
-        Assert.Equal(1000, summary.BilledTokens);
-        Assert.Equal(80.0, summary.ShareOfBilled(800), 3);
-        Assert.Equal(20.0, summary.ShareOfBilled(200), 3);
-
-        // Nothing to be a share of, so no share rather than a full one.
-        Assert.Equal(0.0, SessionUsagePolicy.Summarize(Array.Empty<SessionUsageRow>()).ShareOfBilled(0), 3);
-        Assert.Equal(0.0, summary.ShareOfBilled(0), 3);
-    }
-
-    [Fact]
     public void A_session_that_measured_nothing_has_no_shares()
     {
         var summary = SessionUsagePolicy.Summarize(new[] { Row("run_1", true, null) });
@@ -172,17 +152,33 @@ public sealed class SessionUsageSummaryTests
         Assert.Equal(0.0, summary.CacheShare, 3);
     }
 
-    [Fact]
-    public void A_run_is_sized_against_the_largest_step_not_against_a_guessed_window()
-    {
-        Assert.Equal(50.0, SessionUsagePolicy.ShareOfPeak(500, 1000), 3);
-        Assert.Equal(100.0, SessionUsagePolicy.ShareOfPeak(1000, 1000), 3);
+    [Theory]
+    [InlineData(99.99, "99.9%")]
+    [InlineData(88.47, "88.4%")]
+    [InlineData(0, "0%")]
+    public void The_headline_hit_rate_is_floored_never_rounded_up(double percent, string expected) =>
+        Assert.Equal(expected, AgentModelUsage.FormatCacheHitShort(percent));
 
-        // A peak that is missing, or a step that reported nothing, draws no bar at all
-        // rather than a full-width one.
-        Assert.Equal(0.0, SessionUsagePolicy.ShareOfPeak(500, 0), 3);
-        Assert.Equal(0.0, SessionUsagePolicy.ShareOfPeak(0, 1000), 3);
-        Assert.Equal(0.0, SessionUsagePolicy.ShareOfPeak(-5, 1000), 3);
+    [Fact]
+    public void The_hit_rate_note_tells_unmeasured_partial_and_cold_apart()
+    {
+        var measured = new AgentModelUsage(100, 20, null, 80, null, InputTokensIncludeCache: true);
+        var cold = new AgentModelUsage(100, 20, null, 0, null, InputTokensIncludeCache: true);
+        var legacy = new AgentModelUsage(100, 20, null, null, null);
+        static string Note(params AgentModelUsage[] usages) => SessionUsagePolicy
+            .Summarize(usages.Select((usage, index) => Row("run_" + index, true, usage)))
+            .CacheHitNote;
+
+        Assert.Equal(string.Empty, Note(measured));
+        Assert.Equal("not reported", Note(legacy));
+        Assert.Equal("1 of 2 runs measured", Note(measured, legacy));
+        Assert.Equal("nothing reused", Note(cold));
+        Assert.Equal(string.Empty, Note());
+
+        // A run that reported nothing has no tokens missing from the rate.
+        Assert.Equal(string.Empty, SessionUsagePolicy
+            .Summarize(new[] { Row("run_1", true, measured), Row("run_2", true, null) })
+            .CacheHitNote);
     }
 
     [Fact]

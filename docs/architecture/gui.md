@@ -229,9 +229,12 @@ past 96 px and the scope hint at two lines.
 
 ## Session usage panel
 
-Opened from a session row's menu, the panel reports what the session's runs cost: price
-and token total, one four-segment bar (input, output, cache read, cache write) with a legend,
-and the runs folded behind a header that opens the per-run ledger. The total counts every
+Opened from a session row's menu, the panel reports what the session's runs cost: price,
+token total and cache hit rate side by side, one four-segment bar (input, output, cache read,
+cache write) with an aligned list of figures and shares, and the runs folded behind a header
+that opens a table (time, duration, tokens, hit, cost; a run's input/output split is its
+tooltip). The hit rate is share of input, unlike the list's shares of all tokens; it shows a
+dash when unmeasured and says when only some reporting runs were measured. The total counts every
 model step, and each step re-sends the context, so it is many windows, not one. For the
 session open in the chat the panel therefore shows "Context now" (the composer meter's
 reading, `ChatView.ContextReadingFor`) beside it; any other session shows no current window.

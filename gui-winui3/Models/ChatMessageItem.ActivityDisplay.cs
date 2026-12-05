@@ -36,6 +36,7 @@ public partial class ChatMessageItem
         get => _isActivityDetailsExpanded;
         set
         {
+            if (!value) _revealed = null;
             if (SetProperty(ref _isActivityDetailsExpanded, value)) NotifyActivityDisplayChanged();
         }
     }
@@ -172,7 +173,7 @@ public partial class ChatMessageItem
     }
 
     public ObservableCollection<AssistantSegment>? DisplayedSegments =>
-        ActivityDetailsCollapsed && Segments is not null ? _compactTextSegments : Segments;
+        ActivityDetailsCollapsed && Segments is not null ? _compactTextSegments : _revealed ?? Segments;
 
     private void NotifyActivityDisplayChanged()
     {

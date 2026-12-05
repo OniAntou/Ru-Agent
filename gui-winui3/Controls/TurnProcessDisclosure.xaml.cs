@@ -164,11 +164,15 @@ public sealed partial class TurnProcessDisclosure : UserControl
             disclosure.UpdateHeaderAndAnimate();
     }
 
+    /// <summary>Raised when the reader is about to open the process, before the body binds its rows.</summary>
+    public event EventHandler? Opening;
+
     private void OnHeaderClick(object sender, RoutedEventArgs e)
     {
         // The body may still be at its previous height when the binding updates the
         // content, so capture it before flipping the state.
         _pendingFrom = BodyHost.ActualHeight;
+        if (!IsExpanded) Opening?.Invoke(this, EventArgs.Empty);
         IsExpanded = !IsExpanded;
     }
 

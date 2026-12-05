@@ -249,7 +249,9 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
             if (SetProperty(ref _isEditPreviewExpanded, value))
             {
                 OnPropertyChanged(nameof(ShowEditPreview));
+                OnPropertyChanged(nameof(LoadEditPreview));
                 OnPropertyChanged(nameof(ShowTerminalOutput));
+                OnPropertyChanged(nameof(LoadTerminalCard));
                 OnPropertyChanged(nameof(EditPreviewChevronGlyph));
             }
         }
@@ -257,6 +259,11 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
 
     /// <summary>The diff itself, drawn only while it is open.</summary>
     public bool ShowEditPreview => HasEditPreview && IsEditPreviewExpanded;
+
+    // The row builds a card only once it has something to show, and keeps it afterwards so
+    // closing and reopening does not lose the card's scroll position or rebuild it.
+    private bool _loadEditPreview;
+    public bool LoadEditPreview => _loadEditPreview |= ShowEditPreview;
 
     /// <summary>Chevron for the edit toggle: down when open, right when closed.</summary>
     public string EditPreviewChevronGlyph => IsEditPreviewExpanded ? "\uE70D" : "\uE76C";
@@ -801,6 +808,7 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
         OnPropertyChanged(nameof(HasEditPreview));
         OnPropertyChanged(nameof(IsEditPreviewExpanded));
         OnPropertyChanged(nameof(ShowEditPreview));
+        OnPropertyChanged(nameof(LoadEditPreview));
         OnPropertyChanged(nameof(EditPreviewChevronGlyph));
         OnPropertyChanged(nameof(EditBeforeText));
         OnPropertyChanged(nameof(EditAfterText));

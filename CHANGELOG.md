@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **perf(gui)**: Opening a long turn no longer freezes the window: its activity appears in batches from the click,
+  and each row builds its terminal, file edit and image card only when it has one to show.
+
 - **feat(gui)**: A quote in a reply has one continuous bar beside all its lines, and a task list shows its checkbox in
   place of the bullet, with a plain ticked box instead of the crossed one.
 

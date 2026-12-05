@@ -21,6 +21,9 @@ public sealed partial class AgentActivityItem
     public bool HasTerminalDetails => Kind == AgentActivityKind.Terminal
         && (TerminalInputPreview.Length > 0 || HasTerminalOutput);
     public bool ShowTerminalOutput => HasTerminalDetails && IsEditPreviewExpanded;
+
+    private bool _loadTerminalCard;
+    public bool LoadTerminalCard => _loadTerminalCard |= ShowTerminalOutput;
     public bool ShowRowDetailToggle => HasEditPreview || HasTerminalDetails;
     public string DetailToggleLabel => Kind == AgentActivityKind.Terminal ? "Toggle terminal details" : "Toggle edit preview";
     public string TerminalTitle => string.IsNullOrWhiteSpace(ToolDisplay) ? "Terminal" : ToolDisplay;
@@ -115,6 +118,7 @@ public sealed partial class AgentActivityItem
         OnPropertyChanged(nameof(HasTerminalOutput));
         OnPropertyChanged(nameof(HasTerminalDetails));
         OnPropertyChanged(nameof(ShowTerminalOutput));
+        OnPropertyChanged(nameof(LoadTerminalCard));
         OnPropertyChanged(nameof(ShowRowDetailToggle));
         OnPropertyChanged(nameof(ShowPlainHeader));
     }

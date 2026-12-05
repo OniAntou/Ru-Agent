@@ -263,6 +263,10 @@ namespace RuApp.Models
                     _segments.CollectionChanged += OnSegmentsChanged;
                 }
 
+                // A replaced timeline of an open process is revealed again, not built at once.
+                bool reveal = _revealed is not null;
+                _revealed = null;
+                reveal = reveal && BeginReveal();
                 ObserveProcessRows();
                 UpdateCompactSegments();
                 OnPropertyChanged();
@@ -270,6 +274,7 @@ namespace RuApp.Models
                 NotifyProcessSummaryChanged();
                 OnPropertyChanged(nameof(ShowLegacyActivityFeed));
                 OnPropertyChanged(nameof(ShowLegacyText));
+                if (reveal) RevealRestarted?.Invoke();
             }
         }
 
@@ -285,6 +290,7 @@ namespace RuApp.Models
         private void OnSegmentsChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
             ObserveProcessRows();
+            SyncRevealed();
             UpdateCompactSegments(e);
             OnPropertyChanged(nameof(HasSegments));
             OnPropertyChanged(nameof(HasProcess));

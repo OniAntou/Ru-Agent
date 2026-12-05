@@ -795,6 +795,12 @@ restores the reader's preferred width up to the cap. Restarting the app returns
 to 720 px. The user bubble, attachments and assistant column all bind to the
 same width; the composer, the prompt cards above it and the welcome hero follow it with a
 16 px gutter on each side.
+Opening a process of more than 28 segments from its header shows the first 20
+with the closing answer, then adds 8 per timer tick (`ChatMessageItem.Reveal`,
+`ChatView.ProcessReveal`) into the same collection, so built rows are kept; rows a
+live run appends are not lost, and closing stops it. Expansions the code makes
+show everything at once. Each activity row creates its edit preview, terminal and
+image card on demand (`x:Load`) and keeps the first two once created.
 `TurnProcessDisclosure` replaces the plain activity summary for segmented turns:
 its header reads the step in progress (see the summary projection above),
 `Worked for 1m 5s`, `Took 1m 5s · failed` or `Worked`, and its body animates between the

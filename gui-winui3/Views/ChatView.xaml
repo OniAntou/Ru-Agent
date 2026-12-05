@@ -390,7 +390,8 @@
                                          Visibility="{x:Bind HasMoreThinking, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                     </StackPanel>
                 </Border>
-                  <controls:FileEditPreviewControl Grid.Row="2"
+                  <controls:FileEditPreviewControl x:Name="RowEditPreview" x:Load="{x:Bind LoadEditPreview, Mode=OneWay}"
+                                                    Grid.Row="2"
                                                     Visibility="{x:Bind ShowEditPreview, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Stretch"
@@ -400,7 +401,8 @@
                                                     SyntaxFile="{x:Bind FileName, Mode=OneWay}"
                                                     Margin="0,8,0,2"
                                                    AutomationProperties.Name="File edit preview" />
-                  <controls:TerminalActivityCard Grid.Row="2"
+                  <controls:TerminalActivityCard x:Name="RowTerminalCard" x:Load="{x:Bind LoadTerminalCard, Mode=OneWay}"
+                      Grid.Row="2"
                       Item="{x:Bind}" Margin="0,8,0,2"
                       Visibility="{x:Bind ShowTerminalOutput, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                       Tag="{x:Bind TerminalPanelText, Mode=OneWay}"
@@ -410,7 +412,8 @@
                     screenshot). It shares the panel slot with the edit preview and the
                     terminal card; a row only ever carries one of them.
                   -->
-                  <controls:ToolImageCardControl Grid.Row="2"
+                  <controls:ToolImageCardControl x:Name="RowToolImage" x:Load="{x:Bind ShowToolImageCard, Mode=OneWay}"
+                      Grid.Row="2"
                       Item="{x:Bind}" Margin="0,8,0,2"
                       Visibility="{x:Bind ShowToolImageCard, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                       OpenRequested="OnToolImageOpenClick"
@@ -445,6 +448,8 @@
                             HorizontalAlignment="Stretch"
                             Spacing="16">
                     <controls:TurnProcessDisclosure
+                        Tag="{x:Bind}"
+                        Opening="OnTurnProcessOpening"
                         HeaderText="{x:Bind ProcessHeader, Mode=OneWay}"
                         HeaderMeta="{x:Bind ProcessMeta, Mode=OneWay}"
                         HeaderMetaIsTransient="{x:Bind IsLiveThinkingDetail, Mode=OneWay}"

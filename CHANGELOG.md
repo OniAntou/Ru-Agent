@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: The subagent panel is quieter. Each task shows a state mark, its duration at the top right and
+  one line that leads with what needs saying (such as "Failed" or "Result ready"); empty sections are hidden and
+  headings drop their counts. A task's page drops the divider, keeps the integration status and "Review changes"
+  in a bottom bar, and "Task details" is a flat popup that also lists model steps.
+
 - **feat(gui)**: Hovering your own message shows when it was sent and a Copy button. A reopened chat takes the
   time from the run that message started; messages with no recorded time (steers, older history) show only Copy,
   and the message rail no longer labels restored messages with the time the chat was opened.

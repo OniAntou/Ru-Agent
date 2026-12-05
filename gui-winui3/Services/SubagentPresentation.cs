@@ -9,6 +9,8 @@ public sealed record SubagentRow(string AgentId, string Role, string Title, stri
     string Status, SubagentGroup Group, string Tone) : INotifyPropertyChanged
 {
     private string _meta = "";
+    private string _elapsed = "";
+    private string _counts = "";
     public string AgentId { get; } = AgentId;
     public string Role { get; } = Role;
     public string Title { get; } = Title;
@@ -32,12 +34,42 @@ public sealed record SubagentRow(string AgentId, string Role, string Title, stri
             if (_meta == value) return;
             _meta = value;
             PropertyChanged?.Invoke(this, new(nameof(Meta)));
-            PropertyChanged?.Invoke(this, new(nameof(Subtitle)));
             PropertyChanged?.Invoke(this, new(nameof(AutomationLabel)));
         }
     }
-    public string Subtitle => (Meta.Length == 0 ? $"{RoleLabel} · {Status}" : $"{RoleLabel} · {Status} · {Meta}")
-        + (ResultReady ? " · result ready" : "");
+    /// <summary>The row's top-right duration.</summary>
+    public string Elapsed
+    {
+        get => _elapsed;
+        set { if (_elapsed != value) { _elapsed = value; PropertyChanged?.Invoke(this, new(nameof(Elapsed))); } }
+    }
+    /// <summary>Steps and tokens, without the duration.</summary>
+    public string Counts
+    {
+        get => _counts;
+        set
+        {
+            if (_counts == value) return;
+            _counts = value;
+            PropertyChanged?.Invoke(this, new(nameof(Counts)));
+            PropertyChanged?.Invoke(this, new(nameof(Detail)));
+        }
+    }
+    /// <summary>The word that leads the second line; empty when the section already says it.</summary>
+    public string Highlight => Status == "Done" ? (ResultReady ? "Result ready" : "") : Status == "Working" ? "" : Status;
+    public string HighlightTone => Highlight == "Result ready" ? "done" : Group == SubagentGroup.Attention ? "attention" : "muted";
+    /// <summary>The rest of the second line, after <see cref="Highlight"/>.</summary>
+    public string Detail => (Highlight.Length > 0 ? " · " : "") + RoleLabel + (Counts.Length > 0 ? " · " + Counts : "");
+    /// <summary>Segoe Fluent state mark. A stopped child must not read as done.</summary>
+    public string StateGlyph => Group switch
+    {
+        SubagentGroup.Working => "\uF16A",
+        SubagentGroup.Attention => "\uE783",
+        _ => Status == "Done" ? "\uE73E" : "\uE738",
+    };
+    public string StateTone => Tone == "done" ? "muted" : Tone;
+    /// <summary>Takes the other row's ticking values without replacing this one.</summary>
+    public void Refresh(SubagentRow other) { Elapsed = other.Elapsed; Counts = other.Counts; Meta = other.Meta; }
     public string AutomationLabel => (Meta.Length == 0 ? $"{Title}, {RoleLabel}, {Status}" : $"{Title}, {RoleLabel}, {Status}, {Meta}")
         + (ResultReady ? ", result ready" : "");
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -107,9 +139,12 @@ public static class SubagentPresentation
         // result is read by the waiting parent, so it is not a pending integration.
         var resultReady = agent.Detached && result is { Status: "completed" }
             && string.IsNullOrEmpty(result.ApplyStatus);
+        var observed = group == SubagentGroup.Working ? now : null;
         return new(agent.AgentId, agent.Role, Title(agent.Task, role), label, status, group, tone)
         {
-            Meta = Meta(attempt, group == SubagentGroup.Working ? now : null),
+            Elapsed = attempt is not null && Elapsed(attempt, observed) is { } elapsed ? Duration(elapsed) : "",
+            Counts = Counts(attempt),
+            Meta = Meta(attempt, observed),
             Detached = agent.Detached,
             ResultReady = resultReady,
         };
@@ -119,8 +154,14 @@ public static class SubagentPresentation
     public static string Meta(SubagentAttemptSummary? attempt, DateTimeOffset? now)
     {
         if (attempt is null) return "";
+        var duration = Elapsed(attempt, now) is { } elapsed ? Duration(elapsed) : "";
+        return string.Join(" · ", new[] { duration, Counts(attempt) }.Where(part => part.Length > 0));
+    }
+
+    private static string Counts(SubagentAttemptSummary? attempt)
+    {
+        if (attempt is null) return "";
         var parts = new List<string>();
-        if (Elapsed(attempt, now) is { } elapsed) parts.Add(Duration(elapsed));
         if (attempt.Usage is { ModelSteps: > 0 } usage) parts.Add(usage.ModelSteps == 1 ? "1 step" : $"{usage.ModelSteps:N0} steps");
         if (attempt.Usage?.TotalTokens is > 0 and var tokens) parts.Add(CompactTokens(tokens) + " tokens");
         return string.Join(" · ", parts);
@@ -187,7 +228,8 @@ public static class SubagentPresentation
         ? $"{tokens:N0} tokens reported" + (usage.IsComplete ? "" : " · incomplete")
         : "Token usage unavailable";
 
-    public static string ObserverSummary(SubagentListResponse? snapshot, bool refreshFailed)
+    /// <param name="bareActive">False where the list already counts what is working; a capped count always shows.</param>
+    public static string ObserverSummary(SubagentListResponse? snapshot, bool refreshFailed, bool bareActive = true)
     {
         var parts = new List<string>();
         if (refreshFailed) parts.Add("Refresh unavailable");
@@ -195,7 +237,7 @@ public static class SubagentPresentation
         if (snapshot?.Preparations.Count is > 0) parts.Add($"{snapshot.Preparations.Count} preparing");
         if (snapshot?.UnavailableAttempts is > 0) parts.Add($"{snapshot.UnavailableAttempts} unavailable");
         // MaxRunnable is 0 unless the user set a cap, so most families show a bare count.
-        if (snapshot is { Running: > 0 })
+        if (snapshot is { Running: > 0 } && (bareActive || snapshot.MaxRunnable > 0))
             parts.Add(snapshot.MaxRunnable > 0
                 ? $"active {snapshot.Running}/{snapshot.MaxRunnable}"
                 : $"active {snapshot.Running}");

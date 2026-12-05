@@ -82,8 +82,9 @@ public sealed partial class SubagentTreeView
     {
         if (_model.Selected is not { } agent) return;
         var row = SubagentPresentation.Row(agent, DateTimeOffset.UtcNow);
-        SelectedStatus.Text = row.Subtitle;
-        SelectedStatus.Foreground = (Brush)new SubagentStateBrushConverter().Convert(row.Tone, typeof(Brush), null!, "");
+        SelectedStatus.Text = row.Elapsed.Length > 0
+            ? $"{row.RoleLabel} · {row.Status} · {row.Elapsed}" : $"{row.RoleLabel} · {row.Status}";
+        SelectedStatus.Foreground = (Brush)new SubagentStateBrushConverter().Convert(row.StateTone, typeof(Brush), null!, "");
     }
 
     private void RenderDetailHeader()
@@ -94,8 +95,6 @@ public sealed partial class SubagentTreeView
         var attempt = ViewedAttempt(agent, result);
         SelectedTitle.Text = row.Title;
         ToolTipService.SetToolTip(SelectedTitle, agent.Task ?? row.Title);
-        SelectedGlyph.AgentId = agent.AgentId;
-        SelectedGlyph.Role = agent.Role;
         RenderDetailStatus();
         SelectedModel.Text = attempt is null ? "Model unavailable" : $"{attempt.ProviderId ?? "Provider unavailable"} · {attempt.Model ?? "Model unavailable"}";
         ToolTipService.SetToolTip(SelectedModel, SelectedModel.Text);
@@ -108,8 +107,6 @@ public sealed partial class SubagentTreeView
             ResultVersions.SelectedItem = ResultVersions.Items.Cast<ResultChoice>().SingleOrDefault(c => c.Version == _model.SelectedVersion);
             ResultVersions.IsEnabled = choices.Length > 1;
             ResultVersions.Visibility = choices.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
-            SingleResultLabel.Text = result is null ? "" : $"Result {result.ResultVersion}";
-            SingleResultLabel.Visibility = choices.Length > 1 ? Visibility.Collapsed : Visibility.Visible;
         }
         finally { _changingVersions = false; }
         ExportButton.IsEnabled = result is not null && !_exporting;
@@ -126,11 +123,12 @@ public sealed partial class SubagentTreeView
             "conflict" => "Workspace changed · integration conflict",
             _ => agent.Role == "coding" && result.Status == "completed" && result.Code is null ? "Result ready · not integrated" : $"Result {result.ResultVersion} · {result.Status}",
         };
-        ResultStatus.Visibility = result is null ? Visibility.Collapsed : Visibility.Visible;
+        ResultBar.Visibility = result is null ? Visibility.Collapsed : Visibility.Visible;
         var viewed = attempt;
         RunDetails.Text = $"{SubagentPresentation.Usage(viewed?.Usage)}\n"
             + $"{viewed?.Protocol ?? "Protocol unavailable"} · attempt {viewed?.AttemptNumber.ToString() ?? "unavailable"}"
             + (viewed is null ? "" : Timing(viewed))
+            + (SubagentPresentation.Row(agent).Meta is { Length: > 0 } meta ? $"\n{meta}" : "")
             + (string.IsNullOrWhiteSpace(agent.Profile) ? "" : $"\nProfile: {agent.Profile}")
             + (result?.Code is { } code ? $"\nOutcome: {code}" : "")
             + $"\n{agent.AgentId}";

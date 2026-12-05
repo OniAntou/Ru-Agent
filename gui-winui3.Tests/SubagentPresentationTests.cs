@@ -33,6 +33,58 @@ public sealed class SubagentPresentationTests
         Assert.Equal("Fix the parser.", row.Title);
     }
 
+    [Theory]
+    [InlineData("running", true, false, "", "Coding", "")]
+    [InlineData("created", false, false, "Queued", "Queued · Coding", "")]
+    [InlineData("failed", true, false, "Failed", "Failed · Coding", "")]
+    [InlineData("completed", true, false, "", "Coding", "")]
+    [InlineData("cancelled", true, false, "Stopped", "Stopped · Coding", "")]
+    [InlineData("completed", true, true, "Result ready", "Result ready · Coding · background", "")]
+    public void A_row_leads_its_second_line_with_what_the_section_does_not_say(string status, bool publish,
+        bool detached, string highlight, string line, string glyph)
+    {
+        var row = SubagentPresentation.Row(Agent(status, publish: publish, detached: detached));
+        Assert.Equal(highlight, row.Highlight);
+        Assert.Equal(line, row.Highlight + row.Detail);
+        Assert.Equal(glyph, row.StateGlyph);
+    }
+
+    [Fact]
+    public void An_unavailable_background_result_never_reads_as_ready()
+    {
+        var row = SubagentPresentation.Row(Agent("completed", "collection_failed", detached: true));
+        Assert.Equal("Result unavailable", row.Highlight);
+        Assert.Equal("attention", row.HighlightTone);
+    }
+
+    [Fact]
+    public void The_list_header_drops_only_the_uncapped_running_count()
+    {
+        var snapshot = new SubagentListResponse("root_run", "running", "snapshot",
+            [Agent("running", publish: false)], [], 0, new(0, 0, null, null, null, false)) { Running = 1, MaxRunnable = 0 };
+        Assert.Equal("1 working", SubagentPresentation.ObserverSummary(snapshot, false, bareActive: false));
+        Assert.Contains("active 1/3", SubagentPresentation.ObserverSummary(snapshot with { MaxRunnable = 3 }, false, bareActive: false), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_ticking_row_updates_its_duration_and_counts_in_place()
+    {
+        var row = SubagentPresentation.Row(Agent("running", publish: false));
+        var later = SubagentPresentation.Row(Agent("running", publish: false));
+        later.Elapsed = "4s";
+        later.Counts = "2 steps";
+        var changed = new List<string?>();
+        row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.True(row.SameState(later));
+        row.Refresh(later);
+
+        Assert.Equal("4s", row.Elapsed);
+        Assert.Equal("Coding · 2 steps", row.Detail);
+        Assert.Contains(nameof(row.Elapsed), changed);
+        Assert.Contains(nameof(row.Detail), changed);
+    }
+
     [Fact]
     public void Version_and_root_navigation_reject_stale_result_reads()
     {
@@ -70,18 +122,18 @@ public sealed class SubagentPresentationTests
         };
 
         var live = SubagentPresentation.Row(running, start.AddSeconds(252));
-        Assert.Equal("Coding (builder) · Working · 4m 12s · 12 steps · 34.5k tokens", live.Subtitle);
+        Assert.Equal("Fix the parser., Coding (builder), Working, 4m 12s · 12 steps · 34.5k tokens", live.AutomationLabel);
         // Without a clock a live row is stable, so an unchanged snapshot renders the same text.
-        Assert.Equal("Coding (builder) · Working · 12 steps · 34.5k tokens", SubagentPresentation.Row(running).Subtitle);
+        Assert.Equal("Fix the parser., Coding (builder), Working, 12 steps · 34.5k tokens", SubagentPresentation.Row(running).AutomationLabel);
 
         var done = Agent("completed") with
         {
             Attempts = [new("run_child", 1, "completed", 3, "provider", "model", "chat_completions", null, null, null,
                 start, start, start.AddHours(1).AddMinutes(5))],
         };
-        Assert.Equal("Coding · Done · 1h 05m", SubagentPresentation.Row(done, start.AddDays(1)).Subtitle);
+        Assert.Equal("Fix the parser., Coding, Done, 1h 05m", SubagentPresentation.Row(done, start.AddDays(1)).AutomationLabel);
         // An older Host sends no instants: the row falls back to role and state.
-        Assert.Equal("Coding · Done", SubagentPresentation.Row(Agent("completed")).Subtitle);
+        Assert.Equal("Fix the parser., Coding, Done", SubagentPresentation.Row(Agent("completed")).AutomationLabel);
     }
 
     [Fact]
@@ -95,7 +147,7 @@ public sealed class SubagentPresentationTests
         Assert.True(first.SameState(second));
         first.Meta = "5s";
 
-        Assert.Contains(nameof(SubagentRow.Subtitle), changed);
+        Assert.Contains(nameof(SubagentRow.AutomationLabel), changed);
         Assert.True(first.SameState(second));
         Assert.False(first.SameState(SubagentPresentation.Row(Agent("failed"))));
     }
@@ -135,7 +187,7 @@ public sealed class SubagentPresentationTests
         var pending = SubagentPresentation.Row(Agent("completed", detached: true));
         Assert.True(pending.Detached);
         Assert.True(pending.ResultReady);
-        Assert.Equal("Coding · background · Done · result ready", pending.Subtitle);
+        Assert.Equal("Fix the parser., Coding · background, Done, result ready", pending.AutomationLabel);
         Assert.Contains("result ready", pending.AutomationLabel, StringComparison.Ordinal);
 
         var applied = Agent("completed", detached: true) with
@@ -145,7 +197,7 @@ public sealed class SubagentPresentationTests
         var row = SubagentPresentation.Row(applied);
         Assert.True(row.Detached);
         Assert.False(row.ResultReady);
-        Assert.Equal("Coding · background · Done", row.Subtitle);
+        Assert.Equal("Fix the parser., Coding · background, Done", row.AutomationLabel);
 
         var snapshot = new SubagentListResponse("root_run", "completed", "snapshot",
             [Agent("completed", detached: true)], [], 0, new(0, 0, null, null, null, false));

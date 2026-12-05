@@ -184,10 +184,7 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         Reconcile(Working, rows.Where(r => r.Group == SubagentGroup.Working).ToArray());
         Reconcile(Attention, rows.Where(r => r.Group == SubagentGroup.Attention).ToArray());
         Reconcile(Finished, rows.Where(r => r.Group == SubagentGroup.Finished).ToArray());
-        WorkingHeading.Text = $"Working · {Working.Count}";
-        AttentionHeading.Text = $"Needs attention · {Attention.Count}";
-        FinishedHeading.Text = $"Finished · {Finished.Count}";
-        WorkingEmpty.Visibility = Working.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        WorkingGroup.Visibility = Working.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         AttentionGroup.Visibility = Attention.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         FinishedGroup.Visibility = Finished.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         TaskGroups.Visibility = rows.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -195,7 +192,9 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         var loading = snapshot is null && _client is not null && _root.Length > 0;
         EmptyTitle.Text = loading ? _refreshFailed ? "Tasks couldn't be loaded" : "Loading delegated work…" : "No delegated work yet";
         EmptyDescription.Text = loading ? _refreshFailed ? "Refresh to try again." : "Fetching this run's tasks." : "Coding and review tasks appear here when Ru delegates work.";
-        SnapshotSummary.Text = SubagentPresentation.ObserverSummary(snapshot, _refreshFailed);
+        // The empty state below already says there are none.
+        var summary = SubagentPresentation.ObserverSummary(snapshot, _refreshFailed, bareActive: false);
+        SnapshotSummary.Text = summary == "No subagents yet" ? "" : summary;
         var preparation = snapshot?.Preparations.Count ?? 0;
         var unavailable = snapshot?.UnavailableAttempts ?? 0;
         PreparationStatus.Text = (preparation > 0 ? $"Preparing {preparation} task(s). " : "")
@@ -241,7 +240,7 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
             else
             {
                 if (existing.index != i) target.Move(existing.index, i);
-                if (target[i].SameState(rows[i])) target[i].Meta = rows[i].Meta;
+                if (target[i].SameState(rows[i])) target[i].Refresh(rows[i]);
                 else target[i] = rows[i];
             }
         }

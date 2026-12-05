@@ -1321,7 +1321,11 @@ and the Subagents row hides its detail line until there is something to report. 
 tasks still trigger polling; unavailable data is never presented as an empty list.
 The subagent observer publishes freshness changes even when snapshot identity is
 unchanged. Card, narrow-window peek and reader share one summary that includes
-preparations and unavailable attempts. The resize grip exposes a RangeValue
+preparations and unavailable attempts. The reader's list drops the bare running count
+that its rows already show; a capped count stays. Each row marks its state with a glyph
+(a stopped task never takes the done check), puts the duration at the top right and
+starts its second line with "Result ready" or any status the section heading does not
+already say. Empty sections are hidden. The resize grip exposes a RangeValue
 automation peer and arrow/Home/End keys; capture loss, cancellation, hiding and
 unload end the pointer sequence and commit its last clamped width.
 A subagent's detail view reads like the main chat. `SubagentTranscript` projects the
@@ -1333,6 +1337,8 @@ tool headlines, the Working/Worked header and the answer use the transcript's ow
 The replay is re-read on the panel's 2-second tick while the attempt runs; each activity id
 keeps one item updated in place and segments are merged, so expanded rows survive a read.
 Observed rows offer Copy but not Rewind, claim no turn changes and take the panel's width.
+The integration status and "Review changes" sit in a bar under the conversation, hidden
+until a result exists; the result version picker appears only with several results.
 A completed result's text is the reply's last words and is drawn only when the replay has
 none; a failed or cancelled result's Host-written text is always drawn below the reply.
 _Avoid_: treating the background-task list as the agent's todo plan

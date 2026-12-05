@@ -12,8 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Rewind to Here" is "Rewind to here" and the skill toggle reads "Use automatically".
 
 - **feat(gui)**: Motion is calmer and consistent. Settings, Session usage and the command palette fade in place
-  while only the card scales, and each has one entrance. Hiding the sidebar slides it with the content, prompt cards,
-  the todo shelf and the queue fade out instead of vanishing (a fading prompt card accepts no input), and shared
+  while only the card scales, and each has one entrance. Hiding the sidebar slides it with the content, prompt cards
+  and the queue fade out instead of vanishing (a fading prompt card accepts no input; a card or the todo shelf
+  that hands its slot to another surface still leaves at once), and shared
   motion uses one arrival curve, one leaving curve and 120/180/240 ms steps. Reduced-motion settings still apply.
 
 - **perf(agent)**: Ru spends less of its own time around model steps. `grep`, `glob`, `list` and skill

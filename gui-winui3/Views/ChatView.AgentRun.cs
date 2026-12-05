@@ -103,7 +103,7 @@ namespace RuApp.Views
                     }
                     else
                     {
-                        ApprovalPanel.Hide();
+                        ApprovalPanel.Hide(handOff: PromptSlotIsTaken);
                     }
 
                     ApplyTodoShelfForPromptCard();
@@ -115,7 +115,7 @@ namespace RuApp.Views
                     }
                     else
                     {
-                        QuestionPanel.Hide();
+                        QuestionPanel.Hide(handOff: PromptSlotIsTaken);
                     }
 
                     ApplyTodoShelfForPromptCard();

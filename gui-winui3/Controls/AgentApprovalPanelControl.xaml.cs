@@ -137,10 +137,14 @@ namespace RuApp.Controls
             RuApp.Services.UiMotion.SetVisible(Panel, true);
         }
 
-        public void Hide()
+        /// <summary>
+        /// Takes the card away. With <paramref name="handOff"/>, something else is taking
+        /// its slot above the composer, so it leaves at once instead of fading beside it.
+        /// </summary>
+        public void Hide(bool handOff = false)
         {
             // The content stays while the card fades, so it does not leave as an empty box.
-            RuApp.Services.UiMotion.SetVisible(Panel, false, animateExit: true, gone: ClearPrompt);
+            RuApp.Services.UiMotion.SetVisible(Panel, false, animateExit: !handOff, gone: ClearPrompt);
         }
 
         private void ClearPrompt()

@@ -87,8 +87,22 @@ public sealed class ShellMotionContractTests
     {
         var code = GuiSource.Text("Controls", control + ".xaml.cs");
         Assert.Contains("UiMotion.IsLeaving(Panel)", code, StringComparison.Ordinal);
-        Assert.Contains("animateExit: true", GuiSource.MethodBody(code, "Hide"), StringComparison.Ordinal);
+        Assert.Contains("animateExit:", GuiSource.MethodBody(code, "Hide"), StringComparison.Ordinal);
         Assert.Contains("IsShown", GuiSource.MethodBody(code, member), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_prompt_slot_changes_hands_without_two_surfaces_stacking()
+    {
+        var chat = GuiSource.ViewText("ChatView");
+        // The shelf yields at once, and a card leaves at once when something replaces it.
+        foreach (var member in new[] { "UpdateTodoPanel", "ApplyTodoShelfForPromptCard" })
+        {
+            Assert.DoesNotContain("animateExit", GuiSource.MethodBody(chat, member), StringComparison.Ordinal);
+        }
+
+        Assert.Contains("ApprovalPanel.Hide(handOff: PromptSlotIsTaken)", chat, StringComparison.Ordinal);
+        Assert.Contains("QuestionPanel.Hide(handOff: PromptSlotIsTaken)", chat, StringComparison.Ordinal);
     }
 
     [Fact]

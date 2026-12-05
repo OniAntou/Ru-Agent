@@ -206,6 +206,7 @@ namespace RuApp.Views
 
             if (!preservePresentation && _activeAgentAssistantMessage is not null)
             {
+                FlushPendingReplyText();
                 var abandonedMessage = _activeAgentAssistantMessage;
                 abandonedMessage.IsStreaming = false;
                 abandonedMessage.SettleSegments();

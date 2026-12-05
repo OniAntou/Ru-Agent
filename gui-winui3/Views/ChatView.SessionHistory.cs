@@ -148,6 +148,8 @@ namespace RuApp.Views
             var sessionGeneration = _sessionOpenGeneration;
             var assistant = _activeAgentAssistantMessage;
             var runId = _activeAgentRunId;
+            // The reload compares and carries over the streamed text, so show all of it first.
+            FlushPendingReplyText();
             bool OwnsReload() => !_scrollingDisposed && !cancellationToken.IsCancellationRequested
                 && sessionGeneration == _sessionOpenGeneration
                 && string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal)

@@ -19,6 +19,9 @@ namespace RuApp.Controls
     {
         private const double MonoFontSize = 13;
 
+        /// <summary>Mono glyphs read larger than the prose around them, so inline code steps down.</summary>
+        private static double InlineCodeSize(double textSize) => Math.Max(11, textSize - 1.5);
+
         private static readonly FontFamily UiFont = new FontFamily("ms-appx:///Assets/Fonts/Inter-Variable.ttf#Inter, Segoe UI Variable, Segoe UI, Segoe UI Emoji");
         private static readonly FontFamily DisplayFont = new FontFamily("ms-appx:///Assets/Fonts/Inter-Variable.ttf#Inter, Segoe UI Variable, Segoe UI, Segoe UI Emoji");
         private static readonly FontFamily MonoFont = new FontFamily("Cascadia Code, Consolas");
@@ -114,7 +117,7 @@ namespace RuApp.Controls
         /// One line-height rule for parsed and literal paragraphs alike, so the
         /// streaming-to-settled switch does not itself move the text.
         /// </summary>
-        private static double LineHeightFor(double bodySize) => Math.Round(bodySize * 1.7);
+        private static double LineHeightFor(double bodySize) => Math.Round(bodySize * 1.57);
 
         private void RenderMarkdown()
         {
@@ -419,6 +422,9 @@ namespace RuApp.Controls
             }
         }
 
+        // Measured once per marker and size: a streaming list renders many times a second.
+        private static readonly Dictionary<(string Marker, double Size), double> MarkerWidths = [];
+
         private sealed partial class BlockRenderer(
             double bodySize,
             Brush? foreground,
@@ -426,10 +432,7 @@ namespace RuApp.Controls
             Action<string>? openLocalLink,
             MarkdownPictureContext? pictures = null)
         {
-            /// <summary>
-            /// DeepSeek-like air: line height tracks the reader's size choice
-            /// instead of sitting on a fixed 22px that pinches at 17.
-            /// </summary>
+            /// <summary>Line height tracks the reader's size choice (22px at 14).</summary>
             private double TextLineHeight => LineHeightFor(bodySize);
 
             public List<Paragraph> BuildBlocks(Markdig.Syntax.Block block, int indent)
@@ -438,7 +441,7 @@ namespace RuApp.Controls
                 return block switch
                 {
                     HeadingBlock heading => new List<Paragraph> { Heading(heading, indent) },
-                    ParagraphBlock paragraph => new List<Paragraph> { Prose(paragraph.Inline, indent, bottom: 12) },
+                    ParagraphBlock paragraph => new List<Paragraph> { Prose(paragraph.Inline, indent, bottom: 10) },
                     QuoteBlock quote => Quote(quote, indent),
                     ListBlock list => BuildList(list, indent),
                     MathBlock math => new List<Paragraph> { MathCard(math, indent) },
@@ -457,22 +460,44 @@ namespace RuApp.Controls
             {
                 var rows = new List<Paragraph>();
                 int number = OrderedListStart(list);
-                foreach (var item in list)
+                var items = list.OfType<Markdig.Syntax.ListItemBlock>()
+                    .Select(item => (Item: item, Marker: list.IsOrdered ? $"{number++}.  " : "\u2022  "))
+                    .Select(row => (row.Item, row.Marker, Width: MarkerWidth(row.Marker)))
+                    .ToArray();
+                // One text column per list, set by its widest marker ("10." beside "9.").
+                double column = items.Length > 0 ? items.Max(row => row.Width) : 0;
+                foreach (var (item, marker, width) in items)
                 {
-                    if (item is not Markdig.Syntax.ListItemBlock listItem)
-                    {
-                        continue;
-                    }
+                    rows.AddRange(BuildListItem(item, marker, width, column, indent));
+                }
 
-                    string marker = list.IsOrdered ? $"{number}.  " : "\u2022  ";
-                    number++;
-                    rows.AddRange(BuildListItem(listItem, marker, indent));
+                // Items sit close together; the list as a whole keeps its distance from what follows.
+                if (indent == 0 && rows.Count > 0)
+                {
+                    var last = rows[^1].Margin;
+                    rows[^1].Margin = new Thickness(last.Left, last.Top, last.Right, Math.Max(10, last.Bottom));
                 }
 
                 return rows;
             }
 
-            private List<Paragraph> BuildListItem(Markdig.Syntax.ListItemBlock listItem, string marker, int indent)
+            /// <summary>The advance of a marker, trailing spaces included (a lone measure trims them).</summary>
+            private double MarkerWidth(string marker)
+            {
+                if (MarkerWidths.TryGetValue((marker, bodySize), out double known)) return known;
+
+                double Measure(string text)
+                {
+                    var probe = new TextBlock { Text = text, FontFamily = UiFont, FontSize = bodySize };
+                    probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                    return probe.DesiredSize.Width;
+                }
+
+                return MarkerWidths[(marker, bodySize)] = Math.Max(0, Measure(marker + "x") - Measure("x"));
+            }
+
+            private List<Paragraph> BuildListItem(Markdig.Syntax.ListItemBlock listItem, string marker,
+                double markerWidth, double column, int indent)
             {
                 var rows = new List<Paragraph>();
                 Paragraph? current = null;
@@ -491,11 +516,13 @@ namespace RuApp.Controls
                     {
                         current = new Paragraph
                         {
-                            Margin = new Thickness(16 + indent * 20, 0, 0, 8),
+                            Margin = new Thickness(16 + indent * 20 + column, 0, 0, 4),
                             LineHeight = TextLineHeight,
                         };
                         if (rows.Count == 0)
                         {
+                            // Hanging indent: wrapped lines return under the text, not the marker.
+                            current.TextIndent = -markerWidth;
                             current.Inlines.Add(new Run { Text = marker, FontFamily = UiFont, FontSize = bodySize });
                         }
                     }
@@ -572,6 +599,8 @@ namespace RuApp.Controls
                 {
                     foreach (var row in BuildBlocks(child, indent))
                     {
+                        // The quote bar owns the left edge, so a quoted list does not hang.
+                        row.TextIndent = 0;
                         row.Margin = new Thickness(16 + indent * 20, row.Margin.Top, row.Margin.Right, row.Margin.Bottom);
                         row.Foreground = MutedOrDefault();
                         // RichText paragraphs carry no border, so the accent bar
@@ -629,7 +658,7 @@ namespace RuApp.Controls
 
                         break;
                     case CodeInline code:
-                        target.Add(new Run { Text = code.Content, FontSize = MonoFontSize, FontFamily = MonoFont });
+                        target.Add(new Run { Text = code.Content, FontSize = InlineCodeSize(size), FontFamily = MonoFont });
                         break;
                     case HtmlEntityInline entity:
                         target.Add(CreateRun(EntityText(entity), size, weight, fontFamily));
@@ -874,7 +903,7 @@ namespace RuApp.Controls
                 var run = new Run
                 {
                     Text = segment.Text,
-                    FontSize = segment.Mono ? MonoFontSize : size,
+                    FontSize = segment.Mono ? InlineCodeSize(size) : size,
                     FontFamily = segment.Mono ? MonoFont : fontFamily,
                 };
                 if (segment.Bold)

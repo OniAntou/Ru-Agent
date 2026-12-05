@@ -827,6 +827,15 @@ approval matching; nonempty shell argv allow rules use literal, case-sensitive
 whole invocations, so script wildcards cannot widen a remembered permission.
 Deny and ask rules retain pattern matching.
 
+Reply prose uses a line height of 1.57 times the body size, 10px after a
+paragraph or list and 4px between list items. A list item hangs its marker: every
+line of text starts at one column set by the list's widest marker (quoted lists
+keep the quote's edge instead). Inline code is 1.5px under the surrounding text.
+While a reply streams, the view renders it every 50ms and `ReplyTextPacer`
+reveals a fifth of the backlog per render, ending on a word, so provider bursts
+read as typing. Tool activity, steering, settle, reload and adoption flush the
+full text first; with Windows animations off each render shows all of it.
+
 Markdown headings scale from the selected body size: H1 adds 6px, H2 4px,
 H3 2px and H4 1px; H5/H6 retain body size. Semibold weight and heading-specific
 line height distinguish sections while keeping wrapped titles readable.
@@ -967,7 +976,7 @@ Retries truncate only the failed model step's text, preserving earlier steps;
 snapshots carry the reset offset so frozen slices and activity split offsets
 discard superseded prose even when reset and replacement deltas coalesce.
 Live transcript activity insertion drains both pending deltas and the deferred
-100 ms text render before
+paced text render in full before
 `AgentLiveSegmentBuilder` freezes text at its received end. Queued earlier
 activities are drained before later text is accepted. Frozen slices settle
 Markdown once; only the next tail remains live. No line/word heuristic moves

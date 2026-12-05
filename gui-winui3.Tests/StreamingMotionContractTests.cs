@@ -20,10 +20,16 @@ public sealed class StreamingMotionContractTests
         Assert.Contains("UiTiming.StreamTextRefresh", apply, StringComparison.Ordinal);
         Assert.Contains("SchedulePendingReplyText", apply, StringComparison.Ordinal);
 
-        // The deferred render is scheduled, not dropped, and it re-checks that the
+        // The deferred render is scheduled, not dropped: each tick shows the next paced
+        // slice, and the last slice goes through the flush, which re-checks that the
         // message it carries is still the active one before touching the model.
         var tick = GuiSource.MethodBody(code, "OnReplyTextApplyTick");
-        Assert.Contains("FlushPendingReplyText", tick, StringComparison.Ordinal);
+        Assert.Contains("StepPendingReplyText", tick, StringComparison.Ordinal);
+        var step = GuiSource.MethodBody(code, "StepPendingReplyText");
+        Assert.Contains("ReplyTextPacer.Next", step, StringComparison.Ordinal);
+        Assert.Contains("FlushPendingReplyText", step, StringComparison.Ordinal);
+        Assert.Contains("SchedulePendingReplyText", step, StringComparison.Ordinal);
+        Assert.Contains("UiTiming.AnimationsEnabled", step, StringComparison.Ordinal);
         var flush = GuiSource.MethodBody(code, "FlushPendingReplyText");
         Assert.Contains("_pendingReplyText", flush, StringComparison.Ordinal);
         Assert.Contains(

@@ -58,12 +58,12 @@ public static class UiTiming
     public const double ChatFollowThresholdPx = 100.0;
 
     /// <summary>
-    /// Minimum interval between streaming text renders. Every render re-parses the
-    /// growing reply and rebuilds its runs, so a burst of deltas renders at most
-    /// this often; the newest text always lands within one interval, including
-    /// after the final delta, because the deferred render is scheduled, not dropped.
+    /// Interval between streaming text renders. Every render re-parses the growing
+    /// reply and rebuilds its changed tail, so deltas never render one by one;
+    /// <see cref="ReplyTextPacer"/> spreads a burst over a few intervals so it reads
+    /// as typing, and settling the turn shows the full text at once.
     /// </summary>
-    public static readonly TimeSpan StreamTextRefresh = TimeSpan.FromMilliseconds(100);
+    public static readonly TimeSpan StreamTextRefresh = TimeSpan.FromMilliseconds(50);
 
     /// <summary>The task shelf's list drawer: open slower than it closes.</summary>
     public static readonly TimeSpan TodoListOpen = TimeSpan.FromMilliseconds(160);

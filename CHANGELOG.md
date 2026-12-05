@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Replies read more evenly: wrapped list lines align under their text, line height, paragraph and
+  list spacing are tighter, and inline code is slightly smaller. A streaming reply now types out in small steps
+  instead of jumping with each burst; with Windows animations off it appears as it arrives.
+
 - **feat(gui)**: The terminal and tool image cards in the chat have no outer border; the terminal card keeps the
   line between the command and its output.
 

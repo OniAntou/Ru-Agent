@@ -18,6 +18,7 @@
                 BorderThickness="0"
                 Padding="2,4"
                 MinHeight="28"
+                Margin="0,0,0,8"
                 CornerRadius="{StaticResource AppControlCornerRadius}"
                 PointerEntered="OnHeaderPointerEntered"
                 PointerExited="OnHeaderPointerExited"

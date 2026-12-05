@@ -623,6 +623,8 @@ namespace RuApp.Views
                 _replyRenderScheduler.Invalidate();
             }
 
+            // The adopted bubble's text seeds the accumulator, so none of it may still be pacing.
+            FlushPendingReplyText();
             _activeAgentRunId = adopted.Run.RunId;
             _activeAgentAssistantMessage = ActiveRunTranscriptProjection.Adopt(
                 Messages,
@@ -676,13 +678,13 @@ namespace RuApp.Views
             if (snapshot.ResetOffset is not null
                 || !string.Equals(_activeAgentAssistantMessage.Content, snapshot.Text, StringComparison.Ordinal))
             {
-                // Text renders retain unchanged Markdown blocks; throttle changed tails
-                // so a delta burst renders on a cadence instead of per delta. The
-                // newest text is deferred, never dropped: the scheduled render lands
-                // it within one interval, including after the final delta.
+                // Text renders retain unchanged Markdown blocks; changed tails render on
+                // a cadence instead of per delta, and ReplyTextPacer spreads a burst over
+                // a few of those renders. The newest text is deferred, never dropped:
+                // every settle path flushes it in full.
                 long elapsed = Environment.TickCount64 - _lastReplyTextApplyTick;
                 long cadence = (long)Services.UiTiming.StreamTextRefresh.TotalMilliseconds;
-                if (snapshot.ResetOffset is not null || elapsed >= cadence)
+                if (snapshot.ResetOffset is not null)
                 {
                     ApplyReplyText(_activeAgentAssistantMessage, snapshot.Text, snapshot.ResetOffset);
                 }
@@ -690,7 +692,8 @@ namespace RuApp.Views
                 {
                     _pendingReplyMessage = _activeAgentAssistantMessage;
                     _pendingReplyText = snapshot.Text;
-                    SchedulePendingReplyText(cadence - elapsed);
+                    if (elapsed >= cadence) StepPendingReplyText();
+                    else SchedulePendingReplyText(cadence - elapsed);
                 }
             }
 
@@ -744,7 +747,41 @@ namespace RuApp.Views
         private void OnReplyTextApplyTick(DispatcherQueueTimer sender, object args)
         {
             sender.Stop();
-            FlushPendingReplyText();
+            StepPendingReplyText();
+        }
+
+        /// <summary>
+        /// Shows the next paced slice of the pending text and schedules the rest. Anything
+        /// pacing cannot continue (the last slice, rewritten text, animations off) goes
+        /// through <see cref="FlushPendingReplyText"/>, which owns the guards.
+        /// </summary>
+        private void StepPendingReplyText()
+        {
+            var message = _pendingReplyMessage;
+            var text = _pendingReplyText;
+            var content = message?.Content ?? string.Empty;
+            if (message is null || text is null
+                || !ReferenceEquals(message, _activeAgentAssistantMessage)
+                || !message.IsStreaming
+                || !Services.UiTiming.AnimationsEnabled
+                || text.Length <= _replyTextBase
+                || !text.AsSpan(_replyTextBase).StartsWith(content, StringComparison.Ordinal))
+            {
+                FlushPendingReplyText();
+                return;
+            }
+
+            int next = Services.ReplyTextPacer.Next(text, _replyTextBase + content.Length);
+            if (next >= text.Length)
+            {
+                FlushPendingReplyText();
+                return;
+            }
+
+            ApplyReplyText(message, text[..next]);
+            _pendingReplyMessage = message;
+            _pendingReplyText = text;
+            SchedulePendingReplyText((long)Services.UiTiming.StreamTextRefresh.TotalMilliseconds);
         }
 
         private void FlushPendingReplyText()

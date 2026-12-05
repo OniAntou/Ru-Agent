@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: The terminal and tool image cards in the chat have no outer border; the terminal card keeps the
+  line between the command and its output.
+
 - **feat(gui)**: A new startup screen: the app icon is drawn stroke by stroke above "Ru Agent" and repeats while
   loading, with the version in the corner. The meteor shower, vignette, zoom and colour wave are gone, and the
   status line appears only when startup takes more than two seconds or fails.

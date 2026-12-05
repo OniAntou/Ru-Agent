@@ -71,10 +71,10 @@ public sealed class ToolImageCardUiContractTests
             element => element.Name.LocalName == "TextBlock"
                 && GuiSource.AttributeValue(element, "Text") == "{x:Bind Item.ToolImageStatusText, Mode=OneWay}");
 
-        // The card itself uses the shared card chrome, not new colours.
+        // The card is a borderless fill in the shared card colour and radius (user decision, 2026-12-06).
         var root = document.Root!.Elements().Single(element => element.Name.LocalName == "Border");
         Assert.Contains("RuBackdropSurfaceBrush", GuiSource.AttributeValue(root, "Background")!, StringComparison.Ordinal);
-        Assert.Contains("RuHairlineBrush", GuiSource.AttributeValue(root, "BorderBrush")!, StringComparison.Ordinal);
+        Assert.Null(GuiSource.AttributeValue(root, "BorderThickness"));
         Assert.Contains("AppCardCornerRadius", GuiSource.AttributeValue(root, "CornerRadius")!, StringComparison.Ordinal);
     }
 

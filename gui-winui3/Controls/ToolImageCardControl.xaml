@@ -16,7 +16,6 @@
       the open link, never inside it, so a button is not nested in a button.
     -->
     <Border Background="{StaticResource RuBackdropSurfaceBrush}"
-            BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
             CornerRadius="{StaticResource AppCardCornerRadius}"
             HorizontalAlignment="Left">
         <Grid>
@@ -61,7 +60,7 @@
                 </Grid>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" Spacing="10" Margin="10,6"
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="8,8,12,8"
                         Visibility="{x:Bind Item.IsToolImageCompact, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                 <HyperlinkButton Padding="0"
                                  IsEnabled="{x:Bind HasPreview(Item.ToolImagePreview), Mode=OneWay}"

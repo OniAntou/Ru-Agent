@@ -111,6 +111,7 @@ internal static class DatabaseCommands
     {
         Console.Error.WriteLine("Usage: ru database status [--json] [--data-root PATH]");
         Console.Error.WriteLine("       ru database backup --out PATH [--data-root PATH]");
+        Console.Error.WriteLine("       ru database export --out FILE [--data-root PATH]");
         Console.Error.WriteLine("       ru database verify PATH [--data-root PATH]");
         Console.Error.WriteLine("       ru database restore PATH [--data-root PATH]");
         Console.Error.WriteLine("       ru database compact [--data-root PATH]");

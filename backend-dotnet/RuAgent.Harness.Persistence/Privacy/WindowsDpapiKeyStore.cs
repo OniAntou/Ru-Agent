@@ -426,7 +426,7 @@ public sealed class WindowsDpapiKeyStore : IHarnessKeyStore
         return output.ToArray();
     }
 
-    private static void HardenFile(string path)
+    internal static void HardenFile(string path)
     {
         var currentUser = RequireCurrentUser();
         var security = new FileSecurity();
@@ -439,7 +439,7 @@ public sealed class WindowsDpapiKeyStore : IHarnessKeyStore
         new FileInfo(path).SetAccessControl(security);
     }
 
-    private static void HardenDirectory(string path)
+    internal static void HardenDirectory(string path)
     {
         var currentUser = RequireCurrentUser();
         var security = new DirectorySecurity();

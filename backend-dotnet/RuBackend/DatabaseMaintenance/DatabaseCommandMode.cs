@@ -40,7 +40,7 @@ internal static class DatabaseCommandMode
                 return 0;
             }
 
-            using var reader = parsed.Operation is "status" or "backup"
+            using var reader = parsed.Operation is "status" or "backup" or "export"
                 ? DatabaseOperationLease.Acquire(databasePath, exclusive: false) : null;
             if (reader is not null && DatabaseMaintenanceService.IsRestorePending(databasePath))
                 throw new DatabaseMaintenanceException("database_restore_recovery_pending");
@@ -87,6 +87,7 @@ internal static class DatabaseCommandMode
         {
             "status" => await service.GetStatusAsync(cancellationToken).ConfigureAwait(false),
             "backup" => await service.BackupAsync(parsed.Path!, cancellationToken).ConfigureAwait(false),
+            "export" => await service.ExportDecryptedAsync(parsed.Path!, cancellationToken).ConfigureAwait(false),
             "verify" => await service.VerifyAsync(parsed.Path!, cancellationToken).ConfigureAwait(false),
             "restore" => await service.RestoreAsync(parsed.Path!, cancellationToken).ConfigureAwait(false),
             "compact" => await service.CompactAsync(cancellationToken).ConfigureAwait(false),
@@ -99,7 +100,7 @@ internal static class DatabaseCommandMode
     {
         if (args.Length == 0) return ParsedDatabaseCommand.Invalid("database_command_required");
         var operation = args[0];
-        if (operation is not ("status" or "backup" or "verify" or "restore" or "compact" or "prune"))
+        if (operation is not ("status" or "backup" or "export" or "verify" or "restore" or "compact" or "prune"))
             return ParsedDatabaseCommand.Invalid("database_command_invalid");
         string? dataRoot = null;
         string? path = null;
@@ -132,7 +133,7 @@ internal static class DatabaseCommandMode
             else if ((operation is "verify" or "restore") && seen.Add("path")) path = option;
             else return ParsedDatabaseCommand.Invalid("database_argument_invalid");
         }
-        if ((operation is "backup" or "verify" or "restore") && string.IsNullOrWhiteSpace(path))
+        if ((operation is "backup" or "export" or "verify" or "restore") && string.IsNullOrWhiteSpace(path))
             return ParsedDatabaseCommand.Invalid("database_path_required");
         if (operation is "status" or "compact" or "prune" && path is not null)
             return ParsedDatabaseCommand.Invalid("database_argument_invalid");

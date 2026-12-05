@@ -45,36 +45,71 @@ public sealed partial class DatabaseMaintenanceService
         CancellationToken cancellationToken)
     {
         await using var connection = await OpenReadOnlyAsync(databasePath, cancellationToken).ConfigureAwait(false);
+        await VisitProtectedRowsAsync(connection, key, visit: null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>One decrypted value: its table, row and plaintext, valid only during the visit.</summary>
+    private readonly record struct ProtectedRow(string Table, long RowId, ReadOnlyMemory<byte> Plaintext);
+
+    /// <summary>
+    /// Decrypts every protected row with <paramref name="key"/>. Verification only proves each
+    /// row opens; export also receives the plaintext, which is zeroed after the visit returns.
+    /// </summary>
+    private static async Task VisitProtectedRowsAsync(
+        SqliteConnection connection,
+        byte[] key,
+        Func<ProtectedRow, CancellationToken, Task>? visit,
+        CancellationToken cancellationToken)
+    {
         var keyStore = new FixedHarnessKeyStore(key);
-        await ValidatePayloadRowsAsync(connection, new HarnessPayloadCryptography(keyStore), cancellationToken)
+        await VisitPayloadRowsAsync(connection, new HarnessPayloadCryptography(keyStore), visit, cancellationToken)
             .ConfigureAwait(false);
-        await ValidateWorkspaceRootRowsAsync(connection, key, cancellationToken).ConfigureAwait(false);
-        await ValidateSessionWorkStateRowsAsync(connection, new SessionWorkStateCryptography(keyStore), cancellationToken)
+        await VisitWorkspaceRootRowsAsync(connection, key, visit, cancellationToken).ConfigureAwait(false);
+        await VisitSessionWorkStateRowsAsync(connection, new SessionWorkStateCryptography(keyStore), visit, cancellationToken)
             .ConfigureAwait(false);
-        await ValidateWorkspaceProtectedRowsAsync(connection, new WorkspaceJournalProtector(keyStore), cancellationToken)
+        await VisitWorkspaceProtectedRowsAsync(connection, new WorkspaceJournalProtector(keyStore), visit, cancellationToken)
             .ConfigureAwait(false);
     }
 
-    private static async Task ValidateWorkspaceRootRowsAsync(
+    private static async Task VisitAndZeroAsync(
+        Func<ProtectedRow, CancellationToken, Task>? visit,
+        string table,
+        long rowId,
+        ReadOnlyMemory<byte> plaintext,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (visit is not null)
+                await visit(new ProtectedRow(table, rowId, plaintext), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            ZeroMemory(plaintext);
+        }
+    }
+
+    private static async Task VisitWorkspaceRootRowsAsync(
         SqliteConnection connection,
         byte[] key,
+        Func<ProtectedRow, CancellationToken, Task>? visit,
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT workspace_id, canonical_root_nonce, canonical_root_ciphertext, canonical_root_tag
+            SELECT workspace_id, canonical_root_nonce, canonical_root_ciphertext, canonical_root_tag, rowid
             FROM agent_workspaces ORDER BY workspace_id;
             """;
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
+            byte[] plaintext;
             try
             {
-                var plaintext = WorkspaceRootCryptography.Decrypt(
+                plaintext = WorkspaceRootCryptography.Decrypt(
                     new WorkspaceId(reader.GetString(0)),
                     key,
                     new WorkspaceRootCiphertext((byte[])reader[1], (byte[])reader[2], (byte[])reader[3]));
-                CryptographicOperations.ZeroMemory(plaintext);
             }
             catch (CryptographicException exception)
             {
@@ -85,23 +120,28 @@ public sealed partial class DatabaseMaintenanceService
             {
                 throw new DatabaseMaintenanceException("database_key_validation_failed", exception);
             }
+
+            await VisitAndZeroAsync(visit, "agent_workspaces", reader.GetInt64(4), plaintext, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
-    private static async Task ValidatePayloadRowsAsync(
+    private static async Task VisitPayloadRowsAsync(
         SqliteConnection connection,
         HarnessPayloadCryptography cryptography,
+        Func<ProtectedRow, CancellationToken, Task>? visit,
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT run_id, payload_id, kind, audience, encoding, byte_cap, protected_content,
-                   protection_version, nonce, authentication_tag
+                   protection_version, nonce, authentication_tag, rowid
             FROM agent_payloads ORDER BY rowid;
             """;
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
+            ReadOnlyMemory<byte> plaintext;
             try
             {
                 var runId = new RunId(reader.GetString(0));
@@ -117,9 +157,8 @@ public sealed partial class DatabaseMaintenanceService
                     (byte[])reader[8],
                     (byte[])reader[6],
                     (byte[])reader[9]);
-                var plaintext = await cryptography.DecryptAsync(runId, intent, envelope, cancellationToken)
+                plaintext = await cryptography.DecryptAsync(runId, intent, envelope, cancellationToken)
                     .ConfigureAwait(false);
-                ZeroMemory(plaintext);
             }
             catch (HarnessStoreException exception) when (exception.Code == "payload_authentication_failed")
             {
@@ -130,26 +169,31 @@ public sealed partial class DatabaseMaintenanceService
             {
                 throw new DatabaseMaintenanceException("database_key_validation_failed", exception);
             }
+
+            await VisitAndZeroAsync(visit, "agent_payloads", reader.GetInt64(10), plaintext, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
-    private static async Task ValidateSessionWorkStateRowsAsync(
+    private static async Task VisitSessionWorkStateRowsAsync(
         SqliteConnection connection,
         SessionWorkStateCryptography cryptography,
+        Func<ProtectedRow, CancellationToken, Task>? visit,
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT session_id, workspace_id, workspace_identity_sha256, source_run_id, source_event_id,
-                   version, protection_version, nonce, ciphertext, authentication_tag
+                   version, protection_version, nonce, ciphertext, authentication_tag, rowid
             FROM agent_session_work_states ORDER BY session_id, workspace_id;
             """;
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
+            SessionWorkState state;
             try
             {
-                _ = await cryptography.UnprotectAsync(
+                state = await cryptography.UnprotectAsync(
                     new SessionId(reader.GetString(0)),
                     new WorkspaceId(reader.GetString(1)),
                     reader.GetString(2),
@@ -169,108 +213,106 @@ public sealed partial class DatabaseMaintenanceService
             {
                 throw new DatabaseMaintenanceException("database_key_validation_failed", exception);
             }
+
+            // The codec re-serializes the authenticated state; verification needs no bytes.
+            if (visit is not null)
+                await VisitAndZeroAsync(visit, "agent_session_work_states", reader.GetInt64(10),
+                    SessionWorkStateCodec.Serialize(state), cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static async Task ValidateWorkspaceProtectedRowsAsync(
+    private static async Task VisitWorkspaceProtectedRowsAsync(
         SqliteConnection connection,
         WorkspaceJournalProtector protector,
+        Func<ProtectedRow, CancellationToken, Task>? visit,
         CancellationToken cancellationToken)
     {
-        await DecryptWorkspaceRowsAsync(connection, protector, """
-            SELECT workspace_id, change_id, normalized_path, protection_version, nonce, protected_payload, authentication_tag
+        await DecryptWorkspaceRowsAsync(connection, protector, "workspace_change_journal", visit, """
+            SELECT workspace_id, change_id, normalized_path, protection_version, nonce, protected_payload,
+                   authentication_tag, rowid
             FROM workspace_change_journal ORDER BY change_id;
             """, cancellationToken).ConfigureAwait(false);
 
-        await DecryptWorkspaceRowsAsync(connection, protector, """
+        await DecryptWorkspaceRowsAsync(connection, protector, "agent_subagent_scopes", visit, """
             SELECT root.workspace_id, scope.run_id, 'subagent.scope', scope.protection_version,
-                   scope.nonce, scope.ciphertext, scope.authentication_tag
+                   scope.nonce, scope.ciphertext, scope.authentication_tag, scope.rowid
             FROM agent_subagent_scopes AS scope
             JOIN agent_internal_runs AS internal_run ON internal_run.run_id = scope.run_id
             JOIN agent_runs AS root ON root.run_id = internal_run.root_run_id
             ORDER BY scope.run_id;
             """, cancellationToken).ConfigureAwait(false);
 
-        await DecryptWorkspaceRowsAsync(connection, protector, """
+        await DecryptWorkspaceRowsAsync(connection, protector, "agent_subagent_change_sets", visit, """
             SELECT root.workspace_id, changes.run_id, 'subagent.changes', changes.protection_version,
-                   changes.nonce, changes.ciphertext, changes.authentication_tag
+                   changes.nonce, changes.ciphertext, changes.authentication_tag, changes.rowid
             FROM agent_subagent_change_sets AS changes
             JOIN agent_internal_runs AS internal_run ON internal_run.run_id = changes.run_id
             JOIN agent_runs AS root ON root.run_id = internal_run.root_run_id
             ORDER BY changes.run_id;
             """, cancellationToken).ConfigureAwait(false);
 
-        await DecryptWorkspaceRowsAsync(connection, protector, """
+        await DecryptWorkspaceRowsAsync(connection, protector, "agent_subagent_workspace_allocations", visit, """
             SELECT root.workspace_id, allocation.root_run_id, allocation.agent_id,
-                   allocation.protection_version, allocation.nonce, allocation.ciphertext, allocation.authentication_tag
+                   allocation.protection_version, allocation.nonce, allocation.ciphertext, allocation.authentication_tag,
+                   allocation.rowid
             FROM agent_subagent_workspace_allocations AS allocation
             JOIN agent_runs AS root ON root.run_id = allocation.root_run_id
             WHERE allocation.ciphertext IS NOT NULL
             ORDER BY allocation.root_run_id, allocation.agent_id;
-            """, cancellationToken, async (reader, ct) =>
-            {
-                var identity = AllocationProtectionId(reader.GetString(1), reader.GetString(2));
-                await DecryptWorkspaceRecordAsync(protector, reader.GetString(0), identity,
-                    "subagent.allocation", reader.GetInt32(3), (byte[])reader[4], (byte[])reader[5],
-                    (byte[])reader[6], ct).ConfigureAwait(false);
-            }).ConfigureAwait(false);
+            """, cancellationToken, reader => (AllocationProtectionId(reader.GetString(1), reader.GetString(2)),
+                "subagent.allocation", 3)).ConfigureAwait(false);
 
-        await DecryptWorkspaceRowsAsync(connection, protector, """
+        await DecryptWorkspaceRowsAsync(connection, protector, "agent_subagent_change_chunks", visit, """
             SELECT root.workspace_id, changes.run_id, changes.file_index, changes.chunk_index,
-                   changes.protection_version, changes.nonce, changes.ciphertext, changes.authentication_tag
+                   changes.protection_version, changes.nonce, changes.ciphertext, changes.authentication_tag,
+                   changes.rowid
             FROM agent_subagent_change_chunks AS changes
             JOIN agent_internal_runs AS internal_run ON internal_run.run_id = changes.run_id
             JOIN agent_runs AS root ON root.run_id = internal_run.root_run_id
             ORDER BY changes.run_id, changes.file_index, changes.chunk_index;
-            """, cancellationToken, async (reader, ct) =>
-            {
-                var identity = ChangeChunkIdentity(reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3));
-                await DecryptWorkspaceRecordAsync(protector, reader.GetString(0), identity,
-                    "subagent.content", reader.GetInt32(4), (byte[])reader[5], (byte[])reader[6],
-                    (byte[])reader[7], ct).ConfigureAwait(false);
-            }).ConfigureAwait(false);
+            """, cancellationToken, reader => (ChangeChunkIdentity(reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3)),
+                "subagent.content", 4)).ConfigureAwait(false);
 
-        await DecryptWorkspaceRowsAsync(connection, protector, """
+        await DecryptWorkspaceRowsAsync(connection, protector, "agent_subagent_apply_files", visit, """
             SELECT root.workspace_id, file.root_run_id, file.agent_id, file.result_version, file.file_index,
-                   file.protection_version, file.nonce, file.ciphertext, file.authentication_tag
+                   file.protection_version, file.nonce, file.ciphertext, file.authentication_tag, file.rowid
             FROM agent_subagent_apply_files AS file
             JOIN agent_runs AS root ON root.run_id = file.root_run_id
             ORDER BY file.root_run_id, file.agent_id, file.result_version, file.file_index;
-            """, cancellationToken, async (reader, ct) =>
-            {
-                var identity = ApplyFileIdentity(reader.GetString(1), reader.GetString(2),
-                    reader.GetInt64(3), reader.GetInt32(4));
-                await DecryptWorkspaceRecordAsync(protector, reader.GetString(0), "apply_" + identity,
-                    "subagent.apply", reader.GetInt32(5), (byte[])reader[6], (byte[])reader[7],
-                    (byte[])reader[8], ct).ConfigureAwait(false);
-            }).ConfigureAwait(false);
+            """, cancellationToken, reader => ("apply_" + ApplyFileIdentity(reader.GetString(1), reader.GetString(2),
+                reader.GetInt64(3), reader.GetInt32(4)), "subagent.apply", 5)).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Every query returns the workspace id first and the rowid last. Without
+    /// <paramref name="identity"/>, columns 1 and 2 are the record id and associated path and
+    /// the envelope starts at column 3; otherwise it names both and where the envelope starts.
+    /// </summary>
     private static async Task DecryptWorkspaceRowsAsync(
         SqliteConnection connection,
         WorkspaceJournalProtector protector,
+        string table,
+        Func<ProtectedRow, CancellationToken, Task>? visit,
         string sql,
         CancellationToken cancellationToken,
-        Func<SqliteDataReader, CancellationToken, Task>? decrypt = null)
+        Func<SqliteDataReader, (string RecordId, string AssociatedPath, int EnvelopeStart)>? identity = null)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            if (decrypt is not null)
-            {
-                await decrypt(reader, cancellationToken).ConfigureAwait(false);
-                continue;
-            }
-
-            await DecryptWorkspaceRecordAsync(protector, reader.GetString(0), reader.GetString(1),
-                reader.GetString(2), reader.GetInt32(3), (byte[])reader[4], (byte[])reader[5],
-                (byte[])reader[6], cancellationToken).ConfigureAwait(false);
+            var (recordId, associatedPath, start) = identity?.Invoke(reader)
+                ?? (reader.GetString(1), reader.GetString(2), 3);
+            var plaintext = await DecryptWorkspaceRecordAsync(protector, reader.GetString(0), recordId,
+                associatedPath, reader.GetInt32(start), (byte[])reader[start + 1], (byte[])reader[start + 2],
+                (byte[])reader[start + 3], cancellationToken).ConfigureAwait(false);
+            await VisitAndZeroAsync(visit, table, reader.GetInt64(start + 4), plaintext, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
-    private static async Task DecryptWorkspaceRecordAsync(
+    private static async Task<ReadOnlyMemory<byte>> DecryptWorkspaceRecordAsync(
         WorkspaceJournalProtector protector,
         string workspaceId,
         string changeId,
@@ -283,12 +325,9 @@ public sealed partial class DatabaseMaintenanceService
     {
         try
         {
-            var plaintext = await protector.DecryptAsync(new WorkspaceId(workspaceId), changeId, associatedPath,
+            return await protector.DecryptAsync(new WorkspaceId(workspaceId), changeId, associatedPath,
                 new EncryptedWorkspaceJournal(protectionVersion, nonce, ciphertext, authenticationTag),
                 cancellationToken).ConfigureAwait(false);
-            if (System.Runtime.InteropServices.MemoryMarshal.TryGetArray(plaintext, out var segment)
-                && segment.Array is not null)
-                CryptographicOperations.ZeroMemory(segment.Array.AsSpan(segment.Offset, segment.Count));
         }
         catch (HarnessStoreException exception) when (exception.Code == "journal_authentication_failed")
         {

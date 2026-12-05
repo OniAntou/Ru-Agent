@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(database)**: `ru database export --out FILE` writes a readable copy of the database for debugging:
+  every encrypted value is decrypted with your Windows key into `ru_plaintext` and a `<table>_plaintext`
+  view per table, so it opens in any SQLite browser. The live database stays encrypted and unchanged; the
+  copy is owner-only, contains plaintext, and is not a backup that restore accepts.
+
 - **feat(gui)**: The subagent panel is quieter. Each task shows a state mark, its duration at the top right and
   one line that leads with what needs saying (such as "Failed" or "Result ready"); empty sections are hidden and
   headings drop their counts. A task's page drops the divider, keeps the integration status and "Review changes"

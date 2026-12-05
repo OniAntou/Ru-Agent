@@ -26,6 +26,7 @@ Run these commands from a matching Ru installation:
 ```powershell
 ru database status --json
 ru database backup --out D:\RuBackups\before-upgrade --json
+ru database export --out D:\RuExports\readable.db --json
 ru database verify D:\RuBackups\before-upgrade --json
 # Close all Ru GUI/TUI clients and their Public Host before these operations:
 ru database restore D:\RuBackups\before-upgrade --json
@@ -47,6 +48,19 @@ the key to its Windows user and machine; this is a recovery bundle for that
 identity, not a portable account migration. Windows Credential Manager provider
 keys are separate and are not exported. Terminal spools, external artifacts and
 legacy import backups are not included.
+
+Export writes a readable inspection copy for debugging: an online snapshot like
+backup, plus every encrypted value (payloads, workspace roots, Work State, the
+external-change journal and subagent records) decrypted with this Windows user's
+key into `ru_plaintext`, with one `<table>_plaintext` view per encrypted table
+(the original columns plus `plaintext`). UTF-8 values are text, anything else a
+blob. The live database is not changed. The output must be a new file; it is
+created inside a folder only the current user can open and keeps that
+owner-only ACL. It holds plaintext tool output, file contents and paths, so treat
+it like the data itself and delete it when done. It is not a backup: it has no
+key or manifest, and restore refuses it. A key that does not open the rows fails
+with `database_key_mismatch` and writes nothing. Windows Controlled Folder Access
+can refuse a destination such as Documents (`database_io_failed`).
 
 Restore, compact and prune acquire the same profile lease held by normal Host
 processes. `database_profile_in_use` means the Host must be stopped. Restore

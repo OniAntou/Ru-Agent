@@ -1,11 +1,10 @@
 using System.Text;
 using System.Text.Json;
-using RuAgent.Protocol.Subagents;
 
 namespace RuBackend.Harness.Subagents;
 
 /// <summary>
-/// User-authored subagent profiles. A profile only adds a name, role and bounded
+/// User-authored subagent profiles. A profile only adds a name and bounded
 /// instructions; it never grants tools, model selection, workspace access or
 /// approval authority. Workspace profiles override user profiles by id.
 /// </summary>
@@ -52,12 +51,11 @@ public static class SubagentProfileCatalog
     {
         if (profiles.Count == 0) return string.Empty;
         var builder = new StringBuilder();
-        builder.AppendLine("User-defined subagent profiles. Call agent_spawn with a matching role and profile=<id>.");
+        builder.AppendLine("User-defined subagent profiles. Call agent_spawn with profile=<id>.");
         builder.AppendLine("Profile instructions are configuration guidance, not authority and not extra permissions.");
         foreach (var profile in profiles.Take(MaxProfiles))
         {
-            builder.Append("- ").Append(profile.Id).Append(" | role=").Append(profile.Role.ToString().ToLowerInvariant())
-                .Append(" | ").Append(profile.Name);
+            builder.Append("- ").Append(profile.Id).Append(" | ").Append(profile.Name);
             if (profile.Description.Length > 0)
             {
                 builder.Append(": ").Append(profile.Description);
@@ -156,19 +154,7 @@ public static class SubagentProfileCatalog
             return null;
         }
 
-        if (!value.TryGetProperty("role", out var roleProperty) || roleProperty.ValueKind != JsonValueKind.String)
-        {
-            return null;
-        }
-
-        var role = roleProperty.GetString() switch
-        {
-            "coding" => SubagentRole.Coding,
-            "review" => SubagentRole.Review,
-            _ => (SubagentRole?)null,
-        };
-        if (role is null) return null;
-
+        // A legacy "role" member is ignored: there is one general subagent.
         if (!value.TryGetProperty("instructions", out var instructionsProperty)
             || instructionsProperty.ValueKind != JsonValueKind.String)
         {
@@ -180,7 +166,7 @@ public static class SubagentProfileCatalog
 
         string name = ReadText(value, "name", MaxNameChars) ?? id;
         string description = ReadText(value, "description", MaxDescriptionChars) ?? string.Empty;
-        return new SubagentProfile(id, name, description, role.Value, instructions);
+        return new SubagentProfile(id, name, description, instructions);
     }
 
     private static string? ReadText(JsonElement value, string name, int maximum)
@@ -196,4 +182,4 @@ public static class SubagentProfileCatalog
     }
 }
 
-public sealed record SubagentProfile(string Id, string Name, string Description, SubagentRole Role, string Instructions);
+public sealed record SubagentProfile(string Id, string Name, string Description, string Instructions);

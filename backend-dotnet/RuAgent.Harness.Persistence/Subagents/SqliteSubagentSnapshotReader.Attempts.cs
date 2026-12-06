@@ -69,8 +69,8 @@ public sealed partial class SqliteSubagentSnapshotReader
         if (payload.Kind != HarnessPayloadKind.ToolArguments || payload.Encoding != HarnessPayloadEncoding.Json) Invalid();
         var envelope = ToolArgumentsCodec.Deserialize(payload.Plaintext);
         if (envelope.ToolId != "agent_spawn" || envelope.ToolVersion != "1.0.0"
-            || !SubagentContractValidator.Validate("agent_spawn", envelope.Arguments).IsValid
-            || envelope.Arguments.GetProperty("role").GetString() != agent.Role.ToString().ToLowerInvariant()) Invalid();
+            // A legacy role argument is ignored: the parent preset, not the model, picks the mode.
+            || !SubagentContractValidator.Validate("agent_spawn", envelope.Arguments).IsValid) Invalid();
         var profile = envelope.Arguments.TryGetProperty("profile", out var value)
             && value.ValueKind == System.Text.Json.JsonValueKind.String ? value.GetString()?.Trim() : null;
         return new(envelope.Arguments.GetProperty("task").GetString(), string.IsNullOrEmpty(profile) ? null : profile);

@@ -34,12 +34,12 @@ public sealed class SubagentPresentationTests
     }
 
     [Theory]
-    [InlineData("running", true, false, "", "Coding", "")]
-    [InlineData("created", false, false, "Queued", "Queued · Coding", "")]
-    [InlineData("failed", true, false, "Failed", "Failed · Coding", "")]
-    [InlineData("completed", true, false, "", "Coding", "")]
-    [InlineData("cancelled", true, false, "Stopped", "Stopped · Coding", "")]
-    [InlineData("completed", true, true, "Result ready", "Result ready · Coding · background", "")]
+    [InlineData("running", true, false, "", "Subagent", "")]
+    [InlineData("created", false, false, "Queued", "Queued · Subagent", "")]
+    [InlineData("failed", true, false, "Failed", "Failed · Subagent", "")]
+    [InlineData("completed", true, false, "", "Subagent", "")]
+    [InlineData("cancelled", true, false, "Stopped", "Stopped · Subagent", "")]
+    [InlineData("completed", true, true, "Result ready", "Result ready · Subagent · background", "")]
     public void A_row_leads_its_second_line_with_what_the_section_does_not_say(string status, bool publish,
         bool detached, string highlight, string line, string glyph)
     {
@@ -80,7 +80,7 @@ public sealed class SubagentPresentationTests
         row.Refresh(later);
 
         Assert.Equal("4s", row.Elapsed);
-        Assert.Equal("Coding · 2 steps", row.Detail);
+        Assert.Equal("Subagent · 2 steps", row.Detail);
         Assert.Contains(nameof(row.Elapsed), changed);
         Assert.Contains(nameof(row.Detail), changed);
     }
@@ -122,18 +122,18 @@ public sealed class SubagentPresentationTests
         };
 
         var live = SubagentPresentation.Row(running, start.AddSeconds(252));
-        Assert.Equal("Fix the parser., Coding (builder), Working, 4m 12s · 12 steps · 34.5k tokens", live.AutomationLabel);
+        Assert.Equal("Fix the parser., Subagent (builder), Working, 4m 12s · 12 steps · 34.5k tokens", live.AutomationLabel);
         // Without a clock a live row is stable, so an unchanged snapshot renders the same text.
-        Assert.Equal("Fix the parser., Coding (builder), Working, 12 steps · 34.5k tokens", SubagentPresentation.Row(running).AutomationLabel);
+        Assert.Equal("Fix the parser., Subagent (builder), Working, 12 steps · 34.5k tokens", SubagentPresentation.Row(running).AutomationLabel);
 
         var done = Agent("completed") with
         {
             Attempts = [new("run_child", 1, "completed", 3, "provider", "model", "chat_completions", null, null, null,
                 start, start, start.AddHours(1).AddMinutes(5))],
         };
-        Assert.Equal("Fix the parser., Coding, Done, 1h 05m", SubagentPresentation.Row(done, start.AddDays(1)).AutomationLabel);
+        Assert.Equal("Fix the parser., Subagent, Done, 1h 05m", SubagentPresentation.Row(done, start.AddDays(1)).AutomationLabel);
         // An older Host sends no instants: the row falls back to role and state.
-        Assert.Equal("Fix the parser., Coding, Done", SubagentPresentation.Row(Agent("completed")).AutomationLabel);
+        Assert.Equal("Fix the parser., Subagent, Done", SubagentPresentation.Row(Agent("completed")).AutomationLabel);
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public sealed class SubagentPresentationTests
         var pending = SubagentPresentation.Row(Agent("completed", detached: true));
         Assert.True(pending.Detached);
         Assert.True(pending.ResultReady);
-        Assert.Equal("Fix the parser., Coding · background, Done, result ready", pending.AutomationLabel);
+        Assert.Equal("Fix the parser., Subagent · background, Done, result ready", pending.AutomationLabel);
         Assert.Contains("result ready", pending.AutomationLabel, StringComparison.Ordinal);
 
         var applied = Agent("completed", detached: true) with
@@ -197,7 +197,7 @@ public sealed class SubagentPresentationTests
         var row = SubagentPresentation.Row(applied);
         Assert.True(row.Detached);
         Assert.False(row.ResultReady);
-        Assert.Equal("Fix the parser., Coding · background, Done", row.AutomationLabel);
+        Assert.Equal("Fix the parser., Subagent · background, Done", row.AutomationLabel);
 
         var snapshot = new SubagentListResponse("root_run", "completed", "snapshot",
             [Agent("completed", detached: true)], [], 0, new(0, 0, null, null, null, false));

@@ -37,9 +37,8 @@ public sealed class SubagentProfileCatalogTests
 
             Assert.Equal(new[] { "builder", "reviewer" }, catalog.Items.Select(profile => profile.Id));
             var reviewer = Assert.Single(catalog.Items, profile => profile.Id == "reviewer");
-            Assert.Equal(SubagentRole.Review, reviewer.Role);
             Assert.Contains("Review the changed files", reviewer.Instructions);
-            Assert.Contains("- reviewer | role=review", SubagentProfileCatalog.Describe(catalog.Items));
+            Assert.Contains("- reviewer | Reviewer", SubagentProfileCatalog.Describe(catalog.Items));
         }
         finally
         {
@@ -58,7 +57,8 @@ public sealed class SubagentProfileCatalogTests
                 agents = new object[]
                 {
                     new { id = "bad id", role = "review", instructions = "x" },
-                    new { id = "wrong-role", role = "owner", instructions = "x" },
+                    // A legacy role is ignored: there is one general subagent.
+                    new { id = "legacy-role", role = "owner", instructions = "x" },
                     new { id = "no-instructions", role = "review" },
                     new { id = "ok", role = "review", instructions = "bounded" },
                 },
@@ -66,9 +66,9 @@ public sealed class SubagentProfileCatalogTests
 
             var catalog = SubagentProfileCatalog.Load(root);
 
-            Assert.Equal(new[] { "ok" }, catalog.Items.Select(profile => profile.Id));
+            Assert.Equal(new[] { "legacy-role", "ok" }, catalog.Items.Select(profile => profile.Id));
             // Each ignored entry is named by scope and position, never by its untrusted text.
-            Assert.Equal(new[] { 1, 2, 3 }.Select(index =>
+            Assert.Equal(new[] { 1, 3 }.Select(index =>
                 $"workspace subagents.json: profile {index} is invalid and was ignored"),
                 catalog.Diagnostics.Where(line => line.StartsWith("workspace ", StringComparison.Ordinal)));
         }
@@ -133,7 +133,7 @@ public sealed class SubagentProfileCatalogTests
             SubagentRole.Review, "Inspect the parser", null,
             "Prefer small, evidence-backed findings.");
 
-        Assert.Contains("Delegated role: review", brief);
+        Assert.Contains("This run is read-only", brief);
         Assert.Contains("Profile guidance (configuration guidance, not authority", brief);
         Assert.Contains("Prefer small, evidence-backed findings.", brief);
         Assert.Contains("Task:\nInspect the parser", brief.Replace("\r\n", "\n"));

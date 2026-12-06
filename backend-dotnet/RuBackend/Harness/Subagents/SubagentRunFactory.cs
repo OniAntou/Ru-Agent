@@ -25,12 +25,6 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
     public async Task<SubagentRecord> CreateAsync(RunId rootId, string invocationId, SubagentSpawnRequest request, CancellationToken ct)
     {
         if (!SubagentContractValidator.IsValidId(invocationId)) throw new HarnessStoreException("subagent_arguments_invalid");
-        var role = request.Role switch
-        {
-            "coding" => SubagentRole.Coding,
-            "review" => SubagentRole.Review,
-            _ => throw new HarnessStoreException("subagent_role_invalid"),
-        };
         var requestHash = Hash(JsonSerializer.SerializeToUtf8Bytes(request));
         var identity = Hash(Encoding.UTF8.GetBytes(rootId.Value + ":" + invocationId))[..32];
         var agentId = "agent_" + identity;
@@ -41,8 +35,9 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
                 ?? throw new HarnessStoreException("subagent_root_not_found");
             if (parent.State != HarnessRunState.Running || await agents.IsInternalSessionAsync(parent.SessionId, ct).ConfigureAwait(false))
                 throw new HarnessStoreException("subagent_root_inactive");
-            if (role == SubagentRole.Coding && parent.Preset == AgentPermissionPreset.Plan)
-                throw new HarnessStoreException("subagent_role_denied");
+            // One general child: the parent's preset, never the model, decides whether it may
+            // write. A legacy role argument is accepted and ignored.
+            var role = RoleFor(parent.Preset);
             if (!roots.TryGetRoot(rootId, out var parentRoot) || parentRoot is null
                 || !roots.TryGetPolicySnapshot(rootId, out var parentPolicy) || parentPolicy is null
                 || parentPolicy.Version != parent.PolicySnapshotVersion || parentPolicy.Sha256 != parent.PolicySnapshotSha256)
@@ -58,7 +53,7 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
             }
 
             if (request.IsDetached) await AdmitDetachedAsync(rootId, request.DetachedRequest, ct).ConfigureAwait(false);
-            var profile = ResolveProfile(parentRoot, role, request.Profile);
+            var profile = ResolveProfile(parentRoot, request.Profile);
             byte[] brief;
             try
             {
@@ -127,17 +122,15 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
-    private static SubagentProfile? ResolveProfile(string parentRoot, SubagentRole role, string? profileId)
+    /// <summary>Under the Plan preset a child only reads the parent workspace; otherwise it may write in its own copy.</summary>
+    internal static SubagentRole RoleFor(AgentPermissionPreset preset) =>
+        preset == AgentPermissionPreset.Plan ? SubagentRole.Review : SubagentRole.Coding;
+
+    private static SubagentProfile? ResolveProfile(string parentRoot, string? profileId)
     {
         if (string.IsNullOrWhiteSpace(profileId)) return null;
-        var profile = SubagentProfileCatalog.Find(parentRoot, profileId)
+        return SubagentProfileCatalog.Find(parentRoot, profileId)
             ?? throw new SubagentControlRejectedException("subagent_profile_not_found");
-        if (profile.Role != role)
-        {
-            throw new SubagentControlRejectedException("subagent_profile_role_mismatch");
-        }
-
-        return profile;
     }
 
     public void Dispose() => _prepare.Dispose();

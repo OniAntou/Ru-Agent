@@ -126,7 +126,8 @@ internal sealed class BackendHarnessTestFixture : IAsyncDisposable
         string? workspaceRoot = null,
         IReadOnlyList<HarnessPayloadIntent>? payloads = null,
         IReadOnlyList<ConversationOutboxIntent>? outbox = null,
-        string? idempotencySha256 = null)
+        string? idempotencySha256 = null,
+        AgentPermissionPreset preset = AgentPermissionPreset.Standard)
     {
         workspaceRoot ??= Path.Combine(RootPath, "workspace-" + runId);
         Directory.CreateDirectory(workspaceRoot);
@@ -139,7 +140,7 @@ internal sealed class BackendHarnessTestFixture : IAsyncDisposable
         await trustService.EnsureTrustRequestAsync(workspaceRoot, CancellationToken.None);
         var identity = await resolver.ResolveAsync(workspaceRoot, CancellationToken.None);
         var snapshot = await new HarnessPolicySnapshotService(Options, _keyStore, new SystemTimeProvider())
-            .LoadAsync(identity, AgentPermissionPreset.Standard, new RunId(runId), CancellationToken.None);
+            .LoadAsync(identity, preset, new RunId(runId), CancellationToken.None);
         var run = new AgentRun(
             new RunId(runId),
             new SessionId(sessionId),
@@ -150,7 +151,7 @@ internal sealed class BackendHarnessTestFixture : IAsyncDisposable
             1,
             0,
             0,
-            AgentPermissionPreset.Standard,
+            preset,
             snapshot.Version,
             snapshot.Sha256,
             Timestamp,

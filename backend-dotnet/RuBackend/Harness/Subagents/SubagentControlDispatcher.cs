@@ -66,7 +66,7 @@ public sealed class SubagentControlDispatcher(IHarnessEventStore events, SqliteS
                 var request = intent.Arguments.Deserialize<SubagentSpawnRequest>()!;
                 var child = await RetryIdempotentAsync(
                     () => children.CreateAsync(root.RunId, intent.InvocationId, request, ct), ct).ConfigureAwait(false);
-                return Receipt("subagent_spawned", new { agent_id = child.AgentId, role = request.Role, accepted = true });
+                return Receipt("subagent_spawned", new { agent_id = child.AgentId, role = child.Role, accepted = true });
             case "agent_send":
                 var agent = intent.Arguments.GetProperty("agent_id").GetString()!;
                 var sendTarget = await agents.FindVisibleAsync(root.RunId, agent, ct).ConfigureAwait(false)

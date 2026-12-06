@@ -16,8 +16,9 @@ public sealed partial class SubagentSnapshotReaderTests
         await using var fixture = await HarnessStoreTestFixture.CreateAsync();
         await fixture.RegisterWorkspaceAsync(1);
         var root = fixture.NewRun(1, 1, 1);
+        // A legacy role argument that differs from the preset-derived mode stays readable.
         var bytes = ToolArgumentsCodec.Serialize("provider_spawn", "agent_spawn", "1.0.0",
-            JsonSerializer.SerializeToElement(new { role = "coding", task = "Implement Unicode paging", context = "PRIVATE_SELECTED_CONTEXT", profile = "builder" }));
+            JsonSerializer.SerializeToElement(new { role = "review", task = "Implement Unicode paging", context = "PRIVATE_SELECTED_CONTEXT", profile = "builder" }));
         var payload = new PayloadId("payload_" + new string('a', 32));
         var invocation = "call_" + new string('a', 32);
         var created = new NewAgentRun(root.Run,

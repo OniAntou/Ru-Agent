@@ -17,7 +17,7 @@ public sealed class SubagentPresenterTests
 
         var lines = SubagentPresenter.Lines(snapshot).ToArray();
 
-        Assert.Contains(lines, line => line.Contains("agent_one · coding · background · completed", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Contains("agent_one · background · completed", StringComparison.Ordinal));
         Assert.Contains(lines, line => line.Contains("Result 2: completed · apply unapplied", StringComparison.Ordinal));
     }
 
@@ -32,6 +32,6 @@ public sealed class SubagentPresenterTests
 
         var line = Assert.Single(SubagentPresenter.Lines(snapshot), value => value.Contains("agent_one", StringComparison.Ordinal));
 
-        Assert.Equal("  agent_one · review · completed · model", line);
+        Assert.Equal("  agent_one · read-only · completed · model", line);
     }
 }

@@ -278,7 +278,7 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
                             $"{record.AgentId} ({record.Role}{(record.Detached ? ", detached" : string.Empty)}{(record.Canceled ? ", cancelled" : string.Empty)})"))
                         + (records.Count > 8 ? ", …" : string.Empty);
                 // Detached children of earlier roots in this session (ADR 0045): the parent may
-                // agent_wait for their results, agent_cancel them, or agent_apply a coding result
+                // agent_wait for their results, agent_cancel them, or agent_apply a result
                 // when the user asks.
                 var inherited = await subagentStore.ListInheritedDetachedAsync(brokerRunId, 9, ct).ConfigureAwait(false);
                 string? detached = null;

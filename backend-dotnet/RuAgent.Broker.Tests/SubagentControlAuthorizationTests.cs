@@ -90,6 +90,9 @@ public sealed class SubagentControlAuthorizationTests : IDisposable
     public async Task Plan_review_is_allowed_but_coding_and_unknown_properties_fail_closed()
     {
         await Open(EnvelopeTestSnapshots.Snapshot(1, "plan", []));
+        // The general subagent names no role; the Host makes it read-only under Plan.
+        var general = new JsonObject { ["task"] = "Inspect parser" };
+        Assert.Equal("allow", (await _runtime.EvaluateAsync(Request("agent_spawn", general), default)).Decision!.Decision);
         var args = new JsonObject { ["role"] = "review", ["task"] = "Inspect parser" };
         Assert.Equal("allow", (await _runtime.EvaluateAsync(Request("agent_spawn", args), default)).Decision!.Decision);
         args["role"] = "coding";

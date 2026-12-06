@@ -132,7 +132,8 @@ public static class SubagentPresentation
             "waiting_subagents" => (SubagentGroup.Attention, "Waiting on delegated work", "attention"),
             _ => (SubagentGroup.Attention, "Status unavailable", "attention"),
         };
-        var role = agent.Role == "coding" ? "Coding" : "Review";
+        // One general subagent; only a Plan-preset (read-only) child says so.
+        var role = agent.Role == "coding" ? "Subagent" : "Subagent · read-only";
         var label = string.IsNullOrWhiteSpace(agent.Profile) ? role : $"{role} ({agent.Profile})";
         if (agent.Detached) label += " · background";
         // Only a detached child hands its result back through the task list; an attached child's

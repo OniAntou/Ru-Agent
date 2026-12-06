@@ -38,8 +38,12 @@ public sealed partial class SubagentNativeControlTests
         Assert.All(spawned.Receipts, r => Assert.Equal(ToolExecutionOutcome.Succeeded, r.Outcome));
         var owned = await agents.ListAsync(root.RunId, default);
         Assert.Equal(2, owned.Count);
-        var coding = owned.Single(a => a.Role == SubagentRole.Coding);
-        var review = owned.Single(a => a.Role == SubagentRole.Review);
+        // Under a Standard parent both general children work in private copies; one changes
+        // a file and is applied, the other only reports.
+        string SpawnedId(int index) => JsonDocument.Parse(spawned.Receipts[index].ModelContent).RootElement.GetProperty("agent_id").GetString()!;
+        var coding = owned.Single(a => a.AgentId == SpawnedId(0));
+        var review = owned.Single(a => a.AgentId == SpawnedId(1));
+        Assert.All(owned, a => Assert.Equal(SubagentRole.Coding, a.Role));
         model.Agents = owned.Select(a => a.AgentId).ToArray();
         model.Coding = coding.AgentId;
         await agents.AppendMessageAsync(root.RunId, review.AgentId, "user_family_followup", "Check the empty input boundary", default);
@@ -50,22 +54,22 @@ public sealed partial class SubagentNativeControlTests
         var reviewScope = (await scopes.GetAsync(reviewAttempt.Run.RunId, default))!;
         var reviewPolicy = PolicySnapshotMapper.FromWire(RuAgent.Protocol.Harness.BrokerPolicyContracts.ReadSnapshot(
             System.Text.Json.Nodes.JsonNode.Parse(reviewScope.PolicySnapshotJson)!.AsObject()));
-        var gateway = await execution.Factory.CreateAsync(repo, reviewPolicy, reviewAttempt.Run.RunId, reviewAttempt.Run.SessionId.Value, default);
+        Assert.NotEqual(Path.GetFullPath(repo), Path.GetFullPath(reviewScope.WorkspaceRoot));
+        var gateway = await execution.Factory.CreateAsync(reviewScope.WorkspaceRoot, reviewPolicy, reviewAttempt.Run.RunId, reviewAttempt.Run.SessionId.Value, default);
         Assert.True(await new SubagentRuntimeBinder(storage.EventStore, agents, scopes, execution.Factory)
-            .BindAsync(reviewAttempt.Run.RunId, repo, reviewPolicy, default));
+            .BindAsync(reviewAttempt.Run.RunId, reviewScope.WorkspaceRoot, reviewPolicy, default));
         var read = new ToolProposal(reviewAttempt.Run.RunId, new("step_" + new string('7', 32)), new("call_" + new string('7', 32)),
             "fixture_review_read", 1, "read", "1.0.0", JsonSerializer.SerializeToElement(new { path = "a.txt" }));
         var allowed = await gateway.EvaluateAsync(read, default);
         Assert.Equal(PolicyDecision.Allow, allowed.Decision);
         var prepared = await gateway.PrepareAsync(new(read, new("exec_" + new string('7', 32)), allowed.CanonicalIntentToken!, allowed.GatewayGeneration), default);
         Assert.Equal(ToolExecutionOutcome.Succeeded, (await gateway.ExecuteAsync(prepared, _ => ValueTask.CompletedTask, default)).Outcome);
-        var write = new ToolProposal(read.RunId, read.ModelStepId, new("call_" + new string('8', 32)), "fixture_review_denied", 1,
-            "write_file", "1.0.0", JsonSerializer.SerializeToElement(new { path = "a.txt", content = "must not write", overwrite = true }));
-        Assert.Equal(PolicyDecision.Deny, (await gateway.EvaluateAsync(write, default)).Decision);
         await CompleteReviewFixtureAsync(storage, reviewAttempt.Run.RunId);
         await execution.Factory.CloseSessionAsync(reviewAttempt.Run.SessionId.Value, default);
         var results = new SqliteSubagentResultStore(storage.Options, storage.PayloadStore);
-        await results.PublishTerminalAsync(root.RunId, review.AgentId, reviewAttempt.Run.RunId, default);
+        // A general child that changed nothing still publishes a result the parent can wait on.
+        Assert.True(await publisher.PublishAsync(new(review.AgentId, root.RunId, reviewAttempt.Run.RunId,
+            SubagentRole.Coding, HarnessRunState.Completed), default));
         await CompleteAndApplyCodingAsync(storage, execution, scopes, coding,
             (await agents.GetLatestAttemptAsync(root.RunId, coding.AgentId, default))!, publisher,
             (_, _) => throw new InvalidOperationException("fixture_collect_only"), "collect_only", policy, false);
@@ -101,8 +105,30 @@ public sealed partial class SubagentNativeControlTests
         var snapshot = await new SqliteSubagentSnapshotReader(storage.Options, storage.PayloadStore).ReadAsync(root.RunId, default);
         Assert.All(snapshot.Agents, a => Assert.NotNull(a.Task));
         Assert.All(snapshot.Agents, a => Assert.Equal("fixture-model", Assert.Single(a.Attempts).Model!.Model));
-        Assert.Equal("Applied", snapshot.Agents.Single(a => a.Agent.Role == SubagentRole.Coding).Results[0].Apply!.Status.ToString());
+        Assert.Equal("Applied", snapshot.Agents.Single(a => a.Agent.AgentId == coding.AgentId).Results[0].Apply!.Status.ToString());
         Assert.Single((await sessions.GetAsync(root.SessionId.Value, default))!.Messages);
+    }
+
+    /// <summary>Under a Plan parent the general child reads the parent workspace and cannot write.</summary>
+    private static async Task VerifyReadOnlyChildAsync(InProcessExecutionFixture execution, SqliteSubagentStore agents,
+        SqliteSubagentScopeStore scopes, BackendHarnessTestFixture storage, SubagentAttempt attempt, string repo)
+    {
+        var scope = (await scopes.GetAsync(attempt.Run.RunId, default))!;
+        Assert.Equal(Path.GetFullPath(repo), Path.GetFullPath(scope.WorkspaceRoot));
+        var policy = PolicySnapshotMapper.FromWire(RuAgent.Protocol.Harness.BrokerPolicyContracts.ReadSnapshot(
+            System.Text.Json.Nodes.JsonNode.Parse(scope.PolicySnapshotJson)!.AsObject()));
+        var gateway = await execution.Factory.CreateAsync(repo, policy, attempt.Run.RunId, attempt.Run.SessionId.Value, default);
+        Assert.True(await new SubagentRuntimeBinder(storage.EventStore, agents, scopes, execution.Factory)
+            .BindAsync(attempt.Run.RunId, repo, policy, default));
+        var read = new ToolProposal(attempt.Run.RunId, new("step_" + new string('7', 32)), new("call_" + new string('7', 32)),
+            "fixture_review_read", 1, "read", "1.0.0", JsonSerializer.SerializeToElement(new { path = "a.txt" }));
+        var allowed = await gateway.EvaluateAsync(read, default);
+        Assert.Equal(PolicyDecision.Allow, allowed.Decision);
+        var prepared = await gateway.PrepareAsync(new(read, new("exec_" + new string('7', 32)), allowed.CanonicalIntentToken!, allowed.GatewayGeneration), default);
+        Assert.Equal(ToolExecutionOutcome.Succeeded, (await gateway.ExecuteAsync(prepared, _ => ValueTask.CompletedTask, default)).Outcome);
+        var write = new ToolProposal(read.RunId, read.ModelStepId, new("call_" + new string('8', 32)), "fixture_review_denied", 1,
+            "write_file", "1.0.0", JsonSerializer.SerializeToElement(new { path = "a.txt", content = "must not write", overwrite = true }));
+        Assert.Equal(PolicyDecision.Deny, (await gateway.EvaluateAsync(write, default)).Decision);
     }
 
     private static async Task CompleteReviewFixtureAsync(BackendHarnessTestFixture storage, RunId id)
@@ -131,8 +157,8 @@ public sealed partial class SubagentNativeControlTests
             ModelToolCall Call(string id, string tool, object args) => new(id, tool, "1.0.0", JsonSerializer.SerializeToElement(args));
             var tools = Calls switch
             {
-                1 => new[] { Call("family_coding", "agent_spawn", new { role = "coding", task = "Implement parser" }),
-                    Call("family_review", "agent_spawn", new { role = "review", task = "Review empty input" }) },
+                1 => new[] { Call("family_coding", "agent_spawn", new { task = "Implement parser" }),
+                    Call("family_review", "agent_spawn", new { task = "Review empty input" }) },
                 2 => [Call("family_wait", "agent_wait", new { agent_ids = Agents, timeout_ms = 60000 })],
                 3 => [Call("family_apply", "agent_apply", new { agent_id = Coding, result_version = 1 })],
                 _ => [],

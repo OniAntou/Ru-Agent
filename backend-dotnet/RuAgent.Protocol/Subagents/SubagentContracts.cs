@@ -35,11 +35,17 @@ public static class SubagentLimits
     public static readonly TimeSpan AttemptRunTimeout = TimeSpan.FromDays(30);
 }
 
+/// <summary>
+/// How a general child runs, decided by the parent's preset rather than requested by the
+/// model: <see cref="Coding"/> has every child tool in a private workspace copy;
+/// <see cref="Review"/> (Plan preset) reads the parent workspace only. The wire names
+/// <c>coding</c>/<c>review</c> are kept so persisted children and clients stay readable.
+/// </summary>
 [JsonConverter(typeof(SubagentRoleJsonConverter))]
 public enum SubagentRole { Coding, Review }
 
 public sealed record SubagentSpawnRequest(
-    [property: JsonPropertyName("role")] string Role,
+    [property: JsonPropertyName("role"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Role,
     [property: JsonPropertyName("task")] string Task,
     [property: JsonPropertyName("context")] string? Context = null,
     [property: JsonPropertyName("model"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Model = null,

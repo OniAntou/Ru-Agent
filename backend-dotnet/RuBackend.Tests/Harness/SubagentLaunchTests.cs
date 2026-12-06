@@ -7,6 +7,7 @@ using RuAgent.Harness.Persistence.Subagents;
 using RuBackend.Harness;
 using RuBackend.Harness.Subagents;
 using RuBackend.Harness.Workspace;
+using RuAgent.Protocol.Harness;
 using RuAgent.Protocol.Subagents;
 using Xunit;
 
@@ -21,7 +22,7 @@ public sealed class SubagentLaunchTests
     {
         await using var storage = await BackendHarnessTestFixture.CreateAsync();
         var root = await storage.SeedRunWithEncryptedWorkspaceAsync(new(HarnessRunState.Running),
-            "run_" + new string('a', 32), new string('a', 32), storage.RootPath);
+            "run_" + new string('a', 32), new string('a', 32), storage.RootPath, preset: AgentPermissionPreset.Plan);
         var identity = await new WindowsWorkspaceIdentityResolver().ResolveAsync(storage.RootPath, default);
         var policy = PolicySnapshotCanonicalizer.Create(1, root.Run.Preset, identity, [], BackendHarnessTestFixture.Timestamp);
         var roots = new AgentRuntimeRootRegistry();
@@ -34,7 +35,7 @@ public sealed class SubagentLaunchTests
         var clock = new Clock(DateTimeOffset.UtcNow);
         using var spawn = new SubagentRunFactory(storage.EventStore, agents, pins, storage.PayloadStore,
             scopes, roots, models, workspaces, clock);
-        var agent = await spawn.CreateAsync(root.Run.RunId, "spawn_followup", new("review", "Inspect parser", "selected context"), default);
+        var agent = await spawn.CreateAsync(root.Run.RunId, "spawn_followup", new(null, "Inspect parser", "selected context"), default);
         var first = (await agents.GetLatestAttemptAsync(root.Run.RunId, agent.AgentId, default))!;
         var firstScope = await scopes.GetAsync(first.Run.RunId, default);
         if (incompleteHistory)
@@ -119,7 +120,7 @@ public sealed class SubagentLaunchTests
     {
         await using var storage = await BackendHarnessTestFixture.CreateAsync();
         var root = await storage.SeedRunWithEncryptedWorkspaceAsync(new(HarnessRunState.Running),
-            "run_" + new string('a', 32), new string('a', 32), storage.RootPath);
+            "run_" + new string('a', 32), new string('a', 32), storage.RootPath, preset: AgentPermissionPreset.Plan);
         var identity = await new WindowsWorkspaceIdentityResolver().ResolveAsync(storage.RootPath, default);
         var policy = PolicySnapshotCanonicalizer.Create(1, root.Run.Preset, identity, [], BackendHarnessTestFixture.Timestamp);
         var roots = new AgentRuntimeRootRegistry();
@@ -132,7 +133,7 @@ public sealed class SubagentLaunchTests
             roots, models, workspaces, new Clock(DateTimeOffset.UtcNow));
 
         var refused = await Assert.ThrowsAsync<SubagentControlRejectedException>(() => factory.CreateAsync(root.Run.RunId,
-            "spawn_oversize", new("review", "Inspect parser", new string('é', SubagentLimits.MaxContextBytes)), default));
+            "spawn_oversize", new(null, "Inspect parser", new string('é', SubagentLimits.MaxContextBytes)), default));
 
         Assert.Equal("subagent_context_too_large", refused.Code);
         Assert.Equal(0, models.Calls);
@@ -144,7 +145,7 @@ public sealed class SubagentLaunchTests
     {
         await using var storage = await BackendHarnessTestFixture.CreateAsync();
         var root = await storage.SeedRunWithEncryptedWorkspaceAsync(new(HarnessRunState.Running),
-            "run_" + new string('a', 32), new string('a', 32), storage.RootPath);
+            "run_" + new string('a', 32), new string('a', 32), storage.RootPath, preset: AgentPermissionPreset.Plan);
         var identity = await new WindowsWorkspaceIdentityResolver().ResolveAsync(storage.RootPath, default);
         var policy = PolicySnapshotCanonicalizer.Create(1, root.Run.Preset, identity, [], BackendHarnessTestFixture.Timestamp);
         var roots = new AgentRuntimeRootRegistry();
@@ -158,7 +159,7 @@ public sealed class SubagentLaunchTests
         var clock = new Clock(DateTimeOffset.UtcNow);
         using var factory = new SubagentRunFactory(storage.EventStore, agents, pins, storage.PayloadStore,
             scopes, roots, models, workspaces, clock);
-        var request = new SubagentSpawnRequest("review", "Inspect parser edge cases", "selected context only");
+        var request = new SubagentSpawnRequest(null, "Inspect parser edge cases", "selected context only");
         var first = await factory.CreateAsync(root.Run.RunId, "spawn_one", request, default);
         var replay = await factory.CreateAsync(root.Run.RunId, "spawn_one", request, default);
         Assert.Equal(first.AgentId, replay.AgentId);

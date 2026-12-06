@@ -72,6 +72,8 @@ public sealed partial class BrokerExecutionRuntime
         if (lease.Lifetime.IsRevoked) throw new PolicyContextException("subagent_parent_revoked");
         var invocation = PayloadReads.OptionalString(request.Payload, "tool_call_id");
         if (!SubagentContractValidator.IsValidId(invocation)) throw new PolicyContextException("invalid_subagent_invocation");
+        // agent_spawn no longer advertises a role (the Host derives read-only under Plan), but
+        // a legacy role=coding under Plan still fails closed here as well as at binding.
         if (lease.Preset == "plan" && context.ToolId == "agent_spawn"
             && request.Payload["arguments"]?["role"]?.GetValue<string>() == "coding")
             throw new PolicyContextException("subagent_role_denied");

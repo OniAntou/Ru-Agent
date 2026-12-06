@@ -42,7 +42,9 @@ public static class SubagentContractValidator
 
         return toolId switch
         {
-            "agent_spawn" => Text(arguments, "role", 6, out var role) && role is "coding" or "review"
+            // role is no longer advertised: one general child exists (the preset decides whether it
+            // may write). A legacy value is still accepted so persisted spawns stay readable.
+            "agent_spawn" => (!arguments.TryGetProperty("role", out _) || Text(arguments, "role", 6, out var role) && role is "coding" or "review")
                 && Text(arguments, "task", SubagentLimits.MaxTaskCharacters, out _)
                 && (!arguments.TryGetProperty("context", out var context)
                     || context.ValueKind == JsonValueKind.String

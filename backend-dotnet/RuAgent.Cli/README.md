@@ -459,7 +459,7 @@ See [distribution and updates](../../docs/operations/distribution-and-updates.md
 
 ### Subagent tasks
 
-Use `/subagents [run-id]` to inspect coding/review children and their pinned models,
+Use `/subagents [run-id]` to inspect subagents (read-only ones are marked) and their pinned models,
 results and usage. Add `agent-id result [version]` to read a versioned result.
 Only the main agent can send, cancel or integrate child work. Generic child run
 mutations and approvals are refused. RPC exposes `subagent.list` and `subagent.get`.

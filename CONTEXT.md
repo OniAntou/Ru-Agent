@@ -230,8 +230,8 @@ Implementation: [agent tools](docs/operations/agent-tools.md#provider-web-search
 _Avoid_: calling it a Broker tool, using it where a rule asks for `web_search` approval, or routing `web_fetch` through the provider
 
 **Subagent**:
-A delegated internal run owned and controlled by the main agent, with bounded family resources and isolated child-private history. Users can observe/export it; only the main agent sends work, cancels or applies results.
-Implementation: [harness](docs/architecture/harness.md#subagent).
+A delegated internal run owned and controlled by the main agent, with bounded family resources and isolated child-private history. Users can observe/export it; only the main agent sends work, cancels or applies results. There is one general kind; the parent's preset makes it read-only under Plan.
+Implementation: [harness](docs/architecture/harness.md#subagent) · [ADR 0061](docs/adr/0061-one-general-subagent.md).
 _Avoid_: a new execution authority, a user conversation, or an OS sandbox
 
 **Detached Subagent**:

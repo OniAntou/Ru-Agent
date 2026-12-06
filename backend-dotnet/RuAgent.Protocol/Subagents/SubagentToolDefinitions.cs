@@ -12,7 +12,7 @@ public static class SubagentToolDefinitions
     public static IReadOnlyList<AgentToolDefinition> Get() => Array.AsReadOnly(
         AgentToolDescriptorTable.Subagent.Select(row => row.ToDefinition()).ToArray());
 
-    internal static JsonObject SpawnSchema() => Object(["role", "task"], ("role", new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("coding", "review") }),
+    internal static JsonObject SpawnSchema() => Object(["task"],
         ("task", Text(SubagentLimits.MaxTaskCharacters)), ("context", Text(SubagentLimits.MaxContextBytes, 0)),
         ("model", Text(256)), ("provider_id", Text(128)), ("profile", Text(32)),
         ("detached", new JsonObject { ["type"] = "boolean" }), ("detached_request", Text(SubagentLimits.MaxDetachedRequestCharacters)));

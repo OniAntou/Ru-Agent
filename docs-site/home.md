@@ -128,7 +128,7 @@ hide:
 </div>
 <figure class="window window--term">
 <div class="term__bar" aria-hidden="true"><span>ru</span></div>
-<pre class="term__body"><code>&gt; Delegate a review subagent (agent_spawn, review kind) to review a.py for bugs, wait for it with agent_wait, then summarize in two lines.
+<pre class="term__body"><code>&gt; Delegate a subagent (agent_spawn) to review a.py for bugs, wait for it with agent_wait, then summarize in two lines.
 <span class="t-dim">◐</span> subagent agent·893a67 started
 <span class="t-ok">✓</span> subagent agent·893a67 finished  ·  /subagents agent_893a67bd803a12f38d96893f39197927 result</code></pre>
 <figcaption>Subagent lines from a real terminal session.</figcaption>

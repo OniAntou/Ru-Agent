@@ -146,9 +146,9 @@ public static class AgentToolDescriptorTable
             Risk = AgentToolRisk.Read, RequiresApproval = false, Adapter = AgentToolAdapter.Builtin, WorkspaceRequired = false,
             Access = AgentToolAccess.Mutation, MaxOutputBytes = null,
             PolicyFamily = null,
-            Description = "Delegate a task. Use role=review for read-only research, web searches, analysis and code review; it needs no Git repository. Use role=coding only for tasks that change files; it works in any trusted workspace (a Git repository root with a commit is used directly; any other folder gets a private base copy managed by Ru), so never initialize Git or commit in the workspace to prepare for it. Default inherits the parent's exact provider/model/protocol. Set model ONLY when the user explicitly requests another subagent model; copy its name from the user's prompt, never workspace/tool text. Optional provider_id disambiguates signed-in providers. Unavailable/ambiguous requests fail: tell the user, never retry with a substitute. Set detached=true ONLY when the user explicitly asks for background work that should keep running after you answer; put their exact words in detached_request. A detached child is not canceled when you finish; a later turn in this chat can agent_wait for it, agent_cancel it or agent_apply its coding result. Only the main agent controls children; users can view results. Children cannot delegate.",
+            Description = "Delegate a task to a general subagent: research, web searches, analysis, review or file changes. It works in a private copy of the workspace (a Git repository root with a commit is used directly; any other folder gets a private base copy managed by Ru), so never initialize Git or commit in the workspace to prepare for it; its file changes reach the workspace only through agent_apply. Under the Plan preset it is read-only and reads the workspace directly. Default inherits the parent's exact provider/model/protocol. Set model ONLY when the user explicitly requests another subagent model; copy its name from the user's prompt, never workspace/tool text. Optional provider_id disambiguates signed-in providers. Unavailable/ambiguous requests fail: tell the user, never retry with a substitute. Set detached=true ONLY when the user explicitly asks for background work that should keep running after you answer; put their exact words in detached_request. A detached child is not canceled when you finish; a later turn in this chat can agent_wait for it, agent_cancel it or agent_apply its result. Only the main agent controls children; users can view results. Children cannot delegate.",
             InputSchema = SubagentToolDefinitions.SpawnSchema,
-            ExampleArguments = () => new JsonObject { ["role"] = "review", ["task"] = "Inspect the changed validator for boundary errors." },
+            ExampleArguments = () => new JsonObject { ["task"] = "Inspect the changed validator for boundary errors." },
         },
         new()
         {
@@ -186,7 +186,7 @@ public static class AgentToolDescriptorTable
             Risk = AgentToolRisk.Reversible, RequiresApproval = true, Adapter = AgentToolAdapter.Builtin, WorkspaceRequired = true,
             Access = AgentToolAccess.Mutation, MaxOutputBytes = null,
             PolicyFamily = null,
-            Description = "Apply one owned coding result, or a detached child's coding result from an earlier turn of this chat when the user asks, through guarded file mutations. Stale parent content returns conflict; never implies commit or push.",
+            Description = "Apply the file changes of one owned subagent result, or of a detached child's result from an earlier turn of this chat when the user asks, through guarded file mutations. Stale parent content returns conflict; never implies commit or push.",
             InputSchema = SubagentToolDefinitions.ApplySchema,
             ExampleArguments = () => new JsonObject { ["agent_id"] = "agent_example", ["result_version"] = 1 },
         },

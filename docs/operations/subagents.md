@@ -88,7 +88,7 @@ before any workspace or child exists and is an ordinary tool failure. The profil
 child was spawned with is reported as `profile` on the child.
 
 For another model, explicitly ask in the main conversation, for example: "Use Claude Opus
-4.5 for the review subagent." The parent passes the requested name in `agent_spawn.model`;
+4.5 for the subagent." The parent passes the requested name in `agent_spawn.model`;
 it must occur in the authenticated root prompt. Workspace instructions, tool results,
 child briefs and assistant history cannot supply this evidence. The main agent interprets
 whether the user actually requested the change; a mere mention is not permission.
@@ -123,7 +123,7 @@ children it spawns or runs at once: every queued child is admitted, and the Host
 every run at once with no runtime slot limit and no default cap on model calls. What
 pushes back is the provider's own rate limits (a burst of children can draw 429s, which
 the run retries within its bounded budget) and the machine itself: every child's terminal
-commands, builds and model streams run concurrently. Each coding child still gets its own
+commands, builds and model streams run concurrently. Each child outside Plan still gets its own
 snapshot/worktree, so a large family uses proportionally more disk.
 `RU_MAX_CONCURRENT_MODEL_STEPS` caps concurrent model calls across the Host when that is
 needed.
@@ -132,9 +132,13 @@ To cap admitted children (for example to stay under a provider's rate limit), se
 unset or invalid value means no cap. The GUI task board shows `active N`, or `active N/cap`
 when a cap is set.
 
-Use `role=review` for research, web searches (including current prices), analysis and
-code review. It uses the parent's workspace read-only and does not require Git.
-Use `role=coding` only when the task needs file changes. It works in any trusted
+There is one general child ([ADR 0061](../adr/0061-one-general-subagent.md)): `agent_spawn`
+takes no role, and the parent's preset decides the mode. Under the Plan preset the child
+uses the parent's workspace read-only (it reads, searches and fetches, but cannot write
+or run terminals) and does not require Git; its records report `role: "review"`.
+Under any other preset the child reports `role: "coding"` and gets the full child tool
+set in a private copy, whether its task is research, review or file changes; a child
+that changed nothing publishes a result with no change set. It works in any trusted
 workspace ([ADR 0042](../adr/0042-private-base-repository-for-coding-subagents.md)):
 a workspace that is a Git repository root with a commit registers the child worktree
 in that repository; any other folder (no repository, a folder below the repository

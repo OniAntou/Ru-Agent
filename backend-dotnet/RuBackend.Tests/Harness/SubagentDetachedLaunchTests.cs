@@ -8,6 +8,7 @@ using RuAgent.Harness.Core.Policy;
 using RuAgent.Harness.Core.Subagents;
 using RuAgent.Harness.Persistence;
 using RuAgent.Harness.Persistence.Subagents;
+using RuAgent.Protocol.Harness;
 using RuAgent.Protocol.Subagents;
 using RuBackend.Harness;
 using RuBackend.Harness.Broker;
@@ -33,7 +34,7 @@ public sealed class SubagentDetachedLaunchTests
     public async Task A_detached_spawn_needs_the_users_own_words_before_any_workspace_or_child(string quote, string? error)
     {
         await using var setup = await Setup.CreateAsync();
-        var request = new SubagentSpawnRequest("review", "Review the parser", Detached: true, DetachedRequest: quote);
+        var request = new SubagentSpawnRequest(null, "Review the parser", Detached: true, DetachedRequest: quote);
 
         if (error is not null)
         {
@@ -58,7 +59,7 @@ public sealed class SubagentDetachedLaunchTests
     {
         await using var setup = await Setup.CreateAsync(withGateways: false);
         var refused = await Assert.ThrowsAsync<SubagentControlRejectedException>(() => setup.Factory.CreateAsync(setup.Root,
-            "spawn_detached", new("review", "Review the parser", Detached: true,
+            "spawn_detached", new(null, "Review the parser", Detached: true,
                 DetachedRequest: "keep that review running in the background"), default));
         Assert.Equal("subagent_detached_unavailable", refused.Code);
         Assert.Empty(await setup.Agents.ListAsync(setup.Root, default));
@@ -68,8 +69,8 @@ public sealed class SubagentDetachedLaunchTests
     public async Task A_normal_root_end_stops_attached_children_and_an_explicit_cancel_stops_detached_ones()
     {
         await using var setup = await Setup.CreateAsync();
-        var attached = await setup.Factory.CreateAsync(setup.Root, "spawn_attached", new("review", "Check tests"), default);
-        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new("review", "Review the parser",
+        var attached = await setup.Factory.CreateAsync(setup.Root, "spawn_attached", new(null, "Check tests"), default);
+        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser",
             Detached: true, DetachedRequest: "keep that review running in the background"), default);
         using var scheduler = new SubagentScheduler(setup.Storage.EventStore, setup.Agents, setup.Scopes, setup.Roots, setup.Clock);
         var cleanup = new Cleanup(setup.Roots);
@@ -99,7 +100,7 @@ public sealed class SubagentDetachedLaunchTests
     public async Task A_cancelled_root_stops_its_detached_children_even_without_a_family_mark()
     {
         await using var setup = await Setup.CreateAsync();
-        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new("review", "Review the parser",
+        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser",
             Detached: true, DetachedRequest: "keep that review running in the background"), default);
         using var scheduler = new SubagentScheduler(setup.Storage.EventStore, setup.Agents, setup.Scopes, setup.Roots, setup.Clock);
         var cleanup = new Cleanup(setup.Roots);
@@ -117,7 +118,7 @@ public sealed class SubagentDetachedLaunchTests
     public async Task A_detached_child_queued_when_its_root_ends_is_still_admitted()
     {
         await using var setup = await Setup.CreateAsync();
-        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new("review", "Review the parser",
+        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser",
             Detached: true, DetachedRequest: "keep that review running in the background"), default);
         await setup.EndRootAsync();
         setup.Roots.Remove(setup.Root);
@@ -134,7 +135,7 @@ public sealed class SubagentDetachedLaunchTests
     public async Task A_detached_child_resumes_from_a_followup_after_its_root_ended()
     {
         await using var setup = await Setup.CreateAsync();
-        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new("review", "Review the parser",
+        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser",
             Detached: true, DetachedRequest: "keep that review running in the background"), default);
         using var scheduler = new SubagentScheduler(setup.Storage.EventStore, setup.Agents, setup.Scopes, setup.Roots, setup.Clock);
         await scheduler.TickAsync(new Cleanup(setup.Roots), default);
@@ -167,7 +168,7 @@ public sealed class SubagentDetachedLaunchTests
     public async Task A_later_root_preflight_accepts_a_detached_child_of_an_earlier_root()
     {
         await using var setup = await Setup.CreateAsync();
-        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new("review", "Review the parser",
+        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser",
             Detached: true, DetachedRequest: "keep that review running in the background"), default);
         await setup.EndRootAsync();
         var later = await setup.Storage.SeedRunWithEncryptedWorkspaceAsync(new(HarnessRunState.Running),
@@ -211,7 +212,7 @@ public sealed class SubagentDetachedLaunchTests
                 "run_" + new string('a', 32), new string('a', 32), storage.RootPath,
                 [new(new("payload_" + new string('e', 32)), HarnessPayloadKind.UserPrompt,
                     HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
-                    HarnessPayloadEncoding.Utf8Text, bytes.Length, bytes)]);
+                    HarnessPayloadEncoding.Utf8Text, bytes.Length, bytes)], preset: AgentPermissionPreset.Plan);
             var identity = await new WindowsWorkspaceIdentityResolver().ResolveAsync(storage.RootPath, default);
             var policy = PolicySnapshotCanonicalizer.Create(1, root.Run.Preset, identity, [], BackendHarnessTestFixture.Timestamp);
             var roots = new AgentRuntimeRootRegistry();

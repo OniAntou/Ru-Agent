@@ -4,22 +4,21 @@ For work that splits into independent parts, or needs a long investigation, the 
 task to a **subagent** and carry on. You do not start subagents yourself; you ask the main agent, and it
 decides whether delegating helps.
 
-## Two kinds
+## One general subagent
 
-| Kind | For | Needs |
-| --- | --- | --- |
-| `review` | Read-only research, web searches, analysis and code review | Nothing: it works in any folder |
-| `coding` | Tasks that change files | A project that is a Git repository root with at least one commit |
+There is one kind of subagent, and it does whatever the task needs: research, web searches, analysis,
+code review or file changes. It works in a private copy of your project, so its edits reach your project
+only when the main agent applies them through guarded file edits, and applying never commits or pushes.
+Git must be installed; Ru never initializes a repository or commits in your project.
 
-A coding subagent works separately from your project. Its result reaches your project only when the
-main agent applies it through guarded file edits, and applying never commits or pushes. If Git is missing, Ru explains
-the prerequisite and changes nothing; it will not initialize a repository for you.
+Under the **Plan** preset a subagent is read-only: it reads your project directly and cannot change
+files or run terminal commands.
 
 ## Ask for one
 
 Say what you want delegated:
 
-> Use a review subagent to check `parser.cs` for boundary errors, then summarize what it found.
+> Use a subagent to check `parser.cs` for boundary errors, then summarize what it found.
 
 The main agent starts the child, waits for it, reads its result and reports back. Stopping the main run
 stops its children.
@@ -38,7 +37,7 @@ those.
 ## Which model a subagent uses
 
 A subagent uses the same provider and model as the main agent. To use another one, name it explicitly in
-your own message, for example "use Claude Opus for the review subagent". If that model is not available
+your own message, for example "use Claude Opus for the subagent". If that model is not available
 from a provider you are signed in to, Ru tells you and does not substitute another.
 
 ## Limits

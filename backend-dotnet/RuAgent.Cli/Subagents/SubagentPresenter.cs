@@ -14,7 +14,7 @@ public static class SubagentPresenter
         {
             var attempt = agent.Attempts.LastOrDefault();
             var background = agent.Detached ? " · background" : "";
-            yield return $"  {agent.AgentId} · {agent.Role}{background} · {attempt?.Status ?? "unavailable"} · {attempt?.Model ?? "model unavailable"}"
+            yield return $"  {agent.AgentId}{ReadOnly(agent.Role)}{background} · {attempt?.Status ?? "unavailable"} · {attempt?.Model ?? "model unavailable"}"
                 + (string.IsNullOrWhiteSpace(agent.Profile) ? "" : $" · profile {agent.Profile}");
             if (agent.Task is not null) yield return "    " + agent.Task;
             if (attempt?.Approval is { } approval)
@@ -85,6 +85,9 @@ public static class SubagentPresenter
 
         var summary = (SubagentDetailResponse)result;
         await output.WriteLineAsync(
-            $"agent {summary.Agent.AgentId} · {summary.Agent.Role} · {(summary.Agent.Attempts.LastOrDefault()?.Status ?? "no attempt")}");
+            $"agent {summary.Agent.AgentId}{ReadOnly(summary.Agent.Role)} · {(summary.Agent.Attempts.LastOrDefault()?.Status ?? "no attempt")}");
     }
+
+    /// <summary>One general subagent; only a Plan-preset child, which cannot write, is marked.</summary>
+    private static string ReadOnly(string role) => role == "review" ? " · read-only" : "";
 }

@@ -732,7 +732,8 @@ _Avoid_: treating projected output as a new receipt, complete history, or author
 ## Subagent
 
 A stable child identity owned by one root run, with an internal session and bounded
-attempts. Coding children use private worktrees; research/review children read the
+attempts. There is one general child; the parent preset picks its stored mode. Outside
+Plan the child (`coding`) uses a private worktree; under Plan it (`review`) reads the
 parent workspace and cannot mutate or launch terminals. Child tool projections
 follow the stored role and omit user questions and delegation controls. A single
 child Stop persists its tombstone before runtime cleanup and preserves siblings.

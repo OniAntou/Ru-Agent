@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(subagents)!**: One general subagent replaces the `review` and `coding` kinds. `agent_spawn` no longer
+  advertises `role`; outside the Plan preset every child gets the full child tool set in a private workspace copy
+  and its file changes reach the workspace only through `agent_apply`, while under Plan it reads the workspace
+  directly and cannot write. A legacy `role` argument is accepted and ignored (still refused as `coding` under
+  Plan), so earlier spawns stay readable. A profile's `role` field is ignored too: a profile written as a reviewer
+  now gets write tools in a private copy outside Plan. The CLI and desktop app label children `Subagent`, marking
+  read-only ones. See ADR 0061.
+
 - **feat(tui)**: Softer, clearer tones: body text is no longer the same grey as bold text, and thoughts, prose and
   tool groups are each set apart by one blank row instead of touching.
 

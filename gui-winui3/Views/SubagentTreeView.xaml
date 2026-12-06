@@ -47,7 +47,7 @@
                     <StackPanel x:Name="EmptyState" Margin="8,28,8,0" Spacing="8">
                         <controls:SubagentGlyph AgentId="empty" HorizontalAlignment="Left" Opacity="0.65" />
                         <TextBlock x:Name="EmptyTitle" Text="No delegated work yet" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
-                        <TextBlock x:Name="EmptyDescription" Text="Coding and review tasks appear here when Ru delegates work."
+                        <TextBlock x:Name="EmptyDescription" Text="Subagent tasks appear here when Ru delegates work."
                                    FontSize="12" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel x:Name="TaskGroups" Visibility="Collapsed" Spacing="16">
@@ -178,7 +178,7 @@
                     <Button x:Name="ReviewChangesButton" Grid.Column="1" Click="OnReviewChanges" Visibility="Collapsed"
                             CornerRadius="{StaticResource AppControlCornerRadius}" BorderThickness="0" Padding="12,6"
                             AutomationProperties.Name="Review subagent changes"
-                            ToolTipService.ToolTip="Read-only preview of the files this coding result proposed">
+                            ToolTipService.ToolTip="Read-only preview of the files this subagent proposed">
                         <TextBlock x:Name="ReviewChangesLabel" Text="Review changes" FontSize="12" />
                     </Button>
                 </Grid>

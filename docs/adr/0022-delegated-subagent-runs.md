@@ -1,7 +1,11 @@
 ---
 status: accepted
 date: 2026-10-17
+amended: 2026-12-07
 ---
+
+> Amended by [ADR 0061](0061-one-general-subagent.md): `agent_spawn` no longer takes a
+> role; one general child exists and the parent's preset picks its stored mode.
 
 # Delegate child runs through the existing execution authority
 

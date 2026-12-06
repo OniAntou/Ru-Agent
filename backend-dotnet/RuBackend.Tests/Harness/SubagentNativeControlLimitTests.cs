@@ -19,6 +19,8 @@ public sealed partial class SubagentNativeControlTests
     public async Task Spawns_have_no_family_ceiling_and_a_replay_stays_idempotent()
     {
         await using var storage = await BackendHarnessTestFixture.CreateAsync();
+        // Each general child provisions a private workspace copy under storage.
+        using var files = new FixtureFileAttributes(storage.RootPath);
         var repo = Path.Combine(storage.RootPath, "repo");
         Directory.CreateDirectory(repo);
         await File.WriteAllTextAsync(Path.Combine(repo, "a.txt"), "parent");
@@ -56,7 +58,7 @@ public sealed partial class SubagentNativeControlTests
 
         ToolProposal Proposal(int call) => new(root.RunId,
             new("step_" + new string('d', 32)), new("call_" + call.ToString("x32")), "provider_" + call.ToString("x"),
-            1, "agent_spawn", "1.0.0", JsonSerializer.SerializeToElement(new { role = "review", task = "Inspect parser" }));
+            1, "agent_spawn", "1.0.0", JsonSerializer.SerializeToElement(new { task = "Inspect parser" }));
 
         async Task<ToolExecutionReceipt> Execute(ToolProposal proposal)
         {

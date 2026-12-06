@@ -7,6 +7,7 @@ using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Persistence;
 using RuAgent.Harness.Persistence.Subagents;
 using RuAgent.Harness.Persistence.Workspace;
+using RuAgent.Protocol.Harness;
 using RuAgent.Protocol.Subagents;
 using RuBackend.Harness;
 using RuBackend.Harness.Subagents;
@@ -56,7 +57,8 @@ public sealed partial class SubagentNativeControlTests
             sessionId = (await familySession.CreateAsync(default))!;
         }
         var seeded = await storage.SeedRunWithEncryptedWorkspaceAsync(new(HarnessRunState.Running),
-            "run_" + new string('a', 32), sessionId, repo);
+            "run_" + new string('a', 32), sessionId, repo,
+            preset: role == SubagentRole.Review ? AgentPermissionPreset.Plan : AgentPermissionPreset.Standard);
         var root = seeded.Run;
         var resolver = new WindowsWorkspaceIdentityResolver();
         var policy = PolicySnapshotCanonicalizer.Create(1, root.Preset, await resolver.ResolveAsync(repo, default), [], BackendHarnessTestFixture.Timestamp);
@@ -104,7 +106,7 @@ public sealed partial class SubagentNativeControlTests
             await VerifyFamilyScenarioAsync(storage, execution, agents, scopes, publisher, root, repo, policy, roots, familySession!);
             return;
         }
-        var spawn = Proposal("agent_spawn", new { role = role.ToString().ToLowerInvariant(), task = "Inspect parser" }, 'b');
+        var spawn = Proposal("agent_spawn", new { task = "Inspect parser" }, 'b');
         if (!enabled)
         {
             var denied = await gateway.EvaluateAsync(spawn, default);
@@ -140,6 +142,11 @@ public sealed partial class SubagentNativeControlTests
         Assert.Equal(1, await agents.DeliverMessagesAsync(attempt.Run.RunId, DateTimeOffset.UtcNow, default));
         Assert.Equal(0, await agents.DeliverMessagesAsync(attempt.Run.RunId, DateTimeOffset.UtcNow, default));
         await VerifyDeferredWaitAsync(storage, execution, root, repo, policy, agentId);
+        if (role == SubagentRole.Review)
+        {
+            Assert.Equal(SubagentRole.Review, record.Role);
+            await VerifyReadOnlyChildAsync(execution, agents, scopes, storage, attempt, repo);
+        }
         if (role == SubagentRole.Coding)
             await CompleteAndApplyCodingAsync(storage, execution, scopes, record, attempt, publisher, Execute, recoveryDecision, policy, failFinish);
         if (recoveryDecision is not null) return;

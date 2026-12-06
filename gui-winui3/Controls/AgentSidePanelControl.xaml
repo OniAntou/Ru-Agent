@@ -104,7 +104,7 @@
 
         <Style x:Key="FileRowContainerStyle" TargetType="ListViewItem">
             <Setter Property="Padding" Value="4,0" />
-            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="MinHeight" Value="28" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
             <Setter Property="Background" Value="Transparent" />
@@ -383,7 +383,7 @@
 
             <Grid RowDefinitions="44,*">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2"
-                      Margin="14,0,12,0"
+                      Margin="11,0,12,0"
                       VerticalAlignment="Center">
                     <ScrollViewer x:Name="TabStripScroll" Grid.Column="0"
                                   SizeChanged="OnTabStripSizeChanged"
@@ -748,7 +748,7 @@
                                        MaxWidth="220"
                                        TextWrapping="Wrap"
                                        FontFamily="{StaticResource RuUiFontFamily}"
-                                       FontSize="11.5"
+                                       FontSize="11"
                                        Foreground="{StaticResource RuMutedBrush}" />
                         </StackPanel>
 
@@ -778,7 +778,7 @@
                                                     Tag="{x:Bind}"
                                                     Style="{StaticResource ChangesRowToggleStyle}"
                                                     CornerRadius="{StaticResource AppControlCornerRadius}"
-                                                    MinHeight="32"
+                                                    MinHeight="28"
                                                     Padding="6,0,28,0"
                                                     Opacity="{x:Bind RowOpacity}"
                                                     ToolTipService.ToolTip="{x:Bind ToolTipText}"
@@ -872,8 +872,8 @@
                     </Grid>
 
                     <Grid x:Name="TasksBody" Visibility="Collapsed" RowDefinitions="Auto,Auto,*">
-                        <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
-                            <TextBlock Text="Background tasks" FontSize="13" FontWeight="SemiBold"
+                        <Grid ColumnDefinitions="*,Auto,Auto" Margin="6,0,6,8">
+                            <TextBlock Text="Background tasks" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{StaticResource RuInkBrush}" VerticalAlignment="Center" />
                             <ProgressRing x:Name="TasksLoadingRing" Grid.Column="1" Width="14" Height="14"
                                           IsActive="False" Visibility="Collapsed" Foreground="{StaticResource RuMutedBrush}"
@@ -885,9 +885,9 @@
                             </Button>
                         </Grid>
                         <TextBlock x:Name="PanelTasksStatusText"
-                                   Grid.Row="1" Margin="0,0,0,12"
+                                   Grid.Row="1" Margin="6,0,6,8"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="11.5"
+                                   FontSize="11"
                                    Foreground="{StaticResource RuMutedBrush}"
                                    TextWrapping="Wrap" />
 
@@ -897,7 +897,7 @@
                             <ItemsControl x:Name="AgentTasksList" ItemsSource="{x:Bind Tasks, Mode=OneWay}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="models:AgentTaskRow">
-                                        <Grid ColumnSpacing="8" Margin="0,0,0,14">
+                                        <Grid ColumnSpacing="8" Margin="6,0,0,14">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
@@ -920,7 +920,7 @@
                                                     Content="Log"
                                                     Tag="{x:Bind ExecutionId}"
                                                     Click="OnTaskLogClick"
-                                                    Padding="10,4" CornerRadius="{StaticResource AppControlCornerRadius}"
+                                                    Padding="8,2" CornerRadius="{StaticResource AppControlCornerRadius}"
                                                     VerticalAlignment="Center"
                                                     ToolTipService.ToolTip="Read this task's retained output"
                                                     AutomationProperties.Name="View background task output" />
@@ -929,7 +929,7 @@
                                                     IsEnabled="{x:Bind CanStop, Mode=OneWay}"
                                                     Tag="{x:Bind ExecutionId}"
                                                     Click="OnTaskStopClick"
-                                                    Padding="10,4" CornerRadius="{StaticResource AppControlCornerRadius}"
+                                                    Padding="8,2" CornerRadius="{StaticResource AppControlCornerRadius}"
                                                     Visibility="{x:Bind StopVisibility}"
                                                     VerticalAlignment="Center"
                                                     AutomationProperties.Name="Stop background task" />
@@ -941,11 +941,11 @@
                     </Grid>
 
                     <Grid x:Name="FilesBody" Visibility="Collapsed" RowDefinitions="Auto,Auto,*">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="6,0,0,0">
                             <TextBlock x:Name="FilesRootText"
                                        Text="No workspace"
                                        FontFamily="{StaticResource RuUiFontFamily}"
-                                       FontSize="12"
+                                       FontSize="11"
                                        Foreground="{StaticResource RuMutedBrush}"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
@@ -966,7 +966,7 @@
 
                         <ListView x:Name="FilesList"
                                   Grid.Row="2"
-                                  Margin="0,6,0,0"
+                                  Margin="0,8,0,0"
                                   SelectionMode="None"
                                   IsItemClickEnabled="True"
                                   ItemClick="OnFileRowClick"
@@ -977,7 +977,7 @@
                                 <DataTemplate x:DataType="models:FileTreeRow">
                                     <Grid ColumnDefinitions="12,Auto,*" ColumnSpacing="6"
                                           Margin="{x:Bind IndentMargin}"
-                                          MinHeight="26"
+                                          MinHeight="28"
                                           AutomationProperties.Name="{x:Bind Name}"
                                           ToolTipService.ToolTip="{x:Bind FullPath}">
                                         <FontIcon Glyph="{x:Bind ExpansionGlyph, Mode=OneWay}" FontSize="9"
@@ -997,7 +997,7 @@
                                         <TextBlock Grid.Column="2"
                                                    Text="{x:Bind Name}"
                                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                                   FontSize="11.5"
+                                                   FontSize="11"
                                                    FontStyle="Italic"
                                                    Foreground="{StaticResource RuMutedBrush}"
                                                    TextTrimming="CharacterEllipsis"
@@ -1019,7 +1019,7 @@
                     </Grid>
 
                     <Grid x:Name="TerminalBody" Visibility="Collapsed" RowDefinitions="Auto,*">
-                        <TextBlock x:Name="TerminalWorkspaceText" Margin="0,0,0,8" FontSize="12"
+                        <TextBlock x:Name="TerminalWorkspaceText" Margin="6,0,0,8" FontSize="11"
                                    Foreground="{StaticResource RuMutedBrush}" TextTrimming="CharacterEllipsis"
                                    ToolTipService.ToolTip="The terminal follows this workspace. Changing workspace restarts the shell." />
                         <controls:InteractiveTerminalControl x:Name="TerminalTabView" Grid.Row="1"

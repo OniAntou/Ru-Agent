@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: The details panel reads more evenly: tab headers share one size and left edge, file and change rows
+  are 28 px tall, and the task buttons are smaller.
+
 - **perf(gui)**: With Compact off, a finished long turn also builds its rows in batches the first time it shows,
   instead of freezing the window while every row is built at once.
 

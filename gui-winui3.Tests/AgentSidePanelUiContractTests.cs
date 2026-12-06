@@ -27,6 +27,18 @@ public sealed class AgentSidePanelUiContractTests
     }
 
     [Fact]
+    public void Tab_bodies_share_one_left_edge_and_one_row_height()
+    {
+        var xaml = GuiSource.Text("Controls", "AgentSidePanelControl.xaml");
+        // Tasks, Files and Terminal start where the Changes header does (6 px in from the body).
+        Assert.Contains("<Grid ColumnDefinitions=\"*,Auto,Auto\" Margin=\"6,0,6,8\">", xaml);
+        Assert.Contains("ColumnSpacing=\"4\" Margin=\"6,0,0,0\">", xaml);
+        Assert.Contains("Margin=\"6,0,0,8\" FontSize=\"11\"", xaml);
+        Assert.DoesNotContain("MinHeight=\"32\"", xaml);
+        Assert.DoesNotContain("MinHeight=\"26\"", xaml);
+    }
+
+    [Fact]
     public void The_summary_card_lists_tasks_without_the_stop_control()
     {
         var document = GuiSource.Xml("Controls", "AgentSidePanelControl.xaml");

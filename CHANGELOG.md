@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(tui)**: Softer, clearer tones: body text is no longer the same grey as bold text, and thoughts, prose and
+  tool groups are each set apart by one blank row instead of touching.
+
+- **feat(tui)**: Model messages read with more structure: heading levels differ, nested lists keep their depth
+  (including under numbered items), task items show `✓`/`○`, quotes are softer, and a link shows its host beside
+  the label.
+
 - **feat(tui)**: Panels are flatter: the card is a dim title row, the entries and a footer, with no header rule,
   padding rows or `esc` label (the footer lists it). The composer's key hints hide while a panel is open, and `/help`
   no longer cuts long commands with an ellipsis.

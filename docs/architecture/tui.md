@@ -279,6 +279,18 @@ current column before measuring. A submitted multiline prompt is one user-block 
 source line, with continuation rows aligned under the chevron. Span-painted bullet and
 quote rows repeat their marker column or `│` gutter on continuation rows, with the body
 wrapped in the remaining width, so the screen and classic renderers agree on the shape.
+Model markdown keeps a visible hierarchy: headings one and two are bold warm, deeper
+ones bold grey; list depth follows the leading spaces (two cells of indent per level,
+so a child under a numbered item nests like one under a bullet) and bullets switch to
+`◦` from the third level; `[x]`/`[ ]` items show `✓` (text one step softer) and `○`;
+quote text is one step softer than body text; a web link shows its label and the
+host dimmed, unless the label already names the host. Data tones still apply inside
+soft text.
+The screen's tone ladder is bright 245 (bold, prompts, titles), ink 214 (body), soft 160,
+meta 120 and line 64, so emphasis shows in tone as well as weight. Blocks of different
+kinds (thought, prose, tool group) are set apart by exactly one blank row on a screen; rows
+of one kind stay together and plain output keeps its compact form. A boundary that already
+wrote a blank row (the answer's spacer, a visible durable event) is not doubled.
 The native transcript retains at most 2,000 rows / 200,000 characters, with a
 16,000-unit per-line cap. The append-only sink writes directly and retains no
 rebuild history.

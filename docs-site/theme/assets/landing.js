@@ -9,10 +9,10 @@
 
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  // The hero holds a still of the finished run.
+  // The hero holds a scripted, clickable copy of the app (sessions, New Chat, panels, a fixed reply).
   function initHero() {
-    var host = document.querySelector('[data-ru-app="final"]');
-    if (host && window.RuApp) window.RuApp.mount(host, { mode: "final" });
+    var host = document.querySelector('[data-ru-app="live"]');
+    if (host && window.RuApp) window.RuApp.mount(host, { mode: "live" });
   }
 
   // The replay plays the run while it is in view; the beats follow its phases and can jump to them.
@@ -72,7 +72,8 @@
     if (reduceMotion.matches || !("IntersectionObserver" in window)) return;
     var targets = document.querySelectorAll(
       ".replay__stage, .replay__steps, .band-title, .native__list > div, .modes__lede, .modes__dial li, .limits, " +
-      ".terminal__copy, .window--term, .install__card, .install__next, .bench__head, .bench__chart, .bench__idle, .closer__inner"
+      ".terminal__copy, .window--term, .install__card, .install__next, .bench__head, .bench__chart, .bench__idle, .closer__inner, " +
+      ".facts, .feature, .providers__lede, .providers__list, .providers__note, .steps__list > li, .faq__list"
     );
     document.documentElement.classList.add("has-reveal");
     var io = new IntersectionObserver(
@@ -176,4 +177,24 @@
   } else {
     init();
   }
+
+  // Light/dark switch: the page already carries the theme (set in the head); this flips and remembers it.
+  function initTheme() {
+    var button = document.querySelector(".theme-switch");
+    if (!button) return;
+    function sync() {
+      var dark = document.documentElement.getAttribute("data-ru-theme") === "dark";
+      button.setAttribute("aria-pressed", dark ? "true" : "false");
+      button.title = dark ? "Switch to light theme" : "Switch to dark theme";
+    }
+    button.addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-ru-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-ru-theme", next);
+      try { localStorage.setItem("ru-theme", next); } catch (e) {}
+      sync();
+    });
+    sync();
+  }
+
+  initTheme();
 })();

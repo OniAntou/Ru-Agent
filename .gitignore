@@ -90,3 +90,6 @@ rustup-init.exe
 
 # Local scratch output (build logs, previews, staged docs) from agent sessions
 /TEMP/
+
+# Interactive cover bundle: built by `npm run build` in docs-site/web.
+/docs-site/web/dist/

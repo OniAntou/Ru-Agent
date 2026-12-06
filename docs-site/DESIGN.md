@@ -157,50 +157,58 @@ number becomes a green chip. Each page opens with a plate line (chapter, title, 
 ### Specification tables
 A heavy top rule, hairline rows, condensed uppercase heads, first column bold.
 
-## The cover: "The Desk"
+## The cover: plain
 
-The cover is the one Persuade surface and runs on its own stylesheet (`theme/assets/landing.css`). It keeps
-the brand inks (Ru green on graphite, the three faces) and the manual's flat grammar for everything that
-is reading; it adds the one device a Windows desktop owns natively: a window with real depth.
+The cover is the one Persuade surface and runs on its own stylesheet (`theme/assets/landing.css`). It says
+what Ru is, shows the app, states the cost and the limits, and gives the download. Owner direction
+(2026-12-07): the near-black neon cover read as "vibe coded", and the serif-on-paper redesign that followed
+read as trying to look luxurious. Neither is wanted; the product's own picture carries the page.
 
-- **The desk.** The first viewport is a graphite desktop field with a faint green dot grid that fades out
-  under the headline, like a wallpaper nobody chose. Kicker, a two-line headline, a two-line lede and one
-  primary action sit centred; the real app window follows, flat, large and readable, rising into view.
-  One window and nothing staged around it: the owner judged a tilted, layered rig (terminal behind,
-  magnifier in front, a dotted RU) not clean (2026-11-17). Windows are the only elements with a deep shadow
-  and an 8px corner, because that is what a window is; everything else stays square. Raised panels (the
-  install grid, the modes dial) may carry a soft drop shadow and a 1px top highlight, and a faint green
-  light falls on the headline from above; depth stays a whisper, never a glow.
-- **The green pedestal.** The cover's one loud move: a field of Ru green (Committed strategy, on the cover
-  only) rises behind the lower half of the window, so the window stands on it. Its top edge is flat under
-  the window and steps down in four pixel stairs across the margins, the wordmark's pixel grid at desk
-  scale. It rises once on load and is clipped to the hero. The closing band repeats it (below) and the
-  primary action is green-filled; nothing else is.
-- **Case.** Uppercase belongs to labels, the kicker, buttons and the hero headline; section and beat
-  headings are sentence case so the page reads calm between the loud moments.
-- **Display type** may rise to 6rem in Barlow Condensed on the cover only; the manual keeps its scale.
+- **One sans family.** Inter for everything, JetBrains Mono for code. Headlines are weight 650, sentence
+  case, tight tracking, at most 4rem. No serif, no italics, and no uppercase.
+  Barlow Condensed and Atkinson Hyperlegible stay manual-only.
+- **Ground.** White (#fff) with a neutral tint (#f2f3f3), rules #e2e4e4, ink #111414, link #006b36. No warm
+  or green cast, no dark decorative blocks, no tint bands, no glow, dot grid or gradient.
+- **Shapes.** 6px corners on buttons and chips, 8px on panels and windows, 1px rules. No pills.
+- **Ru green** is the one brand ink: the download button, the replay's clock and Ru's bar in the charts.
+  On white, green text uses the deeper #006b36. The wordmark is a CSS mask (`.brand`) over `wordmark.svg`,
+  so it takes the ink of its ground.
+- **The window** is the only element with a deep shadow. Hero: kicker line, headline, lede, one primary
+  action, then the app window.
 - **The replay.** The window is an HTML rebuild of the app (`theme/assets/ru-app.js`, `ru-app.css`, dark
-  tokens from `gui-winui3/App.xaml`, every length measured against real 1584x992 captures and checked by
-  overlaying the render on them) that plays one real run: the prompt is typed and sent, steps stream
-  in, counters move, the feed folds into "Worked" and the reply lands. It drives the Ask, Watch and Done
-  beats, which can jump to their phase. Under `prefers-reduced-motion` it shows the finished run at rest.
-- **Ru green** stays the only brand ink: the download action, the replay's clock, engaged states and Ru's
-  bar in the measured charts. Hazard colours
-  appear only in the limits strip near install.
+  tokens from `gui-winui3/App.xaml`, lengths measured against real 1584x992 captures, structure re-synced to
+  the XAML and a live capture on 2026-12-07: flat New Chat, sentence-case sidebar sections, borderless
+  composer with the workspace chip, right-aligned user bubble, "Worked for" disclosure with the app's recap
+  wording, turn-changes card, floating Session card). When the desktop UI changes, re-sync it. It plays one
+  real run: the prompt is typed and sent, steps stream in, counters move, the feed folds into "Worked" and
+  the reply lands. It drives the Ask, Watch and Done beats, which can jump to their phase. Under
+  `prefers-reduced-motion` it shows the finished run at rest.
+- **Theme.** A sun/moon button in the bar switches light and dark; the choice is saved in `localStorage`
+  and defaults to the system setting. Every cover colour is a `--ru-*` token in `landing.css`; the app window
+  and terminal stay dark in both themes. Bench, providers and steps sit on a tint band for rhythm.
+- **Islands.** `docs-site/web` (Vite, React) builds `cover.js`/`cover.css` into `web/dist`, which
+  `build.py` copies to `_manual/cover`. Static HTML stays as the no-JS fallback; the islands add a clickable
+  permission prompt and the permission-mode switch with the real allow/ask/deny table. Without `web/dist`
+  the cover still builds and works. Never show behaviour in an island that the app does not have.
+- **The hero window is clickable.** `RuApp.mount(el, {mode: "live"})` makes it a scripted copy of the app:
+  sessions in two workspaces, New Chat, folding sidebar sections and panels, a Session panel with the
+  files changed, and a composer that streams a few steps and then one fixed reply. Nothing runs, and a note
+  under the window says so. Session content is sample text in `ru-app.js`; keep it plausible and never present
+  it as a real run (only session one is the recorded run).
 - **Rebuilt, not invented.** The owner chose (2026-11-17) a crisp HTML rebuild over blurry 1x captures. Its
   content is one real run's prompt, steps and reply, and the caption says it is rebuilt; never add UI or
   results the app does not produce.
-- **Measured, then close.** The owner asked (2026-11-18) for the premium feel of company sites while keeping
-  this identity, and rejected repository counts (tests, ADRs) as meaningless to a visitor. After the replay,
-  "Light on your machine" charts Ru's terminal app against other terminal agents (install size, memory
-  while idle, time to a ready prompt) as three small multiples, one scale each, rows in a fixed order with
-  Ru first. Ru's bar is the only green mark; the others are neutral grey and named on every row, with
-  values labelled and a full table under "See every number". Every figure comes from one measured
-  session on one machine (2026-11-18); the note under the charts states the machine, versions, date and
-  method, and a metric where Ru does not lead stays on the page. Re-measure every agent in one session
-  before changing any figure, and refresh the charts, table and note together. The page ends on a full-bleed green closing band whose top edge
-  climbs in the pedestal's stairs, with one ink-black download action, then a footer with the wordmark
-  and three link columns (Product, Docs, Project).
+- **Measured, then close.** After the replay, "Light on your machine" charts Ru's terminal app against
+  other terminal agents (install size, memory while idle, time to a ready prompt) as three small multiples,
+  one scale each, rows in a fixed order with Ru first. Ru's bar is the only green mark; the others are
+  neutral and named on every row, with values labelled and a full table under "See every number". Every
+  figure comes from one measured session on one machine (2026-11-18); the note under the charts states the
+  machine, versions, date and method, and a metric where Ru does not lead stays on the page. Re-measure
+  every agent in one session before changing any figure, and refresh the charts, table and note together.
+  Repository counts (tests, ADRs) are not shown: the owner judged them meaningless to a visitor.
+- **Limits** sit in a pale amber note under the permission modes, where the visitor acts. The page ends on
+  a tinted closing band with one green download action, then the footer (wordmark and Product, Docs,
+  Project columns).
 
 ## Do's and Don'ts
 
@@ -212,5 +220,5 @@ is reading; it adds the one device a Windows desktop owns natively: a window wit
 ### Don't:
 - **Don't** use a coloured side border on callouts or list items; the plate is the grammar.
 - **Don't** set body copy in monospace.
-- **Don't** add shadows, gradients or glass to the manual. On the cover the app window's shadow is the
-  single exception; gradients and glass stay out there too.
+- **Don't** add shadows, gradients or glass to the manual. The cover's app window shadow is the single
+  exception; gradients and glass stay out there too.

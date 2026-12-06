@@ -1,0 +1,19 @@
+{
+  "name": "ru-docs-cover",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Interactive parts of the Ru Agent site cover (React islands). Built into docs-site/web/dist and copied into the site by docs-site/build.py.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.1"
+  }
+}

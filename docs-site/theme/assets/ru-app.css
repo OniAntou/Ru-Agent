@@ -1,6 +1,8 @@
 /*
  * The rebuilt Ru window (see ru-app.js), measured against real 1584x992 captures of the desktop app's
- * dark theme (gui-winui3/App.xaml). The base size is the app's 15px body text at 1584px; every other
+ * dark theme (gui-winui3/App.xaml) and brought in line with the app's XAML and a live capture on
+ * 2026-12-07 (flat New Chat, sentence-case sidebar sections, borderless composer, bubble user message,
+ * disclosure header, turn-changes card, floating Session card). The base size is the app's 15px body text at 1584px; every other
  * length is that capture's pixel value divided by 15, so the whole window scales with its frame.
  */
 
@@ -134,10 +136,12 @@
 /* ---------------------------------------------------------------- sidebar (249px) */
 
 .ra-side {
+  color: var(--c-ink);
   display: flex;
   flex-direction: column;
   padding: 1.07em 0.87em 1.1em 0.93em;
   background: var(--c-side);
+  border-top-right-radius: 0.7em;
   font-size: 0.93em;
 }
 
@@ -147,9 +151,8 @@
   gap: 0.75em;
   height: 2.5em;
   padding: 0 0.9em;
-  border: 1px solid #8d7db6;
-  border-radius: 0.45em;
-  background: linear-gradient(90deg, #213e35, #293847 50%, #3f3857);
+  border-radius: 0.55em;
+  background: var(--c-surface);
   font-weight: 500;
 }
 
@@ -175,10 +178,8 @@
   gap: 0.55em;
   margin-top: 2.05em;
   padding: 0 0.15em;
-  font-size: 0.8em;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-size: 0.87em;
+  font-weight: 600;
   color: var(--c-muted);
 }
 
@@ -202,6 +203,15 @@
 .ra-ws {
   margin-top: 1.3em;
   padding: 0 0.2em;
+}
+
+.ra-ws .ra-r {
+  margin-left: auto;
+  color: var(--c-muted);
+}
+
+.ra-ws .ra-r + .ra-r {
+  margin-left: 0.7em;
 }
 
 .ra-sess {
@@ -363,18 +373,20 @@
   margin: 0 auto;
 }
 
+/* The user's message is a right-aligned bubble: soft fill, no border, a tighter corner at the bottom right. */
 .ra-user {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
   font-size: 0.933em;
-  line-height: 1.714;
-  padding: 0.9em 1.15em 1.1em;
-  border: 1px solid var(--c-line);
-  border-radius: 0.53em;
-  background: var(--c-surface);
+  padding: 0.86em 1.14em;
+  border-radius: 1.29em 1.29em 0.43em 1.29em;
+  background: var(--c-soft);
   line-height: 1.6;
 }
 
 .ra-turn {
-  margin-top: 3.68em;
+  margin-top: 2em;
   font-size: 0.933em;
   line-height: 1.714;
 }
@@ -392,8 +404,20 @@
   color: var(--c-muted);
 }
 
+.ra-worked {
+  color: var(--c-muted);
+  margin-bottom: 0.55em;
+}
+
 .ra-worked-t {
   margin-left: 0.15em;
+}
+
+.ra-worked-meta {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .ra-open {
@@ -419,6 +443,10 @@
   height: 1.643em;
   padding-left: 1.43em;
   color: var(--c-muted);
+}
+
+.ra-step > span:not(.ra-dot):not(.ra-mono):not(.ra-target):not(.ra-add):not(.ra-del) {
+  color: var(--c-ink);
 }
 
 .ra-step .ra-i {
@@ -494,10 +522,10 @@
   margin-top: 0.4em;
 }
 
+/* The turn's changes: a surface card with no border; a hairline under its header, then one row per file. */
 .ra-files {
   margin-top: 1.4em;
-  border: 1px solid var(--c-line);
-  border-radius: 0.53em;
+  border-radius: 0.8em;
   background: var(--c-surface);
   overflow: hidden;
 }
@@ -505,47 +533,40 @@
 .ra-files-h {
   display: flex;
   align-items: center;
-  gap: 0.75em;
-  height: 3em;
-  padding: 0 0.8em;
-  border-bottom: 1px solid #343434;
-  font-size: 0.97em;
-}
-
-.ra-files-i {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  min-width: 1.75em;
-  height: 1.75em;
-  padding: 0 0.3em;
-  white-space: nowrap;
-  letter-spacing: -0.05em;
-  border-radius: 0.35em;
-  background: #2e2e2e;
-  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  gap: 0.9em;
+  padding: 0.62em 0.8em;
+  border-bottom: 1px solid rgba(60, 60, 60, 0.6);
   font-size: 0.87em;
-  color: var(--c-muted);
 }
 
 .ra-files-h b {
   font-weight: 600;
 }
 
+.ra-files-h .ra-add,
+.ra-files-h .ra-del {
+  font-size: 0.92em;
+}
+
 .ra-chip {
   margin-left: auto;
-  padding: 0.3em 0.7em;
-  border-radius: 0.35em;
-  background: #313131;
+  padding: 0.4em 0.55em;
+  font-size: 0.85em;
+  color: var(--c-muted);
+}
+
+.ra-frow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.5em;
+  margin: 0 0.5em;
+  padding: 0 0.3em;
   font-size: 0.8em;
 }
 
-.ra-files > .ra-mono {
-  padding: 0.85em 0.87em 0;
-}
-
-.ra-files > .ra-mono:last-child {
-  padding-bottom: 0.95em;
+.ra-frow:last-child {
+  margin-bottom: 0.4em;
 }
 
 /* ---------------------------------------------------------------- composer (751x110) */
@@ -558,19 +579,51 @@
   max-width: calc(100% - 2em);
   height: 7.33em;
   margin: 0 2.7em 1.67em 0;
-  padding: 0.95em 1.07em 0.75em;
+  padding: 0.8em 0.8em 0.55em;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--c-line);
-  border-radius: 0.67em;
+  border-radius: 1.07em;
   background: var(--c-surface);
+  box-shadow: 0 0.4em 1.2em rgba(0, 0, 0, 0.22);
+}
+
+/* In an empty chat the folder the chat works in sits above the composer. */
+.ra-wschip {
+  position: absolute;
+  z-index: 1;
+  /* Positioned in the frame's own unit (the wrapper's font-size is smaller than the frame's). */
+  --u: calc(100cqw * 15 / 1584);
+  bottom: calc(var(--u) * 9.45);
+  left: calc((100% - var(--u) * 50.07) / 2 + var(--u) * 0.2);
+  display: none;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.28em 0.55em;
+  font-size: 0.87em;
+  font-weight: 600;
+}
+
+.ra-wschip .ra-i {
+  width: 1em;
+  height: 1em;
+  color: var(--c-muted);
+}
+
+.ra-wschip .ra-i:last-child {
+  width: 0.7em;
+  height: 0.7em;
+}
+
+.ra[data-state="empty"] .ra-wschip,
+.ra[data-state="typing"] .ra-wschip {
+  display: flex;
 }
 
 .ra-input {
   position: relative;
   flex: 1;
   font-size: 0.933em;
-  line-height: 1.714;
+  padding: 0.15em 0.3em 0;
   max-height: 4.8em;
   overflow: hidden;
   line-height: 1.6;
@@ -666,12 +719,12 @@
 .ra-panel {
   position: absolute;
   top: 7.81em;
-  right: 1.22em;
-  width: 20em;
-  padding: 1.15em 1.35em 1.2em;
-  border: 1px solid var(--c-line);
-  border-radius: 0.53em;
+  right: 1.07em;
+  width: 18.67em;
+  padding: 0.8em 0.8em 0.6em;
+  border-radius: 1.07em;
   background: var(--c-surface);
+  box-shadow: 0 0.9em 2.2em rgba(0, 0, 0, 0.35);
   font-size: 0.93em;
   z-index: 2;
 }
@@ -680,6 +733,8 @@
   display: flex;
   align-items: center;
   gap: 0.5em;
+  padding-left: 0.57em;
+  margin-bottom: 0.3em;
 }
 
 .ra-panel-h b {
@@ -699,15 +754,17 @@
   display: flex;
   align-items: flex-start;
   gap: 0.55em;
-  margin-top: 1.05em;
-  font-size: 0.93em;
+  margin-top: 0.15em;
+  padding: 0.55em 0.57em;
+  border-radius: 0.4em;
+  font-size: 0.8em;
   line-height: 1.45;
 }
 
 .ra-prow small {
   display: block;
   color: var(--c-muted);
-  font-size: 0.86em;
+  font-size: 0.92em;
   white-space: nowrap;
 }
 
@@ -859,4 +916,240 @@
     margin: 0 1.1em;
     font-size: 1.5em;
   }
+}
+
+/* ---------------------------------------------------------------- live mode (scripted, clickable) */
+
+.ra-live [data-act] {
+  cursor: pointer;
+}
+
+.ra-live [data-act]:focus-visible,
+.ra-live textarea:focus-visible {
+  outline: 1.5px solid var(--c-accent);
+  outline-offset: -1px;
+}
+
+.ra-live .ra-hit {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.3em;
+}
+
+.ra-live .ra-hit:hover {
+  background: var(--c-soft);
+}
+
+.ra-live .ra-tb-left .ra-hit {
+  padding: 0.1em 0.15em;
+}
+
+.ra-live .ra-side {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.ra-live .ra-new:hover,
+.ra-live .ra-nav:hover,
+.ra-live .ra-settings:hover {
+  background: var(--c-soft);
+}
+
+.ra-live .ra-nav,
+.ra-live .ra-settings {
+  height: 2.3em;
+  border-radius: 0.5em;
+}
+
+.ra-live .ra-sec,
+.ra-live .ra-sec ~ .ra-sec {
+  margin-top: 1.5em;
+  min-height: 1.8em;
+}
+
+.ra-live .ra-ws {
+  margin-top: 0.6em;
+  min-height: 2em;
+  padding: 0 0.2em;
+}
+
+.ra-live .ra-sess {
+  flex: none;
+  margin: 0.15em 0 0 0;
+  height: 2.3em;
+  background: transparent;
+}
+
+.ra-live .ra-sess:hover {
+  background: color-mix(in srgb, var(--c-soft) 55%, transparent);
+}
+
+.ra-live .ra-sess.is-on {
+  background: var(--c-soft);
+}
+
+.ra-live .ra-empty {
+  margin-top: 0.7em;
+}
+
+.ra-live .ra-fold {
+  transition: transform 160ms ease;
+}
+
+.ra-live .is-closed > .ra-fold {
+  transform: rotate(-90deg);
+}
+
+.ra-live .ra-sec .ra-fold,
+.ra-live .ra-ws .ra-fold {
+  margin-left: auto;
+}
+
+.ra-live .ra-ws .ra-hit {
+  margin-left: auto;
+}
+
+.ra-live .ra-ws .ra-hit + .ra-fold {
+  margin-left: 0.5em;
+}
+
+.ra-live .ra-sec {
+  flex: none;
+}
+
+.ra-live .ra-mode {
+  cursor: pointer;
+}
+
+.ra-live .ra-crumb-r.ra-hit {
+  padding: 0.2em 0.3em;
+}
+
+.ra.ra-live.side-off {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.ra.ra-live.side-off .ra-side {
+  padding: 0;
+  overflow: hidden;
+}
+
+.ra.ra-live.panel-off .ra-panel {
+  display: none;
+}
+
+.ra.ra-live .ra-panel.is-min .ra-panel-h .ra-i {
+  transform: rotate(90deg);
+}
+
+.ra.ra-live .ra-panel-h {
+  margin-bottom: 0;
+}
+
+.ra.ra-live .ra-prow:hover,
+.ra.ra-live .ra-worked:hover {
+  color: var(--c-ink);
+}
+
+.ra.ra-live .ra-pfiles {
+  margin: -0.1em 0 0.4em 2.4em;
+  font-size: 0.85em;
+}
+
+.ra.ra-live .ra-pfiles div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.25em 0.6em 0.25em 0;
+}
+
+/* The thread: every turn is its own block; folded steps open on click. */
+.ra.ra-live .ra-reply {
+  display: block;
+}
+
+.ra.ra-live .ra-steps {
+  display: none;
+}
+
+.ra.ra-live .ra-turn.is-working .ra-steps,
+.ra.ra-live .ra-turn.is-open .ra-steps {
+  display: block;
+}
+
+.ra.ra-live .ra-open {
+  display: none;
+}
+
+.ra.ra-live .ra-turn.is-working .ra-open,
+.ra.ra-live .ra-turn.is-open .ra-open {
+  display: block;
+}
+
+.ra.ra-live .ra-turn.is-working .ra-shut,
+.ra.ra-live .ra-turn.is-open .ra-shut {
+  display: none;
+}
+
+.ra.ra-live .ra-turn + .ra-user {
+  margin-top: 1.6em;
+}
+
+.ra.ra-live .ra-chip {
+  cursor: pointer;
+}
+
+.ra.ra-live .ra-reply a {
+  color: var(--c-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+/* The composer is a real textarea. */
+.ra-live .ra-input textarea {
+  display: block;
+  width: 100%;
+  height: 2.9em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  resize: none;
+  color: var(--c-ink);
+  font: inherit;
+  line-height: inherit;
+  scrollbar-width: none;
+}
+
+.ra-live .ra-input textarea::placeholder {
+  color: #cdcdcd;
+  opacity: 1;
+}
+
+.ra-live .ra-pick:hover,
+.ra-live .ra-send:hover {
+  color: var(--c-ink);
+}
+
+.ra-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  z-index: 5;
+  max-width: 70%;
+  padding: 0.55em 1em;
+  border-radius: 0.6em;
+  background: var(--c-ink);
+  color: var(--c-canvas);
+  font-size: 0.9em;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 0.5em);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.ra-toast.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }

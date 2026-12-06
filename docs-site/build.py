@@ -47,6 +47,7 @@ EXCLUDED_PREFIXES = ("docs/plans/", "docs/superpowers/", "docs/operations/fixtur
 EXTRA_FILES = ["backend-dotnet/public-route-contract.json"]
 
 THEME = HERE / "theme"
+WEB_DIST = HERE / "web" / "dist"
 # MkDocs drops README.md from a folder that also has index.md, and the cover is the index, so the
 # root README is published as the "Overview" page under another name.
 ALIASES = {"README.md": "overview.md"}
@@ -226,6 +227,9 @@ def stage(destination: Path) -> dict[str, int]:
     manual = destination / "_manual"
     shutil.copytree(THEME / "assets", manual)
     shutil.copy2(ROOT / "docs" / "assets" / "wordmark-clean.svg", manual / "wordmark.svg")
+    # The cover's interactive parts (docs-site/web, built with `npm run build`); the site works without them.
+    if (WEB_DIST / "cover.js").is_file():
+        shutil.copytree(WEB_DIST, manual / "cover")
     return report
 
 
@@ -366,6 +370,7 @@ def write_config(staged_root: Path, config_path: Path, nav: list) -> None:
     base["theme"]["logo"] = "_manual/wordmark.svg"
     base["extra_css"] = [FONTS, "_manual/manual.css"]
     base["extra_javascript"] = ["_manual/manual.js"]
+    base["extra"] = {"cover_bundle": (WEB_DIST / "cover.js").is_file()}
     config_path.write_text(yaml.safe_dump(base, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 

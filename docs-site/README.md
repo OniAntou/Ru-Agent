@@ -11,6 +11,10 @@ python -m venv .venv-docs
 .venv-docs\Scripts\python.exe docs-site/build.py --out site
 ```
 
+The cover's interactive parts (permission prompt, mode switch) come from a small Vite
+bundle. Build it first with `npm ci && npm run build` in `docs-site/web` (Node 22); without it the site
+still builds and the cover shows its static fallback.
+
 - The menu is generated: the sections are listed in `build.py`, and the Decisions section reads
   `docs/adr` so a new ADR needs no edit.
 - `docs/guide/` holds the task-oriented user guides (install, first task, permissions, terminal UI,
@@ -48,7 +52,8 @@ NOTE / CAUTION / WARNING plates, Ru green as the only brand ink, dark by default
 | `theme/assets/manual.css` | The whole stylesheet; the direction contract is at its top. |
 | `theme/assets/manual.js` | Tick-off steps (state kept in localStorage). |
 | `theme/overrides/main.html` | The per-page plate line with the chapter and section number. |
-| `theme/overrides/home.html`, `home.md` | The cover ("The Desk"): its own header and footer, with `home.md` holding the landing markup. The chapter list lives in the site navigation, not on the cover. |
+| `theme/overrides/home.html`, `home.md` | The cover ("plain"): its own header and footer, with `home.md` holding the landing markup. The chapter list lives in the site navigation, not on the cover. |
+| `web/` | Vite and React source for the cover's islands; builds to `web/dist` (ignored), which `build.py` copies to `_manual/cover`. |
 | `theme/assets/landing.css`, `landing.js` | The cover's stylesheet and behaviour (replay beats, reveals, copy button); the manual pages never load them. |
 | `theme/assets/ru-app.css`, `ru-app.js` | The HTML rebuild of the desktop window that the cover shows and plays, measured against real captures of the app. |
 | `theme/assets/shots/` | Real captures of the desktop app: the no-script fallback and the social preview image. |

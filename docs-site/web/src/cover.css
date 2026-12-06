@@ -1,0 +1,208 @@
+/* Interactive parts of the cover. They sit inside .desk, so its tokens (--ru-*) apply. */
+
+.linklike {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ru-link);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.island-hint {
+  margin: 0.7rem 0 0;
+  font-size: 0.9rem;
+  color: var(--ru-ink-3);
+}
+
+/* Approval prompt */
+.approval {
+  width: 100%;
+}
+
+.appr__btns button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 1.9rem;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: inherit;
+  cursor: pointer;
+  transition: filter 140ms ease;
+}
+
+.appr__btns button:hover {
+  filter: brightness(1.15);
+}
+
+.appr__btns .appr__go {
+  font-weight: 600;
+  color: var(--c-surface);
+}
+
+.appr__btns button:focus-visible {
+  outline: 2px solid #e2e8f0;
+  outline-offset: 2px;
+}
+
+.appr-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.2rem;
+  font-size: 0.93rem;
+}
+
+.appr-row svg {
+  color: var(--c-muted);
+}
+
+.appr-row__verb {
+  color: var(--c-ink);
+}
+
+.appr-row__dot {
+  color: var(--c-muted);
+  font-size: 0.7em;
+}
+
+.appr-row code {
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 0.85rem;
+  color: var(--c-muted);
+}
+
+.shot .appr-note {
+  margin: 0;
+  padding-left: 0.2rem;
+  font-size: 0.85rem;
+  color: var(--c-muted);
+}
+
+.approval .shot {
+  min-height: 12.2rem;
+  align-content: start;
+}
+
+/* Permission mode switch */
+.modes-ui {
+  margin-top: 2.2rem;
+}
+
+.modes-ui__tabs {
+  display: inline-flex;
+  gap: 0;
+  border: 1px solid var(--ru-rule-strong);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.modes-ui__tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 1.1rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ru-ink-2);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.modes-ui__tabs button + button {
+  border-left: 1px solid var(--ru-rule);
+}
+
+.modes-ui__tabs button:hover {
+  background: var(--ru-tint);
+}
+
+.modes-ui__tabs button.is-on {
+  background: var(--ru-ink);
+  color: var(--ru-bg);
+}
+
+.modes-ui__tabs button.is-on code {
+  background: none;
+  color: var(--ru-bg);
+}
+
+.modes-ui__tabs code {
+  background: none;
+  font-weight: 600;
+  padding: 0;
+}
+
+.modes-ui__tabs small {
+  font-size: 0.78rem;
+  opacity: 0.7;
+}
+
+.modes-ui__tabs button:focus-visible {
+  outline: 2px solid var(--ru-link);
+  outline-offset: -2px;
+}
+
+.modes-ui__blurb {
+  max-width: 58ch;
+  margin: 1.2rem 0 0;
+  color: var(--ru-ink-2);
+}
+
+.modes-ui__rows {
+  max-width: 40rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ru-rule);
+}
+
+.modes-ui__rows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--ru-rule);
+}
+
+.tag {
+  min-width: 6rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.tag--allow {
+  background: var(--ru-allow-bg);
+  color: var(--ru-allow);
+}
+
+.tag--ask {
+  background: var(--ru-caution-bg);
+  color: var(--ru-caution);
+}
+
+.tag--deny {
+  background: var(--ru-tint);
+  color: var(--ru-ink-3);
+}
+
+.modes-ui__foot {
+  margin: 0.8rem 0 0;
+  font-size: 0.9rem;
+  color: var(--ru-ink-3);
+}

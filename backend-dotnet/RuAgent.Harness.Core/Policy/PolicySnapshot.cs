@@ -33,7 +33,7 @@ public sealed record PolicySnapshot
             throw new ArgumentException("CreatedAt must be a valid timestamp.", nameof(CreatedAt));
         }
 
-        if (Sha256.Length != 0 && !IsSha256(Sha256))
+        if (Sha256.Length != 0 && !HarnessIdentifier.IsSha256(Sha256))
         {
             throw new ArgumentException("Sha256 must be empty or exactly 64 lowercase hex characters.", nameof(Sha256));
         }
@@ -63,7 +63,4 @@ public sealed record PolicySnapshot
     public DateTimeOffset CreatedAt { get; }
 
     public string Sha256 { get; }
-
-    private static bool IsSha256(string value) =>
-        value.Length == 64 && value.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
 }

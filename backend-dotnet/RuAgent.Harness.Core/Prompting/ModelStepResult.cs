@@ -14,7 +14,7 @@ public sealed record ModelStepResult
         ProviderAttempts = Math.Clamp(providerAttempts, 1, 5);
         EffectiveEffort = effectiveEffort is "none" or "minimal" or "low" or "medium" or "high" or "xhigh" or "max" ? effectiveEffort : "unknown";
         SelectedEffort = selectedEffort is "none" or "minimal" or "low" or "medium" or "high" or "xhigh" or "max" ? selectedEffort : "unknown";
-        LastProviderRetryCode = IsSafeRetryCode(lastProviderRetryCode) ? lastProviderRetryCode : null;
+        LastProviderRetryCode = HarnessIdentifier.IsSafeCode(lastProviderRetryCode) ? lastProviderRetryCode : null;
     }
 
     public AssistantStep Step { get; }
@@ -42,11 +42,4 @@ public sealed record ModelStepResult
     public string EffectiveEffort { get; }
 
     public string SelectedEffort { get; }
-
-    private static bool IsSafeRetryCode(string? code) =>
-        code is { Length: >= 1 and <= 64 }
-        && code[0] is >= 'a' and <= 'z'
-        && code.All(character => char.IsAsciiLetterLower(character)
-            || char.IsAsciiDigit(character)
-            || character is '_' or '.');
 }

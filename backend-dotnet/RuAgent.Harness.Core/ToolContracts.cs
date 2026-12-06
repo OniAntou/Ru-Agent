@@ -141,7 +141,7 @@ public sealed record ToolProposalDecision
     {
         ValidateAccessKind(accessKind);
         _ = approvalId.Value;
-        if (!IsSafeCode(safeCode))
+        if (!HarnessIdentifier.IsSafeCode(safeCode))
         {
             throw new ArgumentException("Ask code must be bounded.", nameof(safeCode));
         }
@@ -163,7 +163,7 @@ public sealed record ToolProposalDecision
         long? gatewayGeneration = null)
     {
         ValidateAccessKind(accessKind);
-        if (!IsSafeCode(safeCode))
+        if (!HarnessIdentifier.IsSafeCode(safeCode))
         {
             throw new ArgumentException("Deny code must be bounded.", nameof(safeCode));
         }
@@ -201,15 +201,6 @@ public sealed record ToolProposalDecision
             throw new ArgumentOutOfRangeException(nameof(accessKind));
         }
     }
-
-    private static bool IsSafeCode(string? value) =>
-        value is { Length: >= 1 and <= 64 }
-        && value[0] is >= 'a' and <= 'z'
-        && value.All(character =>
-            character is (>= 'a' and <= 'z')
-                or (>= '0' and <= '9')
-                or '_'
-                or '.');
 }
 
 public sealed record ApprovedToolExecution

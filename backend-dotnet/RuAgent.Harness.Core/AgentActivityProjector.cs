@@ -880,7 +880,7 @@ public static class AgentActivityProjector
     internal static string ActivityId(string sourceId) => AgentActivityIdentity.FromSource(sourceId);
 
     private static string SafeCodeFor(AgentActivityState state, string? code) =>
-        IsSafeCode(code)
+        HarnessIdentifier.IsSafeCode(code)
             ? code!
             : state switch
             {
@@ -909,15 +909,6 @@ public static class AgentActivityProjector
         return trimmed.Length <= maximumLength ? trimmed : trimmed[..maximumLength];
     }    private static int? ClampCount(int? value) =>
         value is >= 0 and <= MaximumCount ? value : null;
-
-    private static bool IsSafeCode(string? value) =>
-        value is { Length: >= 1 and <= 64 }
-        && value[0] is >= 'a' and <= 'z'
-        && value.All(character =>
-            character is (>= 'a' and <= 'z')
-                or (>= '0' and <= '9')
-                or '_'
-                or '.');
 
     private sealed record ToolActivityMetadata(
         string? FileName,

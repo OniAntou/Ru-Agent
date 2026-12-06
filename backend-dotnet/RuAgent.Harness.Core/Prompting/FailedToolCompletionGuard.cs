@@ -64,7 +64,7 @@ public static class FailedToolCompletionGuard
                 }
 
                 var code = receipt?.Code;
-                code = !string.IsNullOrWhiteSpace(code) && IsSafeCode(code)
+                code = !string.IsNullOrWhiteSpace(code) && HarnessIdentifier.IsSafeCode(code)
                     ? code
                     : "tool_failed";
                 firstFailureCode ??= code;
@@ -163,13 +163,4 @@ public static class FailedToolCompletionGuard
 
         return false;
     }
-
-    private static bool IsSafeCode(string value) =>
-        value is { Length: >= 1 and <= 64 }
-        && value[0] is >= 'a' and <= 'z'
-        && value.All(character =>
-            character is (>= 'a' and <= 'z')
-                or (>= '0' and <= '9')
-                or '_'
-                or '.');
 }

@@ -119,14 +119,11 @@ public static class PolicySnapshotCanonicalizer
         }
 
         // Sha256 may be empty for intermediate unhashed snapshot; otherwise must be 64 hex.
-        if (snapshot.Sha256.Length != 0 && !IsSha256(snapshot.Sha256))
+        if (snapshot.Sha256.Length != 0 && !HarnessIdentifier.IsSha256(snapshot.Sha256))
         {
             throw new ArgumentException("Sha256 must be empty or 64 hex.", nameof(snapshot.Sha256));
         }
     }
-
-    private static bool IsSha256(string value) =>
-        value.Length == 64 && value.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
 
     private static void WriteWorkspace(Utf8JsonWriter writer, WorkspaceIdentity workspace)
     {

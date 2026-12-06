@@ -202,7 +202,7 @@ public sealed record ToolExecutionReceipt
             throw new ArgumentOutOfRangeException(nameof(outcome));
         }
 
-        if (!IsSafeCode(code))
+        if (!HarnessIdentifier.IsSafeCode(code))
         {
             throw new ArgumentException("Receipt code must be a bounded safe token.", nameof(code));
         }
@@ -304,13 +304,4 @@ public sealed record ToolExecutionReceipt
             ContentEncoding,
             ProviderCallId,
             Image);
-
-    private static bool IsSafeCode(string? value) =>
-        value is { Length: >= 1 and <= 64 }
-        && value[0] is >= 'a' and <= 'z'
-        && value.All(character =>
-            character is (>= 'a' and <= 'z')
-                or (>= '0' and <= '9')
-                or '_'
-                or '.');
 }

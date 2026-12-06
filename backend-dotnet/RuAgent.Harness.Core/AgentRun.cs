@@ -68,7 +68,7 @@ public sealed record AgentRun
             throw new ArgumentOutOfRangeException(nameof(permissionProfileVersion));
         }
 
-        if (!IsSha256(policySnapshotSha256))
+        if (!HarnessIdentifier.IsSha256(policySnapshotSha256))
         {
             throw new ArgumentException(
                 "Policy snapshot hash must contain exactly 64 lowercase hexadecimal characters.",
@@ -214,7 +214,7 @@ public sealed record AgentRun
 
         if (status.State is HarnessRunState.Failed or HarnessRunState.Interrupted)
         {
-            if (!IsErrorCode(terminalErrorCode))
+            if (!HarnessIdentifier.IsSafeCode(terminalErrorCode))
             {
                 throw new ArgumentException(
                     "Failed or interrupted runs require a stable terminal error code.",
@@ -225,31 +225,11 @@ public sealed record AgentRun
         }
 
         if (terminalErrorCode is not null
-            && (status.State != HarnessRunState.Cancelled || !IsErrorCode(terminalErrorCode)))
+            && (status.State != HarnessRunState.Cancelled || !HarnessIdentifier.IsSafeCode(terminalErrorCode)))
         {
             throw new ArgumentException(
                 "Only cancelled runs may carry an optional terminal reason code.",
                 nameof(terminalErrorCode));
         }
-    }
-
-    private static bool IsSha256(string? value) =>
-        value is { Length: 64 }
-        && value.All(character =>
-            character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
-
-    private static bool IsErrorCode(string? value)
-    {
-        if (value is not { Length: >= 1 and <= 64 }
-            || value[0] is not (>= 'a' and <= 'z'))
-        {
-            return false;
-        }
-
-        return value.All(character =>
-            character is (>= 'a' and <= 'z')
-                or (>= '0' and <= '9')
-                or '_'
-                or '.');
     }
 }

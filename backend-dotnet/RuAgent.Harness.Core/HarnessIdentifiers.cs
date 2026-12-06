@@ -32,6 +32,19 @@ internal static class HarnessIdentifier
     internal static string RequireInitialized(string? value, string identifierName) =>
         value ?? throw new InvalidOperationException($"{identifierName} is uninitialized.");
 
+    /// <summary>Bounded machine code: 1..64 chars, <c>[a-z]</c> first, <c>[a-z0-9_.]</c> after.</summary>
+    internal static bool IsSafeCode(string? value) =>
+        value is { Length: >= 1 and <= 64 }
+        && value[0] is >= 'a' and <= 'z'
+        && value.All(character =>
+            character is (>= 'a' and <= 'z')
+                or (>= '0' and <= '9')
+                or '_'
+                or '.');
+
+    /// <summary>Lowercase hexadecimal SHA-256 digest.</summary>
+    internal static bool IsSha256(string? value) => value is { Length: 64 } && IsLowerHex(value.AsSpan());
+
     private static bool IsLowerHex(ReadOnlySpan<char> value)
     {
         foreach (var character in value)

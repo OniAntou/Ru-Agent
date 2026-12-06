@@ -55,7 +55,7 @@ public sealed record HarnessEventIntent
             throw new ArgumentOutOfRangeException(nameof(safeCount));
         }
 
-        if (safeCode is not null && !IsSafeCode(safeCode))
+        if (safeCode is not null && !HarnessIdentifier.IsSafeCode(safeCode))
         {
             throw new ArgumentException("Safe code must be a bounded token.", nameof(safeCode));
         }
@@ -123,13 +123,4 @@ public sealed record HarnessEventIntent
             _ = readValue(present);
         }
     }
-
-    private static bool IsSafeCode(string value) =>
-        value is { Length: >= 1 and <= 64 }
-        && value[0] is >= 'a' and <= 'z'
-        && value.All(character =>
-            character is (>= 'a' and <= 'z')
-                or (>= '0' and <= '9')
-                or '_'
-                or '.');
 }

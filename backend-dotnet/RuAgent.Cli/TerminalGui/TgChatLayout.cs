@@ -28,7 +28,7 @@ internal static class TgChatLayout
         window.Todos.Width = todosWidth;
         window.Todos.Height = dockTodos ? Dim.Height(window.Transcript) : 1;
         window.Transcript.X = 2;
-        window.Transcript.Y = Pos.Bottom(window.Header) + (showTodos && !dockTodos ? 2 : 1);
+        window.Transcript.Y = Pos.Bottom(window.Header) + (showTodos && !dockTodos ? 3 : 1);
         window.Transcript.Width = Dim.Fill(dockTodos ? todosWidth + 4 : 2);
         var width = home ? Math.Min(80, Math.Max(10, columns - 4)) : Math.Max(10, columns - 4);
         var homeLeft = Math.Max(0, (columns - width) / 2);

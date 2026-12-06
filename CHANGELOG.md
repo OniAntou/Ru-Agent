@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(tui)**: The footer names `shift+enter newline` beside `ctrl+p commands` from 80 columns, and the Todos chip
+  keeps a blank row above the first transcript row.
+
 - **feat(tui)**: A finished turn's footer states its generation speed (`✓ 38s · 62 tok/s · 7 tools`), read from each
   request's `generation_ms` and counted only over the requests that were timed. A reopened session shows none.
 

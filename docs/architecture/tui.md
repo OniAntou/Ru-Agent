@@ -778,7 +778,7 @@ outline and no accent rail, with the preset, model and provider on the meta row
 inside the block.
 Slash suggestions match composer width; modal picker, approval, secret,
 report and command-palette surfaces centre on the whole terminal.
-The footer exposes one contextual shortcut and a short five-cell medium block wave,
+The footer exposes `shift+enter newline` (from 80 columns) and the command-palette shortcut, and a short five-cell medium block wave,
 leaving space for feedback and the queue status.
 Transcript and slash-suggestion bounds follow the composer frame. Modal
 dismissal restores source-text cursor position and draft focus. `TgHintsView`

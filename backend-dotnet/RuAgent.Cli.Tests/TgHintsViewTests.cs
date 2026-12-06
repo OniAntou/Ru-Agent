@@ -178,6 +178,8 @@ public sealed class TgHintsViewTests
         Assert.Contains("ctrl+p commands", narrow);
         Assert.DoesNotContain("enter send", standard);
         Assert.DoesNotContain("ctrl+j newline", standard);
+        Assert.Contains("shift+enter newline", standard);
+        Assert.DoesNotContain("shift+enter newline", narrow);
         Assert.Contains("ctrl+p commands", standard);
         Assert.DoesNotContain("ctrl+o details", standard);
         Assert.DoesNotContain("ctrl+shift+c copy", standard);

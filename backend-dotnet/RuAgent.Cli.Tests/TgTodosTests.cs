@@ -55,7 +55,8 @@ public sealed class TgTodosTests
                 else
                 {
                     Assert.Equal(window.Composer.Frame.Width, window.Transcript.Frame.Width);
-                    Assert.True(window.Todos.Frame.Bottom <= window.Transcript.Frame.Top);
+                    // A blank row keeps the one-line chip from touching the first transcript row.
+                    Assert.True(window.Todos.Frame.Bottom < window.Transcript.Frame.Top);
                     app.RequestStop();
                 }
             });

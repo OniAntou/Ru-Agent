@@ -340,7 +340,7 @@ public sealed partial class FileEditAdapter
 
     private static string ReadBoundedText(string canonicalPath)
     {
-        var bytes = ReadBoundedBytes(canonicalPath, MaxFileBytes);
+        var bytes = BoundedFileReader.ReadAllBytes(canonicalPath, MaxFileBytes, "file_too_large");
 
         try
         {
@@ -351,36 +351,6 @@ public sealed partial class FileEditAdapter
         {
             throw new ArgumentException("invalid_utf8", ex);
         }
-    }
-
-    private static byte[] ReadBoundedBytes(string canonicalPath, int maxBytes)
-    {
-        using var stream = HardLinkGuard.OpenRead(
-            canonicalPath,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
-            81920,
-            FileOptions.SequentialScan);
-        using var output = new MemoryStream(Math.Min(maxBytes, 81920));
-        var buffer = new byte[Math.Min(maxBytes, 81920)];
-        while (true)
-        {
-            var read = stream.Read(buffer, 0, buffer.Length);
-            if (read == 0)
-            {
-                break;
-            }
-
-            if (output.Length > maxBytes - read)
-            {
-                throw new ArgumentException("file_too_large");
-            }
-
-            output.Write(buffer, 0, read);
-        }
-
-        return output.ToArray();
     }
 
     private static void ValidateUtf8(string content)

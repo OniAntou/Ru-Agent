@@ -215,7 +215,7 @@ public sealed class FileWriteAdapter
     {
         try
         {
-            return StrictUtf8.GetString(ReadBoundedBytes(canonicalPath));
+            return StrictUtf8.GetString(BoundedFileReader.ReadAllBytes(canonicalPath, MaxInputBytes, "content_too_large"));
         }
         catch (UnauthorizedAccessException)
         {
@@ -225,36 +225,6 @@ public sealed class FileWriteAdapter
         {
             return string.Empty;
         }
-    }
-
-    private static byte[] ReadBoundedBytes(string canonicalPath)
-    {
-        using var stream = HardLinkGuard.OpenRead(
-            canonicalPath,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
-            81920,
-            FileOptions.SequentialScan);
-        using var output = new MemoryStream(Math.Min(MaxInputBytes, 81920));
-        var buffer = new byte[Math.Min(MaxInputBytes, 81920)];
-        while (true)
-        {
-            var read = stream.Read(buffer, 0, buffer.Length);
-            if (read == 0)
-            {
-                break;
-            }
-
-            if (output.Length > MaxInputBytes - read)
-            {
-                throw new ArgumentException("content_too_large");
-            }
-
-            output.Write(buffer, 0, read);
-        }
-
-        return output.ToArray();
     }
 
     private static string BuildDiffSummary(bool wasMissing, string beforeHash, string afterHash, string oldContent, string newContent)

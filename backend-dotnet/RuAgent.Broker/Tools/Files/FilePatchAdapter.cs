@@ -577,37 +577,8 @@ public sealed class FilePatchAdapter
     private static byte[] ReadBoundedBytes(string canonicalPath, int maxBytes, string tooLargeCode)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(canonicalPath);
-        if (maxBytes < 1)
-        {
-            throw new ArgumentOutOfRangeException(nameof(maxBytes));
-        }
-
-        using var stream = HardLinkGuard.OpenRead(
-            canonicalPath,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
-            81920,
-            FileOptions.SequentialScan);
-        using var output = new MemoryStream(Math.Min(maxBytes, 81920));
-        var buffer = new byte[Math.Min(maxBytes, 81920)];
-        while (true)
-        {
-            var read = stream.Read(buffer, 0, buffer.Length);
-            if (read == 0)
-            {
-                break;
-            }
-
-            if (output.Length > maxBytes - read)
-            {
-                throw new ArgumentException(tooLargeCode);
-            }
-
-            output.Write(buffer, 0, read);
-        }
-
-        return output.ToArray();
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, 1);
+        return BoundedFileReader.ReadAllBytes(canonicalPath, maxBytes, tooLargeCode);
     }
 
     private static string BuildDiffSummary(string beforeHash, string afterHash, string oldContent, string newContent)

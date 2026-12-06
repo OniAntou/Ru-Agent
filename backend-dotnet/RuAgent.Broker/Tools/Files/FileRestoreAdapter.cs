@@ -294,7 +294,7 @@ public sealed class FileRestoreAdapter
                 throw new UnauthorizedAccessException("access_denied", ex);
             }
 
-            var restoredBytes = ReadBoundedBytes(resolved.CanonicalPath, _maxRecoveryBytes);
+            var restoredBytes = BoundedFileReader.ReadAllBytes(resolved.CanonicalPath, _maxRecoveryBytes, "recovery_too_large");
             if (!restoredBytes.SequenceEqual(content))
             {
                 throw new IOException("io_error");
@@ -302,30 +302,6 @@ public sealed class FileRestoreAdapter
 
             return (resolved, restoredBytes);
         });
-    }
-
-    private static byte[] ReadBoundedBytes(string canonicalPath, int maxRecoveryBytes)
-    {
-        using var stream = HardLinkGuard.OpenRead(canonicalPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 81920, FileOptions.SequentialScan);
-        using var output = new MemoryStream(Math.Min(maxRecoveryBytes, 81920));
-        var buffer = new byte[Math.Min(maxRecoveryBytes, 81920)];
-        while (true)
-        {
-            var read = stream.Read(buffer, 0, buffer.Length);
-            if (read == 0)
-            {
-                break;
-            }
-
-            if (output.Length > maxRecoveryBytes - read)
-            {
-                throw new ArgumentException("recovery_too_large");
-            }
-
-            output.Write(buffer, 0, read);
-        }
-
-        return output.ToArray();
     }
 
     private static string GetRequiredString(JsonObject obj, string key)

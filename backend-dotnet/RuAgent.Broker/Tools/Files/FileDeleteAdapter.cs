@@ -74,7 +74,7 @@ public sealed class FileDeleteAdapter
 
         // Read file byte-exact, bounded by cap (the file may grow after the
         // metadata check, so do not trust FileInfo.Length for allocation).
-        var bytes = ReadBoundedBytes(resolved.CanonicalPath, _maxRecoveryBytes);
+        var bytes = BoundedFileReader.ReadAllBytes(resolved.CanonicalPath, _maxRecoveryBytes, "recovery_too_large");
 
         var computed = FileHashService.ComputeBytesHash(bytes);
         if (!string.Equals(computed, expected, StringComparison.Ordinal))
@@ -156,7 +156,7 @@ public sealed class FileDeleteAdapter
             // Capture the byte-exact recovery copy and perform the delete under the
             // same process-wide mutation gate. This prevents another adapter call
             // from replacing the preimage between the hash and File.Delete.
-            var recoveryBytes = ReadBoundedBytes(reResolved.CanonicalPath, _maxRecoveryBytes);
+            var recoveryBytes = BoundedFileReader.ReadAllBytes(reResolved.CanonicalPath, _maxRecoveryBytes, "recovery_too_large");
             var computedHash = FileHashService.ComputeBytesHash(recoveryBytes);
             if (!string.Equals(computedHash, currentHash, StringComparison.Ordinal))
             {
@@ -204,36 +204,6 @@ public sealed class FileDeleteAdapter
         {
             throw new ArgumentException("invalid_path", ex);
         }
-    }
-
-    private static byte[] ReadBoundedBytes(string canonicalPath, int maxRecoveryBytes)
-    {
-        using var stream = HardLinkGuard.OpenRead(
-            canonicalPath,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
-            81920,
-            FileOptions.SequentialScan);
-        using var output = new MemoryStream(Math.Min(maxRecoveryBytes, 81920));
-        var buffer = new byte[Math.Min(maxRecoveryBytes, 81920)];
-        while (true)
-        {
-            var read = stream.Read(buffer, 0, buffer.Length);
-            if (read == 0)
-            {
-                break;
-            }
-
-            if (output.Length > maxRecoveryBytes - read)
-            {
-                throw new ArgumentException("recovery_too_large");
-            }
-
-            output.Write(buffer, 0, read);
-        }
-
-        return output.ToArray();
     }
 
     private static string GetRequiredString(JsonObject obj, string key)

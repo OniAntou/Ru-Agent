@@ -13,9 +13,7 @@ public sealed class ChromiumBrowserEngine : IBrowserEngine
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan NavigationTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
-    private const int MaxBufferedEvents = 200;
     private const int MaxErrorChars = 512;
-    private const int MaxConsoleTextChars = 2000;
 
     private readonly string? _executable;
     private readonly SemaphoreSlim _startGate = new(1, 1);
@@ -807,11 +805,7 @@ public sealed class ChromiumBrowserEngine : IBrowserEngine
 
     private sealed class PageState(string targetId, string sessionId)
     {
-        private readonly object _gate = new();
-        private readonly LinkedList<BrowserConsoleEntry> _console = new();
-        private readonly List<BrowserNetworkEntry> _network = [];
-        private readonly List<string> _networkIds = [];
-        private readonly Dictionary<string, int> _networkIndex = new(StringComparer.Ordinal);
+        private readonly BrowserPageEventLog _events = new();
 
         public string TargetId { get; } = targetId;
 
@@ -819,23 +813,9 @@ public sealed class ChromiumBrowserEngine : IBrowserEngine
 
         public BrowserDialogBook Dialogs { get; } = new();
 
-        private readonly List<BrowserPageHandle> _opened = [];
+        public void AddOpened(BrowserPageHandle popup) => _events.AddOpened(popup);
 
-        public void AddOpened(BrowserPageHandle popup)
-        {
-            lock (_gate) _opened.Add(popup);
-        }
-
-        public IReadOnlyList<BrowserPageHandle> TakeOpened()
-        {
-            lock (_gate)
-            {
-                if (_opened.Count == 0) return [];
-                var taken = _opened.ToArray();
-                _opened.Clear();
-                return taken;
-            }
-        }
+        public IReadOnlyList<BrowserPageHandle> TakeOpened() => _events.TakeOpened();
 
         public void OnEvent(string method, JsonObject parameters)
         {
@@ -858,25 +838,12 @@ public sealed class ChromiumBrowserEngine : IBrowserEngine
             }
         }
 
-        public IReadOnlyList<BrowserConsoleEntry> RecentConsole(int max)
-        {
-            lock (_gate)
-            {
-                return _console.Skip(Math.Max(0, _console.Count - max)).ToArray();
-            }
-        }
+        public IReadOnlyList<BrowserConsoleEntry> RecentConsole(int max) => _events.RecentConsole(max);
 
-        public IReadOnlyList<BrowserNetworkEntry> RecentNetwork(int max)
-        {
-            lock (_gate)
-            {
-                return _network.Skip(Math.Max(0, _network.Count - max)).ToArray();
-            }
-        }
+        public IReadOnlyList<BrowserNetworkEntry> RecentNetwork(int max) => _events.RecentNetwork(max);
 
         private void AddConsole(JsonObject parameters)
         {
-            var level = TextOf(parameters, "type");
             var parts = new List<string>();
             if (parameters["args"] is JsonArray args)
             {
@@ -898,77 +865,34 @@ public sealed class ChromiumBrowserEngine : IBrowserEngine
                 }
             }
 
-            var message = string.Join(' ', parts);
-            if (message.Length > MaxConsoleTextChars) message = message[..MaxConsoleTextChars];
-            lock (_gate)
-            {
-                _console.AddLast(new BrowserConsoleEntry(level.Length == 0 ? "log" : level, message));
-                while (_console.Count > MaxBufferedEvents) _console.RemoveFirst();
-            }
+            _events.AddConsole(TextOf(parameters, "type"), string.Join(' ', parts));
         }
 
         private void AddLogEntry(JsonObject parameters)
         {
             if (parameters["entry"] is not JsonObject entry) return;
-            var text = TextOf(entry, "text");
-            if (text.Length > MaxConsoleTextChars) text = text[..MaxConsoleTextChars];
-            var level = TextOf(entry, "level");
-            lock (_gate)
-            {
-                _console.AddLast(new BrowserConsoleEntry(level.Length == 0 ? "log" : level, text));
-                while (_console.Count > MaxBufferedEvents) _console.RemoveFirst();
-            }
+            _events.AddConsole(TextOf(entry, "level"), TextOf(entry, "text"));
         }
 
         private void AddRequest(JsonObject parameters)
         {
             if (parameters["request"] is not JsonObject request) return;
-            var requestId = TextOf(parameters, "requestId");
-            if (requestId.Length == 0) return;
-            var entry = new BrowserNetworkEntry(
-                TextOf(request, "method"),
-                BoundUrl(TextOf(request, "url")),
-                null,
-                TextOf(parameters, "type"));
-            lock (_gate)
-            {
-                if (_networkIndex.TryGetValue(requestId, out var existing))
-                {
-                    _network[existing] = entry;
-                    return;
-                }
-
-                if (_network.Count >= MaxBufferedEvents)
-                {
-                    _network.RemoveAt(0);
-                    _networkIds.RemoveAt(0);
-                    _networkIndex.Clear();
-                    for (var index = 0; index < _networkIds.Count; index++)
-                    {
-                        _networkIndex[_networkIds[index]] = index;
-                    }
-                }
-
-                _network.Add(entry);
-                _networkIds.Add(requestId);
-                _networkIndex[requestId] = _network.Count - 1;
-            }
+            _events.RecordRequest(
+                TextOf(parameters, "requestId"),
+                new BrowserNetworkEntry(
+                    TextOf(request, "method"),
+                    BrowserPageEventLog.BoundUrl(TextOf(request, "url")),
+                    null,
+                    TextOf(parameters, "type")));
         }
 
         private void UpdateResponse(JsonObject parameters)
         {
             if (parameters["response"] is not JsonObject response) return;
-            var requestId = TextOf(parameters, "requestId");
             var status = response["status"] is JsonValue value && value.TryGetValue<int>(out var code) ? code : (int?)null;
-            lock (_gate)
-            {
-                if (!_networkIndex.TryGetValue(requestId, out var index)) return;
-                var previous = _network[index];
-                _network[index] = previous with { Status = status };
-            }
+            // Unlike BiDi, a response without a kept request is dropped rather than recorded.
+            _events.TrySetStatus(TextOf(parameters, "requestId"), status);
         }
-
-        private static string BoundUrl(string url) => url.Length <= 2048 ? url : url[..2048];
 
         private static string TextOf(JsonObject? source, string name) =>
             source?[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : string.Empty;

@@ -21,10 +21,7 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
     private static readonly TimeSpan NavigationTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
-    private const int MaxBufferedEvents = 200;
     private const int MaxErrorChars = 512;
-    private const int MaxConsoleTextChars = 2000;
-    private const int MaxNetworkUrlChars = 2048;
     private const int MaxRunesPerAction = 256;
     private const int MaxRemoteValueDepth = 64;
 
@@ -1515,33 +1512,15 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
     /// <summary>Bounded console and network buffers for one browsing context.</summary>
     private sealed class PageState(string contextId)
     {
-        private readonly object _gate = new();
-        private readonly LinkedList<BrowserConsoleEntry> _console = new();
-        private readonly List<BrowserNetworkEntry> _network = [];
-        private readonly List<string> _networkIds = [];
-        private readonly Dictionary<string, int> _networkIndex = new(StringComparer.Ordinal);
+        private readonly BrowserPageEventLog _events = new();
 
         public string ContextId { get; } = contextId;
 
         public BrowserDialogBook Dialogs { get; } = new();
 
-        private readonly List<BrowserPageHandle> _opened = [];
+        public void AddOpened(BrowserPageHandle popup) => _events.AddOpened(popup);
 
-        public void AddOpened(BrowserPageHandle popup)
-        {
-            lock (_gate) _opened.Add(popup);
-        }
-
-        public IReadOnlyList<BrowserPageHandle> TakeOpened()
-        {
-            lock (_gate)
-            {
-                if (_opened.Count == 0) return [];
-                var taken = _opened.ToArray();
-                _opened.Clear();
-                return taken;
-            }
-        }
+        public IReadOnlyList<BrowserPageHandle> TakeOpened() => _events.TakeOpened();
 
         public void OnEvent(string method, JsonObject parameters)
         {
@@ -1561,21 +1540,9 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
             }
         }
 
-        public IReadOnlyList<BrowserConsoleEntry> RecentConsole(int max)
-        {
-            lock (_gate)
-            {
-                return _console.Skip(Math.Max(0, _console.Count - max)).ToArray();
-            }
-        }
+        public IReadOnlyList<BrowserConsoleEntry> RecentConsole(int max) => _events.RecentConsole(max);
 
-        public IReadOnlyList<BrowserNetworkEntry> RecentNetwork(int max)
-        {
-            lock (_gate)
-            {
-                return _network.Skip(Math.Max(0, _network.Count - max)).ToArray();
-            }
-        }
+        public IReadOnlyList<BrowserNetworkEntry> RecentNetwork(int max) => _events.RecentNetwork(max);
 
         private void AddLogEntry(JsonObject parameters)
         {
@@ -1592,19 +1559,13 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
                 text = string.Join(' ', parts);
             }
 
-            if (text.Length > MaxConsoleTextChars) text = text[..MaxConsoleTextChars];
-            var level = TextOf(parameters, "level");
-            lock (_gate)
-            {
-                _console.AddLast(new BrowserConsoleEntry(level.Length == 0 ? "log" : level, text));
-                while (_console.Count > MaxBufferedEvents) _console.RemoveFirst();
-            }
+            _events.AddConsole(TextOf(parameters, "level"), text);
         }
 
         private void AddRequest(JsonObject parameters)
         {
             if (parameters["request"] is not JsonObject request) return;
-            AppendNetwork(TextOf(request, "request"), RequestEntry(request, null));
+            _events.RecordRequest(TextOf(request, "request"), RequestEntry(request, null));
         }
 
         private void UpdateResponse(JsonObject parameters)
@@ -1617,23 +1578,16 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
                     : (int?)null;
             var requestId = TextOf(request, "request");
             if (requestId.Length == 0) return;
-            lock (_gate)
-            {
-                if (_networkIndex.TryGetValue(requestId, out var index))
-                {
-                    _network[index] = _network[index] with { Status = status };
-                    return;
-                }
-            }
+            if (_events.TrySetStatus(requestId, status)) return;
 
             // A response can be reported without its request when the subscription started late.
-            AppendNetwork(requestId, RequestEntry(request, status));
+            _events.RecordRequest(requestId, RequestEntry(request, status));
         }
 
         private static BrowserNetworkEntry RequestEntry(JsonObject request, int? status) =>
             new(
                 TextOf(request, "method"),
-                BoundUrl(TextOf(request, "url")),
+                BrowserPageEventLog.BoundUrl(TextOf(request, "url")),
                 status,
                 ResourceTypeOf(request));
 
@@ -1644,36 +1598,6 @@ public sealed class FirefoxBrowserEngine : IBrowserEngine
             var initiatorType = TextOf(request, "initiatorType");
             return initiatorType.Length > 0 ? initiatorType : "other";
         }
-
-        private void AppendNetwork(string requestId, BrowserNetworkEntry entry)
-        {
-            if (requestId.Length == 0) return;
-            lock (_gate)
-            {
-                if (_networkIndex.TryGetValue(requestId, out var existing))
-                {
-                    _network[existing] = entry;
-                    return;
-                }
-
-                if (_network.Count >= MaxBufferedEvents)
-                {
-                    _network.RemoveAt(0);
-                    _networkIds.RemoveAt(0);
-                    _networkIndex.Clear();
-                    for (var index = 0; index < _networkIds.Count; index++)
-                    {
-                        _networkIndex[_networkIds[index]] = index;
-                    }
-                }
-
-                _network.Add(entry);
-                _networkIds.Add(requestId);
-                _networkIndex[requestId] = _network.Count - 1;
-            }
-        }
-
-        private static string BoundUrl(string url) => url.Length <= MaxNetworkUrlChars ? url : url[..MaxNetworkUrlChars];
 
         private static string TextOf(JsonObject? source, string name) =>
             source?[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : string.Empty;

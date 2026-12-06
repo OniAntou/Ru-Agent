@@ -217,8 +217,8 @@ public sealed partial class TuiTranscript
     {
         if (_surface.Presentation is null || !_thinkingRows.Add(activity.ActivityId)) return;
         var row = new TranscriptRunBuilder()
-            .Append("  ◦ ", TuiToken.Line)
-            .Append("Thinking", TuiToken.Meta)
+            .Append("  ◦ ", TuiToken.Meta)
+            .Append("Thinking", TuiToken.Soft)
             .Line(TranscriptRole.Meta);
         _surface.AppendActivityPresentation(activity.ActivityId, row, null);
     }
@@ -248,8 +248,8 @@ public sealed partial class TuiTranscript
         if (opened)
         {
             var row = new TranscriptRunBuilder()
-                .Append("  ◦ ", TuiToken.Line)
-                .Append(text, failed ? TuiToken.Err : TuiToken.Meta)
+                .Append("  ◦ ", TuiToken.Meta)
+                .Append(text, failed ? TuiToken.Err : TuiToken.Soft)
                 .Line(TranscriptRole.Meta);
             _surface.Presentation?.UpdateActivityPresentation(activity.ActivityId, row, null);
         }

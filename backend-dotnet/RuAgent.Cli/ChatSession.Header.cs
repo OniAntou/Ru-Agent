@@ -19,8 +19,14 @@ public sealed partial class AgentCommands
 {
     private sealed partial class ChatSession
     {
-        int ChatRenderWidth() => tgMode && tgWindow!.Transcript.Viewport.Width > 0
-            ? tgWindow.Transcript.Viewport.Width : Tui.TuiViewport.Width();
+        // Before the first layout the native transcript has no width yet. It sits two cells
+        // in from each edge, so the fallback is the terminal's usable width less those four
+        // cells: a rule drawn to the wider figure wraps and leaves a stray dash on the next row.
+        int ChatRenderWidth() => tgMode
+            ? tgWindow!.Transcript.Viewport.Width > 0
+                ? tgWindow.Transcript.Viewport.Width
+                : Math.Max(Tui.TuiViewport.MinUsableWidth, Tui.TuiViewport.Width() - 2)
+            : Tui.TuiViewport.Width();
 
         // Best effort: the header's percent and cost need the catalog's published context
         // window and rates; a catalog that cannot answer leaves both off rather than

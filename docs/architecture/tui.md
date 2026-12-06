@@ -125,7 +125,10 @@ place, so it sits above the answer that step streams rather than under it:
 `◦ Thought 31.0s` at a second or more, `◦ Thought briefly` under a second, and
 `◦ Thought stopped` when the step fails. A plain output surface cannot rewrite a row, so
 it keeps the completion-only form and announces only thoughts of at least one second.
-Blocks of tool rows print no tally of their own: the turn footer carries the tool count
+The turn footer carries the turn's generation speed right after its duration. `GenerationSpeed` (shared client code)
+reads `output_tokens` and `generation_ms` from each request's usage payload as the context meter already does, and
+divides the timed tokens by the timed time; requests under 300 ms or 5 tokens, and untimed ones, add nothing. A
+payload that arrives after the footer, and any replayed turn, leaves the speed out. Metrics stay right-aligned to the terminal's edge. Thinking rows use the `Soft` tone, between `Meta` and `Bright`, and a duration of an hour or more reads `1h 50m`. Blocks of tool rows print no tally of their own: the turn footer carries the tool count
 plus edits and failures (`✓ 2m13s · 27 tools · 4 edits · 1 failed`). A discovery row's
 count lives in the metrics column only. Unknown outcomes stay explicit; run completion
 never proves tool success. The live row distinguishes waiting for the model,

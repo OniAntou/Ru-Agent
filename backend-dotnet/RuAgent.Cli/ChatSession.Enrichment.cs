@@ -60,7 +60,6 @@ public sealed partial class AgentCommands
             }
             var ct = source.Token;
             var originalUsage = usage;
-            var width = sessionRenderer.Width;
             var selection = retained is null ? new ChatModelUsageSelection(backendName, activeModel)
                 : new ChatModelUsageSelection(retained.ProviderBackend, retained.ProviderModel, true,
                     retained.ContextWindowTokens, retained.ProviderProtocol);
@@ -102,7 +101,9 @@ public sealed partial class AgentCommands
                 var transcript = tgWindow!.Transcript;
                 var writer = new TgTranscriptWriter(tgApp!, transcript, tgWindow.SetTodos, batch.Add);
                 var renderer = CreateSessionRenderer(writer);
-                renderer.Width = width;
+                // Read after the history loads, not captured at the start: the window has laid out
+                // by now, and a width taken before layout leaves every rule two cells too long.
+                renderer.Width = ChatRenderWidth();
                 var turns = await turnsTask.ConfigureAwait(false);
                 if (turns is { Length: > 0 } loaded)
                 {

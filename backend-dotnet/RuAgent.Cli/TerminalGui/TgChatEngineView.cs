@@ -37,6 +37,9 @@ internal sealed class TgChatEngineView(TgChatWindow window) : IChatSessionView
     public void EchoPrompt(string prompt, bool localCommand)
     {
         if (localCommand) return;
+        // A blank row sets the prompt apart from the previous turn's footer; the first
+        // prompt has nothing above it to separate from.
+        if (window.Transcript.HasContent) window.Transcript.Append(string.Empty, TranscriptStyle.Prose);
         window.Transcript.Append(string.Empty, TranscriptStyle.User);
         // Files carried inside the text (steers the run never read) echo as labels.
         var (typed, labels) = ChatPromptEcho.SplitStored(prompt);

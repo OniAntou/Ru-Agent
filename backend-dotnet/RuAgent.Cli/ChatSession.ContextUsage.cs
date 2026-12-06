@@ -146,6 +146,9 @@ public sealed partial class AgentCommands
                     && payload.Encoding == "json")
                 {
                     ProviderPromptTokens.TryRead(payload.Content, usage.ProviderProtocol, out prompt, out breakdown);
+                    // The same payload says how long the request generated: the footer's speed.
+                    if (GenerationSpeed.TryRead(payload.Content, out var outputTokens, out var generationMs))
+                        sessionRenderer.Transcript.Speed.Add(outputTokens, generationMs);
                 }
 
                 if (!usage.IsBoundTo(runId)) return;

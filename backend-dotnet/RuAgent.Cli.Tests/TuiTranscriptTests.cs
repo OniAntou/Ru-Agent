@@ -589,6 +589,15 @@ public sealed class TuiTranscriptTests
     }
 
     [Fact]
+    public void BuildFooter_PutsTheSpeedRightAfterTheDuration()
+    {
+        var footer = TuiText.Strip(TuiTranscript.BuildFooter(18.4, 4, null, null, 61.6));
+
+        Assert.Contains("18.4s · 62 tok/s · 4 tools", footer, StringComparison.Ordinal);
+        Assert.DoesNotContain("tok/s", TuiText.Strip(TuiTranscript.BuildFooter(18.4, 4, null)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FormatDiffLine_MarksAdditionsDeletionsAndHunks()
     {
         Assert.StartsWith("+", TuiTranscript.FormatDiffLine("+added"), StringComparison.Ordinal);

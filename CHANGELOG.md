@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(tui)**: A finished turn's footer states its generation speed (`✓ 38s · 62 tok/s · 7 tools`), read from each
+  request's `generation_ms` and counted only over the requests that were timed. A reopened session shows none.
+
+- **fix(tui)**: A reopened session's code-block rules fit the transcript instead of wrapping two cells and leaving a
+  stray dash on the next row. A turn of an hour or more reads `1h 50m`, not `110m41s`. Thinking rows are one grey
+  step brighter, and a blank row sets each prompt apart from the previous turn's footer.
+
 - **fix(tui)**: Start `/customize` with a section menu and load a catalog only
   when its section opens. An explicit tab name opens that section directly.
 

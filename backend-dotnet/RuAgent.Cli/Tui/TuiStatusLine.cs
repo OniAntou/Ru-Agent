@@ -264,7 +264,10 @@ public sealed class TuiStatusLine
         }
 
         var whole = (int)seconds;
-        return $"{whole / 60}m{whole % 60:00}s";
+        // An hour or more drops the seconds: "110m41s" reads as noise next to "1h 50m".
+        return whole >= 3600
+            ? $"{whole / 3600}h {whole % 3600 / 60:00}m"
+            : $"{whole / 60}m{whole % 60:00}s";
     }
 
     public static string FormatTokens(long tokens)

@@ -149,6 +149,12 @@ public sealed class StructuredTranscriptTests
     }
 
     [Fact]
+    public void A_thinking_row_is_softer_than_dim_but_not_bright()
+    {
+        Assert.InRange(TuiPalette.Rgb(TuiToken.Soft).R, TuiPalette.Rgb(TuiToken.Meta).R + 1, TuiPalette.Rgb(TuiToken.Bright).R - 1);
+    }
+
+    [Fact]
     public void A_delivered_steer_renders_as_the_users_words_live_and_on_replay()
     {
         using var color = TuiPalette.PinLevel(TuiColorLevel.TrueColor);

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using RuAgent.Client;
 using RuAgent.Protocol;
 using RuAgent.Protocol.Harness;
 
@@ -153,6 +154,9 @@ public sealed partial class TuiTranscript
     /// <summary>Viewport width used for finalized blocks; the CLI keeps this current on resize.</summary>
     public int Width { get; set; }
 
+    /// <summary>Generation speed of the turn in progress, fed by each timed request's usage report.</summary>
+    public GenerationSpeed Speed { get; } = new();
+
     /// <summary>Tool rows settled in the turn in progress (or the last completed turn).</summary>
     public int ToolsSettled => _toolsSettled;
     public double ElapsedSeconds => TurnElapsed.TotalSeconds;
@@ -191,6 +195,7 @@ public sealed partial class TuiTranscript
         LastTurnCompleted = false;
         _toolsSettled = 0;
         _turnWork.Clear();
+        Speed.Reset();
         _pendingPlan = null;
         _lastPlanItems = null;
         _lastPlanProgress = null;
@@ -257,6 +262,7 @@ public sealed partial class TuiTranscript
         _lastPlanProgress = null;
         _toolsSettled = 0;
         _turnWork.Clear();
+        Speed.Reset();
         _markdown.Reset();
         _turnWatch.Reset();
         _turnOffset = TimeSpan.Zero;
@@ -609,7 +615,7 @@ public sealed partial class TuiTranscript
         else switch (outcome)
         {
             case TuiTurnOutcome.Completed:
-                WriteLines(BuildFooter(seconds, _toolsSettled, _summaryDetail, TurnWork()));
+                WriteLines(BuildFooter(seconds, _toolsSettled, _summaryDetail, TurnWork(), Speed.TokensPerSecond));
                 if (!streamedText && _toolsSettled == 0)
                 {
                     // A run that completed with no assistant text and no tool row used to
@@ -633,6 +639,7 @@ public sealed partial class TuiTranscript
 
         _toolsSettled = 0;
         _turnWork.Clear();
+        Speed.Reset();
         _terminalCode = null;
         _summaryDetail = null;
         _pendingTools.Clear();
@@ -653,13 +660,14 @@ public sealed partial class TuiTranscript
             " · the run completed but its reply never reached this terminal · retry, or switch model with /model",
             TuiToken.Line);
 
-    public static string BuildFooter(double seconds, int tools, string? detail, string? work = null)
+    public static string BuildFooter(double seconds, int tools, string? detail, string? work = null, double? speed = null)
     {
         var parts = new List<string>
         {
             TuiStatusLine.FormatElapsed(seconds),
             tools == 1 ? "1 tool" : $"{tools} tools",
         };
+        if (speed is { } rate) parts.Insert(1, GenerationSpeed.Format(rate));
         if (!string.IsNullOrWhiteSpace(work)) parts.Add(work);
 
         if (!string.IsNullOrWhiteSpace(detail))

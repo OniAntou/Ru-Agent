@@ -210,6 +210,9 @@ public sealed class TuiStatusLineTests
     [InlineData(18.44, "18.4s")]
     [InlineData(62, "1m02s")]
     [InlineData(125.6, "2m05s")]
+    [InlineData(3599, "59m59s")]
+    [InlineData(3600, "1h 00m")]
+    [InlineData(6641, "1h 50m")]
     public void FormatElapsed_UsesSecondsThenMinutes(double seconds, string expected)
     {
         Assert.Equal(expected, TuiStatusLine.FormatElapsed(seconds));

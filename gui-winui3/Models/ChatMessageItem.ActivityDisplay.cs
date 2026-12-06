@@ -168,12 +168,15 @@ public partial class ChatMessageItem
         }
 
         _autoCollapseCompleted = true;
+        // The folded turn shows prose only; opening it starts its own reveal.
+        _revealed = null;
+        RevealPending = false;
         OnPropertyChanged(nameof(AutoCollapseCompleted));
         NotifyActivityDisplayChanged();
     }
 
     public ObservableCollection<AssistantSegment>? DisplayedSegments =>
-        ActivityDetailsCollapsed && Segments is not null ? _compactTextSegments : _revealed ?? Segments;
+        ActivityDetailsCollapsed && Segments is not null ? _compactTextSegments : _revealed ?? VerboseReveal() ?? Segments;
 
     private void NotifyActivityDisplayChanged()
     {
@@ -202,7 +205,10 @@ public partial class ChatMessageItem
     /// </summary>
     private void UpdateActivityGaps()
     {
-        if (DisplayedSegments is not { } shown) return;
+        // Read without the first-display side effect: that starts a reveal, and this runs
+        // on every notification, before the turn's streaming state is settled.
+        var shown = ActivityDetailsCollapsed && Segments is not null ? _compactTextSegments : _revealed ?? Segments;
+        if (shown is null) return;
         for (var i = 0; i < shown.Count; i++)
         {
             if (shown[i] is not TextSegment text) continue;

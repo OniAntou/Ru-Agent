@@ -87,6 +87,46 @@ public sealed class ProcessRevealTests
     }
 
     [Fact]
+    public void A_long_settled_verbose_turn_is_cut_into_batches_on_first_display()
+    {
+        var turn = Turn(100, out var answer);
+        turn.CompactAgentActivity = false;
+
+        var shown = turn.DisplayedSegments!;
+        Assert.True(turn.RevealPending);
+        Assert.Equal(ChatMessageItem.RevealFirstBatch + 1, shown.Count);
+        Assert.Same(answer, shown[^1]);
+        while (turn.RevealMore()) { }
+        Assert.Equal(turn.Segments, shown);
+        Assert.Same(shown, turn.DisplayedSegments);
+    }
+
+    [Fact]
+    public void A_short_or_running_verbose_turn_shows_every_row_at_once()
+    {
+        var small = Turn(10, out _);
+        small.CompactAgentActivity = false;
+        Assert.Same(small.Segments, small.DisplayedSegments);
+        Assert.False(small.RevealPending);
+
+        var running = Turn(100, out _);
+        running.CompactAgentActivity = false;
+        running.IsStreaming = true;
+        Assert.Same(running.Segments, running.DisplayedSegments);
+        Assert.False(running.RevealPending);
+    }
+
+    [Fact]
+    public void Rules_and_blocks_keep_one_rhythm()
+    {
+        var rule = GuiSource.MethodBody(GuiSource.Text("Controls", "MarkdownBlock.RichBlocks.cs"), "Rule");
+        Assert.Contains("Height = 1", rule);
+        Assert.DoesNotContain("\\u2500", rule);
+        foreach (var file in new[] { "MarkdownBlock.CodeCard.cs", "MarkdownBlock.RichBlocks.cs" })
+            Assert.Contains("new Thickness(indent * 20, 4, 0, 14)", GuiSource.Text("Controls", file));
+    }
+
+    [Fact]
     public void Row_cards_are_built_only_once_they_have_something_to_show()
     {
         var row = GuiSource.Xml("Views", "ChatView.xaml");

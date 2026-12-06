@@ -36,7 +36,7 @@ namespace RuApp.Controls
             {
                 var card = CodeCardElement(source, language, complete);
                 fitBlock(card, indent * 20);
-                var paragraph = new Paragraph { Margin = new Thickness(indent * 20, 6, 0, 14) };
+                var paragraph = new Paragraph { Margin = new Thickness(indent * 20, 4, 0, 14) };
                 paragraph.Inlines.Add(new InlineUIContainer { Child = card });
                 return paragraph;
             }

@@ -996,6 +996,7 @@ namespace RuApp.Views
                 // The row's template is realised by now, so its text elements exist and
                 // can take the conversation size.
                 ApplyTranscriptTypography(column);
+                if (column.DataContext is ChatMessageItem pending) StartPendingReveal(pending);
                 // A subagent's conversation in the side panel fills that panel's column
                 // instead of taking the main transcript's reading width.
                 if (column.DataContext is ChatMessageItem { IsObserved: true })

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **perf(gui)**: With Compact off, a finished long turn also builds its rows in batches the first time it shows,
+  instead of freezing the window while every row is built at once.
+
+- **feat(gui)**: A horizontal rule in a reply is a real thin line across the column instead of three characters, and
+  a code block or table has the same space above and below it.
+
 - **perf(gui)**: Opening a long turn no longer freezes the window: its activity appears in batches from the click,
   and each row builds its terminal, file edit and image card only when it has one to show.
 

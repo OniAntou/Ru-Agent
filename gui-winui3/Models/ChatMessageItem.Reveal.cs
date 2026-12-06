@@ -30,6 +30,25 @@ public partial class ChatMessageItem
         return true;
     }
 
+    private bool _verboseRevealTried;
+
+    /// <summary>True from the first display of a long verbose turn until its view drives the batches.</summary>
+    internal bool RevealPending { get; set; }
+
+    /// <summary>
+    /// A settled verbose turn shows every row without an expand click, so its first display
+    /// is the one that must be cut into batches. Tried once; a live run shows rows as they come.
+    /// </summary>
+    private ObservableCollection<AssistantSegment>? VerboseReveal()
+    {
+        if (_verboseRevealTried || ShowActivitySummary || IsStreaming || Segments is null) return null;
+        _verboseRevealTried = true;
+        if (!BeginReveal()) return null;
+        RevealPending = true;
+        UpdateActivityGaps();
+        return _revealed;
+    }
+
     /// <summary>Adds the next batch; false once nothing is left or the process was closed.</summary>
     internal bool RevealMore()
     {

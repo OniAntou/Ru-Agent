@@ -134,8 +134,18 @@ namespace RuApp.Controls
 
             private Paragraph Rule(int indent)
             {
-                var paragraph = new Paragraph { Margin = new Thickness(indent * 20, 4, 0, 10) };
-                paragraph.Inlines.Add(new Run { Text = "\u2500\u2500\u2500", FontFamily = UiFont, FontSize = bodySize, Foreground = MutedOrDefault() });
+                // A real line: a paragraph carries no border, so it is a one-pixel element
+                // that takes the column's width like a card does.
+                var line = new Border
+                {
+                    Height = 1,
+                    Background = Application.Current?.Resources.TryGetValue("RuLineBrush", out object? brush) == true
+                        ? brush as Brush
+                        : MutedOrDefault(),
+                };
+                fitBlock(line, indent * 20);
+                var paragraph = new Paragraph { Margin = new Thickness(indent * 20, 4, 0, 14) };
+                paragraph.Inlines.Add(new InlineUIContainer { Child = line });
                 return paragraph;
             }
 
@@ -318,7 +328,7 @@ namespace RuApp.Controls
                 tableFrame.Children.Add(copy);
                 RevealOnHover(outer, copy);
                 fitBlock(outer, indent * 20);
-                var paragraph = new Paragraph { Margin = new Thickness(indent * 20, 6, 0, 14) };
+                var paragraph = new Paragraph { Margin = new Thickness(indent * 20, 4, 0, 14) };
                 paragraph.Inlines.Add(new InlineUIContainer { Child = outer });
                 return paragraph;
             }

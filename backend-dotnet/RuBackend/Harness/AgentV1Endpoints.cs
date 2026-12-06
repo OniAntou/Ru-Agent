@@ -59,31 +59,10 @@ public static partial class AgentV1Endpoints
 
     private static async Task<IResult> CreateRunCoreAsync(HttpContext context, AgentRunCreationService service, CancellationToken ct, bool requireProviderSelection)
     {
-        CreateAgentRunRequest? dto;
-        try
-        {
-            var text = await ReadBoundedBodyTextAsync(context.Request, ct, MaxJsonBodyBytesAgentRun);
-            dto = text is null
-                ? null
-                : JsonSerializer.Deserialize<CreateAgentRunRequest>(text, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        }
-        catch (RequestBodyTooLargeException)
-        {
-            return Results.Json(new { error_code = "request_too_large" }, statusCode: 413);
-        }
-        catch (JsonException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
+        var body = await ReadBodyAsync(context.Request, ParseDto<CreateAgentRunRequest>, ct, MaxJsonBodyBytesAgentRun);
+        if (body.Error is { } error) return error;
+        var dto = body.Value!;
 
-        if (dto is null)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
         if (requireProviderSelection && dto.ProviderSelection is null)
             return Results.Json(new { error_code = "provider_intent_required" }, statusCode: 400);
 
@@ -99,33 +78,9 @@ public static partial class AgentV1Endpoints
 
     private static async Task<IResult> PutWorkspaceConcurrencyAsync(string workspaceId, HttpContext context, AgentWorkspaceService service, CancellationToken ct)
     {
-        WorkspaceConcurrencyUpdateRequest? request;
-        try
-        {
-            var text = await ReadBoundedBodyTextAsync(context.Request, ct);
-            request = text is null
-                ? null
-                : JsonSerializer.Deserialize<WorkspaceConcurrencyUpdateRequest>(text, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        }
-        catch (RequestBodyTooLargeException)
-        {
-            return Results.Json(new { error_code = "request_too_large" }, statusCode: 413);
-        }
-        catch (JsonException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-        catch (DecoderFallbackException)
-        {
-            // The bounded body reader decodes strict UTF-8; malformed bytes are a
-            // client error, not an unhandled exception (500).
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-
-        if (request is null)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
+        var body = await ReadBodyAsync(context.Request, ParseDto<WorkspaceConcurrencyUpdateRequest>, ct);
+        if (body.Error is { } error) return error;
+        var request = body.Value!;
 
         var result = await service.UpdateWorkspaceConcurrencyAsync(workspaceId, request, ct);
         return Results.Json(result.Body, statusCode: result.StatusCode);
@@ -144,33 +99,9 @@ public static partial class AgentV1Endpoints
         AgentWorkspaceService service,
         CancellationToken ct)
     {
-        WorkspaceChangeRestoreRequest? request;
-        try
-        {
-            var text = await ReadBoundedBodyTextAsync(context.Request, ct);
-            request = text is null
-                ? null
-                : JsonSerializer.Deserialize<WorkspaceChangeRestoreRequest>(text, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        }
-        catch (RequestBodyTooLargeException)
-        {
-            return Results.Json(new { error_code = "request_too_large" }, statusCode: 413);
-        }
-        catch (JsonException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-        catch (DecoderFallbackException)
-        {
-            // The bounded body reader decodes strict UTF-8; malformed bytes are a
-            // client error, not an unhandled exception (500).
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-
-        if (request is null)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
+        var body = await ReadBodyAsync(context.Request, ParseDto<WorkspaceChangeRestoreRequest>, ct);
+        if (body.Error is { } error) return error;
+        var request = body.Value!;
 
         var result = await service.RestoreWorkspaceChangeAsync(workspaceId, changeId, request, ct);
         return Results.Json(result.Body, statusCode: result.StatusCode);
@@ -634,63 +565,19 @@ public static partial class AgentV1Endpoints
 
     private static async Task<IResult> PostApprovalAsync(string runId, string approvalId, HttpContext context, AgentApprovalsService service, CancellationToken ct)
     {
-        System.Text.Json.JsonElement body = default;
-        bool hasBody = false;
-        try
-        {
-            var text = await ReadBoundedBodyTextAsync(context.Request, ct);
-            if (!string.IsNullOrWhiteSpace(text))
-            {
-                using var document = System.Text.Json.JsonDocument.Parse(text);
-                body = document.RootElement.Clone();
-                hasBody = true;
-            }
-        }
-        catch (RequestBodyTooLargeException)
-        {
-            return Results.Json(new { error_code = "request_too_large" }, statusCode: 413);
-        }
-        catch (JsonException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
+        var body = await ReadBodyAsync(context.Request, ParseOptionalElement, ct);
+        if (body.Error is { } error) return error;
 
-        var result = await service.HandleApprovalAsync(runId, approvalId, hasBody ? body : null, ct);
+        var result = await service.HandleApprovalAsync(runId, approvalId, body.Value, ct);
         return Results.Json(result.Body, statusCode: result.StatusCode);
     }
 
     private static async Task<IResult> PostInputAsync(string runId, string inputId, HttpContext context, AgentInputsService service, CancellationToken ct)
     {
-        System.Text.Json.JsonElement body = default;
-        bool hasBody = false;
-        try
-        {
-            var text = await ReadBoundedBodyTextAsync(context.Request, ct);
-            if (!string.IsNullOrWhiteSpace(text))
-            {
-                using var document = System.Text.Json.JsonDocument.Parse(text);
-                body = document.RootElement.Clone();
-                hasBody = true;
-            }
-        }
-        catch (RequestBodyTooLargeException)
-        {
-            return Results.Json(new { error_code = "request_too_large" }, statusCode: 413);
-        }
-        catch (JsonException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
+        var body = await ReadBodyAsync(context.Request, ParseOptionalElement, ct);
+        if (body.Error is { } error) return error;
 
-        var result = await service.HandleInputAsync(runId, inputId, hasBody ? body : null, ct);
+        var result = await service.HandleInputAsync(runId, inputId, body.Value, ct);
         return Results.Json(result.Body, statusCode: result.StatusCode);
     }
 
@@ -708,61 +595,19 @@ public static partial class AgentV1Endpoints
 
     private static async Task<IResult> PostSteerAsync(string runId, HttpContext context, AgentSteersService service, CancellationToken ct)
     {
-        System.Text.Json.JsonElement? body = null;
-        try
-        {
-            // A steer carries what a new run's prompt can: long text and its images.
-            var text = await ReadBoundedBodyTextAsync(context.Request, ct, MaxJsonBodyBytesAgentRun);
-            if (!string.IsNullOrWhiteSpace(text))
-            {
-                using var document = System.Text.Json.JsonDocument.Parse(text);
-                body = document.RootElement.Clone();
-            }
-        }
-        catch (RequestBodyTooLargeException)
-        {
-            return Results.Json(new { error_code = "request_too_large" }, statusCode: 413);
-        }
-        catch (JsonException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
+        // A steer carries what a new run's prompt can: long text and its images.
+        var body = await ReadBodyAsync(context.Request, ParseOptionalElement, ct, MaxJsonBodyBytesAgentRun);
+        if (body.Error is { } error) return error;
 
-        var result = await service.SteerAsync(runId, body, ct);
+        var result = await service.SteerAsync(runId, body.Value, ct);
         return Results.Json(result.Body, statusCode: result.StatusCode);
     }
 
     private static async Task<IResult> PostTrustAsync(string runId, HttpContext context, AgentWorkspaceTrustService service, CancellationToken ct)
     {
-        TrustAgentRunRequest? dto;
-        try
-        {
-            var text = await ReadBoundedBodyTextAsync(context.Request, ct);
-            dto = text is null
-                ? null
-                : JsonSerializer.Deserialize<TrustAgentRunRequest>(text, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        }
-        catch (RequestBodyTooLargeException)
-        {
-            return Results.Json(new { error_code = "request_too_large" }, statusCode: 413);
-        }
-        catch (JsonException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-
-        if (dto is null)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
+        var body = await ReadBodyAsync(context.Request, ParseDto<TrustAgentRunRequest>, ct);
+        if (body.Error is { } error) return error;
+        var dto = body.Value!;
 
         var result = await service.TrustAsync(runId, dto, ct);
         return Results.Json(result.Body, statusCode: result.StatusCode);
@@ -780,48 +625,9 @@ public static partial class AgentV1Endpoints
         AgentCommandsService service,
         CancellationToken ct)
     {
-        CompactAgentRunRequest? dto;
-        try
-        {
-            var text = await ReadBoundedBodyTextAsync(context.Request, ct);
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                dto = new CompactAgentRunRequest();
-            }
-            else
-            {
-                using var document = JsonDocument.Parse(text);
-                if (document.RootElement.ValueKind != JsonValueKind.Object
-                    || document.RootElement.EnumerateObject().Any(property =>
-                        !string.Equals(property.Name, "strategy", StringComparison.Ordinal)))
-                {
-                    return Results.Json(
-                        new { error_code = "invalid_request" },
-                        statusCode: 400);
-                }
-
-                var strategy = document.RootElement.TryGetProperty("strategy", out var value)
-                    ? value.ValueKind == JsonValueKind.Null
-                        ? null
-                        : value.ValueKind == JsonValueKind.String
-                            ? value.GetString()
-                            : throw new JsonException("strategy must be a string")
-                    : null;
-                dto = new CompactAgentRunRequest(strategy);
-            }
-        }
-        catch (RequestBodyTooLargeException)
-        {
-            return Results.Json(new { error_code = "request_too_large" }, statusCode: 413);
-        }
-        catch (JsonException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
+        var body = await ReadBodyAsync(context.Request, ParseCompactRequest, ct);
+        if (body.Error is { } error) return error;
+        var dto = body.Value!;
 
         var result = await service.CompactAsync(runId, dto, ct);
         return Results.Json(result.Body, statusCode: result.StatusCode);
@@ -833,44 +639,9 @@ public static partial class AgentV1Endpoints
         AgentCommandsService service,
         CancellationToken ct)
     {
-        DispatchAgentCommandRequest? dto;
-        try
-        {
-            var text = await ReadBoundedBodyTextAsync(context.Request, ct);
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-            }
-
-            using var document = JsonDocument.Parse(text);
-            if (document.RootElement.ValueKind != JsonValueKind.Object
-                || document.RootElement.EnumerateObject().Any(property =>
-                    !string.Equals(property.Name, "text", StringComparison.Ordinal)))
-            {
-                return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-            }
-
-            if (!document.RootElement.TryGetProperty("text", out var commandText)
-                || commandText.ValueKind != JsonValueKind.String
-                || commandText.GetString() is not { } value)
-            {
-                return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-            }
-
-            dto = new DispatchAgentCommandRequest(value);
-        }
-        catch (RequestBodyTooLargeException)
-        {
-            return Results.Json(new { error_code = "request_too_large" }, statusCode: 413);
-        }
-        catch (JsonException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
+        var body = await ReadBodyAsync(context.Request, ParseCommandRequest, ct);
+        if (body.Error is { } error) return error;
+        var dto = body.Value!;
 
         var result = await service.DispatchCommandAsync(runId, dto, ct);
         return Results.Json(result.Body, statusCode: result.StatusCode);
@@ -919,30 +690,9 @@ public static partial class AgentV1Endpoints
     private static async Task<IResult> PostPolicyAsync(HttpContext context, AgentPoliciesService service, CancellationToken ct)
     {
         bool isInteractive = string.Equals(context.Request.Headers["X-Interactive-Confirmed"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
-        JsonElement body;
-        try
-        {
-            var text = await ReadBoundedBodyTextAsync(context.Request, ct);
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-            }
-
-            using var document = JsonDocument.Parse(text);
-            body = document.RootElement.Clone();
-        }
-        catch (RequestBodyTooLargeException)
-        {
-            return Results.Json(new { error_code = "request_too_large" }, statusCode: 413);
-        }
-        catch (JsonException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
-        }
+        var read = await ReadBodyAsync(context.Request, ParseRequiredElement, ct);
+        if (read.Error is { } invalid) return invalid;
+        var body = read.Value;
 
         try
         {
@@ -968,6 +718,98 @@ public static partial class AgentV1Endpoints
         bool isInteractive = string.Equals(context.Request.Headers["X-Interactive-Confirmed"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
         var result = await service.DeletePolicyAsync(ruleId, isInteractive, ct);
         return Results.Json(result.Body, statusCode: result.StatusCode);
+    }
+
+    private static readonly JsonSerializerOptions RequestJson = new() { PropertyNameCaseInsensitive = true };
+
+    private readonly record struct BodyRead<T>(T? Value, IResult? Error);
+
+    /// <summary>
+    /// Reads the bounded request body and parses it. Every route answers the same way:
+    /// an oversized body is 413 <c>request_too_large</c>; malformed UTF-8, malformed JSON
+    /// or a <see cref="JsonException"/> from <paramref name="parse"/> is 400 <c>invalid_request</c>.
+    /// </summary>
+    private static async Task<BodyRead<T>> ReadBodyAsync<T>(
+        HttpRequest request,
+        Func<string?, T> parse,
+        CancellationToken cancellationToken,
+        int maxBodyBytes = MaxJsonBodyBytesDefault)
+    {
+        try
+        {
+            var text = await ReadBoundedBodyTextAsync(request, cancellationToken, maxBodyBytes);
+            return new(parse(text), null);
+        }
+        catch (RequestBodyTooLargeException)
+        {
+            return new(default, Results.Json(new { error_code = "request_too_large" }, statusCode: 413));
+        }
+        catch (Exception error) when (error is JsonException or DecoderFallbackException)
+        {
+            return new(default, InvalidRequest());
+        }
+    }
+
+    private static IResult InvalidRequest() => Results.Json(new { error_code = "invalid_request" }, statusCode: 400);
+
+    /// <summary>A required DTO body: no body or JSON <c>null</c> is invalid.</summary>
+    private static T ParseDto<T>(string? text) where T : class =>
+        (text is null ? null : JsonSerializer.Deserialize<T>(text, RequestJson))
+            ?? throw new JsonException("A request body is required.");
+
+    /// <summary>An optional JSON value: an empty body is no value.</summary>
+    private static JsonElement? ParseOptionalElement(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    private static JsonElement ParseRequiredElement(string? text) =>
+        ParseOptionalElement(text) ?? throw new JsonException("A request body is required.");
+
+    /// <summary><c>{}</c>, an empty body or <c>{"strategy": string|null}</c>; any other member is invalid.</summary>
+    private static CompactAgentRunRequest ParseCompactRequest(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return new CompactAgentRunRequest();
+        using var document = JsonDocument.Parse(text);
+        var root = RequireOnlyMember(document.RootElement, "strategy");
+        var strategy = root.TryGetProperty("strategy", out var value)
+            ? value.ValueKind switch
+            {
+                JsonValueKind.Null => null,
+                JsonValueKind.String => value.GetString(),
+                _ => throw new JsonException("strategy must be a string"),
+            }
+            : null;
+        return new CompactAgentRunRequest(strategy);
+    }
+
+    /// <summary>Exactly <c>{"text": string}</c>.</summary>
+    private static DispatchAgentCommandRequest ParseCommandRequest(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) throw new JsonException("A command body is required.");
+        using var document = JsonDocument.Parse(text);
+        var root = RequireOnlyMember(document.RootElement, "text");
+        if (!root.TryGetProperty("text", out var commandText)
+            || commandText.ValueKind != JsonValueKind.String
+            || commandText.GetString() is not { } value)
+        {
+            throw new JsonException("text must be a string");
+        }
+
+        return new DispatchAgentCommandRequest(value);
+    }
+
+    private static JsonElement RequireOnlyMember(JsonElement root, string name)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || root.EnumerateObject().Any(property => !string.Equals(property.Name, name, StringComparison.Ordinal)))
+        {
+            throw new JsonException($"Only '{name}' is accepted.");
+        }
+
+        return root;
     }
 
     private static async Task<string?> ReadBoundedBodyTextAsync(HttpRequest request, CancellationToken cancellationToken, int maxBodyBytes = MaxJsonBodyBytesDefault)

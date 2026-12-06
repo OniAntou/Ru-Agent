@@ -1264,12 +1264,7 @@ namespace RuApp.Views
                     // Never block the UI thread on async disposal: every await
                     // inside the controller uses ConfigureAwait(false), so the
                     // task completes independently and a fault is only logged.
-                    _ = catalog.DisposeAsync().AsTask().ContinueWith(
-                        static faulted => GuiDiagnosticWriter.AppendTraceLine(
-                            $"[ChatView] Catalog dispose failed: {faulted!.Exception!.GetBaseException().Message}"),
-                        CancellationToken.None,
-                        TaskContinuationOptions.OnlyOnFaulted,
-                        TaskScheduler.Default);
+                    GuiDiagnosticWriter.DisposeInBackground(catalog, "[ChatView] Catalog");
                 }
             }
             if (_groupedCatalogs != null)
@@ -1279,12 +1274,7 @@ namespace RuApp.Views
                 _groupedCatalogs = null;
                 if (ownsGrouped)
                 {
-                    _ = grouped.DisposeAsync().AsTask().ContinueWith(
-                        static faulted => GuiDiagnosticWriter.AppendTraceLine(
-                            $"[ChatView] Grouped catalog dispose failed: {faulted!.Exception!.GetBaseException().Message}"),
-                        CancellationToken.None,
-                        TaskContinuationOptions.OnlyOnFaulted,
-                        TaskScheduler.Default);
+                    GuiDiagnosticWriter.DisposeInBackground(grouped, "[ChatView] Grouped catalog");
                 }
             }
             if (_agentController is not null)

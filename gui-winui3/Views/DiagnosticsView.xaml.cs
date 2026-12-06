@@ -627,12 +627,7 @@ namespace RuApp.Views
                 // Fire-and-forget with ConfigureAwait(false) inside: blocking
                 // here froze the UI thread whenever the in-flight refresh
                 // arrived after this call began.
-                _ = controller.DisposeAsync().AsTask().ContinueWith(
-                    static faulted => GuiDiagnosticWriter.AppendTraceLine(
-                        $"[DiagnosticsView] Refresh dispose failed: {faulted!.Exception!.GetBaseException().Message}"),
-                    CancellationToken.None,
-                    TaskContinuationOptions.OnlyOnFaulted,
-                    TaskScheduler.Default);
+                GuiDiagnosticWriter.DisposeInBackground(controller, "[DiagnosticsView] Refresh");
             }
         }
     }

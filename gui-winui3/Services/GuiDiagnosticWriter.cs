@@ -241,6 +241,22 @@ public sealed class GuiDiagnosticWriter : IDisposable
     }
 
     /// <summary>
+    /// Disposes <paramref name="resource"/> without blocking the UI thread: the
+    /// disposal runs to completion on its own, and a fault is only traced as
+    /// "<paramref name="traceLabel"/> dispose failed".
+    /// </summary>
+    public static void DisposeInBackground(IAsyncDisposable resource, string traceLabel)
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        _ = resource.DisposeAsync().AsTask().ContinueWith(
+            faulted => AppendTraceLine(
+                $"{traceLabel} dispose failed: {faulted.Exception!.GetBaseException().Message}"),
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default);
+    }
+
+    /// <summary>
     /// Appends one bounded, pre-formatted diagnostic line to <c>gui-trace.jsonl</c>.
     /// </summary>
     /// <remarks>

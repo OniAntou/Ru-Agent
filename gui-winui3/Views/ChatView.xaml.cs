@@ -449,22 +449,12 @@ namespace RuApp.Views
                 // other owner: dispose it (never blocking the UI thread) instead
                 // of leaving its requests to the GC. A fault is only logged.
                 var ownedCatalog = _providerCatalogController;
-                _ = ownedCatalog.DisposeAsync().AsTask().ContinueWith(
-                    static faulted => GuiDiagnosticWriter.AppendTraceLine(
-                        $"[ChatView] Catalog dispose failed: {faulted!.Exception!.GetBaseException().Message}"),
-                    CancellationToken.None,
-                    TaskContinuationOptions.OnlyOnFaulted,
-                    TaskScheduler.Default);
+                GuiDiagnosticWriter.DisposeInBackground(ownedCatalog, "[ChatView] Catalog");
             }
             if (_ownsGroupedCatalogs && _groupedCatalogs is not null)
             {
                 var ownedGrouped = _groupedCatalogs;
-                _ = ownedGrouped.DisposeAsync().AsTask().ContinueWith(
-                    static faulted => GuiDiagnosticWriter.AppendTraceLine(
-                        $"[ChatView] Grouped catalog dispose failed: {faulted!.Exception!.GetBaseException().Message}"),
-                    CancellationToken.None,
-                    TaskContinuationOptions.OnlyOnFaulted,
-                    TaskScheduler.Default);
+                GuiDiagnosticWriter.DisposeInBackground(ownedGrouped, "[ChatView] Grouped catalog");
             }
             if (_agentController != null)
             {

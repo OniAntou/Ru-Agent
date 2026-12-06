@@ -390,12 +390,7 @@ namespace RuApp.Views
             if (_ownsProviderCatalogController)
             {
                 var controller = _providerCatalogController;
-                _ = controller.DisposeAsync().AsTask().ContinueWith(
-                    static faulted => GuiDiagnosticWriter.AppendTraceLine(
-                        $"[SettingsView] Catalog dispose failed: {faulted!.Exception!.GetBaseException().Message}"),
-                    CancellationToken.None,
-                    TaskContinuationOptions.OnlyOnFaulted,
-                    TaskScheduler.Default);
+                GuiDiagnosticWriter.DisposeInBackground(controller, "[SettingsView] Catalog");
             }
 
             _providerCatalogController = null;

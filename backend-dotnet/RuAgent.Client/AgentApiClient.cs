@@ -56,7 +56,7 @@ public sealed partial class AgentApiClient : IDisposable
 
     private void EnsureAuth(HttpRequestMessage request)
     {
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
     }
 
     private void AddInteractiveHeader(HttpRequestMessage request, bool interactive)
@@ -185,8 +185,7 @@ public sealed partial class AgentApiClient : IDisposable
         EnsureAuth(req);
         using var resp = await _httpClient.SendAsync(req, ct).ConfigureAwait(false);
         var body = await BoundedHttpResponseReader.ReadAsync(resp.Content, ct).ConfigureAwait(false);
-        if (resp.StatusCode == HttpStatusCode.Unauthorized || resp.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected", (int)resp.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(resp);
         if (!resp.IsSuccessStatusCode)
             throw new AgentApiException(ExtractErrorCode(body) ?? "get_run_failed", body, (int)resp.StatusCode);
         return ParseGetResponseStrict(body);
@@ -207,8 +206,7 @@ public sealed partial class AgentApiClient : IDisposable
         EnsureAuth(req);
         using var resp = await _httpClient.SendAsync(req, ct).ConfigureAwait(false);
         var body = await ReadBoundedResponseAsync(resp.Content, ct).ConfigureAwait(false);
-        if (resp.StatusCode == HttpStatusCode.Unauthorized || resp.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected", (int)resp.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(resp);
         if (!resp.IsSuccessStatusCode)
             throw new AgentApiException(ExtractErrorCode(body) ?? "trust_failed", body, (int)resp.StatusCode);
 
@@ -251,8 +249,7 @@ public sealed partial class AgentApiClient : IDisposable
         EnsureAuth(req);
         using var resp = await _httpClient.SendAsync(req, ct).ConfigureAwait(false);
         var body = await ReadBoundedResponseAsync(resp.Content, ct).ConfigureAwait(false);
-        if (resp.StatusCode == HttpStatusCode.Unauthorized || resp.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected", (int)resp.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(resp);
         if (!resp.IsSuccessStatusCode)
             throw new AgentApiException(ExtractErrorCode(body) ?? "session_runs_failed", body, (int)resp.StatusCode);
 
@@ -305,8 +302,7 @@ public sealed partial class AgentApiClient : IDisposable
         EnsureAuth(req);
         using var resp = await _httpClient.SendAsync(req, ct).ConfigureAwait(false);
         var body = await ReadBoundedResponseAsync(resp.Content, ct).ConfigureAwait(false);
-        if (resp.StatusCode == HttpStatusCode.Unauthorized || resp.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected", (int)resp.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(resp);
         if (!resp.IsSuccessStatusCode)
             throw new AgentApiException(ExtractErrorCode(body) ?? "run_activities_failed", body, (int)resp.StatusCode);
 
@@ -393,8 +389,7 @@ public sealed partial class AgentApiClient : IDisposable
         EnsureAuth(req);
         using var resp = await _httpClient.SendAsync(req, ct).ConfigureAwait(false);
         var body = await ReadBoundedResponseAsync(resp.Content, ct).ConfigureAwait(false);
-        if (resp.StatusCode == HttpStatusCode.Unauthorized || resp.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected", (int)resp.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(resp);
         if (!resp.IsSuccessStatusCode)
             throw new AgentApiException(ExtractErrorCode(body) ?? "run_events_failed", body, (int)resp.StatusCode);
         return body.Split('\n');
@@ -430,8 +425,7 @@ public sealed partial class AgentApiClient : IDisposable
         EnsureAuth(req);
         using var resp = await _httpClient.SendAsync(req, ct).ConfigureAwait(false);
         var body = await ReadBoundedResponseAsync(resp.Content, ct).ConfigureAwait(false);
-        if (resp.StatusCode == HttpStatusCode.Unauthorized || resp.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected", (int)resp.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(resp);
         if (!resp.IsSuccessStatusCode)
             throw new AgentApiException(ExtractErrorCode(body) ?? "payload_failed", body, (int)resp.StatusCode);
 
@@ -474,8 +468,7 @@ public sealed partial class AgentApiClient : IDisposable
         EnsureAuth(req);
         using var resp = await _httpClient.SendAsync(req, ct).ConfigureAwait(false);
         var body = await ReadBoundedResponseAsync(resp.Content, ct).ConfigureAwait(false);
-        if (resp.StatusCode == HttpStatusCode.Unauthorized || resp.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected", (int)resp.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(resp);
         if (!resp.IsSuccessStatusCode)
             throw new AgentApiException(ExtractErrorCode(body) ?? "cancel_failed", body, (int)resp.StatusCode);
     }
@@ -497,10 +490,7 @@ public sealed partial class AgentApiClient : IDisposable
         EnsureAuth(req);
         using var resp = await _httpClient.SendAsync(req, ct).ConfigureAwait(false);
         var body = await ReadBoundedResponseAsync(resp.Content, ct).ConfigureAwait(false);
-        if (resp.StatusCode == HttpStatusCode.Unauthorized || resp.StatusCode == HttpStatusCode.Forbidden)
-        {
-            throw new AgentApiException("unauthorized", "Bearer rejected", (int)resp.StatusCode);
-        }
+        PublicHostHttp.ThrowIfUnauthorized(resp);
 
         if (resp.StatusCode == HttpStatusCode.Conflict)
         {

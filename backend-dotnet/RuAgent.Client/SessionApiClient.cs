@@ -25,15 +25,14 @@ public sealed partial class SessionApiClient
     {
         var url = new Uri(_session.BaseUri, "sessions/new");
         using var request = new HttpRequestMessage(HttpMethod.Post, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         if (_clientSource is not null) request.Headers.Add("X-Ru-Client-Source", _clientSource);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("session_create_failed", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "session_create_failed");
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         return ParseSessionId(content);
@@ -97,12 +96,11 @@ public sealed partial class SessionApiClient
     public async Task<JsonElement> ForkAsync(string sessionId, int keepMessages, string historyRevision, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_session.BaseUri, $"sessions/{Uri.EscapeDataString(sessionId)}/fork"));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         request.Content = new StringContent(JsonSerializer.Serialize(new { keep_messages = keepMessages, history_revision = historyRevision }),
             System.Text.Encoding.UTF8, "application/json");
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(content);
         var root = doc.RootElement.Clone();
@@ -115,14 +113,13 @@ public sealed partial class SessionApiClient
     {
         var url = new Uri(_session.BaseUri, "sessions");
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("session_list_failed", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "session_list_failed");
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(content);
@@ -149,14 +146,13 @@ public sealed partial class SessionApiClient
         {
             Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json")
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("session_rewind_failed", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "session_rewind_failed");
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(content);
@@ -170,14 +166,13 @@ public sealed partial class SessionApiClient
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         var url = new Uri(_session.BaseUri, $"sessions/{Uri.EscapeDataString(sessionId)}/activate");
         using var request = new HttpRequestMessage(HttpMethod.Post, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("session_get_failed", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "session_get_failed");
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(content);
@@ -197,14 +192,13 @@ public sealed partial class SessionApiClient
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         var url = new Uri(_session.BaseUri, $"sessions/{Uri.EscapeDataString(sessionId)}");
         using var request = new HttpRequestMessage(HttpMethod.Delete, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("session_delete_failed", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "session_delete_failed");
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(content);

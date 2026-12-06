@@ -114,13 +114,12 @@ public sealed partial class SettingsApiClient
         using var request = new HttpRequestMessage(method, new Uri(_session.BaseUri, path));
         if (body is not null)
             request.Content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("chatgpt_sign_in_unavailable", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "chatgpt_sign_in_unavailable");
         JsonDocument document;
         try
         {

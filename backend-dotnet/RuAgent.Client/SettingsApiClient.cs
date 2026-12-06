@@ -60,16 +60,15 @@ public sealed partial class SettingsApiClient
     {
         var url = new Uri(_session.BaseUri, "settings");
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("settings_read_failed", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "settings_read_failed");
 
         JsonDocument doc;
         try { doc = JsonDocument.Parse(content); }
@@ -90,11 +89,10 @@ public sealed partial class SettingsApiClient
         {
             Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
 
@@ -145,10 +143,9 @@ public sealed partial class SettingsApiClient
         {
             Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
@@ -186,14 +183,13 @@ public sealed partial class SettingsApiClient
     {
         var url = new Uri(_session.BaseUri, "settings/models-dev-keys");
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("settings_read_failed", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "settings_read_failed");
 
         try
         {
@@ -238,14 +234,13 @@ public sealed partial class SettingsApiClient
     {
         var url = new Uri(_session.BaseUri, "models-dev");
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("models_dev_read_failed", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "models_dev_read_failed");
 
         try
         {
@@ -312,7 +307,7 @@ public sealed partial class SettingsApiClient
             ? new Uri(_session.BaseUri, "models")
             : new Uri(_session.BaseUri, "models?backend=" + Uri.EscapeDataString(backend.Trim()));
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) return null;
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
@@ -349,14 +344,13 @@ public sealed partial class SettingsApiClient
             ? new Uri(_session.BaseUri, "models")
             : new Uri(_session.BaseUri, "models?backend=" + Uri.EscapeDataString(backend.Trim()));
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("catalog_http_error", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "catalog_http_error");
 
         try
         {
@@ -410,14 +404,13 @@ public sealed partial class SettingsApiClient
             ? new Uri(_session.BaseUri, "models")
             : new Uri(_session.BaseUri, "models?backend=" + Uri.EscapeDataString(backend.Trim()));
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("catalog_http_error", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "catalog_http_error");
 
         try
         {
@@ -492,14 +485,13 @@ public sealed partial class SettingsApiClient
             ? new Uri(_session.BaseUri, "models")
             : new Uri(_session.BaseUri, "models?backend=" + Uri.EscapeDataString(backend.Trim()));
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("catalog_http_error", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "catalog_http_error");
 
         try
         {
@@ -587,14 +579,13 @@ public sealed partial class SettingsApiClient
         {
             Content = new StringContent(body, Encoding.UTF8, "application/json"),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
 
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw new AgentApiException("provider_remove_failed", $"HTTP {(int)response.StatusCode}", (int)response.StatusCode);
+            throw PublicHostHttp.StatusFailure(response, "provider_remove_failed");
 
         try
         {

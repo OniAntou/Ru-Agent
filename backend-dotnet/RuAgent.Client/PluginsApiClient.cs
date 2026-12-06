@@ -109,7 +109,7 @@ public sealed class PluginsApiClient : IDisposable
     public async Task<PluginListResponse> ListAsync(CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_session.BaseUri, "agent/v1/plugins"));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         return await SendAsync(request, "plugins_list_failed", cancellationToken).ConfigureAwait(false);
     }
 
@@ -122,7 +122,7 @@ public sealed class PluginsApiClient : IDisposable
         {
             Content = new StringContent(JsonSerializer.Serialize(settings), Encoding.UTF8, "application/json"),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         // Downloading a runtime can take minutes; every other change is quick.
         return await SendAsync(request, "plugins_update_failed", cancellationToken,
             settings.Action == "install_runtime" ? RuntimeInstallTimeout : DefaultTimeout).ConfigureAwait(false);
@@ -138,7 +138,7 @@ public sealed class PluginsApiClient : IDisposable
                 JsonSerializer.Serialize(new { source_url = sourceUrl, action = update ? "update" : "install" }),
                 Encoding.UTF8, "application/json"),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         var result = await SendAsync(request, "plugins_install_failed", cancellationToken).ConfigureAwait(false);
         if (result.Receipt is not { } receipt || !RuAgent.Protocol.UserPlugins.IsValidId(receipt.Id)
             || receipt.Action is not ("installed" or "updated") || receipt.Commit is not { Length: 40 }
@@ -155,7 +155,7 @@ public sealed class PluginsApiClient : IDisposable
         {
             Content = new StringContent(JsonSerializer.Serialize(new { action = "import", path = folder }), Encoding.UTF8, "application/json"),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         return await SendAsync(request, "plugins_import_failed", cancellationToken).ConfigureAwait(false);
     }
 
@@ -166,8 +166,7 @@ public sealed class PluginsApiClient : IDisposable
         timeoutSource.CancelAfter(timeout ?? DefaultTimeout);
         var cancellationToken = timeoutSource.Token;
         using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
         var body = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {

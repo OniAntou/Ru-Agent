@@ -38,7 +38,7 @@ public sealed class SkillsApiClient : IDisposable
         if (refresh) parameters.Add("refresh=true");
         var suffix = parameters.Count == 0 ? string.Empty : "?" + string.Join("&", parameters);
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_session.BaseUri, "agent/v1/skills" + suffix));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         return await SendAsync(request, "skills_list_failed", cancellationToken).ConfigureAwait(false);
     }
 
@@ -50,7 +50,7 @@ public sealed class SkillsApiClient : IDisposable
         {
             Content = new StringContent(JsonSerializer.Serialize(settings), Encoding.UTF8, "application/json"),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         return await SendAsync(request, "skills_update_failed", cancellationToken).ConfigureAwait(false);
     }
 
@@ -66,7 +66,7 @@ public sealed class SkillsApiClient : IDisposable
         {
             Content = new StringContent(JsonSerializer.Serialize(package), Encoding.UTF8, "application/json"),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         var body = await SendBodyAsync(request, "skills_install_failed", cancellationToken).ConfigureAwait(false);
         try
         {
@@ -102,8 +102,7 @@ public sealed class SkillsApiClient : IDisposable
     private async Task<string> SendBodyAsync(HttpRequestMessage request, string failureCode, CancellationToken cancellationToken)
     {
         using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected.", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
         var body = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {

@@ -61,14 +61,13 @@ public sealed class AgentSseClient : IDisposable
 
         var url = new Uri(_session.BaseUri, $"agent/v1/runs/{runId}/events?after_sequence={afterSequence}" + (live ? string.Empty : "&live=0"));
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _session.BearerToken);
+        PublicHostHttp.Authorize(request, _session);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         if (afterSequence > 0)
             request.Headers.TryAddWithoutValidation("Last-Event-ID", afterSequence.ToString());
 
         using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized || response.StatusCode == System.Net.HttpStatusCode.Forbidden)
-            throw new AgentApiException("unauthorized", "Bearer rejected", (int)response.StatusCode);
+        PublicHostHttp.ThrowIfUnauthorized(response);
         if (!response.IsSuccessStatusCode)
         {
             var body = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);

@@ -215,7 +215,7 @@ public sealed class SessionUsagePanelUiSourceContractTests
         var columns = GuiSource.Require(document, "RunsColumnsHeader")
             .Elements()
             .Select(element => GuiSource.AttributeValue(element, "Text"));
-        Assert.Equal(new[] { "Time", "Duration", "Tokens", "Hit", "Cost" }, columns);
+        Assert.Equal(new[] { "Time", "Duration", "Tokens", "Speed", "Hit", "Cost" }, columns);
 
         string code = GuiSource.Text("Controls", "SessionUsagePanel.xaml.cs");
         string row = GuiSource.MethodBody(code, "BuildRow");

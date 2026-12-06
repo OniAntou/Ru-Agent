@@ -31,6 +31,35 @@ public sealed record AgentModelUsage(
     bool? InputTokensIncludeCache = null)
 {
     public ContextTokenBreakdown? ContextTokens { get; init; }
+
+    /// <summary>How long the request spent producing output; null when the backend did not measure it.</summary>
+    public int? GenerationMs { get; init; }
+
+    /// <summary>
+    /// Output tokens of the reports that carry a generation time. A run's reports can be a
+    /// mix of timed and untimed ones, so a speed divides this by <see cref="GenerationMs"/>,
+    /// never <see cref="OutputTokens"/>, which counts them all.
+    /// </summary>
+    public int? TimedOutputTokens { get; init; }
+
+    /// <summary>Below these the figure would measure a burst or a rounding error, not a speed.</summary>
+    internal const int MinSpeedMilliseconds = 300;
+    internal const int MinSpeedTokens = 5;
+
+    public double? TokensPerSecond
+    {
+        get
+        {
+            int? tokens = TimedOutputTokens ?? (GenerationMs is not null ? OutputTokens : null);
+            return GenerationMs is >= MinSpeedMilliseconds and var ms && tokens is >= MinSpeedTokens and var count
+                ? count * 1000.0 / ms : null;
+        }
+    }
+
+    /// <summary>"62 tok/s"; one decimal under ten, where a whole number hides the difference.</summary>
+    public static string FormatSpeed(double tokensPerSecond) => tokensPerSecond < 10
+        ? tokensPerSecond.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " tok/s"
+        : Math.Round(tokensPerSecond).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " tok/s";
     public AgentRunModel? ContextSnapshotRun { get; init; }
     /// <summary>Largest individual report when this value aggregates a run; never a context-window sum.</summary>
     public int? PeakStepTokens { get; init; }
@@ -133,7 +162,7 @@ public sealed record AgentModelUsage(
                 // must still parse, as a run whose price nobody can look up.
                 ReadModel(document.RootElement),
                 ReadInputAccounting(document.RootElement))
-                { ContextTokens = ContextTokenBreakdown.ReadOptional(document.RootElement) };
+                { ContextTokens = ContextTokenBreakdown.ReadOptional(document.RootElement), GenerationMs = ReadOptional(document.RootElement, "generation_ms") };
             return usage.HasAny ? usage : null;
         }
         catch (JsonException exception)

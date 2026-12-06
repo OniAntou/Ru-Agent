@@ -42,6 +42,40 @@ public sealed partial class AgentRunCoordinatorTests
     }
 
     [Fact]
+    public async Task A_streamed_step_records_how_long_it_generated()
+    {
+        var model = new FakeModelStepRunner();
+        model.Enqueue(FinalStep("answer", new ModelUsage(10, 5, 15, null, null)), ["answer"], ["Thinking\n"]);
+        var store = new InMemoryHarnessEventStore();
+        store.Seed(Run(new HarnessRunStatus(HarnessRunState.Running)));
+        var coordinator = Coordinator(model, new FakeToolGateway(), store);
+
+        await coordinator.RunOneStepAsync(RunId(), CancellationToken.None);
+
+        var payload = Assert.Single(store.Commits.SelectMany(commit => commit.Payloads),
+            item => item.Kind == HarnessPayloadKind.ModelUsage);
+        using var document = System.Text.Json.JsonDocument.Parse(payload.Plaintext);
+        Assert.True(document.RootElement.GetProperty("generation_ms").GetInt32() > 0);
+    }
+
+    [Fact]
+    public async Task A_step_that_streamed_nothing_records_no_generation_time()
+    {
+        var model = new FakeModelStepRunner();
+        model.Enqueue(FinalStep("answer", new ModelUsage(10, 5, 15, null, null)));
+        var store = new InMemoryHarnessEventStore();
+        store.Seed(Run(new HarnessRunStatus(HarnessRunState.Running)));
+        var coordinator = Coordinator(model, new FakeToolGateway(), store);
+
+        await coordinator.RunOneStepAsync(RunId(), CancellationToken.None);
+
+        var payload = Assert.Single(store.Commits.SelectMany(commit => commit.Payloads),
+            item => item.Kind == HarnessPayloadKind.ModelUsage);
+        using var document = System.Text.Json.JsonDocument.Parse(payload.Plaintext);
+        Assert.False(document.RootElement.TryGetProperty("generation_ms", out _));
+    }
+
+    [Fact]
     public async Task A_new_reasoning_paragraph_publishes_the_next_line()
     {
         var frames = new List<HarnessTransientFrame>();

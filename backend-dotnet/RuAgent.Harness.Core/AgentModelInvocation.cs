@@ -135,14 +135,25 @@ internal sealed class AgentModelInvocation
             modelStepId,
             AgentActivityProjector.ModelStepActivityId(modelStepId));
         ModelStepResult modelResult;
+        // Generation is timed from the first delta of either kind (reasoning is billed as
+        // output) to the end of the call, because tool-call arguments stream without deltas.
+        // A reset drops a superseded attempt, so a retry is not counted twice.
+        DateTimeOffset? firstDeltaAt = null;
+        int? generationMs = null;
         try
         {
             modelResult = await _model.RunStepAsync(
                     request,
-                    delta => PublishAssistantDelta(modelStepId, assistantStream, thinkingPreview, delta),
+                    delta =>
+                    {
+                        if (delta is { IsReset: true }) firstDeltaAt = null;
+                        else firstDeltaAt ??= _time.UtcNow;
+                        return PublishAssistantDelta(modelStepId, assistantStream, thinkingPreview, delta);
+                    },
                     cancellationToken)
                 .ConfigureAwait(false)
                 ?? throw new InvalidOperationException("model_step_returned_null");
+            if (firstDeltaAt is { } generationStart) generationMs = ElapsedMilliseconds(generationStart);
         }
         catch (OperationCanceledException)
         {
@@ -285,6 +296,15 @@ internal sealed class AgentModelInvocation
                 step.FinishReason,
                 step.EstimatedInputTokens,
                 modelResult.Usage, step.ResponsesMessages);
+        }
+        if (step.Usage is { } measured && generationMs is { } timed)
+        {
+            step = new AssistantStep(
+                step.Text,
+                step.ToolCalls,
+                step.FinishReason,
+                step.EstimatedInputTokens,
+                measured with { GenerationMs = timed }, step.ResponsesMessages);
         }
         assistantStream.Complete();
         if (modelResult.ProviderAttempts > 1)

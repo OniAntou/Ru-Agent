@@ -187,6 +187,13 @@ and excluding output; coverage names the runs with identified accounting and
 reported cache counts. Missing counts remain unknown and a partial hit is never
 rounded up to a claimed 100%.
 
+Each model request records `generation_ms` beside its usage: the time from its first
+streamed delta (text or reasoning) to the end of the call, so tool-call arguments, which
+stream without deltas, are inside the window and a retried attempt is not counted twice.
+It is absent when nothing streamed. A run's speed divides the output tokens of its timed
+requests by their summed generation time, so untimed requests never dilute it; under 300 ms
+or 5 tokens no speed is shown, and runs recorded before the field show a dash.
+
 Agent generation runs inside the Public Host process through the typed
 `ModelStepService` behind `IModelStepRunner`; the device v1
 runtime/voice/STT/VTS/observation protocol was removed with the media surfaces,

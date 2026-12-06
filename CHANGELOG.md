@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui,harness)**: The session usage table has a Speed column in tokens per second. The harness times each model
+  request from its first streamed delta to the end of the call and stores it as `generation_ms` in the request's usage
+  payload; a run's speed counts only the requests that were timed, and older runs show a dash. A finished reply also
+  shows how long the turn took, its speed and a Copy button in a faded line under it while the pointer is over it.
+
 - **feat(gui)**: Tooltips that only repeat a visible label or state the obvious are gone (panel tabs and their close
   buttons, Back, Forward, Copy, Delete, More actions and similar). Tooltips for shortcuts, unclear icons and full
   paths stay.

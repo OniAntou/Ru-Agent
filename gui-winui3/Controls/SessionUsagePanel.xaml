@@ -194,13 +194,14 @@
                         </Grid>
                     </Button>
                     <!-- The column widths are repeated by BuildRow. -->
-                    <Grid x:Name="RunsColumnsHeader" ColumnDefinitions="44,*,64,56,56" ColumnSpacing="8"
+                    <Grid x:Name="RunsColumnsHeader" ColumnDefinitions="44,*,64,64,56,56" ColumnSpacing="8"
                           Margin="0,4,0,0" Visibility="Collapsed">
                         <TextBlock Grid.Column="0" Text="Time" HorizontalAlignment="Left" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
                         <TextBlock Grid.Column="1" Text="Duration" HorizontalAlignment="Left" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
                         <TextBlock Grid.Column="2" Text="Tokens" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
-                        <TextBlock Grid.Column="3" Text="Hit" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
-                        <TextBlock Grid.Column="4" Text="Cost" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                        <TextBlock Grid.Column="3" Text="Speed" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                        <TextBlock Grid.Column="4" Text="Hit" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                        <TextBlock Grid.Column="5" Text="Cost" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
                     </Grid>
                     <StackPanel x:Name="RowsPanel" Visibility="Collapsed" />
                     <TextBlock x:Name="EmptyText"

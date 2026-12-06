@@ -444,6 +444,9 @@
                       Loaded="OnMessageColumnLoaded">
                 <StackPanel MaxWidth="{x:Bind ContentWidth, Mode=OneWay}"
                             HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            PointerEntered="OnAssistantMessagePointerEntered"
+                            PointerExited="OnAssistantMessagePointerExited"
                             Spacing="16">
                     <controls:TurnProcessDisclosure
                         Tag="{x:Bind}"
@@ -546,6 +549,30 @@
                             Foreground="{StaticResource RuInkBrush}"
                             CornerRadius="{StaticResource AppControlCornerRadius}"
                             Visibility="{x:Bind HasAction, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <!-- How long the turn took, the reply's generation speed once the backend has
+                         timed it, and Copy. Always laid out and only faded, so hovering never
+                         moves the chat. -->
+                    <StackPanel x:Name="AssistantMessageSpeed" Opacity="0" Height="24" Margin="0,-8,0,0"
+                                Orientation="Horizontal" Spacing="5"
+                                Visibility="{x:Bind ShowReplyMeta, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <TextBlock Text="{x:Bind DurationLabel, Mode=OneWay}"
+                                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                                   Foreground="{StaticResource RuMutedBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Bind SpeedLabel, Mode=OneWay}"
+                                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                                   Foreground="{StaticResource RuMutedBrush}"
+                                   VerticalAlignment="Center"
+                                   Visibility="{x:Bind HasSpeed, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        <Button Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
+                                Background="Transparent" BorderThickness="0"
+                                CornerRadius="{StaticResource AppControlCornerRadius}"
+                                Click="OnCopyUserMessageClick" Tag="{x:Bind}"
+                                GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
+                                AutomationProperties.Name="Copy message">
+                            <FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{StaticResource RuMutedBrush}" />
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
                 </Grid>
             </Grid>

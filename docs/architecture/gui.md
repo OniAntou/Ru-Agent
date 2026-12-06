@@ -227,13 +227,18 @@ no per-message time: a restored message takes the start of the run it began
 Opened from a session row's menu, the panel reports what the session's runs cost: price,
 token total and cache hit rate side by side, one four-segment bar (input, output, cache read,
 cache write) with an aligned list of figures and shares, and the runs folded behind a header
-that opens a table (time, duration, tokens, hit, cost; a run's input/output split is its
+that opens a table (time, duration, tokens, speed, hit, cost; a run's input/output split is its
 tooltip). The hit rate is share of input, unlike the list's shares of all tokens; it shows a
 dash when unmeasured and says when only some reporting runs were measured. The total counts every
 model step, and each step re-sends the context, so it is many windows, not one. For the
 session open in the chat the panel therefore shows "Context now" (the composer meter's
 reading, `ChatView.ContextReadingFor`) beside it; any other session shows no current window.
 The label says "tokens", not "billed": cache reads are the cheap part and dominated the figure.
+
+A settled reply with text shows how long the turn took, its speed and a Copy button in a faded 24 px line under it
+(`AssistantMessageSpeed`), revealed by the pointer or keyboard focus like the user bubble's actions and laid out even
+when hidden, so hovering never moves the chat. The speed is omitted for a reply the backend did not time; the row is
+absent while streaming and for an error.
 
 ## Activity rows
 

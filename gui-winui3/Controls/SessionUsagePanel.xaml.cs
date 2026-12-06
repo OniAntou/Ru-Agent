@@ -406,11 +406,13 @@ namespace RuApp.Controls
             string hit = row.Usage?.CacheHitPercent is { } percent
                 ? AgentModelUsage.FormatCacheHitShort(percent)
                 : "—";
+            // Measured by the backend per request; a run recorded before that shows a dash.
+            string speed = row.Usage?.TokensPerSecond is { } rate ? AgentModelUsage.FormatSpeed(rate) : "—";
             // An unpriced run leaves the cell empty: the reason is counted under Cost.
             string cost = price is { IsPriced: true } ? SessionUsagePricing.FormatDollars(price.Dollars) : string.Empty;
 
             var line = new Grid { ColumnSpacing = 8, Padding = new Thickness(0, 4, 0, 4), Background = ThemeBrush("RuSurfaceBrush") };
-            foreach (var width in new[] { 44d, double.NaN, 64d, 56d, 56d })
+            foreach (var width in new[] { 44d, double.NaN, 64d, 64d, 56d, 56d })
             {
                 line.ColumnDefinitions.Add(new ColumnDefinition
                 {
@@ -452,8 +454,9 @@ namespace RuApp.Controls
             Place(Fact(started, mono, muted), 0);
             Place(detail, 1);
             Place(Fact(tokens, mono, ink), 2, right: true);
-            Place(Fact(hit, mono, ink), 3, right: true);
-            Place(Fact(cost, mono, ink), 4, right: true);
+            Place(Fact(speed, mono, ink), 3, right: true);
+            Place(Fact(hit, mono, ink), 4, right: true);
+            Place(Fact(cost, mono, ink), 5, right: true);
 
             if (row.HasUsage)
             {
@@ -466,6 +469,7 @@ namespace RuApp.Controls
                 + (row.CreatedAt is { } at ? $", started {at.ToLocalTime():HH:mm}" : string.Empty)
                 + (row.Duration is { } duration ? $", took {SessionTimeFormatter.FormatDuration(duration)}" : string.Empty)
                 + (row.BilledTokens > 0 ? $", {tokens} tokens" : string.Empty)
+                + (speed != "—" ? $", {speed}" : string.Empty)
                 + (row.HasUsage ? $", {row.Detail}" : string.Empty)
                 + (cost.Length > 0 ? $", cost {cost}" : string.Empty));
             return line;

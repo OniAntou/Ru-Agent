@@ -80,6 +80,7 @@ namespace RuApp.Models
                     OnPropertyChanged(nameof(ShowTypingDots));
                     OnPropertyChanged(nameof(ShowContent));
                     OnPropertyChanged(nameof(HasText));
+                    OnPropertyChanged(nameof(ShowReplyMeta));
                     AutoCollapseCompletedTurn();
                 }
             }
@@ -94,6 +95,7 @@ namespace RuApp.Models
                 {
                     OnPropertyChanged(nameof(SentTimeLabel));
                     OnPropertyChanged(nameof(Duration));
+                    OnPropertyChanged(nameof(DurationLabel));
                     OnPropertyChanged(nameof(ProcessHeader));
                 }
             }
@@ -116,6 +118,8 @@ namespace RuApp.Models
                     }
 
                     OnPropertyChanged(nameof(Duration));
+                    OnPropertyChanged(nameof(DurationLabel));
+                    OnPropertyChanged(nameof(ShowReplyMeta));
                     OnPropertyChanged(nameof(ProcessHeader));
                     OnPropertyChanged(nameof(ProcessMeta));
                     OnPropertyChanged(nameof(ShowTypingDots));
@@ -133,7 +137,10 @@ namespace RuApp.Models
         public bool IsError
         {
             get => _isError;
-            set => SetProperty(ref _isError, value);
+            set
+            {
+                if (SetProperty(ref _isError, value)) OnPropertyChanged(nameof(ShowReplyMeta));
+            }
         }
 
         /// <summary>
@@ -191,6 +198,8 @@ namespace RuApp.Models
                 {
                     OnPropertyChanged(nameof(HasUsage));
                     OnPropertyChanged(nameof(UsageLabel));
+                    OnPropertyChanged(nameof(HasSpeed));
+                    OnPropertyChanged(nameof(SpeedLabel));
                 }
             }
         }
@@ -198,6 +207,17 @@ namespace RuApp.Models
         public bool HasUsage => Usage?.HasAny == true;
 
         public string UsageLabel => Usage?.DisplayText ?? string.Empty;
+
+        /// <summary>Whether the backend timed this reply well enough to state a speed.</summary>
+        public bool HasSpeed => Usage?.TokensPerSecond is not null;
+
+        /// <summary>How long the turn took, e.g. "1m 12s"; empty until it has settled.</summary>
+        public string DurationLabel => Duration is { } elapsed ? FormatDuration(elapsed) : string.Empty;
+
+        /// <summary>Whether the reply's duration, speed and Copy row applies: a settled reply with text.</summary>
+        public bool ShowReplyMeta => !IsStreaming && !IsError && HasText;
+
+        public string SpeedLabel => Usage?.TokensPerSecond is { } rate ? AgentModelUsage.FormatSpeed(rate) : string.Empty;
 
         public ObservableCollection<AgentActivityItem>? AgentActivities
         {

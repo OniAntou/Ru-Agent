@@ -22,6 +22,7 @@ public partial class ChatMessageItem
         if (_completedAt == completedAt) return;
         _completedAt = completedAt;
         OnPropertyChanged(nameof(Duration));
+        OnPropertyChanged(nameof(DurationLabel));
         OnPropertyChanged(nameof(ProcessHeader));
     }
 }

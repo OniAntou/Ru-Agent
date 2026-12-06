@@ -84,6 +84,12 @@ public sealed record ModelUsage
     public bool? InputTokensIncludeCache { get; }
     public ContextTokenBreakdown? ContextTokens { get; init; }
 
+    /// <summary>
+    /// How long this request spent producing output, from its first streamed delta to the
+    /// end of the call. Null when nothing streamed, so a speed is never guessed from it.
+    /// </summary>
+    public int? GenerationMs { get; init; }
+
     public void WriteTo(Utf8JsonWriter writer)
     {
         writer.WriteStartObject();
@@ -99,6 +105,7 @@ public sealed record ModelUsage
             writer.WriteString("model", Model);
         }
 
+        WriteOptional(writer, "generation_ms", GenerationMs);
         if (ContextTokens is not null)
         {
             writer.WritePropertyName("context_tokens");
@@ -127,8 +134,13 @@ public sealed record ModelUsage
             ReadOptional(element, "cache_write_input_tokens"),
             ReadModel(element),
             ReadInputAccounting(element));
-        return usage with { ContextTokens = ContextTokenBreakdown.ReadOptional(element) };
+        var generationMs = ReadOptional(element, "generation_ms");
+        if (generationMs > MaximumGenerationMs) throw new InvalidDataException("model_usage_json_invalid");
+        return usage with { ContextTokens = ContextTokenBreakdown.ReadOptional(element), GenerationMs = generationMs };
     }
+
+    /// <summary>One day, the same ceiling an activity duration has.</summary>
+    internal const int MaximumGenerationMs = 86_400_000;
 
     private static void Validate(int? value, string name)
     {

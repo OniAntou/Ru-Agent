@@ -31,6 +31,31 @@ public sealed class ModelUsageModelTests
     }
 
     [Fact]
+    public void Generation_time_survives_the_round_trip_and_stays_absent_when_unmeasured()
+    {
+        var timed = new AssistantStep("done", [], AssistantFinishReason.Stop, 0,
+            new ModelUsage(100, 20, 120, null, null) { GenerationMs = 1500 });
+        var restored = AssistantStepJsonCodec.Deserialize(AssistantStepJsonCodec.Serialize(timed));
+        Assert.Equal(1500, restored.Usage!.GenerationMs);
+
+        var untimed = new AssistantStep("done", [], AssistantFinishReason.Stop, 0,
+            new ModelUsage(100, 20, 120, null, null));
+        using var document = JsonDocument.Parse(AssistantStepJsonCodec.Serialize(untimed));
+        Assert.False(document.RootElement.GetProperty("usage").TryGetProperty("generation_ms", out _));
+        Assert.Null(AssistantStepJsonCodec.Deserialize(AssistantStepJsonCodec.Serialize(untimed)).Usage!.GenerationMs);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("86400001")]
+    [InlineData("\"fast\"")]
+    public void An_unreadable_generation_time_is_refused(string value)
+    {
+        using var document = JsonDocument.Parse($"{{\"output_tokens\":5,\"generation_ms\":{value}}}");
+        Assert.Throws<InvalidDataException>(() => ModelUsage.Read(document.RootElement));
+    }
+
+    [Fact]
     public void A_model_survives_the_round_trip()
     {
         var step = new AssistantStep(

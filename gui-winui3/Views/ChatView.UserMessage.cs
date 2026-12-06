@@ -47,6 +47,18 @@ public sealed partial class ChatView
         return false;
     }
 
+    private void OnAssistantMessagePointerEntered(object sender, PointerRoutedEventArgs e) => ShowAssistantMessageSpeed(sender, true);
+
+    private void OnAssistantMessagePointerExited(object sender, PointerRoutedEventArgs e) => ShowAssistantMessageSpeed(sender, false);
+
+    private static void ShowAssistantMessageSpeed(object message, bool show)
+    {
+        if (message is FrameworkElement element && element.FindName("AssistantMessageSpeed") is FrameworkElement speed)
+        {
+            UiMotion.FadeOpacity(speed, show ? 1 : 0);
+        }
+    }
+
     private static void ShowUserMessageActions(object message, bool show)
     {
         if (message is FrameworkElement element && element.FindName("UserMessageActions") is FrameworkElement actions)

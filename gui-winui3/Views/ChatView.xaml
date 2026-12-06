@@ -106,8 +106,7 @@
                                             <Border Visibility="{x:Bind IsImage, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                                      MaxWidth="240" MaxHeight="180" Width="140" Height="105" CornerRadius="{StaticResource AppCardCornerRadius}"
                                                     Background="{StaticResource RuCanvasBrush}"
-                                                    BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
-                                                    ToolTipService.ToolTip="Click to view full image">
+                                                    BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1">
                                                 <HyperlinkButton Click="OnImageAttachmentClick" Tag="{x:Bind}"
                                                                  AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}"
                                                                  Padding="0" Background="Transparent" BorderThickness="0"
@@ -153,16 +152,6 @@
                                        FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
                                        Foreground="{StaticResource RuMutedBrush}"
                                        VerticalAlignment="Center" />
-                            <Button Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
-                                    Background="Transparent" BorderThickness="0"
-                                    CornerRadius="{StaticResource AppControlCornerRadius}"
-                                    Click="OnCopyUserMessageClick" Tag="{x:Bind}"
-                                    GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
-                                    Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                                    AutomationProperties.Name="Copy message"
-                                    ToolTipService.ToolTip="Copy">
-                                <FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{StaticResource RuMutedBrush}" />
-                            </Button>
                             <!-- The same rewind as the context menu's "Rewind to here", one click away. -->
                             <Button x:Name="UserMessageRewind" Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
                                     Background="Transparent" BorderThickness="0"
@@ -173,6 +162,15 @@
                                     AutomationProperties.Name="Rewind to this message"
                                     ToolTipService.ToolTip="Rewind to here">
                                 <FontIcon Glyph="&#xE7A7;" FontSize="13" Foreground="{StaticResource RuMutedBrush}" />
+                            </Button>
+                            <Button Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
+                                    Background="Transparent" BorderThickness="0"
+                                    CornerRadius="{StaticResource AppControlCornerRadius}"
+                                    Click="OnCopyUserMessageClick" Tag="{x:Bind}"
+                                    GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
+                                    Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    AutomationProperties.Name="Copy message">
+                                <FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </StackPanel>
                     </StackPanel>
@@ -867,7 +865,6 @@
                           Width="32"
                           HorizontalAlignment="Left"
                           Background="Transparent"
-                          ToolTipService.ToolTip="Drag to resize the chat"
                           AutomationProperties.Name="Resize chat from the left"
                           PointerEntered="OnConversationWidthHandlePointerEntered"
                           PointerExited="OnConversationWidthHandlePointerExited"
@@ -891,7 +888,6 @@
                           Width="32"
                           HorizontalAlignment="Right"
                           Background="Transparent"
-                          ToolTipService.ToolTip="Drag to resize the chat"
                           AutomationProperties.Name="Resize chat from the right"
                           PointerEntered="OnConversationWidthHandlePointerEntered"
                           PointerExited="OnConversationWidthHandlePointerExited"

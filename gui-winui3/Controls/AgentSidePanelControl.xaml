@@ -230,7 +230,6 @@
                 <Button x:Name="CardChangesRow"
                         Click="OnCardChangesRowClick"
                         Style="{StaticResource SidePanelCardRowStyle}"
-                        ToolTipService.ToolTip="Open changes"
                         AutomationProperties.Name="Open changes panel">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                         <FontIcon Glyph="&#xE70F;"
@@ -264,7 +263,7 @@
 
                 <Button x:Name="CardSubagentsRow" Click="OnCardSubagentsRowClick"
                         Style="{StaticResource SidePanelCardRowStyle}"
-                        ToolTipService.ToolTip="View subagents" AutomationProperties.Name="View subagents">
+                        AutomationProperties.Name="View subagents">
                     <!-- Same shape as the Changes and Tasks rows: icon and title, then the state. -->
                     <StackPanel Spacing="4">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
@@ -294,7 +293,6 @@
                 <Button x:Name="CardTasksRow"
                         Click="OnCardTasksRowClick"
                         Style="{StaticResource SidePanelCardRowStyle}"
-                        ToolTipService.ToolTip="Open background tasks"
                         AutomationProperties.Name="Open tasks panel">
                     <StackPanel Spacing="4">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
@@ -415,7 +413,6 @@
                             <Button x:Name="ChangesTabButton"
                                     Click="OnChangesTabClick"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    ToolTipService.ToolTip="Changes"
                                     AutomationProperties.Name="Changes tab">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE70F;" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
@@ -431,7 +428,6 @@
                                     Style="{StaticResource SidePanelChipButtonStyle}"
                                     Width="24"
                                     Padding="0"
-                                    ToolTipService.ToolTip="Close Changes"
                                     AutomationProperties.Name="Close Changes tab">
                                 <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
@@ -452,7 +448,6 @@
                             <Button x:Name="TasksTabButton"
                                     Click="OnTasksTabClick"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    ToolTipService.ToolTip="Background tasks"
                                     AutomationProperties.Name="Background tasks tab">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE7C4;" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
@@ -468,7 +463,6 @@
                                     Style="{StaticResource SidePanelChipButtonStyle}"
                                     Width="24"
                                     Padding="0"
-                                    ToolTipService.ToolTip="Close Background tasks"
                                     AutomationProperties.Name="Close Tasks tab">
                                 <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
@@ -489,7 +483,6 @@
                             <Button x:Name="SubagentsTabButton"
                                     Click="OnSubagentsTabClick"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    ToolTipService.ToolTip="Subagents"
                                     AutomationProperties.Name="Subagents tab">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE716;" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
@@ -505,7 +498,6 @@
                                     Style="{StaticResource SidePanelChipButtonStyle}"
                                     Width="24"
                                     Padding="0"
-                                    ToolTipService.ToolTip="Close Subagents"
                                     AutomationProperties.Name="Close Subagents tab">
                                 <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
@@ -526,7 +518,6 @@
                             <Button x:Name="FilesTabButton"
                                     Click="OnFilesTabClick"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    ToolTipService.ToolTip="Files"
                                     AutomationProperties.Name="Files tab">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE8B7;" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
@@ -542,7 +533,6 @@
                                     Style="{StaticResource SidePanelChipButtonStyle}"
                                     Width="24"
                                     Padding="0"
-                                    ToolTipService.ToolTip="Close Files"
                                     AutomationProperties.Name="Close Files tab">
                                 <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
@@ -561,7 +551,6 @@
                             Background="Transparent">
                         <StackPanel Orientation="Horizontal" Spacing="2">
                             <Button x:Name="PreviewTabButton" Click="OnPreviewTabClick" Style="{StaticResource SidePanelChipButtonStyle}"
-                                    ToolTipService.ToolTip="Preview"
                                     AutomationProperties.Name="File preview tab">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE890;" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
@@ -572,7 +561,6 @@
                             </Button>
                             <Button x:Name="PreviewTabCloseButton" Click="OnPreviewTabCloseClick" Width="24" Padding="0"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    ToolTipService.ToolTip="Close Preview"
                                     AutomationProperties.Name="Close Preview tab">
                                 <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
@@ -593,7 +581,6 @@
                             <Button x:Name="TerminalTabButton"
                                     Click="OnTerminalTabClick"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    ToolTipService.ToolTip="Terminal"
                                     AutomationProperties.Name="Terminal tab">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <!-- The terminal's mark is the prompt itself, set in the app's
@@ -618,7 +605,6 @@
                                     Style="{StaticResource SidePanelChipButtonStyle}"
                                     Width="24"
                                     Padding="0"
-                                    ToolTipService.ToolTip="Close Terminal"
                                     AutomationProperties.Name="Close Terminal tab">
                                 <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
@@ -880,7 +866,7 @@
                                           AutomationProperties.Name="Refreshing background tasks" />
                             <Button Grid.Column="2" x:Name="TasksRefreshButton" Click="OnTasksRefreshClick"
                                     Style="{StaticResource SidePanelStripButtonStyle}" Width="28" Padding="0"
-                                    ToolTipService.ToolTip="Refresh background tasks" AutomationProperties.Name="Refresh background tasks">
+                                    AutomationProperties.Name="Refresh background tasks">
                                 <FontIcon Glyph="&#xE72C;" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </Grid>
@@ -958,7 +944,6 @@
                                     Style="{StaticResource SidePanelStripButtonStyle}"
                                     Width="28"
                                     Padding="0"
-                                    ToolTipService.ToolTip="Refresh file list"
                                     AutomationProperties.Name="Refresh file list">
                                 <FontIcon Glyph="&#xE72C;" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>

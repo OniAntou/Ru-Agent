@@ -38,8 +38,7 @@
                               AutomationProperties.Name="{x:Bind Name}" />
                 <Button Grid.Column="3" Tag="{x:Bind}" VerticalAlignment="Center" Padding="8,6"
                         Style="{StaticResource RuToolbarButtonStyle}"
-                        AutomationProperties.Name="Skill actions"
-                        ToolTipService.ToolTip="Skill actions">
+                        AutomationProperties.Name="Skill actions">
                     <FontIcon Glyph="&#xE712;" FontSize="13" />
                     <Button.Flyout>
                         <MenuFlyout AreOpenCloseAnimationsEnabled="False" Opening="OnSkillMenuOpening">

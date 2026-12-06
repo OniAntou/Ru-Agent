@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Tooltips that only repeat a visible label or state the obvious are gone (panel tabs and their close
+  buttons, Back, Forward, Copy, Delete, More actions and similar). Tooltips for shortcuts, unclear icons and full
+  paths stay.
+
+- **feat(gui)**: Hovering a user message shows Rewind before Copy, with Copy at the bubble's edge.
+
 - **feat(gui)**: The sidebar's icons, section headers and session rows share one left edge, the three nav buttons use
   the same icon size and gap, and the workspace folder icon is muted like the others.
 

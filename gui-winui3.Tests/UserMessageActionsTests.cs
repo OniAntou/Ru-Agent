@@ -64,4 +64,16 @@ public sealed class UserMessageActionsTests
         Assert.Contains("CanRewind", GuiSource.AttributeValue(rewind, "Visibility"));
         Assert.Equal("OnUserMessageActionGotFocus", GuiSource.AttributeValue(rewind, "GotFocus"));
     }
+
+    [Fact]
+    public void Rewind_comes_before_copy_and_copy_stays_at_the_bubbles_edge()
+    {
+        var actions = GuiSource.Require(GuiSource.Xml("Views", "ChatView.xaml"), "UserMessageActions");
+        var names = actions.Elements()
+            .Select(element => GuiSource.AttributeValue(element, "AutomationProperties.Name"))
+            .Where(name => name is not null)
+            .ToList();
+
+        Assert.Equal(new[] { "Rewind to this message", "Copy message" }, names);
+    }
 }

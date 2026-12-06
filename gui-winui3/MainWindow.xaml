@@ -136,7 +136,6 @@
                             Width="36" IsEnabled="False"
                             Click="OnHistoryBackClick"
                             Style="{StaticResource TitleBarIconButtonStyle}"
-                            ToolTipService.ToolTip="Back"
                             AutomationProperties.Name="Back">
                         <Canvas Width="16" Height="16">
                             <Path Data="M10.5,2.25 L5.5,8 L10.5,13.75"
@@ -148,7 +147,6 @@
                             Width="36" IsEnabled="False"
                             Click="OnHistoryForwardClick"
                             Style="{StaticResource TitleBarIconButtonStyle}"
-                            ToolTipService.ToolTip="Forward"
                             AutomationProperties.Name="Forward">
                         <Canvas Width="16" Height="16">
                             <Path Data="M5.5,2.25 L10.5,8 L5.5,13.75"
@@ -256,7 +254,6 @@
                                  Background="Transparent" BorderThickness="0" Padding="0"
                                  Width="22" Height="22" CornerRadius="{StaticResource AppControlCornerRadius}"
                                  Tag="{x:Bind Id, Mode=OneTime}" Opacity="0" IsHitTestVisible="False" IsTabStop="True"
-                                 ToolTipService.ToolTip="More actions"
                                  AutomationProperties.Name="More actions">
                             <TextBlock Text="…" FontFamily="{StaticResource RuUiFontFamily}" FontSize="14"
                                        Foreground="{StaticResource RuInkBrush}" Margin="0,-6,0,0" />
@@ -275,7 +272,6 @@
                                  Background="Transparent" BorderThickness="0" Padding="0"
                                  Width="22" Height="22" CornerRadius="{StaticResource AppControlCornerRadius}" Click="OnDeleteSessionClick"
                                  Tag="{x:Bind Id}" Opacity="0" IsHitTestVisible="False" IsTabStop="True"
-                                 ToolTipService.ToolTip="Delete session"
                                  AutomationProperties.Name="Delete session">
                             <FontIcon Glyph="&#xE74D;" FontSize="11" Foreground="{StaticResource RuInkBrush}"/>
                         </Button>
@@ -410,7 +406,7 @@
                                                Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
                                 </StackPanel>
                                 <Button x:Name="WorkspaceNewButton" Grid.Column="1" Click="OnWorkspaceAddClick" Background="Transparent" BorderThickness="0" Padding="6,4"
-                                        ToolTipService.ToolTip="Add workspace" AutomationProperties.Name="Add workspace">
+                                        AutomationProperties.Name="Add workspace">
                                     <FontIcon Glyph="&#xE710;" FontSize="12" Foreground="{StaticResource RuMutedBrush}"/>
                                 </Button>
                             </Grid>

@@ -31,12 +31,27 @@ public sealed class MarkdigInlineTests
     }
 
     [Fact]
-    public void Link_keeps_the_label_and_drops_the_url()
+    public void Link_keeps_the_label_and_shows_only_the_host()
     {
         var runs = Runs("[docs](https://example.com/very/long/path)");
 
-        Assert.Equal("docs", Text(runs));
-        Assert.Equal(TuiToken.Brand, Assert.Single(runs).Token);
+        Assert.Equal("docs (example.com)", Text(runs));
+        Assert.Equal(TuiToken.Brand, runs[0].Token);
+        Assert.True(runs[1].Dim);
+    }
+
+    [Fact]
+    public void Link_whose_label_already_names_the_host_adds_nothing()
+    {
+        var runs = Runs("[example.com/docs](https://example.com/docs)");
+
+        Assert.Equal("example.com/docs", Text(runs));
+    }
+
+    [Fact]
+    public void Link_with_a_non_web_target_adds_no_host()
+    {
+        Assert.Equal("mail me", Text(Runs("[mail me](mailto:a@b.co)")));
     }
 
     [Fact]

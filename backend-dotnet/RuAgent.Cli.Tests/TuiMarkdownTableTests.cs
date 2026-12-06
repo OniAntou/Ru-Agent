@@ -94,15 +94,53 @@ public sealed class TuiMarkdownTableTests
     }
 
     [Theory]
-    [InlineData("    - deeper")]
-    [InlineData("    * deeper")]
-    public void RenderLine_DeeperNesting_FallsBackToPlainIndentedText(string line)
+    [InlineData("    - deeper", "      ◦  deeper")]
+    [InlineData("    * deeper", "      ◦  deeper")]
+    [InlineData("  - child", "    •  child")]
+    [InlineData("   - child of a numbered item", "    •  child of a numbered item")]
+    [InlineData("     - grandchild of a numbered item", "      ◦  grandchild of a numbered item")]
+    [InlineData("   1. nested number", "    1.  nested number")]
+    public void RenderLine_ListDepthFollowsTheLeadingSpaces(string line, string expected)
     {
         using var _ = Level();
 
-        var rows = new TuiMarkdown().RenderLine(line, 40);
+        var rows = new TuiMarkdown().RenderLine(line, 60);
 
-        Assert.Equal(line, Assert.Single(rows));
+        Assert.Equal(expected, Assert.Single(rows));
+    }
+
+    [Theory]
+    [InlineData("- [x] shipped", "  ✓  shipped")]
+    [InlineData("- [X] shipped", "  ✓  shipped")]
+    [InlineData("- [ ] pending", "  ○  pending")]
+    [InlineData("- [x]no space", "  •  [x]no space")]
+    public void RenderLine_TaskItemsShowTheirStateInsteadOfARawCheckbox(string line, string expected)
+    {
+        using var _ = Level();
+
+        Assert.Equal(expected, Assert.Single(new TuiMarkdown().RenderLine(line, 60)));
+    }
+
+    [Fact]
+    public void Presentation_HeadingsStepFromWarnBoldToSoftBold()
+    {
+        TuiToken Tone(string line) => new TuiMarkdown().RenderPresentation(line, 60)[0].Runs[0].Token;
+        bool Bold(string line) => new TuiMarkdown().RenderPresentation(line, 60)[0].Runs[0].Bold;
+
+        Assert.Equal(TuiToken.Warn, Tone("# one"));
+        Assert.Equal(TuiToken.Warn, Tone("## two"));
+        Assert.Equal(TuiToken.Soft, Tone("### three"));
+        Assert.All(new[] { "# one", "## two", "### three" }, line => Assert.True(Bold(line)));
+    }
+
+    [Fact]
+    public void Presentation_QuoteAndDoneTaskTextIsSoftWhilePendingTaskTextIsBody()
+    {
+        var md = new TuiMarkdown();
+
+        Assert.Equal(TuiToken.Soft, md.RenderPresentation("> quoted", 60)[0].Runs[^1].Token);
+        Assert.Equal(TuiToken.Soft, md.RenderPresentation("- [x] done", 60)[0].Runs[^1].Token);
+        Assert.Equal(TuiToken.Ink, md.RenderPresentation("- [ ] open", 60)[0].Runs[^1].Token);
     }
 
     [Fact]

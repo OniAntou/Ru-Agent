@@ -45,8 +45,7 @@ public sealed partial class TuiMarkdown
         if (TryQuote(line, out _)) return TuiLineKind.Quote;
         if (TryHeading(line, out _, out _)) return TuiLineKind.Heading;
         if (IsTableCandidate(line)) return TuiLineKind.Table;
-        if (TryNestedBullet(line, out _) || IsDeeperBullet(line) || TryBullet(line, out _)
-            || TryOrdered(line, out _, out _))
+        if (TryListItem(line, out _))
         {
             return TuiLineKind.List;
         }
@@ -120,7 +119,7 @@ public sealed partial class TuiMarkdown
         if (TryRule(line, out var rule))
             return [new TranscriptRunBuilder().Append(TuiText.Pad("  " + rule, width), dim: true).Line()];
         if (TryQuote(line, out var quote))
-            return [new TranscriptRunBuilder().Append(Gutter, dim: true).Append(PresentationInline(quote)).Line()];
+            return [new TranscriptRunBuilder().Append(Gutter, dim: true).Append(Tone(PresentationInline(quote), TuiToken.Soft)).Line()];
         if (TryHeading(line, out var heading, out var level))
         {
             // Preserve the existing heading/inline reset boundaries without sending
@@ -129,22 +128,28 @@ public sealed partial class TuiMarkdown
             var runs = new List<TranscriptRun>();
             foreach (var run in PresentationInline(heading))
             {
-                runs.Add(run with { Token = activeHeading && run.Token == TuiToken.Ink ? TuiToken.Warn : run.Token,
-                    Bold = run.Bold || (activeHeading && level == 1) });
+                runs.Add(run with { Token = activeHeading && run.Token == TuiToken.Ink ? HeadingToken(level) : run.Token,
+                    Bold = run.Bold || activeHeading });
                 if (run.Token != TuiToken.Ink || run.Bold || run.Dim) activeHeading = false;
             }
             return [new(runs)];
         }
         if (TryTable(line, out var table)) return [new(PresentationInline(table))];
-        if (TryNestedBullet(line, out var nested))
-            return [new TranscriptRunBuilder().Append("    ").Append("•", TuiToken.Brand2).Append("  ").Append(PresentationInline(nested)).Line()];
-        if (IsDeeperBullet(line)) return [new(PresentationInline(line.TrimEnd()))];
-        if (TryBullet(line, out var bullet))
-            return [new TranscriptRunBuilder().Append("  ").Append("•", TuiToken.Brand2).Append("  ").Append(PresentationInline(bullet)).Line()];
-        if (TryOrdered(line, out var marker, out var ordered))
-            return [new TranscriptRunBuilder().Append("  ").Append(marker, TuiToken.Brand2).Append("  ").Append(PresentationInline(ordered)).Line()];
+        if (TryListItem(line, out var item))
+        {
+            var row = new TranscriptRunBuilder().Append(new string(' ', item.Indent));
+            if (item.Marker is { } number)
+                return [row.Append(number, TuiToken.Brand2).Append("  ").Append(PresentationInline(item.Body)).Line()];
+            var (glyph, tone, ink) = BulletGlyph(item);
+            var text = PresentationInline(ItemText(item));
+            return [row.Append(glyph, tone).Append("  ").Append(ink is { } soft ? Tone(text, soft) : text).Line()];
+        }
         return [new(PresentationInline(line))];
     }
+
+    /// <summary>Re-tones the plain-ink runs of a fragment; styled runs (code, links) keep their own colour.</summary>
+    private static IReadOnlyList<TranscriptRun> Tone(IReadOnlyList<TranscriptRun> runs, TuiToken ink) =>
+        runs.Select(run => run.Token == TuiToken.Ink ? run with { Token = ink } : run).ToList();
 
     /// <summary>
     /// Inline runs for one fragment. Parsing goes through Markdig (CommonMark), so nesting,

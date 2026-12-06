@@ -406,6 +406,8 @@ internal static class TgAnsiPaint
         List<(int Start, int End, Attr Accent)> matches)
     {
         var ink = TgPalette.Attr(TuiToken.Ink);
+        // Quotes and finished tasks sit one step softer than body text; data still reads as data there.
+        var soft = TgPalette.Attr(TuiToken.Soft);
         var result = new List<TgSpan>(source.Count + matches.Count);
         var cursor = 0;
         foreach (var span in source)
@@ -413,7 +415,7 @@ internal static class TgAnsiPaint
             var spanStart = cursor;
             var spanEnd = cursor + span.Text.Length;
             cursor = spanEnd;
-            if (!span.Attr.Equals(ink))
+            if (!span.Attr.Equals(ink) && !span.Attr.Equals(soft))
             {
                 result.Add(span);
                 continue;

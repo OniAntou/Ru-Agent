@@ -78,6 +78,14 @@ internal static partial class MarkdigInline
                     // The label is what a terminal can show; the URL stays out of the row so
                     // a long link cannot push the prose off the viewport.
                     Append(link.FirstChild, runs, style with { Token = TuiToken.Brand });
+                    if (!link.IsImage && LinkHost(link.Url) is { } host
+                        && !string.Concat(link.Descendants<LiteralInline>()).Contains(host, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // The host tells where a link goes without letting a long URL push the
+                        // prose off the viewport.
+                        Add(runs, $" ({host})", style with { Dim = true });
+                    }
+
                     break;
                 case AutolinkInline autolink:
                     Add(runs, autolink.Url, style with { Token = TuiToken.Brand });
@@ -93,6 +101,11 @@ internal static partial class MarkdigInline
             }
         }
     }
+
+    private static string? LinkHost(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && uri.Host.Length > 0
+            ? uri.Host
+            : null;
 
     private static RunStyle StyleFor(EmphasisInline emphasis, RunStyle style) => emphasis.DelimiterChar switch
     {

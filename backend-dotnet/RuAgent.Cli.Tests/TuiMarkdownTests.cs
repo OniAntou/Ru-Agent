@@ -95,11 +95,11 @@ public sealed class TuiMarkdownTests
     }
 
     [Fact]
-    public void ALinkKeepsItsLabelAndDropsTheTarget()
+    public void ALinkKeepsItsLabelAndShowsOnlyTheHost()
     {
         using var _ = Level();
 
-        Assert.Equal("see docs", Assert.Single(new TuiMarkdown().RenderLine("see [docs](https://example.com)", 80)));
+        Assert.Equal("see docs (example.com)", Assert.Single(new TuiMarkdown().RenderLine("see [docs](https://example.com)", 80)));
     }
 
     [Fact]

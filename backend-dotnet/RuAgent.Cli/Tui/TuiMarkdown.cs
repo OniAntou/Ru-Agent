@@ -163,13 +163,13 @@ public sealed partial class TuiMarkdown
 
         if (TryQuote(line, out var quote))
         {
-            return Wrap(TuiPalette.DimPaint(Gutter) + RenderInline(quote, width, false), width, TuiText.VisibleWidth(Gutter));
+            return Wrap(TuiPalette.DimPaint(Gutter) + RenderInline(quote, width, false, TuiToken.Soft), width, TuiText.VisibleWidth(Gutter));
         }
 
         if (TryHeading(line, out var heading, out var level))
         {
             var body = RenderInline(heading, width, false);
-            return Wrap(TuiPalette.Paint(level == 1 ? TuiPalette.BoldPaint(body) : body, TuiToken.Warn), width, 0);
+            return Wrap(TuiPalette.Paint(TuiPalette.BoldPaint(body), HeadingToken(level)), width, 0);
         }
 
         if (TryTable(line, out var table))
@@ -177,24 +177,17 @@ public sealed partial class TuiMarkdown
             return Wrap(RenderInline(table, width, false), width, 0);
         }
 
-        if (TryNestedBullet(line, out var nested))
+        if (TryListItem(line, out var item))
         {
-            return Wrap("    " + TuiPalette.Paint("•", TuiToken.Brand2) + "  " + RenderInline(nested, width, false), width, 7);
-        }
+            var pad = new string(' ', item.Indent);
+            if (item.Marker is { } number)
+            {
+                return Wrap(pad + TuiPalette.Paint(number, TuiToken.Brand2) + "  " + RenderInline(item.Body, width, false),
+                    width, item.Indent + number.Length + 2);
+            }
 
-        if (IsDeeperBullet(line))
-        {
-            return Wrap(RenderInline(line.TrimEnd(), width, false), width, 0);
-        }
-
-        if (TryBullet(line, out var bullet))
-        {
-            return Wrap("  " + TuiPalette.Paint("•", TuiToken.Brand2) + "  " + RenderInline(bullet, width, false), width, 5);
-        }
-
-        if (TryOrdered(line, out var marker, out var ordered))
-        {
-            return Wrap("  " + TuiPalette.Paint(marker, TuiToken.Brand2) + "  " + RenderInline(ordered, width, false), width, 2 + marker.Length + 2);
+            var (glyph, tone, ink) = BulletGlyph(item);
+            return Wrap(pad + TuiPalette.Paint(glyph, tone) + "  " + RenderInline(ItemText(item), width, false, ink), width, item.Indent + 3);
         }
 
         return Wrap(RenderInline(line, width, false), width, 0);
@@ -226,12 +219,14 @@ public sealed partial class TuiMarkdown
     /// Renders inline markdown. <paramref name="continuesWord"/> says the fragment starts
     /// in the middle of a word, which is what tells a bold closer from a bold opener.
     /// </summary>
-    public static string RenderInline(string text, int width, bool continuesWord)
+    public static string RenderInline(string text, int width, bool continuesWord, TuiToken? ink = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         return string.Concat(PresentationInline(text, continuesWord).Select(run => run.Dim
             ? TuiPalette.DimPaint(run.Text)
-            : TuiPalette.Paint(run.Bold ? TuiPalette.BoldPaint(run.Text) : run.Text, run.Token)));
+            : TuiPalette.Paint(
+                run.Bold ? TuiPalette.BoldPaint(run.Text) : run.Text,
+                ink is { } tone && run.Token == TuiToken.Ink ? tone : run.Token)));
     }
 
     private static bool IsMarkerChar(char c) =>
@@ -361,28 +356,19 @@ public sealed partial class TuiMarkdown
         return row.Length > 0;
     }
 
-    /// <summary>An exactly two-space-indented list item, the one nesting level supported.</summary>
-    private static bool TryNestedBullet(string line, out string bullet)
+    /// <summary>One list row: how deep it sits, its number (null for a bullet) and its text.</summary>
+    private readonly record struct ListItem(int Depth, string? Marker, string Body)
     {
-        if (line.Length >= 4
-            && line[0] == ' '
-            && line[1] == ' '
-            && (line[2] is '-' or '*' or '+')
-            && line[3] == ' ')
-        {
-            bullet = line[4..].TrimEnd();
-            return true;
-        }
-
-        bullet = string.Empty;
-        return false;
+        /// <summary>Leading cells: two for the top level, two more for each level below.</summary>
+        public int Indent => 2 + 2 * Depth;
     }
 
     /// <summary>
-    /// A list item indented four spaces or more: past the supported nesting level, so it
-    /// falls back to plain indented text instead of a bullet at the wrong depth.
+    /// A bullet or numbered item at any depth. The leading spaces set the depth, so a child
+    /// written under a numbered item (three spaces) lands one level down just like a child
+    /// written under a bullet (two spaces).
     /// </summary>
-    private static bool IsDeeperBullet(string line)
+    private static bool TryListItem(string line, out ListItem item)
     {
         var spaces = 0;
         while (spaces < line.Length && line[spaces] == ' ')
@@ -390,11 +376,48 @@ public sealed partial class TuiMarkdown
             spaces++;
         }
 
-        return spaces >= 4
-            && spaces + 1 < line.Length
-            && (line[spaces] is '-' or '*' or '+')
-            && line[spaces + 1] == ' ';
+        var depth = Math.Min(4, spaces / 2);
+        if (TryBullet(line, out var bullet))
+        {
+            item = new ListItem(depth, null, bullet);
+            return true;
+        }
+
+        if (TryOrdered(line, out var marker, out var ordered))
+        {
+            item = new ListItem(depth, marker, ordered);
+            return true;
+        }
+
+        item = default;
+        return false;
     }
+
+    /// <summary>
+    /// The bullet glyph, its tone and the tone for the item's own text. A task item swaps the
+    /// bullet for its state: done work recedes, open work stays at body weight.
+    /// </summary>
+    private static (string Glyph, TuiToken Tone, TuiToken? Ink) BulletGlyph(ListItem item)
+    {
+        if (item.Body.StartsWith("[x] ", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("✓", TuiToken.Ok, TuiToken.Soft);
+        }
+
+        if (item.Body.StartsWith("[ ] ", StringComparison.Ordinal))
+        {
+            return ("○", TuiToken.Meta, null);
+        }
+
+        return (item.Depth >= 2 ? "◦" : "•", TuiToken.Brand2, null);
+    }
+
+    /// <summary>The item's text with a leading task checkbox taken off.</summary>
+    private static string ItemText(ListItem item) =>
+        item.Marker is null && BulletGlyph(item).Glyph is "✓" or "○" ? item.Body[4..] : item.Body;
+
+    /// <summary>Headings one and two are the section voice; deeper ones step back to grey.</summary>
+    private static TuiToken HeadingToken(int level) => level <= 2 ? TuiToken.Warn : TuiToken.Soft;
 
     private static bool TryOrdered(string line, out string marker, out string body)
     {

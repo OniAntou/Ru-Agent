@@ -101,7 +101,7 @@ public sealed class TuiDataToneNumberTests
         Assert.Contains(runs, run => run.Text == "2.5%" && run.Bold && run.Token == TuiToken.Bright);
         Assert.Contains(runs, run => run.Text == "$12.50" && run.Token == TuiToken.Ok);
         Assert.Contains(runs, run => run.Text == "08/11/2026" && run.Token == TuiToken.Brand);
-        Assert.Equal("2.5% and $12.50 and 08/11/2026", string.Concat(runs.Select(run => run.Text)));
+        Assert.Equal("2.5% and $12.50 and 08/11/2026 (example.test)", string.Concat(runs.Select(run => run.Text)));
     }
 
     [Fact]

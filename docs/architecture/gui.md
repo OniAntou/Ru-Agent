@@ -850,6 +850,8 @@ While a reply streams, the view renders it every 50ms and `ReplyTextPacer`
 reveals a fifth of the backlog per render, ending on a word, so provider bursts
 read as typing. Tool activity, steering, settle, reload and adoption flush the
 full text first; with Windows animations off each render shows all of it.
+`ReplyTextPacing` owns what is owed and when to render it; `ChatView` keeps only
+the timer and the render itself.
 
 Markdown headings scale from the selected body size: H1 adds 6px, H2 4px,
 H3 2px and H4 1px; H5/H6 retain body size. Semibold weight and heading-specific

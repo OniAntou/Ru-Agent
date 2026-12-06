@@ -52,9 +52,7 @@ namespace RuApp.Views
         private readonly List<PendingRunActivity> _pendingAgentActivities = new();
         private DispatcherQueueTimer? _activityFlushTimer;
         private DispatcherQueueTimer? _replyTextApplyTimer;
-        private ChatMessageItem? _pendingReplyMessage;
-        private string? _pendingReplyText;
-        private long _lastReplyTextApplyTick;
+        private readonly Services.ReplyTextPacing _replyPacing = new();
 
         private void OnAgentActivityReceived(object? sender, AgentRunActivityEventArgs activity)
         {
@@ -678,22 +676,21 @@ namespace RuApp.Views
             if (snapshot.ResetOffset is not null
                 || !string.Equals(_activeAgentAssistantMessage.Content, snapshot.Text, StringComparison.Ordinal))
             {
-                // Text renders retain unchanged Markdown blocks; changed tails render on
-                // a cadence instead of per delta, and ReplyTextPacer spreads a burst over
-                // a few of those renders. The newest text is deferred, never dropped:
-                // every settle path flushes it in full.
-                long elapsed = Environment.TickCount64 - _lastReplyTextApplyTick;
-                long cadence = (long)Services.UiTiming.StreamTextRefresh.TotalMilliseconds;
+                // Text renders retain unchanged Markdown blocks; ReplyTextPacing paces
+                // the changed tail (see there).
                 if (snapshot.ResetOffset is not null)
                 {
                     ApplyReplyText(_activeAgentAssistantMessage, snapshot.Text, snapshot.ResetOffset);
                 }
                 else
                 {
-                    _pendingReplyMessage = _activeAgentAssistantMessage;
-                    _pendingReplyText = snapshot.Text;
-                    if (elapsed >= cadence) StepPendingReplyText();
-                    else SchedulePendingReplyText(cadence - elapsed);
+                    long delay = _replyPacing.Defer(
+                        _activeAgentAssistantMessage,
+                        snapshot.Text,
+                        Environment.TickCount64,
+                        (long)Services.UiTiming.StreamTextRefresh.TotalMilliseconds);
+                    if (delay == 0) StepPendingReplyText();
+                    else SchedulePendingReplyText(delay);
                 }
             }
 
@@ -716,9 +713,7 @@ namespace RuApp.Views
             }
 
             _replyTextApplyTimer?.Stop();
-            _pendingReplyMessage = null;
-            _pendingReplyText = null;
-            _lastReplyTextApplyTick = Environment.TickCount64;
+            _replyPacing.MarkApplied(Environment.TickCount64);
             if (resetOffset is { } offset)
             {
                 _segmentFrozenLength = AgentLiveSegmentBuilder.Reset(message, offset, _segmentFrozenLength);
@@ -750,67 +745,26 @@ namespace RuApp.Views
             StepPendingReplyText();
         }
 
-        /// <summary>
-        /// Shows the next paced slice of the pending text and schedules the rest. Anything
-        /// pacing cannot continue (the last slice, rewritten text, animations off) goes
-        /// through <see cref="FlushPendingReplyText"/>, which owns the guards.
-        /// </summary>
+        /// <summary>Shows the next paced slice and schedules the rest, or flushes when pacing cannot continue.</summary>
         private void StepPendingReplyText()
         {
-            var message = _pendingReplyMessage;
-            var text = _pendingReplyText;
-            var content = message?.Content ?? string.Empty;
-            if (message is null || text is null
-                || !ReferenceEquals(message, _activeAgentAssistantMessage)
-                || !message.IsStreaming
-                || !Services.UiTiming.AnimationsEnabled
-                || text.Length <= _replyTextBase
-                || !text.AsSpan(_replyTextBase).StartsWith(content, StringComparison.Ordinal))
+            if (_replyPacing.NextSlice(_activeAgentAssistantMessage, _replyTextBase, Services.UiTiming.AnimationsEnabled)
+                is not { } slice)
             {
                 FlushPendingReplyText();
                 return;
             }
 
-            int next = Services.ReplyTextPacer.Next(text, _replyTextBase + content.Length);
-            if (next >= text.Length)
-            {
-                FlushPendingReplyText();
-                return;
-            }
-
-            ApplyReplyText(message, text[..next]);
-            _pendingReplyMessage = message;
-            _pendingReplyText = text;
+            ApplyReplyText(slice.Message, slice.Text);
+            _replyPacing.Keep(slice.Message, slice.Target);
             SchedulePendingReplyText((long)Services.UiTiming.StreamTextRefresh.TotalMilliseconds);
         }
 
         private void FlushPendingReplyText()
         {
             _replyTextApplyTimer?.Stop();
-            var message = _pendingReplyMessage;
-            var text = _pendingReplyText;
-            _pendingReplyMessage = null;
-            _pendingReplyText = null;
-            if (message is null || text is null
-                || !ReferenceEquals(message, _activeAgentAssistantMessage))
-            {
-                return;
-            }
-
-            // The turn settled between the delta and this tick: the settle path
-            // already wrote the final text (and may have written more than this
-            // snapshot), so a stale deferred render must not overwrite it.
-            if (!message.IsStreaming)
-            {
-                return;
-            }
-
-            if (string.Equals(message.Content, text, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            ApplyReplyText(message, text);
+            if (_replyPacing.TakeFlush(_activeAgentAssistantMessage) is { } owed)
+                ApplyReplyText(owed.Message, owed.Target);
         }
 
         private void SuspendAgentFeedUpdates()
@@ -818,8 +772,7 @@ namespace RuApp.Views
             StopAllTextSweeps();
             _activityFlushTimer?.Stop();
             _replyTextApplyTimer?.Stop();
-            _pendingReplyMessage = null;
-            _pendingReplyText = null;
+            _replyPacing.Clear();
             _pendingAgentActivities.Clear();
         }
 

@@ -25,18 +25,19 @@ public sealed class StreamingMotionContractTests
         // message it carries is still the active one before touching the model.
         var tick = GuiSource.MethodBody(code, "OnReplyTextApplyTick");
         Assert.Contains("StepPendingReplyText", tick, StringComparison.Ordinal);
+        // ReplyTextPacing owns the decisions (ReplyTextPacingTests covers them); the view
+        // must route every step and flush through it with the active message.
         var step = GuiSource.MethodBody(code, "StepPendingReplyText");
-        Assert.Contains("ReplyTextPacer.Next", step, StringComparison.Ordinal);
+        Assert.Contains("_replyPacing.NextSlice(_activeAgentAssistantMessage", step, StringComparison.Ordinal);
         Assert.Contains("FlushPendingReplyText", step, StringComparison.Ordinal);
         Assert.Contains("SchedulePendingReplyText", step, StringComparison.Ordinal);
         Assert.Contains("UiTiming.AnimationsEnabled", step, StringComparison.Ordinal);
         var flush = GuiSource.MethodBody(code, "FlushPendingReplyText");
-        Assert.Contains("_pendingReplyText", flush, StringComparison.Ordinal);
-        Assert.Contains(
-            "ReferenceEquals(message, _activeAgentAssistantMessage)",
-            flush,
-            StringComparison.Ordinal);
+        Assert.Contains("_replyPacing.TakeFlush(_activeAgentAssistantMessage)", flush, StringComparison.Ordinal);
         Assert.Contains("ApplyReplyText", flush, StringComparison.Ordinal);
+        var pacing = GuiSource.Text("Services", "ReplyTextPacing.cs");
+        Assert.Contains("ReplyTextPacer.Next", GuiSource.MethodBody(pacing, "NextSlice"), StringComparison.Ordinal);
+        Assert.Contains("ReferenceEquals(message, active)", pacing, StringComparison.Ordinal);
 
         // One render moves content, live tail and scroll together.
         var applyText = GuiSource.MethodBody(code, "ApplyReplyText");

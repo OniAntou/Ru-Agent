@@ -63,6 +63,17 @@ public sealed partial class AgentSlashCommands
                 await _err.WriteLineAsync("invalid_provider: use a provider name from /provider.").ConfigureAwait(false);
                 return;
             }
+            if (provider.SignInOnly)
+            {
+                // The ChatGPT plan signs in through the browser; an existing sign-in is kept.
+                var signedIn = states.TryGetValue(provider.Choice, out var hasPlan) && hasPlan;
+                if (!signedIn && !await SignInToChatGptAsync(ct).ConfigureAwait(false)) return;
+                await _settingsClient.UpdateAsync(new JsonObject { ["backend"] = provider.Choice }, ct).ConfigureAwait(false);
+                await _humanOut.WriteLineAsync(TuiPalette.Ok($"✓ Provider selected: {provider.DisplayName}")).ConfigureAwait(false);
+                await _humanOut.FlushAsync().ConfigureAwait(false);
+                await PromptModelForBackendAsync(provider.Choice, provider.DisplayName, ct).ConfigureAwait(false);
+                return;
+            }
             if (SecretPanelPrompt is null && SecretPrompt is null)
             {
                 await _err.WriteLineAsync("interactive_required: /provider needs a masked key prompt.").ConfigureAwait(false);

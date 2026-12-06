@@ -546,11 +546,13 @@ public sealed class ProviderModelPickerProjectionTests
     [Fact]
     public void Provider_group_definitions_are_presentation_only()
     {
-        Assert.Single(ProviderGroupDefinitions.All);
+        // The custom endpoint and the browser-signed-in ChatGPT plan (ADR 0060) are fixed.
+        Assert.Equal(["custom", "chatgpt"], ProviderGroupDefinitions.All.Select(definition => definition.Alias));
         Assert.Equal(
-            new[] { 0 },
+            new[] { 0, 1 },
             ProviderGroupDefinitions.All.Select(definition => definition.Order));
         Assert.Equal("custom", ProviderGroupDefinitions.ByAlias["custom"].Alias);
+        Assert.Equal("ChatGPT", ProviderGroupDefinitions.ByAlias["chatgpt"].Backend);
         Assert.Equal("Custom OpenAI", ProviderGroupDefinitions.ByBackend["Custom OpenAI"].Backend);
         Assert.All(ProviderGroupDefinitions.All, definition =>
         {

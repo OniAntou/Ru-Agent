@@ -88,6 +88,32 @@ public static class AgentFailureCopy
             "the provider session data was rejected",
             "check the API key and model, then retry");
 
+        // The ChatGPT plan signs in through the browser and has no API key (ADR 0060).
+        Add(table, ["chatgpt_sign_in_required"],
+            "ChatGPT sign-in needed",
+            "the ChatGPT plan is signed out, or OpenAI ended the sign-in",
+            "sign in again with /provider chatgpt (or Settings › Providers), then retry");
+        Add(table, ["chatgpt_token_unavailable"],
+            "ChatGPT sign-in unreachable",
+            "OpenAI's sign-in service did not answer the token refresh",
+            "retry in a moment; the ChatGPT sign-in itself is kept");
+        Add(table, ["chatgpt_client_invalid"],
+            "ChatGPT refused Ru's registration",
+            "OpenAI no longer accepts the client id Ru registered",
+            "sign in again with /provider chatgpt; Ru registers anew");
+        Add(table, ["chatgpt_sign_in_rejected"],
+            "ChatGPT refused the sign-in",
+            "OpenAI refused the saved ChatGPT sign-in with a named error",
+            "sign in again with /provider chatgpt, then retry");
+        Add(table, ["chatgpt_plan_not_granted"],
+            "ChatGPT plan not available to apps",
+            "OpenAI did not let Ru use this account's plan (a Free plan, for example)",
+            "sign in with a Plus or Pro account via /provider chatgpt, or choose an API key provider");
+        Add(table, ["chatgpt_session_too_large"],
+            "ChatGPT sign-in too large",
+            "the refresh token does not fit Windows Credential Manager",
+            "sign in again with /provider chatgpt; if it repeats, use an API key provider");
+
         // Provider rate limits and transport.
         Add(table, ["provider_quota_exhausted", "quota_exhausted"],
             "Provider quota exhausted",

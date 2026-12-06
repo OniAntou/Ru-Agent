@@ -62,7 +62,11 @@ namespace RuApp.Views
 
         public SettingsView()
         {
-            ViewModel = new SettingsViewModel(DispatchToUi);
+            ViewModel = new SettingsViewModel(DispatchToUi)
+            {
+                // ChatGPT sign-in opens OpenAI's page in the user's own browser (ADR 0060).
+                OpenBrowser = async uri => await Windows.System.Launcher.LaunchUriAsync(uri),
+            };
             Rules = new ViewModels.ApprovalRulesViewModel(() => _rulesClient(), () => _rulesWorkspaces());
             this.InitializeComponent();
             InitializeSettingsLayout();

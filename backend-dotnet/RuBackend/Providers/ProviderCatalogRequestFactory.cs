@@ -26,7 +26,7 @@ public static class ProviderCatalogRequestFactory
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", RequireCredential(credential));
             }
         }
-        else if (selection.Alias == "openai")
+        else if (selection.Alias == "openai" || selection.IsChatGptPlan)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", RequireCredential(credential));
         else if (selection.Alias == "anthropic")
         {

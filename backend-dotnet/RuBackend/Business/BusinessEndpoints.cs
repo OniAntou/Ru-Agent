@@ -25,6 +25,7 @@ public static partial class BusinessEndpoints
         app.MapPost("/settings/provider/key", SaveValidatedProviderKeyAsync);
         app.MapPost("/settings/provider/remove", RemoveProviderAsync);
         app.MapGet("/settings/models-dev-keys", GetModelsDevKeysAsync);
+        MapChatGptPlan(app);
         app.MapGet("/sessions", ListSessionsAsync);
         MapSessionHistory(app);
         app.MapPost("/sessions/new", CreateSessionAsync);
@@ -42,6 +43,7 @@ public static partial class BusinessEndpoints
         ISettingsStore settings,
         ICredentialStore credentials,
         ProviderCatalogService catalog,
+        RuBackend.Providers.ChatGptPlan.ChatGptPlanSession chatGptPlan,
         ILoggerFactory loggers,
         CancellationToken cancellationToken)
     {
@@ -84,6 +86,10 @@ public static partial class BusinessEndpoints
             }
 
             response[RuBackend.Providers.WebSearchProviderSettings.KeysField] = webSearchKeys;
+            // Whether the ChatGPT plan is signed in, and as whom; its tokens never leave the vault.
+            var plan = await chatGptPlan.ReadAccountAsync(cancellationToken).ConfigureAwait(false);
+            response["has_chatgpt_plan"] = plan.SignedIn;
+            response["chatgpt_plan_email"] = plan.Email;
             return Results.Json(response);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -634,6 +640,7 @@ public static partial class BusinessEndpoints
         "Custom OpenAI" => "custom",
         "OpenAI" => "openai",
         "Anthropic" => "anthropic",
+        RuBackend.Providers.ChatGptPlan.ChatGptPlan.Backend => RuBackend.Providers.ChatGptPlan.ChatGptPlan.Alias,
         _ when RuBackend.Providers.ProviderSelection.IsModelsDevBackend(backend) => backend,
         _ when RuBackend.Providers.CustomProviders.IsCustomBackend(backend) => backend,
         _ => string.Empty,

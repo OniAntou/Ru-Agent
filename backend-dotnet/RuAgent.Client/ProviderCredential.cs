@@ -15,7 +15,8 @@ public sealed record ProviderCredentialTarget(
     string DisplayName,
     string? KeyField,
     string? ModelsDevId,
-    bool KeyIsOptional = false)
+    bool KeyIsOptional = false,
+    bool SignInOnly = false)
 {
     public bool IsModelsDev => ModelsDevId is not null;
 }
@@ -64,7 +65,8 @@ public static class ProviderCredential
             entry.DisplayName,
             entry.KeyField,
             entry.ModelsDevId,
-            entry.KeyIsOptional);
+            entry.KeyIsOptional,
+            entry.SignInOnly);
     }
 
     /// <summary>
@@ -102,6 +104,9 @@ public static class ProviderCredential
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(apiKey);
+        // The ChatGPT plan is signed in through the browser; it has no key to store.
+        if (target.SignInOnly)
+            throw new ArgumentException("This provider signs in through the browser and takes no key.", nameof(target));
 
         return target.IsModelsDev
             ? new Dictionary<string, string>(StringComparer.Ordinal)

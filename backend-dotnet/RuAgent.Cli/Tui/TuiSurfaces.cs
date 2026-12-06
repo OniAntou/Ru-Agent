@@ -59,6 +59,7 @@ public static class TuiSurfaces
         ("openai", "openai", "OpenAI"),
         ("anthropic", "anthropic", "Anthropic"),
         ("custom", "custom", "Custom OpenAI"),
+        ("chatgpt", "chatgpt", "ChatGPT plan"),
     ];
 
     /// <summary>
@@ -643,6 +644,7 @@ public static class TuiSurfaces
         {
             "openai" or "openai api" => "openai",
             "anthropic" or "anthropic claude" or "claude" => "anthropic",
+            "chatgpt" or "chatgpt plan" or "chatgpt subscription" => "chatgpt",
             "custom" or "custom openai" or "custom openai api" => "custom",
             _ => string.Empty,
         };

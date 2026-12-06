@@ -743,6 +743,20 @@ public sealed partial class SettingsViewModelTests
             return Task.FromResult(true);
         }
 
+        public RuAgent.Client.ChatGptSignInResult ChatGptResult { get; set; } = new("signed_in", null, "user@example.com");
+
+        public List<Uri> OpenedPages { get; } = new();
+
+        public async Task<RuAgent.Client.ChatGptSignInResult> SignInWithChatGptAsync(
+            Func<Uri, Task> openBrowser, CancellationToken cancellationToken)
+        {
+            var page = new Uri("https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client");
+            OpenedPages.Add(page);
+            await openBrowser(page);
+            if (ChatGptResult.SignedIn) Settings.HasChatGptPlan = true;
+            return ChatGptResult;
+        }
+
         public async Task WaitForSaveAsync()
         {
             await _saved.Task.WaitAsync(TimeSpan.FromSeconds(5));

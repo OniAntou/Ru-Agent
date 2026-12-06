@@ -10,7 +10,7 @@ public sealed record ProviderSelection(string Backend, string Alias, string Prot
 {
     public Uri ModelsUri => Alias switch
     {
-        "openai" => new Uri("https://api.openai.com/v1/models"),
+        "openai" or ChatGptPlan.ChatGptPlan.Alias => new Uri("https://api.openai.com/v1/models"),
         "anthropic" => new Uri("https://api.anthropic.com/v1/models"),
         // OpenCode publishes its model list beside the protocol root, so the
         // published chat base cannot serve /models. The override is keyed by
@@ -21,7 +21,8 @@ public sealed record ProviderSelection(string Backend, string Alias, string Prot
     };
     public Uri CompletionUri => Alias switch
     {
-        "openai" => new Uri("https://api.openai.com/v1/responses"),
+        // The ChatGPT plan calls the public Responses API with the plan's token (ADR 0060).
+        "openai" or ChatGptPlan.ChatGptPlan.Alias => new Uri("https://api.openai.com/v1/responses"),
         "anthropic" => new Uri("https://api.anthropic.com/v1/messages"),
         // A named custom provider may speak the Anthropic protocol at its own base (ADR 0034).
         _ when Protocol == ProviderProtocols.AnthropicMessages => new(BaseUri.AbsoluteUri.TrimEnd('/') + "/messages"),
@@ -39,7 +40,10 @@ public sealed record ProviderSelection(string Backend, string Alias, string Prot
     /// OpenAI stays exempt because a keyless local endpoint is a supported
     /// configuration.
     /// </summary>
-    public bool RequiresCredential => Alias is "openai" or "anthropic" || IsModelsDev;
+    public bool RequiresCredential => Alias is "openai" or "anthropic" or ChatGptPlan.ChatGptPlan.Alias || IsModelsDev;
+
+    /// <summary>The ChatGPT plan: its credential is a refreshed access token, never a stored key (ADR 0060).</summary>
+    public bool IsChatGptPlan => Alias == ChatGptPlan.ChatGptPlan.Alias;
 
     public bool IsModelsDev => IsModelsDevBackend(Backend);
 
@@ -82,6 +86,7 @@ public sealed record ProviderSelection(string Backend, string Alias, string Prot
             "Custom OpenAI" => "custom_api_key",
             "OpenAI" => "openai_api_key",
             "Anthropic" => "anthropic_api_key",
+            ChatGptPlan.ChatGptPlan.Backend => ChatGptPlan.ChatGptPlan.RefreshAccount,
             _ => null,
         };
     }
@@ -154,6 +159,9 @@ public sealed record ProviderSelection(string Backend, string Alias, string Prot
             "Custom OpenAI" => ("custom", "chat_completions", settings.CustomUrl, settings.CustomModel, "custom_api_key"),
             "OpenAI" => ("openai", "openai_responses", "https://api.openai.com/v1", settings.OpenAiModel, "openai_api_key"),
             "Anthropic" => ("anthropic", "anthropic_messages", "https://api.anthropic.com/v1", settings.AnthropicModel, "anthropic_api_key"),
+            // The plan's model is the generic selection, like a Models.dev provider's.
+            ChatGptPlan.ChatGptPlan.Backend => (ChatGptPlan.ChatGptPlan.Alias, "openai_responses", "https://api.openai.com/v1",
+                settings.Model, ChatGptPlan.ChatGptPlan.RefreshAccount),
             _ => throw new ArgumentException("Unsupported model provider."),
         };
         if (!Uri.TryCreate(url.TrimEnd('/'), UriKind.Absolute, out var uri)

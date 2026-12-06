@@ -2,7 +2,7 @@
 
 The canonical public surface is
 [`backend-dotnet/public-route-contract.json`](../backend-dotnet/public-route-contract.json):
-61 HTTP method/path pairs and no WebSocket route. ASP.NET Core is the only
+64 HTTP method/path pairs and no WebSocket route. ASP.NET Core is the only
 public owner, and every entry is `aspnet-direct`. The 36 Agent v1 routes under
 `/agent/v1/*` (including the run-independent skills catalog/preferences and the user plugin list, settings and pinned GitHub install)
 and the `POST /host/shutdown` route are active alongside the
@@ -21,6 +21,14 @@ preserving an existing key on rejection or unavailable validation, and records
 the outcome in `provider_key_status`.
 It shares the normal loopback/bearer boundary and settings transaction gate. GUI
 does not fall back to `POST /settings` when an older Host lacks this route.
+
+`POST /settings/provider/sign-in` with `{"backend_choice":"chatgpt"}` starts the
+ChatGPT plan's browser sign-in (ADR 0060); any other provider is refused with
+`provider_sign_in_unsupported`. It returns a flow id with OpenAI's authorize URL; the client
+opens it in the system browser. `GET /settings/provider/sign-in/{flowId}`
+reports `pending`, `signed_in`, `failed` (with a bounded code) or `canceled`, and
+`POST /settings/provider/sign-in/{flowId}/cancel` abandons it. The Host owns
+the loopback callback and every token; sign-out uses `POST /settings/provider/remove`.
 
 Session history adds `/sessions/page` for paged summaries,
 `/sessions/{sessionId}/messages` for bounded retained-message pages and

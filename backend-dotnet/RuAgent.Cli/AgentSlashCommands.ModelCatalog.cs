@@ -71,6 +71,8 @@ public sealed partial class AgentSlashCommands
         // reachable without one, so a configured URL is enough there.
         AddFixedProviderWhenSignedIn(requests, settings, "OpenAI", "openai", "OpenAI");
         AddFixedProviderWhenSignedIn(requests, settings, "Anthropic", "anthropic", "Anthropic");
+        if (HasStoredKey(settings, "has_chatgpt_plan"))
+            AddGroupRequest(requests, new ModelGroupRequest("ChatGPT", "chatgpt", "ChatGPT plan", IsCurrent: false));
         if (HasStoredKey(settings, "has_custom_api_key") || HasCustomEndpoint(settings)
             || string.Equals(currentBackend, "Custom OpenAI", StringComparison.OrdinalIgnoreCase))
         {
@@ -465,6 +467,7 @@ public sealed partial class AgentSlashCommands
         {
             var value when string.Equals(value, "OpenAI", StringComparison.OrdinalIgnoreCase) => "openai",
             var value when string.Equals(value, "Anthropic", StringComparison.OrdinalIgnoreCase) => "anthropic",
+            var value when string.Equals(value, "ChatGPT", StringComparison.OrdinalIgnoreCase) => "chatgpt",
             var value when string.Equals(value, "Custom OpenAI", StringComparison.OrdinalIgnoreCase) => "custom",
             var value when value.StartsWith(ProviderCredential.ModelsDevPrefix, StringComparison.OrdinalIgnoreCase)
                 => ProviderCredential.ModelsDevPrefix
@@ -477,6 +480,7 @@ public sealed partial class AgentSlashCommands
         {
             var value when string.Equals(value, "OpenAI", StringComparison.OrdinalIgnoreCase) => "OpenAI",
             var value when string.Equals(value, "Anthropic", StringComparison.OrdinalIgnoreCase) => "Anthropic",
+            var value when string.Equals(value, "ChatGPT", StringComparison.OrdinalIgnoreCase) => "ChatGPT plan",
             var value when string.Equals(value, "Custom OpenAI", StringComparison.OrdinalIgnoreCase) => "Custom",
             var value when value.StartsWith(ProviderCredential.ModelsDevPrefix, StringComparison.OrdinalIgnoreCase)
                 => names.TryGetValue(value[ProviderCredential.ModelsDevPrefix.Length..].Trim(), out var name)

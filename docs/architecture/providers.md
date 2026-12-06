@@ -360,6 +360,26 @@ marker fails closed as `provider_selection_invalid`, and children inherit it
 with the parent's selection but never consult. Settings saves carry the two
 fields together: two strings select, two nulls clear, a half is rejected.
 
+## ChatGPT Plan
+
+The `ChatGPT` provider (alias `chatgpt`) runs on the signed-in user's ChatGPT
+plan through OpenAI's "Sign in with ChatGPT" token sharing
+([ADR 0060](../adr/0060-chatgpt-plan-provider.md)). It speaks `openai_responses`
+to `https://api.openai.com/v1/responses`, like `openai`, but is a separate
+provider: its own credential, catalog scope and pin, and never a fallback for an
+API key or the reverse.
+
+`ChatGptPlanSession` in the Host owns the browser sign-in (loopback callback on
+`127.0.0.1`, PKCE, state and nonce checks) and every token. The refresh token
+(`chatgpt_plan_refresh`) and the registration (`chatgpt_plan_client`: host id,
+issued client id, sign-in id, email) live in Windows Credential Manager. Access
+tokens stay in memory. Refreshes are serialized Host-wide because each refresh
+rotates the refresh token. The credential revision that catalogs and pins
+compare is the sign-in id, not the token. A run's cached snapshot is returned
+with a current access token on every step (`ProviderBootstrapData.WithCredential`)
+while its pin stays the same. A lost sign-in ends with `chatgpt_sign_in_required`,
+and a plan usage limit ends with `provider_quota_exhausted`.
+
 ## Provider Continuation
 
 The bounded, typed, encrypted `InternalOnly` payload holding exact provider

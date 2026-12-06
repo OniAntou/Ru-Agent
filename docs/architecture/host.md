@@ -90,7 +90,7 @@ file, terminal and network actions stay in the Broker. Behaviour and limits:
 
 The canonical Public Contract is
 [`backend-dotnet/public-route-contract.json`](../../backend-dotnet/public-route-contract.json):
-61 HTTP method/path pairs with no WebSocket route (36 `/agent/v1/*` and 25
+64 HTTP method/path pairs with no WebSocket route (36 `/agent/v1/*` and 28
 non-Agent routes); REST and SSE clients authenticate with the desktop secret
 (bearer for HTTP/SSE). ASP.NET Core maps
 every public response and error; `GET /agent/v1/runs/{runId}/events` is SSE

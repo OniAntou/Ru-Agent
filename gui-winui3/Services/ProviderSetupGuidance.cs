@@ -57,6 +57,12 @@ internal static class ProviderSetupGuidance
             "Anthropic",
             settings => settings.HasAnthropicKey,
             "Create a key under API keys in the Anthropic console."),
+        // The ChatGPT plan (ADR 0060) signs in through the browser; its "key" is the sign-in.
+        new(
+            "chatgpt",
+            "ChatGPT plan",
+            settings => settings.HasChatGptPlan,
+            "Choose Continue with ChatGPT under Providers in Settings to sign in."),
         new(
             "custom",
             "Custom endpoint",
@@ -396,6 +402,11 @@ internal static class ProviderSetupGuidance
     internal static string MissingKeyMessage(AppSettingsDto? settings, string? backendChoice)
     {
         string name = DisplayName(backendChoice);
+        if (string.Equals(backendChoice?.Trim(), "chatgpt", StringComparison.OrdinalIgnoreCase))
+        {
+            return "You are not signed in to ChatGPT. Choose Continue with ChatGPT under Providers in Settings.";
+        }
+
         if (settings is null)
         {
             return $"{name} has no API key configured. Open Settings to add one.";

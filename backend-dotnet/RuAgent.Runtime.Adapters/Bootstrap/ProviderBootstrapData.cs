@@ -79,7 +79,7 @@ public sealed record ProviderBootstrapData
     /// </summary>
     public string? SessionHeaderName { get; }
 
-    public string Credential { get; }
+    public string Credential { get; private set; }
 
     public JsonObject? RequestOptions { get; private set; }
 
@@ -99,6 +99,20 @@ public sealed record ProviderBootstrapData
         var copy = (ProviderBootstrapData)MemberwiseClone();
         copy.RequestOptions = (JsonObject)reduced.DeepClone();
         copy.ReducedEffortRequestOptions = null;
+        return copy;
+    }
+
+    /// <summary>
+    /// A copy that sends another credential for the same pinned identity. Used for a
+    /// short-lived token that is refreshed between steps (ADR 0060); everything else the
+    /// pin chose stays as it was.
+    /// </summary>
+    public ProviderBootstrapData WithCredential(string credential)
+    {
+        var checkedCredential = Require(credential, 4096, nameof(credential), allowEmpty: false);
+        if (string.Equals(checkedCredential, Credential, StringComparison.Ordinal)) return this;
+        var copy = (ProviderBootstrapData)MemberwiseClone();
+        copy.Credential = checkedCredential;
         return copy;
     }
 

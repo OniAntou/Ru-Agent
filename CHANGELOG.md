@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(providers)**: Ru can run on a ChatGPT Plus or Pro plan instead of an API key ([ADR 0060](docs/adr/0060-chatgpt-plan-provider.md)).
+  Choose **Continue with ChatGPT** under Settings › Providers, or run `/provider chatgpt` in the terminal, and sign in
+  through OpenAI's "Sign in with ChatGPT" in the browser. The Host keeps the rotating refresh token in Windows Credential
+  Manager and sends a fresh access token on every model step under the run's unchanged pin. The plan's models appear in
+  the model picker. A plan usage limit ends the run with `provider_quota_exhausted`, and a lost sign-in with
+  `chatgpt_sign_in_required`. Neither falls back to an API key. Three routes are new:
+  `POST /settings/provider/sign-in`, `GET /settings/provider/sign-in/{flowId}` and
+  `POST /settings/provider/sign-in/{flowId}/cancel`. Sign-out uses `POST /settings/provider/remove` and revokes the
+  refresh token.
+
 - **feat(gui,harness)**: The session usage table has a Speed column in tokens per second. The harness times each model
   request from its first streamed delta to the end of the call and stores it as `generation_ms` in the request's usage
   payload; a run's speed counts only the requests that were timed, and older runs show a dash. A finished reply also

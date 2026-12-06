@@ -8,7 +8,12 @@ using RuBackend.Business.Settings;
 namespace RuBackend.Providers;
 
 /// <summary>Bounded Host-owned catalog cache. No provider/key/protocol fallback.</summary>
-public sealed partial class ProviderCatalogService(HttpClient http, ICredentialStore credentials, TimeProvider clock, string? modelsDevCacheFile = null)
+public sealed partial class ProviderCatalogService(
+    HttpClient http,
+    ICredentialStore credentials,
+    TimeProvider clock,
+    string? modelsDevCacheFile = null,
+    ChatGptPlan.ChatGptPlanSession? chatGptPlan = null)
 {
     private const int MaximumBytes = 4 * 1024 * 1024;
     private readonly ModelsDevCatalogSource _modelsDevSource = new(http, clock, modelsDevCacheFile);
@@ -415,8 +420,21 @@ public sealed partial class ProviderCatalogService(HttpClient http, ICredentialS
             return await GetCustomProviderAsync(selection, settings, ct).ConfigureAwait(false);
 
         // Reading only this account also invalidates cached metadata on key changes.
-        var credential = selection.Account is null ? "" : await credentials.GetAsync("Ru", selection.Account, ct).ConfigureAwait(false) ?? "";
-        var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(credential)));
+        string credential, revision;
+        string? credentialError = null;
+        try
+        {
+            (credential, revision) = await ProviderCredentialReader.ReadAsync(selection, credentials, chatGptPlan, ct)
+                .ConfigureAwait(false);
+        }
+        catch (ProviderCatalogException error) when (selection.IsChatGptPlan)
+        {
+            // A plan token that cannot be refreshed is this catalog's error, not the caller's.
+            credential = string.Empty;
+            revision = ProviderCredentialReader.Hash(await chatGptPlan!.ReadRevisionAsync(ct).ConfigureAwait(false));
+            credentialError = error.Code;
+        }
+
         var scope = selection.Backend + "\n" + selection.BaseUri.AbsoluteUri;
         Entry entry;
         await _gate.WaitAsync(ct).ConfigureAwait(false);
@@ -449,7 +467,7 @@ public sealed partial class ProviderCatalogService(HttpClient http, ICredentialS
             await _gate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                entry.Error = "catalog_unauthorized";
+                entry.Error = credentialError ?? "catalog_unauthorized";
                 entry.ErrorAt = clock.GetUtcNow();
                 return BuildSnapshot(selection, settings, entry, revision);
             }

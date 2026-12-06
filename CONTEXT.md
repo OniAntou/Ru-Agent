@@ -86,6 +86,15 @@ or substitutes a provider.
 Implementation: [key status](docs/operations/provider-catalog.md#key-status).
 _Avoid_: key validity guarantee, fallback signal
 
+**ChatGPT Plan**:
+The provider `ChatGPT` (alias `chatgpt`): runs paid by the signed-in user's
+ChatGPT plan through OpenAI's "Sign in with ChatGPT", with no API key. The Host
+signs in through the system browser and holds the rotating refresh token. Each
+model step sends a fresh one-hour access token under the run's unchanged pin. It
+is a provider of its own, never a mode of `openai` and never a fallback for it.
+Implementation: [ChatGPT plan](docs/architecture/providers.md#chatgpt-plan) · [ADR 0060](docs/adr/0060-chatgpt-plan-provider.md).
+_Avoid_: ChatGPT API key, Codex login, subscription fallback
+
 **Conversation Branch**:
 A new conversation identity copied from a selected whole-turn prefix. The source
 conversation remains intact. Branches use current workspace files and do not

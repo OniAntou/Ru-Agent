@@ -121,6 +121,7 @@ public sealed partial class SettingsViewModel
 
     private void RefreshProviderManagement()
     {
+        RefreshChatGptPlan();
         IsCustomSignOutVisible = _lastSettings?.HasCustomKey == true;
         IsSavedProviderKeyVisible = ProviderChoice is "openai" or "anthropic";
         var rows = _modelsDevKeyIds.Distinct(StringComparer.OrdinalIgnoreCase)

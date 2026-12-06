@@ -41,18 +41,21 @@ public sealed partial class SettingsTransitionService : ISettingsTransitionServi
     private readonly ICredentialStore _credentials;
     private readonly ProviderCatalogService? _catalog;
     private readonly RuAgent.Harness.Persistence.Privacy.KnownSecretRedactor? _secrets;
+    private readonly Providers.ChatGptPlan.ChatGptPlanSession? _chatGptPlan;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public SettingsTransitionService(
         ISettingsStore settings,
         ICredentialStore credentials,
         ProviderCatalogService? catalog = null,
-        RuAgent.Harness.Persistence.Privacy.KnownSecretRedactor? secrets = null)
+        RuAgent.Harness.Persistence.Privacy.KnownSecretRedactor? secrets = null,
+        Providers.ChatGptPlan.ChatGptPlanSession? chatGptPlan = null)
     {
         _settings = settings;
         _credentials = credentials;
         _catalog = catalog;
         _secrets = secrets;
+        _chatGptPlan = chatGptPlan;
     }
 
     public async Task<SettingsTransitionResult> ApplyAsync(
@@ -216,6 +219,19 @@ public sealed partial class SettingsTransitionService : ISettingsTransitionServi
                     "This provider does not use a stored credential.");
             }
 
+            // The plan's sign-out revokes the refresh token before forgetting it (ADR 0060).
+            if (account == Providers.ChatGptPlan.ChatGptPlan.RefreshAccount)
+            {
+                if (_chatGptPlan is null || !(await _chatGptPlan.ReadAccountAsync(cancellationToken).ConfigureAwait(false)).SignedIn)
+                    return new SettingsTransitionResult(true, "Provider is already signed out.");
+                var revoked = await _chatGptPlan.SignOutAsync(cancellationToken).ConfigureAwait(false);
+                return revoked
+                    ? new SettingsTransitionResult(true, "Signed out of ChatGPT.")
+                    : new SettingsTransitionResult(true,
+                        "Signed out of ChatGPT here. OpenAI did not confirm the revocation; disconnect Ru in ChatGPT settings to be sure.",
+                        "chatgpt_revocation_unconfirmed");
+            }
+
             var existing = await _credentials.GetAsync(
                 ServiceName,
                 account,
@@ -364,6 +380,7 @@ public sealed partial class SettingsTransitionService : ISettingsTransitionServi
         _ when CustomProviders.IsCustomBackend(backend) => "model",
         BackendOpenAi => "openai_model",
         BackendAnthropic => "anthropic_model",
+        Providers.ChatGptPlan.ChatGptPlan.Backend => "model",
         _ when ProviderSelection.IsModelsDevBackend(backend) => "model",
         _ => throw new SettingsPayloadException(),
     };

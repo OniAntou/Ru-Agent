@@ -90,6 +90,20 @@ public sealed class AgentFailureCopyTests
         }
     }
 
+    [Theory]
+    [InlineData("chatgpt_sign_in_required")]
+    [InlineData("chatgpt_token_unavailable")]
+    [InlineData("chatgpt_client_invalid")]
+    [InlineData("chatgpt_session_too_large")]
+    [InlineData("chatgpt_sign_in_rejected")]
+    [InlineData("chatgpt_plan_not_granted")]
+    public void ChatGpt_plan_failures_never_send_the_user_to_an_api_key(string code)
+    {
+        Assert.True(AgentFailureCopy.TryGet(code, out var copy));
+        Assert.DoesNotContain("API key", copy.Cause);
+        Assert.DoesNotContain("/key", copy.Fix);
+    }
+
     [Fact]
     public void Aliases_resolve_to_the_same_copy_as_their_primary_code()
     {

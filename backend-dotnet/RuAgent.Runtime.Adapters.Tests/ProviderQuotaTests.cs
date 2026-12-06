@@ -34,6 +34,7 @@ public sealed partial class ProviderQuotaTests
     [InlineData(true, "project_spend_limit_exceeded")]
     [InlineData(false, "organization_usage_limit_exceeded")]
     [InlineData(true, "billing_hard_limit_reached")]
+    [InlineData(true, "subscription_sharing_usage_limit_exceeded")]
     public async Task Explicit_quota_codes_are_not_automatically_retryable(bool responses, string code)
     {
         var body = new JsonObject { ["error"] = new JsonObject { ["code"] = code, ["message"] = "synthetic-private-body" } }.ToJsonString();

@@ -20,6 +20,7 @@ public static class ProviderCatalogParser
 
     private static IReadOnlyList<CatalogModel> Parse(string backend, string json, bool skipInvalidEntries)
     {
+        if (backend == ChatGptPlan.ChatGptPlan.Backend) return ParseChatGptPlan(json);
         try
         {
             var root = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { MaxDepth = 32 });
@@ -88,6 +89,50 @@ public static class ProviderCatalogParser
                 }
                 if (!supported) { options.Clear(); state = "unsupported"; }
                 result.Add(new(id, supported, protocol, new(state, options.Keys.ToArray())) { WireOptions = options, ContextLength = contextLength });
+            }
+            return result;
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
+        {
+            throw new ProviderCatalogException("catalog_malformed");
+        }
+    }
+
+    /// <summary>
+    /// The plan's model list (ADR 0060): <c>models[]</c> entries named by <c>slug</c>, of
+    /// which only those with <c>visibility</c> "list" are offered. Reasoning levels and the
+    /// context window are read only when the entry publishes them.
+    /// </summary>
+    private static IReadOnlyList<CatalogModel> ParseChatGptPlan(string json)
+    {
+        try
+        {
+            var root = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { MaxDepth = 32 });
+            if (root?["models"] is not JsonArray models || models.Count > 5000) throw new JsonException();
+            var result = new List<CatalogModel>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in models.OfType<JsonObject>())
+            {
+                if (Text(item["visibility"]) != "list"
+                    || Text(item["slug"]) is not { Length: > 0 and <= 256 } id
+                    || id.Any(char.IsControl) || !seen.Add(id)) continue;
+                var options = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+                if (item["supported_reasoning_levels"] is JsonArray levels)
+                {
+                    foreach (var level in levels.Take(16))
+                    {
+                        var effort = level is JsonObject entry ? Text(entry["effort"]) : Text(level);
+                        if (effort is not null && Efforts.Contains(effort))
+                            options.TryAdd(effort, new JsonObject { ["reasoning"] = new JsonObject { ["effort"] = effort } });
+                    }
+                }
+                int? contextLength = item["context_window"] is JsonValue window && window.TryGetValue<int>(out var tokens)
+                    && tokens > 0 ? tokens : null;
+                result.Add(new(id, true, "openai_responses", new(options.Count > 0 ? "levels" : "unknown", options.Keys.ToArray()))
+                {
+                    WireOptions = options,
+                    ContextLength = contextLength,
+                });
             }
             return result;
         }

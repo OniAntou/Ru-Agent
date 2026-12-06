@@ -11,14 +11,17 @@ public sealed record ModelsDevEntry(string Id, string Name);
 public static class ProviderGroupDefinitions
 {
     /// <summary>
-    /// The fixed groups the picker always shows. Only the custom endpoint is fixed:
-    /// it is the escape hatch for a server Models.dev cannot list. Every other
+    /// The fixed groups the picker always shows: the custom endpoint, the escape hatch
+    /// for a server Models.dev cannot list, and the ChatGPT plan, which signs in through
+    /// the browser instead of a key and so has no catalog entry. Every other
     /// provider comes from the catalog, so OpenAI and Anthropic are no longer
     /// declared here -- they arrive as catalog entries like any other provider.
     /// </summary>
     public static IReadOnlyList<ProviderGroupDefinition> All { get; } =
     [
         new("Custom OpenAI", "custom", "Custom", 0),
+        // The ChatGPT plan (ADR 0060): signed in through the browser, listed like a provider.
+        new("ChatGPT", "chatgpt", "ChatGPT plan", 1),
     ];
 
     public static IReadOnlyDictionary<string, ProviderGroupDefinition> ByAlias { get; } =

@@ -18,7 +18,8 @@ public sealed class AgentProviderSnapshotFactory(
     ProviderCatalogService catalog,
     SqliteAgentRunProviderSelectionStore selectionStore,
     Func<RunId, CancellationToken, Task<bool>> isTerminal,
-    RuAgent.Harness.Persistence.Privacy.KnownSecretRedactor? secrets = null) : IDisposable, IAsyncDisposable
+    RuAgent.Harness.Persistence.Privacy.KnownSecretRedactor? secrets = null,
+    ChatGptPlan.ChatGptPlanSession? chatGptPlan = null) : IDisposable, IAsyncDisposable
 {
     private static readonly TimeSpan SynchronousDisposeTimeout = TimeSpan.FromSeconds(5);
     private readonly object _cacheGate = new();
@@ -30,6 +31,17 @@ public sealed class AgentProviderSnapshotFactory(
     private bool _disposed;
 
     public async Task<ProviderBootstrapData> GetAsync(RunId runId, CancellationToken ct)
+    {
+        var snapshot = await GetPinnedAsync(runId, ct).ConfigureAwait(false);
+        // The plan's access token lives an hour: each step sends a current one under the
+        // same pin, refreshed by the one session that owns the rotating refresh token.
+        if (!ChatGptPlan.ChatGptPlan.IsBackend(snapshot.Backend)) return snapshot;
+        if (chatGptPlan is null) throw new ProviderCatalogException(ChatGptPlan.ChatGptPlan.SignInRequiredCode);
+        var token = await chatGptPlan.GetAccessTokenAsync(ct).ConfigureAwait(false);
+        return snapshot.WithCredential(token);
+    }
+
+    private async Task<ProviderBootstrapData> GetPinnedAsync(RunId runId, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposeRequested) != 0, this);
         while (true)
@@ -282,7 +294,7 @@ public sealed class AgentProviderSnapshotFactory(
         var models = await catalog.GetAsync(selected, current, false, ct).ConfigureAwait(false);
         ValidateCredentialRevision(key, models);
         _ = ProviderReasoningPreferences.Resolve(models, selected.Model, "default");
-        return CreateSnapshot(selected, key, options, pin.MaximumOutputTokens ?? pin.OutputTokenReserve,
+        return CreateSnapshot(selected, key.Key, options, pin.MaximumOutputTokens ?? pin.OutputTokenReserve,
             useMaxCompletionTokens: selected.Alias == "openai"
                 && selected.Protocol == ProviderProtocols.ChatCompletions,
             contextWindowTokens: pin.ContextWindowTokens,
@@ -331,7 +343,7 @@ public sealed class AgentProviderSnapshotFactory(
             catch (ProviderCatalogException) { throw new AdvisorResolutionException(RuAgent.Harness.Core.AdvisorCodes.EffortUnsupported); }
         }
 
-        return CreateSnapshot(selected, key, options, advisor.MaximumOutputTokens ?? advisor.OutputTokenReserve,
+        return CreateSnapshot(selected, key.Key, options, advisor.MaximumOutputTokens ?? advisor.OutputTokenReserve,
             useMaxCompletionTokens: selected.Alias == "openai" && selected.Protocol == ProviderProtocols.ChatCompletions,
             contextWindowTokens: advisor.ContextWindowTokens,
             outputTokenReserve: advisor.OutputTokenReserve,
@@ -339,11 +351,12 @@ public sealed class AgentProviderSnapshotFactory(
             sessionHeaderName: ProviderOverrides.SessionHeaderName(selected.Alias));
     }
 
-    private async Task<string> ReadCredentialAsync(ProviderSelection selected, CancellationToken ct)
+    private async Task<ReadCredential> ReadCredentialAsync(ProviderSelection selected, CancellationToken ct)
     {
-        var key = selected.Account is null
-            ? ""
-            : await credentials.GetAsync("Ru", selected.Account, ct).ConfigureAwait(false) ?? "";
+        var (key, revision) = await ProviderCredentialReader.ReadAsync(selected, credentials, chatGptPlan, ct)
+            .ConfigureAwait(false);
+        if (selected.IsChatGptPlan && string.IsNullOrWhiteSpace(key))
+            throw new ProviderCatalogException(ChatGptPlan.ChatGptPlan.SignInRequiredCode);
         if (selected.RequiresCredential && string.IsNullOrWhiteSpace(key))
             throw new ProviderCatalogException("catalog_unauthorized");
         // The key lives only in the vault, so the environment-seeded redactor never
@@ -351,10 +364,12 @@ public sealed class AgentProviderSnapshotFactory(
         secrets?.AddStoredSecrets([key]);
         if (selected.Alias == "custom" || selected.IsCustomProvider)
             CustomProviders.RequireCredentialTransport(selected.CompletionUri, key);
-        if ((selected.Alias is "openai" or "anthropic") && string.IsNullOrWhiteSpace(selected.Model))
+        if ((selected.Alias is "openai" or "anthropic" || selected.IsChatGptPlan) && string.IsNullOrWhiteSpace(selected.Model))
             throw new ProviderCatalogException("model_unavailable");
-        return key;
+        return new ReadCredential(key, revision);
     }
+
+    private sealed record ReadCredential(string Key, string Revision);
 
     private static ProviderSelection ReadSelection(AgentRunProviderSelection pin)
     {
@@ -366,6 +381,8 @@ public sealed class AgentProviderSnapshotFactory(
                 && pin.Protocol == ProviderProtocols.OpenAiResponses,
             "Anthropic" => pin.Alias == "anthropic"
                 && pin.Protocol == ProviderProtocols.AnthropicMessages,
+            ChatGptPlan.ChatGptPlan.Backend => pin.Alias == ChatGptPlan.ChatGptPlan.Alias
+                && pin.Protocol == ProviderProtocols.OpenAiResponses,
             _ when CustomProviders.NormalizeBackend(pin.Backend) is { } custom => pin.Backend == custom
                 && pin.Alias == custom
                 && pin.Protocol is ProviderProtocols.ChatCompletions or ProviderProtocols.AnthropicMessages,
@@ -389,7 +406,7 @@ public sealed class AgentProviderSnapshotFactory(
         try
         {
             var expectedSelection = ResolveExpectedSelection(pin);
-            if (pin.Alias is "openai" or "anthropic"
+            if (pin.Alias is "openai" or "anthropic" or ChatGptPlan.ChatGptPlan.Alias
                 && !string.Equals(baseUri.AbsoluteUri, expectedSelection.BaseUri.AbsoluteUri, StringComparison.Ordinal))
             {
                 throw new ProviderCatalogException("provider_selection_invalid");
@@ -443,10 +460,9 @@ public sealed class AgentProviderSnapshotFactory(
         return ProviderSelection.From(settings);
     }
 
-    private static void ValidateCredentialRevision(string key, ProviderCatalogSnapshot models)
+    private static void ValidateCredentialRevision(ReadCredential credential, ProviderCatalogSnapshot models)
     {
-        var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
-        if (revision != models.CredentialRevision)
+        if (credential.Revision != models.CredentialRevision)
             throw new ProviderCatalogException("provider_configuration_changed");
     }
 

@@ -67,5 +67,7 @@ internal static class ModelRateLimitError
 
     internal static bool IsQuotaCode(string? code) => code is
         "insufficient_quota" or "billing_hard_limit_reached" or "credit_balance_exhausted"
-        or "organization_spend_limit_exceeded" or "project_spend_limit_exceeded" or "organization_usage_limit_exceeded";
+        or "organization_spend_limit_exceeded" or "project_spend_limit_exceeded" or "organization_usage_limit_exceeded"
+        // A ChatGPT plan's usage limit (ADR 0060): waiting for a retry does not lift it.
+        or "subscription_sharing_usage_limit_exceeded";
 }

@@ -129,6 +129,7 @@ public sealed partial class AgentSlashCommands
     [
         ("OpenAI", "openai", "openai_model", "has_openai_api_key"),
         ("Anthropic", "anthropic", "anthropic_model", "has_anthropic_api_key"),
+        ("ChatGPT", "chatgpt", "model", "has_chatgpt_plan"),
         ("Custom OpenAI", "custom", "custom_model", "has_custom_api_key"),
     ];
 
@@ -481,6 +482,7 @@ public sealed partial class AgentSlashCommands
         {
             "openai" or "openai api" => "OpenAI",
             "anthropic" or "anthropic claude" or "claude" => "Anthropic",
+            "chatgpt" or "chatgpt plan" or "chatgpt subscription" => "ChatGPT",
             "custom" or "custom openai" or "custom openai api" => "Custom OpenAI",
             "openrouter" => "models.dev:openrouter",
             _ when trimmed.StartsWith("models.dev:", StringComparison.OrdinalIgnoreCase)
@@ -742,6 +744,14 @@ public sealed partial class AgentSlashCommands
         if (provider is null)
         {
             await _err.WriteLineAsync(UnknownProviderMessage).ConfigureAwait(false);
+            return;
+        }
+
+        if (provider.SignInOnly)
+        {
+            try { await SignInToChatGptAsync(cancellationToken).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (AgentApiException ex) { await _err.WriteLineAsync(CliErrorText.Format(ex)).ConfigureAwait(false); }
             return;
         }
 

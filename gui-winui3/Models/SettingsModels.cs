@@ -55,6 +55,15 @@ namespace RuApp.Models
         [JsonPropertyName("anthropic_model")]
         public string AnthropicModel { get; set; } = string.Empty;
 
+        /// <summary>Whether the ChatGPT plan is signed in (ADR 0060); read-only.</summary>
+        [JsonPropertyName("has_chatgpt_plan")]
+        public bool HasChatGptPlan { get; set; }
+
+        /// <summary>The signed-in ChatGPT account's email, when OpenAI shared it; read-only.</summary>
+        [JsonPropertyName("chatgpt_plan_email")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ChatGptPlanEmail { get; set; }
+
         [JsonPropertyName("cloudflare_account_id")]
         public string CloudflareAccountId { get; set; } = string.Empty;
 

@@ -250,7 +250,9 @@ public sealed partial class SqliteAgentRunProviderSelectionStore(HarnessSqliteOp
             && value.EndsWith("_api_key", StringComparison.Ordinal)
             && value[..^8].All(character =>
                 character is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_'))
-        || CustomProviderAccountPattern().IsMatch(value);
+        || CustomProviderAccountPattern().IsMatch(value)
+        // The ChatGPT plan's refresh-token account (ADR 0060).
+        || value == "chatgpt_plan_refresh";
 
     // A named custom provider's own account namespace (ADR 0034), disjoint from "<id>_api_key".
     [System.Text.RegularExpressions.GeneratedRegex("^custom_provider_[a-z][a-z0-9-]{0,31}_key$")]

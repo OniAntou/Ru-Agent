@@ -829,6 +829,44 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
+                        <!-- ChatGPT plan (ADR 0060): a browser sign-in instead of an API key. -->
+                        <StackPanel x:Name="ChatGptPlanCard" Spacing="12">
+                            <TextBlock Text="ChatGPT plan" Style="{StaticResource SettingLabelStyle}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Padding="16,14"
+                                  Background="{StaticResource RuCanvasBrush}" CornerRadius="12">
+                                <StackPanel Spacing="5" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind ViewModel.ChatGptPlanStatus, Mode=OneWay}"
+                                               FontFamily="{StaticResource RuUiFontFamily}" FontSize="13"
+                                               Foreground="{StaticResource RuInkBrush}" TextWrapping="Wrap" />
+                                    <HyperlinkButton Content="Manage usage" Padding="0"
+                                                     NavigateUri="{x:Bind ViewModel.ChatGptManageUsageUrl}"
+                                                     Visibility="{x:Bind ViewModel.IsChatGptSignedIn, Mode=OneWay}"
+                                                     AutomationProperties.Name="Manage ChatGPT plan usage" />
+                                    <TextBlock Text="{x:Bind ViewModel.ChatGptPlanMessage, Mode=OneWay}"
+                                               Style="{StaticResource SettingDescStyle}" TextWrapping="Wrap"
+                                               Visibility="{x:Bind ViewModel.HasChatGptPlanMessage, Mode=OneWay}"
+                                               AutomationProperties.LiveSetting="Polite" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button x:Name="ChatGptSignInButton" Content="Continue with ChatGPT"
+                                            Style="{StaticResource RuPrimaryButtonStyle}"
+                                            MinHeight="36" Padding="16,8" CornerRadius="8"
+                                            Command="{x:Bind ViewModel.SignInWithChatGptCommand}"
+                                            IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}"
+                                            Visibility="{x:Bind ViewModel.IsChatGptSignedOut, Mode=OneWay}"
+                                            AutomationProperties.Name="Continue with ChatGPT" />
+                                    <Button Content="Cancel" Padding="12,5" CornerRadius="6"
+                                            Command="{x:Bind ViewModel.CancelChatGptSignInCommand}"
+                                            Visibility="{x:Bind ViewModel.IsChatGptSigningIn, Mode=OneWay}"
+                                            AutomationProperties.Name="Cancel ChatGPT sign-in" />
+                                    <Button Content="Sign out" Padding="12,5" CornerRadius="6"
+                                            Command="{x:Bind ViewModel.SignOutOfChatGptCommand}"
+                                            IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}"
+                                            Visibility="{x:Bind ViewModel.IsChatGptSignedIn, Mode=OneWay}"
+                                            AutomationProperties.Name="Sign out of ChatGPT" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
                         <TextBlock Text="Keys stay in Windows Credential Manager. Choose a model from the chat composer after connecting."
                                    Style="{StaticResource SettingDescStyle}" />
                     </StackPanel>

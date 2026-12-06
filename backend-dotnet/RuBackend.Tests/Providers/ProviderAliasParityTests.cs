@@ -31,7 +31,11 @@ public sealed class ProviderAliasParityTests
 
                 // The Host derives the credential account from the same alias; a key
                 // routed under a different name is a key nothing reads.
-                var expectedAccount = entry.IsModelsDev ? entry.ModelsDevId + "_api_key" : entry.KeyField;
+                // A browser sign-in has no key field; its account holds the refresh token (ADR 0060).
+                Assert.Equal(entry.SignInOnly, target.SignInOnly);
+                var expectedAccount = entry.IsModelsDev ? entry.ModelsDevId + "_api_key"
+                    : entry.SignInOnly ? RuBackend.Providers.ChatGptPlan.ChatGptPlan.RefreshAccount
+                    : entry.KeyField;
                 Assert.Equal(expectedAccount, ProviderSelection.CredentialAccountForAlias(spoken));
             }
         }

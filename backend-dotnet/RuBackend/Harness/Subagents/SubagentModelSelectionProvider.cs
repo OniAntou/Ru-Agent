@@ -42,7 +42,7 @@ public sealed class SubagentModelSelectionProvider(SqliteAgentRunProviderSelecti
         string requested, string? providerId, CancellationToken ct)
     {
         var current = await settings.ReadAsync(ct).ConfigureAwait(false);
-        var providers = new List<string> { "openai", "anthropic", "custom" };
+        var providers = new List<string> { "openai", "anthropic", Providers.ChatGptPlan.ChatGptPlan.Alias, "custom" };
         if (providerId is null || ProviderSelection.NormalizeModelsDevBackend(providerId) is not null)
             providers.AddRange((await catalog.GetModelsDevAsync(ct).ConfigureAwait(false))
                 .Select(p => ProviderSelection.NormalizeModelsDevBackend("models.dev:" + p.Id)).OfType<string>());
@@ -54,7 +54,8 @@ public sealed class SubagentModelSelectionProvider(SqliteAgentRunProviderSelecti
             var account = ProviderSelection.CredentialAccountForAlias(provider);
             // Overrides require sign-in even for custom endpoints that ordinarily support keyless use.
             if (account is null || string.IsNullOrWhiteSpace(await credentials.GetAsync("Ru", account, ct).ConfigureAwait(false))) continue;
-            var backend = provider switch { "openai" => "OpenAI", "anthropic" => "Anthropic", "custom" => "Custom OpenAI", _ => provider };
+            var backend = provider switch { "openai" => "OpenAI", "anthropic" => "Anthropic", "custom" => "Custom OpenAI",
+                Providers.ChatGptPlan.ChatGptPlan.Alias => Providers.ChatGptPlan.ChatGptPlan.Backend, _ => provider };
             try
             {
                 var candidate = current with { Backend = backend };

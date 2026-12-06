@@ -146,7 +146,7 @@ public sealed class TuiSurfacesPickerTests
 
         Assert.Equal("anthropic", items[0].Value);
         Assert.Contains("current", items[0].Detail, StringComparison.Ordinal);
-        Assert.Equal(7, items.Count);
+        Assert.Equal(8, items.Count);
     }
 
     [Fact]
@@ -315,10 +315,10 @@ public sealed class TuiSurfacesPickerTests
             [("mid", "Mid"), ("zzz", "Zzz"), ("aaa", "Aaa"), ("mmm", "Mmm")]);
 
         Assert.Equal(
-            ["openai", "anthropic", "custom", "models.dev:mid", "models.dev:aaa", "models.dev:mmm", "models.dev:zzz"],
+            ["openai", "anthropic", "custom", "chatgpt", "models.dev:mid", "models.dev:aaa", "models.dev:mmm", "models.dev:zzz"],
             items.Select(i => i.Value));
-        Assert.Contains("current", items[3].Detail, StringComparison.Ordinal);
-        Assert.DoesNotContain(items.Take(3), i => i.Detail.Contains("no key", StringComparison.Ordinal));
+        Assert.Contains("current", items[4].Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain(items.Take(4), i => i.Detail.Contains("no key", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -334,7 +334,7 @@ public sealed class TuiSurfacesPickerTests
         Assert.Equal(["openai", "anthropic", "custom"], values.Take(3));
         Assert.Contains("models.dev:groq", values);
         Assert.Contains("models.dev:openrouter", values);
-        Assert.Equal(5, values.Count);
+        Assert.Equal(6, values.Count);
     }
 
     [Fact]
@@ -342,7 +342,7 @@ public sealed class TuiSurfacesPickerTests
     {
         var items = TuiSurfaces.BackendChoices("openai", null, []);
 
-        Assert.Equal(7, items.Count);
+        Assert.Equal(8, items.Count);
         Assert.Contains(items, i => i.Value == "models.dev:openrouter");
         Assert.Contains(items, i => i.Value == "models.dev:kilo");
     }
@@ -378,7 +378,7 @@ public sealed class TuiSurfacesPickerTests
     {
         var items = TuiSurfaces.ProviderChoices("openai", null, []);
 
-        Assert.Equal(8, items.Count);
+        Assert.Equal(9, items.Count);
         Assert.Contains(items, item => item.Label == "Kilo Gateway" && item.Value == "models.dev:kilo");
         Assert.Contains(items, item => item.Label == "OpenCode Zen" && item.Value == "models.dev:opencode");
         Assert.DoesNotContain(items, item => item.Label.StartsWith("models.dev:", StringComparison.Ordinal));

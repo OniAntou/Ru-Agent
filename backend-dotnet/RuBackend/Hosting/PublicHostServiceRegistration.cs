@@ -90,7 +90,18 @@ internal static class PublicHostServiceRegistration
             services.GetRequiredService<IHttpClientFactory>().CreateClient("ProviderCatalog"),
             services.GetRequiredService<ICredentialStore>(),
             services.GetRequiredService<TimeProvider>(),
-            Path.Combine(services.GetRequiredService<DataPaths>().BusinessDataRoot, "models-dev.json")));
+            Path.Combine(services.GetRequiredService<DataPaths>().BusinessDataRoot, "models-dev.json"),
+            services.GetRequiredService<RuBackend.Providers.ChatGptPlan.ChatGptPlanSession>()));
+        // The ChatGPT plan's sign-in and token owner (ADR 0060): one per Host, so the
+        // rotating refresh token is only ever used by one refresh at a time.
+        services.AddHttpClient("ChatGptPlan")
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddSingleton(services => new RuBackend.Providers.ChatGptPlan.ChatGptPlanSession(
+            services.GetRequiredService<ICredentialStore>(),
+            services.GetRequiredService<IHttpClientFactory>().CreateClient("ChatGptPlan"),
+            services.GetRequiredService<TimeProvider>(),
+            services.GetService<KnownSecretRedactor>(),
+            services.GetService<Microsoft.Extensions.Logging.ILogger<RuBackend.Providers.ChatGptPlan.ChatGptPlanSession>>()));
         services.AddSingleton<ISettingsTransitionService, SettingsTransitionService>();
         services.AddSingleton<ISessionStore, SessionStore>();
         return services;
@@ -419,7 +430,8 @@ internal static class PublicHostServiceRegistration
                 var run = await services.GetRequiredService<IHarnessEventStore>().GetRunAsync(runId, ct);
                 return run is null || run.TerminalAt.HasValue;
             },
-            services.GetRequiredService<KnownSecretRedactor>()));
+            services.GetRequiredService<KnownSecretRedactor>(),
+            services.GetRequiredService<RuBackend.Providers.ChatGptPlan.ChatGptPlanSession>()));
         services.AddSingleton<AdvisorTargetResolver>();
         services.AddSingleton(services => new ProviderKeyStatusRecorder(
             services.GetRequiredService<SqliteAgentRunProviderSelectionStore>(),

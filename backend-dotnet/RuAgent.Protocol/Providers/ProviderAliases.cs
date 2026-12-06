@@ -18,6 +18,12 @@ public sealed record ProviderAliasEntry(
     bool KeyIsOptional,
     IReadOnlyList<string> Spoken)
 {
+    /// <summary>
+    /// True for a provider the user signs in to in the browser instead of pasting a key
+    /// (the ChatGPT plan, ADR 0060); such an entry has no <see cref="KeyField"/>.
+    /// </summary>
+    public bool SignInOnly { get; init; }
+
     /// <summary>Whether this entry resolves through the Models.dev catalog.</summary>
     public bool IsModelsDev => Backend.StartsWith(ProviderAliases.ModelsDevPrefix, StringComparison.Ordinal);
 
@@ -48,6 +54,8 @@ public static class ProviderAliases
             ["openai", "openai api"]),
         new("Anthropic", "anthropic", "Anthropic", "anthropic_api_key", KeyIsOptional: false,
             ["anthropic", "anthropic claude", "claude"]),
+        new("ChatGPT", "chatgpt", "ChatGPT plan", KeyField: null, KeyIsOptional: false,
+            ["chatgpt", "chatgpt plan", "chatgpt subscription"]) { SignInOnly = true },
         new("Custom OpenAI", "custom", "Custom OpenAI", "custom_api_key", KeyIsOptional: true,
             ["custom", "custom openai", "custom openai api"]),
         new(ModelsDevPrefix + "opencode", ModelsDevPrefix + "opencode", "opencode", KeyField: null,

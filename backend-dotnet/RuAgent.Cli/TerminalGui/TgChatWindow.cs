@@ -54,6 +54,8 @@ public sealed partial class TgChatWindow : Window
         Composer = new TgComposerView { X = 0, Y = Pos.AnchorEnd(TgComposerView.RowCount + 1), Width = Dim.Fill(), Height = TgComposerView.RowCount };
         Composer.PresetChanged += preset => { Header.SetPreset(preset); Relayout(); };
         Hints = new TgHintsView { X = 0, Y = Pos.AnchorEnd(1), Width = Dim.Fill() };
+        // An open panel lists its own keys in its footer; the composer hints would repeat them.
+        Hints.KeysHidden = () => HasBlockingOverlay || _slashDropdown?.SuperView is not null;
         Todos = new TgTodosView();
         Todos.DetailsRequested += () => ToggleTodos();
         Landing = new TgLandingView
@@ -447,7 +449,6 @@ public sealed partial class TgChatWindow : Window
             width,
             height,
             prompt.Title,
-            "esc",
             prompt.CardBody(),
             prompt.Footer));
     }
@@ -481,7 +482,7 @@ public sealed partial class TgChatWindow : Window
             if (lastCard is not null && lastLayout == layout) return lastCard;
 
             lastLayout = layout;
-            lastCard = TuiCard.ComposeListFitting(width, height, safeTitle, "esc",
+            lastCard = TuiCard.ComposeListFitting(width, height, safeTitle,
                 CardItems(list), list.Selected, hideFooter ? string.Empty : PickerFooter(list),
                 list.Filter.Length == 0 ? SearchHint : $"{SearchHint} {list.Filter}",
                 showCounter: showCounter);
@@ -505,7 +506,7 @@ public sealed partial class TgChatWindow : Window
     /// <summary>The picker footer: the caller's copy, or the shared navigation hints.</summary>
     private static string PickerFooter(ChoiceList list) =>
         string.IsNullOrWhiteSpace(list.Footer)
-            ? "↑↓ select · enter apply"
+            ? "↑↓ select · enter apply · esc close"
             : ChatDisplayText.Sanitize(list.Footer, 160);
 
     /// <summary>
@@ -525,7 +526,6 @@ public sealed partial class TgChatWindow : Window
             width,
             height,
             KeyInputPanel.CardTitle(_secretProvider),
-            "esc",
             KeyInputPanel.CardBody(_secret.Length),
             "ctrl+v paste · enter save · esc cancel"));
     }

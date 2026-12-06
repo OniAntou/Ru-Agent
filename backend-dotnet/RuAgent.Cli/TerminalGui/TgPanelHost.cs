@@ -45,12 +45,11 @@ public static class TgCard
             ? TgPalette.Attr(TgPalette.CardOnSelectionRgb(), TgPalette.CardSelectionRgb())
             : kind switch
             {
-                CardRowKind.Title => TgPalette.Attr(TuiToken.Bright, card),
-                CardRowKind.Rule => TgPalette.Attr(TuiToken.Line, card),
+                CardRowKind.Title => TgPalette.Attr(TuiToken.Soft, card),
                 CardRowKind.Section => TgPalette.Attr(TuiToken.Brand2, card),
                 CardRowKind.Search => TgPalette.Attr(TuiToken.Meta, card),
                 CardRowKind.Field => TgPalette.Attr(TuiToken.Bright, card),
-                CardRowKind.Footer or CardRowKind.Spacer => TgPalette.Attr(TuiToken.Meta, card),
+                CardRowKind.Footer => TgPalette.Attr(TuiToken.Meta, card),
                 CardRowKind.Disabled => TgPalette.Attr(TuiToken.Line, card),
                 _ => TgPalette.Attr(TuiToken.Bright, card),
             };

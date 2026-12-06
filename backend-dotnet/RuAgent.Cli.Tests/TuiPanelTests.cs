@@ -24,6 +24,21 @@ public sealed class TuiPanelTests
     }
 
     [Fact]
+    public void Compose_WidensTheLabelColumnSoALongLabelIsNotCut()
+    {
+        const string label = "/customize [skills|plugins|instructions]";
+        var lines = TuiPanel.Compose(
+            100,
+            "help",
+            [new("g", [new PanelRow(label, "Open Skills, Plugins and Instructions")])],
+            framed: false);
+
+        var row = TuiText.Strip(lines.Single(line => line.Contains("/customize", StringComparison.Ordinal)));
+        Assert.Contains(label, row, StringComparison.Ordinal);
+        Assert.Contains("Open Skills", row, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Compose_DrawsTitleSectionsAndRows()
     {
         var text = string.Join("\n", TuiPanel.Compose(80, "status", Sample, "esc").Select(TuiText.Strip));

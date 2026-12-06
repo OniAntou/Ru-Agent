@@ -167,6 +167,32 @@ public sealed class TgHintsViewTests
     }
 
     [Fact]
+    public void KeyHints_StepAsideWhileAnOverlayShowsItsOwnFooter()
+    {
+        using IApplication app = Application.Create();
+        app.Init(DriverRegistry.Names.ANSI);
+        using var window = new Window { BorderStyle = LineStyle.None };
+        var open = true;
+        var hints = new TgHintsView { X = 0, Y = 0, Width = Dim.Fill(), KeysHidden = () => open };
+        window.Add(hints);
+
+        app.AddTimeout(TimeSpan.FromMilliseconds(200), () =>
+        {
+            Assert.DoesNotContain("shift+enter", TgSnapshot.Capture(app)[0], StringComparison.Ordinal);
+            open = false;
+            hints.SetNeedsDraw();
+            return false;
+        });
+        app.AddTimeout(TimeSpan.FromMilliseconds(500), () =>
+        {
+            Assert.Contains("shift+enter", TgSnapshot.Capture(app)[0], StringComparison.Ordinal);
+            app.RequestStop();
+            return false;
+        });
+        app.Run(window);
+    }
+
+    [Fact]
     public void FooterHintsScaleWithWidthAndKeepCommandsVisibleInCompactMode()
     {
         var compact = TgStatusPresentation.KeyHints(80, compact: true);

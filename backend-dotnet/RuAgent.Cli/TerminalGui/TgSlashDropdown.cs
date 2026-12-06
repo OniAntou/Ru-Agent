@@ -101,7 +101,6 @@ public sealed class TgSlashDropdown : View
         var lines = TuiCard.ComposeList(
             width,
             "commands",
-            "esc",
             items,
             _selected,
             visible,

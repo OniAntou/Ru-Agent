@@ -108,7 +108,6 @@ public sealed class TgPanelsTests
                 candidateWidth,
                 maxRows,
                 "sessions",
-                "esc",
                 [new CardItem("one", "ws", true)],
                 0,
                 "↑↓ select · enter open · esc cancel",

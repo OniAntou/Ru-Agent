@@ -31,6 +31,9 @@ public sealed class TgHintsView : View
 
     public string Workspace { get; private set; } = string.Empty;
     public bool Compact { get; set; }
+
+    /// <summary>True while an overlay shows its own key footer, so the key hints step aside.</summary>
+    public Func<bool>? KeysHidden { get; set; }
     public TgHintsState ActiveState => _activeState;
     public int QueuedCount => _queuedCount;
     public bool IsRunning => _activeState == TgHintsState.Running;
@@ -341,7 +344,9 @@ public sealed class TgHintsView : View
     }
 
     private IReadOnlyList<string> VisibleKeyHints(int width) =>
-        IsRunning
+        KeysHidden?.Invoke() == true
+            ? []
+            : IsRunning
             ? ["esc interrupt"]
             : Compact
                 ? TgStatusPresentation.KeyHints(width, compact: true)

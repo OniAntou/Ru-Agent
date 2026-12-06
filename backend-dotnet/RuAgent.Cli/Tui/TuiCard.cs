@@ -5,13 +5,8 @@ namespace RuAgent.Cli.Tui;
 /// </summary>
 public enum CardRowKind
 {
-    Spacer,
-
-    /// <summary>The bold card heading; its right side carries the dismiss hint.</summary>
+    /// <summary>The card heading, painted dim so the body leads.</summary>
     Title,
-
-    /// <summary>A dim horizontal rule under the heading, separating it from the body.</summary>
-    Rule,
 
     /// <summary>The filter field; its label is what has been typed so far.</summary>
     Search,
@@ -86,21 +81,19 @@ public static class TuiCard
     public static IReadOnlyList<CardLine> Compose(
         int width,
         string title,
-        string hint,
         IReadOnlyList<CardRow> body,
         string? footer,
         string? footerRight = null,
         bool fillWidth = false)
     {
         var w = fillWidth ? Math.Max(1, width) : Math.Clamp(width, MinWidth, MaxWidth);
-        return Frame(title, hint, body, footer, footerRight).Select(row => Row(w, row)).ToList();
+        return Frame(title, body, footer, footerRight).Select(row => Row(w, row)).ToList();
     }
 
     /// <summary>Composes a list card: the search field, the entries and the footer.</summary>
     public static IReadOnlyList<CardLine> ComposeList(
         int width,
         string title,
-        string hint,
         IReadOnlyList<CardItem> items,
         int selected,
         int maxVisible,
@@ -111,7 +104,6 @@ public static class TuiCard
         Compose(
             width,
             title,
-            hint,
             ListRows(items, selected, maxVisible, search),
             footer,
             // A clipped list says where the cursor sits; a short one needs no ratio.
@@ -128,80 +120,31 @@ public static class TuiCard
         int width,
         int maxRows,
         string title,
-        string hint,
         IReadOnlyList<CardItem> items,
         int selected,
         string? footer,
         string? search = null,
         bool showCounter = true)
     {
-        var standardVisible = Math.Max(1, maxRows - TuiCardFrameRows);
-        var standard = ComposeList(width, title, hint, items, selected, standardVisible, footer, search, showCounter: showCounter);
-        if (standard.Count <= maxRows)
-        {
-            return standard;
-        }
-
-        // The compact frame keeps the title and footer while dropping spacer/rule rows.
         var searchRows = search is null ? 0 : 1;
-        var compactVisible = Math.Max(1, maxRows - 2 - searchRows);
-        var body = ListRows(items, selected, compactVisible, search);
-        var rows = new List<CardRow>(body.Count + 2)
-        {
-            new(CardRowKind.Title, title, hint),
-        };
-        rows.AddRange(body);
-        rows.Add(new CardRow(
-            CardRowKind.Footer,
-            footer ?? string.Empty,
-            showCounter && items.Count > compactVisible
-                ? $"{Math.Clamp(selected, 0, items.Count - 1) + 1}/{items.Count}"
-                : null));
-        return rows.Select(row => Row(Math.Clamp(width, MinWidth, MaxWidth), row)).ToList();
+        var visible = Math.Max(1, maxRows - TuiCardFrameRows - searchRows);
+        return ComposeList(width, title, items, selected, visible, footer, search, showCounter: showCounter);
     }
 
     /// <summary>
-    /// Composes a modal card within the rows available above the composer. Optional frame
-    /// whitespace is removed first so every approval choice and its action footer stay visible.
+    /// Composes a modal card within the rows available above the composer. The frame is only
+    /// a title and a footer, so every approval choice and its action footer stay visible.
     /// </summary>
     public static IReadOnlyList<CardLine> ComposeFitting(
         int width,
         int maxRows,
         string title,
-        string hint,
         IReadOnlyList<CardRow> body,
-        string? footer)
-    {
-        var standard = Compose(width, title, hint, body, footer);
-        if (standard.Count <= maxRows)
-        {
-            return standard;
-        }
-
-        var compact = new List<CardRow>(body.Count + 3)
-        {
-            new(CardRowKind.Title, title, hint),
-            new(CardRowKind.Rule, string.Empty),
-        };
-        compact.AddRange(body);
-        compact.Add(new CardRow(CardRowKind.Footer, footer ?? string.Empty));
-        if (compact.Count > maxRows)
-        {
-            compact.RemoveAt(1);
-        }
-
-        return compact.Select(row => Row(Math.Clamp(width, MinWidth, MaxWidth), row)).ToList();
-    }
+        string? footer) =>
+        Compose(width, title, body, footer);
 
     private static CardLine Row(int width, CardRow row)
     {
-        if (row.Kind == CardRowKind.Rule)
-        {
-            // The header divider spans the card: a borderless card separates its heading
-            // with a dim rule instead of a box glyph.
-            return new CardLine(new string('─', width), row.Kind, width);
-        }
-
         var inner = InnerWidth(width);
         var bullet = row.Kind switch
         {
@@ -243,22 +186,17 @@ public static class TuiCard
     }
 
     /// <summary>
-    /// The whole card: a spacer, the titled row with its hint, the header rule, the body, a
-    /// spacer and the footer. The caller supplies the body so a picker, an approval and a
-    /// document share one frame.
+    /// The whole card: the title row, the body and the footer, with no padding rows or rules.
+    /// The caller supplies the body so a picker, an approval and a document share one frame.
     /// </summary>
     public static IReadOnlyList<CardRow> Frame(
         string title,
-        string hint,
         IReadOnlyList<CardRow> body,
         string? footer,
         string? footerRight = null) =>
     [
-        new(CardRowKind.Spacer, string.Empty),
-        new(CardRowKind.Title, title, hint),
-        new(CardRowKind.Rule, string.Empty),
+        new(CardRowKind.Title, title),
         .. body,
-        new(CardRowKind.Spacer, string.Empty),
         new(CardRowKind.Footer, footer ?? string.Empty, footerRight),
     ];
 
@@ -308,7 +246,7 @@ public static class TuiCard
 
     /// <summary>
     /// The card width for a viewport and the number of entry rows that fit in a viewport
-    /// height. Two spacers, the title, the header rule and the footer are the frame's own rows.
+    /// height. The title and the footer are the frame's own rows.
     /// </summary>
     public static (int Width, int VisibleRows) Fit(int screenWidth, int screenHeight)
     {
@@ -316,8 +254,8 @@ public static class TuiCard
         return (width, Math.Max(1, screenHeight - TuiCardFrameRows));
     }
 
-    /// <summary>Rows the frame spends on the top spacer, title, rule, bottom spacer and footer.</summary>
-    public const int TuiCardFrameRows = 5;
+    /// <summary>Rows the frame spends on the title and the footer.</summary>
+    public const int TuiCardFrameRows = 2;
 
     private static int SelectedRow(IReadOnlyList<CardRow> rows)
     {

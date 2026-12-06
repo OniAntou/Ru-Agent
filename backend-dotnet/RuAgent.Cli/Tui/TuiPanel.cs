@@ -34,6 +34,7 @@ public static class TuiPanel
         var lines = framed ? new List<string> { Top(w, safeTitle) } : new List<string>();
         string Row(string text) => framed ? Frame(w, text) : TuiText.Truncate(text, w);
         var firstSection = true;
+        var labelColumn = LabelColumnFor(w, framed, sections);
 
         foreach (var section in sections)
         {
@@ -52,7 +53,7 @@ public static class TuiPanel
 
             foreach (var row in section.Rows)
             {
-                lines.Add(ComposeRow(w, row, framed));
+                lines.Add(ComposeRow(w, row, framed, labelColumn));
             }
         }
 
@@ -68,7 +69,23 @@ public static class TuiPanel
     private static string Clean(string? text, int maxChars) =>
         ChatDisplayText.Sanitize(text, maxChars);
 
-    private static string ComposeRow(int width, PanelRow row, bool framed)
+    /// <summary>
+    /// The label column grows to the longest label so a command is never cut short, but never
+    /// takes more than three fifths of the row, which would starve the description.
+    /// </summary>
+    private static int LabelColumnFor(int width, bool framed, IReadOnlyList<PanelSection> sections)
+    {
+        var budget = Math.Max(1, width - (framed ? 4 : 0)) - 2;
+        var longest = sections
+            .SelectMany(section => section.Rows)
+            .Where(row => !row.FullWidth)
+            .Select(row => TuiText.VisibleWidth(Clean(row.Label, 160)) + 1)
+            .DefaultIfEmpty(0)
+            .Max();
+        return Math.Clamp(longest, LabelColumn, Math.Max(LabelColumn, budget * 3 / 5));
+    }
+
+    private static string ComposeRow(int width, PanelRow row, bool framed, int labelColumn)
     {
         var inner = Math.Max(1, width - (framed ? 4 : 0));
         var contentBudget = Math.Max(1, inner - 2);
@@ -78,7 +95,7 @@ public static class TuiPanel
             var text = "  " + TuiPalette.Paint(TuiText.Truncate(singleLine, contentBudget), TuiToken.Ink);
             return framed ? Frame(width, text) : TuiText.Truncate(text, width);
         }
-        var label = TuiText.Pad(Clean(row.Label, 160), Math.Min(LabelColumn, contentBudget));
+        var label = TuiText.Pad(Clean(row.Label, 160), Math.Min(labelColumn, contentBudget));
         var labelWidth = TuiText.VisibleWidth(label);
         var detailWidth = contentBudget - labelWidth - 1;
         var detail = string.IsNullOrWhiteSpace(row.Detail) || detailWidth < MinDetailWidth

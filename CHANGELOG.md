@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(tui)**: Panels are flatter: the card is a dim title row, the entries and a footer, with no header rule,
+  padding rows or `esc` label (the footer lists it). The composer's key hints hide while a panel is open, and `/help`
+  no longer cuts long commands with an ellipsis.
+
 - **feat(tui)**: The footer names `shift+enter newline` beside `ctrl+p commands` from 80 columns, and the Todos chip
   keeps a blank row above the first transcript row.
 

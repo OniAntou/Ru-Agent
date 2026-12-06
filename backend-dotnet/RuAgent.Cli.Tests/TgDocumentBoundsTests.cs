@@ -31,7 +31,8 @@ public sealed class TgDocumentBoundsTests
                 var cardRows = Enumerable.Range(0, app.Driver!.Rows)
                     .Where(row => TgSnapshot.CellAttribute(app, row, frame.X + frame.Width / 2).Background == cardPaint).ToArray();
                 Assert.NotEmpty(cardRows);
-                for (var row = 0; row < app.Driver.Rows; row++)
+                // The last row is the key hint row, which steps aside while a panel is open.
+                for (var row = 0; row < app.Driver.Rows - 1; row++)
                 {
                     for (var col = 0; col < app.Driver.Cols; col++)
                     {
@@ -59,20 +60,20 @@ public sealed class TgDocumentBoundsTests
         Render((_, window, _) => window.ShowDocument("output", [source]),
             (_, window, resize) =>
             {
-                Assert.Equal(8, window.Document.Frame.Height);
+                Assert.Equal(5, window.Document.Frame.Height);
                 resize(44, 36);
             },
             (app, window, resize) =>
             {
                 Assert.Equal(44, app.Driver!.Cols);
-                Assert.Equal(12, window.Document.Frame.Height);
+                Assert.Equal(9, window.Document.Frame.Height);
                 Assert.Contains("END", string.Join('\n', TgSnapshot.Capture(app)));
                 resize(100, 36);
             },
             (app, window, _) =>
             {
                 Assert.Equal(100, app.Driver!.Cols);
-                Assert.Equal(8, window.Document.Frame.Height);
+                Assert.Equal(5, window.Document.Frame.Height);
                 Assert.Contains("END", string.Join('\n', TgSnapshot.Capture(app)));
             });
     }
@@ -93,7 +94,7 @@ public sealed class TgDocumentBoundsTests
             },
             (app, window, _) =>
             {
-                Assert.Equal(6, window.Document.Frame.Height);
+                Assert.Equal(3, window.Document.Frame.Height);
                 Assert.Equal(0, window.Document.Offset);
                 Assert.Contains("one", string.Join('\n', TgSnapshot.Capture(app)));
                 Assert.DoesNotContain("line 099", string.Join('\n', TgSnapshot.Capture(app)));

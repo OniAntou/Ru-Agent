@@ -845,9 +845,11 @@ from raw rows and preserve values on narrow screens.
 A model step the host suppresses for recovery drops the rows it painted, so the
 answer that replaces it never reads as the same answer printed twice.
 One flat card frame backs every popup — picker, approval, workspace trust,
-secret key, document window and slash suggestions — with the title and its
-dismiss hint, a dim header rule, the filled selection bar, footer keys and a
-scroll position when a list is clipped.
+secret key, document window and slash suggestions — with a dim title row, the
+filled selection bar, footer keys and a scroll position when a list is clipped.
+The frame adds no rule or padding rows, and the footer carries `esc`. While any
+of these is open the composer's key hints step aside. The `/help` label column
+grows to the longest command instead of cutting it with an ellipsis.
 Resize reads the new terminal rectangle from the screen-changed event and forces one full
 repaint, so a running turn no longer keeps right-anchored header text and footer glyphs
 from the previous width after the terminal grows. The floating picker/approval/secret host is measured to the composed card, so the

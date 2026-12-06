@@ -256,8 +256,7 @@ public sealed class TgOpenCodeLayoutTests
         Render(180, 30, true, w => w.Composer.Input.Text = "/", (app, w, rows) =>
         {
             Assert.Equal(176, w.Composer.Frame.Width);
-            var title = Array.FindIndex(rows, row => row.Contains("commands", StringComparison.Ordinal)
-                && row.Contains("esc", StringComparison.Ordinal));
+            var title = Array.FindIndex(rows, row => row.Contains("commands", StringComparison.Ordinal));
             Assert.True(title >= 0);
             Assert.Equal(TgPalette.ToColor(TgPalette.CardBgRgb()),
                 TgSnapshot.CellAttribute(app, title, w.Composer.Frame.X).Background);

@@ -51,7 +51,6 @@ public sealed class KeyInputPanelTests : IDisposable
         var lines = TuiCard.Compose(
             40,
             KeyInputPanel.CardTitle("models.dev:a-very-long-provider-id-that-overflows"),
-            "esc",
             KeyInputPanel.CardBody(5000),
             "ctrl+v paste · enter save · esc cancel");
 

@@ -97,7 +97,7 @@ public sealed class TgDocumentPanel : View
             body.Add(new CardRow(CardRowKind.Item, _rows[i]));
         }
 
-        var card = TuiCard.Compose(width, _title, "esc", body, DocumentFooter());
+        var card = TuiCard.Compose(width, _title, body, DocumentFooter());
         var left = Math.Max(0, (Viewport.Width - width) / 2);
         var top = Math.Max(0, (Viewport.Height - card.Count) / 2);
         for (var i = 0; i < card.Count && top + i < Viewport.Height; i++)

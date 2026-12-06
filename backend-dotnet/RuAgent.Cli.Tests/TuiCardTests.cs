@@ -16,7 +16,7 @@ public sealed class TuiCardTests
     [Fact]
     public void Compose_PadsEveryRowToTheCardWidth()
     {
-        var lines = TuiCard.ComposeList(60, "model", "esc", Items(3), 0, 8, "footer");
+        var lines = TuiCard.ComposeList(60, "model", Items(3), 0, 8, "footer");
 
         Assert.All(lines, line => Assert.Equal(60, line.Width));
         Assert.All(lines, line => Assert.Equal(60, TuiText.VisibleWidth(line.Text)));
@@ -25,10 +25,10 @@ public sealed class TuiCardTests
     [Fact]
     public void Compose_ShowCounterFalse_OmitsTheSelectedRatio()
     {
-        var withCounter = string.Join('\n', TuiCard.ComposeList(60, "model", "esc", Items(30), 0, 8, null)
+        var withCounter = string.Join('\n', TuiCard.ComposeList(60, "model", Items(30), 0, 8, null)
             .Select(line => line.Text));
         var withoutCounter = string.Join('\n', TuiCard.ComposeList(
-                60, "model", "esc", Items(30), 0, 8, null, showCounter: false)
+                60, "model", Items(30), 0, 8, null, showCounter: false)
             .Select(line => line.Text));
 
         Assert.Contains("1/30", withCounter, StringComparison.Ordinal);
@@ -41,7 +41,6 @@ public sealed class TuiCardTests
         var lines = TuiCard.ComposeList(
             40,
             "provider",
-            "esc",
             [new CardItem("OpenCode Go", "✓", true, null, TuiToken.Ok)],
             0,
             8,
@@ -70,22 +69,20 @@ public sealed class TuiCardTests
     }
 
     [Fact]
-    public void Compose_OpensWithTheTitleAndItsHintOnOneRow()
+    public void Compose_OpensWithTheTitleRowAndNoPaddingOrDismissLabel()
     {
-        var lines = TuiCard.ComposeList(60, "model", "esc", Items(3), 0, 8, null)
-            .Select(line => line.Text)
-            .ToList();
+        var lines = TuiCard.ComposeList(60, "model", Items(3), 0, 8, null);
 
-        Assert.Equal(CardRowKind.Spacer, Kind(0));
-        var title = lines[1];
-        Assert.StartsWith("  model", title, StringComparison.Ordinal);
-        Assert.EndsWith("esc", title.TrimEnd(), StringComparison.Ordinal);
+        Assert.Equal(CardRowKind.Title, lines[0].Kind);
+        Assert.Equal("  model", lines[0].Text.TrimEnd());
+        Assert.Equal(CardRowKind.Selected, lines[1].Kind);
+        Assert.Equal(CardRowKind.Footer, lines[^1].Kind);
     }
 
     [Fact]
     public void Compose_MarksTheChosenEntryWithABullet()
     {
-        var lines = TuiCard.ComposeList(60, "model", "esc", Items(3), 1, 8, null);
+        var lines = TuiCard.ComposeList(60, "model", Items(3), 1, 8, null);
 
         Assert.Equal(CardRowKind.Selected, lines.Single(l => l.Kind == CardRowKind.Selected).Kind);
         Assert.Contains(lines, l => l.Text.Contains("● model 02", StringComparison.Ordinal));
@@ -96,7 +93,7 @@ public sealed class TuiCardTests
     public void Compose_RightsAlignsTheTrailingText()
     {
         var line = TuiCard
-            .ComposeList(60, "model", "esc", new[] { new CardItem("gpt", "Free") }, 0, 8, null)
+            .ComposeList(60, "model", new[] { new CardItem("gpt", "Free") }, 0, 8, null)
             .Single(l => l.Kind == CardRowKind.Selected);
 
         var text = TuiText.Strip(line.Text);
@@ -114,7 +111,7 @@ public sealed class TuiCardTests
             new CardItem("c", Group: "OpenCode Go"),
         };
 
-        var lines = TuiCard.ComposeList(60, "model", "esc", items, 0, 8, null);
+        var lines = TuiCard.ComposeList(60, "model", items, 0, 8, null);
         var sections = lines.Where(l => l.Kind == CardRowKind.Section).Select(l => l.Text.Trim()).ToList();
 
         Assert.Equal(["Recent", "OpenCode Go"], sections);
@@ -123,7 +120,7 @@ public sealed class TuiCardTests
     [Fact]
     public void Compose_KeepsTheChosenEntryOnScreen()
     {
-        var lines = TuiCard.ComposeList(60, "model", "esc", Items(30), 20, 8, null);
+        var lines = TuiCard.ComposeList(60, "model", Items(30), 20, 8, null);
         var visible = lines.Where(l => l.Kind is CardRowKind.Item or CardRowKind.Selected).ToList();
 
         Assert.True(visible.Count <= 9, $"showed {visible.Count} entries");
@@ -133,7 +130,7 @@ public sealed class TuiCardTests
     [Fact]
     public void Compose_SaysWhenNothingMatches()
     {
-        var lines = TuiCard.ComposeList(60, "model", "esc", [], 0, 8, null);
+        var lines = TuiCard.ComposeList(60, "model", [], 0, 8, null);
 
         Assert.Contains(lines, l => l.Kind == CardRowKind.Disabled && l.Text.Contains("no matches", StringComparison.Ordinal));
     }
@@ -142,10 +139,10 @@ public sealed class TuiCardTests
     public void Compose_ShowsTheSearchFieldOnlyWhenAskedFor()
     {
         Assert.DoesNotContain(
-            TuiCard.ComposeList(60, "model", "esc", Items(2), 0, 8, null),
+            TuiCard.ComposeList(60, "model", Items(2), 0, 8, null),
             l => l.Kind == CardRowKind.Search);
         Assert.Contains(
-            TuiCard.ComposeList(60, "model", "esc", Items(2), 0, 8, null, "Search"),
+            TuiCard.ComposeList(60, "model", Items(2), 0, 8, null, "Search"),
             l => l.Kind == CardRowKind.Search);
     }
 
@@ -158,32 +155,28 @@ public sealed class TuiCardTests
     }
 
     [Fact]
-    public void Compose_DrawsTheHeaderRuleUnderTheTitle()
+    public void Compose_SpendsOnlyTheTitleAndFooterOnFrame()
     {
-        var lines = TuiCard.ComposeList(60, "model", "esc", Items(2), 0, 8, null);
+        var lines = TuiCard.ComposeList(60, "model", Items(2), 0, 8, "↑↓ select");
 
-        Assert.Equal(CardRowKind.Title, lines[1].Kind);
-        Assert.Equal(CardRowKind.Rule, lines[2].Kind);
-        Assert.Equal(new string('─', 60), lines[2].Text);
+        Assert.Equal(2 + TuiCard.TuiCardFrameRows, lines.Count);
+        Assert.DoesNotContain(lines, line => line.Text.Contains('─', StringComparison.Ordinal));
     }
 
     [Fact]
     public void Compose_ShowsTheScrollPositionOnlyWhenTheListIsClipped()
     {
         var clipped = TuiCard
-            .ComposeList(60, "model", "esc", Items(30), 20, 8, "↑↓ select")
+            .ComposeList(60, "model", Items(30), 20, 8, "↑↓ select")
             .Single(line => line.Kind == CardRowKind.Footer);
         var short_ = TuiCard
-            .ComposeList(60, "model", "esc", Items(3), 1, 8, "↑↓ select")
+            .ComposeList(60, "model", Items(3), 1, 8, "↑↓ select")
             .Single(line => line.Kind == CardRowKind.Footer);
 
         Assert.EndsWith("21/30", TuiText.Strip(clipped.Text).TrimEnd(), StringComparison.Ordinal);
         Assert.StartsWith("↑↓ select", TuiText.Strip(clipped.Text).TrimStart(), StringComparison.Ordinal);
         Assert.DoesNotContain("/3", TuiText.Strip(short_.Text), StringComparison.Ordinal);
     }
-
-    private static CardRowKind Kind(int index) =>
-        TuiCard.ComposeList(60, "model", "esc", Items(2), 0, 8, null)[index].Kind;
 }
 
 /// <summary>
@@ -272,29 +265,20 @@ public sealed class TgCardTests
     }
 
     [Fact]
-    public void Picker_DrawsTheHeaderRuleInTheLineToneOnTheCardFill()
+    public void Picker_DrawsTheTitleDimOnTheCardFill()
     {
         WithPicker(app =>
         {
             var rows = TgSnapshot.Capture(app);
             var titleRow = Array.FindIndex(rows, row => row.Contains("  model", StringComparison.Ordinal));
             Assert.True(titleRow > 0);
-            var ruleRow = titleRow + 1;
-            var fill = TgPalette.ToColor(TgPalette.CardBgRgb());
-            var cardColumns = Enumerable.Range(0, app.Driver!.Cols)
-                .Where(col => TgSnapshot.CellAttribute(app, titleRow, col).Background == fill).ToArray();
-            Assert.NotEmpty(cardColumns);
-            var left = cardColumns[0];
-            var width = cardColumns.Length;
-            Assert.Equal(Enumerable.Range(left, width), cardColumns);
-            // The full-width sky may remain visible outside the floating card.
-            Assert.Equal(new string('─', width), rows[ruleRow].Substring(left, width));
-            foreach (var col in cardColumns)
-            {
-                var attr = TgSnapshot.CellAttribute(app, ruleRow, col);
-                Assert.Equal(TgPalette.ToColor(TuiToken.Line), attr.Foreground);
-                Assert.Equal(fill, attr.Background);
-            }
+            var col = rows[titleRow].IndexOf("model", StringComparison.Ordinal);
+
+            var attr = TgSnapshot.CellAttribute(app, titleRow, col);
+            Assert.Equal(TgPalette.ToColor(TuiToken.Soft), attr.Foreground);
+            Assert.Equal(TgPalette.ToColor(TgPalette.CardBgRgb()), attr.Background);
+            // No rule sits between the title and the first row.
+            Assert.DoesNotContain('─', rows[titleRow + 1]);
         });
     }
 

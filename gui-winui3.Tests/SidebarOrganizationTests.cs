@@ -223,7 +223,8 @@ public sealed class SidebarOrganizationTests : IDisposable
         Assert.Contains(recents.Elements(), element => GuiSource.AttributeValue(element, "Property") == "Margin"
             && GuiSource.AttributeValue(element, "Value") == "0,36,0,6");
         var template = document.Descendants().First(element => element.Attribute(GuiSource.Xaml + "Key")?.Value == "SidebarRecentsTemplate");
-        Assert.Equal("6,0", GuiSource.AttributeValue(template.Elements().Single(), "Margin"));
+        // 8 (list margin) + 10 puts section icons on the same left edge as the rows (18).
+        Assert.Equal("10,0,6,0", GuiSource.AttributeValue(template.Elements().Single(), "Margin"));
     }
 
     public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true); }

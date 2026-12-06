@@ -353,7 +353,7 @@
                     </MenuFlyout>
                 </Button.ContextFlyout>
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-                    <FontIcon Grid.Column="0" Glyph="&#xE8B7;" FontSize="14" Foreground="{StaticResource RuAccentBrush}" VerticalAlignment="Center"/>
+                    <FontIcon Grid.Column="0" Glyph="&#xE8B7;" FontSize="14" Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="1" Text="{x:Bind Group.Label}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     <Button x:Name="WorkspaceGroupAddButton" Grid.Column="2" Click="OnWorkspaceGroupAddClick" Tag="{x:Bind Group.Key}" Opacity="0.55" IsTabStop="True" Style="{StaticResource WorkspaceAddButtonStyle}" VerticalAlignment="Center" ToolTipService.ToolTip="New chat here" AutomationProperties.Name="New chat here"/>
@@ -368,7 +368,7 @@
             </Button>
         </DataTemplate>
         <DataTemplate x:Key="SidebarRecentsTemplate" x:DataType="services:SidebarSectionRow">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="6,0">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="10,0,6,0">
                 <Button Click="OnSidebarSectionToggleClick" Tag="{x:Bind Key}" Padding="0" Style="{StaticResource WorkspaceRowButtonStyle}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Toggle Recents">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -383,7 +383,7 @@
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="SidebarCliTemplate" x:DataType="services:SidebarSectionRow">
-            <Grid Margin="6,0">
+            <Grid Margin="10,0,6,0">
                 <Button Click="OnSidebarSectionToggleClick" Tag="{x:Bind Key}" Padding="0" Style="{StaticResource WorkspaceRowButtonStyle}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Toggle CLI Session">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -399,7 +399,7 @@
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="SidebarWorkspacesTemplate" x:DataType="services:SidebarSectionRow">
-            <Grid Margin="6,0">
+            <Grid Margin="10,0,6,0">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <Path Width="14" Height="14"
@@ -506,7 +506,7 @@
                         </Grid.RowDefinitions>
 
                         <!-- Primary Navigation Items -->
-                        <StackPanel x:Name="SidebarTopPanel" Grid.Row="0" Padding="14,16,14,0" Spacing="2">
+                        <StackPanel x:Name="SidebarTopPanel" Grid.Row="0" Padding="8,16,8,0" Spacing="2">
                             <!-- New Chat Button -->
                             <Button x:Name="NavNewChat" Click="OnNewChatClick" HorizontalAlignment="Stretch" Margin="0,0,0,8"
                                     Padding="10,8"
@@ -515,7 +515,7 @@
                                     AutomationProperties.AutomationId="NewSessionButton"
                                     AutomationProperties.Name="New Chat">
                                 <StackPanel x:Name="ContentNewChat" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <FontIcon x:Name="IconNewChat" Glyph="&#xE710;" FontSize="13" Foreground="{StaticResource RuAccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <FontIcon x:Name="IconNewChat" Glyph="&#xE710;" FontSize="14" Foreground="{StaticResource RuAccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="LabelNewChat" Text="New Chat" Style="{StaticResource RuNavLabelStyle}"/>
                                 </StackPanel>
                             </Button>
@@ -539,7 +539,7 @@
                                     Padding="10,8" CornerRadius="{StaticResource AppControlCornerRadius}" BorderBrush="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
                                     AutomationProperties.Name="Chat">
                                 <StackPanel x:Name="ContentChat" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <FontIcon x:Name="IconChat" Glyph="&#xE8F2;" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <FontIcon x:Name="IconChat" Glyph="&#xE8F2;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="LabelChat" Text="Chat" FontFamily="{StaticResource RuUiFontFamily}" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
@@ -571,7 +571,7 @@
                     </Grid>
 
                     <!-- Status and settings -->
-                    <StackPanel x:Name="SidebarBottomPanel" Grid.Row="1" Padding="14,8,14,14" Spacing="4">
+                    <StackPanel x:Name="SidebarBottomPanel" Grid.Row="1" Padding="8,8,8,14" Spacing="4">
                         <StackPanel x:Name="ShellStatusRow" Visibility="Collapsed"
                                     Orientation="Horizontal"
                                     Spacing="8"
@@ -607,8 +607,8 @@
                             <StackPanel x:Name="ContentThemeToggle" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                                 <FontIcon x:Name="ThemeToggleIcon"
                                           Glyph="&#xE706;"
-                                          FontSize="15"
-                                          Margin="0,0,12,0"
+                                          FontSize="14"
+                                          Margin="0,0,10,0"
                                           VerticalAlignment="Center"/>
                                 <TextBlock x:Name="LabelThemeToggle"
                                            Text="Switch to dark mode"
@@ -624,7 +624,7 @@
                                 Padding="10,8" CornerRadius="{StaticResource AppControlCornerRadius}" BorderBrush="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
                                 AutomationProperties.Name="Settings">
                             <StackPanel x:Name="ContentSettings" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                <FontIcon x:Name="IconSettings" Glyph="&#xE713;" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <FontIcon x:Name="IconSettings" Glyph="&#xE713;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="LabelSettings" Text="Settings" FontFamily="{StaticResource RuUiFontFamily}" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>

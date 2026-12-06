@@ -14,11 +14,11 @@ public sealed class TuiPaletteTests
             Assert.Equal("\u001b[38;2;157;124;216m", TuiPalette.Code(TuiToken.Brand2));
             Assert.Equal("\u001b[38;2;0;230;118m", TuiPalette.Code(TuiToken.Aurora));
             Assert.Equal("\u001b[38;2;0;175;95m", TuiPalette.Code(TuiToken.AuroraDim));
-            Assert.Equal("\u001b[38;2;128;128;128m", TuiPalette.Code(TuiToken.Meta));
+            Assert.Equal("\u001b[38;2;120;120;120m", TuiPalette.Code(TuiToken.Meta));
             Assert.Equal("\u001b[38;2;127;216;143m", TuiPalette.Code(TuiToken.Ok));
             Assert.Equal("\u001b[38;2;245;167;66m", TuiPalette.Code(TuiToken.Warn));
             Assert.Equal("\u001b[38;2;224;108;117m", TuiPalette.Code(TuiToken.Err));
-            Assert.Equal("\u001b[38;2;238;238;238m", TuiPalette.Code(TuiToken.Bright));
+            Assert.Equal("\u001b[38;2;245;245;245m", TuiPalette.Code(TuiToken.Bright));
         }
     }
 

@@ -227,14 +227,16 @@ public static class TuiPalette
         TuiToken.Brand2 => (157, 124, 216),
         TuiToken.Aurora => (0, 230, 118),
         TuiToken.AuroraDim => (0, 175, 95),
-        TuiToken.Meta => (128, 128, 128),
-        TuiToken.Soft => (166, 166, 166),
-        TuiToken.Line => (72, 72, 72),
+        TuiToken.Meta => (120, 120, 120),
+        TuiToken.Soft => (160, 160, 160),
+        TuiToken.Line => (64, 64, 64),
         TuiToken.Ok => (127, 216, 143),
         TuiToken.Warn => (245, 167, 66),
         TuiToken.Err => (224, 108, 117),
-        TuiToken.Bright => (238, 238, 238),
-        _ => (238, 238, 238),
+        // Bright (bold, prompt, titles) sits a step above body text so emphasis shows in tone
+        // as well as weight, and body text is off the pure-white end of the ladder.
+        TuiToken.Bright => (245, 245, 245),
+        _ => (214, 214, 214),
     };
 
     /// <summary>Composer interior gray band.</summary>
@@ -262,7 +264,7 @@ public static class TuiPalette
         TuiToken.Warn => 215,
         TuiToken.Err => 174,
         TuiToken.Bright => 255,
-        _ => 255,
+        _ => 188,
     };
 
     private static int Basic16Index(TuiToken token) => token switch

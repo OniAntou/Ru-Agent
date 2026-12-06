@@ -14,7 +14,8 @@ public sealed class TgPaletteTests
         using (TuiPalette.PinLevel(TuiColorLevel.TrueColor))
         {
             Assert.Equal((92, 156, 245), TuiPalette.Rgb(TuiToken.Brand));
-            Assert.Equal((238, 238, 238), TuiPalette.Rgb(TuiToken.Bright));
+            Assert.Equal((245, 245, 245), TuiPalette.Rgb(TuiToken.Bright));
+            Assert.Equal((214, 214, 214), TuiPalette.Rgb(TuiToken.Ink));
             Assert.Equal((51, 51, 51), TuiPalette.ElementRgb());
             Assert.Contains("38;2;92;156;245", TuiPalette.Code(TuiToken.Brand), StringComparison.Ordinal);
         }

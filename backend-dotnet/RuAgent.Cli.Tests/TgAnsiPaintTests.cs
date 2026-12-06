@@ -113,8 +113,8 @@ public sealed class TgAnsiPaintTests
 
         Assert.Equal("quiet", clean);
         var span = Assert.Single(spans!);
-        // Ink (238,238,238) blended halfway with the black row background).
-        Assert.Equal(TgPalette.ToColor((119, 119, 119)), span.Attr.Foreground);
+        // Ink (214,214,214) blended halfway with the black row background).
+        Assert.Equal(TgPalette.ToColor((107, 107, 107)), span.Attr.Foreground);
     }
 
     [Fact]

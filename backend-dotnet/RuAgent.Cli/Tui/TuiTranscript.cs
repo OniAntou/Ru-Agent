@@ -26,6 +26,9 @@ public enum ToolLineStatus
 /// records and their order. Typed activity supplies tool outcome/display metadata;
 /// without it a result stays neutral, since an envelope's run status is not a tool result.
 /// </summary>
+/// <summary>The kinds of transcript block that are set apart by one blank row.</summary>
+internal enum TranscriptBlock { None, Thought, Prose, Tool }
+
 public sealed partial class TuiTranscript
 {
     private const int MaxDiffLines = 12;
@@ -66,6 +69,9 @@ public sealed partial class TuiTranscript
     private StreamingMarkdownProjector? _streamingMarkdown;
     private long _lastProsePreview;
     private bool _inToolBlock;
+
+    /// <summary>What the last committed block of this turn was, so a change of kind gets one blank row.</summary>
+    private TranscriptBlock _lastBlock;
     private bool _atLineStart = true;
     private int _toolsSettled;
     private string? _terminalCode;
@@ -205,6 +211,7 @@ public sealed partial class TuiTranscript
         _lastProsePreview = 0;
         _inToolBlock = false;
         _atLineStart = true;
+        _lastBlock = TranscriptBlock.None;
         _terminalCode = null;
         _summaryDetail = null;
         _sawCompletion = false;
@@ -253,6 +260,7 @@ public sealed partial class TuiTranscript
         _lastProsePreview = 0;
         _inToolBlock = false;
         _atLineStart = true;
+        _lastBlock = TranscriptBlock.None;
         _hasStreamedDelta = false;
         _terminalCode = null;
         _summaryDetail = null;
@@ -302,6 +310,7 @@ public sealed partial class TuiTranscript
             if (_atLineStart)
             {
                 _surface.Line();
+                _lastBlock = TranscriptBlock.None;
             }
 
             _atLineStart = true;

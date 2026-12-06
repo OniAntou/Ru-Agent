@@ -6,6 +6,10 @@ public sealed partial class TuiTranscript
 {
     private void WritePresentationOutcome(TuiTurnOutcome outcome, string? errorCode, double seconds, bool streamedText)
     {
+        // After prose the turn already ended on a blank row; after thoughts or tools it has not.
+        if (!streamedText && _lastBlock != TranscriptBlock.None)
+            _surface.AppendPresentation(TranscriptLine.Plain(string.Empty, TranscriptRole.Meta));
+        _lastBlock = TranscriptBlock.None;
         if (outcome == TuiTurnOutcome.Completed)
         {
             var parts = new List<string> { TuiStatusLine.FormatElapsed(seconds), _toolsSettled == 1 ? "1 tool" : $"{_toolsSettled} tools" };

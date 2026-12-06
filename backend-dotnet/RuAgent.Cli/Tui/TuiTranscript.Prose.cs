@@ -144,6 +144,7 @@ public sealed partial class TuiTranscript
     {
         if (_surface.Presentation is { } presentation)
         {
+            if (!string.IsNullOrWhiteSpace(text)) SeparateBlock(TranscriptBlock.Prose);
             _streamingMarkdown ??= new StreamingMarkdownProjector(_markdown,
                 presentation.PreviewPresentation, _surface.CommitPresentation);
             _streamingMarkdown.Append(text, Width);
@@ -192,6 +193,26 @@ public sealed partial class TuiTranscript
             ? _markdown.RenderLogicalLine(line, Width)
             : _markdown.RenderLine(line, Width);
         _surface.CommitProjectedLine(rows);
+    }
+
+    /// <summary>
+    /// One blank row whenever the kind of block changes (thought, prose, tool group), so each
+    /// reads as its own unit; rows of the same kind stay together. Only a screen gets the gap:
+    /// plain output keeps its compact form. Pending prose is committed first so the blank row
+    /// cannot land inside a paragraph still being projected.
+    /// </summary>
+    private void SeparateBlock(TranscriptBlock next)
+    {
+        if (_surface.Presentation is null) return;
+        if (_lastBlock != TranscriptBlock.None && _lastBlock != next)
+        {
+            FlushParagraph();
+            // A tool-role row also clears the live status row, as a tool row itself would.
+            _surface.AppendPresentation(TranscriptLine.Plain(string.Empty,
+                next == TranscriptBlock.Tool ? TranscriptRole.Tool : TranscriptRole.Prose));
+        }
+
+        _lastBlock = next;
     }
 
     /// <summary>

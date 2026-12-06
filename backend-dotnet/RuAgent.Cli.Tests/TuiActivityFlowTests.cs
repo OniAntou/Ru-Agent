@@ -417,6 +417,39 @@ public sealed class TuiActivityFlowTests
         Assert.Equal(["you're welcome"], turns[2].Replies.ToArray());
     }
 
+    [Fact]
+    public void A_blank_row_separates_thoughts_from_tool_groups_but_not_rows_of_one_kind()
+    {
+        var (renderer, view) = Create();
+        renderer.Transcript.ApplyActivity(Activity("t1", AgentActivityKind.Thinking, null, AgentActivityState.Started));
+        renderer.Transcript.ApplyActivity(Activity("t1", AgentActivityKind.Thinking, null));
+        renderer.Transcript.ApplyActivity(Activity("r1", AgentActivityKind.Explore, "Read") with { FileName = "a.cs", Count = 3 });
+        Settle(renderer);
+        renderer.Transcript.ApplyActivity(Activity("r2", AgentActivityKind.Explore, "Read") with { FileName = "b.cs", Count = 4 });
+        Settle(renderer, 2);
+        renderer.Transcript.ApplyActivity(Activity("t2", AgentActivityKind.Thinking, null, AgentActivityState.Started));
+        renderer.Transcript.ApplyActivity(Activity("t2", AgentActivityKind.Thinking, null));
+        renderer.Transcript.ApplyActivity(Activity("r3", AgentActivityKind.Explore, "Read") with { FileName = "c.cs", Count = 5 });
+        Settle(renderer, 3);
+
+        var kinds = view.Rows.Select(row => row.Text.Trim().Length == 0 ? "-" : row.Text.TrimStart()[0].ToString()).ToArray();
+        // thought, gap, two tool rows with no gap between them, gap, thought, gap, tool row.
+        Assert.Equal(["◦", "-", "✓", "✓", "-", "◦", "-", "✓"], kinds);
+    }
+
+    [Fact]
+    public void A_gap_is_not_doubled_after_the_answers_own_spacer_row()
+    {
+        var (renderer, view) = Create();
+        renderer.Transcript.ApplyActivity(Activity("t1", AgentActivityKind.Thinking, null, AgentActivityState.Started));
+        renderer.Transcript.ApplyActivity(Activity("t1", AgentActivityKind.Thinking, null));
+        renderer.Transcript.AppendAssistant("Xong.\n");
+        renderer.Transcript.Flush();
+
+        // The spacer goes through the writer's line path, so no extra blank row is appended.
+        Assert.DoesNotContain(view.Rows, row => row.Text.Trim().Length == 0);
+    }
+
     private static (TuiSessionRenderer, ActivityView) Create()
     {
         var view = new ActivityView();

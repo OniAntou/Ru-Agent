@@ -69,6 +69,7 @@ public sealed partial class TuiTranscript
         // Ctrl+O belongs to the model's reasoning only. A tool row carries everything
         // it will show inline; it no longer opens an inspector block, and it must not
         // suppress the footer hint for reasoning retained earlier in the turn.
+        SeparateBlock(TranscriptBlock.Tool);
         var row = TuiToolRow.ComposePresentation(status, ActionLabel(detail, status), target, InspectorMetrics(detail), Width,
             actionColumnWidth: ActivityActionColumnWidth);
         if (detail is null) _surface.AppendPresentation(row);

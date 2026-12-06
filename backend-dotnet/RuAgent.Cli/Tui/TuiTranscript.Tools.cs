@@ -155,6 +155,9 @@ public sealed partial class TuiTranscript
             _atLineStart = true;
         }
 
+        // The steer carries its own blank rows above and below.
+        _lastBlock = TranscriptBlock.None;
+
         // Line by line like a sent prompt's echo, each file and image as one label instead of
         // its inlined text or the Host's image note; each line is sanitized as untrusted text.
         var (written, imageCount) = AgentSteerText.Split(detail);
@@ -216,6 +219,7 @@ public sealed partial class TuiTranscript
     private void OpenThinkingRow(AgentActivityModel activity)
     {
         if (_surface.Presentation is null || !_thinkingRows.Add(activity.ActivityId)) return;
+        SeparateBlock(TranscriptBlock.Thought);
         var row = new TranscriptRunBuilder()
             .Append("  ◦ ", TuiToken.Meta)
             .Append("Thinking", TuiToken.Soft)

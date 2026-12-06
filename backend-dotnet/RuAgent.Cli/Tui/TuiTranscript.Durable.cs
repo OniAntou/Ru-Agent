@@ -102,6 +102,8 @@ public sealed partial class TuiTranscript
                 _surface.Line();
             }
             _surface.Line();
+            // The blank row just written already separates the next block.
+            _lastBlock = TranscriptBlock.None;
             _hasStreamedDelta = false;
             _atLineStart = true;
         }

@@ -389,6 +389,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             ProviderOverviewMessage = _modelsDevLoadFailed
                 ? "The provider list is unavailable. Your saved providers are still shown. Choose Retry to reload."
                 : string.Empty;
+            // Not awaited: a closed port takes seconds to refuse and must not hold Settings.
+            _ = DetectLocalModelsAsync();
         }
         catch (Exception ex)
         {

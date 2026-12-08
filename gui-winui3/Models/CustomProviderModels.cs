@@ -32,6 +32,25 @@ namespace RuApp.Models
         public int? ContextWindow { get; set; }
     }
 
+    /// <summary>A local model server the Host found (ADR 0063).</summary>
+    public sealed class LocalModelServerDto
+    {
+        [JsonPropertyName("kind")]
+        public string Kind { get; set; } = string.Empty;
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = string.Empty;
+
+        [JsonPropertyName("base_url")]
+        public string BaseUrl { get; set; } = string.Empty;
+
+        [JsonPropertyName("skipped_without_tools")]
+        public int SkippedWithoutTools { get; set; }
+
+        [JsonPropertyName("models")]
+        public List<CustomProviderModelDto> Models { get; set; } = new();
+    }
+
     /// <summary>The Host's verdict on a custom provider save.</summary>
     /// <param name="DefinitionSaved">
     /// The provider list was stored even though <paramref name="Success"/> is false: the

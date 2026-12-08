@@ -61,6 +61,25 @@ namespace RuApp.Services
             }
         }
 
+        /// <summary>Ollama and LM Studio running on this PC (ADR 0063); empty when none or unreadable.</summary>
+        public async Task<IReadOnlyList<LocalModelServerDto>> GetLocalModelServersAsync()
+        {
+            try
+            {
+                using var response = await _httpClient.GetAsync($"{_baseUrl}/models-local");
+                if (!response.IsSuccessStatusCode) return [];
+                using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                return document.RootElement.TryGetProperty("servers", out var servers)
+                    ? servers.Deserialize<List<LocalModelServerDto>>() ?? []
+                    : [];
+            }
+            catch (Exception ex)
+            {
+                LogApiError("GetLocalModelServersAsync", ex);
+                return [];
+            }
+        }
+
         /// <summary>Asks a saved custom provider which models it serves; nothing is stored.</summary>
         public async Task<ProviderCatalogSnapshot?> DiscoverCustomModelsAsync(string backend, CancellationToken cancellationToken = default)
         {

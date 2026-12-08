@@ -19,7 +19,8 @@ only. A review of that slot on 2026-10-28 found:
 - **Context window.** A run pins the catalog's `context_length` and otherwise the
   32,768-token fallback. Ollama and LM Studio publish no length, and Ollama's
   default context is far smaller than 32K and truncates silently, so the
-  compaction budget is wrong without any error.
+  compaction budget is wrong without any error. (That fallback is now an
+  assumed 1,048,576-token window; see `docs/architecture/providers.md`.)
 - **Plain-HTTP keys.** Any `http` URL is accepted, so a saved key travels
   unencrypted to whatever host the URL names.
 - **No feedback while editing.** The URL saves on every pause in typing, is not

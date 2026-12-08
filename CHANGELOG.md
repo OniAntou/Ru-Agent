@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(providers)**: The desktop app finds Ollama and LM Studio running on this PC and adds either as a named
+  custom provider from Models & Providers. Only models that can call tools are added, with the context window the
+  server is actually using; a small or unverified window is warned about. See ADR 0063.
+
 - **feat(providers)**: Sign in with OpenRouter in the browser instead of copying an API key: a card under Models &
   Providers, and in the terminal Enter on an empty OpenRouter key prompt (`/provider`, `/key`). The Host runs OAuth
   PKCE and stores the returned key like a pasted one. The card shows until a key is saved, and a catalog

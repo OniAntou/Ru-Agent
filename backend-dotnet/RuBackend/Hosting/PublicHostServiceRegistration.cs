@@ -92,6 +92,11 @@ internal static class PublicHostServiceRegistration
             services.GetRequiredService<TimeProvider>(),
             Path.Combine(services.GetRequiredService<DataPaths>().BusinessDataRoot, "models-dev.json"),
             services.GetRequiredService<RuBackend.Providers.ChatGptPlan.ChatGptPlanSession>()));
+        // Loopback probes for Ollama and LM Studio (ADR 0063): never through a proxy or a redirect.
+        services.AddHttpClient("LocalModels")
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+        services.AddSingleton(services => new RuBackend.Providers.LocalModelServers(
+            services.GetRequiredService<IHttpClientFactory>().CreateClient("LocalModels")));
         // The ChatGPT plan's sign-in and token owner (ADR 0060): one per Host, so the
         // rotating refresh token is only ever used by one refresh at a time.
         services.AddHttpClient("ChatGptPlan")

@@ -14,6 +14,16 @@ Sign in to [OpenRouter](https://openrouter.ai) in your browser and Ru stores a k
 Models ending in `:free` cost nothing, with a daily request limit set by OpenRouter. An agent sends
 many requests per task, so the free limit runs out quickly.
 
+## Models on your own PC
+
+Start [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai)'s local server, then open
+**Settings → Models & Providers** (desktop) and choose **Add** under **Local models**. Ru needs a model with tool
+calling.
+
+Both run a short context window by default and silently drop what does not fit. Raise it to 64,000 tokens or more
+if your hardware allows (Ollama: the context length setting or `OLLAMA_CONTEXT_LENGTH`; LM Studio: reload the
+model with a larger length), then choose **Check again** and **Update**.
+
 ## Connect a provider
 
 In the **desktop app**, open **Settings → Models & Providers**:

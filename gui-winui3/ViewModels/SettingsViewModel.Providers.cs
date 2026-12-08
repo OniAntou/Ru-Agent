@@ -123,6 +123,7 @@ public sealed partial class SettingsViewModel
     {
         RefreshChatGptPlan();
         RefreshOpenRouter();
+        RefreshLocalModels();
         IsCustomSignOutVisible = _lastSettings?.HasCustomKey == true;
         IsSavedProviderKeyVisible = ProviderChoice is "openai" or "anthropic";
         var rows = _modelsDevKeyIds.Distinct(StringComparer.OrdinalIgnoreCase)

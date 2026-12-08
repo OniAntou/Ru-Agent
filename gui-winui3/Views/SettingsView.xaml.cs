@@ -113,7 +113,12 @@ namespace RuApp.Views
             LoadNotificationPreferences();
         }
 
-        public Task RefreshProviderCatalogAsync() => ViewModel.RefreshCatalogAsync();
+        public Task RefreshProviderCatalogAsync()
+        {
+            // Called each time Settings opens: a local server may have started since (ADR 0063).
+            _ = ViewModel.DetectLocalModelsCommand.ExecuteAsync(null);
+            return ViewModel.RefreshCatalogAsync();
+        }
 
         private void DispatchToUi(Action action)
         {
@@ -342,6 +347,11 @@ namespace RuApp.Views
         {
             (ProviderButton.Flyout as Flyout)?.Hide();
             FocusProviderEditor();
+        }
+
+        private void OnAddLocalServerClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement { Tag: string kind }) ViewModel.AddLocalServerCommand.Execute(kind);
         }
 
         private void OnThemeOptionClick(object sender, RoutedEventArgs e)

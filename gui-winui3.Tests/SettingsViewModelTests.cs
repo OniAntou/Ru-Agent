@@ -743,6 +743,19 @@ public sealed partial class SettingsViewModelTests
             return Task.FromResult(true);
         }
 
+        public IReadOnlyList<LocalModelServerDto> LocalServers { get; set; } = [];
+
+        public List<IReadOnlyList<CustomProviderDto>> SavedProviders { get; } = new();
+
+        public Task<IReadOnlyList<LocalModelServerDto>> GetLocalModelServersAsync() => Task.FromResult(LocalServers);
+
+        public Task<CustomProviderSaveResult> SaveCustomProvidersAsync(IReadOnlyList<CustomProviderDto> providers)
+        {
+            SavedProviders.Add(providers);
+            Settings.CustomProviders = providers.ToList();
+            return Task.FromResult(new CustomProviderSaveResult(true, null, string.Empty));
+        }
+
         public RuAgent.Client.BrowserSignInResult ChatGptResult { get; set; } = new("signed_in", null, "user@example.com");
 
         public List<Uri> OpenedPages { get; } = new();

@@ -29,6 +29,12 @@ internal interface ISettingsBackend
 
     /// <summary>OpenRouter's browser sign-in (ADR 0062).</summary>
     Task<RuAgent.Client.BrowserSignInResult> SignInWithOpenRouterAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken);
+
+    /// <summary>Ollama and LM Studio found on this PC (ADR 0063).</summary>
+    Task<IReadOnlyList<LocalModelServerDto>> GetLocalModelServersAsync();
+
+    /// <summary>Replaces the named custom provider list (ADR 0034); no key is sent.</summary>
+    Task<CustomProviderSaveResult> SaveCustomProvidersAsync(IReadOnlyList<CustomProviderDto> providers);
 }
 
 /// <summary>The provider catalog state the settings editor reads and refreshes.</summary>
@@ -68,6 +74,11 @@ internal sealed class ApiSettingsBackend(ApiService api) : ISettingsBackend
 
     public Task<RuAgent.Client.BrowserSignInResult> SignInWithOpenRouterAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken) =>
         api.SignInWithOpenRouterAsync(openBrowser, cancellationToken);
+
+    public Task<IReadOnlyList<LocalModelServerDto>> GetLocalModelServersAsync() => api.GetLocalModelServersAsync();
+
+    public Task<CustomProviderSaveResult> SaveCustomProvidersAsync(IReadOnlyList<CustomProviderDto> providers) =>
+        api.SaveCustomProvidersAsync(providers, null, null);
 }
 
 internal sealed class ProviderCatalogSession(ProviderCatalogController controller) : IProviderCatalogSession

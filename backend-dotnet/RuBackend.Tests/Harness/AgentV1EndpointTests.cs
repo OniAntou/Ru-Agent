@@ -72,7 +72,7 @@ public sealed class AgentV1EndpointTests
 
         var expected = ExpectedRoutes.ToHashSet();
         Assert.Equal(expected, routes);
-        Assert.Equal(64, doc.RootElement.GetArrayLength()); // Steering adds three run/session routes (ADR 0056); rewind preview (ADR 0059) and the three ChatGPT sign-in routes (ADR 0060) follow; skills, user plugins and selected admission remain; external session exchange is retired.
+        Assert.Equal(65, doc.RootElement.GetArrayLength()); // Steering adds three run/session routes (ADR 0056); rewind preview (ADR 0059) and the three ChatGPT sign-in routes (ADR 0060) follow; skills, user plugins and selected admission remain; external session exchange is retired.
     }
 
     [Theory]

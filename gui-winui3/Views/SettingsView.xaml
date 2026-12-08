@@ -867,6 +867,44 @@
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
+                        <!-- Local models (ADR 0063): shown only while Ollama or LM Studio has something to
+                             add, update or warn about. -->
+                        <StackPanel x:Name="LocalModelsCard" Spacing="12"
+                                    Visibility="{x:Bind ViewModel.HasLocalServers, Mode=OneWay}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Local models" Style="{StaticResource SettingLabelStyle}" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Content="Check again" Style="{StaticResource RuToolbarButtonStyle}"
+                                        Command="{x:Bind ViewModel.DetectLocalModelsCommand}"
+                                        AutomationProperties.Name="Check local models again" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.LocalServerRows}"
+                                          IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="viewmodels:LocalServerRow">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Padding="16,14" Margin="0,0,0,8"
+                                              Background="{StaticResource RuCanvasBrush}" CornerRadius="12">
+                                            <StackPanel Spacing="5" VerticalAlignment="Center">
+                                                <TextBlock Text="{x:Bind Name}"
+                                                           FontFamily="{StaticResource RuUiFontFamily}" FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource RuInkBrush}" />
+                                                <TextBlock Text="{x:Bind Summary}" Style="{StaticResource SettingDescStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{x:Bind Warning}" Visibility="{x:Bind HasWarning}"
+                                                           Style="{StaticResource SettingDescStyle}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="{x:Bind Action}" Visibility="{x:Bind HasAction}"
+                                                    Tag="{x:Bind Kind}" Click="OnAddLocalServerClick" VerticalAlignment="Center"
+                                                    Style="{StaticResource RuPrimaryButtonStyle}"
+                                                    MinHeight="36" Padding="16,8" CornerRadius="8"
+                                                    AutomationProperties.Name="{x:Bind ActionAutomationName}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{x:Bind ViewModel.LocalModelsMessage, Mode=OneWay}"
+                                       Style="{StaticResource SettingDescStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind ViewModel.HasLocalModelsMessage, Mode=OneWay}"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
                         <!-- OpenRouter (ADR 0062): a browser sign-in that stores a key for the user. Once a
                              key is saved, OpenRouter is listed above like any provider and this card goes. -->
                         <StackPanel x:Name="OpenRouterCard" Spacing="12"

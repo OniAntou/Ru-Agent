@@ -10,6 +10,7 @@ public static class StatusEndpoints
         app.MapGet("/status", StatusAsync);
         app.MapGet("/models", ModelsAsync);
         app.MapGet("/models-dev", ModelsDevAsync);
+        app.MapGet("/models-local", ModelsLocalAsync);
         app.MapPost("/host/shutdown", ShutdownAsync);
     }
 
@@ -98,6 +99,24 @@ public static class StatusEndpoints
         {
             return Results.Json(new { status = "error", error_code = "catalog_unavailable", providers = Array.Empty<object>() });
         }
+    }
+
+    // Read-only: no address comes from the client and nothing is stored (ADR 0063).
+    private static async Task<IResult> ModelsLocalAsync(LocalModelServers local, CancellationToken cancellationToken)
+    {
+        var servers = await local.DetectAsync(cancellationToken);
+        return Results.Json(new
+        {
+            status = "ok",
+            servers = servers.Select(server => new
+            {
+                kind = server.Kind,
+                name = server.Name,
+                base_url = server.BaseUrl,
+                skipped_without_tools = server.SkippedWithoutTools,
+                models = server.Models.Select(model => new { id = model.Id, context_window = model.ContextWindow }).ToArray(),
+            }).ToArray(),
+        });
     }
 
     private static async Task<IResult> ShutdownAsync(HttpContext context, IHostApplicationLifetime lifetime,

@@ -135,6 +135,10 @@ or provider switching is performed. An endpoint that
 requires a key will reject an unauthenticated request; this does not trigger a
 fallback.
 
+`GET /models-local` reports Ollama and LM Studio listening on their default loopback ports
+so the desktop app can add one as such a provider; it reads only and stores nothing
+([ADR 0063](../adr/0063-local-model-server-detection.md)).
+
 Each catalog entry carries `accepts_images`: whether a run pinned to that model would
 send image attachments as images, by the rule the pin uses (the Models.dev declaration,
 else the model-name fallback). Clients use it only to warn before sending.

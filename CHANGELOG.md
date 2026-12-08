@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(gui)**: Drawing a diagram, formula or SVG could freeze the app, most often just after a build or install:
+  a garbage collection dropped the renderer's event subscriptions.
 - **feat(providers)**: The desktop app shows the quota or balance of the provider in use on a card below the
   session card: OpenCode Go, OpenRouter, DeepSeek, Moonshot AI (both sites), SiliconFlow, NanoGPT, Novita AI and
   Venice. It is read again each minute while a run is working. Display only; a provider that cannot be read shows

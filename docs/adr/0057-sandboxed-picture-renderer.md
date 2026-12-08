@@ -79,6 +79,10 @@ Two constraints decided the design:
    text cap and checks) shows as a picture, with a Source/Picture toggle. HTML stays
    source text.
 
+The app holds the web view's environment, core and controller together. Holding only the
+controller let a garbage collection drop the event subscriptions, which lost replies and
+deadlocked the UI thread inside WebView2.
+
 ## Consequences
 
 - The installer grows by about 7.6 MB of vendored JavaScript. The runtime-boundary

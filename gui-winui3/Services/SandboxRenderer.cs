@@ -4,8 +4,8 @@ using Microsoft.Web.WebView2.Core;
 namespace RuApp.Services;
 
 /// <summary>
-/// Draws Mermaid diagrams, TeX and workspace SVG as pictures (ADR 0057). One hidden
-/// WebView2 controller, owned by the main window and never shown, loads the vendored
+/// Draws Mermaid diagrams, TeX and SVG as pictures (ADR 0057). One hidden WebView2
+/// controller, owned by the main window and never shown, loads the vendored
 /// page from <c>Assets/render</c>; the app shows the PNG it returns with native controls.
 ///
 /// The web view is locked down: it may fetch only from its own virtual host, navigate
@@ -25,6 +25,12 @@ public sealed class SandboxRenderer
     private readonly LinkedList<(string Key, SandboxPicture Picture)> _cache = new();
     private readonly Dictionary<string, LinkedListNode<(string Key, SandboxPicture Picture)>> _cacheIndex = new(StringComparer.Ordinal);
     private CoreWebView2Controller? _controller;
+
+    // Held as long as the controller. The event subscriptions live on these wrappers; when the
+    // garbage collector took them, replies stopped arriving and the UI thread deadlocked inside
+    // WebView2.
+    private CoreWebView2? _core;
+    private CoreWebView2Environment? _environment;
     private TaskCompletionSource<bool>? _ready;
     private long _nextId;
     private bool _unavailable;
@@ -56,7 +62,7 @@ public sealed class SandboxRenderer
             _pending[id] = reply;
             try
             {
-                _controller.CoreWebView2.PostWebMessageAsJson(SandboxRenderPolicy.Request(id, kind, source, style));
+                _core!.PostWebMessageAsJson(SandboxRenderPolicy.Request(id, kind, source, style));
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeout.CancelAfter(SandboxRenderPolicy.RenderTimeout);
                 string json = await reply.Task.WaitAsync(timeout.Token).ConfigureAwait(true);
@@ -150,6 +156,8 @@ public sealed class SandboxRenderer
             core.WebMessageReceived += OnWebMessageReceived;
             core.ProcessFailed += (_, _) => Reset();
             _controller = controller;
+            _core = core;
+            _environment = environment;
             core.Navigate(SandboxRenderPolicy.PageUrl);
             using var timeout = new CancellationTokenSource(SandboxRenderPolicy.LoadTimeout);
             return await _ready.Task.WaitAsync(timeout.Token).ConfigureAwait(true);
@@ -222,6 +230,8 @@ public sealed class SandboxRenderer
     {
         var controller = _controller;
         _controller = null;
+        _core = null;
+        _environment = null;
         _ready?.TrySetResult(false);
         _ready = null;
         foreach (var reply in _pending.Values) reply.TrySetCanceled();

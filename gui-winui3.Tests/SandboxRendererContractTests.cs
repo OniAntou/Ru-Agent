@@ -28,6 +28,20 @@ public sealed class SandboxRendererContractTests
         Assert.Contains("Assets\\render\\**", GuiSource.Text("RuApp.csproj"), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The event subscriptions live on the wrappers. When only the controller was held, a
+    /// garbage collection lost the replies and deadlocked the UI thread inside WebView2.
+    /// </summary>
+    [Fact]
+    public void The_renderer_keeps_its_web_view_wrappers_as_long_as_the_controller()
+    {
+        var host = File.ReadAllText(GuiSource.Path("Services", "SandboxRenderer.cs"));
+
+        Assert.Contains("_core = core;", host, StringComparison.Ordinal);
+        Assert.Contains("_environment = environment;", host, StringComparison.Ordinal);
+        Assert.Contains("_core!.PostWebMessageAsJson(", host, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_renderer_page_reaches_no_network()
     {

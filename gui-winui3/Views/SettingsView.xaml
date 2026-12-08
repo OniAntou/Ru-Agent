@@ -867,6 +867,37 @@
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
+                        <!-- OpenRouter (ADR 0062): a browser sign-in that stores a key for the user. Once a
+                             key is saved, OpenRouter is listed above like any provider and this card goes. -->
+                        <StackPanel x:Name="OpenRouterCard" Spacing="12"
+                                    Visibility="{x:Bind ViewModel.IsOpenRouterCardVisible, Mode=OneWay}">
+                            <TextBlock Text="Free models with OpenRouter" Style="{StaticResource SettingLabelStyle}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Padding="16,14"
+                                  Background="{StaticResource RuCanvasBrush}" CornerRadius="12">
+                                <StackPanel Spacing="5" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind ViewModel.OpenRouterIntro}"
+                                               FontFamily="{StaticResource RuUiFontFamily}" FontSize="13"
+                                               Foreground="{StaticResource RuInkBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{x:Bind ViewModel.OpenRouterMessage, Mode=OneWay}"
+                                               Style="{StaticResource SettingDescStyle}" TextWrapping="Wrap"
+                                               Visibility="{x:Bind ViewModel.HasOpenRouterMessage, Mode=OneWay}"
+                                               AutomationProperties.LiveSetting="Polite" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button x:Name="OpenRouterSignInButton" Content="Sign in with OpenRouter"
+                                            Style="{StaticResource RuPrimaryButtonStyle}"
+                                            MinHeight="36" Padding="16,8" CornerRadius="8"
+                                            Command="{x:Bind ViewModel.SignInWithOpenRouterCommand}"
+                                            IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}"
+                                            Visibility="{x:Bind ViewModel.IsOpenRouterSignInVisible, Mode=OneWay}"
+                                            AutomationProperties.Name="Sign in with OpenRouter" />
+                                    <Button Content="Cancel" Padding="12,5" CornerRadius="6"
+                                            Command="{x:Bind ViewModel.CancelOpenRouterSignInCommand}"
+                                            Visibility="{x:Bind ViewModel.IsOpenRouterSigningIn, Mode=OneWay}"
+                                            AutomationProperties.Name="Cancel OpenRouter sign-in" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
                         <TextBlock Text="Keys stay in Windows Credential Manager. Choose a model from the chat composer after connecting."
                                    Style="{StaticResource SettingDescStyle}" />
                     </StackPanel>
@@ -917,7 +948,7 @@
                                         <PasswordBox x:Name="ModelsDevApiKeyBox"
                                                      Password="{x:Bind ViewModel.ModelsDevApiKey, Mode=TwoWay}"
                                                      AutomationProperties.LabeledBy="{Binding ElementName=ModelsDevApiKeyLabel}"
-                                                     PlaceholderText="sk-&#x2026;"
+                                                     PlaceholderText="{x:Bind ViewModel.ModelsDevKeyPlaceholder, Mode=OneWay}"
                                                      Width="260"
                                                      Height="36"
                                                      CornerRadius="{StaticResource AppControlCornerRadius}"

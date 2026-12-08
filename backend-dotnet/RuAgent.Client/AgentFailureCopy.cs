@@ -122,7 +122,7 @@ public static class AgentFailureCopy
         Add(table, ["provider_rate_limited", "rate_limited"],
             "Rate limited",
             "the provider returned HTTP 429 for this turn",
-            "provider returned HTTP 429 · retry in a moment or switch model with /model");
+            "provider returned HTTP 429 · retry in a moment or switch model with /model; free models also have a daily limit");
         // A 429 on the catalog read is about listing models, not about this turn,
         // so it points at the model list rather than at the request that just ran.
         Add(table, ["catalog_rate_limited"],

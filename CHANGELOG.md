@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and Conventional Commits.
 
+## [Unreleased]
+
+- **feat(providers)**: Sign in with OpenRouter in the browser instead of copying an API key: a card under Models &
+  Providers, and in the terminal Enter on an empty OpenRouter key prompt (`/provider`, `/key`). The Host runs OAuth
+  PKCE and stores the returned key like a pasted one. The card shows until a key is saved, and a catalog
+  provider's key box now says when a key is stored. The desktop model picker lists `:free` models first, an
+  OpenRouter model that does not accept tools is shown as unsupported, and the rate-limit message mentions the free
+  models' daily limit. See ADR 0062.
+
 ## [0.1.6-preview.1] - 2026-12-07
 
 - **feat(subagents)!**: One general subagent replaces the `review` and `coding` kinds. `agent_spawn` no longer

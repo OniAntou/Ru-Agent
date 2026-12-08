@@ -432,3 +432,14 @@ Chat continuation under the 4 MiB continuation cap, which a step bounded by the 
 as `provider_continuation_too_large` without executable calls. Rehydration checks
 model, text, ordered call IDs, names and arguments before replay; missing state
 fails as `provider_continuation_missing`. The marker never reaches a provider.
+
+## OpenRouter sign-in
+
+`OpenRouterSignIn` in the Host runs the browser flow
+([ADR 0062](../adr/0062-openrouter-browser-sign-in.md)): OAuth PKCE (S256) with a
+one-shot `localhost` callback whose path is random, then one code exchange for a
+user-owned API key. The key is saved through the ordinary settings transition as
+`openrouter_api_key`, so the provider stays `models.dev:openrouter` and key
+status, redaction, run pins and sign-out are unchanged. Ru does not revoke the key
+at OpenRouter on sign-out. A catalog entry whose `supported_parameters` omits
+`tools` is unsupported.

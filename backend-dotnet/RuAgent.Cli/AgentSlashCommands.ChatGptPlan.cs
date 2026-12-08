@@ -20,7 +20,7 @@ public sealed partial class AgentSlashCommands
             await _humanOut.WriteLineAsync(TuiPalette.DimPaint("  If no browser opened, visit: " + uri.AbsoluteUri))
                 .ConfigureAwait(false);
             await _humanOut.FlushAsync().ConfigureAwait(false);
-            OpenInBrowser(uri);
+            BrowserOpener(uri);
         }, ct).ConfigureAwait(false);
         var message = SettingsApiClient.DescribeChatGptSignIn(result);
         if (!result.SignedIn)
@@ -35,6 +35,9 @@ public sealed partial class AgentSlashCommands
         await _humanOut.FlushAsync().ConfigureAwait(false);
         return true;
     }
+
+    /// <summary>Shows a sign-in page; tests replace it so no real browser opens.</summary>
+    internal Action<Uri> BrowserOpener { get; set; } = OpenInBrowser;
 
     private static void OpenInBrowser(Uri uri)
     {

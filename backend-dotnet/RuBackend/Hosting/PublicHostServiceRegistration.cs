@@ -103,6 +103,13 @@ internal static class PublicHostServiceRegistration
             services.GetService<KnownSecretRedactor>(),
             services.GetService<Microsoft.Extensions.Logging.ILogger<RuBackend.Providers.ChatGptPlan.ChatGptPlanSession>>()));
         services.AddSingleton<ISettingsTransitionService, SettingsTransitionService>();
+        // The OpenRouter browser sign-in (ADR 0062) saves its key through the transition above.
+        services.AddHttpClient("OpenRouterSignIn")
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddSingleton(services => new RuBackend.Providers.OpenRouterSignIn(
+            services.GetRequiredService<ISettingsTransitionService>(),
+            services.GetRequiredService<IHttpClientFactory>().CreateClient("OpenRouterSignIn"),
+            services.GetService<Microsoft.Extensions.Logging.ILogger<RuBackend.Providers.OpenRouterSignIn>>()));
         services.AddSingleton<ISessionStore, SessionStore>();
         return services;
     }

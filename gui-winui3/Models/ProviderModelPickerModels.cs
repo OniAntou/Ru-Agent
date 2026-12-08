@@ -210,7 +210,9 @@ public sealed record ProviderModelPickerProjection(
             return null;
         }
 
+        // Free models first, as the terminal's picker orders them; otherwise catalog order.
         var rows = filtered
+            .OrderByDescending(model => IsFreeModel(model.Id))
             .Select(model => BuildRow(definition, model, selectedBackend, selectedModel, state.Stale))
             .ToList();
 

@@ -2,43 +2,44 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-namespace RuBackend.Providers.ChatGptPlan;
+namespace RuBackend.Providers;
 
 /// <summary>The query the browser brought back to the redirect URI.</summary>
-internal sealed record ChatGptCallback(IReadOnlyDictionary<string, string> Query);
+internal sealed record LoopbackRedirect(IReadOnlyDictionary<string, string> Query);
 
 /// <summary>
-/// The one-shot loopback listener that receives the authorization redirect. It binds
-/// 127.0.0.1 only (the provider refuses <c>localhost</c>), answers only
-/// <see cref="ChatGptPlan.CallbackPath"/>, reads a bounded request line, and stops after
-/// the first callback or when its token is canceled. A raw socket is used because
-/// http.sys would need a URL reservation for a 127.0.0.1 prefix.
+/// The one-shot loopback listener that receives a browser sign-in's redirect. It binds
+/// 127.0.0.1 only, answers only its own callback path, reads a bounded request line, and
+/// stops after the first callback or when its token is canceled. A raw socket is used
+/// because http.sys would need a URL reservation for a 127.0.0.1 prefix. The host in the
+/// redirect URI is the provider's choice: ChatGPT refuses <c>localhost</c>, OpenRouter
+/// documents only <c>localhost</c>.
 /// </summary>
-internal sealed class ChatGptLoopbackCallback : IDisposable
+internal sealed class LoopbackCallback : IDisposable
 {
     private const int MaximumRequestBytes = 16 * 1024;
     private readonly TcpListener _listener;
 
-    private ChatGptLoopbackCallback(TcpListener listener)
+    private LoopbackCallback(TcpListener listener, string redirectHost, string path)
     {
         _listener = listener;
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        RedirectUri = new Uri($"http://127.0.0.1:{port}{ChatGptPlan.CallbackPath}");
+        RedirectUri = new Uri($"http://{redirectHost}:{port}{path}");
     }
 
     public Uri RedirectUri { get; }
 
     /// <summary>Binds the preferred port, or any free loopback port when it is taken.</summary>
-    public static ChatGptLoopbackCallback Start()
+    public static LoopbackCallback Start(string redirectHost, string path, int preferredPort = 0)
     {
-        foreach (var port in new[] { ChatGptPlan.PreferredCallbackPort, 0 })
+        foreach (var port in new[] { preferredPort, 0 }.Distinct())
         {
             var listener = new TcpListener(IPAddress.Loopback, port);
             try
             {
                 listener.Server.ExclusiveAddressUse = true;
                 listener.Start(4);
-                return new ChatGptLoopbackCallback(listener);
+                return new LoopbackCallback(listener, redirectHost, path);
             }
             catch (SocketException) when (port != 0)
             {
@@ -55,15 +56,15 @@ internal sealed class ChatGptLoopbackCallback : IDisposable
     /// the page the browser shows is the real outcome of the sign-in, not just its arrival.
     /// </summary>
     public async Task<T> WaitAsync<T>(
-        Func<ChatGptCallback, bool> accepted,
-        Func<ChatGptCallback, Task<(T Result, bool Ok, string Page)>> finish,
+        Func<LoopbackRedirect, bool> accepted,
+        Func<LoopbackRedirect, Task<(T Result, bool Ok, string Page)>> finish,
         CancellationToken ct)
     {
         while (true)
         {
             using var client = await _listener.AcceptTcpClientAsync(ct).ConfigureAwait(false);
             NetworkStream stream;
-            ChatGptCallback callback;
+            LoopbackRedirect callback;
             using (var connection = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
                 connection.CancelAfter(TimeSpan.FromSeconds(10));
@@ -72,13 +73,13 @@ internal sealed class ChatGptLoopbackCallback : IDisposable
                     stream = client.GetStream();
                     var target = await ReadRequestTargetAsync(stream, connection.Token).ConfigureAwait(false);
                     if (target is null || !Uri.TryCreate(new Uri("http://127.0.0.1"), target, out var uri)
-                        || uri.AbsolutePath != ChatGptPlan.CallbackPath)
+                        || uri.AbsolutePath != RedirectUri.AbsolutePath)
                     {
                         await RespondAsync(stream, HttpStatusCode.NotFound, "Not found.", connection.Token).ConfigureAwait(false);
                         continue;
                     }
 
-                    callback = new ChatGptCallback(ParseQuery(uri.Query));
+                    callback = new LoopbackRedirect(ParseQuery(uri.Query));
                     if (!accepted(callback))
                     {
                         await RespondAsync(stream, HttpStatusCode.BadRequest,

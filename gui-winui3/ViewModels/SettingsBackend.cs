@@ -25,7 +25,10 @@ internal interface ISettingsBackend
     Task<bool> RemoveProviderAsync(string backendChoice);
 
     /// <summary>The ChatGPT plan's browser sign-in (ADR 0060); <paramref name="openBrowser"/> shows OpenAI's page.</summary>
-    Task<RuAgent.Client.ChatGptSignInResult> SignInWithChatGptAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken);
+    Task<RuAgent.Client.BrowserSignInResult> SignInWithChatGptAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken);
+
+    /// <summary>OpenRouter's browser sign-in (ADR 0062).</summary>
+    Task<RuAgent.Client.BrowserSignInResult> SignInWithOpenRouterAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken);
 }
 
 /// <summary>The provider catalog state the settings editor reads and refreshes.</summary>
@@ -60,8 +63,11 @@ internal sealed class ApiSettingsBackend(ApiService api) : ISettingsBackend
 
     public Task<bool> RemoveProviderAsync(string backendChoice) => api.RemoveProviderAsync(backendChoice);
 
-    public Task<RuAgent.Client.ChatGptSignInResult> SignInWithChatGptAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken) =>
+    public Task<RuAgent.Client.BrowserSignInResult> SignInWithChatGptAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken) =>
         api.SignInWithChatGptAsync(openBrowser, cancellationToken);
+
+    public Task<RuAgent.Client.BrowserSignInResult> SignInWithOpenRouterAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken) =>
+        api.SignInWithOpenRouterAsync(openBrowser, cancellationToken);
 }
 
 internal sealed class ProviderCatalogSession(ProviderCatalogController controller) : IProviderCatalogSession

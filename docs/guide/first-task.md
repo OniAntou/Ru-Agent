@@ -3,6 +3,17 @@
 Ru has no account of its own. You choose a model provider, give it your own API key, open a project
 and ask for a change.
 
+## No API key yet?
+
+Sign in to [OpenRouter](https://openrouter.ai) in your browser and Ru stores a key for you:
+
+- **Desktop:** **Settings → Models & Providers → Sign in with OpenRouter**, then pick a model marked
+  `free` beside the message box.
+- **Terminal:** `/provider openrouter`, then press Enter on the empty key prompt.
+
+Models ending in `:free` cost nothing, with a daily request limit set by OpenRouter. An agent sends
+many requests per task, so the free limit runs out quickly.
+
 ## Connect a provider
 
 In the **desktop app**, open **Settings → Models & Providers**:

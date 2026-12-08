@@ -144,6 +144,23 @@ public sealed class ProviderModelPickerProjectionTests
     }
 
     [Fact]
+    public void Free_models_are_listed_first_and_keep_their_order()
+    {
+        var openRouter = State("models.dev:openrouter",
+            catalog: [CatalogModel("paid-a"), CatalogModel("x:free"), CatalogModel("paid-b"), CatalogModel("y:free")]);
+
+        var projection = ProviderModelPickerProjection.Create(
+            groups: [openRouter],
+            selectedBackend: "models.dev:openrouter",
+            selectedModel: "paid-a",
+            searchText: string.Empty,
+            definitions: ProviderGroupDefinitions.WithModelsDev([new ModelsDevEntry("openrouter", "OpenRouter")]));
+
+        Assert.Equal(["x:free", "y:free", "paid-a", "paid-b"],
+            Assert.Single(projection.Groups).Rows.Select(row => row.ModelId));
+    }
+
+    [Fact]
     public void Groups_render_in_stable_definition_order_regardless_of_arrival_order()
     {
         var openai = State("openai", catalog: [CatalogModel("gpt-4o")]);

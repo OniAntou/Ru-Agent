@@ -25,7 +25,7 @@ public static partial class BusinessEndpoints
         app.MapPost("/settings/provider/key", SaveValidatedProviderKeyAsync);
         app.MapPost("/settings/provider/remove", RemoveProviderAsync);
         app.MapGet("/settings/models-dev-keys", GetModelsDevKeysAsync);
-        MapChatGptPlan(app);
+        MapProviderSignIn(app);
         app.MapGet("/sessions", ListSessionsAsync);
         MapSessionHistory(app);
         app.MapPost("/sessions/new", CreateSessionAsync);

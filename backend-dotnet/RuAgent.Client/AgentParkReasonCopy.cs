@@ -59,7 +59,7 @@ public static class AgentParkReasonCopy
             "wait a moment first");
         table["provider_rate_limited"] = new(
             "the provider is rate-limiting requests",
-            "wait a moment first");
+            "wait a moment first (free models also have a daily limit)");
         table["provider_quota_exhausted"] = new(
             "the provider account is out of quota",
             "restore provider credits or limits first");

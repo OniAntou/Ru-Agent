@@ -69,10 +69,19 @@ namespace RuApp.Services
         /// Signs in to the ChatGPT plan through the system browser (ADR 0060). The Host owns
         /// the flow and the tokens; a completed sign-in counts as a settings change.
         /// </summary>
-        public async Task<ChatGptSignInResult> SignInWithChatGptAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken)
+        public async Task<BrowserSignInResult> SignInWithChatGptAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken)
         {
             var client = new SettingsApiClient(RuAppComposition.ToPublicHostSession(_session), _httpClient);
             var result = await client.SignInWithChatGptAsync(openBrowser, cancellationToken).ConfigureAwait(true);
+            if (result.SignedIn) SettingsSaved?.Invoke(this, EventArgs.Empty);
+            return result;
+        }
+
+        /// <summary>Signs in to OpenRouter through the system browser (ADR 0062).</summary>
+        public async Task<BrowserSignInResult> SignInWithOpenRouterAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken)
+        {
+            var client = new SettingsApiClient(RuAppComposition.ToPublicHostSession(_session), _httpClient);
+            var result = await client.SignInWithOpenRouterAsync(openBrowser, cancellationToken).ConfigureAwait(true);
             if (result.SignedIn) SettingsSaved?.Invoke(this, EventArgs.Empty);
             return result;
         }

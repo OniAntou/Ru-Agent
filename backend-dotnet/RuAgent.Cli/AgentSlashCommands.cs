@@ -765,12 +765,14 @@ public sealed partial class AgentSlashCommands
             return;
         }
 
+        var canSignIn = provider.Choice == SettingsApiClient.OpenRouterChoice;
+        var hint = canSignIn ? " · Enter signs in with browser" : "";
         string? secret;
         try
         {
             secret = SecretPanelPrompt is not null
-                ? await SecretPanelPrompt(provider.DisplayName, cancellationToken).ConfigureAwait(false)
-                : await SecretPrompt!($"API key for {provider.DisplayName} (ctrl+v to paste, esc to cancel): ", cancellationToken).ConfigureAwait(false);
+                ? await SecretPanelPrompt(provider.DisplayName + hint, cancellationToken).ConfigureAwait(false)
+                : await SecretPrompt!($"API key for {provider.DisplayName}{hint} (ctrl+v to paste, esc to cancel): ", cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -784,6 +786,14 @@ public sealed partial class AgentSlashCommands
         }
 
         secret = secret.Trim();
+        if (secret.Length == 0 && canSignIn)
+        {
+            try { await SignInToOpenRouterAsync(cancellationToken).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (AgentApiException ex) { await _err.WriteLineAsync(CliErrorText.Format(ex)).ConfigureAwait(false); }
+            return;
+        }
+
         if (secret.Length == 0)
         {
             await _err.WriteLineAsync("key must be non-empty — nothing was saved.").ConfigureAwait(false);

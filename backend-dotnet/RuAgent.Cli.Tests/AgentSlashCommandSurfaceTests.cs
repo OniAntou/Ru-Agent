@@ -548,6 +548,39 @@ public sealed partial class AgentSlashCommandSurfaceTests
         Assert.DoesNotContain("sk-or-test", output.ToString(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("/key")]
+    [InlineData("/provider")]
+    public async Task EmptyOpenrouterKey_SignsInThroughTheBrowser(string command)
+    {
+        var posted = new List<string>();
+        var opened = new List<Uri>();
+        var commands = Create(new StringWriter(), async request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (request.Method == HttpMethod.Post)
+            {
+                posted.Add(path + " " + await request.Content!.ReadAsStringAsync());
+                return Json(path.EndsWith("/sign-in", StringComparison.Ordinal)
+                    ? "{\"status\":\"ok\",\"flow_id\":\"f1\",\"authorize_url\":\"https://openrouter.ai/auth?x=1\"}"
+                    : "{\"status\":\"ok\"}");
+            }
+
+            return Json(path.EndsWith("/sign-in/f1", StringComparison.Ordinal)
+                ? "{\"status\":\"ok\",\"state\":\"signed_in\"}"
+                : "{\"status\":\"ok\",\"backend\":\"OpenAI\"}");
+        });
+        commands.SecretPrompt = (_, _) => Task.FromResult<string?>("");
+        commands.BrowserOpener = opened.Add;
+
+        Assert.True(await commands.TryHandleAsync(command, "openrouter", "sess_1", "standard", "D:\\LLM", CancellationToken.None));
+
+        Assert.Equal("openrouter.ai", Assert.Single(opened).Host);
+        Assert.Contains(posted, body => body.Contains("/sign-in ", StringComparison.Ordinal)
+            && body.Contains("models.dev:openrouter", StringComparison.Ordinal));
+        Assert.DoesNotContain(posted, body => body.Contains("models_dev_api_key", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Model_WithLiveCatalog_OffersCatalogModels()
     {

@@ -80,14 +80,21 @@ public sealed partial class AgentSlashCommands
                 return;
             }
             var canKeep = states.TryGetValue(provider.Choice, out var present) && present;
-            var hint = canKeep ? " · Enter keeps saved key" : provider.KeyIsOptional ? " · key optional" : "";
+            var canSignIn = !canKeep && provider.Choice == SettingsApiClient.OpenRouterChoice;
+            var hint = canKeep ? " · Enter keeps saved key"
+                : canSignIn ? " · Enter signs in with browser"
+                : provider.KeyIsOptional ? " · key optional" : "";
             var secret = SecretPanelPrompt is not null
                 ? await SecretPanelPrompt(provider.DisplayName + hint, ct).ConfigureAwait(false)
                 : await SecretPrompt!($"API key for {provider.DisplayName}{hint} (esc cancels): ", ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (secret is null) return;
             secret = secret.Trim();
-            if (secret.Length == 0 && !canKeep && !provider.KeyIsOptional)
+            if (secret.Length == 0 && canSignIn)
+            {
+                if (!await SignInToOpenRouterAsync(ct).ConfigureAwait(false)) return;
+            }
+            else if (secret.Length == 0 && !canKeep && !provider.KeyIsOptional)
             {
                 await _err.WriteLineAsync("provider_key_required: enter an API key; provider unchanged.").ConfigureAwait(false);
                 return;

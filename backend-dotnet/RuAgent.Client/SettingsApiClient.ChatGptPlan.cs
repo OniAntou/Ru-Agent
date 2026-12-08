@@ -3,10 +3,10 @@ using System.Text.Json;
 namespace RuAgent.Client;
 
 /// <summary>
-/// Where a ChatGPT plan sign-in ended: <c>signed_in</c>, <c>failed</c> or <c>canceled</c>.
+/// Where a browser sign-in ended: <c>signed_in</c>, <c>failed</c> or <c>canceled</c>.
 /// <see cref="Detail"/> is OpenAI's own bounded word for a failure, such as its OAuth error.
 /// </summary>
-public sealed record ChatGptSignInResult(string State, string? Code, string? Email, string? Detail = null)
+public sealed record BrowserSignInResult(string State, string? Code, string? Email, string? Detail = null)
 {
     public bool SignedIn => State == "signed_in";
 }
@@ -22,25 +22,30 @@ public sealed partial class SettingsApiClient
 
     private static readonly TimeSpan ChatGptPollInterval = TimeSpan.FromSeconds(1);
 
+    /// <summary>The ChatGPT plan's browser sign-in; see <see cref="SignInAsync"/>.</summary>
+    public Task<BrowserSignInResult> SignInWithChatGptAsync(
+        Func<Uri, Task> openBrowser, CancellationToken cancellationToken = default) =>
+        SignInAsync("chatgpt", "auth.openai.com", openBrowser, cancellationToken);
+
     /// <summary>
     /// Starts a sign-in, hands its URL to <paramref name="openBrowser"/>, and waits until
     /// the browser comes back, the Host gives up, or <paramref name="cancellationToken"/>
     /// fires (which cancels the sign-in on the Host too).
     /// </summary>
-    public async Task<ChatGptSignInResult> SignInWithChatGptAsync(
-        Func<Uri, Task> openBrowser, CancellationToken cancellationToken = default)
+    private async Task<BrowserSignInResult> SignInAsync(
+        string backend, string authorizeHost, Func<Uri, Task> openBrowser, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(openBrowser);
         using var started = await SendAsync(HttpMethod.Post, "settings/provider/sign-in", cancellationToken,
-            new System.Text.Json.Nodes.JsonObject { ["backend_choice"] = "chatgpt" }).ConfigureAwait(false);
+            new System.Text.Json.Nodes.JsonObject { ["backend_choice"] = backend }).ConfigureAwait(false);
         var root = started.RootElement;
         var flowId = ReadString(root, "flow_id");
-        // Only OpenAI's own authorize page is opened, whatever the response says.
+        // Only the provider's own authorize page is opened, whatever the response says.
         if (string.IsNullOrEmpty(flowId) || flowId.Length > 64
             || !Uri.TryCreate(ReadString(root, "authorize_url"), UriKind.Absolute, out var authorize)
             || authorize.Scheme != Uri.UriSchemeHttps
-            || !string.Equals(authorize.Host, "auth.openai.com", StringComparison.OrdinalIgnoreCase))
-            throw new AgentApiException("invalid_response", "ChatGPT sign-in did not return an OpenAI sign-in page.");
+            || !string.Equals(authorize.Host, authorizeHost, StringComparison.OrdinalIgnoreCase))
+            throw new AgentApiException("invalid_response", "The sign-in did not return the provider's sign-in page.");
 
         try
         {
@@ -53,9 +58,9 @@ public sealed partial class SettingsApiClient
                 var state = ReadString(status.RootElement, "state");
                 if (state is "pending") continue;
                 if (state is not ("signed_in" or "failed" or "canceled"))
-                    throw new AgentApiException("invalid_response", "Unknown ChatGPT sign-in state.");
+                    throw new AgentApiException("invalid_response", "Unknown sign-in state.");
                 var detail = ReadString(status.RootElement, "detail");
-                return new ChatGptSignInResult(state, ReadString(status.RootElement, "code"),
+                return new BrowserSignInResult(state, ReadString(status.RootElement, "code"),
                     ReadString(status.RootElement, "email"), detail is { Length: > 0 and <= 64 } ? detail : null);
             }
         }
@@ -77,7 +82,7 @@ public sealed partial class SettingsApiClient
     }
 
     /// <summary>What a failed or canceled sign-in means, in words for the user.</summary>
-    public static string DescribeChatGptSignIn(ChatGptSignInResult result) => result.State switch
+    public static string DescribeChatGptSignIn(BrowserSignInResult result) => result.State switch
     {
         "signed_in" => result.Email is { Length: > 0 } email
             ? $"Signed in to ChatGPT as {email}. Runs on this provider use your ChatGPT plan."
@@ -103,7 +108,7 @@ public sealed partial class SettingsApiClient
         },
     };
 
-    private static string DetailSuffix(ChatGptSignInResult result) =>
+    private static string DetailSuffix(BrowserSignInResult result) =>
         result.Detail is { Length: > 0 } detail ? $" ({detail})" : string.Empty;
 
     private async Task<JsonDocument> SendAsync(
@@ -117,7 +122,7 @@ public sealed partial class SettingsApiClient
         PublicHostHttp.ThrowIfUnauthorized(response);
         var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw PublicHostHttp.StatusFailure(response, "chatgpt_sign_in_unavailable");
+            throw PublicHostHttp.StatusFailure(response, "provider_sign_in_unavailable");
         JsonDocument document;
         try
         {
@@ -130,7 +135,7 @@ public sealed partial class SettingsApiClient
 
         try
         {
-            EnsureOkEnvelope(document.RootElement, "chatgpt_sign_in_unavailable");
+            EnsureOkEnvelope(document.RootElement, "provider_sign_in_unavailable");
             return document;
         }
         catch

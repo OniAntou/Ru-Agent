@@ -69,7 +69,7 @@ public sealed class ChatGptPlanSession : IDisposable
     public async Task<ChatGptSignInStart> StartSignInAsync(CancellationToken ct)
     {
         var registration = await EnsureHostIdAsync(ct).ConfigureAwait(false);
-        var callback = ChatGptLoopbackCallback.Start();
+        var callback = LoopbackCallback.Start("127.0.0.1", ChatGptPlan.CallbackPath, ChatGptPlan.PreferredCallbackPort);
         try
         {
             var (verifier, challenge) = ChatGptOAuth.CreatePkce();
@@ -230,7 +230,7 @@ public sealed class ChatGptPlanSession : IDisposable
 
     private async Task CompleteSignInAsync(
         string flowId,
-        ChatGptLoopbackCallback callback,
+        LoopbackCallback callback,
         Registration registration,
         string verifier,
         string state,
@@ -275,7 +275,7 @@ public sealed class ChatGptPlanSession : IDisposable
 
     /// <summary>Turns the browser's answer into the sign-in's outcome; only cancellation escapes.</summary>
     private async Task<ChatGptSignInStatus> DecideAsync(
-        ChatGptCallback answer, Registration registration, string verifier, string nonce, Uri redirectUri,
+        LoopbackRedirect answer, Registration registration, string verifier, string nonce, Uri redirectUri,
         CancellationToken ct)
     {
         try

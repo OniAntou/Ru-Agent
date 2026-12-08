@@ -90,6 +90,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] public partial string ModelsDevKeyLabel { get; private set; } = "API key";
 
+    /// <summary>Says a key is stored, so an empty box does not read as a missing one.</summary>
+    [ObservableProperty] public partial string ModelsDevKeyPlaceholder { get; private set; } = EmptyKeyPlaceholder;
+
+    private const string EmptyKeyPlaceholder = "sk-...";
+    private const string SavedKeyPlaceholder = "Saved (leave blank to keep unchanged)";
+
     [ObservableProperty] public partial string ModelsDevKeyStatus { get; private set; } = string.Empty;
 
     [ObservableProperty] public partial string ModelsDevKeyStatusTone { get; private set; } = ProviderConnectionTest.NeutralTone;
@@ -373,7 +379,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             CustomApiKey = string.Empty;
             _savedCustomKeyInBox = null;
             SetCustomKeyStatus(string.Empty, ProviderConnectionTest.NeutralTone);
-            CustomApiKeyPlaceholder = settings.HasCustomKey ? "Saved (leave blank to keep unchanged)" : "sk-...";
+            CustomApiKeyPlaceholder = settings.HasCustomKey ? SavedKeyPlaceholder : EmptyKeyPlaceholder;
             ModelsDevApiKey = string.Empty;
             _savedKeyInBox = null;
             SetKeyStatus(string.Empty, ProviderConnectionTest.NeutralTone);
@@ -543,6 +549,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         // Signing out only makes sense while a key is stored; the picker's dot reads the same source.
         IsModelsDevSignOutVisible = isModelsDev && SettingsProviderPresenter.IsSignedIn(
             ProviderChoice, _lastSettings?.HasCustomKey == true, _modelsDevKeyIds);
+        ModelsDevKeyPlaceholder = IsModelsDevSignOutVisible ? SavedKeyPlaceholder : EmptyKeyPlaceholder;
         RefreshProviderManagement();
     }
 

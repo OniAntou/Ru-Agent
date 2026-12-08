@@ -88,7 +88,12 @@ public static class ProviderCatalogParser
                     options.Clear();
                 }
                 if (!supported) { options.Clear(); state = "unsupported"; }
-                result.Add(new(id, supported, protocol, new(state, options.Keys.ToArray())) { WireOptions = options, ContextLength = contextLength });
+                // Every Ru request declares tools. OpenRouter publishes which models accept
+                // them, so one that does not is offered as unsupported instead of failing a run.
+                var takesTools = backend != "models.dev:" + ProviderOverrides.OpenRouterId
+                    || item["supported_parameters"] is not JsonArray accepted
+                    || accepted.Any(p => Text(p) == "tools");
+                result.Add(new(id, supported && takesTools, protocol, new(state, options.Keys.ToArray())) { WireOptions = options, ContextLength = contextLength });
             }
             return result;
         }

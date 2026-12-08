@@ -80,12 +80,12 @@ namespace RuApp.Services
             }
         }
 
-        /// <summary>Quota figures for the providers that report them (ADR 0064); empty when unreadable.</summary>
-        public async Task<IReadOnlyList<ProviderQuotaDto>> GetProviderQuotasAsync()
+        /// <summary>One provider's quota figures (ADR 0064); empty when it reports none.</summary>
+        public async Task<IReadOnlyList<ProviderQuotaDto>> GetProviderQuotasAsync(string backend)
         {
             try
             {
-                using var response = await _httpClient.GetAsync($"{_baseUrl}/models-quota");
+                using var response = await _httpClient.GetAsync($"{_baseUrl}/models-quota?backend={Uri.EscapeDataString(backend)}");
                 if (!response.IsSuccessStatusCode) return [];
                 using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
                 return document.RootElement.TryGetProperty("providers", out var providers)

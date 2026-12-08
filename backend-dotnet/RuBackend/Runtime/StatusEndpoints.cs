@@ -121,16 +121,18 @@ public static class StatusEndpoints
     }
 
     // Display only, and only Ru's own meter fields: the provider's response is not passed on (ADR 0064).
-    private static async Task<IResult> ModelsQuotaAsync(ProviderQuotas quotas, CancellationToken cancellationToken)
+    // The client names a provider; the address asked is the Host's own.
+    private static async Task<IResult> ModelsQuotaAsync(HttpContext context, ProviderQuotas quotas,
+        CancellationToken cancellationToken)
     {
-        var found = await quotas.ReadAsync(cancellationToken);
+        var quota = await quotas.ReadAsync(context.Request.Query["backend"].ToString(), cancellationToken);
         return Results.Json(new
         {
             status = "ok",
-            providers = found.Select(quota => new
+            providers = (quota is null ? [] : new[] { quota }).Select(found => new
             {
-                backend = quota.Backend,
-                meters = quota.Meters.Select(meter => new
+                backend = found.Backend,
+                meters = found.Meters.Select(meter => new
                 {
                     label = meter.Label,
                     percent = meter.Percent,

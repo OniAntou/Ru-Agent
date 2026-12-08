@@ -15,8 +15,9 @@ with the root run. The native TUI and GUI use this route so an older Host reject
 request instead of silently ignoring a new field. The legacy create route
 remains available to existing clients.
 
-`GET /models-local` (ADR 0063) and `GET /models-quota` (ADR 0064) are read-only and take no
-input: one reports local model servers, the other the quota of providers with a stored key.
+`GET /models-local` (ADR 0063) and `GET /models-quota` (ADR 0064) are read-only. The first
+takes no input and reports local model servers; the second takes a `backend` naming which
+provider's quota to read, never an address.
 
 `POST /settings/provider/key` validates a candidate OpenAI, Anthropic,
 Models.dev or custom endpoint credential with the provider before committing it,

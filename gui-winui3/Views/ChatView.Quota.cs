@@ -51,7 +51,7 @@ namespace RuApp.Views
         {
             try
             {
-                var quotas = await api.GetProviderQuotasAsync();
+                var quotas = await api.GetProviderQuotasAsync(backend);
                 if (read != _quotaCardRead) return;
                 _quotaCard = quotas.FirstOrDefault(quota =>
                     string.Equals(quota.Backend, backend, StringComparison.OrdinalIgnoreCase));

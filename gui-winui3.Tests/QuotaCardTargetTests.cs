@@ -24,6 +24,17 @@ public sealed class QuotaCardTargetTests
         Assert.NotEqual(running.Key, ended.Key);
     }
 
+    [Theory]
+    [InlineData("running", true)]
+    [InlineData("waiting_subagents", true)]
+    [InlineData("waiting_approval", false)]
+    [InlineData("waiting_user", false)]
+    [InlineData("completed", false)]
+    public void It_asks_again_only_while_the_run_is_spending(string status, bool polls)
+    {
+        Assert.Equal(polls, QuotaCardTarget.For("session", Run(status), Selected).Polls);
+    }
+
     [Fact]
     public void Another_sessions_run_does_not_choose_the_provider()
     {

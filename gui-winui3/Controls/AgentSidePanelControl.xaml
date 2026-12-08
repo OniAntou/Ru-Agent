@@ -375,13 +375,13 @@
                                    FontSize="11"
                                    Foreground="{StaticResource RuMutedBrush}" />
                     </Grid>
-                    <ItemsControl x:Name="QuotaMetersList" IsTabStop="False">
+                    <ItemsControl x:Name="QuotaMetersList" IsTabStop="False" ItemsSource="{x:Bind QuotaRows}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:QuotaMeterRow">
-                                <StackPanel Spacing="4" AutomationProperties.Name="{x:Bind AutomationName}">
+                                <StackPanel Spacing="4" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                         <TextBlock Text="{x:Bind Label}"
                                                    TextWrapping="Wrap"
@@ -402,9 +402,9 @@
                                                  Visibility="{x:Bind HasPercent}"
                                                  Background="{StaticResource RuLineBrush}"
                                                  Foreground="{x:Bind controls:AgentSidePanelControl.QuotaBarBrush(Level)}"
-                                                 AutomationProperties.Name="{x:Bind AutomationName}" />
-                                    <TextBlock Text="{x:Bind Reset}"
-                                               Visibility="{x:Bind HasReset}"
+                                                 AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind Reset, Mode=OneWay}"
+                                               Visibility="{x:Bind HasReset, Mode=OneWay}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="11"
                                                Foreground="{StaticResource RuMutedBrush}" />

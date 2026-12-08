@@ -10,7 +10,8 @@ namespace RuApp.Views
 {
     /// <summary>
     /// The quota card under the session card (ADR 0064). It reads when what it describes
-    /// changes (session, provider, a run starting or ending), never on a timer.
+    /// changes (session, provider, a run starting or ending), and once a minute while a run
+    /// is working. An idle card asks nothing.
     /// </summary>
     public sealed partial class ChatView
     {
@@ -18,33 +19,42 @@ namespace RuApp.Views
         private string _quotaCardBackend = string.Empty;
         private ProviderQuotaDto? _quotaCard;
         private int _quotaCardRead;
-        private DispatcherQueueTimer? _quotaCountdown;
+        private DispatcherQueueTimer? _quotaTimer;
+
+        private bool IsQuotaCardShown() =>
+            SidePanel is not null && SidePanel.Visibility == Visibility.Visible && IsSidePanelDesiredVisible()
+            && _sidePanelPolicy.GetMode(_activeSessionId) == AgentSidePanelMode.Card;
+
+        private QuotaCardTarget QuotaTarget() =>
+            QuotaCardTarget.For(_activeSessionId, _agentController?.CurrentRun, ModelSelection.Backend);
 
         private void RefreshQuotaCard()
         {
             if (SidePanel is null || _apiService is not { } api) return;
-            if (SidePanel.Visibility != Visibility.Visible || !IsSidePanelDesiredVisible()
-                || _sidePanelPolicy.GetMode(_activeSessionId) != AgentSidePanelMode.Card)
+            if (!IsQuotaCardShown())
             {
                 // Read again when the card comes back.
                 _quotaCardKey = null;
-                _quotaCountdown?.Stop();
+                _quotaTimer?.Stop();
                 return;
             }
 
-            var target = QuotaCardTarget.For(_activeSessionId, _agentController?.CurrentRun, ModelSelection.Backend);
-            if (target.Key == _quotaCardKey) return;
-            _quotaCardKey = target.Key;
-
-            if (!string.Equals(target.Backend, _quotaCardBackend, StringComparison.OrdinalIgnoreCase))
+            var target = QuotaTarget();
+            if (target.Key != _quotaCardKey)
             {
-                _quotaCardBackend = target.Backend;
-                _quotaCard = null;
-                ShowQuotaCard();
+                _quotaCardKey = target.Key;
+                if (!string.Equals(target.Backend, _quotaCardBackend, StringComparison.OrdinalIgnoreCase))
+                {
+                    _quotaCardBackend = target.Backend;
+                    _quotaCard = null;
+                    ShowQuotaCard();
+                }
+
+                var read = ++_quotaCardRead;
+                if (target.Reads) _ = ReadQuotaCardAsync(api, target.Backend, read);
             }
 
-            var read = ++_quotaCardRead;
-            if (target.Reads) _ = ReadQuotaCardAsync(api, target.Backend, read);
+            UpdateQuotaTimer(target);
         }
 
         private async Task ReadQuotaCardAsync(ApiService api, string backend, int read)
@@ -53,9 +63,11 @@ namespace RuApp.Views
             {
                 var quotas = await api.GetProviderQuotasAsync(backend);
                 if (read != _quotaCardRead) return;
+                // Nothing back keeps what this provider last said: one failed read must not blink the card away.
                 _quotaCard = quotas.FirstOrDefault(quota =>
-                    string.Equals(quota.Backend, backend, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(quota.Backend, backend, StringComparison.OrdinalIgnoreCase)) ?? _quotaCard;
                 ShowQuotaCard();
+                UpdateQuotaTimer(QuotaTarget());
             }
             catch (Exception ex)
             {
@@ -64,30 +76,46 @@ namespace RuApp.Views
             }
         }
 
-        private void ShowQuotaCard()
-        {
-            var rows = ProviderQuotaText.Rows(_quotaCard, DateTimeOffset.Now);
-            SidePanel.ShowQuota(ModelSelection.ProviderDisplayName(_quotaCardBackend), rows);
+        private void ShowQuotaCard() => SidePanel.ShowQuota(
+            ModelSelection.ProviderDisplayName(_quotaCardBackend),
+            ProviderQuotaText.Rows(_quotaCard, DateTimeOffset.Now));
 
-            // Redraws "resets in …" from what was already read; it asks the Host nothing.
-            if (!rows.Any(row => row.HasReset))
+        // Runs only while a run is working or a "resets in …" is on screen.
+        private void UpdateQuotaTimer(QuotaCardTarget target)
+        {
+            if (!IsQuotaCardShown()
+                || (!target.Polls && !(_quotaCard?.Meters.Any(meter => meter.ResetsAt > DateTimeOffset.Now) ?? false)))
             {
-                _quotaCountdown?.Stop();
+                _quotaTimer?.Stop();
                 return;
             }
 
-            if (_quotaCountdown is null)
+            if (_quotaTimer is null)
             {
-                _quotaCountdown = DispatcherQueue.CreateTimer();
-                _quotaCountdown.Interval = TimeSpan.FromMinutes(1);
-                _quotaCountdown.Tick += (timer, _) =>
-                {
-                    if (_scrollingDisposed) timer.Stop();
-                    else ShowQuotaCard();
-                };
+                _quotaTimer = DispatcherQueue.CreateTimer();
+                _quotaTimer.Interval = TimeSpan.FromMinutes(1);
+                _quotaTimer.Tick += (_, _) => OnQuotaTimerTick();
             }
 
-            if (!_quotaCountdown.IsRunning) _quotaCountdown.Start();
+            // Left running if already so: this is called often during a run and must not restart the minute.
+            if (!_quotaTimer.IsRunning) _quotaTimer.Start();
+        }
+
+        private void OnQuotaTimerTick()
+        {
+            if (_scrollingDisposed || _apiService is not { } api)
+            {
+                _quotaTimer?.Stop();
+                return;
+            }
+
+            var before = _quotaCardKey;
+            RefreshQuotaCard();
+            if (!IsQuotaCardShown()) return;
+            var target = QuotaTarget();
+            // A changed target has just been read by the refresh above.
+            if (target.Polls && before == _quotaCardKey) _ = ReadQuotaCardAsync(api, target.Backend, ++_quotaCardRead);
+            ShowQuotaCard();
         }
     }
 }

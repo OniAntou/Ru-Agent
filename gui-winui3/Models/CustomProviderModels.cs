@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CommunityToolkit.Mvvm.ComponentModel;
 using System.Text.Json.Serialization;
 
 namespace RuApp.Models
@@ -67,12 +68,27 @@ namespace RuApp.Models
         Reached,
     }
 
-    /// <summary>One meter as the quota card draws it.</summary>
-    public sealed record QuotaMeterRow(
-        string Label, string Detail, string Reset, double Percent, bool HasPercent, QuotaLevel Level)
+    /// <summary>One meter as the quota card draws it. Only the time left changes in place.</summary>
+    public sealed partial class QuotaMeterRow(
+        string label, string detail, string reset, double percent, bool hasPercent, QuotaLevel level) : ObservableObject
     {
+        public string Label { get; } = label;
+        public string Detail { get; } = detail;
+        public double Percent { get; } = percent;
+        public bool HasPercent { get; } = hasPercent;
+        public QuotaLevel Level { get; } = level;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasReset), nameof(AutomationName))]
+        public partial string Reset { get; set; } = reset;
+
         public bool HasReset => Reset.Length > 0;
         public string AutomationName => HasReset ? $"{Label}, {Detail}, {Reset}" : $"{Label}, {Detail}";
+
+        /// <summary>The same figures, whatever time is now left.</summary>
+        public bool SameFigures(QuotaMeterRow other) =>
+            (Label, Detail, Percent, HasPercent, Level)
+            == (other.Label, other.Detail, other.Percent, other.HasPercent, other.Level);
     }
 
     public sealed class LocalModelServerDto

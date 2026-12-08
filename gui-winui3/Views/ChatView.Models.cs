@@ -42,8 +42,9 @@ namespace RuApp.Views
         public async Task LoadChatModelsAsync()
         {
             await ModelSelection.LoadAsync();
-            // Settings may have changed the key behind the same provider.
+            // Settings may have changed the key behind the same provider: forget what it said.
             _quotaCardKey = null;
+            _quotaCardBackend = string.Empty;
             RefreshQuotaCard();
         }
 

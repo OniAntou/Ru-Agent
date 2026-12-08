@@ -33,9 +33,10 @@ holds.
 - **Its own card.** The desktop app draws it under the floating session card, for the
   provider in use only, and shows and hides with that card. It is the only place the
   figures appear: not in Models & Providers and not in the context window flyout.
-- **Read on change.** The app asks when the card appears and when the session, the
-  provider or a run's start or end changes. Nothing polls; a timer only redraws the
-  time left from what was already read.
+- **Read on change, and once a minute while working.** The app asks when the card
+  appears and when the session, the provider or a run's start or end changes. While a
+  run is working it asks again every 60 seconds; an idle run, or one waiting on the
+  user, is not polled. A read that returns nothing keeps the provider's last figures.
 
 ## Consequences
 

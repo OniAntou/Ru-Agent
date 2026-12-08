@@ -93,6 +93,55 @@ public static class SessionRunActivityResolver
         }
     }
 
+    /// <summary>
+    /// How each session's newest run ended ("completed", "failed", "cancelled" or
+    /// "interrupted"), so a client that only watches the list does not call every
+    /// stopped run finished. Sessions whose newest run is still open are absent.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, string>> ResolveOutcomesAsync(
+        IReadOnlyList<string> sessionIds, HarnessSqliteOptions options, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (sessionIds.Count == 0) return result;
+        try
+        {
+            await using var connection = await SessionWorkspaceResolver
+                .OpenHarnessConnectionAsync(options, cancellationToken).ConfigureAwait(false);
+            await using var command = connection.CreateCommand();
+            var parameters = string.Join(",", Enumerable.Range(0, sessionIds.Count).Select(index => $"$session_{index}"));
+            command.CommandText = $"""
+                SELECT run.session_id, run.state FROM agent_runs AS run
+                WHERE run.session_id IN ({parameters}) AND run.run_id = (
+                    SELECT newest.run_id FROM agent_runs AS newest WHERE newest.session_id = run.session_id
+                    ORDER BY newest.created_at_utc DESC, newest.run_id DESC LIMIT 1)
+                """;
+            for (int index = 0; index < sessionIds.Count; index++)
+                command.Parameters.AddWithValue($"$session_{index}", sessionIds[index]);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (OutcomeWireValue((HarnessRunState)reader.GetInt32(1)) is { } outcome)
+                    result[reader.GetString(0)] = outcome;
+            }
+
+            return result;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Decorative like the activity marks: never fail the session list for it.
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+    }
+
+    internal static string? OutcomeWireValue(HarnessRunState state) => state switch
+    {
+        HarnessRunState.Completed => "completed",
+        HarnessRunState.Failed => "failed",
+        HarnessRunState.Cancelled => "cancelled",
+        HarnessRunState.Interrupted => "interrupted",
+        _ => null,
+    };
+
     private static SessionRunActivity Classify(HarnessRunState state, string? lastEventKind) => state switch
     {
         HarnessRunState.WaitingApproval => SessionRunActivity.WaitingApproval,

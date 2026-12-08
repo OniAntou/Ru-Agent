@@ -38,6 +38,10 @@ namespace RuApp.Models
         [JsonPropertyName("agent_wait")]
         public string? AgentWait { get => _agentWait; set => SetField(ref _agentWait, value); }
 
+        /// <summary>How the newest run ended; null while it is open or when there is none.</summary>
+        [JsonPropertyName("last_run_status")]
+        public string? LastRunStatus { get; set; }
+
         /// <summary>The run is paused until the user acts on it.</summary>
         [JsonIgnore]
         public bool NeedsUserAction => AgentWait is not null;
@@ -132,8 +136,10 @@ namespace RuApp.Models
         /// notification, so an observer never sees a half-updated pair (a run that just
         /// paused for approval momentarily reading as idle).
         /// </summary>
-        public void SetAgentState(bool isAgentRunning, string? agentWait)
+        public void SetAgentState(bool isAgentRunning, string? agentWait, string? lastRunStatus = null)
         {
+            // Stored first, so whoever hears the run stop can already read how it ended.
+            LastRunStatus = lastRunStatus;
             bool runningChanged = _isAgentRunning != isAgentRunning;
             bool waitChanged = !string.Equals(_agentWait, agentWait, StringComparison.Ordinal);
             _isAgentRunning = isAgentRunning;

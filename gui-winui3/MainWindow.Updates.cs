@@ -2,7 +2,9 @@ namespace RuApp;
 
 public sealed partial class MainWindow
 {
-    private void OnTitleBarUpdateClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    private void OnTitleBarUpdateClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => OpenUpdates();
+
+    private void OpenUpdates()
     {
         if (_settingsView is null) return;
         OpenSettingsPopup();

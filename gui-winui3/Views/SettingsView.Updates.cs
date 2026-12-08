@@ -21,12 +21,20 @@ public sealed partial class SettingsView
     public Func<bool>? CanInstallUpdate { get; set; }
     public event Action? UpdateRestartRequested;
     public event Action<bool>? UpdateAvailabilityChanged;
+    /// <summary>A check found a newer release; raised on every check that finds it.</summary>
+    public event Action<ReleaseUpdate>? UpdateFound;
+    /// <summary>Why the install that just restarted Ru failed; stays until the user installs again.</summary>
+    private string? _installFailure;
 
     public void StartUpdateAvailabilityChecks()
     {
         if (_installedRelease is null || _updateLifetime.IsCancellationRequested) return;
         if (_updateMonitorTask is null && _updateMonitor is not null)
+        {
+            // Never throws: what cannot be removed now is tried again next start.
+            _ = Task.Run(() => _updatePreferences.RemoveStaleDownloads(DateTime.UtcNow));
             _updateMonitorTask = ObserveUpdateMonitorAsync(_updateMonitor.Start());
+        }
     }
 
     private void StopUpdateAvailabilityChecks()
@@ -44,7 +52,19 @@ public sealed partial class SettingsView
     {
         _availableUpdate = release;
         InstallUpdateButton.IsEnabled = release is not null;
+        UpdateNotesLink.NavigateUri = release?.ReleaseUri;
+        UpdateNotesLink.Visibility = release is null ? Visibility.Collapsed : Visibility.Visible;
         UpdateAvailabilityChanged?.Invoke(release is not null);
+        if (release is not null) UpdateFound?.Invoke(release);
+    }
+
+    /// <summary>The updater restarted Ru after a failed install: show why on the About page.</summary>
+    public void ShowFailedInstall()
+    {
+        _installFailure = _updatePreferences.LoadLastResult();
+        UpdateStatusText.Text = _installFailure ?? string.Empty;
+        UpdateStatusText.Visibility = _installFailure is null ? Visibility.Collapsed : Visibility.Visible;
+        ShowUpdates();
     }
 
     public void ShowUpdates()
@@ -67,6 +87,7 @@ public sealed partial class SettingsView
         {
             SetChannelSelection(_updatePreferences.LoadChannel() == UpdateChannel.Preview ? 1 : 0);
             _installedRelease = InstalledRelease.Load(AppContext.BaseDirectory);
+            SetChannelSelection(_updatePreferences.LoadChannel(_installedRelease?.Version) == UpdateChannel.Preview ? 1 : 0);
             AboutVersionText.Text = "Version " + (_installedRelease?.Version ?? InstalledRelease.SoftwareVersion);
             AboutBuildText.Text = _installedRelease is null ? "Source build" : "Installed Desktop release";
             UpdateStatusText.Text = _installedRelease is null
@@ -164,12 +185,15 @@ public sealed partial class SettingsView
     private async Task CheckUpdateAvailabilityAsync(CancellationToken cancellationToken)
     {
         if (_installedRelease is null || !CheckUpdatesButton.IsEnabled || _updateLifetime.IsCancellationRequested) return;
-        SetAvailableUpdate(null);
         CheckUpdatesButton.IsEnabled = false;
         InstallUpdateButton.IsEnabled = false;
         SetChannelEnabled(false);
-        UpdateStatusText.Text = string.Empty;
-        SetUpdateState(UpdateUiState.Checking);
+        // A release already found stays on screen while it is checked again.
+        if (_availableUpdate is null)
+        {
+            UpdateStatusText.Text = _installFailure ?? string.Empty;
+            SetUpdateState(UpdateUiState.Checking);
+        }
         try
         {
             using var client = new ReleaseUpdateClient();
@@ -177,28 +201,28 @@ public sealed partial class SettingsView
             var release = await client.CheckAsync(_installedRelease, channel, cancellationToken);
             if (_updateLifetime.IsCancellationRequested) return;
             SetAvailableUpdate(release);
-            UpdateStatusText.Text = _availableUpdate is null
+            UpdateStatusText.Text = _installFailure ?? (_availableUpdate is null
                 ? "No newer compatible release is available on this channel."
-                : "Sessions and API keys are kept. It installs only when you choose.";
+                : "Sessions and API keys are kept. It installs only when you choose.");
             SetUpdateState(_availableUpdate is null ? UpdateUiState.UpToDate : UpdateUiState.Available, _availableUpdate?.Version);
             InstallUpdateButton.IsEnabled = _availableUpdate is not null;
         }
         catch (OperationCanceledException)
         {
-            if (!_updateLifetime.IsCancellationRequested)
-            {
-                UpdateStatusText.Text = "The request timed out.";
-                SetUpdateState(UpdateUiState.Failed);
-            }
+            if (!_updateLifetime.IsCancellationRequested) ShowCheckFailure("The request timed out.");
         }
         catch (Exception ex) when (ex is UpdateException or HttpRequestException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            UpdateStatusText.Text = ex.Message;
-            SetUpdateState(UpdateUiState.Failed);
+            ShowCheckFailure(UpdateStatusPresentation.FailureText(ex));
         }
         finally
         {
-            if (!_updateLifetime.IsCancellationRequested) { CheckUpdatesButton.IsEnabled = true; SetChannelEnabled(true); }
+            if (!_updateLifetime.IsCancellationRequested)
+            {
+                CheckUpdatesButton.IsEnabled = true;
+                InstallUpdateButton.IsEnabled = _availableUpdate is not null;
+                SetChannelEnabled(true);
+            }
         }
     }
 
@@ -215,9 +239,22 @@ public sealed partial class SettingsView
         DispatcherQueue.TryEnqueue(() =>
         {
             if (_updateLifetime.IsCancellationRequested) return;
-            UpdateStatusText.Text = error is TimeoutException ? "The request timed out." : error.Message;
-            SetUpdateState(UpdateUiState.Failed);
+            ShowCheckFailure(UpdateStatusPresentation.FailureText(error));
         });
+    }
+
+    /// <summary>A failed re-check never takes back a release already found.</summary>
+    private void ShowCheckFailure(string reason)
+    {
+        if (_availableUpdate is { } known)
+        {
+            UpdateStatusText.Text = "Couldn't check again. " + reason;
+            SetUpdateState(UpdateUiState.Available, known.Version);
+            return;
+        }
+
+        UpdateStatusText.Text = reason;
+        SetUpdateState(UpdateUiState.Failed);
     }
 
     private async void OnInstallUpdateClick(object sender, RoutedEventArgs e)
@@ -228,6 +265,7 @@ public sealed partial class SettingsView
         InstallUpdateButton.IsEnabled = false;
         CheckUpdatesButton.IsEnabled = false;
         SetChannelEnabled(false);
+        _installFailure = null;
         UpdateProgress.Value = 0;
         UpdateStatusText.Text = "Downloading and verifying. Ru restarts when it finishes.";
         SetUpdateState(UpdateUiState.Downloading, release.Version);
@@ -261,7 +299,7 @@ public sealed partial class SettingsView
         catch (Exception ex) when (ex is UpdateException or HttpRequestException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             // The release is still there to install: the row returns to Available with the reason under it.
-            UpdateStatusText.Text = $"Couldn't install: {ex.Message}. Finish active runs or close other Ru windows, then retry.";
+            UpdateStatusText.Text = "Couldn't install. " + UpdateStatusPresentation.FailureText(ex);
             SetUpdateState(UpdateUiState.Available, release.Version);
         }
         finally

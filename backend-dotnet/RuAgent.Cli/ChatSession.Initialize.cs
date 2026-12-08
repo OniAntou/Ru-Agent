@@ -85,6 +85,8 @@ public sealed partial class AgentCommands
             if (tgMode && reopening)
                 await RefreshModelSelectionAsync(refreshUsage: false).ConfigureAwait(false);
 
+            if (tgMode) _ = AnnounceUpdateAsync();
+
             if (modelWarning is not null)
             {
                 if (cmd.Json)

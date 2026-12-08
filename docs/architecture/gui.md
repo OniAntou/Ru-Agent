@@ -434,8 +434,8 @@ approvals and questions notify once per id, and waits replayed within three seco
 a run appearing are marked seen instead. The open session is observed through its
 `AgentRunController`; other sessions report what the polled session list sees. A new
 `AgentWait` (approval or folder trust as "needs your approval", a question as "has a
-question", any other wait as "waiting for you") asks for attention, and a change from working or waiting to idle is a
-finish. A run paused on the user is unfinished, so it never reads as a finish. The
+question", any other wait as "waiting for you") asks for attention, and a change from working or waiting to idle is
+reported by the list's `last_run_status`: finished, stopped (`failed`/`interrupted`), or silent when cancelled. A run paused on the user is unfinished, so it never reads as a finish. The
 first report of a session is a baseline, and a second wait of the same kind is
 noticed only if a poll sees the run working in between. Text is the session title only, never
 the prompt or `ask_user` question, since banners can reach the lock screen.
@@ -444,6 +444,9 @@ the prompt or `ask_user` question, since banners can reach the lock screen.
 notifications on calls `AppNotificationManager.Register()`, which registers the
 unpackaged app for the current user; turning them off calls `Unregister()`. The
 installer does not unregister on uninstall.
+
+A newer release found while Ru is in the background is announced once per version (a
+flash, or the app notification when enabled, which opens About), unless both events are off.
 
 ## Appearance customization
 
@@ -974,7 +977,8 @@ The shell renders sidebar sections and persisted workspace pins before Host
 startup, independently of session polling. An unchanged poll retains rendered
 rows, but rebuilds them if the sidebar has not been populated.
 `/sessions` adds `is_agent_running` and `agent_wait`, resolved for the bounded requested
-session set through the existing active-session SQLite index. `SessionInfo.SetAgentState`
+session set through the existing active-session SQLite index, and `last_run_status`
+(how the newest run ended: `completed`, `failed`, `cancelled`, `interrupted`, else null). `SessionInfo.SetAgentState`
 stores both before notifying, so observers never see a half-updated pair. Working-state
 and wait changes notify existing session rows without changing their layout fingerprint. The
 sidebar's color wave shares one timer across realized running titles and

@@ -51,3 +51,11 @@ The initial CLI bootstrap script uses the same official-origin, channel, size
 and digest rules before invoking Setup. It is repository installation tooling,
 not a dependency of normal CLI/TUI operation. Portable archives use the same
 matching frontend/Host tree and marker; source builds update by rebuilding.
+
+## Amendment (2026-12-09)
+
+Installation stays user initiated and nothing is downloaded in the background.
+Until a channel is chosen, an installed prerelease now follows Preview, because
+Stable could never offer it a newer one. When a Desktop install fails after the app
+closed itself, the helper reopens the installed app to show why. A newer release
+may be announced once as a notification, and the CLI frontend mentions it at start.

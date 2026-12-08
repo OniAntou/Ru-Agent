@@ -330,6 +330,7 @@ namespace RuApp
 
                 _settingsView = new SettingsView();
                 _settingsView.UpdateAvailabilityChanged += Shell.SetUpdateAvailable;
+                _settingsView.UpdateFound += NotifyUpdateAvailable;
                 _settingsView.CanInstallUpdate = () => _agentController?.IsBusy != true && _agentController?.CanCancel != true;
                 _settingsView.UpdateRestartRequested += () => { _updateHandOff = true; Close(); };
                 _settingsView.Initialize(_apiService, _providerCatalogController);
@@ -349,6 +350,12 @@ namespace RuApp
                 SettingsModalContent.Content = _settingsView;
                 Shell.MarkSettingsReady();
                 _settingsView.StartUpdateAvailabilityChecks();
+                // Passed by apply-update.ps1 when it restarts Ru after a failed install.
+                if (Environment.GetCommandLineArgs().Contains("--update-failed"))
+                {
+                    OpenSettingsPopup();
+                    _settingsView.ShowFailedInstall();
+                }
 
                 _logView = new LogView();
                 _logView.Initialize(_apiService);

@@ -5,6 +5,7 @@ $request = $null
 $resultPath = $null
 $updateLock = $null
 $lockHeld = $false
+$callerLeft = $false
 try {
     $requestFile = [IO.Path]::GetFullPath($RequestPath)
     if ((Get-Item -LiteralPath $requestFile).Length -gt 16384) { throw 'update_request_invalid' }
@@ -39,6 +40,7 @@ try {
     if ($parent -and $parent.StartTime.ToUniversalTime().Ticks -eq $request.ParentStartTicks) {
         if (-not $parent.WaitForExit(60000)) { throw 'update_parent_still_running' }
     }
+    $callerLeft = $true
     # Do not kill windows, detached runs or locked-file owners. Wait briefly for
     # the idle host shutdown; the installer also checks locks before copying.
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
@@ -79,6 +81,13 @@ try {
     if ($resultPath) {
         @{ status='failed'; error=$_.Exception.Message; at=[DateTime]::UtcNow.ToString('O') } |
             ConvertTo-Json | Set-Content -LiteralPath $resultPath -Encoding UTF8
+    }
+    # The app closed itself for this update: bring it back so the failure is seen.
+    # A revoked request means the caller never handed over, so nothing is started.
+    if ($callerLeft -and $request.RestartDesktop -and $request.Product -eq 'desktop' -and (Test-Path -LiteralPath $requestFile)) {
+        try {
+            Start-Process -FilePath (Join-Path $installDirectory 'RuApp.exe') -ArgumentList '--update-failed' -WorkingDirectory $installDirectory
+        } catch { }
     }
     exit 1
 } finally {

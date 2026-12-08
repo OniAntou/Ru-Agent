@@ -117,6 +117,7 @@ public static partial class BusinessEndpoints
     {
         var ids = values.Select(value => value.Id).ToArray();
         var activity = await SessionRunActivityResolver.ResolveAsync(ids, sqliteOptions, cancellationToken).ConfigureAwait(false);
+        var outcomes = await SessionRunActivityResolver.ResolveOutcomesAsync(ids, sqliteOptions, cancellationToken).ConfigureAwait(false);
         var workspaces = await SessionWorkspaceResolver.ResolveAsync(ids, sqliteOptions, workspaceStore,
             trustService, cancellationToken).ConfigureAwait(false);
         return values.Select(value =>
@@ -137,6 +138,7 @@ public static partial class BusinessEndpoints
                 client_source = value.ClientSource,
                 is_agent_running = activity.TryGetValue(value.Id, out var state) && state == SessionRunActivity.Working,
                 agent_wait = activity.TryGetValue(value.Id, out var waiting) ? SessionRunActivityResolver.WaitWireValue(waiting) : null,
+                last_run_status = outcomes.GetValueOrDefault(value.Id),
             };
         }).ToArray();
     }

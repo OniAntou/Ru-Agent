@@ -322,7 +322,7 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
                 existing.CreatedAt = incoming.CreatedAt;
                 existing.UpdatedAt = incoming.UpdatedAt;
                 existing.LastAgentActivityAt = incoming.LastAgentActivityAt;
-                existing.SetAgentState(incoming.IsAgentRunning, incoming.AgentWait);
+                existing.SetAgentState(incoming.IsAgentRunning, incoming.AgentWait, incoming.LastRunStatus);
                 existing.ParentSessionId = incoming.ParentSessionId;
                 existing.ForkedFromMessageId = incoming.ForkedFromMessageId;
                 existing.WorkspaceId = incoming.WorkspaceId;

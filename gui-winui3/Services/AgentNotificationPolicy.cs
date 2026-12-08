@@ -6,6 +6,7 @@ public enum AgentNotificationKind
     Stopped,
     NeedsApproval,
     NeedsAnswer,
+    UpdateAvailable,
 }
 
 /// <summary>One notification to deliver. Text is generic: it may show on the lock screen.</summary>
@@ -20,7 +21,8 @@ public sealed record AgentNotification(AgentNotificationKind Kind, string Sessio
 /// <item>An approval or a question notifies once per id. Reconnects and replays deliver the
 /// same id again and stay silent.</item>
 /// <item>A background session (no live feed here) notifies when the session list sees it
-/// start waiting on the user, or go from running or waiting to idle.</item>
+/// start waiting on the user, or go from running or waiting to idle; the listed outcome
+/// says whether it finished, stopped, or was cancelled by the user (silent).</item>
 /// </list>
 /// Whether Ru is in the foreground, and which events the user enabled, is decided by the
 /// caller; the policy only says what happened.
@@ -83,7 +85,8 @@ public sealed class AgentNotificationPolicy
     /// asks for attention, and a working-or-waiting to idle change is a finish the list
     /// noticed. A wait is still an unfinished run, so it never reads as a finish.
     /// </summary>
-    public AgentNotification? ObserveBackgroundSession(string sessionId, string? sessionTitle, bool isRunning, string? wait = null)
+    public AgentNotification? ObserveBackgroundSession(
+        string sessionId, string? sessionTitle, bool isRunning, string? wait = null, string? outcome = null)
     {
         bool known = _backgroundRunning.TryGetValue(sessionId, out var was);
         var now = new BackgroundState(isRunning || wait is not null, wait);
@@ -98,9 +101,13 @@ public sealed class AgentNotificationPolicy
                 _ => new(AgentNotificationKind.NeedsAnswer, sessionId, "Ru is waiting for you", Shorten(sessionTitle)),
             };
         }
-        return was.Active && !now.Active
-            ? new(AgentNotificationKind.Finished, sessionId, "Ru finished", Shorten(sessionTitle))
-            : null;
+        if (!was.Active || now.Active) return null;
+        return outcome switch
+        {
+            "failed" or "interrupted" => new(AgentNotificationKind.Stopped, sessionId, "Ru stopped before finishing", Shorten(sessionTitle)),
+            "cancelled" => null,
+            _ => new(AgentNotificationKind.Finished, sessionId, "Ru finished", Shorten(sessionTitle)),
+        };
     }
 
     private readonly record struct BackgroundState(bool Active, string? Wait);

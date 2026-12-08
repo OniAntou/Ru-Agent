@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(updates)**: An installed prerelease with no channel chosen now follows Preview, so a desktop installed from
+  `Setup.exe` is offered newer previews. A desktop update that fails reopens Ru and says why, a failed re-check no
+  longer hides an update already found, and downloads older than a week are removed.
+- **feat(updates)**: Installation stays manual; Ru says more about it. About links to the release notes, a new
+  version is announced once while Ru is in the background, and the TUI mentions it at start.
+- **fix(notifications)**: A background session whose run failed or was cancelled no longer reads "Ru finished".
+- **feat(tui)**: The terminal bell rings when a turn longer than ten seconds ends or Ru waits for you;
+  `RU_BELL=0` turns it off.
+
 - **feat(providers)**: The desktop app finds Ollama and LM Studio running on this PC and adds either as a named
   custom provider from Models & Providers. Only models that can call tools are added, with the context window the
   server is actually using; a small or unverified window is warned about. See ADR 0063.

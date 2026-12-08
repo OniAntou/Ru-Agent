@@ -78,8 +78,14 @@ public sealed class SettingsMotionContractTests
 
         // Every outcome goes through the state, never straight to the headline.
         var check = GuiSource.MethodBody(Code, "CheckUpdateAvailabilityAsync");
-        foreach (var state in new[] { "Checking", "Available", "UpToDate", "Failed" })
+        foreach (var state in new[] { "Checking", "Available", "UpToDate" })
             Assert.Contains("UpdateUiState." + state, check, StringComparison.Ordinal);
+        Assert.Contains("ShowCheckFailure(", check, StringComparison.Ordinal);
+        // A failed re-check keeps the release already found; only without one is it Failed.
+        var failure = GuiSource.MethodBody(Code, "ShowCheckFailure");
+        foreach (var state in new[] { "Available", "Failed" })
+            Assert.Contains("UpdateUiState." + state, failure, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetAvailableUpdate(null)", check, StringComparison.Ordinal);
         var install = GuiSource.MethodBody(Code, "OnInstallUpdateClick");
         foreach (var state in new[] { "Downloading", "Installing", "Cancelled", "Available" })
             Assert.Contains("UpdateUiState." + state, install, StringComparison.Ordinal);

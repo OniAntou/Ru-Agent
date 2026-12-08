@@ -39,6 +39,15 @@ public static class UpdateStatusPresentation
         _ => "Not checked yet",
     };
 
+    /// <summary>What went wrong, in words where the code has them and by its name otherwise.</summary>
+    public static string FailureText(Exception error) => error switch
+    {
+        RuAgent.Updates.UpdateException update => RuAgent.Updates.UpdateFailures.Describe(update.Code) ?? $"Update failed ({update.Code}).",
+        HttpRequestException => "Couldn't reach GitHub. Check your connection.",
+        TimeoutException => "The request timed out.",
+        _ => error.Message,
+    };
+
     /// <summary>The label of the check button, which doubles as the retry.</summary>
     public static string CheckLabel(UpdateUiState state) => state switch
     {

@@ -1305,6 +1305,8 @@
                                     <TextBlock x:Name="UpdateHeadlineText" Style="{StaticResource SettingLabelStyle}"
                                                AutomationProperties.LiveSetting="Polite" />
                                     <TextBlock x:Name="UpdateStatusText" TextWrapping="Wrap" Style="{StaticResource SettingDescStyle}" />
+                                    <HyperlinkButton x:Name="UpdateNotesLink" Content="What's new" Padding="0" Visibility="Collapsed"
+                                                     AutomationProperties.Name="What's new in this release" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <Button x:Name="CheckUpdatesButton" Content="Check for updates"

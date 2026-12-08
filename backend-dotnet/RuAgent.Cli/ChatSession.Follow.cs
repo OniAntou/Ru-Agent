@@ -157,7 +157,10 @@ public sealed partial class AgentCommands
         async Task FollowRunAsync(string runId, long afterSequence, CancellationToken ct)
         {
             usage.BindRun(runId);
+            var started = System.Diagnostics.Stopwatch.StartNew();
             SseFrame? parkedTransition = null;
+            // A question parks the run too: one wait, one bell.
+            var questionRang = false;
             async Task OnFrameAsync(SseFrame frame, CancellationToken frameCt)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -302,6 +305,8 @@ public sealed partial class AgentCommands
                             var envelope = JsonSerializer.Deserialize<HarnessSafeEventEnvelope>(frame.Data);
                             if (envelope is not null && envelope.EventType == "input.requested")
                             {
+                                RingBell();
+                                questionRang = true;
                                 if (tgMode)
                                 {
                                     await AnswerInputInTgAsync(envelope, runId, frameCt).ConfigureAwait(false);
@@ -380,8 +385,10 @@ public sealed partial class AgentCommands
                     }
                 }
 
+                if (!questionRang) RingBell();
                 throw;
             }
+            if (started.Elapsed >= TerminalBell.LongTurn) RingBell();
             sessionRenderer.Flush();
             // The recovery reprints a lost suffix through the same surface/writer the turn
             // streamed through, so it works for both engines; only the truncation repaint is

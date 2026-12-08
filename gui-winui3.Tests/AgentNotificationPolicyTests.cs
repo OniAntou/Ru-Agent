@@ -158,6 +158,22 @@ public sealed class AgentNotificationPolicyTests
         }
     }
 
+    [Theory]
+    [InlineData("completed", AgentNotificationKind.Finished)]
+    [InlineData(null, AgentNotificationKind.Finished)]
+    [InlineData("failed", AgentNotificationKind.Stopped)]
+    [InlineData("interrupted", AgentNotificationKind.Stopped)]
+    [InlineData("cancelled", null)]
+    public void A_background_session_is_reported_by_how_its_run_ended(string? outcome, AgentNotificationKind? expected)
+    {
+        var policy = new AgentNotificationPolicy();
+        policy.ObserveBackgroundSession("s1", "Title", isRunning: true);
+
+        var notification = policy.ObserveBackgroundSession("s1", "Title", isRunning: false, outcome: outcome);
+
+        Assert.Equal(expected, notification?.Kind);
+    }
+
     private static AgentNotification? ObserveCycle(AgentNotificationPolicy policy, string id, string title)
     {
         policy.ObserveBackgroundSession(id, title, isRunning: true);

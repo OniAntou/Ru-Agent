@@ -41,8 +41,9 @@ public static class UpdateCommands
             var installed = InstalledRelease.Load(AppContext.BaseDirectory);
             if (installed is null) throw new UpdateException("update_installation_unknown: install a release package first; source builds use build.bat");
             var preferences = new UpdatePreferences();
+            preferences.RemoveStaleDownloads(DateTime.UtcNow);
             if (preferences.LoadLastResult() is { } last) await output.WriteLineAsync(last);
-            var channel = options.Channel ?? preferences.LoadChannel();
+            var channel = options.Channel ?? preferences.LoadChannel(installed.Version);
             if (options.Channel is not null) preferences.SaveChannel(channel);
             await output.WriteLineAsync($"Ru {installed.Version} · {installed.Product} · {channel.ToString().ToLowerInvariant()}");
             using var client = new ReleaseUpdateClient();

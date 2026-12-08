@@ -878,3 +878,10 @@ path, query and fragment do not enter the fetched-host label.
 
 - CLI submission ownership: `ChatSubmissionState` owns pending attachments, snapshot admission, held retry identity and accepted attachment transfers in both terminal paths. A declined trust gate returns the transfer to pending state once; cancellation and failure release its temporary images. `ChatSubmissionSnapshot` retains immutable intent and the original idempotency key. Rendering and run orchestration remain in the existing dispatcher.
 - CLI turn ownership: `ChatRunSession` owns turn cancellation, active/parked/followable run identities and unique assistant payload references. A park replayed from an older build cancels following without requesting server cancellation. Interrupting another active run still targets that run. The dispatcher renders and performs the HTTP operations through this state owner.
+
+## Bell and update notice
+
+`TerminalBell` writes BEL when a turn of ten seconds or more ends, or Ru waits on an
+approval or a question; never for `--json` or redirected output, and not with
+`RU_BELL=0`. In the TUI an installed release with a newer one shows one hint line at
+start; it only reads, and `/update` stays the way to install.

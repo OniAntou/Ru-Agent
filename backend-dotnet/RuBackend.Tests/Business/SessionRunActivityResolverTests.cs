@@ -40,6 +40,32 @@ public sealed class SessionRunActivityResolverTests
         Assert.Empty(await SessionRunActivityResolver.ResolveAsync([], fixture.Options, default));
     }
 
+    [Theory]
+    [InlineData(HarnessRunState.Completed, "completed")]
+    [InlineData(HarnessRunState.Failed, "failed")]
+    [InlineData(HarnessRunState.Cancelled, "cancelled")]
+    [InlineData(HarnessRunState.Interrupted, "interrupted")]
+    [InlineData(HarnessRunState.Running, null)]
+    public async Task The_newest_run_says_how_the_session_ended(HarnessRunState state, string? expected)
+    {
+        await using var fixture = await BackendHarnessTestFixture.CreateAsync();
+        var seeded = await fixture.SeedRunAsync(new(HarnessRunState.Running));
+        string session = seeded.Run.SessionId.Value;
+        await using (var connection = await fixture.Options.OpenConnectionAsync(default))
+        {
+            await using var update = connection.CreateCommand();
+            update.CommandText = "UPDATE agent_runs SET state = $state, terminal_at_utc = $terminal";
+            update.Parameters.AddWithValue("$state", (int)state);
+            update.Parameters.AddWithValue("$terminal", state.IsTerminal() ? DateTimeOffset.UtcNow.ToString("O") : DBNull.Value);
+            await update.ExecuteNonQueryAsync();
+        }
+
+        var outcomes = await SessionRunActivityResolver.ResolveOutcomesAsync([session, "unrelated"], fixture.Options, default);
+
+        Assert.Equal(expected, outcomes.GetValueOrDefault(session));
+        Assert.False(outcomes.ContainsKey("unrelated"));
+    }
+
     [Fact]
     public async Task A_user_wait_parked_on_an_input_request_reads_as_a_question()
     {

@@ -25,6 +25,7 @@ public sealed partial class AgentCommands
         /// </summary>
         async Task<string> RequestApprovalAsync(Tui.ApprovalPrompt prompt, CancellationToken approvalToken)
         {
+            RingBell();
             if (tgMode)
             {
                 return await RequestApprovalInTgAsync(prompt, approvalToken).ConfigureAwait(false);

@@ -86,8 +86,10 @@ Checks time out after 30 seconds and never download or install automatically.
 Source builds keep their rebuild guidance and do not poll releases.
 
 The title-bar **Update** button appears only after a newer compatible release
-is found. It opens About without discarding that result. No result, channel
-changes or failed checks hide it. You can always open
+is found. It opens About without discarding that result, which links to the
+release notes. A later check that finds nothing, or a channel change, hides it; a
+failed check keeps it. While Ru is in the background a new version is also
+announced once, following the notification settings. You can always open
 **Settings → About → Updates**, choose Stable or Preview,
 then **Check for updates**. In the original `0.1.0-preview.1`, this section is
 still under General; About and the conditional title-bar button are included in
@@ -102,9 +104,11 @@ ru --version
 ```
 
 Inside TUI, `/update` checks without reading from its terminal editor;
-`/update --yes` explicitly installs and exits. Stable is the default shared local
-preference. Preview includes stable releases and prereleases; choosing Stable
-does not downgrade an installed preview. No background installation happens.
+`/update --yes` explicitly installs and exits. An installed release also says once,
+at TUI start, that a newer one exists. The channel is a shared local preference;
+until one is chosen, an installed prerelease follows Preview and anything else
+Stable. Preview includes stable releases and prereleases; choosing Stable does not
+downgrade an installed preview. No background download or installation happens.
 
 Updates refuse while there is an active request or any unfinished run, including
 approval/input waits. Finish or cancel those runs first. The helper waits for the
@@ -122,7 +126,9 @@ unlisted local files are retained.
 ## Recovery and release verification
 
 `%LOCALAPPDATA%\Ru\updates\last-update.json` records success or failure;
-Settings and `ru update` show the previous result. A failed handoff's private
+Settings and `ru update` show the previous result. When a Desktop install fails
+after Ru closed itself, the helper reopens Ru on About with the reason. Staging
+folders older than a week are removed. A failed handoff's private
 staging directory retains `install.log` for diagnosis. Re-run the same official
 installer if necessary. Updates do not guarantee rollback after interruption or
 support downgrading a newer database with an older release. Back up the profile

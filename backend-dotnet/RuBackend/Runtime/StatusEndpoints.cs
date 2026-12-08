@@ -11,6 +11,7 @@ public static class StatusEndpoints
         app.MapGet("/models", ModelsAsync);
         app.MapGet("/models-dev", ModelsDevAsync);
         app.MapGet("/models-local", ModelsLocalAsync);
+        app.MapGet("/models-quota", ModelsQuotaAsync);
         app.MapPost("/host/shutdown", ShutdownAsync);
     }
 
@@ -115,6 +116,27 @@ public static class StatusEndpoints
                 base_url = server.BaseUrl,
                 skipped_without_tools = server.SkippedWithoutTools,
                 models = server.Models.Select(model => new { id = model.Id, context_window = model.ContextWindow }).ToArray(),
+            }).ToArray(),
+        });
+    }
+
+    // Display only, and only Ru's own meter fields: the provider's response is not passed on (ADR 0064).
+    private static async Task<IResult> ModelsQuotaAsync(ProviderQuotas quotas, CancellationToken cancellationToken)
+    {
+        var found = await quotas.ReadAsync(cancellationToken);
+        return Results.Json(new
+        {
+            status = "ok",
+            providers = found.Select(quota => new
+            {
+                backend = quota.Backend,
+                meters = quota.Meters.Select(meter => new
+                {
+                    label = meter.Label,
+                    percent = meter.Percent,
+                    detail = meter.Detail,
+                    resets_at = meter.ResetsAt,
+                }).ToArray(),
             }).ToArray(),
         });
     }

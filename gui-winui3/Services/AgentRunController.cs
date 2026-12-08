@@ -198,7 +198,7 @@ public sealed partial class AgentRunController : INotifyPropertyChanged, IDispos
 
     private void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
-    private static bool IsTerminalStatus(string? status) => status is
+    internal static bool IsTerminalStatus(string? status) => status is
         "completed" or "failed" or "cancelled" or "interrupted";
 
     /// <summary>

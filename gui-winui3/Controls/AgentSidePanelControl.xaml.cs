@@ -125,7 +125,7 @@ namespace RuApp.Controls
             bool showPanel = mode == AgentSidePanelMode.Panel;
             if (!showPanel) CancelBodyTransition();
             if (!showPanel || fullscreen) EndPanelResize();
-            CardHost.Visibility = showCard ? Visibility.Visible : Visibility.Collapsed;
+            CardColumn.Visibility = showCard ? Visibility.Visible : Visibility.Collapsed;
             PanelHost.Visibility = showPanel ? Visibility.Visible : Visibility.Collapsed;
 
             RefreshChip(ChangesChip, ChangesTabLabel, SidePanelTabKind.Changes);
@@ -202,7 +202,7 @@ namespace RuApp.Controls
             bool wasHidden = previous == AgentSidePanelMode.Hidden;
             if (mode != previous && mode != AgentSidePanelMode.Hidden && !wasHidden)
             {
-                PlayEntrance(showPanel ? PanelHost : CardHost, showPanel ? PanelSlide : CardSlide);
+                PlayEntrance(showPanel ? PanelHost : CardColumn, showPanel ? PanelSlide : CardSlide);
             }
         }
 

@@ -39,7 +39,13 @@ namespace RuApp.Views
         /// <summary>The composer's provider/model and reasoning-effort state.</summary>
         public ChatModelPickerViewModel ModelSelection { get; }
 
-        public Task LoadChatModelsAsync() => ModelSelection.LoadAsync();
+        public async Task LoadChatModelsAsync()
+        {
+            await ModelSelection.LoadAsync();
+            // Settings may have changed the key behind the same provider.
+            _quotaCardKey = null;
+            RefreshQuotaCard();
+        }
 
         /// <summary>
         /// The catalog for the selected backend, or null when none has arrived; the

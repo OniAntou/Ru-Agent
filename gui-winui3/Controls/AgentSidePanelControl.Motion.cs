@@ -21,7 +21,7 @@ public sealed partial class AgentSidePanelControl
         _visibilityHost = null;
         IsVisibilityExiting = false;
         animation?.Stop();
-        CardHost.Opacity = PanelHost.Opacity = 1;
+        CardColumn.Opacity = PanelHost.Opacity = 1;
         CardSlide.X = PanelSlide.X = 0;
     }
 
@@ -31,14 +31,14 @@ public sealed partial class AgentSidePanelControl
     }
 
     public void PlayVisibilityEntrance() =>
-        PlayEntrance(_mode == AgentSidePanelMode.Panel ? PanelHost : CardHost,
+        PlayEntrance(_mode == AgentSidePanelMode.Panel ? PanelHost : CardColumn,
             _mode == AgentSidePanelMode.Panel ? PanelSlide : CardSlide);
 
     public void PlayVisibilityExit(Action completed)
     {
         ArgumentNullException.ThrowIfNull(completed);
         if (IsVisibilityExiting) return;
-        PlaySurfaceTransition(_mode == AgentSidePanelMode.Panel ? PanelHost : CardHost,
+        PlaySurfaceTransition(_mode == AgentSidePanelMode.Panel ? PanelHost : CardColumn,
             _mode == AgentSidePanelMode.Panel ? PanelSlide : CardSlide, exiting: true, completed);
     }
 

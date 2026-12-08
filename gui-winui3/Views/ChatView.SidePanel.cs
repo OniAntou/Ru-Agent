@@ -203,6 +203,7 @@ public sealed partial class ChatView
         Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(SidePanelToggleButton, toggleLabel);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SidePanelToggleButton, toggleLabel);
         UpdateTaskRefreshTimer(isVisible);
+        RefreshQuotaCard();
     }
 
     private void OnSidePanelToggleClick(object sender, RoutedEventArgs e) => ToggleSidePanel();

@@ -99,7 +99,7 @@ public sealed partial class ChatModelPickerViewModel
         return (listedBackends.FirstOrDefault(choice => SameBackend(choice, stored)) ?? stored, model);
     }
 
-    private string ProviderDisplayName(string backend) =>
+    internal string ProviderDisplayName(string backend) =>
         (_grouped?.CurrentDefinitions ?? ProviderGroupDefinitions.All)
             .FirstOrDefault(definition => SameBackend(definition.Alias, backend) || SameBackend(definition.Backend, backend))
             ?.DisplayName

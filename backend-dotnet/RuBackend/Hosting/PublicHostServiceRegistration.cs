@@ -97,6 +97,12 @@ internal static class PublicHostServiceRegistration
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
         services.AddSingleton(services => new RuBackend.Providers.LocalModelServers(
             services.GetRequiredService<IHttpClientFactory>().CreateClient("LocalModels")));
+        // Quota figures from two fixed provider addresses (ADR 0064): a key is never forwarded by a redirect.
+        services.AddHttpClient("ProviderQuotas")
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddSingleton(services => new RuBackend.Providers.ProviderQuotas(
+            services.GetRequiredService<IHttpClientFactory>().CreateClient("ProviderQuotas"),
+            services.GetRequiredService<ICredentialStore>()));
         // The ChatGPT plan's sign-in and token owner (ADR 0060): one per Host, so the
         // rotating refresh token is only ever used by one refresh at a time.
         services.AddHttpClient("ChatGptPlan")

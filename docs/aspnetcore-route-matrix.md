@@ -2,7 +2,7 @@
 
 The canonical public surface is
 [`backend-dotnet/public-route-contract.json`](../backend-dotnet/public-route-contract.json):
-64 HTTP method/path pairs and no WebSocket route. ASP.NET Core is the only
+66 HTTP method/path pairs and no WebSocket route. ASP.NET Core is the only
 public owner, and every entry is `aspnet-direct`. The 36 Agent v1 routes under
 `/agent/v1/*` (including the run-independent skills catalog/preferences and the user plugin list, settings and pinned GitHub install)
 and the `POST /host/shutdown` route are active alongside the
@@ -15,6 +15,9 @@ with the root run. The native TUI and GUI use this route so an older Host reject
 request instead of silently ignoring a new field. The legacy create route
 remains available to existing clients.
 
+`GET /models-local` (ADR 0063) and `GET /models-quota` (ADR 0064) are read-only and take no
+input: one reports local model servers, the other the quota of providers with a stored key.
+
 `POST /settings/provider/key` validates a candidate OpenAI, Anthropic,
 Models.dev or custom endpoint credential with the provider before committing it,
 preserving an existing key on rejection or unavailable validation, and records
@@ -23,7 +26,8 @@ It shares the normal loopback/bearer boundary and settings transaction gate. GUI
 does not fall back to `POST /settings` when an older Host lacks this route.
 
 `POST /settings/provider/sign-in` with `{"backend_choice":"chatgpt"}` starts the
-ChatGPT plan's browser sign-in (ADR 0060); any other provider is refused with
+ChatGPT plan's browser sign-in (ADR 0060), and `models.dev:openrouter` starts OpenRouter's
+(ADR 0062); any other provider is refused with
 `provider_sign_in_unsupported`. It returns a flow id with OpenAI's authorize URL; the client
 opens it in the system browser. `GET /settings/provider/sign-in/{flowId}`
 reports `pending`, `signed_in`, `failed` (with a bounded code) or `canceled`, and

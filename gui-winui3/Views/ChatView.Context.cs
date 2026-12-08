@@ -30,6 +30,8 @@ namespace RuApp.Views
         public void UpdateContextUsage(bool force = false)
         {
             if (_suppressContextUsageUpdate) return;
+            // Ahead of the throttle: a model switch or a run ending must not be dropped.
+            RefreshQuotaCard();
             // This walks the whole transcript, so running it on every streamed
             // snapshot turns chat history length into per-frame UI cost and
             // starves the activity feed. A one-second-old meter is plenty fresh.

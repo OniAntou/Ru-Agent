@@ -139,6 +139,10 @@ fallback.
 so the desktop app can add one as such a provider; it reads only and stores nothing
 ([ADR 0063](../adr/0063-local-model-server-detection.md)).
 
+`GET /models-quota` reads the quota of OpenCode Go and OpenRouter, from one fixed address each
+and only when that provider's key is stored. It is for display: no run, pin or selection
+depends on it ([ADR 0064](../adr/0064-provider-quota-display.md)).
+
 Each catalog entry carries `accepts_images`: whether a run pinned to that model would
 send image attachments as images, by the rule the pin uses (the Models.dev declaration,
 else the model-name fallback). Clients use it only to warn before sending.

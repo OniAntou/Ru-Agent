@@ -254,6 +254,7 @@ public sealed class AppearancePreferencesTests : IDisposable
                      GuiSource.Require(chat, "InputBorder"),
                      GuiSource.Require(chat, "TodoPanel"),
                      GuiSource.Require(card, "CardHost"),
+                     GuiSource.Require(card, "QuotaCardHost"),
                  })
         {
             Assert.Equal("{StaticResource RuBackdropSurfaceBrush}", GuiSource.AttributeValue(surface, "Background"));

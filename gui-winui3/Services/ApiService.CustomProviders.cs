@@ -80,6 +80,25 @@ namespace RuApp.Services
             }
         }
 
+        /// <summary>Quota figures for the providers that report them (ADR 0064); empty when unreadable.</summary>
+        public async Task<IReadOnlyList<ProviderQuotaDto>> GetProviderQuotasAsync()
+        {
+            try
+            {
+                using var response = await _httpClient.GetAsync($"{_baseUrl}/models-quota");
+                if (!response.IsSuccessStatusCode) return [];
+                using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                return document.RootElement.TryGetProperty("providers", out var providers)
+                    ? providers.Deserialize<List<ProviderQuotaDto>>() ?? []
+                    : [];
+            }
+            catch (Exception ex)
+            {
+                LogApiError("GetProviderQuotasAsync", ex);
+                return [];
+            }
+        }
+
         /// <summary>Asks a saved custom provider which models it serves; nothing is stored.</summary>
         public async Task<ProviderCatalogSnapshot?> DiscoverCustomModelsAsync(string backend, CancellationToken cancellationToken = default)
         {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
@@ -33,6 +34,47 @@ namespace RuApp.Models
     }
 
     /// <summary>A local model server the Host found (ADR 0063).</summary>
+    /// <summary>One limit a provider reports (ADR 0064).</summary>
+    public sealed class ProviderQuotaMeterDto
+    {
+        [JsonPropertyName("label")]
+        public string Label { get; set; } = string.Empty;
+
+        /// <summary>The share already used, when the limit has a size.</summary>
+        [JsonPropertyName("percent")]
+        public int? Percent { get; set; }
+
+        [JsonPropertyName("detail")]
+        public string Detail { get; set; } = string.Empty;
+
+        [JsonPropertyName("resets_at")]
+        public DateTimeOffset? ResetsAt { get; set; }
+    }
+
+    public sealed class ProviderQuotaDto
+    {
+        [JsonPropertyName("backend")]
+        public string Backend { get; set; } = string.Empty;
+
+        [JsonPropertyName("meters")]
+        public List<ProviderQuotaMeterDto> Meters { get; set; } = new();
+    }
+
+    public enum QuotaLevel
+    {
+        Normal,
+        Warning,
+        Reached,
+    }
+
+    /// <summary>One meter as the quota card draws it.</summary>
+    public sealed record QuotaMeterRow(
+        string Label, string Detail, string Reset, double Percent, bool HasPercent, QuotaLevel Level)
+    {
+        public bool HasReset => Reset.Length > 0;
+        public string AutomationName => HasReset ? $"{Label}, {Detail}, {Reset}" : $"{Label}, {Detail}";
+    }
+
     public sealed class LocalModelServerDto
     {
         [JsonPropertyName("kind")]

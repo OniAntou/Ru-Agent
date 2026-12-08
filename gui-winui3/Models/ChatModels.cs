@@ -288,6 +288,7 @@ namespace RuApp.Models
                 _revealed = null;
                 reveal = reveal && BeginReveal();
                 ObserveProcessRows();
+                ApplyChoices(_segments);
                 UpdateCompactSegments();
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HasSegments));
@@ -309,6 +310,7 @@ namespace RuApp.Models
         /// </summary>
         private void OnSegmentsChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
+            ApplyChoices(e.NewItems);
             ObserveProcessRows();
             SyncRevealed();
             UpdateCompactSegments(e);

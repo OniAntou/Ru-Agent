@@ -22,6 +22,16 @@ namespace RuApp.Controls
                     return PictureCard(code.Lines.ToString(), SandboxRenderKind.Mermaid, "mermaid", indent);
                 }
 
+                if (complete && widgets is not null)
+                {
+                    if (MarkdownPictures.IsSvg(language) && CanDraw(SandboxRenderKind.Svg, code.Lines.ToString()))
+                        return PictureCard(code.Lines.ToString(), SandboxRenderKind.Svg, "svg", indent);
+                    // Only a block of the reply itself: choices quoted or listed are content.
+                    if (pictures is { Settled: true } && code.Parent is MarkdownDocument && ReplyChoices.IsChoices(language)
+                        && ReplyChoices.Parse(code.Lines.ToString()) is { Count: > 0 } choices)
+                        return ChoiceButtons(choices, widgets);
+                }
+
                 return CodeCard(code.Lines.ToString(), language, indent, complete);
             }
 

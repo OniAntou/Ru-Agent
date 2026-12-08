@@ -15,10 +15,15 @@ public static class MarkdownPictures
     public static bool IsMermaid(string? info) =>
         string.Equals(FirstWord(info), "mermaid", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>A block may hold a picture: re-render it once its reply settles.</summary>
+    public static bool IsSvg(string? info) =>
+        string.Equals(FirstWord(info), "svg", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A block may hold a picture or a widget: re-render it once its reply settles.</summary>
     public static bool MayHold(string source) =>
         source.Contains('$', StringComparison.Ordinal)
-        || source.Contains("mermaid", StringComparison.OrdinalIgnoreCase);
+        || source.Contains("mermaid", StringComparison.OrdinalIgnoreCase)
+        || source.Contains("svg", StringComparison.OrdinalIgnoreCase)
+        || source.Contains("choices", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Only a block before the streaming tail, or any block of a finished reply, is drawn.</summary>
     public static bool IsSettled(int blockIndex, int blockCount, bool streaming) =>

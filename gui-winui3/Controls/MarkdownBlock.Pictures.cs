@@ -64,7 +64,12 @@ namespace RuApp.Controls
                     Padding = new Thickness(16, 10, 16, 16),
                     Content = new TextBlock
                     {
-                        Text = kind == SandboxRenderKind.Math ? "Typesetting…" : "Drawing diagram…",
+                        Text = kind switch
+                        {
+                            SandboxRenderKind.Math => "Typesetting…",
+                            SandboxRenderKind.Svg => "Drawing…",
+                            _ => "Drawing diagram…",
+                        },
                         FontSize = 12,
                         Foreground = MutedOrDefault(),
                     },
@@ -125,8 +130,25 @@ namespace RuApp.Controls
                         MaxHeight = picture.Height,
                         HorizontalAlignment = kind == SandboxRenderKind.Math ? HorizontalAlignment.Center : HorizontalAlignment.Left,
                     };
-                    view.SetValue(AutomationProperties.NameProperty, kind == SandboxRenderKind.Math ? "Formula: " + text : "Diagram");
-                    if (kind == SandboxRenderKind.Mermaid)
+                    view.SetValue(AutomationProperties.NameProperty, kind switch
+                    {
+                        SandboxRenderKind.Math => "Formula: " + text,
+                        SandboxRenderKind.Svg => "Drawing",
+                        _ => "Diagram",
+                    });
+                    // A model's drawing assumes a page behind it; dark ink on the dark card
+                    // would vanish.
+                    FrameworkElement shown = kind == SandboxRenderKind.Svg
+                        ? new Border
+                        {
+                            Background = new SolidColorBrush(Microsoft.UI.Colors.White),
+                            CornerRadius = Services.UiCornerRadius.Inset,
+                            Padding = new Thickness(8),
+                            HorizontalAlignment = HorizontalAlignment.Left,
+                            Child = view,
+                        }
+                        : view;
+                    if (kind != SandboxRenderKind.Math)
                     {
                         var expand = HeaderButton(new FontIcon { Glyph = "", FontSize = 12 }, "Open diagram full size");
                         expand.Click += (_, _) => _ = ShowFullSizeAsync(expand, image, picture);
@@ -150,11 +172,11 @@ namespace RuApp.Controls
                         VerticalScrollMode = ScrollMode.Disabled,
                     };
                     bool showingSource = false;
-                    body.Content = view;
+                    body.Content = shown;
                     sourceToggle.Click += (_, _) =>
                     {
                         showingSource = !showingSource;
-                        body.Content = showingSource ? sourceView : view;
+                        body.Content = showingSource ? sourceView : shown;
                         SetToggle(sourceToggle, showingSource, showingSource ? "Show picture" : "Show source");
                     };
                 }

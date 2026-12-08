@@ -71,6 +71,36 @@ namespace RuApp.Controls
             set => SetValue(IsStreamingProperty, value);
         }
 
+        /// <summary>
+        /// Set only on the assistant's reply text: draws <c>svg</c> fences and offers
+        /// <c>choices</c> fences as buttons (ADR 0065). Elsewhere both stay source.
+        /// </summary>
+        public bool AllowReplyWidgets { get; set; }
+
+        public static readonly DependencyProperty ChoicesOpenProperty =
+            DependencyProperty.Register(
+                nameof(ChoicesOpen),
+                typeof(bool),
+                typeof(MarkdownBlock),
+                new PropertyMetadata(true, (d, _) => ((MarkdownBlock)d).ApplyChoicesOpen()));
+
+        public bool ChoicesOpen
+        {
+            get => (bool)GetValue(ChoicesOpenProperty);
+            set => SetValue(ChoicesOpenProperty, value);
+        }
+
+        /// <summary>The user clicked a suggested reply.</summary>
+        public event EventHandler<ReplyChoiceEventArgs>? ChoiceSelected;
+
+        private void ApplyChoicesOpen()
+        {
+            foreach (var (element, _) in _embeddedBlocks)
+            {
+                if (element is ReplyChoicesRow choices) choices.Open = ChoicesOpen;
+            }
+        }
+
         public FontWeight FontWeightProperties => FontWeights.Normal;
 
         public MarkdownBlock()
@@ -457,7 +487,8 @@ namespace RuApp.Controls
             Action<FrameworkElement, double> fitBlock,
             Action<string>? openLocalLink,
             MarkdownPictureContext? pictures = null,
-            List<QuoteSpan>? quotes = null)
+            List<QuoteSpan>? quotes = null,
+            ReplyWidgets? widgets = null)
         {
             /// <summary>Line height tracks the reader's size choice (22px at 14).</summary>
             private double TextLineHeight => LineHeightFor(bodySize);

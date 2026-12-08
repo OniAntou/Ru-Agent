@@ -99,6 +99,12 @@ public sealed partial class TuiMarkdown
                 return footer;
             }
             var code = new TranscriptRunBuilder();
+            if (IsChoicesFence)
+            {
+                var choice = line.Trim();
+                return choice.Length == 0 ? [] : [code.Append("  • ", TuiToken.Brand2).Append(choice, TuiToken.Ink).Line()];
+            }
+
             _codeLine++;
             if (HighlightCode)
                 return [code.Append($"{_codeLine,3} ", TuiToken.Line).Append("│ ", TuiToken.Line)

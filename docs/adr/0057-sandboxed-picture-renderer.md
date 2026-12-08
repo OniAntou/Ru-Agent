@@ -73,6 +73,7 @@ Two constraints decided the design:
    - **Display math:** a closed `$$` block.
    - **Inline math:** `$…$`, drawn on the text baseline, except inside table cells,
      which cannot host a picture.
+   - **SVG:** a closed ```` ```svg ```` fence in the assistant's reply (added by ADR 0065).
 
    The block a reply is still streaming into keeps showing its source. It is rebuilt
    once a later block arrives or the reply ends. A theme change redraws the pictures. In Preview, a `.svg` (still read under the

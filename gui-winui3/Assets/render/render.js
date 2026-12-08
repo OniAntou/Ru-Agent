@@ -149,6 +149,8 @@
     }
 
     function renderSvg(request) {
+        // A model often leaves out the namespace, and without it the image does not load.
+        request.source = request.source.replace(/<svg(?![^>]*\sxmlns\s*=)(?=[\s>\/])/, '<svg xmlns="http://www.w3.org/2000/svg"');
         var svg = inert(parseSvg(request.source));
         var box = viewBoxSize(svg);
         var width = number(svg.getAttribute('width')) || (box && box.width) || 512;

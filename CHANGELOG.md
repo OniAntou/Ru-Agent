@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **fix(gui)**: Drawing a diagram, formula or SVG could freeze the app, most often just after a build or install:
   a garbage collection dropped the renderer's event subscriptions.
+- **feat(chat)**: A reply can include a drawing and suggested replies. The desktop app draws an `svg` block in the
+  sandboxed renderer and shows a `choices` block as buttons that send their label as your message; the TUI lists the
+  choices. Nothing in them runs or approves anything (ADR 0065).
 - **feat(providers)**: The desktop app shows the quota or balance of the provider in use on a card below the
   session card: OpenCode Go, OpenRouter, DeepSeek, Moonshot AI (both sites), SiliconFlow, NanoGPT, Novita AI and
   Venice. It is read again each minute while a run is working. Display only; a provider that cannot be read shows

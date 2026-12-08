@@ -528,6 +528,10 @@
                     <controls:MarkdownBlock x:Name="AgentReplyTextBlock"
                                             MarkdownText="{x:Bind Content, Mode=OneWay}"
                                             IsStreaming="{x:Bind IsStreaming, Mode=OneWay}"
+                                            AllowReplyWidgets="True"
+                                            ChoicesOpen="{x:Bind ChoicesOpen, Mode=OneWay}"
+                                            ChoiceSelected="OnReplyChoiceSelected"
+                                            Tag="{x:Bind}"
                                             Visibility="{x:Bind ShowLegacyText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                             Foreground="{x:Bind IsError, Converter={StaticResource ErrorColorConverter}}"
                                             FontFamily="{StaticResource RuUiFontFamily}" />
@@ -581,6 +585,10 @@
         <DataTemplate x:Key="AssistantTextSegmentTemplate" x:DataType="models:TextSegment">
             <controls:MarkdownBlock MarkdownText="{x:Bind Text, Mode=OneWay}"
                                     IsStreaming="{x:Bind IsLive, Mode=OneWay}"
+                                    AllowReplyWidgets="True"
+                                    ChoicesOpen="{x:Bind ChoicesOpen, Mode=OneWay}"
+                                    ChoiceSelected="OnReplyChoiceSelected"
+                                    Tag="{x:Bind}"
                                     Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                     Margin="{x:Bind ActivityGap, Mode=OneWay}"
                                     FontSize="14"

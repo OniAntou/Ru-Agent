@@ -889,7 +889,10 @@ the text baseline; inside a table cell (a TextBlock, which cannot host a picture
 math stays text. The block a reply is still streaming into keeps its source
 (`MarkdownPictures.IsSettled`); a block built that way is rebuilt once a later block
 arrives or the reply ends (`MarkdownPictures.Retained`), and settled blocks are kept.
-A theme change redraws the pictures. The web view may load only its own host and the
+A theme change redraws the pictures. In the assistant's reply text only
+(`AllowReplyWidgets`, ADR 0065), a closed `svg` fence is drawn the same way on a white
+backing and a closed `choices` fence becomes buttons whose label `ChatView.Choices.cs`
+sends through the composer. The web view may load only its own host and the
 in-memory `data:` images the page draws through (`SandboxRenderPolicy.MayLoad`). A render that fails, times out or has no
 WebView2 runtime leaves the source showing: a picture card turns into the ordinary
 code card, and inline math keeps its `$…$` text. Plain table-cell extraction

@@ -31,7 +31,10 @@ public sealed partial class MarkdownBlock
             var pictures = new MarkdownPictureContext(settled, style);
             var quotes = new List<QuoteSpan>();
             var renderer = new BlockRenderer(bodySize, Foreground,
-                (element, inset) => FitEmbeddedBlock(element, inset, embedded), OpenLocalLink, pictures, quotes);
+                (element, inset) => FitEmbeddedBlock(element, inset, embedded), OpenLocalLink, pictures, quotes,
+                AllowReplyWidgets
+                    ? new ReplyWidgets(label => ChoiceSelected?.Invoke(this, new ReplyChoiceEventArgs(label)), () => ChoicesOpen)
+                    : null);
             var paragraphs = renderer.BuildBlocks(document[index], 0).ToArray();
             staged.Add(new(keys[index], paragraphs, embedded, settled, quotes));
         }

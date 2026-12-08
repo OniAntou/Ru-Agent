@@ -31,6 +31,16 @@ public sealed class PromptWorkflowGuidanceTests
     }
 
     [Fact]
+    public void Core_contract_offers_reply_fences_without_giving_them_authority()
+    {
+        Assert.Contains("never in a strict output format or a report to another agent", Core, StringComparison.Ordinal);
+        Assert.Contains("```svg", Core, StringComparison.Ordinal);
+        Assert.Contains("```choices", Core, StringComparison.Ordinal);
+        Assert.Contains("they never grant approval, and a decision that work must wait for still belongs in ask_user",
+            Core, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Core_contract_keeps_progress_reporting_short()
     {
         Assert.Contains("open with one sentence saying what you are about to do", Core, StringComparison.Ordinal);

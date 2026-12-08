@@ -80,6 +80,22 @@ namespace RuApp.Models
 
         private Microsoft.UI.Xaml.Thickness _activityGap;
 
+        private bool _choicesOpen = true;
+
+        /// <summary>Mirrors the owning reply's <see cref="ChatMessageItem.ChoicesOpen"/>.</summary>
+        public bool ChoicesOpen
+        {
+            get => _choicesOpen;
+            set
+            {
+                if (_choicesOpen != value)
+                {
+                    _choicesOpen = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
         public bool IsError
         {
             get => _isError;

@@ -62,6 +62,8 @@ public sealed partial class TuiMarkdown
         return string.Join("\n", copy.RenderLogicalLine(line, width));
     }
 
+    private bool IsChoicesFence => string.Equals(_fenceLanguage, "choices", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Forgets the fence state; used when a tool block interrupts the prose.</summary>
     public void Reset()
     {
@@ -132,6 +134,13 @@ public sealed partial class TuiMarkdown
                 _codeLine = 0;
                 _fenceLanguage = string.Empty;
                 return footer;
+            }
+
+            // Suggested replies (ADR 0065) have no buttons here: list them to be typed.
+            if (IsChoicesFence)
+            {
+                var choice = ChatDisplayText.Sanitize(line.Trim(), 200);
+                return choice.Length == 0 ? [] : ["  • " + choice];
             }
 
             _codeLine++;

@@ -23,6 +23,11 @@ still builds and the cover shows its static fallback.
 - GitHub alert blockquotes (`> [!WARNING]`) are converted to the site's hazard plates while staging
   (`NOTE`/`TIP` become a note plate, `IMPORTANT` a caution plate, `WARNING` a warning plate and `CAUTION` a
   danger plate), so the same Markdown reads correctly on GitHub and on the site.
+- `download.md` is generated at build time from the newest GitHub release (assets, sizes, SHA-256 from
+  `SHA256SUMS.txt`); links to the repository's Releases page are rewritten to it. If GitHub is unreachable the
+  page falls back to a link to Releases. Set `GITHUB_TOKEN` to avoid API rate limits in CI.
+- After the build, `llms.txt`, `llms-full.txt`, `robots.txt` and a Markdown mirror (`<page>/index.md`) of every
+  page are written into the output. `robots.txt` only takes effect on a custom domain.
 - `docs/plans` and `docs/superpowers` are never published (open drafts).
 - MkDocs and its theme are pinned in `docs-site/requirements.txt`. They belong to this site only
   and are not part of the project's Python tooling set.

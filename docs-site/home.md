@@ -13,7 +13,7 @@ hide:
 <h1 id="hero-title" class="hero__title">The coding agent that lives <em>on your desktop.</em></h1>
 <p class="hero__lede">A native Windows app that reads your project, edits files and runs your checks while you watch every step. Your model, your API key, no account.</p>
 <div class="hero__actions">
-<a class="btn btn--go" href="https://github.com/OniAntou/Ru-Agent/releases">Download for Windows</a>
+<a class="btn btn--go" href="download/">Download for Windows</a>
 <a class="hero__alt" href="#install">or install the CLI</a>
 </div>
 </div>
@@ -255,7 +255,7 @@ hide:
 <h3>Download the installer</h3>
 <p>Per-user Windows x64 installer with its own backend. No .NET install needed; updates from Settings, About.</p>
 <p class="install__note">Preview build. The installer is unsigned, so Windows may warn before it runs.</p>
-<a class="btn btn--go" href="https://github.com/OniAntou/Ru-Agent/releases">Open releases</a>
+<a class="btn btn--go" href="download/">Download the installer</a>
 </div>
 <div class="install__card">
 <p class="install__label">Command line</p>
@@ -284,7 +284,7 @@ hide:
 <h2 id="closer-title" class="closer__title">Your next change, done on your desktop.</h2>
 <p class="closer__lede">Download Ru, point it at a project and watch the work happen.</p>
 <div class="closer__actions">
-<a class="btn btn--ink" href="https://github.com/OniAntou/Ru-Agent/releases">Download for Windows</a>
+<a class="btn btn--ink" href="download/">Download for Windows</a>
 <a class="closer__alt" href="#install">or install the CLI</a>
 </div>
 </div>

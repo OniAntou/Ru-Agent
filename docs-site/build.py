@@ -17,11 +17,13 @@ from __future__ import annotations
 import argparse
 import datetime
 import html
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 import yaml
@@ -99,7 +101,7 @@ def rewrite_links(text: str, source: Path, staged: set[str], report: dict[str, i
             start = source.parent.relative_to(ROOT).as_posix() or "."
             moved = os.path.relpath(ALIASES[relative], start=start).replace("\\", "/")
             return moved + (hash_sep + fragment if fragment else "")
-        if relative in staged:
+        if relative in staged or relative == "download.md":  # download.md is generated, not in the repository
             return target
         if resolved.exists():
             report["to_github"] += 1
@@ -220,6 +222,9 @@ def stage(destination: Path) -> dict[str, int]:
             text = path.read_text(encoding="utf-8")
             # GitHub renders Markdown inside a centred <div>; Python-Markdown needs the opt-in.
             text = text.replace('<div align="center">', '<div align="center" markdown="1">')
+            # The site has its own download page; point release links there instead of at GitHub.
+            to_download = os.path.relpath("download.md", start=path.relative_to(ROOT).parent.as_posix() or ".")
+            text = text.replace(f"]({REPOSITORY}/releases)", "](" + to_download.replace("\\", "/") + ")")
             text = convert_alerts(text)
             target.write_text(
                 with_description(rewrite_links(text, path, staged, report)), encoding="utf-8", newline="\n"
@@ -353,7 +358,7 @@ def navigation(staged_root: Path) -> list:
         ]),
     ]
     # The overview is a plain page above the numbered chapters.
-    nav: list = [{"Overview": "overview.md"}]
+    nav: list = [{"Overview": "overview.md"}, {"Download": "download.md"}]
     for title, pages in sections:
         entries = [entry for entry in pages if entry]
         if entries:
@@ -490,6 +495,90 @@ def write_agent_files(staged_root: Path, out: Path, nav: list) -> int:
     return len(pages)
 
 
+API_LATEST = "https://api.github.com/repos/OniAntou/Ru-Agent/releases?per_page=1"
+INSTALL_COMMAND = (
+    "powershell -NoProfile -ExecutionPolicy Bypass -Command \"& ([scriptblock]::Create((irm "
+    "'https://raw.githubusercontent.com/OniAntou/Ru-Agent/dev/scripts/install.ps1'))) -Channel Preview\""
+)
+
+
+def fetch(url: str, token: str | None = None) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "ru-docs-build", "Accept": "application/vnd.github+json"})
+    if token:
+        request.add_header("Authorization", f"Bearer {token}")
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return response.read()
+
+
+def latest_release() -> dict | None:
+    """The newest published release (Preview included) with its SHA-256 sums, or None when GitHub is unreachable."""
+    try:
+        release = json.loads(fetch(API_LATEST, os.environ.get("GITHUB_TOKEN")))[0]
+        assets = {asset["name"]: asset for asset in release["assets"]}
+        sums: dict[str, str] = {}
+        if "SHA256SUMS.txt" in assets:
+            for line in fetch(assets["SHA256SUMS.txt"]["browser_download_url"]).decode("utf-8").splitlines():
+                parts = line.split()
+                if len(parts) == 2:
+                    sums[parts[1].lstrip("*")] = parts[0]
+        return {"tag": release["tag_name"], "date": release["published_at"][:10], "url": release["html_url"],
+                "prerelease": release["prerelease"], "assets": assets, "sums": sums}
+    except (OSError, ValueError, KeyError, IndexError) as error:
+        print(f"warning: release metadata unavailable ({error}); the download page links to the Releases page")
+        return None
+
+
+def megabytes(size: int) -> str:
+    return f"{size / 1_048_576:.0f} MB"
+
+
+def write_download(staged_root: Path) -> None:
+    release = latest_release()
+    head = (
+        "---\ntitle: Download Ru\ndescription: Download the Ru desktop app or terminal UI for Windows x64, "
+        "with checksums and the one-line CLI installer.\n---\n\n# Download Ru\n\n"
+    )
+    notice = (
+        '!!! warning "Preview, unsigned installers"\n'
+        "    Ru is a Preview and the installers are unsigned, so Windows SmartScreen may warn before you run one. "
+        "Check the SHA-256 below if you want to verify the file.\n\n"
+    )
+    if release is None:
+        body = f"Releases are published on [GitHub]({REPOSITORY}/releases).\n\n"
+    else:
+        def card(title: str, prefix: str, blurb: str) -> str:
+            setup = next((a for n, a in release["assets"].items() if n.startswith(prefix) and n.endswith("-Setup.exe")), None)
+            zipped = next((a for n, a in release["assets"].items() if n.startswith(prefix) and n.endswith(".zip")), None)
+            if not setup:
+                return ""
+            out = f"## {title}\n\n{blurb}\n\n"
+            out += (f'<a class="md-button md-button--primary" href="{setup["browser_download_url"]}">'
+                    f'Download installer ({megabytes(setup["size"])})</a>\n\n')
+            if zipped:
+                out += f'Portable: [{zipped["name"]}]({zipped["browser_download_url"]}) ({megabytes(zipped["size"])})\n\n'
+            return out
+
+        label = release["tag"] + (" (Preview)" if release["prerelease"] else "")
+        body = f"Latest: **{label}**, released {release['date']}. [Release notes]({release['url']})\n\n{notice}"
+        body += card("Desktop app", "Ru-Desktop-",
+                     "Per-user installer with its own backend. No .NET install needed; Windows 10 (build 17763) or newer, x64.")
+        body += card("Terminal UI", "Ru-CLI-", "The full-screen terminal UI, started with `ru`.")
+        body += (
+            "### Or install the terminal UI with one command\n\n"
+            "Run it in Command Prompt. It downloads the release, checks its SHA-256 digest and adds `ru` to your `PATH`.\n\n"
+            f"```cmd\n{INSTALL_COMMAND}\n```\n\n"
+        )
+        if release["sums"]:
+            rows = "".join(f"| `{name}` | `{digest}` |\n" for name, digest in sorted(release["sums"].items()))
+            body += "## Verify the download\n\n| File | SHA-256 |\n|---|---|\n" + rows + "\n"
+            body += "```powershell\nGet-FileHash .\\Ru-Desktop-*-Setup.exe -Algorithm SHA256\n```\n\n"
+    if release is None:
+        body += notice
+    body += "Setup steps and first run: [Install Ru](docs/guide/install.md). Older versions: " \
+            f"[all releases on GitHub]({REPOSITORY}/releases).\n"
+    (staged_root / "download.md").write_text(head + body, encoding="utf-8", newline="\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", default="site", help="directory MkDocs writes the finished site to")
@@ -503,6 +592,7 @@ def main(argv: list[str] | None = None) -> int:
     work = Path(args.work).resolve()
     staged_root = prepare_work_directory(work)
     report = stage(staged_root)
+    write_download(staged_root)
     nav = navigation(staged_root)
     write_cover(staged_root, nav)
     config_path = work / "mkdocs.yml"

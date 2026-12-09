@@ -1122,3 +1122,12 @@ body,
     display: none !important;
   }
 }
+
+/* Links that leave the site for source code on GitHub say so. */
+.md-content a[href^="https://github.com/OniAntou/Ru-Agent/blob/"]::after,
+.md-content a[href^="https://github.com/OniAntou/Ru-Agent/tree/"]::after {
+  content: " \2197 GitHub";
+  font-size: 0.75em;
+  opacity: 0.7;
+  white-space: nowrap;
+}

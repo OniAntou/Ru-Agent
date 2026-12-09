@@ -221,7 +221,9 @@ def stage(destination: Path) -> dict[str, int]:
             # GitHub renders Markdown inside a centred <div>; Python-Markdown needs the opt-in.
             text = text.replace('<div align="center">', '<div align="center" markdown="1">')
             text = convert_alerts(text)
-            target.write_text(rewrite_links(text, path, staged, report), encoding="utf-8", newline="\n")
+            target.write_text(
+                with_description(rewrite_links(text, path, staged, report)), encoding="utf-8", newline="\n"
+            )
         else:
             shutil.copy2(path, target)
     manual = destination / "_manual"
@@ -374,6 +376,120 @@ def write_config(staged_root: Path, config_path: Path, nav: list) -> None:
     config_path.write_text(yaml.safe_dump(base, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
+FRONT_MATTER = re.compile(r"\A---\r?\n.*?\r?\n---\r?\n", re.DOTALL)
+MD_NOISE = [
+    (re.compile(r"!\[[^\]]*\]\([^)]*\)"), ""),
+    (re.compile(r"\[([^\]]+)\]\([^)]*\)"), r"\1"),
+    (re.compile(r"[`*_]"), ""),
+    (re.compile(r"<[^>]+>"), ""),
+]
+SITE_ORIGIN = "https://oniantou.github.io/Ru-Agent/"
+
+
+def describe(text: str, limit: int = 160) -> str:
+    """First prose paragraph after the title, flattened to plain text and cut at a word boundary."""
+    body = FRONT_MATTER.sub("", text, count=1)
+    title = re.search(r"^# .+$", body, flags=re.MULTILINE)
+    if title:
+        body = body[title.end():]
+    paragraph: list[str] = []
+    in_fence = False
+    for line in body.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if not stripped:
+            if paragraph:
+                break
+            continue
+        if not paragraph and (stripped.startswith(("#", ">", "|", "- ", "* ", "!!!", "<", "[!", "1.")) or line.startswith("    ")):
+            continue
+        paragraph.append(stripped)
+    flat = " ".join(paragraph)
+    for pattern, replacement in MD_NOISE:
+        flat = pattern.sub(replacement, flat)
+    flat = re.sub(r"\s+", " ", flat).strip()
+    if len(flat) > limit:
+        flat = flat[: limit - 1].rsplit(" ", 1)[0].rstrip(",;:.") + "\u2026"
+    return flat
+
+
+def with_description(text: str) -> str:
+    """Give a page without front matter a ``description`` so each page carries its own meta description."""
+    if FRONT_MATTER.match(text):
+        return text
+    summary = describe(text)
+    if not summary:
+        return text
+    return f"---\ndescription: {yaml.safe_dump(summary, allow_unicode=True, width=10000).strip()}\n---\n\n{text}"
+
+
+def strip_front_matter(text: str) -> str:
+    return FRONT_MATTER.sub("", text, count=1).lstrip("\n")
+
+
+def flatten_nav(nav: list) -> list[tuple[str, str, str]]:
+    """(section, title, staged path) for every page in navigation order."""
+    pages = []
+    for entry in nav:
+        (title, value), = entry.items()
+        if isinstance(value, list):
+            for child in value:
+                (page_title, page_path), = child.items()
+                pages.append((title, page_title, page_path))
+        else:
+            pages.append(("", title, value))
+    return pages
+
+
+def write_agent_files(staged_root: Path, out: Path, nav: list) -> int:
+    """Publish what agents and crawlers read: Markdown mirrors, llms.txt, llms-full.txt, robots.txt."""
+    pages = flatten_nav(nav)
+    index_lines = [
+        "# Ru Agent",
+        "",
+        "> Local-first coding agent for Windows: a native desktop app and a terminal UI that read your project, "
+        "edit files and run your checks. Bring your own model provider and API keys; no Ru account.",
+        "",
+        "Every page below is also served as plain Markdown at the same URL with `index.md` instead of the HTML "
+        "page. `llms-full.txt` concatenates all of them. Machine-readable contract: "
+        f"[public route contract]({SITE_ORIGIN}backend-dotnet/public-route-contract.json).",
+        "",
+        f"- [Source repository]({REPOSITORY})",
+        f"- [Releases (Windows x64 preview)]({REPOSITORY}/releases)",
+    ]
+    full: list[str] = ["# Ru Agent documentation (full text)\n"]
+    section = None
+    for group, title, relative in pages:
+        source = staged_root / relative
+        if not source.is_file():
+            continue
+        url = page_url(relative)
+        raw = source.read_text(encoding="utf-8")
+        match = re.search(r"^description:\s*(.+)$", raw, flags=re.MULTILINE)
+        summary = yaml.safe_load(match.group(1)) if match else describe(raw)
+        if group != section:
+            section = group
+            index_lines += ["", f"## {group or 'Docs'}", ""]
+        entry = f"- [{title}]({SITE_ORIGIN}{url}index.md)"
+        index_lines.append(entry + (f": {summary}" if summary else ""))
+        mirror = out / url / "index.md"
+        mirror.parent.mkdir(parents=True, exist_ok=True)
+        body = strip_front_matter(raw)
+        mirror.write_text(body, encoding="utf-8", newline="\n")
+        full.append(f"\n\n---\n\nSource: {SITE_ORIGIN}{url}\n\n{body}")
+    (out / "llms.txt").write_text("\n".join(index_lines) + "\n", encoding="utf-8", newline="\n")
+    (out / "llms-full.txt").write_text("".join(full), encoding="utf-8", newline="\n")
+    # Crawlers read robots.txt only at the host root; on a custom domain this file serves there.
+    (out / "robots.txt").write_text(
+        f"User-agent: *\nAllow: /\n\nSitemap: {SITE_ORIGIN}sitemap.xml\n", encoding="utf-8", newline="\n"
+    )
+    return len(pages)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", default="site", help="directory MkDocs writes the finished site to")
@@ -402,7 +518,11 @@ def main(argv: list[str] | None = None) -> int:
         [sys.executable, "-m", "mkdocs", "build", "--config-file", str(config_path), "--site-dir", str(out)],
         check=False,
     )
-    return result.returncode
+    if result.returncode != 0:
+        return result.returncode
+    count = write_agent_files(staged_root, out, nav)
+    print(f"wrote llms.txt, llms-full.txt, robots.txt and {count} Markdown mirrors")
+    return 0
 
 
 if __name__ == "__main__":

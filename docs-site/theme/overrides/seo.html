@@ -1,0 +1,54 @@
+{#
+  Shared head metadata for every page: Open Graph, Twitter card, JSON-LD and the Markdown/llms.txt
+  alternates for agents. Material already writes <meta name="description"> and the canonical link.
+#}
+{% if page %}
+{% set seo_url = page.canonical_url or config.site_url %}
+{% set seo_desc = page.meta.description or config.site_description %}
+{% if page.is_homepage %}
+  {% set seo_title = "Ru Agent: the coding agent that lives on your Windows desktop" %}
+{% else %}
+  {% set seo_title = page.title ~ " · Ru Agent" %}
+{% endif %}
+{% set seo_image = config.site_url ~ "_manual/shots/desktop-result.png" %}
+<meta property="og:type" content="{{ 'website' if page.is_homepage else 'article' }}">
+<meta property="og:site_name" content="Ru Agent">
+<meta property="og:title" content="{{ seo_title }}">
+<meta property="og:description" content="{{ seo_desc }}">
+<meta property="og:url" content="{{ seo_url }}">
+<meta property="og:image" content="{{ seo_image }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ seo_title }}">
+<meta name="twitter:description" content="{{ seo_desc }}">
+<meta name="twitter:image" content="{{ seo_image }}">
+<link rel="alternate" type="text/plain" href="{{ config.site_url }}llms.txt" title="llms.txt">
+{% if not page.is_homepage %}
+<link rel="alternate" type="text/markdown" href="{{ seo_url }}index.md">
+{% endif %}
+{% if page.is_homepage %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Ru Agent",
+  "description": seo_desc,
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows 11",
+  "url": config.site_url,
+  "downloadUrl": config.repo_url ~ "/releases",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+  "codeRepository": config.repo_url
+} | tojson }}</script>
+{% else %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": page.title,
+  "description": seo_desc,
+  "url": seo_url,
+  "inLanguage": "en",
+  "isPartOf": {"@type": "WebSite", "name": "Ru Agent", "url": config.site_url}
+} | tojson }}</script>
+{% endif %}
+{% endif %}

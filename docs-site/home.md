@@ -1,5 +1,6 @@
 ---
 title: Ru Agent
+description: A native Windows coding agent that reads your project, edits files and runs your checks while you watch every step. Your model, your keys, no account.
 template: home.html
 hide:
   - navigation

@@ -5,6 +5,11 @@
   Chapters are the top-level sections of the navigation; the section number is the page's
   position inside its chapter, the same numbers the chapter rail shows.
 #}
+{% block extrahead %}
+  {{ super() }}
+  {% include "seo.html" %}
+{% endblock %}
+
 {% block content %}
   {% set ns = namespace(chapter=0, section=0, title="", counter=0) %}
   {% if page and page.parent %}

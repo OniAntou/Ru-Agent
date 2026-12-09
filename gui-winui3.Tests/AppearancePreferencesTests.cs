@@ -236,6 +236,16 @@ public sealed class AppearancePreferencesTests : IDisposable
     }
 
     [Fact]
+    public void A_preferences_file_from_before_the_layout_toggles_keeps_everything_shown()
+    {
+        var parsed = AppearancePreferenceStore.Parse(Encoding.UTF8.GetBytes("""{"fontScale":1.1}"""));
+
+        Assert.True(parsed!.ShowMessageRail);
+        Assert.True(parsed.ShowThemeButton);
+        Assert.False(new AppearancePreferences { ShowMessageRail = false }.Sanitized().ShowMessageRail);
+    }
+
+    [Fact]
     public void A_preferences_file_from_before_the_font_scale_keeps_the_stock_size()
     {
         var parsed = AppearancePreferenceStore.Parse(Encoding.UTF8.GetBytes("""{"cornerStyle":"Round"}"""));

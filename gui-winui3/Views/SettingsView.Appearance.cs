@@ -41,6 +41,8 @@ namespace RuApp.Views
 
         private static AppearanceState Appearance => AppearanceState.Instance;
 
+        private readonly AppearancePresetStore _presetStore = new();
+        private IReadOnlyList<AppearancePreset> _savedPresets = [];
         private readonly List<(ColorSlot Slot, Border Swatch, TextBlock Value)> _colorRows = [];
         private UiTheme _appearanceTheme = MainWindow.CurrentTheme;
         private bool _appearanceSyncing;
@@ -60,6 +62,8 @@ namespace RuApp.Views
             foreach (var name in UiFontSuggestions) AppearanceUiFontBox.Items.Add(name);
             foreach (var name in CodeFontSuggestions) AppearanceCodeFontBox.Items.Add(name);
             BuildColorRows();
+            _savedPresets = _presetStore.Load();
+            RefreshPresetList();
             Appearance.Changed += OnAppearanceStateChanged;
             Unloaded += (_, _) => Appearance.Changed -= OnAppearanceStateChanged;
             Loaded += (_, _) =>
@@ -114,6 +118,8 @@ namespace RuApp.Views
                 AppearanceOpacitySlider.Value = Math.Round(current.PanelOpacity * 100);
                 SelectByTag(AppearanceCornersBox, current.CornerStyle.ToString());
                 SelectTextSize(current.FontScale);
+                AppearanceMessageRailToggle.IsOn = current.ShowMessageRail;
+                AppearanceThemeButtonToggle.IsOn = current.ShowThemeButton;
                 SelectByTag(AppearanceSidebarBox, current.SidebarSide.ToString());
                 AppearanceUiFontBox.Text = current.UiFont ?? string.Empty;
                 AppearanceCodeFontBox.Text = current.CodeFont ?? string.Empty;
@@ -333,6 +339,115 @@ namespace RuApp.Views
             if (AppearanceInputIgnored || SelectedTag(AppearanceTextSizeBox) is not { } tag
                 || !double.TryParse(tag, System.Globalization.CultureInfo.InvariantCulture, out var scale)) return;
             SaveAppearance(current => current with { FontScale = scale });
+        }
+
+        private IEnumerable<AppearancePreset> AllPresets => AppearancePresetStore.BuiltIn.Concat(_savedPresets);
+
+        private void RefreshPresetList(string? select = null)
+        {
+            bool wasSyncing = _appearanceSyncing;
+            _appearanceSyncing = true;
+            try
+            {
+                AppearancePresetBox.Items.Clear();
+                foreach (var preset in AllPresets) AppearancePresetBox.Items.Add(preset.Name);
+                AppearancePresetBox.SelectedItem = select;
+            }
+            finally
+            {
+                _appearanceSyncing = wasSyncing;
+            }
+
+            UpdatePresetButtons();
+        }
+
+        private AppearancePreset? ChosenPreset =>
+            AppearancePresetBox.SelectedItem is string name
+                ? AllPresets.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal))
+                : null;
+
+        private void UpdatePresetButtons()
+        {
+            var chosen = ChosenPreset;
+            AppearancePresetApplyButton.IsEnabled = chosen is not null;
+            AppearancePresetDeleteButton.IsEnabled = chosen is not null && !AppearancePresetStore.IsBuiltIn(chosen.Name);
+        }
+
+        private void ShowPresetStatus(string message)
+        {
+            AppearancePresetStatus.Text = message;
+            AppearancePresetStatus.Visibility = Visibility.Visible;
+        }
+
+        private void OnAppearancePresetSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (AppearanceInputIgnored) return;
+            UpdatePresetButtons();
+        }
+
+        private void OnAppearancePresetApplyClick(object sender, RoutedEventArgs e)
+        {
+            if (ChosenPreset is not { } preset) return;
+            SaveAppearance(current => AppearancePresetStore.Apply(current, preset));
+            ShowPresetStatus(Appearance.RestartPending
+                ? $"Applied \"{preset.Name}\". Fonts, text size and corners finish on the next launch."
+                : $"Applied \"{preset.Name}\".");
+        }
+
+        private void OnAppearancePresetSaveClick(object sender, RoutedEventArgs e)
+        {
+            var name = AppearancePresetStore.NormalizeName(AppearancePresetNameBox.Text);
+            if (name is null)
+            {
+                ShowPresetStatus("Type a name for this look first.");
+                return;
+            }
+
+            if (AppearancePresetStore.IsBuiltIn(name))
+            {
+                ShowPresetStatus($"\"{name}\" is a built-in preset. Pick another name.");
+                return;
+            }
+
+            if (AppearancePresetStore.With(_savedPresets, name, Appearance.Current) is not { } next)
+            {
+                ShowPresetStatus($"You can keep up to {AppearancePresetStore.MaximumPresets} presets. Delete one first.");
+                return;
+            }
+
+            if (!_presetStore.TrySave(next))
+            {
+                ShowPresetStatus("Ru couldn't save the preset.");
+                return;
+            }
+
+            _savedPresets = next;
+            AppearancePresetNameBox.Text = string.Empty;
+            RefreshPresetList(name);
+            ShowPresetStatus($"Saved \"{name}\".");
+        }
+
+        private void OnAppearancePresetDeleteClick(object sender, RoutedEventArgs e)
+        {
+            if (ChosenPreset is not { } preset || AppearancePresetStore.IsBuiltIn(preset.Name)) return;
+            var next = _savedPresets.Where(p => !ReferenceEquals(p, preset)).ToList();
+            if (!_presetStore.TrySave(next))
+            {
+                ShowPresetStatus("Ru couldn't delete the preset.");
+                return;
+            }
+
+            _savedPresets = next;
+            RefreshPresetList();
+            ShowPresetStatus($"Deleted \"{preset.Name}\".");
+        }
+
+        private void OnAppearanceLayoutToggled(object sender, RoutedEventArgs e)
+        {
+            if (AppearanceInputIgnored) return;
+            bool rail = AppearanceMessageRailToggle.IsOn;
+            bool themeButton = AppearanceThemeButtonToggle.IsOn;
+            SaveAppearance(current => current with { ShowMessageRail = rail, ShowThemeButton = themeButton });
         }
 
         private void OnAppearanceSidebarChanged(object sender, SelectionChangedEventArgs e)

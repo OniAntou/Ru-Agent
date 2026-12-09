@@ -365,6 +365,7 @@ namespace RuApp.Views
         private void DisposeChatScrolling()
         {
             _scrollingDisposed = true;
+            AppearanceState.Instance.Changed -= OnMessageRailAppearanceChanged;
             ChatListView.LayoutUpdated -= OnTranscriptLayoutUpdated;
             if (_chatScrollViewer is not null) _chatScrollViewer.ViewChanged -= OnChatScrollViewChanged;
             ChatListView.RemoveHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnTranscriptScrollInput));

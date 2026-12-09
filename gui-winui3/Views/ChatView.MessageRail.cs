@@ -27,7 +27,15 @@ namespace RuApp.Views
             MessageRail.MessageInvoked += OnMessageRailInvoked;
             ChatContentGrid.SizeChanged += OnMessageRailHostSizeChanged;
             ChatListView.LayoutUpdated += OnMessageRailLayoutUpdated;
+            AppearanceState.Instance.Changed += OnMessageRailAppearanceChanged;
             Loaded += OnMessageRailLoaded;
+        }
+
+        private void OnMessageRailAppearanceChanged(object? sender, EventArgs e)
+        {
+            if (_scrollingDisposed) return;
+            if (DispatcherQueue.HasThreadAccess) UpdateMessageRailVisibility();
+            else DispatcherQueue.TryEnqueue(UpdateMessageRailVisibility);
         }
 
         private void OnMessageRailLoaded(object sender, RoutedEventArgs e) => QueueMessageRailRefresh();
@@ -69,7 +77,8 @@ namespace RuApp.Views
         private void UpdateMessageRailVisibility()
             // The side card or panel takes its reserve from the column's right, which
             // moves the column left: the gutter is what remains without that reserve.
-            => MessageRail.Visibility = MessageRailPolicy.HasRoom(
+            => MessageRail.Visibility = AppearanceState.Instance.Current.ShowMessageRail
+                && MessageRailPolicy.HasRoom(
                     ChatContentGrid.ActualWidth - _sidePanelReserveWidth, ConversationWidthState.Instance.ContentWidth, MessageRail.MessageCount)
                 ? Visibility.Visible
                 : Visibility.Collapsed;

@@ -483,6 +483,34 @@
 
                     <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
+                            <StackPanel Spacing="2">
+                                <TextBlock x:Name="AppearancePresetsTitle" Text="Presets" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="Switch between whole looks: colors, fonts, text size, corners and layout. Your background stays as it is."
+                                           Style="{StaticResource SettingDescStyle}" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <ComboBox x:Name="AppearancePresetBox" HorizontalAlignment="Stretch"
+                                          PlaceholderText="Choose a preset"
+                                          SelectionChanged="OnAppearancePresetSelectionChanged"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=AppearancePresetsTitle}" />
+                                <Button x:Name="AppearancePresetApplyButton" Grid.Column="1" Content="Apply" IsEnabled="False"
+                                        Click="OnAppearancePresetApplyClick" AutomationProperties.Name="Apply the chosen preset" />
+                                <Button x:Name="AppearancePresetDeleteButton" Grid.Column="2" Content="Delete" IsEnabled="False"
+                                        Click="OnAppearancePresetDeleteClick" AutomationProperties.Name="Delete the chosen preset" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox x:Name="AppearancePresetNameBox" PlaceholderText="Name for the current look" MaxLength="40"
+                                         AutomationProperties.Name="Preset name" />
+                                <Button Grid.Column="1" Content="Save current look" Click="OnAppearancePresetSaveClick"
+                                        AutomationProperties.Name="Save the current look as a preset" />
+                            </Grid>
+                            <TextBlock x:Name="AppearancePresetStatus" Visibility="Collapsed" TextWrapping="Wrap"
+                                       Style="{StaticResource SettingDescStyle}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource FluentCardStyle}">
+                        <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Spacing="2" Margin="0,0,16,0">
                                     <TextBlock x:Name="AppearanceColorsTitle" Text="Colors" Style="{StaticResource SettingLabelStyle}" />
@@ -552,6 +580,26 @@
                                     <ComboBoxItem Content="Square" Tag="Square" />
                                     <ComboBoxItem Content="Round" Tag="Round" />
                                 </ComboBox>
+                            </Grid>
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock Text="Message rail" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="The strip of ticks beside the conversation for jumping between messages."
+                                               Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="AppearanceMessageRailToggle" Grid.Column="1" VerticalAlignment="Center"
+                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnAppearanceLayoutToggled"
+                                              AutomationProperties.Name="Show the message rail" />
+                            </Grid>
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock Text="Theme button in the sidebar" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="The light/dark button above Settings. You can still change the theme here in Settings."
+                                               Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="AppearanceThemeButtonToggle" Grid.Column="1" VerticalAlignment="Center"
+                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnAppearanceLayoutToggled"
+                                              AutomationProperties.Name="Show the theme button in the sidebar" />
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">

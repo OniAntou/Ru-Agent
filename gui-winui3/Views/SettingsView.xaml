@@ -191,6 +191,67 @@
                           VerticalScrollBarVisibility="Auto"
                           Visibility="Visible">
                 <StackPanel Spacing="16">
+                    <Border Style="{StaticResource FluentCardStyle}">
+                        <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
+                            <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                <TextBlock x:Name="AgentActivityStyleLabel" Text="Agent activity" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="Verbose shows every step. Compact groups each turn’s steps into one line you can expand."
+                                           Style="{StaticResource SettingDescStyle}" />
+                            </StackPanel>
+                            <!-- A two-part choice rather than a switch: both styles are
+                                 named, so neither reads as "off". The selected part is
+                                 raised on the track; the other stays muted. -->
+                            <Border x:Name="AgentActivityStyleChoice" Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Padding="3"
+                                    Background="{StaticResource RuCanvasBrush}"
+                                    BorderBrush="{StaticResource RuHairlineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource AppControlCornerRadius}"
+                                    AutomationProperties.LabeledBy="{Binding ElementName=AgentActivityStyleLabel}">
+                                <Grid x:Name="ActivityTrack">
+                                        <Border x:Name="ActivityThumb"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center"
+                                                Opacity="0"
+                                                IsHitTestVisible="False"
+                                                Background="{StaticResource RuSurfaceBrush}"
+                                                CornerRadius="{StaticResource AppControlCornerRadius}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                    <StackPanel.Resources>
+                                        <Style x:Key="ActivityStyleSegment" TargetType="ToggleButton">
+                                            <Setter Property="MinWidth" Value="84" />
+                                            <Setter Property="Padding" Value="12,5" />
+                                            <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
+                                            <Setter Property="FontSize" Value="{StaticResource RuFontSize13}" />
+                                            <Setter Property="BorderThickness" Value="0" />
+                                            <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="Foreground" Value="{StaticResource RuMutedBrush}" />
+                                        </Style>
+                                        <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="Transparent" />
+                                        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="Transparent" />
+                                        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="Transparent" />
+                                        <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="{ThemeResource RuInkColor}" />
+                                        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="{ThemeResource RuInkColor}" />
+                                        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="{ThemeResource RuInkColor}" />
+                                        <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="Transparent" />
+                                        <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="Transparent" />
+                                        <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="{ThemeResource RuInkColor}" />
+                                    </StackPanel.Resources>
+                                    <ToggleButton x:Name="VerboseActivityOption" Content="Verbose" Tag="verbose"
+                                                  Style="{StaticResource ActivityStyleSegment}"
+                                                  Click="OnAgentActivityStyleClick"
+                                                  AutomationProperties.Name="Verbose agent activity" />
+                                    <ToggleButton x:Name="CompactActivityOption" Content="Compact" Tag="compact"
+                                                  Style="{StaticResource ActivityStyleSegment}"
+                                                  Click="OnAgentActivityStyleClick"
+                                                  AutomationProperties.Name="Compact agent activity" />
+                                </StackPanel></Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
+
                     <!-- What Enter does while a run is working (ADR 0056). Steer is the
                          default: the message reaches the run at its next step. -->
                     <Border Style="{StaticResource FluentCardStyle}">
@@ -369,67 +430,6 @@
                                      TextWrapping="Wrap"
                                      AutomationProperties.AccessibilityView="Raw" />
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource FluentCardStyle}">
-                        <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
-                            <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock x:Name="AgentActivityStyleLabel" Text="Agent activity" Style="{StaticResource SettingLabelStyle}" />
-                                <TextBlock Text="Verbose shows every step. Compact groups each turn’s steps into one line you can expand."
-                                           Style="{StaticResource SettingDescStyle}" />
-                            </StackPanel>
-                            <!-- A two-part choice rather than a switch: both styles are
-                                 named, so neither reads as "off". The selected part is
-                                 raised on the track; the other stays muted. -->
-                            <Border x:Name="AgentActivityStyleChoice" Grid.Column="1"
-                                    VerticalAlignment="Center"
-                                    Padding="3"
-                                    Background="{StaticResource RuCanvasBrush}"
-                                    BorderBrush="{StaticResource RuHairlineBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="{StaticResource AppControlCornerRadius}"
-                                    AutomationProperties.LabeledBy="{Binding ElementName=AgentActivityStyleLabel}">
-                                <Grid x:Name="ActivityTrack">
-                                        <Border x:Name="ActivityThumb"
-                                                HorizontalAlignment="Left"
-                                                VerticalAlignment="Center"
-                                                Opacity="0"
-                                                IsHitTestVisible="False"
-                                                Background="{StaticResource RuSurfaceBrush}"
-                                                CornerRadius="{StaticResource AppControlCornerRadius}" />
-                                        <StackPanel Orientation="Horizontal" Spacing="2">
-                                    <StackPanel.Resources>
-                                        <Style x:Key="ActivityStyleSegment" TargetType="ToggleButton">
-                                            <Setter Property="MinWidth" Value="84" />
-                                            <Setter Property="Padding" Value="12,5" />
-                                            <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
-                                            <Setter Property="FontSize" Value="{StaticResource RuFontSize13}" />
-                                            <Setter Property="BorderThickness" Value="0" />
-                                            <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
-                                            <Setter Property="Background" Value="Transparent" />
-                                            <Setter Property="Foreground" Value="{StaticResource RuMutedBrush}" />
-                                        </Style>
-                                        <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="Transparent" />
-                                        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="Transparent" />
-                                        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="Transparent" />
-                                        <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="{ThemeResource RuInkColor}" />
-                                        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="{ThemeResource RuInkColor}" />
-                                        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="{ThemeResource RuInkColor}" />
-                                        <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="Transparent" />
-                                        <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="Transparent" />
-                                        <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="{ThemeResource RuInkColor}" />
-                                    </StackPanel.Resources>
-                                    <ToggleButton x:Name="VerboseActivityOption" Content="Verbose" Tag="verbose"
-                                                  Style="{StaticResource ActivityStyleSegment}"
-                                                  Click="OnAgentActivityStyleClick"
-                                                  AutomationProperties.Name="Verbose agent activity" />
-                                    <ToggleButton x:Name="CompactActivityOption" Content="Compact" Tag="compact"
-                                                  Style="{StaticResource ActivityStyleSegment}"
-                                                  Click="OnAgentActivityStyleClick"
-                                                  AutomationProperties.Name="Compact agent activity" />
-                                </StackPanel></Grid>
-                            </Border>
-                        </Grid>
                     </Border>
 
                     <Border Style="{StaticResource FluentCardStyle}">

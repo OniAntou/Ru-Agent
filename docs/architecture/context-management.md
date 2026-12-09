@@ -253,6 +253,17 @@ Advisor consultations (`advisor_usage`) and compaction checkpoints (`checkpoint_
 usage for their own separate requests. Both are billed with the run; neither is a context
 reading, live or when a session is reopened.
 
+The normal token trigger is 80% of the usable prompt budget. A user can set
+`compaction_trigger_tokens` (Settings > General > Auto-compact; 32,000 to 100,000,000) to
+compact earlier: `ContextBudgetPolicy` takes the smaller of that value and the 80% trigger, so on
+a window too small for it the 80% headroom for output and fixed prompt overhead still wins.
+Under a user trigger the Normal and Aggressive targets shrink by the same factor as the
+trigger, keeping both below it and Aggressive below Normal. The value is in the estimate's
+units, is read each time a run starts or resumes, and an absent or invalid stored value means automatic.
+Subagent runs take `subagent_compaction_trigger_tokens` instead, with the same range and
+rules; the top-level value never applies to them, so a subagent without its own value is
+automatic. Each subagent checkpoint spends a step of the subagent's own and family budgets.
+
 The token trigger is not the only one. The runner fits history into a fixed window of
 4,096 messages and 32 MiB by dropping the oldest of it, and on a large-context model the
 token budget may never ask for compaction before that window fills. Preflight therefore

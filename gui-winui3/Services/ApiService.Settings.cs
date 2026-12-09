@@ -82,6 +82,58 @@ namespace RuApp.Services
             }
         }
 
+        /// <summary>
+        /// Reads the auto-compaction triggers the Host applies, for top-level runs and for
+        /// subagents. <c>Loaded</c> is false when the settings could not be read; a null
+        /// trigger means automatic.
+        /// </summary>
+        public async Task<(bool Loaded, long? Run, long? Subagent)> GetCompactionTriggersAsync()
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(await _httpClient.GetStringAsync($"{_baseUrl}/settings"));
+                return (true,
+                    ReadTriggerTokens(document.RootElement, CompactionTriggerSetting.Field),
+                    ReadTriggerTokens(document.RootElement, CompactionTriggerSetting.SubagentField));
+            }
+            catch (Exception ex)
+            {
+                LogApiError("GetCompactionTriggersAsync", ex);
+                return (false, null, null);
+            }
+        }
+
+        private static long? ReadTriggerTokens(JsonElement settings, string field) =>
+            settings.TryGetProperty(field, out var value)
+            && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var tokens)
+                ? tokens
+                : null;
+
+        /// <summary>
+        /// Saves only one auto-compaction trigger (<see cref="CompactionTriggerSetting.Field"/>
+        /// or <see cref="CompactionTriggerSetting.SubagentField"/>): null returns it to automatic.
+        /// Returns null when saved, otherwise the Host's rejection code.
+        /// </summary>
+        public async Task<string?> SaveCompactionTriggerTokensAsync(string field, long? tokens)
+        {
+            try
+            {
+                if (field is not (CompactionTriggerSetting.Field or CompactionTriggerSetting.SubagentField))
+                    throw new ArgumentOutOfRangeException(nameof(field));
+                var payload = new System.Text.Json.Nodes.JsonObject { [field] = tokens };
+                using var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/settings", payload);
+                if (await HasOkEnvelopeAsync(response)) return null;
+                var code = await RejectionCodeAsync(response);
+                GuiDiagnosticWriter.WriteGuiError("compaction_trigger_save", code);
+                return code;
+            }
+            catch (Exception ex)
+            {
+                LogApiError("SaveCompactionTriggerTokensAsync", ex);
+                return "request_failed";
+            }
+        }
+
         /// <summary>Saves only the browser persistent-profile opt-in; it applies to new runs (ADR 0055).</summary>
         public async Task<bool> SaveBrowserProfileAsync(bool enabled)
         {

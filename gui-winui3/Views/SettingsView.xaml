@@ -270,6 +270,65 @@
                         </Grid>
                     </Border>
 
+                    <!-- When the Host compacts a run's context. Automatic is 80% of the
+                         model's window; a custom trigger can only move that earlier. -->
+                    <Border Style="{StaticResource FluentCardStyle}">
+                        <StackPanel Spacing="12">
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock x:Name="AutoCompactLabel" Text="Auto-compact" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="When the conversation context reaches this size, Ru summarizes older turns. Automatic is 80% of the model's context window. Applies when a run starts or resumes."
+                                               Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <ComboBox x:Name="AutoCompactModeBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
+                                          SelectionChanged="OnAutoCompactModeChanged"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=AutoCompactLabel}">
+                                    <ComboBoxItem Content="Automatic" Tag="automatic" />
+                                    <ComboBoxItem Content="At a token count" Tag="custom" />
+                                </ComboBox>
+                            </Grid>
+                            <Grid x:Name="AutoCompactTokensRow" Tag="SettingsRow" ColumnDefinitions="*,Auto" Visibility="Collapsed">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock x:Name="AutoCompactTokensLabel" Text="Compact at (tokens)" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="From 32,000 tokens. A model with a smaller window still compacts at 80% of it."
+                                               Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <NumberBox x:Name="AutoCompactTokensBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
+                                           Minimum="32000" Maximum="100000000" SmallChange="10000" LargeChange="100000"
+                                           SpinButtonPlacementMode="Hidden" PlaceholderText="400000"
+                                           ValueChanged="OnAutoCompactTokensChanged"
+                                           AutomationProperties.LabeledBy="{Binding ElementName=AutoCompactTokensLabel}" />
+                            </Grid>
+                            <!-- Subagents have their own trigger: each checkpoint spends a step
+                                 of the subagent's budget, so they default to Automatic. -->
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock x:Name="SubagentAutoCompactLabel" Text="Subagents" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="Set apart from the main agent. Each compaction uses one step of the subagent's budget."
+                                               Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <ComboBox x:Name="SubagentAutoCompactModeBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
+                                          SelectionChanged="OnAutoCompactModeChanged"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=SubagentAutoCompactLabel}">
+                                    <ComboBoxItem Content="Automatic" Tag="automatic" />
+                                    <ComboBoxItem Content="At a token count" Tag="custom" />
+                                </ComboBox>
+                            </Grid>
+                            <Grid x:Name="SubagentAutoCompactTokensRow" Tag="SettingsRow" ColumnDefinitions="*,Auto" Visibility="Collapsed">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock x:Name="SubagentAutoCompactTokensLabel" Text="Subagents compact at (tokens)" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="From 32,000 tokens. A model with a smaller window still compacts at 80% of it."
+                                               Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <NumberBox x:Name="SubagentAutoCompactTokensBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
+                                           Minimum="32000" Maximum="100000000" SmallChange="10000" LargeChange="100000"
+                                           SpinButtonPlacementMode="Hidden" PlaceholderText="200000"
+                                           ValueChanged="OnAutoCompactTokensChanged"
+                                           AutomationProperties.LabeledBy="{Binding ElementName=SubagentAutoCompactTokensLabel}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Notifications: only while Ru is in the background. Windows
                          notifications are opt-in because they register Ru with Windows. -->
                     <Border Style="{StaticResource FluentCardStyle}">

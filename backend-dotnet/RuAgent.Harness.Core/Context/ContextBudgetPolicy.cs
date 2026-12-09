@@ -11,8 +11,25 @@ public sealed record ContextBudgetPolicyOptions(
     long SafetyMarginTokens = 64,
     double NormalTriggerRatio = ContextBudgetPolicyOptions.DefaultNormalTriggerRatio,
     double NormalTargetRatio = ContextBudgetPolicyOptions.DefaultNormalTargetRatio,
-    double AggressiveTargetRatio = 0.48)
+    double AggressiveTargetRatio = 0.48,
+    long? TriggerTokens = null)
 {
+    /// <summary>
+    /// Smallest user-set trigger (in estimate tokens) the policy accepts. Below this
+    /// a compaction checkpoint would leave too little room to be useful.
+    /// </summary>
+    public const long MinimumTriggerTokens = 32_000;
+
+    /// <summary>Largest user-set trigger the policy accepts.</summary>
+    public const long MaximumTriggerTokens = 100_000_000;
+
+    /// <summary>
+    /// A user-set trigger is optional. When present it must lie within
+    /// [<see cref="MinimumTriggerTokens"/>, <see cref="MaximumTriggerTokens"/>].
+    /// </summary>
+    public static bool IsValidTriggerTokens(long? value) =>
+        value is null or (>= MinimumTriggerTokens and <= MaximumTriggerTokens);
+
     /// <summary>
     /// Single source for the compaction trigger default. Backend settings
     /// consts mirror this value (see SettingsSnapshot).
@@ -48,6 +65,11 @@ public sealed record ContextBudgetPolicyOptions(
         ValidateRatio(NormalTriggerRatio, nameof(NormalTriggerRatio));
         ValidateRatio(NormalTargetRatio, nameof(NormalTargetRatio));
         ValidateRatio(AggressiveTargetRatio, nameof(AggressiveTargetRatio));
+        if (!IsValidTriggerTokens(TriggerTokens))
+        {
+            throw new ArgumentOutOfRangeException(nameof(TriggerTokens));
+        }
+
         return this;
     }
 
@@ -120,6 +142,16 @@ public sealed class ContextBudgetPolicy
             : _options.AggressiveTargetRatio;
         var trigger = ClampToBudget((long)Math.Floor(usable * triggerRatio), usable);
         var target = ClampToBudget((long)Math.Floor(usable * targetRatio), usable);
+        if (_options.TriggerTokens is { } cap && cap < trigger)
+        {
+            // A user-set trigger only ever moves compaction earlier: the ratio trigger keeps
+            // headroom for output and fixed prompt overhead. Targets shrink by the same
+            // factor so they stay below the trigger and Aggressive stays below Normal.
+            var scale = (double)cap / trigger;
+            trigger = cap;
+            target = ClampToBudget((long)Math.Floor(target * scale), usable);
+        }
+
         return new ContextBudgetDecision(
             estimatedTokens,
             maxPromptTokens,

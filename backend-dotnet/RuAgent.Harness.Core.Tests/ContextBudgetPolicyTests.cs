@@ -80,6 +80,73 @@ public sealed class ContextBudgetPolicyTests
         Assert.True(decision.NeedsCompaction);
     }
 
+    [Fact]
+    public void A_user_trigger_below_the_ratio_trigger_moves_compaction_earlier_and_scales_targets()
+    {
+        // usable = 1_000_320 - 256 - 64 = 1_000_000: ratio trigger 800k, target 620k, aggressive 480k.
+        var policy = AgentRunCoordinator.CreateBudgetPolicy(triggerTokens: 400_000);
+
+        var normal = policy.Evaluate(400_001, 1_000_320, ContextCompactionStrategy.Normal);
+        var aggressive = policy.Evaluate(400_001, 1_000_320, ContextCompactionStrategy.Aggressive);
+
+        Assert.Equal(400_000, normal.SoftTriggerTokens);
+        Assert.Equal(310_000, normal.TargetTokens);
+        Assert.True(normal.NeedsCompaction);
+        Assert.Equal(400_000, aggressive.SoftTriggerTokens);
+        Assert.Equal(240_000, aggressive.TargetTokens);
+        Assert.True(aggressive.TargetTokens < normal.TargetTokens);
+        Assert.False(policy.Evaluate(400_000, 1_000_320, ContextCompactionStrategy.Normal).NeedsCompaction);
+    }
+
+    [Fact]
+    public void A_user_trigger_above_the_ratio_trigger_keeps_the_ratio_trigger()
+    {
+        // A 200k-class window: the 80% headroom wins over a larger user trigger.
+        var capped = AgentRunCoordinator.CreateBudgetPolicy(triggerTokens: 400_000)
+            .Evaluate(1, 200_320, ContextCompactionStrategy.Normal);
+        var automatic = new ContextBudgetPolicy().Evaluate(1, 200_320, ContextCompactionStrategy.Normal);
+
+        Assert.Equal(automatic, capped);
+        Assert.Equal(160_000, capped.SoftTriggerTokens);
+    }
+
+    [Fact]
+    public void A_user_trigger_applies_to_available_prompt_budgets_too()
+    {
+        var decision = AgentRunCoordinator.CreateBudgetPolicy(triggerTokens: 50_000)
+            .EvaluateAvailablePromptTokens(0, 1_000_064, ContextCompactionStrategy.Normal);
+
+        Assert.Equal(50_000, decision.SoftTriggerTokens);
+        Assert.Equal(38_750, decision.TargetTokens);
+    }
+
+    [Theory]
+    [InlineData(31_999L)]
+    [InlineData(0L)]
+    [InlineData(-1L)]
+    [InlineData(100_000_001L)]
+    public void An_out_of_range_user_trigger_is_dropped_without_losing_valid_ratios(long tokens)
+    {
+        var expected = AgentRunCoordinator.CreateBudgetPolicy(0.75, 0.50)
+            .Evaluate(1, 1_000_320, ContextCompactionStrategy.Normal);
+        var actual = AgentRunCoordinator.CreateBudgetPolicy(0.75, 0.50, tokens)
+            .Evaluate(1, 1_000_320, ContextCompactionStrategy.Normal);
+
+        Assert.Equal(expected, actual);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new ContextBudgetPolicyOptions(TriggerTokens: tokens).Validate());
+    }
+
+    [Fact]
+    public void A_user_trigger_survives_an_invalid_ratio_pair()
+    {
+        var decision = AgentRunCoordinator.CreateBudgetPolicy(1.5, 0.50, 400_000)
+            .Evaluate(1, 1_000_320, ContextCompactionStrategy.Normal);
+
+        Assert.Equal(400_000, decision.SoftTriggerTokens);
+        Assert.Equal(310_000, decision.TargetTokens);
+    }
+
     [Theory]
     [InlineData(double.NaN, 0.50)]
     [InlineData(double.PositiveInfinity, 0.50)]

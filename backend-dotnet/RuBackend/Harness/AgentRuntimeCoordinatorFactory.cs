@@ -150,7 +150,6 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
         string? agentSessionId = null,
         CancellationToken cancellationToken = default)
     {
-        var contextBudgetPolicy = await ResolveBudgetPolicyAsync(_settings, cancellationToken, _budgetLogger).ConfigureAwait(false);
         var availability = _runtimeAvailability with
         {
             ChildRole = null,
@@ -190,6 +189,9 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
             if (!Enum.IsDefined(owner.Role)) throw new HarnessStoreException("subagent_role_invalid");
             availability = availability with { ChildRole = owner.Role };
         }
+        // Read before the gateway is opened, so nothing needs disposing if it throws.
+        var contextBudgetPolicy = await ResolveBudgetPolicyAsync(
+            _settings, cancellationToken, _budgetLogger, subagent: internalRun).ConfigureAwait(false);
         IToolGateway gateway = await _brokerGateways
             .CreateAsync(workspaceRoot, policySnapshot, brokerRunId, agentSessionId, cancellationToken)
             .ConfigureAwait(false);
@@ -404,21 +406,24 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
     }
 
     /// <summary>
-    /// Reads the compaction ratios from settings into a budget policy.
+    /// Reads the compaction ratios from settings into a budget policy. A subagent run
+    /// takes the subagents' own token trigger, never the top-level one.
     /// Expected storage/format failures use policy defaults with a safe warning.
     /// Cancellation and unexpected programming failures remain observable.
     /// </summary>
     internal static async Task<ContextBudgetPolicy> ResolveBudgetPolicyAsync(
         ISettingsStore settings,
         CancellationToken cancellationToken,
-        ILogger? logger = null)
+        ILogger? logger = null,
+        bool subagent = false)
     {
         try
         {
             var snapshot = await settings.ReadAsync(cancellationToken).ConfigureAwait(false);
             return AgentRunCoordinator.CreateBudgetPolicy(
                 snapshot.CompactionTriggerRatio,
-                snapshot.CompactionTargetRatio);
+                snapshot.CompactionTargetRatio,
+                subagent ? snapshot.SubagentCompactionTriggerTokens : snapshot.CompactionTriggerTokens);
         }
         catch (OperationCanceledException)
         {

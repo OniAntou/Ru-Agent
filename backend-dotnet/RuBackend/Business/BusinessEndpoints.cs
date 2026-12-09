@@ -603,6 +603,9 @@ public static partial class BusinessEndpoints
         result["cloudflare_account_id"] = value.CloudflareAccountId;
         result["openai_model"] = value.OpenAiModel;
         result["anthropic_model"] = value.AnthropicModel;
+        // Null means the automatic trigger; a stored value outside the policy range reads as null.
+        result[RuBackend.Business.Settings.SettingsSnapshot.CompactionTriggerTokensField] = value.CompactionTriggerTokens;
+        result[RuBackend.Business.Settings.SettingsSnapshot.SubagentCompactionTriggerTokensField] = value.SubagentCompactionTriggerTokens;
         result.Remove("checkpoint_path");
         result["custom_api_key"] = string.Empty;
         result["openai_api_key"] = string.Empty;

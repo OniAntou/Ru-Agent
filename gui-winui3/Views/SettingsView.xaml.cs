@@ -111,12 +111,15 @@ namespace RuApp.Views
             _ = ViewModel.AttachAsync(new ApiSettingsBackend(apiService), new ProviderCatalogSession(_providerCatalogController));
             LoadComposerSendPreferences();
             LoadNotificationPreferences();
+            _autoCompactApi = apiService;
+            _ = LoadAutoCompactAsync();
         }
 
         public Task RefreshProviderCatalogAsync()
         {
             // Called each time Settings opens: a local server may have started since (ADR 0063).
             _ = ViewModel.DetectLocalModelsCommand.ExecuteAsync(null);
+            _ = LoadAutoCompactAsync();
             return ViewModel.RefreshCatalogAsync();
         }
 

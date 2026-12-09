@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using RuAgent.Harness.Core.Context;
 using RuAgent.Protocol.Providers;
 using RuBackend.Providers;
 
@@ -438,7 +439,29 @@ public sealed partial class SettingsTransitionService : ISettingsTransitionServi
             current.CompactionTargetRatio)
         {
             CloudflareAccountId = cloudflareAccountId,
+            CompactionTriggerTokens = TriggerTokens(
+                payload, SettingsSnapshot.CompactionTriggerTokensField, current.CompactionTriggerTokens),
+            SubagentCompactionTriggerTokens = TriggerTokens(
+                payload, SettingsSnapshot.SubagentCompactionTriggerTokensField, current.SubagentCompactionTriggerTokens),
         };
+    }
+
+    /// <summary>
+    /// <c>compaction_trigger_tokens</c> and <c>subagent_compaction_trigger_tokens</c>: an
+    /// absent field keeps the stored value, <c>null</c> returns to the automatic trigger, and
+    /// a whole number in the policy range sets it. Anything else is refused rather than
+    /// silently replaced by the default.
+    /// </summary>
+    private static long? TriggerTokens(JsonObject payload, string field, long? current)
+    {
+        if (!payload.TryGetPropertyValue(field, out var node))
+            return current;
+        if (node is null)
+            return null;
+        if (node is JsonValue value && value.TryGetValue<long>(out var tokens)
+            && ContextBudgetPolicyOptions.IsValidTriggerTokens(tokens))
+            return tokens;
+        throw new SettingsPayloadException();
     }
 
     private static IReadOnlyList<CredentialUpdate> BuildCredentialUpdates(JsonObject payload)

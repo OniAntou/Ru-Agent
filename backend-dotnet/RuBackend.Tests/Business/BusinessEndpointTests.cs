@@ -113,6 +113,71 @@ public sealed partial class BusinessEndpointTests
     }
 
     [Fact]
+    public async Task The_auto_compaction_trigger_is_set_read_back_kept_by_other_saves_and_cleared()
+    {
+        using var data = TemporaryBusinessData.Create();
+        await File.WriteAllTextAsync(data.Paths.SettingsFile, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
+        using var factory = CreateAspNetFactory(data.Paths, credentials: new FakeCredentialStore());
+        using var client = factory.CreateAuthenticatedClient();
+        async Task<JsonNode> ReadAsync() =>
+            JsonNode.Parse(await (await client.GetAsync("/settings")).Content.ReadAsStringAsync())!;
+        async Task<string?> SaveAsync(JsonObject payload) =>
+            (string?)JsonNode.Parse(await (await client.PostAsJsonAsync("/settings", payload)).Content.ReadAsStringAsync())!["status"];
+
+        var initial = await ReadAsync();
+        Assert.True(initial.AsObject().ContainsKey("compaction_trigger_tokens"));
+        Assert.Null(initial["compaction_trigger_tokens"]);
+
+        Assert.Equal("success", await SaveAsync(new JsonObject { ["compaction_trigger_tokens"] = 400_000 }));
+        Assert.Equal(400_000, (long?)(await ReadAsync())["compaction_trigger_tokens"]);
+
+        // A save that does not name the field keeps it.
+        Assert.Equal("success", await SaveAsync(new JsonObject { ["openai_model"] = "gpt-4.1" }));
+        Assert.Equal(400_000, (long?)(await ReadAsync())["compaction_trigger_tokens"]);
+
+        // Out-of-range, fractional and non-numeric values are refused, not replaced by a default.
+        foreach (var invalid in new JsonNode?[] { 31_999, 100_000_001, 400_000.5, "400000", true })
+        {
+            Assert.NotEqual("success", await SaveAsync(new JsonObject { ["compaction_trigger_tokens"] = invalid }));
+            Assert.Equal(400_000, (long?)(await ReadAsync())["compaction_trigger_tokens"]);
+        }
+
+        Assert.Equal("success", await SaveAsync(new JsonObject { ["compaction_trigger_tokens"] = null }));
+        Assert.Null((await ReadAsync())["compaction_trigger_tokens"]);
+    }
+
+    [Fact]
+    public async Task The_subagent_compaction_trigger_is_saved_and_cleared_on_its_own()
+    {
+        using var data = TemporaryBusinessData.Create();
+        await File.WriteAllTextAsync(data.Paths.SettingsFile, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
+        using var factory = CreateAspNetFactory(data.Paths, credentials: new FakeCredentialStore());
+        using var client = factory.CreateAuthenticatedClient();
+        async Task<JsonNode> ReadAsync() =>
+            JsonNode.Parse(await (await client.GetAsync("/settings")).Content.ReadAsStringAsync())!;
+        async Task<string?> SaveAsync(JsonObject payload) =>
+            (string?)JsonNode.Parse(await (await client.PostAsJsonAsync("/settings", payload)).Content.ReadAsStringAsync())!["status"];
+
+        var initial = await ReadAsync();
+        Assert.True(initial.AsObject().ContainsKey("subagent_compaction_trigger_tokens"));
+        Assert.Null(initial["subagent_compaction_trigger_tokens"]);
+
+        Assert.Equal("success", await SaveAsync(new JsonObject { ["compaction_trigger_tokens"] = 400_000 }));
+        Assert.Equal("success", await SaveAsync(new JsonObject { ["subagent_compaction_trigger_tokens"] = 120_000 }));
+        var both = await ReadAsync();
+        Assert.Equal(400_000, (long?)both["compaction_trigger_tokens"]);
+        Assert.Equal(120_000, (long?)both["subagent_compaction_trigger_tokens"]);
+
+        Assert.NotEqual("success", await SaveAsync(new JsonObject { ["subagent_compaction_trigger_tokens"] = 31_999 }));
+        Assert.Equal(120_000, (long?)(await ReadAsync())["subagent_compaction_trigger_tokens"]);
+
+        Assert.Equal("success", await SaveAsync(new JsonObject { ["subagent_compaction_trigger_tokens"] = null }));
+        var cleared = await ReadAsync();
+        Assert.Null(cleared["subagent_compaction_trigger_tokens"]);
+        Assert.Equal(400_000, (long?)cleared["compaction_trigger_tokens"]);
+    }
+
+    [Fact]
     public async Task PostSettingsProviderRemove_deletes_only_the_named_provider_credential()
     {
         using var data = TemporaryBusinessData.Create();

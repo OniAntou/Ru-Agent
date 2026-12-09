@@ -708,7 +708,13 @@ the other commands return bounded static or session-scoped data.
 Auto-compaction is tuned by two settings (`compaction_trigger_ratio`
 default `0.80`, `compaction_target_ratio` default `0.62`); values must
 satisfy `0 < target < trigger < 1` and anything else fails closed to the
-defaults.
+defaults. `compaction_trigger_tokens` (Settings > General > Auto-compact) sets an
+earlier trigger in tokens, from 32,000 to 100,000,000: a run compacts at the smaller
+of it and the ratio trigger, read each time a run starts or resumes. `POST /settings` refuses a value outside
+that range or that is not a whole number, `null` returns to automatic, and `GET /settings`
+reports it (`null` when automatic). `subagent_compaction_trigger_tokens` (the Subagents
+row of the same card) is the subagents' own trigger with the same rules; subagent runs
+never use the top-level value.
 
 Provider-backed compaction now generates a structured checkpoint using the same
 pinned provider/model, with one budgeted auxiliary call, a 60-second deadline

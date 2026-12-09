@@ -29,6 +29,38 @@ public sealed class CoordinatorBudgetPolicyWiringTests
     }
 
     [Fact]
+    public async Task ResolveBudgetPolicyAsync_flows_the_user_trigger_tokens_into_thresholds()
+    {
+        var store = new StubSettingsStore(Snapshot(0.80, 0.62) with { CompactionTriggerTokens = 400_000 });
+
+        var policy = await AgentRuntimeCoordinatorFactory.ResolveBudgetPolicyAsync(
+            store,
+            CancellationToken.None);
+
+        Assert.Equal(400_000, policy.Evaluate(1, 1_000_320, ContextCompactionStrategy.Normal).SoftTriggerTokens);
+    }
+
+    [Fact]
+    public async Task A_subagent_run_takes_only_the_subagent_trigger()
+    {
+        var both = new StubSettingsStore(Snapshot(0.80, 0.62) with
+        {
+            CompactionTriggerTokens = 400_000,
+            SubagentCompactionTriggerTokens = 120_000,
+        });
+        var runOnly = new StubSettingsStore(Snapshot(0.80, 0.62) with { CompactionTriggerTokens = 400_000 });
+
+        var root = await AgentRuntimeCoordinatorFactory.ResolveBudgetPolicyAsync(both, default);
+        var child = await AgentRuntimeCoordinatorFactory.ResolveBudgetPolicyAsync(both, default, subagent: true);
+        var automaticChild = await AgentRuntimeCoordinatorFactory.ResolveBudgetPolicyAsync(runOnly, default, subagent: true);
+
+        Assert.Equal(400_000, root.Evaluate(1, 1_000_320, ContextCompactionStrategy.Normal).SoftTriggerTokens);
+        Assert.Equal(120_000, child.Evaluate(1, 1_000_320, ContextCompactionStrategy.Normal).SoftTriggerTokens);
+        // The top-level trigger never leaks into a subagent: without its own it is automatic (80%).
+        Assert.Equal(800_000, automaticChild.Evaluate(1, 1_000_320, ContextCompactionStrategy.Normal).SoftTriggerTokens);
+    }
+
+    [Fact]
     public async Task ResolveBudgetPolicyAsync_fails_closed_when_settings_read_throws()
     {
         var policy = await AgentRuntimeCoordinatorFactory.ResolveBudgetPolicyAsync(

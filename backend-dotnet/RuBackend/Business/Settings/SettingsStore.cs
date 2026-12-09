@@ -99,6 +99,8 @@ public sealed partial class SettingsStore : ISettingsStore
         {
             CompactionTriggerRatio = triggerRatio,
             CompactionTargetRatio = targetRatio,
+            CompactionTriggerTokens = ValidTriggerTokensOrNull(candidate.CompactionTriggerTokens),
+            SubagentCompactionTriggerTokens = ValidTriggerTokensOrNull(candidate.SubagentCompactionTriggerTokens),
         };
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -137,6 +139,8 @@ public sealed partial class SettingsStore : ISettingsStore
             persisted["anthropic_model"] = candidate.AnthropicModel;
             persisted["compaction_trigger_ratio"] = candidate.CompactionTriggerRatio;
             persisted["compaction_target_ratio"] = candidate.CompactionTargetRatio;
+            WriteTriggerTokens(persisted, SettingsSnapshot.CompactionTriggerTokensField, candidate.CompactionTriggerTokens);
+            WriteTriggerTokens(persisted, SettingsSnapshot.SubagentCompactionTriggerTokensField, candidate.SubagentCompactionTriggerTokens);
             persisted["provider_id"] = candidate.ProviderId;
             persisted["cloudflare_account_id"] = candidate.CloudflareAccountId;
 
@@ -200,7 +204,32 @@ public sealed partial class SettingsStore : ISettingsStore
             compactionTriggerRatio,
             compactionTargetRatio,
             ReadString(raw, "provider_id", string.Empty),
-            ReadString(raw, "cloudflare_account_id", string.Empty));
+            ReadString(raw, "cloudflare_account_id", string.Empty),
+            ReadTriggerTokens(raw, SettingsSnapshot.CompactionTriggerTokensField),
+            ReadTriggerTokens(raw, SettingsSnapshot.SubagentCompactionTriggerTokensField));
+    }
+
+    /// <summary>
+    /// An optional user-set trigger. Absent, malformed or out-of-range values read as
+    /// automatic (null), the same fail-closed rule the ratios follow.
+    /// </summary>
+    private static long? ReadTriggerTokens(JsonObject raw, string field) =>
+        raw[field] is JsonValue value
+        && value.TryGetValue<long>(out var tokens)
+        && ContextBudgetPolicyOptions.IsValidTriggerTokens(tokens)
+            ? tokens
+            : null;
+
+    private static long? ValidTriggerTokensOrNull(long? tokens) =>
+        ContextBudgetPolicyOptions.IsValidTriggerTokens(tokens) ? tokens : null;
+
+    /// <summary>Automatic (null) is stored as an absent field.</summary>
+    private static void WriteTriggerTokens(JsonObject persisted, string field, long? tokens)
+    {
+        if (tokens is { } value)
+            persisted[field] = value;
+        else
+            persisted.Remove(field);
     }
 
     private async Task WriteAtomicAsync(JsonObject persisted, CancellationToken cancellationToken)

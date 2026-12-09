@@ -129,29 +129,34 @@ public sealed partial class AgentRunCoordinator
     /// Builds a <see cref="ContextBudgetPolicy"/> from settings compaction ratios,
     /// falling back to <see cref="ContextBudgetPolicyOptions"/> defaults so every
     /// call site keeps working and an invalid pair can never break the run
-    /// (fail-closed to defaults). Spec: 0 &lt; target &lt; trigger &lt; 1.
+    /// (fail-closed to defaults). Spec: 0 &lt; target &lt; trigger &lt; 1. An optional
+    /// user-set trigger in tokens is validated on its own: an out-of-range value is
+    /// dropped (automatic trigger) without discarding a valid ratio pair.
     /// </summary>
     public static ContextBudgetPolicy CreateBudgetPolicy(
         double triggerRatio = ContextBudgetPolicyOptions.DefaultNormalTriggerRatio,
-        double targetRatio = ContextBudgetPolicyOptions.DefaultNormalTargetRatio)
+        double targetRatio = ContextBudgetPolicyOptions.DefaultNormalTargetRatio,
+        long? triggerTokens = null)
     {
+        var tokens = ContextBudgetPolicyOptions.IsValidTriggerTokens(triggerTokens) ? triggerTokens : null;
         if (!ContextBudgetPolicyOptions.IsValidRatio(triggerRatio)
             || !ContextBudgetPolicyOptions.IsValidRatio(targetRatio)
             || !(targetRatio < triggerRatio)
             || triggerRatio >= 1)
         {
-            return new ContextBudgetPolicy();
+            return new ContextBudgetPolicy(new ContextBudgetPolicyOptions(TriggerTokens: tokens));
         }
 
         try
         {
             return new ContextBudgetPolicy(new ContextBudgetPolicyOptions(
                 NormalTriggerRatio: triggerRatio,
-                NormalTargetRatio: targetRatio));
+                NormalTargetRatio: targetRatio,
+                TriggerTokens: tokens));
         }
         catch (ArgumentOutOfRangeException)
         {
-            return new ContextBudgetPolicy();
+            return new ContextBudgetPolicy(new ContextBudgetPolicyOptions(TriggerTokens: tokens));
         }
     }
 

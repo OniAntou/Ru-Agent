@@ -417,6 +417,81 @@ public sealed class SettingsStoreTests
         Assert.Equal(0.50, reloaded.CompactionTargetRatio);
     }
 
+    [Fact]
+    public async Task Save_round_trips_the_compaction_trigger_tokens_and_null_removes_them()
+    {
+        var (store, paths) = CreateStore();
+        var current = await store.ReadAsync(CancellationToken.None);
+        Assert.Null(current.CompactionTriggerTokens);
+
+        await store.SaveAsync(current with { CompactionTriggerTokens = 400_000 }, CancellationToken.None);
+
+        var persisted = JsonNode.Parse(await BusinessSqliteTestData.ReadSettingsAsync(paths))!.AsObject();
+        Assert.Equal(400_000, persisted["compaction_trigger_tokens"]!.GetValue<long>());
+        var reloaded = await store.ReadAsync(CancellationToken.None);
+        Assert.Equal(400_000, reloaded.CompactionTriggerTokens);
+
+        await store.SaveAsync(reloaded with { CompactionTriggerTokens = null }, CancellationToken.None);
+
+        persisted = JsonNode.Parse(await BusinessSqliteTestData.ReadSettingsAsync(paths))!.AsObject();
+        Assert.False(persisted.ContainsKey("compaction_trigger_tokens"));
+        Assert.Null((await store.ReadAsync(CancellationToken.None)).CompactionTriggerTokens);
+    }
+
+    [Fact]
+    public async Task The_subagent_trigger_is_stored_apart_from_the_run_trigger()
+    {
+        var (store, paths) = CreateStore();
+        var current = await store.ReadAsync(CancellationToken.None);
+        Assert.Null(current.SubagentCompactionTriggerTokens);
+
+        await store.SaveAsync(current with { SubagentCompactionTriggerTokens = 120_000 }, CancellationToken.None);
+
+        var persisted = JsonNode.Parse(await BusinessSqliteTestData.ReadSettingsAsync(paths))!.AsObject();
+        Assert.Equal(120_000, persisted["subagent_compaction_trigger_tokens"]!.GetValue<long>());
+        Assert.False(persisted.ContainsKey("compaction_trigger_tokens"));
+        var reloaded = await store.ReadAsync(CancellationToken.None);
+        Assert.Equal(120_000, reloaded.SubagentCompactionTriggerTokens);
+        Assert.Null(reloaded.CompactionTriggerTokens);
+
+        await store.SaveAsync(reloaded with { SubagentCompactionTriggerTokens = 5 }, CancellationToken.None);
+
+        persisted = JsonNode.Parse(await BusinessSqliteTestData.ReadSettingsAsync(paths))!.AsObject();
+        Assert.False(persisted.ContainsKey("subagent_compaction_trigger_tokens"));
+    }
+
+    [Theory]
+    [InlineData("31999")]
+    [InlineData("-1")]
+    [InlineData("100000001")]
+    [InlineData("400000.5")]
+    [InlineData("\"400000\"")]
+    [InlineData("true")]
+    public async Task Read_an_invalid_compaction_trigger_tokens_value_as_automatic(string node)
+    {
+        var (store, paths) = CreateStore();
+        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
+        await File.WriteAllTextAsync(paths.SettingsFile,
+            $$"""{"compaction_trigger_tokens": {{node}}, "subagent_compaction_trigger_tokens": {{node}}}""");
+
+        var snapshot = await store.ReadAsync(CancellationToken.None);
+
+        Assert.Null(snapshot.CompactionTriggerTokens);
+        Assert.Null(snapshot.SubagentCompactionTriggerTokens);
+    }
+
+    [Fact]
+    public async Task Save_an_out_of_range_compaction_trigger_tokens_value_persists_automatic()
+    {
+        var (store, paths) = CreateStore();
+        var current = await store.ReadAsync(CancellationToken.None);
+
+        await store.SaveAsync(current with { CompactionTriggerTokens = 5 }, CancellationToken.None);
+
+        var persisted = JsonNode.Parse(await BusinessSqliteTestData.ReadSettingsAsync(paths))!.AsObject();
+        Assert.False(persisted.ContainsKey("compaction_trigger_tokens"));
+    }
+
     [Theory]
     [InlineData(0.0, 0.62)]
     [InlineData(1.5, 0.62)]

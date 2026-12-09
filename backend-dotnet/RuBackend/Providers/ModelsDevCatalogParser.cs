@@ -49,10 +49,11 @@ internal static class ModelsDevCatalogParser
                 // to it, so authority-only would 404 most providers.
                 // The models map is kept for override providers whose own
                 // list endpoint is not OpenAI-shaped (Cloudflare answers 405).
+                var baseUrl = uri.AbsoluteUri.TrimEnd('/');
                 result.Add(new ModelsDevProvider(
                     property.Name,
                     name,
-                    uri.AbsoluteUri.TrimEnd('/'),
+                    baseUrl,
                     ReadModelIds(property.Value),
                     ReadModelReasoning(property.Value),
                     ReadModelCosts(property.Value),
@@ -60,7 +61,8 @@ internal static class ModelsDevCatalogParser
                     ReadModelLimits(property.Value, "context"),
                     ReadModelLimits(property.Value, "output"),
                     ReadReasoningContentReplay(property.Value),
-                    route.Protocol));
+                    route.Protocol,
+                    ReadModelRoutes(property.Value, route.Protocol, uri)));
             }
         }
 
@@ -73,6 +75,65 @@ internal static class ModelsDevCatalogParser
         && uri.UserInfo.Length == 0
         && uri.Query.Length == 0
         && uri.Fragment.Length == 0;
+
+    /// <summary>
+    /// Models whose own <c>provider</c> declaration names another protocol or root than
+    /// their entry's, keyed by model id (ADR 0052). A declaration Ru cannot speak, a root
+    /// that is not https or sits on another host, and one that repeats the entry's own
+    /// route are all left out: such a model keeps the entry's route, and the key is never
+    /// sent anywhere the entry itself does not point.
+    /// </summary>
+    private static IReadOnlyDictionary<string, ModelsDevModelRoute> ReadModelRoutes(
+        JsonElement entry, string providerProtocol, Uri providerRoot)
+    {
+        var routes = new Dictionary<string, ModelsDevModelRoute>(StringComparer.OrdinalIgnoreCase);
+        if (!entry.TryGetProperty("models", out var models) || models.ValueKind != JsonValueKind.Object)
+            return routes;
+
+        var providerBase = providerRoot.AbsoluteUri.TrimEnd('/');
+        var scanned = 0;
+        foreach (var model in models.EnumerateObject())
+        {
+            if (++scanned > 5000) break;
+            var id = model.Name?.Trim() ?? string.Empty;
+            if (id.Length is 0 or > 256 || id.Any(char.IsControl)) continue;
+            if (model.Value.ValueKind != JsonValueKind.Object
+                || !model.Value.TryGetProperty("provider", out var declared)
+                || declared.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (ProviderRoutes.ModelProtocol(Text(declared, "npm"), Text(declared, "shape")) is not { } protocol)
+                continue;
+
+            var baseUrl = providerBase;
+            if (Text(declared, "api") is { } api)
+            {
+                if (!IsUsableRoot(api)
+                    || !Uri.TryCreate(api, UriKind.Absolute, out var root)
+                    || !string.Equals(root.Host, providerRoot.Host, StringComparison.OrdinalIgnoreCase)
+                    || root.Port != providerRoot.Port)
+                {
+                    continue;
+                }
+
+                baseUrl = root.AbsoluteUri.TrimEnd('/');
+            }
+
+            if (protocol == providerProtocol && string.Equals(baseUrl, providerBase, StringComparison.Ordinal))
+                continue;
+            routes[id] = new ModelsDevModelRoute(protocol, baseUrl);
+        }
+
+        return routes;
+    }
+
+    private static string? Text(JsonElement node, string name) =>
+        node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            && value.GetString() is { Length: > 0 and <= 256 } text && !text.Any(char.IsControl)
+            ? text
+            : null;
 
     /// <summary>
     /// Model ids from a Models.dev provider entry. Bounded and validated like

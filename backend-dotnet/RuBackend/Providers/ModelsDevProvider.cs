@@ -15,4 +15,12 @@ public sealed record ModelsDevProvider(
     IReadOnlyDictionary<string, int>? Contexts = null,
     IReadOnlyDictionary<string, int>? OutputLimits = null,
     IReadOnlyCollection<string>? ReasoningContentReplay = null,
-    string Protocol = RuAgent.Runtime.Adapters.Bootstrap.ProviderProtocols.ChatCompletions);
+    string Protocol = RuAgent.Runtime.Adapters.Bootstrap.ProviderProtocols.ChatCompletions,
+    IReadOnlyDictionary<string, ModelsDevModelRoute>? ModelRoutes = null);
+
+/// <summary>
+/// A model that one Models.dev entry serves over a protocol or root other than the
+/// entry's own, as its own <c>provider</c> declaration says (ADR 0052). The root is
+/// always on the entry's own host.
+/// </summary>
+public sealed record ModelsDevModelRoute(string Protocol, string BaseUrl);

@@ -91,6 +91,34 @@ internal static class ProviderRoutes
     };
 
     /// <summary>
+    /// The protocol one model's own Models.dev <c>provider</c> declaration fixes, or null
+    /// when it names none Ru speaks, so the model keeps its entry's route. Inside a single
+    /// gateway the packages are what they say: <c>@ai-sdk/openai</c> calls the Responses
+    /// API (OpenCode serves its GPT and Muse models only there), and <c>shape</c> picks
+    /// between Responses and chat completions for an OpenAI client.
+    /// </summary>
+    internal static string? ModelProtocol(string? npm, string? shape)
+    {
+        var package = npm?.Trim();
+        if (package is null or "@ai-sdk/openai" or "@ai-sdk/openai-compatible")
+        {
+            switch (shape?.Trim())
+            {
+                case "responses": return ProviderProtocols.OpenAiResponses;
+                case "completions": return ProviderProtocols.ChatCompletions;
+            }
+        }
+
+        return package switch
+        {
+            "@ai-sdk/openai" => ProviderProtocols.OpenAiResponses,
+            "@ai-sdk/anthropic" => ProviderProtocols.AnthropicMessages,
+            "@ai-sdk/openai-compatible" => ProviderProtocols.ChatCompletions,
+            _ => null,
+        };
+    }
+
+    /// <summary>
     /// Whether a provider's model list comes from Models.dev instead of
     /// <c>GET {base}/models</c>: providers without a usable list, and every
     /// Anthropic-protocol gateway, whose list route and auth vary by vendor.

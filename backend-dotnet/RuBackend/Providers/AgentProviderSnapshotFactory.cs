@@ -229,8 +229,12 @@ public sealed class AgentProviderSnapshotFactory(
         // chat completions were truncated mid-call at the old fixed 8,192 just like Messages.
         var outputTokenReserve = maximumOutput
             ?? ModelOutputBudget.For(DocumentedOutputLimit(selected) ?? modelMetadata?.MaxOutputTokens, contextWindowTokens);
-        if (ChatReasoningReplayPolicy.Supports(selected)) options[ChatReasoningReplayPolicy.PinField] = true;
-        else if (await ChatReasoningReplayPolicy.DeclaredByCatalogAsync(catalog, selected, ct).ConfigureAwait(false))
+        // A Models.dev model may be served over another protocol or root than its entry
+        // (ADR 0052). The catalog, saved effort and key above are the entry's; the pin
+        // carries the model's own generation route.
+        var routed = await catalog.RouteModelAsync(selected, ct).ConfigureAwait(false);
+        if (ChatReasoningReplayPolicy.Supports(routed)) options[ChatReasoningReplayPolicy.PinField] = true;
+        else if (await ChatReasoningReplayPolicy.DeclaredByCatalogAsync(catalog, routed, ct).ConfigureAwait(false))
             options[ChatReasoningReplayPolicy.CatalogPinField] = true;
         options[RuAgent.Protocol.AgentToolProfiles.PinField] = AgentToolProfilePin.SelectNew();
         // The built-in browser tool is advertised to every new root run (ADR 0055); runs pinned
@@ -243,15 +247,15 @@ public sealed class AgentProviderSnapshotFactory(
             options[ComputerUsePolicy.PinField] = true;
         }
         // Eligibility only; the run's policy decides whether it is used (ADR 0033).
-        if (ProviderWebSearchPolicy.IsEnabled(current) && ProviderWebSearchPolicy.Supports(selected, options))
+        if (ProviderWebSearchPolicy.IsEnabled(current) && ProviderWebSearchPolicy.Supports(routed, options))
             options[ProviderWebSearchPolicy.PinField] = true;
         var proposed = new AgentRunProviderSelection(
-            selected.Backend,
-            selected.Alias,
-            selected.Protocol,
-            selected.BaseUri.AbsoluteUri,
-            selected.Model,
-            selected.Account,
+            routed.Backend,
+            routed.Alias,
+            routed.Protocol,
+            routed.BaseUri.AbsoluteUri,
+            routed.Model,
+            routed.Account,
             options.ToJsonString(),
             maximumOutput,
             selected.Model,
@@ -291,7 +295,9 @@ public sealed class AgentProviderSnapshotFactory(
         _ = AdvisorPolicy.TakePinnedCapability(options);
         AgentToolProfilePin.ValidateAndRemove(options);
         var key = await ReadCredentialAsync(selected, ct).ConfigureAwait(false);
-        var models = await catalog.GetAsync(selected, current, false, ct).ConfigureAwait(false);
+        // A routed model lists under its entry, not its own root (ADR 0052).
+        var listedBy = await catalog.CatalogSelectionAsync(selected, ct).ConfigureAwait(false);
+        var models = await catalog.GetAsync(listedBy, current, false, ct).ConfigureAwait(false);
         ValidateCredentialRevision(key, models);
         _ = ProviderReasoningPreferences.Resolve(models, selected.Model, "default");
         return CreateSnapshot(selected, key.Key, options, pin.MaximumOutputTokens ?? pin.OutputTokenReserve,
@@ -333,7 +339,8 @@ public sealed class AgentProviderSnapshotFactory(
                      .ToArray())
             options.Remove(marker);
         var key = await ReadCredentialAsync(selected, ct).ConfigureAwait(false);
-        var models = await catalog.GetAsync(selected, current, false, ct).ConfigureAwait(false);
+        var listedBy = await catalog.CatalogSelectionAsync(selected, ct).ConfigureAwait(false);
+        var models = await catalog.GetAsync(listedBy, current, false, ct).ConfigureAwait(false);
         ValidateCredentialRevision(key, models);
         if (effort is not null)
         {
@@ -386,10 +393,12 @@ public sealed class AgentProviderSnapshotFactory(
             _ when CustomProviders.NormalizeBackend(pin.Backend) is { } custom => pin.Backend == custom
                 && pin.Alias == custom
                 && pin.Protocol is ProviderProtocols.ChatCompletions or ProviderProtocols.AnthropicMessages,
-            // A Models.dev provider is pinned with the protocol its route resolved to (ADR 0052).
+            // A Models.dev provider is pinned with the protocol its route resolved to, or the
+            // one its model declares (ADR 0052).
             _ => ProviderSelection.NormalizeModelsDevBackend(pin.Backend) is { } generic
                 && pin.Alias == generic["models.dev:".Length..]
-                && pin.Protocol is ProviderProtocols.ChatCompletions or ProviderProtocols.AnthropicMessages,
+                && pin.Protocol is ProviderProtocols.ChatCompletions or ProviderProtocols.OpenAiResponses
+                    or ProviderProtocols.AnthropicMessages,
         };
         if (!Uri.TryCreate(pin.BaseUri, UriKind.Absolute, out var baseUri)
             || baseUri.Scheme is not ("http" or "https")

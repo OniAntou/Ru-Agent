@@ -66,6 +66,11 @@ public sealed class ModelRequestTests
             "gpt-4o", "sys", "hi", Array.Empty<ModelTurn>(), new JsonObject(),
             new Uri("https://api.openai.com/v1"), "sk", 100,
             providerHeaders: new Dictionary<string, string> { ["Authorization"] = "Bearer other" }));
+        // Nor the Messages adapter's own key and version headers.
+        Assert.Throws<ArgumentException>(() => new ModelRequest(
+            "gpt-4o", "sys", "hi", Array.Empty<ModelTurn>(), new JsonObject(),
+            new Uri("https://api.openai.com/v1"), "sk", 100,
+            providerHeaders: new Dictionary<string, string> { ["X-Api-Key"] = "other" }));
         // Values travel on the wire, so a line break is refused here, not by the socket.
         Assert.Throws<ArgumentException>(() => new ModelRequest(
             "gpt-4o", "sys", "hi", Array.Empty<ModelTurn>(), new JsonObject(),

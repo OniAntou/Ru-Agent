@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using RuAgent.Runtime.Adapters.Bootstrap;
 using RuBackend.Business.Settings;
 
 namespace RuBackend.Providers;
@@ -75,6 +76,47 @@ public sealed partial class ProviderCatalogService(
         }
 
         return ProviderSelection.From(settings);
+    }
+
+    /// <summary>
+    /// The generation route a new run pins for the selected Models.dev model
+    /// (<see cref="ProviderSelection.RoutedBy"/>). Every other selection is returned unchanged.
+    /// </summary>
+    public async Task<ProviderSelection> RouteModelAsync(ProviderSelection selection, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        if (!selection.IsModelsDev) return selection;
+        var providers = await GetModelsDevAsync(ct).ConfigureAwait(false);
+        var provider = providers.FirstOrDefault(entry => string.Equals(entry.Id, selection.Alias, StringComparison.OrdinalIgnoreCase));
+        return provider is null ? selection : selection.RoutedBy(provider);
+    }
+
+    /// <summary>
+    /// The entry-level selection a routed Models.dev pin lists its models under. A route
+    /// moves only generation (ADR 0052): looking the list up at the model's own root would
+    /// fetch <c>{root}/models</c>, which a gateway may not serve, and fill the entry's cache
+    /// scope with a list in the wrong protocol. A pin that is not this entry's route for
+    /// its model, or a catalog that cannot be read, keeps the pin as it is.
+    /// </summary>
+    public async Task<ProviderSelection> CatalogSelectionAsync(ProviderSelection pinned, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(pinned);
+        if (!pinned.IsModelsDev) return pinned;
+        IReadOnlyList<ModelsDevProvider> providers;
+        try
+        {
+            providers = await GetModelsDevAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is ProviderCatalogException or HttpRequestException or IOException
+            || (error is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            return pinned;
+        }
+
+        var provider = providers.FirstOrDefault(entry => string.Equals(entry.Id, pinned.Alias, StringComparison.OrdinalIgnoreCase));
+        if (provider is null || !Uri.TryCreate(provider.BaseUrl, UriKind.Absolute, out var root)) return pinned;
+        var entrySelection = pinned with { Protocol = provider.Protocol, BaseUri = root };
+        return entrySelection.RoutedBy(provider) == pinned ? entrySelection : pinned;
     }
 
     /// <summary>Projects the saved choice without fetching a provider catalog.</summary>
@@ -211,7 +253,8 @@ public sealed partial class ProviderCatalogService(
             && (costs is null || costs.Count == 0)
             && (contexts is null || contexts.Count == 0)
             && (outputLimits is null || outputLimits.Count == 0)
-            && (vision is null || vision.Count == 0))
+            && (vision is null || vision.Count == 0)
+            && (provider.ModelRoutes is null || provider.ModelRoutes.Count == 0))
         {
             return models;
         }
@@ -233,6 +276,13 @@ public sealed partial class ProviderCatalogService(
                     Reasoning = published,
                     WireOptions = BuildWireOptions(published.Options),
                 };
+            }
+
+            // A model its own declaration routes off the entry's protocol (ADR 0052) is
+            // pinned with that protocol, so its effort fields must be in that protocol's shape.
+            if (provider.ModelRoutes is { } routes && routes.TryGetValue(model.Id, out var route))
+            {
+                model = ShapeForRoute(model, route.Protocol);
             }
 
             // The price is attached whatever the model is supported for. A model the
@@ -408,6 +458,37 @@ public sealed partial class ProviderCatalogService(
         }
 
         return options;
+    }
+
+    /// <summary>
+    /// A model's catalog entry for the protocol its own route speaks. Responses nests the
+    /// effort under <c>reasoning</c>; a Messages gateway gets no levels, like every other
+    /// one (ADR 0052). A level that cannot be carried over drops all of them, so the picker
+    /// never offers one the run would refuse.
+    /// </summary>
+    private static CatalogModel ShapeForRoute(CatalogModel model, string protocol)
+    {
+        var none = model with
+        {
+            Protocol = protocol,
+            Reasoning = new CatalogReasoning(CatalogReasoningStates.Unknown, []),
+            WireOptions = new Dictionary<string, JsonObject>(StringComparer.Ordinal),
+        };
+        if (protocol == ProviderProtocols.AnthropicMessages) return none;
+        if (protocol != ProviderProtocols.OpenAiResponses) return model with { Protocol = protocol };
+
+        var options = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var (level, wire) in model.WireOptions)
+        {
+            if (wire.Count == 1 && wire["reasoning_effort"] is JsonValue value && value.TryGetValue<string>(out var effort))
+                options[level] = new JsonObject { ["reasoning"] = new JsonObject { ["effort"] = effort } };
+            else if (wire.Count == 1 && wire["reasoning"] is JsonObject)
+                options[level] = (JsonObject)wire.DeepClone();
+            else
+                return none;
+        }
+
+        return model with { Protocol = protocol, WireOptions = options };
     }
 
     private async Task<ProviderCatalogSnapshot> GetAsyncCore(

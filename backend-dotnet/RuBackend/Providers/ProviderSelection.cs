@@ -26,8 +26,35 @@ public sealed record ProviderSelection(string Backend, string Alias, string Prot
         "anthropic" => new Uri("https://api.anthropic.com/v1/messages"),
         // A named custom provider may speak the Anthropic protocol at its own base (ADR 0034).
         _ when Protocol == ProviderProtocols.AnthropicMessages => new(BaseUri.AbsoluteUri.TrimEnd('/') + "/messages"),
+        // A Models.dev model routed to the Responses API by its own declaration (ADR 0052).
+        _ when Protocol == ProviderProtocols.OpenAiResponses => new(BaseUri.AbsoluteUri.TrimEnd('/') + "/responses"),
         _ => new(BaseUri.AbsoluteUri.TrimEnd('/') + "/chat/completions"),
     };
+
+    /// <summary>
+    /// The selection a new run pins for this Models.dev model: the protocol and root its
+    /// own declaration names, or this selection unchanged. The catalog, the saved effort
+    /// and the key stay the entry's; only the generation route moves (ADR 0052).
+    /// </summary>
+    internal ProviderSelection RoutedBy(ModelsDevProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        if (!IsModelsDev
+            || !string.Equals(provider.Id, Alias, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(provider.BaseUrl.TrimEnd('/'), BaseUri.AbsoluteUri.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)
+            || ProviderOverrides.IsOverridden(Alias)
+            || provider.ModelRoutes is not { } routes
+            || !routes.TryGetValue(Model, out var route)
+            || !Uri.TryCreate(route.BaseUrl, UriKind.Absolute, out var root)
+            || root.Scheme != Uri.UriSchemeHttps
+            || !string.Equals(root.Host, BaseUri.Host, StringComparison.OrdinalIgnoreCase)
+            || root.Port != BaseUri.Port)
+        {
+            return this;
+        }
+
+        return this with { Protocol = route.Protocol, BaseUri = root };
+    }
 
     /// <summary>A named custom provider (ADR 0034); its alias is its canonical backend.</summary>
     public bool IsCustomProvider => CustomProviders.IsCustomBackend(Backend);

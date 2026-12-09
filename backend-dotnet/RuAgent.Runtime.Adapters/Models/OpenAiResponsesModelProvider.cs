@@ -34,6 +34,10 @@ public sealed partial class OpenAiResponsesModelProvider : IModelProvider, IMode
             Content = new StringContent(body, Encoding.UTF8, "application/json"),
         };
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", request.Credential);
+        // Provider-mandated headers (OpenCode Go's conversation id) are validated by
+        // ModelRequest and never replace the credential or framing.
+        foreach (var (name, value) in request.ProviderHeaders)
+            message.Headers.TryAddWithoutValidation(name, value);
 
         var response = await ModelHttpTransport.SendAsync(
             _http, message, cancellationToken, _requestTimeout).ConfigureAwait(false);

@@ -21,6 +21,8 @@ public sealed record ModelRequest
     private static readonly HashSet<string> ReservedProviderHeaders = new(StringComparer.OrdinalIgnoreCase)
     {
         "Authorization", "Host", "Content-Length", "Content-Type", "Transfer-Encoding", "Connection",
+        // The Messages adapter's own credential and version headers.
+        "x-api-key", "anthropic-version",
     };
 
     /// <summary>The settings field that asks for the provider's hosted web search (ADR 0033).</summary>

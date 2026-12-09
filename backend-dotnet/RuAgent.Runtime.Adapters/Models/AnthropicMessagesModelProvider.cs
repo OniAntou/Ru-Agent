@@ -46,6 +46,10 @@ public sealed class AnthropicMessagesModelProvider : IModelProvider, IModelReque
         };
         message.Headers.TryAddWithoutValidation("x-api-key", request.Credential);
         message.Headers.TryAddWithoutValidation("anthropic-version", "2023-06-01");
+        // Provider-mandated headers (OpenCode Go's conversation id) are validated by
+        // ModelRequest and never replace the credential or framing.
+        foreach (var (name, value) in request.ProviderHeaders)
+            message.Headers.TryAddWithoutValidation(name, value);
 
         var response = await ModelHttpTransport.SendAsync(
             _http, message, cancellationToken, _requestTimeout).ConfigureAwait(false);

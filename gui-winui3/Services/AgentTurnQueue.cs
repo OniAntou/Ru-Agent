@@ -118,6 +118,23 @@ public sealed class AgentTurnQueue
     }
 
     /// <summary>
+    /// Moves queued turns that still name <paramref name="from"/> to <paramref name="to"/>:
+    /// after a model fallback (ADR 0066) the session stays on the model that answered.
+    /// </summary>
+    public void Repoint(CreateRunProviderSelection from, CreateRunProviderSelection to)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
+        for (int index = 0; index < Items.Count; index++)
+        {
+            if (Items[index].ProviderSelection == from)
+            {
+                Items[index] = Items[index] with { ProviderSelection = to };
+            }
+        }
+    }
+
+    /// <summary>
     /// Holds the queue so the completion caused by this Stop does not start the
     /// queued turn on its own.
     /// </summary>

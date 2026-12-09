@@ -66,11 +66,15 @@ namespace RuApp.Views
         public DataTemplate? UserTemplate { get; set; }
         public DataTemplate? AssistantTemplate { get; set; }
 
+        /// <summary>The model fallback notice (ADR 0066).</summary>
+        public DataTemplate? NoticeTemplate { get; set; }
+
         protected override DataTemplate? SelectTemplateCore(object item, DependencyObject container)
         {
             if (item is ChatMessageItem msg)
             {
                 if (msg.Role == "user") return UserTemplate;
+                if (msg.Role == ModelFallbackPresentation.Role && NoticeTemplate is not null) return NoticeTemplate;
                 return AssistantTemplate;
             }
             return base.SelectTemplateCore(item, container);

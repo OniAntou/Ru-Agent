@@ -56,6 +56,9 @@ public sealed class OpenAiCompatibleModelProvider : IModelProvider, IModelReques
                 var error = await ModelContextOverflowError.ReadErrorAsync(response, cancellationToken).ConfigureAwait(false);
                 if (ModelContextOverflowError.IsError(error))
                     throw new ModelProviderException(ModelContextOverflowError.Code, false);
+                // A gateway relaying Anthropic carries its empty-balance 400 in metadata.raw.
+                if (ModelContextOverflowError.IsCreditExhausted(error))
+                    throw new ModelProviderException(ModelContextOverflowError.PaymentRequiredCode, false);
                 // Tools are part of every run; there is no tool-free retry to fall back to.
                 if (ModelContextOverflowError.IsToolCallingUnsupported(error))
                     throw new ModelProviderException(ModelContextOverflowError.ToolCallingUnsupportedCode, false);

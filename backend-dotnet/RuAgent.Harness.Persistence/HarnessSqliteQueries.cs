@@ -109,6 +109,37 @@ internal static class HarnessSqliteQueries
             sessionId.Value,
             cancellationToken);
 
+    /// <summary>
+    /// Why a fallback of <paramref name="fallbackOf"/> cannot be created now, or null (ADR 0066):
+    /// the run already has one, or a later turn of the session superseded it.
+    /// </summary>
+    internal static async Task<string?> ModelFallbackConflictAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        SessionId sessionId,
+        RunId fallbackOf,
+        CancellationToken cancellationToken)
+    {
+        await using var existing = connection.CreateCommand();
+        existing.Transaction = transaction;
+        existing.CommandText = "SELECT 1 FROM agent_run_model_fallbacks WHERE fallback_of_run_id = $of";
+        existing.Parameters.AddWithValue("$of", fallbackOf.Value);
+        if (await existing.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
+            return "model_fallback_exists";
+
+        await using var newest = connection.CreateCommand();
+        newest.Transaction = transaction;
+        newest.CommandText = """
+            SELECT run_id FROM agent_runs WHERE session_id = $session_id
+            ORDER BY created_at_utc DESC, rowid DESC LIMIT 1
+            """;
+        newest.Parameters.AddWithValue("$session_id", sessionId.Value);
+        return await newest.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is string runId
+            && string.Equals(runId, fallbackOf.Value, StringComparison.Ordinal)
+            ? null
+            : "model_fallback_superseded";
+    }
+
     internal static async Task<bool> WorkspaceExistsAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,

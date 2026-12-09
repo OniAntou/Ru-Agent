@@ -66,6 +66,10 @@ public sealed class AgentRunQueryService
             providerSelection?.Selection) with
         {
             ImagePayloads = await ReadImagePayloadsAsync(run.RunId, cancellationToken).ConfigureAwait(false),
+            ModelFallback = MapModelFallback(
+                await _providerSelections.GetModelFallbackAsync(run.RunId, cancellationToken).ConfigureAwait(false)),
+            ModelFallbackAvailable = await ModelFallbackPlanner.IsAvailableAsync(
+                run, providerSelection?.Selection, _providerSelections, cancellationToken).ConfigureAwait(false),
         };
         return new AgentServiceResult(200, response);
     }
@@ -223,8 +227,13 @@ public sealed class AgentRunQueryService
 
         var providerSelections = await _providerSelections.GetManyAsync(
             runs.Select(run => run.RunId).ToArray(), cancellationToken).ConfigureAwait(false);
+        var fallbacks = await _providerSelections.GetModelFallbacksAsync(
+            runs.Select(run => run.RunId).ToArray(), cancellationToken).ConfigureAwait(false);
         var items = runs.Select(run => WithProviderMetadata(MapRun(run),
-            providerSelections.GetValueOrDefault(run.RunId)?.Selection)).ToList();
+            providerSelections.GetValueOrDefault(run.RunId)?.Selection) with
+            {
+                ModelFallback = MapModelFallback(fallbacks.GetValueOrDefault(run.RunId)),
+            }).ToList();
         var resp = new SessionRunsResponse(items, nextCursor);
         return new AgentServiceResult(200, resp);
     }
@@ -369,6 +378,9 @@ public sealed class AgentRunQueryService
 
     // Single and paged reads expose the same pinned display/context fields.
     // Endpoint addresses, credential accounts and raw request options stay private.
+    private static AgentRunModelFallback? MapModelFallback(RunModelFallback? fallback) =>
+        fallback is null ? null : new AgentRunModelFallback(fallback.FallbackOf.Value, fallback.Hop, fallback.SourceCode);
+
     private static GetAgentRunResponse WithProviderMetadata(GetAgentRunResponse response,
         AgentRunProviderSelection? selection) => response with
     {

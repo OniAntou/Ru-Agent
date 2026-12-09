@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using RuAgent.Client;
 using RuAgent.Protocol.Harness;
+using RuAgent.Protocol.Providers;
 
 namespace RuAgent.Cli;
 
@@ -102,6 +103,38 @@ internal static class ChatSessionTurnReplay
         }
 
         return turns.Select(turn => new ChatReplayTurn(turn.RunId, [.. turn.Prompts], [.. turn.Replies])).ToList();
+    }
+
+    /// <summary>
+    /// The rows a reopened turn draws above its reply. A fallback run repeats the failed run's
+    /// request (ADR 0066), so its first prompt is drawn as the model change, not as the
+    /// operator's words a second time; a steer the run took later is the operator's own.
+    /// </summary>
+    internal static (string? FallbackNotice, IEnumerable<string> Prompts) PromptRows(ChatReplayTurn turn) =>
+        turn.Run is { ModelFallback: { } fallback } run && turn.Prompts.Length > 0
+            ? (ModelFallbackNotice(run.ProviderModel, run.ProviderBackend, fallback.SourceCode), turn.Prompts.Skip(1))
+            : (null, turn.Prompts);
+
+    /// <summary>
+    /// The line that says a run moved to the next model of the fallback chain. It names the
+    /// provider too: a fallback may keep the model and change only the provider.
+    /// </summary>
+    internal static string ModelFallbackNotice(string? model, string? backend, string? sourceCode)
+    {
+        var reason = sourceCode switch
+        {
+            "provider_quota_exhausted" => "quota ran out",
+            "provider_payment_required" => "the account needs credit",
+            "provider_rate_limited" => "still rate limited after retries",
+            _ => "a usage limit was reached",
+        };
+        var provider = string.IsNullOrWhiteSpace(backend) ? null : ProviderAliases.ShortName(backend);
+        var target = string.Join(" · ", new[] { model, provider }
+            .Where(part => !string.IsNullOrWhiteSpace(part))
+            .Select(part => ChatDisplayText.Sanitize(part!, 96)));
+        return target.Length == 0
+            ? $"model fallback · {reason}"
+            : $"model fallback · switched to {target} · {reason}";
     }
 
     /// <summary>The turns that drew an older-steps line, in the order they were drawn.</summary>

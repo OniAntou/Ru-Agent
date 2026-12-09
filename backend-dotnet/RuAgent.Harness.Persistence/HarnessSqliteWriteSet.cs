@@ -192,6 +192,23 @@ internal static class HarnessSqliteWriteSet
             providerIntent.Parameters.AddWithValue("$model", intent.Model);
             await providerIntent.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
+
+        if (request.ModelFallback is { } fallback)
+        {
+            await using var modelFallback = connection.CreateCommand();
+            modelFallback.Transaction = transaction;
+            // fallback_of_run_id is unique: a second fallback of the same run fails the whole create.
+            modelFallback.CommandText = """
+                INSERT INTO agent_run_model_fallbacks(run_id,fallback_of_run_id,hop,source_code,remaining_json)
+                VALUES($run,$of,$hop,$code,$remaining)
+                """;
+            modelFallback.Parameters.AddWithValue("$run", request.Run.RunId.Value);
+            modelFallback.Parameters.AddWithValue("$of", fallback.FallbackOf.Value);
+            modelFallback.Parameters.AddWithValue("$hop", fallback.Hop);
+            modelFallback.Parameters.AddWithValue("$code", fallback.SourceCode);
+            modelFallback.Parameters.AddWithValue("$remaining", fallback.SerializeRemaining());
+            await modelFallback.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     internal static async Task<bool> UpdateRunAsync(

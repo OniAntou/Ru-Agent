@@ -60,6 +60,8 @@ public sealed class AnthropicMessagesModelProvider : IModelProvider, IModelReque
             {
                 var error = await ModelContextOverflowError.ReadErrorAsync(response, cancellationToken).ConfigureAwait(false);
                 if (ModelContextOverflowError.IsError(error)) throw new ModelProviderException(ModelContextOverflowError.Code, false);
+                if (ModelContextOverflowError.IsCreditExhausted(error))
+                    throw new ModelProviderException(ModelContextOverflowError.PaymentRequiredCode, false);
                 if (request.ProviderWebSearch && ModelContextOverflowError.IsWebSearchUnavailable(error))
                     throw new ModelProviderException(ModelContextOverflowError.WebSearchUnavailableCode, false);
                 throw MapStatus(response.StatusCode, ModelRateLimitError.GetRetryAfter(response));

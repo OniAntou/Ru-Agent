@@ -12,7 +12,20 @@ public sealed record CreateAgentRunRequest(
     /// <summary>Up to 4 data:image/(png|jpeg|webp);base64,... images (decoded total &lt;= 20MB, per-image &lt;= 4MB).</summary>
     [property: JsonPropertyName("image_attachments")] System.Collections.Generic.IReadOnlyList<string>? ImageAttachments = null,
     [property: JsonPropertyName("provider_selection")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CreateRunProviderSelection? ProviderSelection = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CreateRunProviderSelection? ProviderSelection = null,
+    /// <summary>
+    /// Asks the Host to repeat this failed run's request on the next model of its fallback chain
+    /// (ADR 0066). The Host picks the model and reads the prompt and images from that run, so a
+    /// fallback request names no <c>provider_selection</c> and its prompt is ignored.
+    /// </summary>
+    [property: JsonPropertyName("fallback_of_run_id")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FallbackOfRunId = null);
+
+/// <summary>Marks a run the Host created as the model fallback of a failed run (ADR 0066).</summary>
+public sealed record AgentRunModelFallback(
+    [property: JsonPropertyName("of_run_id")] string OfRunId,
+    [property: JsonPropertyName("hop")] int Hop,
+    [property: JsonPropertyName("source_code")] string SourceCode);
 
 public sealed record CreateRunProviderSelection(
     [property: JsonPropertyName("backend")] string Backend,
@@ -40,7 +53,9 @@ public sealed record CreateAgentRunResponse(
     [property: JsonPropertyName("provider_backend")] string? ProviderBackend = null,
     [property: JsonPropertyName("provider_model")] string? ProviderModel = null,
     [property: JsonPropertyName("failure_kind")] string? FailureKind = null,
-    [property: JsonPropertyName("failure_site")] string? FailureSite = null);
+    [property: JsonPropertyName("failure_site")] string? FailureSite = null,
+    [property: JsonPropertyName("model_fallback")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AgentRunModelFallback? ModelFallback = null);
 
 public sealed record GetAgentRunResponse(
     [property: JsonPropertyName("run_id")] string RunId,
@@ -71,7 +86,12 @@ public sealed record GetAgentRunResponse(
     [property: JsonPropertyName("tool_profile")] string? ToolProfile = null,
     [property: JsonPropertyName("failure_kind")] string? FailureKind = null,
     [property: JsonPropertyName("failure_site")] string? FailureSite = null,
-    [property: JsonPropertyName("image_payloads")] IReadOnlyList<AgentRunImagePayload>? ImagePayloads = null);
+    [property: JsonPropertyName("image_payloads")] IReadOnlyList<AgentRunImagePayload>? ImagePayloads = null,
+    [property: JsonPropertyName("model_fallback")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AgentRunModelFallback? ModelFallback = null,
+    /// <summary>True when the run failed on a limit and its fallback chain has a model left (ADR 0066).</summary>
+    [property: JsonPropertyName("model_fallback_available")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ModelFallbackAvailable = false);
 
 /// <summary>
 /// One image a user message of the run carried, read through

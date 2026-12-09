@@ -63,6 +63,17 @@ internal static class ModelContextOverflowError
             || message.Contains("enable-auto-tool-choice", StringComparison.OrdinalIgnoreCase);
     }
 
+    internal const string PaymentRequiredCode = "provider_payment_required";
+
+    /// <summary>
+    /// A 400 that says the account has no credit left. Anthropic answers an empty balance
+    /// with 400 "Your credit balance is too low…" rather than 402, so without this the run
+    /// ended as a generic <c>http_error</c> and could neither name the fix nor follow the
+    /// user's model fallback chain (ADR 0066). The phrase is narrow on purpose.
+    /// </summary>
+    internal static bool IsCreditExhausted(JsonNode? error) =>
+        Mentions(error, ["credit balance is too low"]);
+
     internal const string ReasoningEffortUnsupportedCode = "reasoning_effort_unsupported";
 
     internal const string OutputLimitRejectedCode = "output_limit_rejected";

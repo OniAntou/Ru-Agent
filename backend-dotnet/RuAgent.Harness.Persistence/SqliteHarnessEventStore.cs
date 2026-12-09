@@ -80,6 +80,15 @@ public sealed partial class SqliteHarnessEventStore : IHarnessEventStore
                 return CreateRunResult.Conflict(activeSession, "session_busy");
             }
 
+            if (request.ModelFallback is { } fallback
+                && await HarnessSqliteQueries.ModelFallbackConflictAsync(
+                        connection, transaction, request.Run.SessionId, fallback.FallbackOf, cancellationToken)
+                    .ConfigureAwait(false) is { } fallbackConflict)
+            {
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return CreateRunResult.Conflict(request.Run, fallbackConflict);
+            }
+
             // Sessions share a workspace. Session ownership above still prevents
             // two active runs from racing within the same conversation; runtime
             // membership leases bound how many different sessions execute at once.

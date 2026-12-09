@@ -764,7 +764,8 @@ namespace RuApp.Views
             List<ImageAttachmentItem>? attachments = null,
             string? displayUserText = null,
             bool addUserMessage = true,
-            Action? onAccepted = null)
+            Action? onAccepted = null,
+            string? fallbackOfRunId = null)
         {
             if (allowSessionRecovery)
             {
@@ -835,15 +836,26 @@ namespace RuApp.Views
                 submittedSessionId = expectedSubmission?.SessionId ?? _activeSessionId;
                 submittedSessionGeneration = _sessionOpenGeneration;
                 EnsureSubmissionOwnsView(expectedSubmission, submittedSessionId, cancellationToken);
-                var request = new CreateAgentRunRequest(
-                    submittedSessionId,
-                    workspace,
-                    text,
-                    wirePreset,
-                    presetVersion,
-                    Guid.NewGuid().ToString("N"),
-                    imagePayloads,
-                    providerSelection);
+                // A model fallback names only the failed run: the Host picks the model and
+                // repeats that run's own prompt and images (ADR 0066).
+                var request = fallbackOfRunId is null
+                    ? new CreateAgentRunRequest(
+                        submittedSessionId,
+                        workspace,
+                        text,
+                        wirePreset,
+                        presetVersion,
+                        Guid.NewGuid().ToString("N"),
+                        imagePayloads,
+                        providerSelection)
+                    : new CreateAgentRunRequest(
+                        submittedSessionId,
+                        workspace,
+                        string.Empty,
+                        wirePreset,
+                        presetVersion,
+                        Guid.NewGuid().ToString("N"),
+                        FallbackOfRunId: fallbackOfRunId);
 
                 _activeWorkspaceId = null;
 

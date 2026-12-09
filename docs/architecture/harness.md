@@ -47,7 +47,8 @@ reasoning fields. The Host reads credentials directly from its own store, so no
 per-step handoff file exists. New runs receive an unselected pin row atomically;
 any retained run without a selection fails closed as
 `provider_selection_missing`, rather than adopting current settings. There is
-no retry with another provider, model, key or protocol. Ordinary requests use the
+no retry with another provider, model, key or protocol inside a run; the user's
+[model fallback](providers.md#model-fallback) chain starts a new run instead. Ordinary requests use the
 pinned reasoning options, with the truncation-recovery exception described in
 [provider execution](providers.md): the declared lowest effort is used only for a pending truncation repair, then
 ordinary requests restore the selected effort.

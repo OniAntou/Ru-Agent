@@ -168,6 +168,27 @@ public partial class ChatSessionEngine
         Dispatch(RefreshRunStatus);
     }
 
+    /// <summary>
+    /// Moves queued submissions captured under one model to another: after a model fallback
+    /// (ADR 0066) the chat stays on the model that answered.
+    /// </summary>
+    internal void RepointQueued(string fromBackend, string fromModel, string toBackend, string toModel)
+    {
+        lock (_queueGate)
+        {
+            if (_queued.Count == 0) return;
+            var waiting = _queued.ToArray();
+            _queued.Clear();
+            foreach (var submission in waiting)
+            {
+                _queued.Enqueue(string.Equals(submission.Backend, fromBackend, StringComparison.Ordinal)
+                    && string.Equals(submission.Model, fromModel, StringComparison.Ordinal)
+                        ? submission with { Backend = toBackend, Model = toModel }
+                        : submission);
+            }
+        }
+    }
+
     internal void ResumeQueuedSubmissions()
     {
         ChatSubmissionSnapshot? next = null;

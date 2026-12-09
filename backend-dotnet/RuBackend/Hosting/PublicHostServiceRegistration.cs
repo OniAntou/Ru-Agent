@@ -403,6 +403,8 @@ internal static class PublicHostServiceRegistration
         services.AddSingleton<AgentRunWorkspaceAdmissionService>();
         services.AddSingleton<AgentRunCreationService>();
         services.AddSingleton<AgentRunQueryService>();
+        services.AddSingleton<IModelFallbackCandidates, SnapshotModelFallbackCandidates>();
+        services.AddSingleton<ModelFallbackPlanner>();
         services.AddSingleton<AgentRunLifecycleService>();
         services.AddSingleton<AgentApprovalsService>();
         services.AddSingleton<AgentPoliciesService>();

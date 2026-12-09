@@ -318,6 +318,11 @@ public sealed partial class AgentCommands
                 await FinishTurnAsync().ConfigureAwait(false);
                 ownedRunId = null;
                 runSession.ForgetCompletedRun();
+                // A run that failed on a limit goes on with the next fallback model before
+                // any queued prompt (ADR 0066).
+                await FollowModelFallbacksAsync(
+                        resp.RunId, submissionSessionId, submissionWorkspace, submissionPreset, presetUpdate.Version, ct)
+                    .ConfigureAwait(false);
             }
             catch (RunParkedException)
             {

@@ -115,6 +115,7 @@ internal static class HarnessSqliteSchemaValidator
                 "base_context_entry_count",
             ],
             ["agent_run_provider_intents"] = ["run_id", "backend", "model"],
+            ["agent_run_model_fallbacks"] = ["run_id", "fallback_of_run_id", "hop", "source_code", "remaining_json"],
             ["agent_run_provider_selections"] =
             [
                 "run_id",

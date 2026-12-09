@@ -34,7 +34,9 @@ public sealed record AgentRunModel(
     string? WorkspacePath = null,
     string? WorkspaceKind = null,
     string? FailureKind = null,
-    string? FailureSite = null)
+    string? FailureSite = null,
+    AgentRunModelFallback? ModelFallback = null,
+    bool ModelFallbackAvailable = false)
 {
     public static AgentRunModel FromCreateResponse(CreateAgentRunResponse response) => new(
         response.RunId,
@@ -53,10 +55,13 @@ public sealed record AgentRunModel(
         response.TerminalErrorCode,
         response.TrustRequestId,
         response.DisplayIdentityHash,
+        ProviderBackend: response.ProviderBackend,
+        ProviderModel: response.ProviderModel,
         WorkspacePath: response.WorkspacePath,
         WorkspaceKind: response.WorkspaceKind,
         FailureKind: response.FailureKind,
-        FailureSite: response.FailureSite);
+        FailureSite: response.FailureSite,
+        ModelFallback: response.ModelFallback);
 
     public static AgentRunModel FromGetResponse(GetAgentRunResponse response) => new(
         response.RunId,
@@ -85,5 +90,7 @@ public sealed record AgentRunModel(
         response.ContextWindowVersion,
         response.OutputTokenReserve,
         FailureKind: response.FailureKind,
-        FailureSite: response.FailureSite);
+        FailureSite: response.FailureSite,
+        ModelFallback: response.ModelFallback,
+        ModelFallbackAvailable: response.ModelFallbackAvailable);
 }

@@ -102,7 +102,8 @@ internal sealed record SessionRunReplay(
     long? NextBeforeSequence = null,
     int OlderCount = 0,
     DateTimeOffset? StartedAt = null,
-    DateTimeOffset? EndedAt = null)
+    DateTimeOffset? EndedAt = null,
+    string? ModelFallbackNotice = null)
 {
     /// <summary>Older activity of this run is still unread on the Host.</summary>
     public bool HasMore => NextBeforeSequence is not null;
@@ -139,6 +140,7 @@ internal static class SessionTranscriptBuilder
             .Where(pair => pair.row.Role == "assistant" && projected[pair.i].Render)
             .Select(pair => pair.row.SourceRunId).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var applied = new HashSet<string>(StringComparer.Ordinal);
+        var fallbackNotices = new HashSet<string>(StringComparer.Ordinal);
         var messages = new List<ChatMessageItem>();
         string? pendingUserRun = null;
 
@@ -191,6 +193,19 @@ internal static class SessionTranscriptBuilder
             if (row.Role == "user" && row.ImageAttachmentCount > 0)
             {
                 item.MissingImageCount = row.ImageAttachmentCount;
+            }
+            // A fallback run repeats the failed run's request (ADR 0066): its first message is
+            // the notice that the model changed, not the user's words a second time. A steer
+            // the run took later is the user's own and stays.
+            if (row.Role == "user" && row.SourceRunId is { } fallbackRun
+                && byId.TryGetValue(fallbackRun, out var fallbackReplay)
+                && fallbackReplay.ModelFallbackNotice is { } notice
+                && fallbackNotices.Add(fallbackRun))
+            {
+                item.Role = ModelFallbackPresentation.Role;
+                item.Content = notice;
+                item.MissingImageCount = 0;
+                item.Attachments.Clear();
             }
             if (row.Role == "assistant")
             {

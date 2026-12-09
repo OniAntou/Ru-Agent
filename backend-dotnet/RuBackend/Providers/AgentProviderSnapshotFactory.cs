@@ -143,10 +143,11 @@ public sealed class AgentProviderSnapshotFactory(
     private async Task<ProviderBootstrapData> PinCurrentSelectionAsync(
         RunId runId, SettingsSnapshot current, CancellationToken ct)
     {
-        current = ProviderIntentSettings.Apply(current,
-            await selectionStore.GetIntentAsync(runId, ct).ConfigureAwait(false));
+        var intent = await selectionStore.GetIntentAsync(runId, ct).ConfigureAwait(false);
+        current = ProviderIntentSettings.Apply(current, intent);
         var proposed = await DescribeSelectionAsync(current, ct).ConfigureAwait(false);
         proposed = await WithAdvisorAsync(proposed, current, runId, ct).ConfigureAwait(false);
+        proposed = await WithModelFallbackAsync(proposed, current, intent, runId, ct).ConfigureAwait(false);
         var stored = await selectionStore.PinAsync(runId, proposed, ct).ConfigureAwait(false);
         var pin = stored.Selection ?? throw new ProviderCatalogException("provider_selection_invalid");
         return await BuildPinnedSnapshotAsync(pin, current, ct).ConfigureAwait(false);
@@ -183,6 +184,26 @@ public sealed class AgentProviderSnapshotFactory(
         var options = JsonNode.Parse(proposed.RequestOptionsJson) as JsonObject
             ?? throw new ProviderCatalogException("provider_selection_invalid");
         options[AdvisorPolicy.PinField] = marker;
+        return proposed with { RequestOptionsJson = options.ToJsonString() };
+    }
+
+    /// <summary>
+    /// Adds the model fallback marker to a new root pin (ADR 0066). A fallback run pins the chain
+    /// its parent left; any other run pins the saved chain without its own model, and pins
+    /// nothing when no chain is saved.
+    /// </summary>
+    private async Task<AgentRunProviderSelection> WithModelFallbackAsync(AgentRunProviderSelection proposed,
+        SettingsSnapshot current, RuAgent.Harness.Core.RunProviderIntent? intent, RunId runId, CancellationToken ct)
+    {
+        var fallback = await selectionStore.GetModelFallbackAsync(runId, ct).ConfigureAwait(false);
+        var marker = fallback is not null
+            ? ModelFallbackPolicy.Marker(fallback.Hop, fallback.Remaining)
+            : ModelFallbackPolicy.RootMarker(current, intent?.Backend ?? proposed.Backend,
+                intent?.Model ?? proposed.ModelLabel ?? proposed.Model);
+        if (marker is null) return proposed;
+        var options = JsonNode.Parse(proposed.RequestOptionsJson) as JsonObject
+            ?? throw new ProviderCatalogException("provider_selection_invalid");
+        options[ModelFallbackPolicy.PinField] = marker;
         return proposed with { RequestOptionsJson = options.ToJsonString() };
     }
 
@@ -293,6 +314,7 @@ public sealed class AgentProviderSnapshotFactory(
         _ = BrowserPolicy.TakePinnedCapability(options);
         _ = ProviderWebSearchPolicy.TakePinnedCapability(options);
         _ = AdvisorPolicy.TakePinnedCapability(options);
+        _ = ModelFallbackPolicy.TakePinnedCapability(options);
         AgentToolProfilePin.ValidateAndRemove(options);
         var key = await ReadCredentialAsync(selected, ct).ConfigureAwait(false);
         // A routed model lists under its entry, not its own root (ADR 0052).

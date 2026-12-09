@@ -10,9 +10,13 @@ public sealed record NewAgentRun
         IReadOnlyList<HarnessPayloadIntent> payloads,
         IReadOnlyList<ConversationOutboxIntent> conversationOutbox,
         RunCreationIdentity creationIdentity,
-        RunProviderIntent? providerIntent = null)
+        RunProviderIntent? providerIntent = null,
+        RunModelFallback? modelFallback = null)
     {
         ArgumentNullException.ThrowIfNull(run);
+        // A fallback run is pinned to the model the Host chose for it (ADR 0066).
+        if (modelFallback is not null && providerIntent is null)
+            throw new ArgumentException("A model fallback run needs its provider intent.", nameof(modelFallback));
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(payloads);
         ArgumentNullException.ThrowIfNull(conversationOutbox);
@@ -24,6 +28,7 @@ public sealed record NewAgentRun
             conversationOutbox.ToArray());
         CreationIdentity = creationIdentity;
         ProviderIntent = providerIntent;
+        ModelFallback = modelFallback;
     }
 
     public AgentRun Run { get; }
@@ -32,6 +37,7 @@ public sealed record NewAgentRun
     public IReadOnlyList<ConversationOutboxIntent> ConversationOutbox { get; }
     public RunCreationIdentity CreationIdentity { get; }
     public RunProviderIntent? ProviderIntent { get; }
+    public RunModelFallback? ModelFallback { get; }
 }
 
 public sealed record RunCreationIdentity

@@ -41,6 +41,7 @@ public sealed class AgentRunCreationService
     private readonly ILogger<AgentRunCreationService>? _logger;
     private readonly Hooks.RunLifecycleHooks? _lifecycleHooks;
     private readonly Workspace.ScratchWorkspaceStore? _scratchWorkspaces;
+    private readonly ModelFallbackPlanner? _modelFallbacks;
 
     public AgentRunCreationService(IHarnessEventStore store, ISessionStore sessions,
         AgentSessionPermissionStore permissionStore, AgentRunWorkspaceAdmissionService workspaceAdmission,
@@ -48,9 +49,11 @@ public sealed class AgentRunCreationService
         AgentV1SubagentGuard subagentGuard,
         ILogger<AgentRunCreationService>? logger = null,
         Hooks.RunLifecycleHooks? lifecycleHooks = null,
-        Workspace.ScratchWorkspaceStore? scratchWorkspaces = null)
+        Workspace.ScratchWorkspaceStore? scratchWorkspaces = null,
+        ModelFallbackPlanner? modelFallbacks = null)
     {
         _lifecycleHooks = lifecycleHooks;
+        _modelFallbacks = modelFallbacks;
         _scratchWorkspaces = scratchWorkspaces;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
@@ -69,6 +72,30 @@ public sealed class AgentRunCreationService
         if (request is null)
         {
             return BoundedError(400, "invalid_request", "Request body required.");
+        }
+
+        // A model fallback (ADR 0066) repeats a failed run's own request on the model the Host
+        // picks from that run's pinned chain; the client names only the failed run.
+        ModelFallbackPlan? fallbackPlan = null;
+        if (request.FallbackOfRunId is { } fallbackOf)
+        {
+            if (request.ProviderSelection is not null)
+                return BoundedError(400, "invalid_request", "fallback_of_run_id cannot name a provider_selection.");
+            if (_modelFallbacks is null)
+                return BoundedError(409, Providers.ModelFallbackPolicy.UnavailableCode, "Model fallback is unavailable.");
+            var (plan, fallbackRefusal) = await _modelFallbacks
+                .PlanAsync(request.SessionId?.Trim() ?? string.Empty, fallbackOf.Trim(), cancellationToken)
+                .ConfigureAwait(false);
+            if (fallbackRefusal is not null) return BoundedError(fallbackRefusal.StatusCode, fallbackRefusal.Code, fallbackRefusal.Message);
+            fallbackPlan = plan!;
+            request = request with
+            {
+                Prompt = fallbackPlan.Prompt,
+                ImageAttachments = fallbackPlan.Images.Count == 0 ? null : fallbackPlan.Images.ToArray(),
+                ProviderSelection = new CreateRunProviderSelection(fallbackPlan.Target.Backend, fallbackPlan.Target.Model),
+                // Derived from the failed run, so two clients asking at once replay one run.
+                IdempotencyKey = "model-fallback:" + fallbackPlan.Fallback.FallbackOf.Value,
+            };
         }
 
         RunProviderIntent? providerIntent = null;
@@ -261,6 +288,12 @@ public sealed class AgentRunCreationService
         }
 
         var admittedWorkspace = workspaceAdmission.Admission!;
+        if (fallbackPlan is not null && admittedWorkspace.Identity.WorkspaceId != fallbackPlan.WorkspaceId)
+        {
+            return BoundedError(409, Providers.ModelFallbackPolicy.WorkspaceMismatchCode,
+                "A model fallback runs in the failed run's workspace.");
+        }
+
         now = admittedWorkspace.CreatedAt;
         var runId = admittedWorkspace.RunId;
         var workspaceIdentity = admittedWorkspace.Identity;
@@ -316,6 +349,17 @@ public sealed class AgentRunCreationService
             events.Add(new HarnessEventIntent(_ids.NewEventId(), HarnessEventKind.RunNoteAdded,
                 payloadId: skillPayload.PayloadId, safeCode: "skill_invoked"));
         }
+        // Tells the fallback model why it answers a request another model started (ADR 0066).
+        HarnessPayloadIntent? fallbackNotePayload = null;
+        if (fallbackPlan is not null)
+        {
+            var noteBytes = Encoding.UTF8.GetBytes(ModelFallbackNote(fallbackPlan));
+            fallbackNotePayload = new HarnessPayloadIntent(_ids.NewPayloadId(), HarnessPayloadKind.ModelContextNote,
+                HarnessPayloadAudience.ModelContext, HarnessPayloadEncoding.Utf8Text, noteBytes.Length, noteBytes);
+            events.Add(new HarnessEventIntent(_ids.NewEventId(), HarnessEventKind.RunNoteAdded,
+                payloadId: fallbackNotePayload.PayloadId, safeCode: "model_fallback"));
+        }
+
         var run = new AgentRun(
             runId,
             sessionHarnessId,
@@ -334,6 +378,8 @@ public sealed class AgentRunCreationService
 
         var payloads = new List<HarnessPayloadIntent> { promptPayload };
         if (skillPayload is not null) payloads.Add(skillPayload);
+        if (fallbackNotePayload is not null) payloads.Add(fallbackNotePayload);
+
         if (hasImages)
         {
             foreach (var url in request.ImageAttachments!)
@@ -375,7 +421,8 @@ public sealed class AgentRunCreationService
             : "|provider-intent-v1:" + ComputeSha256(JsonSerializer.Serialize(new[] { providerIntent.Backend, providerIntent.Model }));
         var normalizedRequestSha = ComputeSha256($"{sessionIdRaw}|{workspaceIdentity.WorkspaceId.Value}|{prompt}|{preset}|{effectiveVersion}{imagesPart}{providerPart}");
         var creationIdentity = new RunCreationIdentity(idempotencySha, normalizedRequestSha, effectiveVersion);
-        var newRun = new NewAgentRun(run, events, payloads, outbox, creationIdentity, providerIntent);
+        var newRun = new NewAgentRun(run, events, payloads, outbox, creationIdentity, providerIntent,
+            fallbackPlan?.Fallback);
 
         CreateRunResult storeResult;
         try
@@ -395,7 +442,7 @@ public sealed class AgentRunCreationService
                 ? MapCreateRun(storeResult.Run, canonicalWorkspacePath, workspaceKind)
                 : MapCreateRun(storeResult.Run, canonicalWorkspacePath, workspaceKind,
                     pendingTrustRequest?.RequestId.Value, workspaceIdentity.DisplayIdentityHash);
-            return new AgentServiceResult(201, resp);
+            return new AgentServiceResult(201, WithModelFallback(resp, fallbackPlan));
         }
 
         if (storeResult.Outcome == CreateRunOutcome.AlreadyExists)
@@ -409,7 +456,7 @@ public sealed class AgentRunCreationService
                 ? MapCreateRun(storeResult.Run, canonicalWorkspacePath, workspaceKind)
                 : MapCreateRun(storeResult.Run, canonicalWorkspacePath, workspaceKind,
                     pendingTrustRequest?.RequestId.Value, workspaceIdentity.DisplayIdentityHash);
-            return new AgentServiceResult(200, resp);
+            return new AgentServiceResult(200, WithModelFallback(resp, fallbackPlan));
         }
 
         var code = storeResult.ErrorCode ?? "conflict";
@@ -425,6 +472,23 @@ public sealed class AgentRunCreationService
             _ => BoundedError(409, code, "Create conflict."),
         };
     }
+
+    /// <summary>Names the model the Host chose, so the client can follow the fallback run.</summary>
+    private static CreateAgentRunResponse WithModelFallback(CreateAgentRunResponse response, ModelFallbackPlan? plan) =>
+        plan is null ? response : response with
+        {
+            ProviderBackend = plan.Target.Backend,
+            ProviderModel = plan.Target.Model,
+            ModelFallback = new AgentRunModelFallback(plan.Fallback.FallbackOf.Value, plan.Fallback.Hop, plan.Fallback.SourceCode),
+        };
+
+    /// <summary>The Host's fixed note to a fallback model; it names codes and models, never user text.</summary>
+    internal static string ModelFallbackNote(ModelFallbackPlan plan) =>
+        $"[model_fallback hop={plan.Fallback.Hop} of={Providers.ModelFallbackPolicy.MaximumFallbacks}] "
+        + $"The previous run of this request ended with {plan.Fallback.SourceCode}. The user configured "
+        + $"{plan.Target.Backend} / {plan.Target.Model} as its fallback model, so you answer the same request now. "
+        + "The session run handoff shows what that run did; its proposed actions are unverified, so check "
+        + "the current files before repeating any change.";
 
     private static CreateAgentRunResponse MapCreateRun(
         AgentRun run,

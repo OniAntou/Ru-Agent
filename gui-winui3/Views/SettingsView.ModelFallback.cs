@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using RuApp.Models;
+using RuApp.Services;
+
+namespace RuApp.Views;
+
+/// <summary>
+/// The "Model fallback" card (ADR 0066): up to two models Ru moves to, in order, when a run
+/// ends on a quota, payment or rate limit. Both rows empty, the default, means never. Each
+/// row opens the same provider/model picker as the chat. The card keeps its own catalog
+/// controller, so searching or marking a model here never moves the chat's picker. The Host
+/// validates every save, and the card reads the stored chain back after each one.
+/// </summary>
+public sealed partial class SettingsView
+{
+    private sealed record ModelFallbackRow(Button Pick, TextBlock Label, Button Remove);
+
+    private ApiService? _modelFallbackApi;
+    private GroupedProviderCatalogController? _modelFallbackCatalogs;
+    private ModelFallbackRow[]? _modelFallbackRows;
+    private IReadOnlyList<ModelFallbackEntry> _modelFallbackChain = [];
+    private int _modelFallbackPicking = -1;
+    private bool _modelFallbackSaving;
+
+    private ModelFallbackRow[] ModelFallbackRows => _modelFallbackRows ??=
+    [
+        new(FirstFallbackButton, FirstFallbackText, FirstFallbackRemoveButton),
+        new(SecondFallbackButton, SecondFallbackText, SecondFallbackRemoveButton),
+    ];
+
+    private void AttachModelFallback(ApiService api)
+    {
+        DisposeModelFallbackCatalogs();
+        _modelFallbackApi = api;
+        _modelFallbackCatalogs = new GroupedProviderCatalogController(new ProviderCatalogService(api));
+        _modelFallbackCatalogs.StateChanged += OnModelFallbackCatalogChanged;
+        _ = LoadModelFallbackAsync();
+    }
+
+    private void DisposeModelFallbackCatalogs()
+    {
+        if (_modelFallbackCatalogs is not { } catalogs) return;
+        catalogs.StateChanged -= OnModelFallbackCatalogChanged;
+        GuiDiagnosticWriter.DisposeInBackground(catalogs, "[SettingsView] Fallback catalog");
+        _modelFallbackCatalogs = null;
+    }
+
+    private async Task LoadModelFallbackAsync()
+    {
+        if (_modelFallbackApi is not { } api) return;
+        var chain = await api.GetModelFallbackChainAsync();
+        if (chain is null)
+        {
+            SetModelFallbackEnabled(false);
+            return;
+        }
+
+        _modelFallbackChain = chain;
+        await LoadModelFallbackProvidersAsync(api);
+        ShowModelFallback();
+    }
+
+    /// <summary>The picker's provider groups: named custom providers, then every Models.dev provider.</summary>
+    private async Task LoadModelFallbackProvidersAsync(ApiService api)
+    {
+        if (_modelFallbackCatalogs is not { } catalogs) return;
+        try
+        {
+            var settings = await api.GetSettingsAsync();
+            var custom = settings?.CustomProviders?
+                .Select(provider => new ModelsDevEntry(CustomProviderPolicy.Backend(provider.Id), provider.DisplayName)) ?? [];
+            var modelsDev = await api.GetModelsDevAsync();
+            await catalogs.SetModelsDevProvidersAsync(
+                custom.Concat(modelsDev.Select(entry => new ModelsDevEntry(entry.Id, entry.Name))).ToArray());
+        }
+        catch (Exception ex)
+        {
+            GuiDiagnosticWriter.AppendTraceLine($"[SettingsView] Fallback providers failed: {ex.GetType().Name}");
+        }
+    }
+
+    private void ShowModelFallback()
+    {
+        for (int index = 0; index < ModelFallbackRows.Length; index++)
+        {
+            var row = ModelFallbackRows[index];
+            var entry = index < _modelFallbackChain.Count ? _modelFallbackChain[index] : null;
+            row.Label.Text = entry is null ? "Choose a model" : $"{entry.Model} · {ProviderName(entry.Backend)}";
+            row.Remove.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
+            row.Remove.IsEnabled = !_modelFallbackSaving;
+            AutomationProperties.SetName(row.Pick,
+                (index == 0 ? "First fallback: " : "Second fallback: ") + row.Label.Text);
+        }
+
+        // The second fallback follows the first: an empty first row would only be skipped.
+        FirstFallbackButton.IsEnabled = !_modelFallbackSaving;
+        SecondFallbackButton.IsEnabled = _modelFallbackChain.Count > 0 && !_modelFallbackSaving;
+        ClearModelFallbackButton.IsEnabled = _modelFallbackChain.Count > 0 && !_modelFallbackSaving;
+    }
+
+    private string ProviderName(string backend) =>
+        (_modelFallbackCatalogs?.CurrentDefinitions ?? ProviderGroupDefinitions.All)
+            .FirstOrDefault(provider => string.Equals(provider.Backend, backend, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(provider.Alias, backend, StringComparison.OrdinalIgnoreCase))?.DisplayName
+        ?? (backend.StartsWith("models.dev:", StringComparison.Ordinal) ? backend["models.dev:".Length..] : backend);
+
+    private void SetModelFallbackEnabled(bool enabled)
+    {
+        foreach (var row in ModelFallbackRows)
+        {
+            row.Pick.IsEnabled = enabled;
+            row.Remove.IsEnabled = enabled;
+        }
+
+        ClearModelFallbackButton.IsEnabled = enabled && _modelFallbackChain.Count > 0;
+    }
+
+    private void OnModelFallbackPickClick(object sender, RoutedEventArgs e)
+    {
+        var index = Array.FindIndex(ModelFallbackRows, row => ReferenceEquals(row.Pick, sender));
+        if (index < 0 || _modelFallbackCatalogs is null) return;
+        _modelFallbackPicking = index;
+        ModelFallbackFlyout.ShowAt((FrameworkElement)sender);
+    }
+
+    private void OnModelFallbackFlyoutOpened(object sender, object e)
+    {
+        ModelFallbackPicker.FocusSearch();
+        ShowModelFallbackStatus(null);
+        // A catalog only fetches while it polls: a child that is not polling is never due.
+        _modelFallbackCatalogs?.SetPollingActive(true);
+        PublishModelFallbackPicker();
+        _ = RefreshModelFallbackCatalogsAsync();
+    }
+
+    private void OnModelFallbackFlyoutClosed(object sender, object e)
+    {
+        _modelFallbackPicking = -1;
+        _modelFallbackCatalogs?.SetSearchText(string.Empty);
+        _modelFallbackCatalogs?.SetPollingActive(false);
+    }
+
+    private async Task RefreshModelFallbackCatalogsAsync()
+    {
+        if (_modelFallbackCatalogs is not { } catalogs || _modelFallbackApi is not { } api) return;
+        try
+        {
+            // Providers added while polling is on start polling with it.
+            if (catalogs.CurrentDefinitions.Count <= ProviderGroupDefinitions.All.Count)
+                await LoadModelFallbackProvidersAsync(api);
+
+            await catalogs.RefreshAsync(force: false);
+        }
+        catch (Exception ex)
+        {
+            GuiDiagnosticWriter.AppendTraceLine($"[SettingsView] Fallback catalog refresh failed: {ex.GetType().Name}");
+        }
+        finally
+        {
+            PublishModelFallbackPicker();
+        }
+    }
+
+    private void OnModelFallbackCatalogChanged(object? sender, GroupedProviderCatalogState state) =>
+        DispatcherQueue.TryEnqueue(PublishModelFallbackPicker);
+
+    private void PublishModelFallbackPicker()
+    {
+        if (_modelFallbackCatalogs is not { } catalogs || _modelFallbackPicking < 0) return;
+        var state = catalogs.State;
+        var marked = _modelFallbackPicking < _modelFallbackChain.Count ? _modelFallbackChain[_modelFallbackPicking] : null;
+        var projection = ProviderModelPickerProjection.Create(
+            state.Catalogs.Values, marked?.Backend ?? string.Empty, marked?.Model ?? string.Empty,
+            state.SearchText, catalogs.CurrentDefinitions);
+        if (projection.Groups.Count == 0 && string.IsNullOrWhiteSpace(state.SearchText))
+            projection = projection with { EmptyStateText = "Loading models…" };
+        ModelFallbackPicker.Apply(projection);
+    }
+
+    private void OnModelFallbackSearchTextChanged(object? sender, string searchText) =>
+        _modelFallbackCatalogs?.SetSearchText(searchText);
+
+    private void OnModelFallbackDismissRequested(object? sender, EventArgs e) => ModelFallbackFlyout.Hide();
+
+    private async void OnModelFallbackModelSelected(object? sender, ProviderModelSelectionEventArgs e)
+    {
+        // Read before Hide: closing the flyout ends the pick.
+        int index = _modelFallbackPicking;
+        ModelFallbackFlyout.Hide();
+        if (index < 0) return;
+        if (ModelFallbackChainSetting.RepeatsAnotherRow(_modelFallbackChain, index, e.Backend, e.Model))
+        {
+            // Saving would quietly drop the repeat; say why the row did not change instead.
+            ShowModelFallbackStatus("That model is already in the list. Pick a different model or provider.");
+            return;
+        }
+
+        var rows = _modelFallbackChain.Select(entry => ((string?)entry.Backend, (string?)entry.Model)).ToList();
+        while (rows.Count <= index) rows.Add((null, null));
+        rows[index] = (e.Backend, e.Model);
+        await SaveModelFallbackAsync(ModelFallbackChainSetting.FromRows(rows));
+    }
+
+    private async void OnModelFallbackRemoveClick(object sender, RoutedEventArgs e)
+    {
+        var index = Array.FindIndex(ModelFallbackRows, row => ReferenceEquals(row.Remove, sender));
+        if (index < 0) return;
+        await SaveModelFallbackAsync(_modelFallbackChain.Where((_, i) => i != index).ToArray());
+    }
+
+    private async void OnClearModelFallbackClick(object sender, RoutedEventArgs e) =>
+        await SaveModelFallbackAsync([]);
+
+    private async Task SaveModelFallbackAsync(IReadOnlyList<ModelFallbackEntry> chain)
+    {
+        if (_modelFallbackApi is not { } api) return;
+        _modelFallbackSaving = true;
+        SetModelFallbackEnabled(false);
+        string? code;
+        try
+        {
+            code = await api.SaveModelFallbackChainAsync(chain);
+        }
+        finally
+        {
+            _modelFallbackSaving = false;
+        }
+
+        ShowModelFallbackStatus(code is null ? null : "Ru could not save the fallback models.");
+        await LoadModelFallbackAsync();
+    }
+
+    private void ShowModelFallbackStatus(string? message)
+    {
+        ModelFallbackStatus.Text = message ?? string.Empty;
+        ModelFallbackStatus.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+}

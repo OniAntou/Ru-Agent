@@ -61,7 +61,8 @@ internal static class AgentActivityReplayLoader
                             run.IsTerminal ? replay.NextBeforeSequence : null,
                             run.IsTerminal ? replay.OlderCount : 0,
                             run.CreatedAt,
-                            EndedAt(run));
+                            EndedAt(run),
+                            FallbackNotice(run));
                 }
                 finally
                 {
@@ -83,7 +84,10 @@ internal static class AgentActivityReplayLoader
 
     private static SessionRunReplay EmptyReplay(ApiService.SessionRunRef run) =>
         new(run.RunId, Array.Empty<AgentActivityItem>(), Array.Empty<ApiService.RunTranscriptEntry>(),
-            StartedAt: run.CreatedAt, EndedAt: EndedAt(run));
+            StartedAt: run.CreatedAt, EndedAt: EndedAt(run), ModelFallbackNotice: FallbackNotice(run));
+
+    private static string? FallbackNotice(ApiService.SessionRunRef run) =>
+        run.ModelFallbackSourceCode is { } code ? ModelFallbackPresentation.Notice(run.ProviderModel, run.ProviderBackend, code) : null;
 
     /// <summary>A run still working has no end yet: its live feed settles the turn.</summary>
     private static DateTimeOffset? EndedAt(ApiService.SessionRunRef run) =>

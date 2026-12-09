@@ -37,7 +37,10 @@ namespace RuApp.Services
             bool IsTerminal,
             string Status,
             DateTimeOffset? CreatedAt,
-            DateTimeOffset? TerminalAt);
+            DateTimeOffset? TerminalAt,
+            string? ProviderModel = null,
+            string? ModelFallbackSourceCode = null,
+            string? ProviderBackend = null);
 
         /// <summary>
         /// The stored permission preset for one session, with its monotonic
@@ -125,7 +128,14 @@ namespace RuApp.Services
                             IsRunTerminal(status),
                             status,
                             ReadTimestamp(item, "created_at"),
-                            ReadTimestamp(item, "terminal_at")));
+                            ReadTimestamp(item, "terminal_at"),
+                            ReadString(item, "provider_model"),
+                            // A run the Host created as a model fallback (ADR 0066).
+                            item.TryGetProperty("model_fallback", out var fallback)
+                                && fallback.ValueKind == JsonValueKind.Object
+                                ? ReadString(fallback, "source_code")
+                                : null,
+                            ReadString(item, "provider_backend")));
                     }
                 }
 
@@ -174,6 +184,13 @@ namespace RuApp.Services
 
             return null;
         }
+
+        /// <summary>A nonblank string property, or null.</summary>
+        private static string? ReadString(JsonElement item, string name) =>
+            item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(value.GetString())
+                ? value.GetString()
+                : null;
 
         /// <summary>
         /// Reads one ISO-8601 timestamp off a wire object, or null when the field is

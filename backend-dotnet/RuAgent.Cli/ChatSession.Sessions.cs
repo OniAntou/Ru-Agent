@@ -59,7 +59,9 @@ public sealed partial class AgentCommands
             writePrompt ??= WriteReplayPrompt;
             foreach (var turn in loaded)
             {
-                foreach (var prompt in turn.Prompts)
+                var (fallbackNotice, prompts) = ChatSessionTurnReplay.PromptRows(turn);
+                if (fallbackNotice is not null) renderer.Note(fallbackNotice, Tui.TuiToken.Warn);
+                foreach (var prompt in prompts)
                 {
                     writePrompt(prompt);
                 }

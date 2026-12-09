@@ -602,12 +602,33 @@
                               ContentTemplate="{StaticResource AgentActivityTemplate}" />
         </DataTemplate>
 
+        <!-- A model fallback (ADR 0066): one quiet line where the repeated request would sit. -->
+        <DataTemplate x:Key="ModelFallbackNoticeTemplate" x:DataType="models:ChatMessageItem">
+            <Grid Margin="0,20,0,0" HorizontalAlignment="Stretch">
+                <StackPanel MaxWidth="{x:Bind ContentWidth, Mode=OneWay}"
+                            HorizontalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                    <FontIcon Glyph="&#xE8AB;"
+                              FontSize="{StaticResource RuFontSize12}"
+                              VerticalAlignment="Center"
+                              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="{x:Bind Content, Mode=OneWay}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
         <views:AssistantSegmentTemplateSelector x:Key="AssistantSegmentSelector"
                                                        TextTemplate="{StaticResource AssistantTextSegmentTemplate}"
                                                        ActivityTemplate="{StaticResource AssistantActivitySegmentTemplate}" />
 
         <views:ChatMessageTemplateSelector x:Key="ChatTemplateSelector"
                                            UserTemplate="{StaticResource UserMessageTemplate}"
+                                           NoticeTemplate="{StaticResource ModelFallbackNoticeTemplate}"
                                            AssistantTemplate="{StaticResource AssistantMessageTemplate}" />
     </UserControl.Resources>
 

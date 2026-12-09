@@ -113,6 +113,7 @@ namespace RuApp.Views
             LoadNotificationPreferences();
             _autoCompactApi = apiService;
             _ = LoadAutoCompactAsync();
+            AttachModelFallback(apiService);
         }
 
         public Task RefreshProviderCatalogAsync()
@@ -120,6 +121,7 @@ namespace RuApp.Views
             // Called each time Settings opens: a local server may have started since (ADR 0063).
             _ = ViewModel.DetectLocalModelsCommand.ExecuteAsync(null);
             _ = LoadAutoCompactAsync();
+            _ = LoadModelFallbackAsync();
             return ViewModel.RefreshCatalogAsync();
         }
 
@@ -387,6 +389,7 @@ namespace RuApp.Views
 
             ViewModel.Dispose();
             DisposeOwnedProviderCatalogController();
+            DisposeModelFallbackCatalogs();
         }
 
         /// <summary>

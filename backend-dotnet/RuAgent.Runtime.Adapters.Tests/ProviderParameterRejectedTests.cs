@@ -93,6 +93,46 @@ public sealed class ProviderParameterRejectedTests
         Assert.Equal("reasoning_effort_unsupported", error.Code);
     }
 
+    private const string EmptyBalance =
+        """{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. upstream-detail-7f3a"}}""";
+
+    [Fact]
+    public async Task An_anthropic_empty_balance_400_is_a_payment_failure()
+    {
+        using var http = new HttpClient(new StaticHandler(EmptyBalance));
+        var request = new ModelRequest("test-model", "system", "hello", [], new JsonObject(),
+            new Uri("https://api.example.invalid/v1/messages"), "synthetic", 1024);
+
+        var error = await Assert.ThrowsAsync<ModelProviderException>(async () =>
+        {
+            await foreach (var _ in new AnthropicMessagesModelProvider(http).GenerateAsync(request, default)) { }
+        });
+
+        // A named payment failure, so the run says to top up and may follow the fallback chain (ADR 0066).
+        Assert.Equal("provider_payment_required", error.Code);
+        Assert.False(error.Retryable);
+        Assert.DoesNotContain(Secret, error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(EmptyBalance)]
+    [InlineData("""{"error":{"message":"Provider returned error","metadata":{"raw":"{\"error\":{\"message\":\"Your credit balance is too low to access the Anthropic API.\"}}"}}}""")]
+    public async Task A_gateway_relaying_an_empty_balance_is_a_payment_failure(string body)
+    {
+        var error = await Assert.ThrowsAsync<ModelProviderException>(() => ChatAsync(body, new JsonObject()));
+
+        Assert.Equal("provider_payment_required", error.Code);
+    }
+
+    [Fact]
+    public async Task Other_credit_wording_stays_generic()
+    {
+        var error = await Assert.ThrowsAsync<ModelProviderException>(() =>
+            ChatAsync("""{"error":{"message":"credit card field is invalid"}}""", new JsonObject(), maximumOutputTokens: null));
+
+        Assert.Equal("http_error", error.Code);
+    }
+
     private static JsonObject Effort() => new() { ["reasoning_effort"] = "max" };
 
     private static async Task ChatAsync(string body, JsonObject settings, int? maximumOutputTokens = 8192)

@@ -121,6 +121,28 @@ public static class ProviderAliases
     /// The named entry a value refers to, matched case-insensitively against its
     /// spoken names, canonical backend and client alias.
     /// </summary>
+    /// <summary>
+    /// A short name for a stored backend, for a line that names where a run ran: a named
+    /// alias's display name, a Models.dev provider's catalog id, or a custom provider's id.
+    /// Clients with the catalog's display names may show those instead.
+    /// </summary>
+    public static string ShortName(string backend)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        if (NormalizeModelsDev(backend) is { } catalog)
+        {
+            return TryGet(catalog, out var named) && named.Backend == catalog
+                ? named.DisplayName
+                : catalog[ModelsDevPrefix.Length..];
+        }
+
+        if (TryGet(backend, out var entry)) return entry.DisplayName;
+        const string customPrefix = "custom:";
+        return backend.StartsWith(customPrefix, StringComparison.OrdinalIgnoreCase) && backend.Length > customPrefix.Length
+            ? backend[customPrefix.Length..]
+            : backend;
+    }
+
     public static bool TryGet(string? value, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ProviderAliasEntry? entry)
     {
         entry = null;

@@ -43,6 +43,7 @@ internal static class RunActivityPageMerger
         }
 
         var transcript = joined.OrderBy(entry => entry.Sequence).ToArray();
-        return new SessionRunReplay(shown.RunId, activities, transcript, older.NextBeforeSequence, older.OlderCount, shown.StartedAt, shown.EndedAt);
+        return new SessionRunReplay(shown.RunId, activities, transcript, older.NextBeforeSequence, older.OlderCount,
+            shown.StartedAt, shown.EndedAt, shown.ModelFallbackNotice);
     }
 }

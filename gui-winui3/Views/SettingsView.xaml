@@ -270,6 +270,91 @@
                         </Grid>
                     </Border>
 
+                    <!-- Model fallback (ADR 0066): the models a run moves to, in order, when it
+                         ends on a quota, payment or rate limit. Empty means never. -->
+                    <Border Style="{StaticResource FluentCardStyle}">
+                        <StackPanel Spacing="12">
+                            <!-- The chat's provider/model picker, fed by this card's own catalogs. -->
+                            <FlyoutBase.AttachedFlyout>
+                                <Flyout x:Name="ModelFallbackFlyout" Placement="Bottom" AreOpenCloseAnimationsEnabled="False"
+                                        Opened="OnModelFallbackFlyoutOpened" Closed="OnModelFallbackFlyoutClosed">
+                                    <Flyout.FlyoutPresenterStyle>
+                                        <Style TargetType="FlyoutPresenter">
+                                            <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
+                                            <Setter Property="BorderThickness" Value="0" />
+                                            <Setter Property="CornerRadius" Value="{StaticResource AppModalCornerRadius}" />
+                                            <Setter Property="Padding" Value="4" />
+                                            <Setter Property="Width" Value="352" />
+                                            <Setter Property="MinWidth" Value="352" />
+                                            <Setter Property="MaxWidth" Value="352" />
+                                            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                                            <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+                                            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+                                            <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+                                        </Style>
+                                    </Flyout.FlyoutPresenterStyle>
+                                    <views:ProviderModelPicker x:Name="ModelFallbackPicker"
+                                                               Width="344"
+                                                               SearchTextChanged="OnModelFallbackSearchTextChanged"
+                                                               ModelSelected="OnModelFallbackModelSelected"
+                                                               DismissRequested="OnModelFallbackDismissRequested" />
+                                </Flyout>
+                            </FlyoutBase.AttachedFlyout>
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock x:Name="ModelFallbackLabel" Text="Model fallback" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="When a model runs out of quota or credit, or stays rate limited, Ru retries the same request with the next model here and keeps the chat on it. Leave both empty to never switch models."
+                                               Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock x:Name="ModelFallbackStatus" Style="{StaticResource SettingDescStyle}"
+                                               Visibility="Collapsed"
+                                               Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                                </StackPanel>
+                                <Button x:Name="ClearModelFallbackButton" Grid.Column="1" Content="Clear" VerticalAlignment="Center"
+                                        IsEnabled="False" Click="OnClearModelFallbackClick" />
+                            </Grid>
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="44">
+                                <TextBlock x:Name="FirstFallbackLabel" Text="First fallback" VerticalAlignment="Center"
+                                           Style="{StaticResource SettingLabelStyle}" />
+                                <Button x:Name="FirstFallbackButton" Grid.Column="1" Width="320" VerticalAlignment="Center"
+                                        HorizontalContentAlignment="Stretch" IsEnabled="False"
+                                        Click="OnModelFallbackPickClick">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBlock x:Name="FirstFallbackText" Text="Choose a model"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
+                                                  VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                    </Grid>
+                                </Button>
+                                <Button x:Name="FirstFallbackRemoveButton" Grid.Column="2" VerticalAlignment="Center"
+                                        Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
+                                        AutomationProperties.Name="Remove first fallback"
+                                        ToolTipService.ToolTip="Remove">
+                                    <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" />
+                                </Button>
+                            </Grid>
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="44">
+                                <TextBlock x:Name="SecondFallbackLabel" Text="Second fallback" VerticalAlignment="Center"
+                                           Style="{StaticResource SettingLabelStyle}" />
+                                <Button x:Name="SecondFallbackButton" Grid.Column="1" Width="320" VerticalAlignment="Center"
+                                        HorizontalContentAlignment="Stretch" IsEnabled="False"
+                                        Click="OnModelFallbackPickClick">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBlock x:Name="SecondFallbackText" Text="Choose a model"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
+                                                  VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                    </Grid>
+                                </Button>
+                                <Button x:Name="SecondFallbackRemoveButton" Grid.Column="2" VerticalAlignment="Center"
+                                        Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
+                                        AutomationProperties.Name="Remove second fallback"
+                                        ToolTipService.ToolTip="Remove">
+                                    <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" />
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <!-- When the Host compacts a run's context. Automatic is 80% of the
                          model's window; a custom trigger can only move that earlier. -->
                     <Border Style="{StaticResource FluentCardStyle}">

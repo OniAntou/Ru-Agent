@@ -362,6 +362,12 @@ Implementation: [providers](docs/architecture/providers.md#run-provider-selectio
 _Avoid_: current settings as restart fallback
 
 
+**Model Fallback**:
+A new run, on the next model of the user's own fallback chain (up to two models, empty by default), that repeats the request of a run which failed on a quota, payment or rate limit. The Host decides eligibility and the model; an attached client only asks for it. Each fallback run is pinned on its own and named in the transcript; nothing inside a run is substituted.
+Implementation: [providers](docs/architecture/providers.md#model-fallback).
+_Avoid_: automatic retry on another backend, silent model switch, fallback within a run
+
+
 **Provider Continuation**:
 Encrypted internal provider-native state bound to an exact run, model step and native call batch. It is excluded from visible history, clients, portable handoffs and telemetry. The only reader outside its run is a Native Continuation of that run, under the same provider, model and account, which replays it to the provider that produced it.
 Implementation: [providers](docs/architecture/providers.md#provider-continuation).

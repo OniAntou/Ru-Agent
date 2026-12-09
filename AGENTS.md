@@ -14,7 +14,9 @@ code and tests you change; [CONTEXT.md](CONTEXT.md) owns domain terms,
   keeps orchestration and the `ask_user`/`advisor` interceptions.
 - **No silent substitution.** Provider, model, protocol and tool identities stay
   pinned for a run. Failures end with a bounded named code; never fall back to
-  another identity or add a user Continue gate.
+  another identity or add a user Continue gate. The one exception is the user's
+  own model fallback chain (ADR 0066): after a limit failure the Host may start a
+  new, separately pinned run on the next model, and the transcript shows it.
 - **Permissions are explicit and scoped.** Approvals are session-scoped,
   single-use and bound to canonical arguments. `full_access` treats structured
   protected paths as ordinary targets; never widen permissions to make a test pass.

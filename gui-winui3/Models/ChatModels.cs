@@ -426,7 +426,12 @@ namespace RuApp.Models
 
         public bool ShowContent => !ShowTypingDots;
 
-        public string RoleLabel => Role == "assistant" ? "Ru" : "You";
+        public string RoleLabel => Role switch
+        {
+            "assistant" => "Ru",
+            Services.ModelFallbackPresentation.Role => "Model fallback",
+            _ => "You",
+        };
 
         private const int AutomationExcerptChars = 120;
 

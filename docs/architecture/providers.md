@@ -368,6 +368,25 @@ marker fails closed as `provider_selection_invalid`, and children inherit it
 with the parent's selection but never consult. Settings saves carry the two
 fields together: two strings select, two nulls clear, a half is rejected.
 
+## Model Fallback
+
+The user's `model_fallback_chain` setting ([ADR 0066](../adr/0066-user-configured-model-fallback.md))
+lists up to two `{backend, model}` pairs, empty by default. A new root pin stores the chain
+without the run's own model as the `_ru_model_fallback_v1` marker (`{hop, remaining}`); no
+chain means no marker. The marker is removed before options reach a provider, and a
+malformed one fails closed as `provider_selection_invalid`.
+
+A run that ends with `provider_quota_exhausted`, `provider_payment_required` or
+`provider_rate_limited` reports `model_fallback_available` while its marker has a
+candidate left and no fallback run exists. A client follows it with
+`fallback_of_run_id`. The Host then checks each candidate in order and creates a run on
+the first that still resolves to a catalog model with the source
+run's prompt and images, records `agent_run_model_fallbacks`, and pins the remaining
+chain for that run rather than the current setting. Candidates that no longer resolve
+are skipped and count as hops, and so is a text-only candidate when the source model
+read the request's images; a chain never reaches past hop 2. The new run is an
+ordinary pinned run; nothing in the failed run changes.
+
 ## ChatGPT Plan
 
 The `ChatGPT` provider (alias `chatgpt`) runs on the signed-in user's ChatGPT

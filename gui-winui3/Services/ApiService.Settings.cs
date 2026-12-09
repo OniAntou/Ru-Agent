@@ -134,6 +134,43 @@ namespace RuApp.Services
             }
         }
 
+        /// <summary>The saved model fallback chain (ADR 0066), or null when settings could not be read.</summary>
+        public async Task<IReadOnlyList<ModelFallbackEntry>?> GetModelFallbackChainAsync()
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(await _httpClient.GetStringAsync($"{_baseUrl}/settings"));
+                return ModelFallbackChainSetting.Read(document.RootElement);
+            }
+            catch (Exception ex)
+            {
+                LogApiError("GetModelFallbackChainAsync", ex);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Saves only the model fallback chain; an empty chain clears it. Returns null when
+        /// saved, otherwise the Host's rejection code.
+        /// </summary>
+        public async Task<string?> SaveModelFallbackChainAsync(IReadOnlyList<ModelFallbackEntry> chain)
+        {
+            try
+            {
+                using var response = await _httpClient.PostAsJsonAsync(
+                    $"{_baseUrl}/settings", ModelFallbackChainSetting.Payload(chain));
+                if (await HasOkEnvelopeAsync(response)) return null;
+                var code = await RejectionCodeAsync(response);
+                GuiDiagnosticWriter.WriteGuiError("model_fallback_save", code);
+                return code;
+            }
+            catch (Exception ex)
+            {
+                LogApiError("SaveModelFallbackChainAsync", ex);
+                return "request_failed";
+            }
+        }
+
         /// <summary>Saves only the browser persistent-profile opt-in; it applies to new runs (ADR 0055).</summary>
         public async Task<bool> SaveBrowserProfileAsync(bool enabled)
         {

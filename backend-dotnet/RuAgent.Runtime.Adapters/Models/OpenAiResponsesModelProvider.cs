@@ -317,6 +317,8 @@ public sealed partial class OpenAiResponsesModelProvider : IModelProvider, IMode
     {
         var error = await ModelContextOverflowError.ReadErrorAsync(response, cancellationToken).ConfigureAwait(false);
         if (ModelContextOverflowError.IsError(error)) return new ModelProviderException(ModelContextOverflowError.Code, false);
+        if (ModelContextOverflowError.IsCreditExhausted(error))
+            return new ModelProviderException(ModelContextOverflowError.PaymentRequiredCode, false);
         if (request.ProviderWebSearch && ModelContextOverflowError.IsWebSearchUnavailable(error))
             return new ModelProviderException(ModelContextOverflowError.WebSearchUnavailableCode, false);
         if (request.Settings["reasoning"] is JsonObject && ModelContextOverflowError.IsReasoningEffortRejected(error))

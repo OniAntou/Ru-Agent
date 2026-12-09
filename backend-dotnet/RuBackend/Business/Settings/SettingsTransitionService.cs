@@ -413,6 +413,7 @@ public sealed partial class SettingsTransitionService : ISettingsTransitionServi
         Providers.BrowserPolicy.Apply(payload, raw);
         Providers.ProviderWebSearchPolicy.Apply(payload, raw);
         Providers.WebSearchProviderSettings.Apply(payload, raw);
+        Providers.ModelFallbackPolicy.Apply(payload, raw);
         CustomProviders.Apply(payload, raw);
         // The advisor is chosen per session now (PUT /agent/v1/sessions/{id}/advisor); a
         // global choice an older build saved is dropped, and a save that still sends one is

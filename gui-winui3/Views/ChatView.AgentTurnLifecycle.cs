@@ -154,6 +154,10 @@ namespace RuApp.Views
             RestoreWaitingSteerCopies();
             ShowRetainedSteerNotice();
 
+            // A turn that failed on a limit goes on with the next fallback model first
+            // (ADR 0066); that turn's own completion drains the queue.
+            if (await TryStartModelFallbackAsync(runId, cancellationToken)) return;
+
             // Queued turns waited for exactly this moment: the previous turn is over
             // and its transcript is settled, so the next one may start.
             await DrainQueuedTurnsAsync(cancellationToken);

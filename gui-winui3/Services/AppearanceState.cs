@@ -29,11 +29,12 @@ public sealed class AppearanceState
 
     public event EventHandler? Changed;
 
-    /// <summary>True when the fonts or corner style differ from what this launch applied.</summary>
+    /// <summary>True when the fonts, font scale or corner style differ from what this launch applied.</summary>
     public bool RestartPending =>
         !string.Equals(Current.UiFont, StartupPreferences.UiFont, StringComparison.Ordinal)
         || !string.Equals(Current.CodeFont, StartupPreferences.CodeFont, StringComparison.Ordinal)
-        || Current.CornerStyle != StartupPreferences.CornerStyle;
+        || Current.CornerStyle != StartupPreferences.CornerStyle
+        || Current.FontScale != StartupPreferences.FontScale;
 
     /// <summary>The background file's full path, or null when there is none or it went missing.</summary>
     public string? BackgroundPath => Current.HasBackground ? Media.Resolve(Current.BackgroundFile) : null;

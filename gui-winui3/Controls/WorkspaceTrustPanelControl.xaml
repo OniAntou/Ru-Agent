@@ -27,7 +27,7 @@
             <StackPanel Spacing="8">
                 <TextBlock x:Name="TitleText"
                            FontFamily="{StaticResource RuUiFontFamily}"
-                           FontSize="14"
+                           FontSize="{StaticResource RuFontSize14}"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource RuInkBrush}"
                            VerticalAlignment="Center"
@@ -35,7 +35,7 @@
                 <TextBlock x:Name="ContentText"
                            TextWrapping="Wrap"
                            FontFamily="{StaticResource RuUiFontFamily}"
-                           FontSize="13"
+                           FontSize="{StaticResource RuFontSize13}"
                            LineHeight="19"
                            Foreground="{StaticResource RuMutedBrush}" />
 
@@ -43,7 +43,7 @@
                         CornerRadius="{StaticResource AppInsetCornerRadius}"
                         Padding="10,8">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                        <FontIcon Glyph="&#xE8B7;" FontSize="14"
+                        <FontIcon Glyph="&#xE8B7;" FontSize="{StaticResource RuFontSize14}"
                                   Foreground="{StaticResource RuMutedBrush}"
                                   VerticalAlignment="Top" Margin="0,1,0,0"
                                   AutomationProperties.AccessibilityView="Raw" />
@@ -52,14 +52,14 @@
                                    TextWrapping="Wrap"
                                    IsTextSelectionEnabled="True"
                                    FontFamily="{StaticResource RuMonoFontFamily}"
-                                   FontSize="12"
+                                   FontSize="{StaticResource RuFontSize12}"
                                    LineHeight="17"
                                    Foreground="{StaticResource RuInkBrush}" />
                     </Grid>
                 </Border>
 
                 <Grid x:Name="WarningRow" Visibility="Collapsed" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                    <FontIcon Glyph="&#xE7BA;" FontSize="13"
+                    <FontIcon Glyph="&#xE7BA;" FontSize="{StaticResource RuFontSize13}"
                               Foreground="{StaticResource RuWarningBrush}"
                               VerticalAlignment="Top" Margin="0,2,0,0"
                               AutomationProperties.AccessibilityView="Raw" />
@@ -67,7 +67,7 @@
                                Grid.Column="1"
                                TextWrapping="Wrap"
                                FontFamily="{StaticResource RuUiFontFamily}"
-                               FontSize="12.5"
+                               FontSize="{StaticResource RuFontSize12_5}"
                                LineHeight="18"
                                Foreground="{StaticResource RuInkBrush}" />
                 </Grid>
@@ -85,7 +85,7 @@
                             Height="32">
                         <TextBlock Text="Cancel"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="12.5"
+                                   FontSize="{StaticResource RuFontSize12_5}"
                                    FontWeight="Medium"
                                    Foreground="{StaticResource RuInkBrush}" />
                     </Button>
@@ -100,7 +100,7 @@
                             Height="32">
                         <TextBlock x:Name="ApproveLabel"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="12.5"
+                                   FontSize="{StaticResource RuFontSize12_5}"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource RuSurfaceBrush}" />
                     </Button>

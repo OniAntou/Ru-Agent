@@ -1,4 +1,5 @@
 using Markdig.Extensions.TaskLists;
+using RuApp.Services;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.Mathematics;
 using Markdig.Extensions.Footnotes;
@@ -290,7 +291,7 @@ namespace RuApp.Controls
 
                 var copy = new Button
                 {
-                    Content = new FontIcon { Glyph = "\uE8C8", FontSize = 12 },
+                    Content = new FontIcon { Glyph = "\uE8C8", FontSize = AppearanceResources.ScaleFont(12) },
                     Style = (Style?)Application.Current?.Resources["RuToolbarButtonStyle"],
                     Padding = new Thickness(6, 4, 6, 4),
                     Tag = presentation.FullText,

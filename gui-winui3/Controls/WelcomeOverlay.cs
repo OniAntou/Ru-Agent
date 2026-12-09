@@ -38,12 +38,12 @@ public sealed partial class WelcomeOverlay : Grid, IDisposable
         BuildMark();
         _wordmark = new TextBlock
         {
-            Text = "Ru Agent", FontFamily = font, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+            Text = "Ru Agent", FontFamily = font, FontSize = AppearanceResources.ScaleFont(15), FontWeight = Microsoft.UI.Text.FontWeights.Medium,
             HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 16),
         };
         _statusLabel = new TextBlock
         {
-            Text = "Getting Ru ready…", FontFamily = font, FontSize = 13,
+            Text = "Getting Ru ready…", FontFamily = font, FontSize = AppearanceResources.ScaleFont(13),
             TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
             LineHeight = 20, MinHeight = 20,
             // Laid out from the start so revealing it never moves the mark; automation reads it throughout.
@@ -52,13 +52,13 @@ public sealed partial class WelcomeOverlay : Grid, IDisposable
         AutomationProperties.SetLiveSetting(_statusLabel, AutomationLiveSetting.Polite);
         _slowHint = new TextBlock
         {
-            Text = "Still starting. This is taking longer than usual.", FontFamily = font, FontSize = 12,
+            Text = "Still starting. This is taking longer than usual.", FontFamily = font, FontSize = AppearanceResources.ScaleFont(12),
             TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
             Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed,
         };
         _continueButton = new Button
         {
-            Content = "Open app", FontFamily = font, FontSize = 13,
+            Content = "Open app", FontFamily = font, FontSize = AppearanceResources.ScaleFont(13),
             Padding = new Thickness(18, 8, 18, 8), MinHeight = 36,
             Margin = new Thickness(0, 24, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
             Visibility = Visibility.Collapsed,
@@ -89,7 +89,7 @@ public sealed partial class WelcomeOverlay : Grid, IDisposable
         Children.Add(contentScroller);
         _versionLabel = new TextBlock
         {
-            Text = RuAgent.Updates.InstalledRelease.SoftwareVersion, FontFamily = font, FontSize = 11,
+            Text = RuAgent.Updates.InstalledRelease.SoftwareVersion, FontFamily = font, FontSize = AppearanceResources.ScaleFont(11),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(16, 0, 0, 12),
         };

@@ -55,26 +55,26 @@
         <Grid Grid.Row="0" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" Margin="0,0,0,16" VerticalAlignment="Center">
             <StackPanel x:Name="HeaderTitlePanel" Grid.Row="0" Grid.Column="0" Spacing="4">
                 <TextBlock Text="Activity Timeline" Style="{StaticResource RuViewHeaderStyle}"/>
-                <TextBlock Text="Review recent chat activity and the events recorded earlier" FontSize="13" Foreground="{StaticResource AppTextSecondaryBrush}"/>
+                <TextBlock Text="Review recent chat activity and the events recorded earlier" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource AppTextSecondaryBrush}"/>
             </StackPanel>
 
             <StackPanel x:Name="HeaderActionsPanel" Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
-            <ToggleButton x:Name="FilterChat" Content="Chat" FontSize="12.5" Padding="14,6" Margin="0"
+            <ToggleButton x:Name="FilterChat" Content="Chat" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
                           Checked="OnFilterToggled" Unchecked="OnFilterToggled" Foreground="{StaticResource RuInfoBrush}"
                           Background="{StaticResource AppAccentSubtleBrush}" BorderBrush="{StaticResource RuInfoBrush}" BorderThickness="1"
                           CornerRadius="{StaticResource AppControlCornerRadius}"/>
 
-            <ToggleButton x:Name="FilterEmotion" Content="Emotion" FontSize="12.5" Padding="14,6" Margin="0"
+            <ToggleButton x:Name="FilterEmotion" Content="Emotion" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
                           Checked="OnFilterToggled" Unchecked="OnFilterToggled" Foreground="{StaticResource RuVioletBrush}"
                           Background="{StaticResource AppAccentSubtleBrush}" BorderBrush="{StaticResource RuVioletBrush}" BorderThickness="1"
                           CornerRadius="{StaticResource AppControlCornerRadius}"/>
 
-            <ToggleButton x:Name="FilterVts" Content="VTS" FontSize="12.5" Padding="14,6" Margin="0"
+            <ToggleButton x:Name="FilterVts" Content="VTS" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
                           Checked="OnFilterToggled" Unchecked="OnFilterToggled" Foreground="{StaticResource RuPinkBrush}"
                           Background="{StaticResource AppAccentSubtleBrush}" BorderBrush="{StaticResource RuPinkBrush}" BorderThickness="1"
                           CornerRadius="{StaticResource AppControlCornerRadius}"/>
 
-            <Button x:Name="ClearButton" Content="Clear Logs" FontSize="12.5" Padding="14,6" Margin="0"
+            <Button x:Name="ClearButton" Content="Clear Logs" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
                     Click="OnClearClicked" Foreground="{StaticResource AppDangerBrush}" Background="{StaticResource AppDangerSubtleBrush}"
                     BorderBrush="{StaticResource AppDangerBrush}" BorderThickness="1" CornerRadius="{StaticResource AppControlCornerRadius}"
                     HorizontalAlignment="Right"/>
@@ -113,27 +113,27 @@
 
                                 <!-- Time -->
                                 <TextBlock Grid.Column="1" Text="{Binding Time}" FontFamily="Consolas, Cascadia Code, Courier New"
-                                           FontSize="12" Foreground="{StaticResource AppTextTertiaryBrush}" VerticalAlignment="Top" Margin="0,3,8,0"/>
+                                           FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource AppTextTertiaryBrush}" VerticalAlignment="Top" Margin="0,3,8,0"/>
 
                                 <!-- Type badge -->
                                 <Border Grid.Column="2" Background="{Binding LabelBrush}" CornerRadius="6"
                                         Padding="8,2" Margin="0,1,12,0" VerticalAlignment="Top">
-                                    <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold"
+                                    <TextBlock Text="{Binding Badge}" FontSize="{StaticResource RuFontSize11}" FontWeight="SemiBold"
                                                Foreground="#FFFFFF"/>
                                 </Border>
 
                                 <!-- Content + Detail -->
                                 <StackPanel Grid.Column="3" MinWidth="0">
                                     <TextBlock Text="{Binding Content}" TextWrapping="Wrap" Foreground="{StaticResource AppTextPrimaryBrush}"
-                                               FontSize="13.5" VerticalAlignment="Top" Margin="0,2,0,4"/>
+                                               FontSize="{StaticResource RuFontSize13_5}" VerticalAlignment="Top" Margin="0,2,0,4"/>
 
                                     <Border Background="{StaticResource RuCanvasBrush}" BorderBrush="{StaticResource AppCardBorderBrush}" BorderThickness="1"
                                             CornerRadius="6" Padding="12,10" Margin="0,6,0,4"
                                             Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel Spacing="4">
-                                            <TextBlock Text="DATA DETAILS" FontSize="10" Foreground="{StaticResource AppAccentHoverBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="DATA DETAILS" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource AppAccentHoverBrush}" FontWeight="SemiBold"/>
                                             <TextBlock Text="{Binding Detail}" FontFamily="Consolas, Cascadia Code, Courier New"
-                                                       FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"/>
+                                                       FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>

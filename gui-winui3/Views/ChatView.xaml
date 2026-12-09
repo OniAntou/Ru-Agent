@@ -83,8 +83,8 @@
                                 CornerRadius="{StaticResource AppPillCornerRadius}" Padding="10,5"
                                 ToolTipService.ToolTip="The images were stored with this turn but are not displayed after reopening the conversation.">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xEB9F;" FontSize="12" Foreground="{StaticResource RuMutedBrush}" />
-                                <TextBlock Text="{x:Bind MissingImagesLabel, Mode=OneWay}" FontSize="11"
+                                <FontIcon Glyph="&#xEB9F;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
+                                <TextBlock Text="{x:Bind MissingImagesLabel, Mode=OneWay}" FontSize="{StaticResource RuFontSize11}"
                                            Foreground="{StaticResource RuMutedBrush}" />
                             </StackPanel>
                         </Border>
@@ -123,10 +123,10 @@
                                                     BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
                                                     Padding="10,6">
                                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                                    <FontIcon Glyph="{x:Bind FileIconGlyph, Mode=OneWay}" FontSize="16" Foreground="{StaticResource RuAccentBrush}" />
+                                                    <FontIcon Glyph="{x:Bind FileIconGlyph, Mode=OneWay}" FontSize="{StaticResource RuFontSize16}" Foreground="{StaticResource RuAccentBrush}" />
                                                     <StackPanel Spacing="1">
-                                                        <TextBlock Text="{x:Bind FileName, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" MaxWidth="180" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{x:Bind FormattedSize, Mode=OneWay}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                                                        <TextBlock Text="{x:Bind FileName, Mode=OneWay}" FontSize="{StaticResource RuFontSize13}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" MaxWidth="180" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{x:Bind FormattedSize, Mode=OneWay}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Border>
@@ -149,7 +149,7 @@
                         <StackPanel x:Name="UserMessageActions" Opacity="0" Height="24" Margin="0,-8,0,0"
                                     Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
                             <TextBlock Text="{x:Bind SentTimeLabel, Mode=OneWay}"
-                                       FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                                       FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11_5}"
                                        Foreground="{StaticResource RuMutedBrush}"
                                        VerticalAlignment="Center" />
                             <!-- The same rewind as the context menu's "Rewind to here", one click away. -->
@@ -161,7 +161,7 @@
                                     Visibility="{x:Bind CanRewind, Converter={StaticResource BoolToVisibilityConverter}}"
                                     AutomationProperties.Name="Rewind to this message"
                                     ToolTipService.ToolTip="Rewind to here">
-                                <FontIcon Glyph="&#xE7A7;" FontSize="13" Foreground="{StaticResource RuMutedBrush}" />
+                                <FontIcon Glyph="&#xE7A7;" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                             <Button Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
                                     Background="Transparent" BorderThickness="0"
@@ -170,7 +170,7 @@
                                     GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
                                     Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                     AutomationProperties.Name="Copy message">
-                                <FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{StaticResource RuMutedBrush}" />
+                                <FontIcon Glyph="&#xE8C8;" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </StackPanel>
                     </StackPanel>
@@ -271,7 +271,7 @@
                               <Grid Width="14" VerticalAlignment="Center">
                                   <FontIcon Glyph="{x:Bind ThinkingChevronGlyph, Mode=OneWay}"
                                             FontFamily="Segoe MDL2 Assets"
-                                            FontSize="12"
+                                            FontSize="{StaticResource RuFontSize12}"
                                             Visibility="Collapsed"
                                             Foreground="{StaticResource RuMutedBrush}"
                                             VerticalAlignment="Center" />
@@ -310,7 +310,7 @@
                                <Grid Width="14" VerticalAlignment="Center">
                                    <FontIcon Glyph="{x:Bind EditPreviewChevronGlyph, Mode=OneWay}"
                                              FontFamily="Segoe MDL2 Assets"
-                                             FontSize="12"
+                                             FontSize="{StaticResource RuFontSize12}"
                                              Visibility="Collapsed"
                                              Foreground="{StaticResource RuMutedBrush}"
                                              VerticalAlignment="Center" />
@@ -368,20 +368,20 @@
                     <StackPanel Spacing="6">
                         <TextBlock Text="{x:Bind ThinkingText, Mode=OneWay}"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="12.5"
+                                   FontSize="{StaticResource RuFontSize12_5}"
                                    LineHeight="20"
                                    Foreground="{StaticResource RuMutedBrush}"
                                    IsTextSelectionEnabled="True"
                                    TextWrapping="Wrap" />
                         <TextBlock Text="{x:Bind ThinkingLoadStatus, Mode=OneWay}"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="11.5"
+                                   FontSize="{StaticResource RuFontSize11_5}"
                                    Foreground="{StaticResource RuMutedBrush}"
                                    AutomationProperties.LiveSetting="Polite"
                                    Visibility="{x:Bind HasThinkingLoadStatus, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                         <HyperlinkButton Content="Show more"
                                          Padding="0"
-                                         FontSize="11.5"
+                                         FontSize="{StaticResource RuFontSize11_5}"
                                          Click="OnShowMoreThinkingClick"
                                          Tag="{x:Bind}"
                                          AutomationProperties.Name="Show more of this thinking"
@@ -471,7 +471,7 @@
                                        EffectiveViewportChanged="OnOlderActivitySentinelViewportChanged"
                                        AutomationProperties.AutomationId="OlderActivitySentinel"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       FontSize="12"
+                                       FontSize="{StaticResource RuFontSize12}"
                                        Margin="0,0,0,8" />
                             <ItemsControl AutomationProperties.AutomationId="AgentActivitySegments"
                                           AutomationProperties.Name="Agent Activity Timeline"
@@ -508,7 +508,7 @@
                                EffectiveViewportChanged="OnOlderActivitySentinelViewportChanged"
                                AutomationProperties.AutomationId="OlderActivityFeedSentinel"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               FontSize="12"
+                               FontSize="{StaticResource RuFontSize12}"
                                Margin="0,0,0,8" />
                     <ItemsControl AutomationProperties.AutomationId="AgentActivityFeed"
                                   AutomationProperties.Name="Agent Activity Feed"
@@ -560,11 +560,11 @@
                                 Orientation="Horizontal" Spacing="5"
                                 Visibility="{x:Bind ShowReplyMeta, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                         <TextBlock Text="{x:Bind DurationLabel, Mode=OneWay}"
-                                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11_5}"
                                    Foreground="{StaticResource RuMutedBrush}"
                                    VerticalAlignment="Center" />
                         <TextBlock Text="{x:Bind SpeedLabel, Mode=OneWay}"
-                                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11_5}"
                                    Foreground="{StaticResource RuMutedBrush}"
                                    VerticalAlignment="Center"
                                    Visibility="{x:Bind HasSpeed, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
@@ -574,7 +574,7 @@
                                 Click="OnCopyUserMessageClick" Tag="{x:Bind}"
                                 GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
                                 AutomationProperties.Name="Copy message">
-                            <FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{StaticResource RuMutedBrush}" />
+                            <FontIcon Glyph="&#xE8C8;" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}" />
                         </Button>
                     </StackPanel>
                 </StackPanel>
@@ -591,7 +591,7 @@
                                     Tag="{x:Bind}"
                                     Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                     Margin="{x:Bind ActivityGap, Mode=OneWay}"
-                                    FontSize="14"
+                                    FontSize="{StaticResource RuFontSize14}"
                                     Foreground="{x:Bind IsError, Converter={StaticResource ErrorColorConverter}}"
                                     FontFamily="{StaticResource RuUiFontFamily}" />
         </DataTemplate>
@@ -677,13 +677,13 @@
                             Background="Transparent"
                             AutomationProperties.AutomationId="ChatHeaderWorkspace">
                     <FontIcon Glyph="&#xE8B7;"
-                              FontSize="13"
+                              FontSize="{StaticResource RuFontSize13}"
                               Foreground="{StaticResource RuMutedBrush}"
                               VerticalAlignment="Center"
                               AutomationProperties.AccessibilityView="Raw" />
                     <TextBlock x:Name="ChatHeaderWorkspaceText"
                                FontFamily="{StaticResource RuUiFontFamily}"
-                               FontSize="13"
+                               FontSize="{StaticResource RuFontSize13}"
                                Foreground="{StaticResource RuMutedBrush}"
                                TextTrimming="CharacterEllipsis"
                                MaxWidth="200"
@@ -691,13 +691,13 @@
                 </StackPanel>
                 <FontIcon x:Name="ChatHeaderBreadcrumbSeparator"
                           Glyph="&#xE76C;"
-                          FontSize="9"
+                          FontSize="{StaticResource RuFontSize9}"
                           Foreground="{StaticResource RuMutedBrush}"
                           VerticalAlignment="Center"
                           AutomationProperties.AccessibilityView="Raw" />
                 <TextBlock x:Name="ChatHeaderTitle"
                            FontFamily="{StaticResource RuUiFontFamily}"
-                           FontSize="14"
+                           FontSize="{StaticResource RuFontSize14}"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource RuInkBrush}"
                            TextTrimming="CharacterEllipsis"
@@ -716,7 +716,7 @@
                                  VerticalAlignment="Center" />
                         <TextBlock x:Name="ChatHeaderPermissionText"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="12.5"
+                                   FontSize="{StaticResource RuFontSize12_5}"
                                    Foreground="{StaticResource RuMutedBrush}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -738,7 +738,7 @@
                              VerticalAlignment="Center" />
                     <TextBlock Text="Working"
                                FontFamily="{StaticResource RuUiFontFamily}"
-                               FontSize="12.5"
+                               FontSize="{StaticResource RuFontSize12_5}"
                                Foreground="{StaticResource RuMutedBrush}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -776,7 +776,7 @@
                 <TextBlock x:Name="WelcomeTitleText"
                            Text="Hello. Where should we start today?"
                            FontFamily="{StaticResource RuDisplayFontFamily}"
-                           FontSize="30"
+                           FontSize="{StaticResource RuFontSize30}"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource RuInkBrush}"
                            HorizontalAlignment="Left"
@@ -794,7 +794,7 @@
                     <TextBlock Text="Choose a provider and add its API key to start."
                                TextWrapping="Wrap"
                                FontFamily="{StaticResource RuUiFontFamily}"
-                               FontSize="13"
+                               FontSize="{StaticResource RuFontSize13}"
                                Foreground="{StaticResource RuMutedBrush}"
                                VerticalAlignment="Center" />
                     <Button x:Name="WelcomeSetupButton"
@@ -805,7 +805,7 @@
                             AutomationProperties.Name="Open Models and Providers">
                         <TextBlock Text="Open Models &amp; Providers"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="13"
+                                   FontSize="{StaticResource RuFontSize13}"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource RuAccentBrush}" />
                     </Button>
@@ -969,10 +969,10 @@
                 <TranslateTransform x:Name="NewMessagesPillSlide" />
             </Button.RenderTransform>
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <FontIcon Glyph="&#xE74B;" FontSize="12" Foreground="{StaticResource RuAccentBrush}" />
+                <FontIcon Glyph="&#xE74B;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuAccentBrush}" />
                 <TextBlock Text="New messages"
                            FontFamily="{StaticResource RuUiFontFamily}"
-                           FontSize="12"
+                           FontSize="{StaticResource RuFontSize12}"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource RuInkBrush}"
                            VerticalAlignment="Center" />
@@ -1122,7 +1122,7 @@
                             <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                                 <TextBlock x:Name="TodoPanelHeader"
                                            FontFamily="{StaticResource RuUiFontFamily}"
-                                           FontSize="12.5"
+                                           FontSize="{StaticResource RuFontSize12_5}"
                                            FontWeight="SemiBold"
                                            Foreground="{StaticResource RuInkBrush}"
                                            TextTrimming="CharacterEllipsis"
@@ -1131,7 +1131,7 @@
                                      is one line, not two. -->
                                 <TextBlock x:Name="TodoPanelNext"
                                            FontFamily="{StaticResource RuUiFontFamily}"
-                                           FontSize="11"
+                                           FontSize="{StaticResource RuFontSize11}"
                                            Foreground="{StaticResource RuMutedBrush}"
                                            TextTrimming="CharacterEllipsis"
                                            MaxLines="1"
@@ -1163,13 +1163,13 @@
                             <TextBlock x:Name="TodoPanelCount"
                                        Grid.Column="3"
                                        FontFamily="{StaticResource RuMonoFontFamily}"
-                                       FontSize="10.5"
+                                       FontSize="{StaticResource RuFontSize10_5}"
                                        Foreground="{StaticResource RuMutedBrush}"
                                        VerticalAlignment="Center" />
                             <FontIcon x:Name="TodoPanelToggleIcon"
                                       Grid.Column="4"
                                       Glyph="&#xE70E;"
-                                      FontSize="10"
+                                      FontSize="{StaticResource RuFontSize10}"
                                       VerticalAlignment="Center"
                                       AutomationProperties.AccessibilityView="Raw" />
                         </Grid>
@@ -1189,20 +1189,20 @@
                     AutomationProperties.AutomationId="WorkspaceChipButton">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <FontIcon Glyph="&#xE8B7;"
-                              FontSize="13"
+                              FontSize="{StaticResource RuFontSize13}"
                               Foreground="{StaticResource RuMutedBrush}"
                               VerticalAlignment="Center"
                               AutomationProperties.AccessibilityView="Raw" />
                     <TextBlock x:Name="WorkspaceChipText"
                                FontFamily="{StaticResource RuUiFontFamily}"
-                               FontSize="12.5"
+                               FontSize="{StaticResource RuFontSize12_5}"
                                FontWeight="SemiBold"
                                Foreground="{StaticResource RuInkBrush}"
                                MaxWidth="180"
                                TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" />
                     <FontIcon Glyph="&#xE70D;"
-                              FontSize="9"
+                              FontSize="{StaticResource RuFontSize9}"
                               Foreground="{StaticResource RuMutedBrush}"
                               VerticalAlignment="Center"
                               AutomationProperties.AccessibilityView="Raw" />
@@ -1248,8 +1248,8 @@
             <Button x:Name="SubagentPeekButton" Margin="8,0,8,6" HorizontalAlignment="Right"
                     Visibility="Collapsed" Click="OnSubagentPeekClick" AutomationProperties.Name="View subagents">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon Glyph="&#xE8D4;" FontSize="12" />
-                    <TextBlock x:Name="SubagentPeekText" Text="Subagents" FontSize="12" />
+                    <FontIcon Glyph="&#xE8D4;" FontSize="{StaticResource RuFontSize12}" />
+                    <TextBlock x:Name="SubagentPeekText" Text="Subagents" FontSize="{StaticResource RuFontSize12}" />
                 </StackPanel>
             </Button>
             </StackPanel>
@@ -1284,7 +1284,7 @@
                                            Grid.Column="0"
                                            Text="{x:Bind Composer.QueueHeaderText, Mode=OneWay}"
                                            FontFamily="{StaticResource RuUiFontFamily}"
-                                           FontSize="11"
+                                           FontSize="{StaticResource RuFontSize11}"
                                            FontWeight="SemiBold"
                                            Foreground="{StaticResource RuMutedBrush}"
                                            VerticalAlignment="Center" />
@@ -1296,7 +1296,7 @@
                                         AutomationProperties.Name="Send queued messages">
                                     <TextBlock Text="Send now"
                                                FontFamily="{StaticResource RuUiFontFamily}"
-                                               FontSize="11"
+                                               FontSize="{StaticResource RuFontSize11}"
                                                Foreground="{StaticResource RuAccentBrush}"
                                                VerticalAlignment="Center" />
                                 </Button>
@@ -1313,7 +1313,7 @@
                                             <TextBlock Grid.Column="0"
                                                        Text="{x:Bind Label}"
                                                        FontFamily="{StaticResource RuUiFontFamily}"
-                                                       FontSize="12"
+                                                       FontSize="{StaticResource RuFontSize12}"
                                                        Foreground="{StaticResource RuInkBrush}"
                                                        TextTrimming="CharacterEllipsis"
                                                        MaxLines="1"
@@ -1329,7 +1329,7 @@
                                                     Click="OnRemoveQueuedTurnClick"
                                                     Tag="{x:Bind}"
                                                     AutomationProperties.Name="Remove queued message">
-                                                <FontIcon Glyph="&#xE711;" FontSize="8" />
+                                                <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize8}" />
                                             </Button>
                                         </Grid>
                                     </DataTemplate>
@@ -1369,7 +1369,7 @@
                                                     BorderThickness="0" CornerRadius="{StaticResource AppPillCornerRadius}"
                                                     Click="OnRemoveAttachmentClick" Tag="{x:Bind Id}"
                                                     AutomationProperties.Name="Remove attachment">
-                                                <FontIcon Glyph="&#xE711;" FontSize="8"/>
+                                                <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize8}"/>
                                             </Button>
                                         </Grid>
 
@@ -1380,15 +1380,15 @@
                                                     BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
                                                     Padding="8,4,4,4">
                                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                    <FontIcon Glyph="{x:Bind FileIconGlyph, Mode=OneWay}" FontSize="13" Foreground="{StaticResource RuAccentBrush}"/>
-                                                    <TextBlock Text="{x:Bind FileName, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" MaxWidth="120" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{x:Bind FormattedSize, Mode=OneWay}" FontSize="11" Foreground="{StaticResource RuMutedBrush}" Margin="0,0,2,0"/>
+                                                    <FontIcon Glyph="{x:Bind FileIconGlyph, Mode=OneWay}" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuAccentBrush}"/>
+                                                    <TextBlock Text="{x:Bind FileName, Mode=OneWay}" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" MaxWidth="120" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{x:Bind FormattedSize, Mode=OneWay}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" Margin="0,0,2,0"/>
                                                     <Button Width="28" Height="28" Padding="0"
                                                             Background="Transparent" Foreground="{StaticResource RuMutedBrush}"
                                                             BorderThickness="0" CornerRadius="{StaticResource AppPillCornerRadius}"
                                                             Click="OnRemoveAttachmentClick" Tag="{x:Bind Id}"
                                                             AutomationProperties.Name="Remove attachment">
-                                                        <FontIcon Glyph="&#xE711;" FontSize="8"/>
+                                                        <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize8}"/>
                                                     </Button>
                                                 </StackPanel>
                                             </Border>
@@ -1459,7 +1459,7 @@
                                                 <DataTemplate x:DataType="services:ComposerSlashGroup">
                                                     <TextBlock Text="{x:Bind Label}"
                                                                FontFamily="{StaticResource RuUiFontFamily}"
-                                                               FontSize="11"
+                                                               FontSize="{StaticResource RuFontSize11}"
                                                                Foreground="{StaticResource RuMutedBrush}" />
                                                 </DataTemplate>
                                             </GroupStyle.HeaderTemplate>
@@ -1471,14 +1471,14 @@
                                                   ColumnSpacing="10"
                                                   AutomationProperties.Name="{x:Bind AutomationLabel}">
                                                 <FontIcon Glyph="{x:Bind Glyph}"
-                                                          FontSize="14"
+                                                          FontSize="{StaticResource RuFontSize14}"
                                                           Foreground="{StaticResource RuMutedBrush}"
                                                           VerticalAlignment="Center" />
                                                 <TextBlock Grid.Column="1"
                                                            MinWidth="112"
                                                            VerticalAlignment="Center"
                                                            FontFamily="{StaticResource RuMonoFontFamily}"
-                                                           FontSize="13"
+                                                           FontSize="{StaticResource RuFontSize13}"
                                                            MaxLines="1"><Run Text="{x:Bind MatchedText}"
                                                                              FontWeight="SemiBold"
                                                                              Foreground="{StaticResource RuInkBrush}" /><Run Text="{x:Bind RemainingText}"
@@ -1487,7 +1487,7 @@
                                                            Text="{x:Bind Description}"
                                                            VerticalAlignment="Center"
                                                            FontFamily="{StaticResource RuUiFontFamily}"
-                                                           FontSize="12"
+                                                           FontSize="{StaticResource RuFontSize12}"
                                                            Foreground="{StaticResource RuMutedBrush}"
                                                            TextTrimming="CharacterEllipsis"
                                                            MaxLines="1" />
@@ -1501,7 +1501,7 @@
                                                         ToolTipService.ToolTip="Type arguments after the command">
                                                     <TextBlock Text="args"
                                                                FontFamily="{StaticResource RuUiFontFamily}"
-                                                               FontSize="11"
+                                                               FontSize="{StaticResource RuFontSize11}"
                                                                Foreground="{StaticResource RuMutedBrush}" />
                                                 </Border>
                                             </Grid>
@@ -1525,7 +1525,7 @@
                                             </Style>
                                             <Style x:Key="SlashKeyText" TargetType="TextBlock">
                                                 <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
-                                                <Setter Property="FontSize" Value="11" />
+                                                <Setter Property="FontSize" Value="{StaticResource RuFontSize11}" />
                                                 <Setter Property="Foreground" Value="{StaticResource RuMutedBrush}" />
                                                 <Setter Property="VerticalAlignment" Value="Center" />
                                             </Style>
@@ -1604,7 +1604,7 @@
                                 AutomationProperties.Name="Attach files or images">
                             <FontIcon x:Name="AttachImageIcon"
                                       Glyph="&#xE710;"
-                                      FontSize="14"
+                                      FontSize="{StaticResource RuFontSize14}"
                                       Foreground="{StaticResource RuMutedBrush}" />
                         </Button>
 
@@ -1622,7 +1622,7 @@
                                     <TextBlock x:Name="ChatModelLabel"
                                                 Text="{x:Bind ModelSelection.ModelLabel, Mode=OneWay}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
-                                               FontSize="12"
+                                               FontSize="{StaticResource RuFontSize12}"
                                                Foreground="{StaticResource RuInkBrush}"
                                                MaxWidth="160"
                                                 TextTrimming="CharacterEllipsis"
@@ -1631,13 +1631,13 @@
                                                Text="{x:Bind ModelSelection.ModelSaveFailure, Mode=OneWay}"
                                                Foreground="{StaticResource RuDangerBrush}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
-                                               FontSize="10"
+                                               FontSize="{StaticResource RuFontSize10}"
                                                TextTrimming="CharacterEllipsis"
                                                MaxWidth="120"
                                                VerticalAlignment="Center"
                                                Visibility="{x:Bind ModelSelection.HasModelSaveFailure, Mode=OneWay}" />
                                     <FontIcon Glyph="&#xE70D;"
-                                               FontSize="9"
+                                               FontSize="{StaticResource RuFontSize9}"
                                                Foreground="{StaticResource RuMutedBrush}"
                                                VerticalAlignment="Center" />
                                 </StackPanel>
@@ -1683,13 +1683,13 @@
                                     <TextBlock x:Name="ChatReasoningLabel"
                                                Text="{x:Bind ModelSelection.EffortLabel, Mode=OneWay}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
-                                               FontSize="12"
+                                               FontSize="{StaticResource RuFontSize12}"
                                                Foreground="{StaticResource RuInkBrush}"
                                                MaxWidth="100"
                                                TextTrimming="CharacterEllipsis"
                                                VerticalAlignment="Center" />
                                     <FontIcon Glyph="&#xE70D;"
-                                              FontSize="9"
+                                              FontSize="{StaticResource RuFontSize9}"
                                               Foreground="{StaticResource RuMutedBrush}"
                                               VerticalAlignment="Center" />
                                 </StackPanel>
@@ -1790,7 +1790,7 @@
                                             <StackPanel.Resources>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
-                                                    <Setter Property="FontSize" Value="11.5" />
+                                                    <Setter Property="FontSize" Value="{StaticResource RuFontSize11_5}" />
                                                     <Setter Property="VerticalAlignment" Value="Center" />
                                                 </Style>
                                             </StackPanel.Resources>
@@ -1800,11 +1800,11 @@
                                                 <TextBlock x:Name="ContextUsedLabel" Grid.Column="1" Text="~0 tokens"
                                                            FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
                                                 <Border x:Name="RetainedRunPinWell" Grid.Column="2" Visibility="Collapsed" VerticalAlignment="Center">
-                                                    <FontIcon Glyph="&#xE946;" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                                                    <FontIcon Glyph="&#xE946;" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
                                                     <ToolTipService.ToolTip>
                                                         <ToolTip MaxWidth="288">
                                                             <TextBlock x:Name="RetainedRunIdentityText" Width="250" TextWrapping="Wrap"
-                                                                       FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5" />
+                                                                       FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11_5}" />
                                                         </ToolTip>
                                                     </ToolTipService.ToolTip>
                                                 </Border>
@@ -1837,7 +1837,7 @@
                                                 </Grid>
                                             </StackPanel>
                                             <TextBlock x:Name="ContextEstimateNote" Text="Breakdown available after the next request"
-                                                       FontSize="10.5" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap" />
+                                                       FontSize="{StaticResource RuFontSize10_5}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Flyout>
                                 </Button.Flyout>
@@ -1853,7 +1853,7 @@
                                     CornerRadius="{StaticResource AppControlCornerRadius}"
                                     Style="{StaticResource RuPrimaryButtonStyle}"
                                     VerticalAlignment="Center">
-                                <FontIcon x:Name="SendButtonIcon" Glyph="{x:Bind SendFaceGlyph}" FontSize="14" Foreground="{StaticResource RuOnAccentBrush}" Margin="-1,1,0,0" />
+                                <FontIcon x:Name="SendButtonIcon" Glyph="{x:Bind SendFaceGlyph}" FontSize="{StaticResource RuFontSize14}" Foreground="{StaticResource RuOnAccentBrush}" Margin="-1,1,0,0" />
                             </Button>
                         </StackPanel>
                     </Grid>

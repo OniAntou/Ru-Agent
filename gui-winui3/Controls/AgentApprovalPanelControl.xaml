@@ -17,10 +17,10 @@
             AutomationProperties.AutomationId="AgentApprovalPanel">
         <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
             <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <FontIcon Glyph="&#xE7BA;" FontSize="13" Foreground="{StaticResource RuWarningBrush}" VerticalAlignment="Center" />
+                <FontIcon Glyph="&#xE7BA;" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuWarningBrush}" VerticalAlignment="Center" />
                 <TextBlock Text="Permission required"
                            FontFamily="{StaticResource RuUiFontFamily}"
-                           FontSize="13"
+                           FontSize="{StaticResource RuFontSize13}"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource RuInkBrush}"
                            VerticalAlignment="Center" />
@@ -30,7 +30,7 @@
                        TextWrapping="Wrap"
                        MaxLines="3"
                        FontFamily="{StaticResource RuUiFontFamily}"
-                       FontSize="13"
+                       FontSize="{StaticResource RuFontSize13}"
                        LineHeight="18"
                        Foreground="{StaticResource RuInkBrush}"
                        AutomationProperties.AutomationId="AgentApprovalSummaryText"
@@ -45,7 +45,7 @@
                     <TextBlock Grid.Column="0"
                                Text="$"
                                FontFamily="{StaticResource RuMonoFontFamily}"
-                               FontSize="12"
+                               FontSize="{StaticResource RuFontSize12}"
                                FontWeight="SemiBold"
                                Foreground="{StaticResource RuAccentBrush}"
                                VerticalAlignment="Top" />
@@ -55,7 +55,7 @@
                                   VerticalScrollBarVisibility="Auto">
                         <TextBlock x:Name="CommandText"
                                    FontFamily="{StaticResource RuMonoFontFamily}"
-                                   FontSize="12"
+                                   FontSize="{StaticResource RuFontSize12}"
                                    LineHeight="17"
                                    Foreground="{StaticResource RuInkBrush}"
                                    TextWrapping="Wrap"
@@ -77,11 +77,11 @@
                         Padding="12,5"
                         Height="30">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{StaticResource RuSurfaceBrush}" />
+                        <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuSurfaceBrush}" />
                         <TextBlock x:Name="ApproveButtonLabel"
                                    Text="Allow (remember for session)"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="12"
+                                   FontSize="{StaticResource RuFontSize12}"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource RuSurfaceBrush}"
                                    VerticalAlignment="Center" />
@@ -99,11 +99,11 @@
                          Padding="12,5"
                          Height="30">
                      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                         <FontIcon Glyph="&#xE73E;" FontSize="10" Foreground="{StaticResource RuMutedBrush}" />
+                         <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" />
                          <TextBlock x:Name="RememberButtonLabel"
                                     Text="Always allow"
                                     FontFamily="{StaticResource RuUiFontFamily}"
-                                    FontSize="12"
+                                    FontSize="{StaticResource RuFontSize12}"
                                     FontWeight="Medium"
                                     Foreground="{StaticResource RuInkBrush}"
                                     VerticalAlignment="Center" />
@@ -120,10 +120,10 @@
                         Padding="12,5"
                         Height="30">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="{StaticResource RuMutedBrush}" />
+                        <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" />
                         <TextBlock Text="Deny"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="12"
+                                   FontSize="{StaticResource RuFontSize12}"
                                    FontWeight="Medium"
                                    Foreground="{StaticResource RuInkBrush}"
                                    VerticalAlignment="Center" />
@@ -137,7 +137,7 @@
                        TextWrapping="Wrap"
                        MaxLines="2"
                        FontFamily="{StaticResource RuUiFontFamily}"
-                       FontSize="10.5"
+                       FontSize="{StaticResource RuFontSize10_5}"
                        LineHeight="14"
                        Foreground="{StaticResource RuMutedBrush}"
                        AutomationProperties.AutomationId="AgentApprovalScopeHint" />

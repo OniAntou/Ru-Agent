@@ -28,7 +28,7 @@
                        Grid.Row="0"
                        TextWrapping="Wrap"
                        FontFamily="{StaticResource RuUiFontFamily}"
-                       FontSize="15"
+                       FontSize="{StaticResource RuFontSize15}"
                        FontWeight="Medium"
                        LineHeight="22"
                        Foreground="{StaticResource RuInkBrush}"
@@ -62,7 +62,7 @@
                                     <TextBlock Text="{Binding}"
                                                TextWrapping="Wrap"
                                                FontFamily="{StaticResource RuUiFontFamily}"
-                                               FontSize="13"
+                                               FontSize="{StaticResource RuFontSize13}"
                                                VerticalAlignment="Center"
                                                Foreground="{StaticResource RuInkBrush}" />
                                 </Grid>
@@ -82,7 +82,7 @@
                          AcceptsReturn="False"
                          KeyDown="OnAnswerKeyDown"
                          FontFamily="{StaticResource RuUiFontFamily}"
-                         FontSize="13"
+                         FontSize="{StaticResource RuFontSize13}"
                          CornerRadius="{StaticResource AppControlCornerRadius}"
                          AutomationProperties.AutomationId="AgentAnswerTextBox"
                          AutomationProperties.Name="Answer" />
@@ -99,10 +99,10 @@
                         Height="36"
                         VerticalAlignment="Bottom">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{StaticResource RuSurfaceBrush}" />
+                        <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuSurfaceBrush}" />
                         <TextBlock Text="Submit"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="12"
+                                   FontSize="{StaticResource RuFontSize12}"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource RuSurfaceBrush}"
                                    VerticalAlignment="Center" />

@@ -34,10 +34,10 @@
             <!-- The recap tail can outgrow a narrow column (the side panel); it trims, the title stays. -->
             <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
                 <Grid Width="16" Height="16" VerticalAlignment="Center">
-                    <FontIcon x:Name="LeadingIcon" FontSize="13"
+                    <FontIcon x:Name="LeadingIcon" FontSize="{StaticResource RuFontSize13}"
                               Foreground="{StaticResource RuMutedBrush}"
                               AutomationProperties.AccessibilityView="Raw" />
-                    <FontIcon x:Name="ChevronIcon" Glyph="&#xE70D;" FontSize="12" Opacity="0"
+                    <FontIcon x:Name="ChevronIcon" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize12}" Opacity="0"
                               FontFamily="Segoe MDL2 Assets"
                               Foreground="{StaticResource RuMutedBrush}"
                               AutomationProperties.AccessibilityView="Raw" />

@@ -258,7 +258,7 @@ public sealed partial class CustomizeView
             Padding = new Thickness(8, 6, 8, 6),
             VerticalAlignment = VerticalAlignment.Center,
             Tag = plugin.Directory,
-            Content = new FontIcon { Glyph = "", FontSize = 13 },
+            Content = new FontIcon { Glyph = "", FontSize = AppearanceResources.ScaleFont(13) },
         };
         ToolTipService.SetToolTip(open, "Open the plugin's folder");
         AutomationProperties.SetName(open, $"Open the {plugin.Name} plugin folder");
@@ -270,7 +270,7 @@ public sealed partial class CustomizeView
             Padding = new Thickness(8, 6, 8, 6),
             VerticalAlignment = VerticalAlignment.Center,
             Tag = plugin,
-            Content = new FontIcon { Glyph = "\uE74D", FontSize = 13 },
+            Content = new FontIcon { Glyph = "\uE74D", FontSize = AppearanceResources.ScaleFont(13) },
         };
         ToolTipService.SetToolTip(remove, "Remove this plugin");
         AutomationProperties.SetName(remove, $"Remove the {plugin.Name} plugin");
@@ -466,7 +466,7 @@ public sealed partial class CustomizeView
         var note = new Grid { ColumnSpacing = 8 };
         note.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         note.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var lockIcon = new FontIcon { Glyph = "\uE72E", FontSize = 12, Foreground = Brush("RuMutedBrush"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
+        var lockIcon = new FontIcon { Glyph = "\uE72E", FontSize = AppearanceResources.ScaleFont(12), Foreground = Brush("RuMutedBrush"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
         var noteText = Text("Only allow plugins you trust. If the plugin changes these later, they stop until you approve again. Tool calls still follow your permission preset.",
             12, "RuMutedBrush", wrap: true);
         Grid.SetColumn(noteText, 1);

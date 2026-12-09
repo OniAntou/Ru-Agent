@@ -44,12 +44,12 @@ namespace RuApp.Controls
                 {
                     Text = label,
                     FontFamily = MonoFont,
-                    FontSize = 11,
+                    FontSize = AppearanceResources.ScaleFont(11),
                     Foreground = MutedOrDefault(),
                     VerticalAlignment = VerticalAlignment.Center,
                 });
                 var sourceToggle = HeaderButton(MonoGlyph("</>"), "Show source");
-                var copy = HeaderButton(new FontIcon { Glyph = "", FontSize = 12 }, "Copy source");
+                var copy = HeaderButton(new FontIcon { Glyph = "", FontSize = AppearanceResources.ScaleFont(12) }, "Copy source");
                 copy.Tag = text;
                 copy.Click += OnCopyCodeClick;
                 var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -70,7 +70,7 @@ namespace RuApp.Controls
                             SandboxRenderKind.Svg => "Drawing…",
                             _ => "Drawing diagram…",
                         },
-                        FontSize = 12,
+                        FontSize = AppearanceResources.ScaleFont(12),
                         Foreground = MutedOrDefault(),
                     },
                 };
@@ -150,7 +150,7 @@ namespace RuApp.Controls
                         : view;
                     if (kind != SandboxRenderKind.Math)
                     {
-                        var expand = HeaderButton(new FontIcon { Glyph = "", FontSize = 12 }, "Open diagram full size");
+                        var expand = HeaderButton(new FontIcon { Glyph = "", FontSize = AppearanceResources.ScaleFont(12) }, "Open diagram full size");
                         expand.Click += (_, _) => _ = ShowFullSizeAsync(expand, image, picture);
                         tools.Children.Insert(0, expand);
                         RevealOnHover(card, expand);

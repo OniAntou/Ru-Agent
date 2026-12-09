@@ -133,7 +133,7 @@ namespace RuApp.Views
             {
                 Text = $"Reasoning effort · {ModelSelection.ModelLabel}",
                 FontFamily = font,
-                FontSize = 12,
+                FontSize = AppearanceResources.ScaleFont(12),
                 Foreground = muted,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 Margin = new Thickness(4, 2, 4, 8),
@@ -165,7 +165,7 @@ namespace RuApp.Views
                 {
                     Text = CapitalizeEffort(label),
                     FontFamily = font,
-                    FontSize = 12.5,
+                    FontSize = AppearanceResources.ScaleFont(12.5),
                     Foreground = muted,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -209,7 +209,7 @@ namespace RuApp.Views
                 {
                     Text = ReasoningEffortDescriptions.NotAdjustable,
                     FontFamily = font,
-                    FontSize = 12,
+                    FontSize = AppearanceResources.ScaleFont(12),
                     Foreground = muted,
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(4, 8, 4, 2),

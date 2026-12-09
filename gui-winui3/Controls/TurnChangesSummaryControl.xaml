@@ -12,18 +12,18 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"
                       HorizontalAlignment="Left" VerticalAlignment="Center">
                     <TextBlock x:Name="SummaryTitle" FontFamily="{StaticResource RuUiFontFamily}"
-                               FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
+                               FontSize="{StaticResource RuFontSize13}" FontWeight="SemiBold" TextWrapping="Wrap"
                                VerticalAlignment="Center" Foreground="{StaticResource RuInkBrush}" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock x:Name="AddedTotal" FontSize="12" FontFamily="{StaticResource RuMonoFontFamily}"
+                        <TextBlock x:Name="AddedTotal" FontSize="{StaticResource RuFontSize12}" FontFamily="{StaticResource RuMonoFontFamily}"
                                    Foreground="{StaticResource RuSuccessBrush}" />
-                        <TextBlock x:Name="RemovedTotal" FontSize="12" FontFamily="{StaticResource RuMonoFontFamily}"
+                        <TextBlock x:Name="RemovedTotal" FontSize="{StaticResource RuFontSize12}" FontFamily="{StaticResource RuMonoFontFamily}"
                                    Foreground="{StaticResource RuDangerBrush}" />
                     </StackPanel>
                 </Grid>
                 <Button Grid.Column="1" Content="View changes ›" Click="OnViewChangesClick"
                         Background="Transparent" BorderThickness="0" Foreground="{StaticResource RuMutedBrush}"
-                        Padding="8,5" FontSize="11" VerticalAlignment="Center"
+                        Padding="8,5" FontSize="{StaticResource RuFontSize11}" VerticalAlignment="Center"
                         AutomationProperties.Name="View changes in this turn" />
             </Grid>
             <ListView x:Name="FilesList" SelectionMode="None" IsTabStop="False"
@@ -52,17 +52,17 @@
                                 <TextBlock TextTrimming="CharacterEllipsis" MaxLines="1" TextWrapping="NoWrap"
                                            VerticalAlignment="Center">
                                     <Run Text="{x:Bind FileName}" FontFamily="{StaticResource RuMonoFontFamily}"
-                                         FontSize="12" Foreground="{StaticResource RuInkBrush}" /><Run Text="{x:Bind FolderSuffix}"
-                                         FontFamily="{StaticResource RuUiFontFamily}" FontSize="11"
+                                         FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuInkBrush}" /><Run Text="{x:Bind FolderSuffix}"
+                                         FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}"
                                          Foreground="{StaticResource RuMutedBrush}" />
                                 </TextBlock>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                     <TextBlock Text="{x:Bind AddedText}" FontFamily="{StaticResource RuMonoFontFamily}"
                                                Visibility="{x:Bind HasAddedColumn}"
-                                               FontSize="12" Foreground="{StaticResource RuSuccessBrush}" />
+                                               FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuSuccessBrush}" />
                                     <TextBlock Text="{x:Bind RemovedText}" FontFamily="{StaticResource RuMonoFontFamily}"
                                                Visibility="{x:Bind HasRemovedColumn}"
-                                               FontSize="12" Foreground="{StaticResource RuDangerBrush}" />
+                                               FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuDangerBrush}" />
                                 </StackPanel>
                             </Grid>
                         </Button>
@@ -72,8 +72,8 @@
             <Button x:Name="ExpandButton" Click="OnExpandClick" Background="Transparent" BorderThickness="0"
                     Padding="8,6" Margin="6,0,6,6" MinHeight="32" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock x:Name="ExpandLabel" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
-                    <FontIcon x:Name="ExpandIcon" Glyph="&#xE70D;" FontSize="10" Foreground="{StaticResource RuMutedBrush}"
+                    <TextBlock x:Name="ExpandLabel" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
+                    <FontIcon x:Name="ExpandIcon" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}"
                               AutomationProperties.AccessibilityView="Raw" />
                 </StackPanel>
             </Button>

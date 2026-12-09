@@ -82,13 +82,13 @@ public sealed partial class SubagentTreeView
         panel.Children.Add(new TextBlock
         {
             Text = "Read-only preview. Ask the main agent to apply this result.",
-            FontSize = 12,
+            FontSize = AppearanceResources.ScaleFont(12),
             Foreground = Brush("RuMutedBrush"),
             TextWrapping = TextWrapping.Wrap,
         });
         if (files.Count == 0)
         {
-            panel.Children.Add(new TextBlock { Text = "No file changes were proposed.", FontSize = 13 });
+            panel.Children.Add(new TextBlock { Text = "No file changes were proposed.", FontSize = AppearanceResources.ScaleFont(13) });
             return panel;
         }
 
@@ -98,7 +98,7 @@ public sealed partial class SubagentTreeView
         summary.Children.Add(new TextBlock
         {
             Text = SubagentChangeReview.Summary(files),
-            FontSize = 13,
+            FontSize = AppearanceResources.ScaleFont(13),
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
         });
@@ -122,7 +122,7 @@ public sealed partial class SubagentTreeView
         var header = new Grid { ColumnSpacing = 12 };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var title = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { FontSize = AppearanceResources.ScaleFont(13), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, VerticalAlignment = VerticalAlignment.Center };
         title.Inlines.Add(new Run { Text = file.Path, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         title.Inlines.Add(new Run { Text = "  " + file.StatusLabel, Foreground = Brush("RuMutedBrush") });
         if (file.Diff is not null)
@@ -143,7 +143,7 @@ public sealed partial class SubagentTreeView
         block.Children.Add(header);
         if (file.Note is { } note)
         {
-            block.Children.Add(new TextBlock { Text = note, FontSize = 12, Foreground = Brush("RuMutedBrush"), TextWrapping = TextWrapping.Wrap });
+            block.Children.Add(new TextBlock { Text = note, FontSize = AppearanceResources.ScaleFont(12), Foreground = Brush("RuMutedBrush"), TextWrapping = TextWrapping.Wrap });
         }
 
         var body = file.Diff is { } diff ? DiffBody(diff) : file.Fallback is { } text ? PlainBody(text) : null;
@@ -225,7 +225,7 @@ public sealed partial class SubagentTreeView
         var view = new RichTextBlock
         {
             FontFamily = DiffFont,
-            FontSize = 12,
+            FontSize = AppearanceResources.ScaleFont(12),
             TextWrapping = TextWrapping.NoWrap,
             IsTextSelectionEnabled = true,
         };

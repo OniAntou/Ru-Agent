@@ -225,6 +225,45 @@ public sealed class AppearancePreferencesTests : IDisposable
         Assert.Equal(expected, AppearanceResources.ScaleRadius(stock, style, microPill));
     }
 
+    [Theory]
+    [InlineData(0.1, AppearancePreferences.MinimumFontScale)]
+    [InlineData(9, AppearancePreferences.MaximumFontScale)]
+    [InlineData(1.234, 1.23)]
+    [InlineData(double.NaN, 1.0)]
+    public void The_font_scale_is_clamped_and_a_bad_value_falls_back_to_stock(double stored, double expected)
+    {
+        Assert.Equal(expected, new AppearancePreferences { FontScale = stored }.Sanitized().FontScale);
+    }
+
+    [Fact]
+    public void A_preferences_file_from_before_the_font_scale_keeps_the_stock_size()
+    {
+        var parsed = AppearancePreferenceStore.Parse(Encoding.UTF8.GetBytes("""{"cornerStyle":"Round"}"""));
+
+        Assert.NotNull(parsed);
+        Assert.Equal(1.0, parsed!.FontScale);
+    }
+
+    [Fact]
+    public void Every_interface_font_size_is_a_token_that_App_xaml_defines()
+    {
+        var app = GuiSource.Text("App.xaml");
+        foreach (var size in AppearanceResources.FontSizes)
+        {
+            Assert.Contains($"x:Key=\"{AppearanceResources.FontSizeKey(size)}\"", app, StringComparison.Ordinal);
+        }
+
+        // A literal size would escape the scale, so the XAML under Views, Controls and the shell uses tokens only.
+        var literal = new System.Text.RegularExpressions.Regex("FontSize=\"[0-9]|Property=\"FontSize\" Value=\"[0-9]");
+        var files = new[] { GuiSource.Path("MainWindow.xaml") }
+            .Concat(Directory.EnumerateFiles(GuiSource.Path("Views"), "*.xaml"))
+            .Concat(Directory.EnumerateFiles(GuiSource.Path("Controls"), "*.xaml"));
+        foreach (var file in files)
+        {
+            Assert.False(literal.IsMatch(File.ReadAllText(file)), $"{System.IO.Path.GetFileName(file)} still has a literal FontSize");
+    }
+    }
+
     [Fact]
     public void The_reset_stays_reachable_from_the_command_palette_and_settings()
     {

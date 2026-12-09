@@ -416,7 +416,7 @@ internal sealed class ToolImageViewerDialog
     {
         var button = new Button
         {
-            Content = new FontIcon { Glyph = glyph, FontSize = 14 },
+            Content = new FontIcon { Glyph = glyph, FontSize = AppearanceResources.ScaleFont(14) },
             Padding = new Thickness(10, 6, 10, 6),
         };
         AutomationProperties.SetName(button, name);

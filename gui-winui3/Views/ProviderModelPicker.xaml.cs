@@ -357,7 +357,7 @@ namespace RuApp.Views
         {
             Text = text,
             FontFamily = _brushes.FontFamily,
-            FontSize = 12,
+            FontSize = AppearanceResources.ScaleFont(12),
             Foreground = _brushes.Muted,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 18, 0, 18),
@@ -391,7 +391,7 @@ namespace RuApp.Views
             var name = new TextBlock
             {
                 FontFamily = _brushes.FontFamily,
-                FontSize = 11,
+                FontSize = AppearanceResources.ScaleFont(11),
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                 Foreground = _brushes.Muted,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -412,7 +412,7 @@ namespace RuApp.Views
                 {
                     Text = ProviderModelPickerProjection.StaleAnnotation,
                     FontFamily = _brushes.FontFamily,
-                    FontSize = 10,
+                    FontSize = AppearanceResources.ScaleFont(10),
                     Foreground = _brushes.Warning,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
@@ -494,7 +494,7 @@ namespace RuApp.Views
             {
                 Text = row.ModelId,
                 FontFamily = _brushes.FontFamily,
-                FontSize = 13,
+                FontSize = AppearanceResources.ScaleFont(13),
                 Foreground = row.IsEnabled ? _brushes.Ink : _brushes.Muted,
                 FontWeight = row.IsSelected
                     ? Microsoft.UI.Text.FontWeights.SemiBold
@@ -530,7 +530,7 @@ namespace RuApp.Views
                     {
                         Text = ProviderModelPickerProjection.FreeAnnotation,
                         FontFamily = _brushes.FontFamily,
-                        FontSize = 9.5,
+                        FontSize = AppearanceResources.ScaleFont(9.5),
                         Foreground = _brushes.Muted,
                         VerticalAlignment = VerticalAlignment.Center,
                     },
@@ -543,7 +543,7 @@ namespace RuApp.Views
                 {
                     Text = row.Annotation,
                     FontFamily = _brushes.FontFamily,
-                    FontSize = 10,
+                    FontSize = AppearanceResources.ScaleFont(10),
                     Foreground = _brushes.Danger,
                     Margin = new Thickness(row.IsFree ? 6 : 0, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Center,
@@ -563,7 +563,7 @@ namespace RuApp.Views
             {
                 Text = row.ContextLabel,
                 FontFamily = _brushes.FontFamily,
-                FontSize = 11,
+                FontSize = AppearanceResources.ScaleFont(11),
                 Foreground = _brushes.Muted,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 TextAlignment = TextAlignment.Right,

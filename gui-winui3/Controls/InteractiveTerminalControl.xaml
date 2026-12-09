@@ -16,7 +16,7 @@
         <TextBlock x:Name="TerminalErrorText"
                    Margin="8"
                    FontFamily="{StaticResource RuUiFontFamily}"
-                   FontSize="12"
+                   FontSize="{StaticResource RuFontSize12}"
                    Foreground="{StaticResource RuMutedBrush}"
                    TextWrapping="Wrap"
                    Visibility="Collapsed" />

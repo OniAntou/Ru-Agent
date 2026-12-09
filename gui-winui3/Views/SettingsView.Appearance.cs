@@ -113,6 +113,7 @@ namespace RuApp.Views
                 SelectByTag(AppearanceFitBox, current.BackgroundFit.ToString());
                 AppearanceOpacitySlider.Value = Math.Round(current.PanelOpacity * 100);
                 SelectByTag(AppearanceCornersBox, current.CornerStyle.ToString());
+                SelectTextSize(current.FontScale);
                 SelectByTag(AppearanceSidebarBox, current.SidebarSide.ToString());
                 AppearanceUiFontBox.Text = current.UiFont ?? string.Empty;
                 AppearanceCodeFontBox.Text = current.CodeFont ?? string.Empty;
@@ -309,6 +310,29 @@ namespace RuApp.Views
             if (AppearanceInputIgnored || SelectedTag(AppearanceCornersBox) is not { } tag
                 || !Enum.TryParse<AppearanceCornerStyle>(tag, out var style)) return;
             SaveAppearance(current => current with { CornerStyle = style });
+        }
+
+        /// <summary>Picks the listed size nearest a stored scale (a hand-edited 1.07 shows as 100%).</summary>
+        private void SelectTextSize(double scale)
+        {
+            ComboBoxItem? nearest = null;
+            double best = double.MaxValue;
+            foreach (var item in AppearanceTextSizeBox.Items.OfType<ComboBoxItem>())
+            {
+                if (!double.TryParse(item.Tag as string, System.Globalization.CultureInfo.InvariantCulture, out var value)) continue;
+                if (Math.Abs(value - scale) >= best) continue;
+                best = Math.Abs(value - scale);
+                nearest = item;
+            }
+
+            AppearanceTextSizeBox.SelectedItem = nearest;
+        }
+
+        private void OnAppearanceTextSizeChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (AppearanceInputIgnored || SelectedTag(AppearanceTextSizeBox) is not { } tag
+                || !double.TryParse(tag, System.Globalization.CultureInfo.InvariantCulture, out var scale)) return;
+            SaveAppearance(current => current with { FontScale = scale });
         }
 
         private void OnAppearanceSidebarChanged(object sender, SelectionChangedEventArgs e)

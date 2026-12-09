@@ -81,13 +81,13 @@ namespace RuApp.Controls
 
             _cardCaption = new TextBlock
             {
-                FontSize = 11.5,
+                FontSize = AppearanceResources.ScaleFont(11.5),
                 Foreground = Brush("RuMutedBrush", FallbackMutedBrush),
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
             _cardTitle = new TextBlock
             {
-                FontSize = 13,
+                FontSize = AppearanceResources.ScaleFont(13),
                 FontWeight = FontWeights.SemiBold,
                 Foreground = Brush("RuInkBrush", FallbackInkBrush),
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -95,7 +95,7 @@ namespace RuApp.Controls
             };
             _cardBody = new TextBlock
             {
-                FontSize = 12.5,
+                FontSize = AppearanceResources.ScaleFont(12.5),
                 Foreground = Brush("RuMutedBrush", FallbackMutedBrush),
                 TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,

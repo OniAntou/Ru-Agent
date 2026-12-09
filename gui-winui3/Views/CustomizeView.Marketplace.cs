@@ -223,7 +223,7 @@ public sealed partial class CustomizeView
             Style = (Style)Application.Current.Resources[primary && !installed ? "RuPrimaryButtonStyle" : "RuSecondaryButtonStyle"],
         };
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        content.Children.Add(new FontIcon { Glyph = installed ? "\uE73E" : "\uE710", FontSize = 12 });
+        content.Children.Add(new FontIcon { Glyph = installed ? "\uE73E" : "\uE710", FontSize = AppearanceResources.ScaleFont(12) });
         content.Children.Add(new TextBlock { Text = installed ? "Added" : "Add" });
         button.Content = content;
         ToolTipService.SetToolTip(button, installed ? "Already in your plugins" : "Add to your plugins, switched off");

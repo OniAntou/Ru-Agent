@@ -114,7 +114,7 @@ public sealed partial class ActivityRowGlyph : ActivityRowPart
     internal const double SettlePopMilliseconds = 260;
     private const float SettlePopScale = 1.18f;
 
-    private readonly FontIcon _glyph = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+    private readonly FontIcon _glyph = new() { FontSize = AppearanceResources.ScaleFont(13), VerticalAlignment = VerticalAlignment.Center };
     private AgentActivityItem? _rendered;
     private bool _renderedRunning;
 

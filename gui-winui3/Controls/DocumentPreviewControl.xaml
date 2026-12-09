@@ -7,39 +7,39 @@
         <StackPanel Grid.Row="0" Margin="0,0,0,10" Spacing="8">
             <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="2">
                 <StackPanel Spacing="2">
-                    <TextBlock x:Name="FileNameLabel" Text="File preview" FontSize="13" FontWeight="SemiBold"
+                    <TextBlock x:Name="FileNameLabel" Text="File preview" FontSize="{StaticResource RuFontSize13}" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" Foreground="{StaticResource RuInkBrush}" />
                     <!-- Type, size and last change: what the reader needs before reading the file. -->
-                    <TextBlock x:Name="PreviewDetailLabel" Text="Read-only preview" FontSize="11"
+                    <TextBlock x:Name="PreviewDetailLabel" Text="Read-only preview" FontSize="{StaticResource RuFontSize11}"
                                TextTrimming="CharacterEllipsis" Foreground="{StaticResource RuMutedBrush}" />
                 </StackPanel>
                 <Button x:Name="FocusPreviewButton" Grid.Column="1" Click="OnFocusPreview" Visibility="Collapsed"
-                        Content="Focus preview" FontSize="11" Padding="6,0" Background="Transparent" BorderThickness="0"
+                        Content="Focus preview" FontSize="{StaticResource RuFontSize11}" Padding="6,0" Background="Transparent" BorderThickness="0"
                         ToolTipService.ToolTip="Use the document with the keyboard; Tab or Esc returns to Ru."
                         AutomationProperties.Name="Focus document preview" />
                 <Button x:Name="FitPreviewButton" Grid.Column="1" Click="OnFitPreview" Visibility="Collapsed"
-                        Content="Fit" FontSize="11" Padding="6,0" Background="Transparent" BorderThickness="0"
+                        Content="Fit" FontSize="{StaticResource RuFontSize11}" Padding="6,0" Background="Transparent" BorderThickness="0"
                         ToolTipService.ToolTip="Reset zoom to 100% and return to the start"
                         AutomationProperties.Name="Fit file preview" />
                 <!-- An SVG shows as a picture drawn by the sandboxed renderer (ADR 0057);
                      this switches between the picture and its source text. -->
                 <Button x:Name="SvgSourceButton" Grid.Column="2" Click="OnToggleSvgSource" Visibility="Collapsed"
-                        Content="Source" FontSize="11" Padding="6,0" Background="Transparent" BorderThickness="0"
+                        Content="Source" FontSize="{StaticResource RuFontSize11}" Padding="6,0" Background="Transparent" BorderThickness="0"
                         ToolTipService.ToolTip="Show the SVG's source text"
                         AutomationProperties.Name="Show SVG source" />
                 <Button x:Name="CopyPathButton" Grid.Column="3" Click="OnCopyPath" IsEnabled="False"
                         ToolTipService.ToolTip="Copy the file path" AutomationProperties.Name="Copy previewed file path"
                         Width="28" Padding="0" Background="Transparent" BorderThickness="0">
-                    <FontIcon Glyph="&#xE8C8;" FontSize="13" />
+                    <FontIcon Glyph="&#xE8C8;" FontSize="{StaticResource RuFontSize13}" />
                 </Button>
                 <Button x:Name="RevealFileButton" Grid.Column="4" Click="OnRevealFile" IsEnabled="False"
                         ToolTipService.ToolTip="Show in File Explorer" AutomationProperties.Name="Show previewed file in File Explorer"
                         Width="28" Padding="0" Background="Transparent" BorderThickness="0">
-                    <FontIcon Glyph="&#xE838;" FontSize="13" />
+                    <FontIcon Glyph="&#xE838;" FontSize="{StaticResource RuFontSize13}" />
                 </Button>
                 <Button x:Name="PreviewReloadButton" Grid.Column="5" Click="OnRefresh" ToolTipService.ToolTip="Reload file preview"
                         AutomationProperties.Name="Reload file preview" Width="28" Padding="0" Background="Transparent" BorderThickness="0">
-                    <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                    <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource RuFontSize13}" />
                 </Button>
             </Grid>
             <!-- A hairline separates the header from the editor pane; the pane itself
@@ -51,30 +51,30 @@
         <StackPanel x:Name="PageToolbar" Grid.Row="1" Orientation="Horizontal" Spacing="2"
                     HorizontalAlignment="Left" Margin="0,0,0,8" Visibility="Collapsed">
             <Button x:Name="PreviousPage" Click="OnPreviousPage" Content="&#x2039;" Width="26" Height="24"
-                    MinWidth="0" Padding="0" FontSize="13" Background="Transparent" BorderThickness="0"
+                    MinWidth="0" Padding="0" FontSize="{StaticResource RuFontSize13}" Background="Transparent" BorderThickness="0"
                     AutomationProperties.Name="Previous preview page" />
             <!-- Left-aligned: the TextBox template's clear button sits at the
                  right edge, where a centred page number would disappear. -->
             <TextBox x:Name="PageInput" Width="52" Height="26" MinWidth="0" MinHeight="0" Padding="6,0"
-                     FontSize="11" TextAlignment="Left" VerticalContentAlignment="Center"
+                     FontSize="{StaticResource RuFontSize11}" TextAlignment="Left" VerticalContentAlignment="Center"
                      KeyDown="OnPageInputKeyDown" LostFocus="OnPageInputLostFocus"
                      AutomationProperties.Name="Preview page number" />
-            <TextBlock x:Name="PageTotalLabel" VerticalAlignment="Center" FontSize="11"
+            <TextBlock x:Name="PageTotalLabel" VerticalAlignment="Center" FontSize="{StaticResource RuFontSize11}"
                        Foreground="{StaticResource RuMutedBrush}" />
             <Button x:Name="NextPage" Click="OnNextPage" Content="&#x203A;" Width="26" Height="24"
-                    MinWidth="0" Padding="0" FontSize="13" Background="Transparent" BorderThickness="0"
+                    MinWidth="0" Padding="0" FontSize="{StaticResource RuFontSize13}" Background="Transparent" BorderThickness="0"
                     AutomationProperties.Name="Next preview page" />
         </StackPanel>
         <!-- Raster surfaces (images, PDF pages) get zoom; text scrolls and selects instead. -->
         <StackPanel x:Name="ZoomToolbar" Grid.Row="2" Orientation="Horizontal" Spacing="2"
                     HorizontalAlignment="Right" Margin="0,0,0,8" Visibility="Collapsed">
             <Button x:Name="ZoomOutButton" Click="OnZoomOut" Content="&#x2212;" Width="26" Height="24"
-                    MinWidth="0" Padding="0" FontSize="13" Background="Transparent" BorderThickness="0"
+                    MinWidth="0" Padding="0" FontSize="{StaticResource RuFontSize13}" Background="Transparent" BorderThickness="0"
                     AutomationProperties.Name="Zoom out" />
             <TextBlock x:Name="ZoomLabel" Text="100%" MinWidth="34" VerticalAlignment="Center"
-                       TextAlignment="Center" FontSize="11" Foreground="{StaticResource RuMutedBrush}" />
+                       TextAlignment="Center" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
             <Button x:Name="ZoomInButton" Click="OnZoomIn" Content="+" Width="26" Height="24"
-                    MinWidth="0" Padding="0" FontSize="13" Background="Transparent" BorderThickness="0"
+                    MinWidth="0" Padding="0" FontSize="{StaticResource RuFontSize13}" Background="Transparent" BorderThickness="0"
                     AutomationProperties.Name="Zoom in" />
         </StackPanel>
         <Grid Grid.Row="3" x:Name="PreviewArea" Margin="0,0,0,12">
@@ -96,7 +96,7 @@
                 <ScrollViewer x:Name="GutterScroll" VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Hidden"
                               HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                               ViewChanged="OnGutterScrollChanged">
-                    <TextBlock x:Name="LineNumbers" FontFamily="{StaticResource RuMonoFontFamily}" FontSize="12"
+                    <TextBlock x:Name="LineNumbers" FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize12}"
                                LineHeight="19" LineStackingStrategy="BlockLineHeight" Margin="0,8,0,0"
                                TextAlignment="Right" Padding="0,0,12,0" Opacity="0.55"
                                Foreground="{StaticResource RuMutedBrush}" IsTextSelectionEnabled="False"
@@ -106,14 +106,14 @@
                               HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
                               VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled"
                               ViewChanged="OnCodeScrollChanged" SizeChanged="OnCodeScrollSizeChanged">
-                    <TextBlock x:Name="TextContent" FontFamily="{StaticResource RuMonoFontFamily}" FontSize="12"
+                    <TextBlock x:Name="TextContent" FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize12}"
                                LineHeight="19" LineStackingStrategy="BlockLineHeight" Margin="0,8,0,0"
                                IsTextSelectionEnabled="True" TextWrapping="NoWrap" Padding="0,0,12,0"
                                Foreground="{StaticResource RuInkBrush}" />
                 </ScrollViewer>
             </Grid>
             <TextBlock x:Name="StatusLabel" Text="Select a file in Files to preview it here." TextWrapping="Wrap"
-                       VerticalAlignment="Center" HorizontalAlignment="Stretch" FontSize="13"
+                       VerticalAlignment="Center" HorizontalAlignment="Stretch" FontSize="{StaticResource RuFontSize13}"
                        Foreground="{StaticResource RuMutedBrush}" AutomationProperties.LiveSetting="Polite" />
         </Grid>
     </Grid>

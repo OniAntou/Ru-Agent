@@ -480,7 +480,7 @@ namespace RuApp.Controls
             {
                 Text = text,
                 FontFamily = family,
-                FontSize = 11,
+                FontSize = AppearanceResources.ScaleFont(11),
                 FontWeight = semiBold
                     ? Microsoft.UI.Text.FontWeights.SemiBold
                     : Microsoft.UI.Text.FontWeights.Normal,

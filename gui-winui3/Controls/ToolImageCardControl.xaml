@@ -22,7 +22,7 @@
             <StackPanel Margin="12,10,12,12" Spacing="8"
                         Visibility="{x:Bind Item.IsToolImageExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                 <TextBlock Text="{x:Bind Item.ToolImageCaption, Mode=OneWay}"
-                           FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                           FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11_5}"
                            Foreground="{StaticResource RuMutedBrush}"
                            TextTrimming="CharacterEllipsis" MaxLines="1" />
                 <Grid>
@@ -46,7 +46,7 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
                                 Visibility="{x:Bind StatusVisibility(Item.ToolImageStatusText), Mode=OneWay}">
                         <TextBlock Text="{x:Bind Item.ToolImageStatusText, Mode=OneWay}"
-                                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11_5}"
                                    Foreground="{StaticResource RuMutedBrush}"
                                    HorizontalAlignment="Center"
                                    IsHitTestVisible="False"
@@ -76,11 +76,11 @@
                 </HyperlinkButton>
                 <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{x:Bind Item.ToolImageCaption, Mode=OneWay}"
-                               FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                               FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11_5}"
                                Foreground="{StaticResource RuMutedBrush}"
                                TextTrimming="CharacterEllipsis" MaxLines="1" />
                     <TextBlock Text="{x:Bind Item.ToolImageStatusText, Mode=OneWay}"
-                               FontFamily="{StaticResource RuUiFontFamily}" FontSize="11"
+                               FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}"
                                Foreground="{StaticResource RuMutedBrush}"
                                Visibility="{x:Bind StatusVisibility(Item.ToolImageStatusText), Mode=OneWay}" />
                 </StackPanel>

@@ -196,7 +196,7 @@ namespace RuApp.Controls
                     visible.Count(row => row.Kind != DiffKind.Added),
                     visible.Count(row => row.Kind != DiffKind.Removed)),
                 FontFamily = MonoFont,
-                FontSize = 11,
+                FontSize = AppearanceResources.ScaleFont(11),
                 Foreground = mutedBrush,
                 Opacity = 0.8,
                 Margin = new Thickness(0, 2, 0, 4)
@@ -222,7 +222,7 @@ namespace RuApp.Controls
                     {
                         Text = "… " + row.Text,
                         FontFamily = MonoFont,
-                        FontSize = 11,
+                        FontSize = AppearanceResources.ScaleFont(11),
                         Foreground = mutedBrush,
                         Opacity = 0.7,
                         Margin = new Thickness(6, 2, 0, 2)
@@ -247,7 +247,7 @@ namespace RuApp.Controls
                 {
                     Text = row.Number > 0 ? row.Number.ToString() : string.Empty,
                     FontFamily = MonoFont,
-                    FontSize = 11,
+                    FontSize = AppearanceResources.ScaleFont(11),
                     Foreground = mutedBrush,
                     Opacity = 0.7,
                     TextAlignment = TextAlignment.Right,
@@ -258,14 +258,14 @@ namespace RuApp.Controls
                 {
                     Text = row.Kind == DiffKind.Added ? "+" : row.Kind == DiffKind.Removed ? "−" : string.Empty,
                     FontFamily = MonoFont,
-                    FontSize = 12,
+                    FontSize = AppearanceResources.ScaleFont(12),
                     Foreground = row.Kind == DiffKind.Added ? successBrush : dangerBrush,
                     VerticalAlignment = VerticalAlignment.Center
                 };
                 var textBlock = new TextBlock
                 {
                     FontFamily = MonoFont,
-                    FontSize = 12,
+                    FontSize = AppearanceResources.ScaleFont(12),
                     Foreground = inkBrush,
                     IsTextSelectionEnabled = true,
                     Margin = new Thickness(0, 1, 12, 1),

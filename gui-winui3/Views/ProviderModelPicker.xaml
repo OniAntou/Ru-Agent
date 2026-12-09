@@ -29,7 +29,7 @@
             <Grid ColumnDefinitions="Auto,*"
                   Padding="11,0,8,0">
                 <FontIcon Glyph="&#xE721;"
-                          FontSize="12"
+                          FontSize="{StaticResource RuFontSize12}"
                           Foreground="{StaticResource RuMutedBrush}"
                           VerticalAlignment="Center"
                           Margin="0,0,8,0" />
@@ -40,7 +40,7 @@
                          PlaceholderText="Search models or providers"
                          TextChanged="OnPickerSearchTextChanged"
                          FontFamily="{StaticResource RuUiFontFamily}"
-                         FontSize="13"
+                         FontSize="{StaticResource RuFontSize13}"
                          MinHeight="0"
                          Padding="0"
                          VerticalAlignment="Center"

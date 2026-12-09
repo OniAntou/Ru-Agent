@@ -33,7 +33,7 @@ public sealed class AgentSidePanelUiContractTests
         // Tasks, Files and Terminal start where the Changes header does (6 px in from the body).
         Assert.Contains("<Grid ColumnDefinitions=\"*,Auto,Auto\" Margin=\"6,0,6,8\">", xaml);
         Assert.Contains("ColumnSpacing=\"4\" Margin=\"6,0,0,0\">", xaml);
-        Assert.Contains("Margin=\"6,0,0,8\" FontSize=\"11\"", xaml);
+        Assert.Contains("Margin=\"6,0,0,8\" FontSize=\"{StaticResource RuFontSize11}\"", xaml);
         Assert.DoesNotContain("MinHeight=\"32\"", xaml);
         Assert.DoesNotContain("MinHeight=\"26\"", xaml);
     }

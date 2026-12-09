@@ -1178,7 +1178,7 @@ namespace RuApp.Views
                 {
                     Text = line,
                     TextWrapping = TextWrapping.Wrap,
-                    FontSize = 12,
+                    FontSize = AppearanceResources.ScaleFont(12),
                 });
             }
 
@@ -1187,7 +1187,7 @@ namespace RuApp.Views
             {
                 Text = "Changes made by terminal or git commands are not undone.",
                 TextWrapping = TextWrapping.Wrap,
-                FontSize = 12,
+                FontSize = AppearanceResources.ScaleFont(12),
                 Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RuMutedBrush"],
             });
             var dialog = new ContentDialog

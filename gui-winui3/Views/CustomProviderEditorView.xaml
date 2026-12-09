@@ -9,13 +9,13 @@
     <UserControl.Resources>
         <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="{StaticResource RuFontSize13}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource RuInkBrush}" />
         </Style>
         <Style x:Key="FieldHintStyle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{StaticResource RuFontSize12}" />
             <Setter Property="Foreground" Value="{StaticResource RuMutedBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
@@ -26,7 +26,7 @@
             <Button x:Name="BackButton" Content="Back" Command="{x:Bind ViewModel.CancelCommand, Mode=OneWay}"
                     Style="{StaticResource RuToolbarButtonStyle}" AutomationProperties.Name="Back to providers" />
             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Title, Mode=OneWay}" FontFamily="{StaticResource RuUiFontFamily}"
-                       FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"
+                       FontSize="{StaticResource RuFontSize18}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </Grid>
 
@@ -87,7 +87,7 @@
                        Text="Stored in Windows Credential Manager. Sent only over https://, or over http:// to this computer." />
             <TextBlock x:Name="InsecureKeyWarning"
                        Visibility="{x:Bind ViewModel.IsInsecureKeyWarningVisible, Mode=OneWay}"
-                       FontFamily="{StaticResource RuUiFontFamily}" FontSize="12" TextWrapping="Wrap"
+                       FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}" TextWrapping="Wrap"
                        Foreground="{StaticResource RuWarningBrush}"
                        Text="This address uses plain http:// to another computer, so Ru will not send a key to it. Use https://, or leave the key empty." />
         </StackPanel>
@@ -128,7 +128,7 @@
                             <Button Grid.Column="2" Click="OnRemoveModelClick" Tag="{x:Bind}"
                                     Style="{StaticResource RuToolbarButtonStyle}" Padding="8,6"
                                     AutomationProperties.Name="Remove model" ToolTipService.ToolTip="Remove model">
-                                <FontIcon Glyph="&#xE711;" FontSize="12" />
+                                <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" />
                             </Button>
                         </Grid>
                     </DataTemplate>
@@ -138,7 +138,7 @@
             <Button x:Name="AddModelButton" Command="{x:Bind ViewModel.AddModelCommand}"
                     Style="{StaticResource RuSecondaryButtonStyle}" AutomationProperties.Name="Add model">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE710;" FontSize="12" />
+                    <FontIcon Glyph="&#xE710;" FontSize="{StaticResource RuFontSize12}" />
                     <TextBlock Text="Add model" />
                 </StackPanel>
             </Button>
@@ -154,10 +154,10 @@
                             <DataTemplate x:DataType="viewmodels:DiscoveredModelRow">
                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Padding="4,6"
                                       BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="0,0,0,1">
-                                    <TextBlock Text="{x:Bind Id}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="13"
+                                    <TextBlock Text="{x:Bind Id}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}"
                                                Foreground="{StaticResource RuInkBrush}" TextTrimming="CharacterEllipsis"
                                                VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="{x:Bind Detail}" FontSize="12"
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Detail}" FontSize="{StaticResource RuFontSize12}"
                                                Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
                                     <Button Grid.Column="2" Content="Add" Click="OnAddDiscoveredClick" Tag="{x:Bind}"
                                             IsEnabled="{x:Bind CanAdd, Mode=OneWay}"
@@ -173,7 +173,7 @@
 
         <TextBlock x:Name="StatusText" Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
                    Visibility="{x:Bind ViewModel.HasStatus, Mode=OneWay}"
-                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="12.5" TextWrapping="Wrap"
+                   FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" TextWrapping="Wrap"
                    IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite" />
 
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">

@@ -219,7 +219,7 @@ public sealed partial class CustomizeView
         void Add(string glyph, string value, string label, string brush)
         {
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = Brush(brush), VerticalAlignment = VerticalAlignment.Center });
+            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = AppearanceResources.ScaleFont(16), Foreground = Brush(brush), VerticalAlignment = VerticalAlignment.Center });
             var words = new StackPanel { Spacing = 0 };
             words.Children.Add(Text(value, 15, "RuInkBrush", bold: true));
             words.Children.Add(Text(label, 11.5, "RuMutedBrush"));
@@ -285,7 +285,7 @@ public sealed partial class CustomizeView
             Foreground = Brush("RuDangerBrush"),
         };
         var removeContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        removeContent.Children.Add(new FontIcon { Glyph = "", FontSize = 12 });
+        removeContent.Children.Add(new FontIcon { Glyph = "", FontSize = AppearanceResources.ScaleFont(12) });
         removeContent.Children.Add(new TextBlock { Text = "Remove" });
         remove.Content = removeContent;
         AutomationProperties.SetName(remove, $"Remove the {plugin.Name} plugin");
@@ -541,7 +541,7 @@ public sealed partial class CustomizeView
             Height = 40,
             CornerRadius = Services.UiCornerRadius.Card,
             Background = new SolidColorBrush(WithAlpha(tint, 0x26)),
-            Child = new FontIcon { Glyph = "", FontSize = 16, Foreground = new SolidColorBrush(tint) },
+            Child = new FontIcon { Glyph = "", FontSize = AppearanceResources.ScaleFont(16), Foreground = new SolidColorBrush(tint) },
         };
         var words = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         var title = Text(name, 13.5, "RuInkBrush", bold: true);
@@ -568,7 +568,7 @@ public sealed partial class CustomizeView
         var row = new Grid { ColumnSpacing = 10 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var check = new FontIcon { Glyph = "", FontSize = 12, Foreground = Brush("RuAccentBrush"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0) };
+        var check = new FontIcon { Glyph = "", FontSize = AppearanceResources.ScaleFont(12), Foreground = Brush("RuAccentBrush"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0) };
         var text = Text(rule, 13, "RuInkBrush", wrap: true);
         Grid.SetColumn(text, 1);
         row.Children.Add(check);
@@ -617,7 +617,7 @@ public sealed partial class CustomizeView
     private static Border Callout(string glyph, string title, Windows.UI.Color colour, UIElement content)
     {
         var heading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        heading.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14, Foreground = new SolidColorBrush(colour) });
+        heading.Children.Add(new FontIcon { Glyph = glyph, FontSize = AppearanceResources.ScaleFont(14), Foreground = new SolidColorBrush(colour) });
         heading.Children.Add(Text(title, 13.5, "RuInkBrush", bold: true));
         var stack = new StackPanel { Spacing = 12 };
         stack.Children.Add(heading);
@@ -637,7 +637,7 @@ public sealed partial class CustomizeView
     private static Border DetailSection(string glyph, string title, string accentBrush, UIElement content)
     {
         var heading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        heading.Children.Add(new FontIcon { Glyph = glyph, FontSize = 13, Foreground = Brush(accentBrush) });
+        heading.Children.Add(new FontIcon { Glyph = glyph, FontSize = AppearanceResources.ScaleFont(13), Foreground = Brush(accentBrush) });
         heading.Children.Add(Text(title, 13.5, "RuInkBrush", bold: true));
         var stack = new StackPanel { Spacing = 12 };
         stack.Children.Add(heading);

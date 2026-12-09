@@ -67,11 +67,11 @@ namespace RuApp.Controls
                 {
                     Text = language,
                     FontFamily = MonoFont,
-                    FontSize = 11,
+                    FontSize = AppearanceResources.ScaleFont(11),
                     Foreground = MutedOrDefault(),
                     VerticalAlignment = VerticalAlignment.Center,
                 };
-                var copy = HeaderButton(new FontIcon { Glyph = "", FontSize = 12 }, "Copy code");
+                var copy = HeaderButton(new FontIcon { Glyph = "", FontSize = AppearanceResources.ScaleFont(12) }, "Copy code");
                 copy.Tag = text;
                 copy.Click += OnCopyCodeClick;
                 var wrapToggle = HeaderButton(MonoGlyph("↵"), "Wrap lines");
@@ -132,7 +132,7 @@ namespace RuApp.Controls
 
                 var fold = new HyperlinkButton
                 {
-                    FontSize = 12,
+                    FontSize = AppearanceResources.ScaleFont(12),
                     Padding = new Thickness(16, 2, 16, 10),
                     Visibility = folds ? Visibility.Visible : Visibility.Collapsed,
                 };
@@ -202,7 +202,7 @@ namespace RuApp.Controls
             {
                 Text = glyph,
                 FontFamily = MonoFont,
-                FontSize = 12,
+                FontSize = AppearanceResources.ScaleFont(12),
                 LineHeight = 14,
                 VerticalAlignment = VerticalAlignment.Center,
             };

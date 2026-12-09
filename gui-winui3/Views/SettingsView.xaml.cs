@@ -242,7 +242,7 @@ namespace RuApp.Views
                 {
                     Text = TranscriptSizePickerProjection.Label(size),
                     FontFamily = uiFont,
-                    FontSize = 11,
+                    FontSize = AppearanceResources.ScaleFont(11),
                     Foreground = muted,
                 });
                 var option = new Button

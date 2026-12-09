@@ -16,7 +16,7 @@
 
         <TextBlock Grid.Row="0"
                    Text="Agent Audit Log"
-                   FontSize="18"
+                   FontSize="{StaticResource RuFontSize18}"
                    FontWeight="SemiBold"
                    Foreground="{StaticResource RuInkBrush}" />
 

@@ -54,6 +54,8 @@ public sealed record AppearancePreferences
     public const double MaximumPanelOpacity = 1.0;
     public const double DefaultPanelOpacity = 0.85;
     public const int MaximumFontNameLength = 120;
+    public const double MinimumFontScale = 0.85;
+    public const double MaximumFontScale = 1.4;
 
     public static readonly AppearancePreferences Default = new();
 
@@ -79,6 +81,12 @@ public sealed record AppearancePreferences
 
     /// <summary>A font family name for code and terminals; null keeps Cascadia Code.</summary>
     public string? CodeFont { get; init; }
+
+    /// <summary>
+    /// Multiplier for every interface font size (1.0 is the stock size). It is read into the
+    /// size tokens before the first window is built, so a change takes effect on the next launch.
+    /// </summary>
+    public double FontScale { get; init; } = 1.0;
 
     public AppearanceSidebarSide SidebarSide { get; init; } = AppearanceSidebarSide.Left;
 
@@ -119,6 +127,9 @@ public sealed record AppearancePreferences
             DarkColors = (DarkColors ?? AppearanceColorSet.Empty).Sanitized(),
             UiFont = NormalizeFontName(UiFont),
             CodeFont = NormalizeFontName(CodeFont),
+            FontScale = double.IsFinite(FontScale)
+                ? Math.Round(Math.Clamp(FontScale, MinimumFontScale, MaximumFontScale), 2)
+                : 1.0,
             SidebarSide = Enum.IsDefined(SidebarSide) ? SidebarSide : AppearanceSidebarSide.Left,
             CornerStyle = Enum.IsDefined(CornerStyle) ? CornerStyle : AppearanceCornerStyle.Default,
         };

@@ -104,7 +104,7 @@ public sealed partial class ChatView
         row.Children.Add(new FontIcon
         {
             Glyph = glyph,
-            FontSize = 13,
+            FontSize = AppearanceResources.ScaleFont(13),
             Foreground = muted,
             VerticalAlignment = VerticalAlignment.Center,
         });
@@ -113,7 +113,7 @@ public sealed partial class ChatView
         {
             Text = text,
             FontFamily = font,
-            FontSize = 13,
+            FontSize = AppearanceResources.ScaleFont(13),
             Foreground = ink,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
@@ -126,7 +126,7 @@ public sealed partial class ChatView
             var check = new FontIcon
             {
                 Glyph = "",
-                FontSize = 12,
+                FontSize = AppearanceResources.ScaleFont(12),
                 Foreground = ink,
                 VerticalAlignment = VerticalAlignment.Center,
             };

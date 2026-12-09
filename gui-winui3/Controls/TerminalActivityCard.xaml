@@ -10,11 +10,11 @@
                 <Ellipse Width="6" Height="6" VerticalAlignment="Center"
                          Fill="{x:Bind StateBrush(Item.TerminalHasFailed, Item.State), Mode=OneWay}" />
                 <TextBlock Grid.Column="1" Text="{x:Bind Item.TerminalTitle, Mode=OneWay}"
-                           FontFamily="{StaticResource RuUiFontFamily}" FontSize="11.5"
+                           FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11_5}"
                            Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" MaxLines="1" />
                 <TextBlock Grid.Column="2" Text="{x:Bind Item.TerminalStatusText, Mode=OneWay}"
-                           FontFamily="{StaticResource RuMonoFontFamily}" FontSize="11"
+                           FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize11}"
                            Foreground="{x:Bind StateBrush(Item.TerminalHasFailed, Item.State), Mode=OneWay}"
                            VerticalAlignment="Center" />
                 <Button Grid.Column="3" Content="Copy" Click="OnCopyClick"
@@ -26,7 +26,7 @@
                           HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
                           VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled">
                 <TextBlock Text="{x:Bind Item.TerminalInputDisplayText, Mode=OneWay}"
-                           FontFamily="{StaticResource RuMonoFontFamily}" FontSize="12" LineHeight="19"
+                           FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize12}" LineHeight="19"
                            Foreground="{StaticResource RuInkBrush}" TextWrapping="NoWrap"
                            IsTextSelectionEnabled="True" AutomationProperties.Name="Command preview" />
             </ScrollViewer>
@@ -35,11 +35,11 @@
                     <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
                                   VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled">
                         <TextBlock Text="{x:Bind Item.TerminalOutputDisplayText, Mode=OneWay}"
-                                   FontFamily="{StaticResource RuMonoFontFamily}" FontSize="12" LineHeight="19"
+                                   FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize12}" LineHeight="19"
                                    Foreground="{StaticResource RuInkBrush}" TextWrapping="NoWrap"
                                    IsTextSelectionEnabled="True" AutomationProperties.Name="Output" />
                     </ScrollViewer>
-                    <TextBlock Text="Output truncated · showing the latest text" FontSize="11"
+                    <TextBlock Text="Output truncated · showing the latest text" FontSize="{StaticResource RuFontSize11}"
                                Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"
                                Visibility="{x:Bind Item.TerminalOutputTruncated, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                 </StackPanel>

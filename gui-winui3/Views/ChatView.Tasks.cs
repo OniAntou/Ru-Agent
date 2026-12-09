@@ -244,7 +244,7 @@ public sealed partial class ChatView
         var header = new TextBlock
         {
             Text = page.Header,
-            FontSize = 11.5,
+            FontSize = AppearanceResources.ScaleFont(11.5),
             TextWrapping = TextWrapping.Wrap,
         };
         var body = new TextBox

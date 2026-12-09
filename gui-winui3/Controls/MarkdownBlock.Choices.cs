@@ -1,4 +1,5 @@
 using Microsoft.UI.Input;
+using RuApp.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -59,7 +60,7 @@ namespace RuApp.Controls
                 list.Children.Add(new TextBlock
                 {
                     Text = "Suggested replies",
-                    FontSize = 11,
+                    FontSize = AppearanceResources.ScaleFont(11),
                     Foreground = MutedOrDefault(),
                 });
                 foreach (var choice in choices)

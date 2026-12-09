@@ -74,7 +74,7 @@ public sealed partial class CustomizeView
             chip.Children.Add(new TextBlock
             {
                 Text = name,
-                FontSize = 12,
+                FontSize = AppearanceResources.ScaleFont(12),
                 FontFamily = (FontFamily)Application.Current.Resources["RuMonoFontFamily"],
                 Foreground = Brush(exists ? "RuInkBrush" : "RuMutedBrush"),
             });

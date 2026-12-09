@@ -17,7 +17,7 @@ namespace RuApp.Controls
 {
     public sealed partial class MarkdownBlock : UserControl
     {
-        private const double MonoFontSize = 13;
+        private static double MonoFontSize => AppearanceResources.ScaleFont(13);
 
         /// <summary>Mono glyphs read larger than the prose around them, so inline code steps down.</summary>
         private static double InlineCodeSize(double textSize) => Math.Max(11, textSize - 1.5);

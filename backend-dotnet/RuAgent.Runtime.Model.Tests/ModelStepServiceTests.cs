@@ -1115,6 +1115,8 @@ public sealed partial class ModelStepServiceTests
     [InlineData("http_error", true)]
     [InlineData("vision_unsupported", false)]
     [InlineData("empty_model_reply", false)]
+    [InlineData("reasoning_effort_unsupported", false)]
+    [InlineData("output_limit_rejected", false)]
     public async Task Provider_codes_reach_the_typed_step_unchanged(string code, bool retryable)
     {
         // Ported from the worker-wire integration test that was deleted with the

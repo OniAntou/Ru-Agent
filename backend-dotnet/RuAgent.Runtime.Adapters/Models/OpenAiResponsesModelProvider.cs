@@ -315,6 +315,10 @@ public sealed partial class OpenAiResponsesModelProvider : IModelProvider, IMode
         if (ModelContextOverflowError.IsError(error)) return new ModelProviderException(ModelContextOverflowError.Code, false);
         if (request.ProviderWebSearch && ModelContextOverflowError.IsWebSearchUnavailable(error))
             return new ModelProviderException(ModelContextOverflowError.WebSearchUnavailableCode, false);
+        if (request.Settings["reasoning"] is JsonObject && ModelContextOverflowError.IsReasoningEffortRejected(error))
+            return new ModelProviderException(ModelContextOverflowError.ReasoningEffortUnsupportedCode, false);
+        if (request.MaximumOutputTokens is not null && ModelContextOverflowError.IsOutputLimitRejected(error))
+            return new ModelProviderException(ModelContextOverflowError.OutputLimitRejectedCode, false);
         return MapStatus(response.StatusCode, ModelRateLimitError.GetRetryAfter(response));
     }
 

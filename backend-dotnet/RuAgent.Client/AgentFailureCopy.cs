@@ -180,6 +180,16 @@ public static class AgentFailureCopy
             "Model cannot use tools",
             "this model or its server does not accept tool calls, which Ru needs",
             "pick a model that supports tool calling, or enable tool calling on the server");
+        // Split out of http_error: the provider's 400 named the parameter it refused,
+        // so the fix can point at that setting instead of at the model and the key.
+        Add(table, ["reasoning_effort_unsupported"],
+            "Reasoning effort refused",
+            "the provider refused the reasoning effort chosen for this model",
+            "pick a lower effort (high or medium) with /reasoning or the effort menu, then retry");
+        Add(table, ["output_limit_rejected"],
+            "Output limit refused",
+            "the provider refused the maximum output tokens Ru sent for this model",
+            "switch model with /model; the provider serves this model with a smaller output limit");
         Add(table, ["provider_insecure_endpoint"],
             "Key not sent over plain HTTP",
             "the endpoint uses http:// to another computer, so the key would travel unencrypted",

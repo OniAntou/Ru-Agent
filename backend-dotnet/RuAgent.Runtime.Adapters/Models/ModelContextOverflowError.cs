@@ -63,6 +63,50 @@ internal static class ModelContextOverflowError
             || message.Contains("enable-auto-tool-choice", StringComparison.OrdinalIgnoreCase);
     }
 
+    internal const string ReasoningEffortUnsupportedCode = "reasoning_effort_unsupported";
+
+    internal const string OutputLimitRejectedCode = "output_limit_rejected";
+
+    /// <summary>
+    /// The provider refused the reasoning effort Ru sent. Callers match it only
+    /// for a request that sent one, so an error about something else that happens
+    /// to say "effort" cannot be pinned on a setting the request never carried.
+    /// </summary>
+    internal static bool IsReasoningEffortRejected(JsonNode? error) =>
+        Mentions(error, ["effort"]);
+
+    /// <summary>
+    /// The provider refused the output-token cap Ru sent. Callers match it only
+    /// for a request that carried a cap. A body that also speaks of the context
+    /// ("input length and max_tokens exceed context limit") is an overflow, where
+    /// switching model is the wrong advice, so it stays generic.
+    /// </summary>
+    internal static bool IsOutputLimitRejected(JsonNode? error) =>
+        Mentions(error, ["max_tokens", "max_completion_tokens", "max_output_tokens"])
+        && !Mentions(error, ["context"]);
+
+    /// <summary>
+    /// Whether the error's message, parameter name or gateway-wrapped upstream
+    /// error names one of <paramref name="terms"/>. OpenRouter-style gateways put
+    /// the upstream body in <c>metadata.raw</c> under a generic message. The text
+    /// is only searched here; it is never kept or shown.
+    /// </summary>
+    private static bool Mentions(JsonNode? error, string[] terms)
+    {
+        string?[] texts = error is JsonObject body
+            ? [Text(body["message"]), Text(body["param"]), Text((body["metadata"] as JsonObject)?["raw"])]
+            : [Text(error)];
+        foreach (var text in texts)
+        {
+            if (text is null) continue;
+            foreach (var term in terms)
+            {
+                if (text.Contains(term, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+        }
+        return false;
+    }
+
     /// <summary>The bounded <c>error</c> object of a 400 or 413 body, or null.</summary>
     internal static async Task<JsonNode?> ReadErrorAsync(HttpResponseMessage response, CancellationToken ct)
     {

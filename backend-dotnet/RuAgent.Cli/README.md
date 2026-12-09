@@ -393,7 +393,8 @@ Covered families: provider auth/key/model (`catalog_unauthorized`,
 `provider_not_active`, `provider_configuration_changed`, `forbidden`),
 rate limits (`catalog_rate_limited` / `rate_limited`, HTTP 429),
 transport (`timeout` / `transport_error`), provider errors
-(`server_error` / `http_error` / `malformed_payload`), catalog reachability
+(`server_error` / `http_error` / `malformed_payload`; a 400 naming a refused
+parameter Ru sent is `reasoning_effort_unsupported` or `output_limit_rejected`), catalog reachability
 (`catalog_unavailable` / `catalog_http_error`) and shape
 (`catalog_malformed` / `catalog_too_large` / `catalog_configuration_error`),
 `response_too_large`, `vision_unsupported` (`image_limit_exceeded`,

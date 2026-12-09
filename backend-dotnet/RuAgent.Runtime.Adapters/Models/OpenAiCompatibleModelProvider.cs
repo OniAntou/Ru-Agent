@@ -59,6 +59,10 @@ public sealed class OpenAiCompatibleModelProvider : IModelProvider, IModelReques
                 // Tools are part of every run; there is no tool-free retry to fall back to.
                 if (ModelContextOverflowError.IsToolCallingUnsupported(error))
                     throw new ModelProviderException(ModelContextOverflowError.ToolCallingUnsupportedCode, false);
+                if (ReasoningRequested(request.Settings) && ModelContextOverflowError.IsReasoningEffortRejected(error))
+                    throw new ModelProviderException(ModelContextOverflowError.ReasoningEffortUnsupportedCode, false);
+                if (request.MaximumOutputTokens is not null && ModelContextOverflowError.IsOutputLimitRejected(error))
+                    throw new ModelProviderException(ModelContextOverflowError.OutputLimitRejectedCode, false);
                 throw MapStatus(response.StatusCode, ModelRateLimitError.GetRetryAfter(response));
             }
 

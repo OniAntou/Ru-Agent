@@ -78,6 +78,8 @@ public sealed class TuiFailureCatalogTests : IDisposable
     [InlineData("model_timeout")]
     [InlineData("prompt_too_large")]
     [InlineData("model_unavailable")]
+    [InlineData("reasoning_effort_unsupported")]
+    [InlineData("output_limit_rejected")]
     public void EveryCatalogedCode_HasTitleCauseAndFix(string code)
     {
         var info = TuiFailureCatalog.For(code);

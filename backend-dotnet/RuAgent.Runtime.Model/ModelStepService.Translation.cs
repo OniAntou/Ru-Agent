@@ -12,7 +12,8 @@ public sealed partial class ModelStepService
     /// <see cref="ModelProviderException.Retryable"/> for the codes that pass
     /// through unchanged (<c>http_error</c>, <c>redirect_rejected</c>, <c>vision_unsupported</c>,
     /// <c>empty_model_reply</c>, <c>context_window_exceeded</c>, <c>model_unavailable</c>,
-    /// <c>provider_payment_required</c>, and unknown codes), while a listed code always
+    /// <c>provider_payment_required</c>, <c>reasoning_effort_unsupported</c>,
+    /// <c>output_limit_rejected</c>, and unknown codes), while a listed code always
     /// carries the retryability decided here.
     /// </summary>
     private static ModelStepException MapProviderException(ModelProviderException error) => error.Code switch
@@ -41,7 +42,8 @@ public sealed partial class ModelStepService
         "response_too_large" => new ModelStepException("protocol_failure", retryable: false, error),
         "http_error" or "redirect_rejected" or "vision_unsupported" or "empty_model_reply"
             or "provider_web_search_unavailable" or "provider_search_paused"
-            or "model_tools_unsupported" => new ModelStepException(error.Code, error.Retryable, error),
+            or "model_tools_unsupported" or "reasoning_effort_unsupported" or "output_limit_rejected"
+            => new ModelStepException(error.Code, error.Retryable, error),
         _ => new ModelStepException("generation_failed", error.Retryable, error),
     };
 

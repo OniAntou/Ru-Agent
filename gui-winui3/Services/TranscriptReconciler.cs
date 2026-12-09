@@ -146,6 +146,10 @@ internal static class TranscriptReconciler
         // its row and shift everything below it.
         existing.Usage = next.Usage ?? existing.Usage;
         existing.IsStreaming = next.IsStreaming;
+        // A row kept on screen with no end of its own takes the run's recorded one, so its
+        // header still says how long the turn worked.
+        if (existing.CompletedAt is null && !next.IsStreaming && next.CompletedAt is { } ended)
+            existing.SettleAt(ended);
     }
 
     /// <summary>Whether two rows render the same, so the one on screen can stay.</summary>

@@ -125,6 +125,23 @@ public sealed class TranscriptReconcilerTests
     }
 
     [Fact]
+    public void A_kept_row_without_an_end_takes_the_recorded_one()
+    {
+        var started = DateTime.Now.AddMinutes(-5);
+        var answer = Row("assistant", "a", 1, "r1");
+        answer.Timestamp = started;
+        var reloaded = Row("assistant", "a", 1, "r1");
+        reloaded.Timestamp = started;
+        reloaded.SettleAt(started.AddSeconds(30));
+        var (items, _) = Bound(answer);
+
+        TranscriptReconciler.Apply(items, [reloaded]);
+
+        Assert.Same(answer, items[0]);
+        Assert.Equal(TimeSpan.FromSeconds(30), answer.Duration);
+    }
+
+    [Fact]
     public void The_streamed_reply_stays_with_its_segments_and_leaves_the_shared_feed()
     {
         var thinking = Activity("run-thinking");

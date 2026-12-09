@@ -16,6 +16,9 @@ public partial class ChatMessageItem
     /// Ends the turn at a recorded instant instead of "now", so a run read after it ended
     /// says how long it worked rather than how long ago it was opened.
     /// </summary>
+    /// <summary>When the turn ended, or null while it streams or when no end is known.</summary>
+    internal DateTime? CompletedAt => _completedAt;
+
     internal void SettleAt(DateTime completedAt)
     {
         IsStreaming = false;

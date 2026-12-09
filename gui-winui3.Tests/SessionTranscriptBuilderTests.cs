@@ -86,6 +86,32 @@ public sealed class SessionTranscriptBuilderTests
     }
 
     [Fact]
+    public void Reopened_turn_says_how_long_its_run_worked()
+    {
+        var started = new DateTimeOffset(2026, 12, 9, 8, 0, 0, TimeSpan.Zero);
+        var ended = Run("r", "Final.") with { StartedAt = started, EndedAt = started.AddSeconds(42) };
+        var rows = SessionTranscriptBuilder.Build(
+            [new("user", "question", "r"), new("assistant", "Final.", "r")], [ended]);
+
+        rows[1].CompactAgentActivity = true;
+        Assert.Equal(TimeSpan.FromSeconds(42), rows[1].Duration);
+        Assert.Equal("Worked for 42s", rows[1].ProcessHeader);
+    }
+
+    [Fact]
+    public void Reopened_turn_without_a_recorded_end_keeps_the_plain_header()
+    {
+        var started = new DateTimeOffset(2026, 12, 9, 8, 0, 0, TimeSpan.Zero);
+        var rows = SessionTranscriptBuilder.Build(
+            [new("user", "question", "r"), new("assistant", "Final.", "r")],
+            [Run("r", "Final.") with { StartedAt = started }]);
+
+        rows[1].CompactAgentActivity = true;
+        Assert.Null(rows[1].Duration);
+        Assert.Equal("Worked", rows[1].ProcessHeader);
+    }
+
+    [Fact]
     public async Task Session_api_preserves_the_run_identity_already_present_on_the_wire()
     {
         using var handler = new HistoryHandler();

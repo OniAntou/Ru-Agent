@@ -60,7 +60,8 @@ internal static class AgentActivityReplayLoader
                             // an older page would replace rows that arrived since the open.
                             run.IsTerminal ? replay.NextBeforeSequence : null,
                             run.IsTerminal ? replay.OlderCount : 0,
-                            run.CreatedAt);
+                            run.CreatedAt,
+                            EndedAt(run));
                 }
                 finally
                 {
@@ -82,5 +83,9 @@ internal static class AgentActivityReplayLoader
 
     private static SessionRunReplay EmptyReplay(ApiService.SessionRunRef run) =>
         new(run.RunId, Array.Empty<AgentActivityItem>(), Array.Empty<ApiService.RunTranscriptEntry>(),
-            StartedAt: run.CreatedAt);
+            StartedAt: run.CreatedAt, EndedAt: EndedAt(run));
+
+    /// <summary>A run still working has no end yet: its live feed settles the turn.</summary>
+    private static DateTimeOffset? EndedAt(ApiService.SessionRunRef run) =>
+        run.IsTerminal ? run.TerminalAt : null;
 }

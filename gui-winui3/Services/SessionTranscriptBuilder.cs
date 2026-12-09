@@ -101,7 +101,8 @@ internal sealed record SessionRunReplay(
     IReadOnlyList<ApiService.RunTranscriptEntry> Transcript,
     long? NextBeforeSequence = null,
     int OlderCount = 0,
-    DateTimeOffset? StartedAt = null)
+    DateTimeOffset? StartedAt = null,
+    DateTimeOffset? EndedAt = null)
 {
     /// <summary>Older activity of this run is still unread on the Host.</summary>
     public bool HasMore => NextBeforeSequence is not null;
@@ -224,6 +225,10 @@ internal static class SessionTranscriptBuilder
     {
         persistedText ??= message.Content;
         ApplyReplay(message, replay);
+        // A reopened turn never streamed here, so it says how long the run worked only when
+        // it ends at the run's recorded end. The final part is this instance; reply parts
+        // before a steer have no end of their own.
+        if (replay.EndedAt is { } ended) message.SettleAt(ended.LocalDateTime);
         var parts = TranscriptSteerSplitter.Split(message);
         foreach (var part in parts) part.OlderActivity = null;
         if (replay.NextBeforeSequence is { } next

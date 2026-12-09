@@ -145,9 +145,11 @@ public sealed class AgentProviderSnapshotFactory(
     {
         var intent = await selectionStore.GetIntentAsync(runId, ct).ConfigureAwait(false);
         current = ProviderIntentSettings.Apply(current, intent);
-        var proposed = await DescribeSelectionAsync(current, ct).ConfigureAwait(false);
+        var fallback = await selectionStore.GetModelFallbackAsync(runId, ct).ConfigureAwait(false);
+        var effort = fallback is null ? null : await FallbackEffortAsync(fallback, intent, ct).ConfigureAwait(false);
+        var proposed = await DescribeSelectionAsync(current, ct, reasoningEffort: effort).ConfigureAwait(false);
         proposed = await WithAdvisorAsync(proposed, current, runId, ct).ConfigureAwait(false);
-        proposed = await WithModelFallbackAsync(proposed, current, intent, runId, ct).ConfigureAwait(false);
+        proposed = WithModelFallback(proposed, current, intent, fallback);
         var stored = await selectionStore.PinAsync(runId, proposed, ct).ConfigureAwait(false);
         var pin = stored.Selection ?? throw new ProviderCatalogException("provider_selection_invalid");
         return await BuildPinnedSnapshotAsync(pin, current, ct).ConfigureAwait(false);
@@ -192,10 +194,9 @@ public sealed class AgentProviderSnapshotFactory(
     /// its parent left; any other run pins the saved chain without its own model, and pins
     /// nothing when no chain is saved.
     /// </summary>
-    private async Task<AgentRunProviderSelection> WithModelFallbackAsync(AgentRunProviderSelection proposed,
-        SettingsSnapshot current, RuAgent.Harness.Core.RunProviderIntent? intent, RunId runId, CancellationToken ct)
+    private static AgentRunProviderSelection WithModelFallback(AgentRunProviderSelection proposed,
+        SettingsSnapshot current, RuAgent.Harness.Core.RunProviderIntent? intent, RuAgent.Harness.Core.RunModelFallback? fallback)
     {
-        var fallback = await selectionStore.GetModelFallbackAsync(runId, ct).ConfigureAwait(false);
         var marker = fallback is not null
             ? ModelFallbackPolicy.Marker(fallback.Hop, fallback.Remaining)
             : ModelFallbackPolicy.RootMarker(current, intent?.Backend ?? proposed.Backend,
@@ -207,8 +208,26 @@ public sealed class AgentProviderSnapshotFactory(
         return proposed with { RequestOptionsJson = options.ToJsonString() };
     }
 
+    /// <summary>
+    /// The effort a fallback run pins (ADR 0066): the one its source run's chain chose for this
+    /// model, read from the source's immutable pin, so the planner's check and this pin agree.
+    /// A fallback whose source no longer names the model fails closed.
+    /// </summary>
+    private async Task<string> FallbackEffortAsync(RuAgent.Harness.Core.RunModelFallback fallback,
+        RuAgent.Harness.Core.RunProviderIntent? intent, CancellationToken ct)
+    {
+        var source = (await selectionStore.GetAsync(fallback.FallbackOf, ct).ConfigureAwait(false))?.Selection;
+        return intent is not null && ModelFallbackPolicy.EffortFor(ModelFallbackPolicy.ReadPinned(source), intent) is { } effort
+            ? effort
+            : throw new ProviderCatalogException("provider_selection_invalid");
+    }
+
+    /// <param name="reasoningEffort">
+    /// An effort chosen for this pin (a fallback model's, "default" for none); null reads the
+    /// effort saved for the selection.
+    /// </param>
     public async Task<AgentRunProviderSelection> DescribeSelectionAsync(
-        SettingsSnapshot current, CancellationToken ct, bool requireCatalogModel = false)
+        SettingsSnapshot current, CancellationToken ct, bool requireCatalogModel = false, string? reasoningEffort = null)
     {
         var selected = await catalog.ResolveSelectionAsync(current, ct).ConfigureAwait(false);
         var key = await ReadCredentialAsync(selected, ct).ConfigureAwait(false);
@@ -217,7 +236,8 @@ public sealed class AgentProviderSnapshotFactory(
         var options = ProviderReasoningPreferences.ResolveSaved(
             models,
             selected.Model,
-            ProviderReasoningPreferences.EffortOverride() ?? ProviderReasoningPreferences.Read(current, selected));
+            ProviderReasoningPreferences.EffortOverride() ?? reasoningEffort
+                ?? ProviderReasoningPreferences.Read(current, selected));
         RequireRegisteredFixedModel(selected);
         // New pins leave maximum_output_tokens unset: the column keeps its released
         // 8,192 bound, and the output cap travels in output_token_reserve.

@@ -19,23 +19,26 @@ public sealed record ModelFallbackPlan(
 public interface IModelFallbackCandidates
 {
     /// <summary>
-    /// Whether <paramref name="candidate"/> would pin now; with <paramref name="needsImageInput"/>,
-    /// also whether it would read the request's images.
+    /// Whether <paramref name="candidate"/> would pin now with its own effort; with
+    /// <paramref name="needsImageInput"/>, also whether it would read the request's images.
     /// </summary>
-    Task<bool> IsPinnableAsync(SettingsSnapshot current, RunProviderIntent candidate, bool needsImageInput,
+    Task<bool> IsPinnableAsync(SettingsSnapshot current, ModelFallbackCandidate candidate, bool needsImageInput,
         CancellationToken ct);
 }
 
 /// <summary>Checks a candidate the way a pin would resolve it, as the advisor's pin does (ADR 0047).</summary>
 public sealed class SnapshotModelFallbackCandidates(AgentProviderSnapshotFactory snapshots) : IModelFallbackCandidates
 {
-    public async Task<bool> IsPinnableAsync(SettingsSnapshot current, RunProviderIntent candidate, bool needsImageInput,
+    public async Task<bool> IsPinnableAsync(SettingsSnapshot current, ModelFallbackCandidate candidate, bool needsImageInput,
         CancellationToken ct)
     {
         try
         {
+            // The same effort the fallback run's pin will use: one the model no longer offers
+            // fails here (reasoning_unsupported) and the candidate is skipped.
             var selection = await snapshots.DescribeSelectionAsync(
-                    AdvisorPolicy.CandidateFor(current, candidate.Backend, candidate.Model), ct, requireCatalogModel: true)
+                    AdvisorPolicy.CandidateFor(current, candidate.Intent.Backend, candidate.Intent.Model), ct,
+                    requireCatalogModel: true, reasoningEffort: candidate.ReasoningEffort ?? "default")
                 .ConfigureAwait(false);
             return !needsImageInput || ImageInputPolicy.IsPinned(selection);
         }
@@ -109,7 +112,7 @@ public sealed class ModelFallbackPlanner(
             var fallback = new RunModelFallback(runId, pin.Hop + index + 1, run.TerminalErrorCode!,
                 pin.Remaining.Skip(index + 1).ToArray());
             var prompt = await ReadPromptAsync(runId, ct).ConfigureAwait(false);
-            return (new ModelFallbackPlan(fallback, candidate, run.WorkspaceId, prompt, images), null);
+            return (new ModelFallbackPlan(fallback, candidate.Intent, run.WorkspaceId, prompt, images), null);
         }
 
         return Refuse(409, ModelFallbackPolicy.ExhaustedCode, "No model left in the fallback chain can be used now.");

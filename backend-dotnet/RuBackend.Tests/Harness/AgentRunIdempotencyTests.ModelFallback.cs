@@ -42,7 +42,7 @@ public sealed partial class AgentRunIdempotencyTests
         var selections = factory.Services.GetRequiredService<SqliteAgentRunProviderSelectionStore>();
         Assert.Equal(new RunProviderIntent("Anthropic", "model-b"), await selections.GetIntentAsync(fallbackRun, default));
         var record = await selections.GetModelFallbackAsync(fallbackRun, default);
-        Assert.Equal([new RunProviderIntent("OpenAI", "model-c")], record!.Remaining);
+        Assert.Equal([new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "model-c"))], record!.Remaining);
         Assert.Equal("repeat this request", await ReadPromptAsync(factory, fallbackRun));
         var note = await ReadModelNoteAsync(factory, fallbackRun);
         Assert.Contains("provider_quota_exhausted", note, StringComparison.Ordinal);
@@ -188,7 +188,7 @@ public sealed partial class AgentRunIdempotencyTests
         var options = new JsonObject();
         if (chain.Length > 0)
             options[ModelFallbackPolicy.PinField] = ModelFallbackPolicy.Marker(0,
-                chain.Select(item => new RunProviderIntent(item.Backend, item.Model)).ToArray());
+                chain.Select(item => new ModelFallbackCandidate(new RunProviderIntent(item.Backend, item.Model))).ToArray());
         if (sourceSeesImages) options[ImageInputPolicy.PinField] = true;
         await factory.Services.GetRequiredService<SqliteAgentRunProviderSelectionStore>().PinAsync(runId,
             new AgentRunProviderSelection("OpenAI", "openai", "openai_responses", "https://api.openai.com/v1",
@@ -240,8 +240,9 @@ public sealed partial class AgentRunIdempotencyTests
     {
         public string[] TextOnly { get; init; } = [];
 
-        public Task<bool> IsPinnableAsync(SettingsSnapshot current, RunProviderIntent candidate, bool needsImageInput,
+        public Task<bool> IsPinnableAsync(SettingsSnapshot current, ModelFallbackCandidate candidate, bool needsImageInput,
             CancellationToken ct) =>
-            Task.FromResult(!unusable.Contains(candidate.Model) && !(needsImageInput && TextOnly.Contains(candidate.Model)));
+            Task.FromResult(!unusable.Contains(candidate.Intent.Model)
+                && !(needsImageInput && TextOnly.Contains(candidate.Intent.Model)));
     }
 }

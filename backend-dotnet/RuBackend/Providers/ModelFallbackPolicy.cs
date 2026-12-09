@@ -10,11 +10,11 @@ namespace RuBackend.Providers;
 /// A run's pinned place in its model fallback chain (ADR 0066): how many fallbacks led to it
 /// and the models still left to try, in the user's order.
 /// </summary>
-internal sealed record ModelFallbackPin(int Hop, IReadOnlyList<RunProviderIntent> Remaining);
+internal sealed record ModelFallbackPin(int Hop, IReadOnlyList<ModelFallbackCandidate> Remaining);
 
 /// <summary>
 /// The user-configured model fallback chain (ADR 0066). The setting is an ordered list of up to
-/// two provider/model pairs, empty by default, which means a run never falls back. When a root
+/// two provider/model pairs, each with an optional reasoning effort, empty by default, which means a run never falls back. When a root
 /// run pins its selection, the chain minus the run's own model is stored in the
 /// <c>_ru_model_fallback_v1</c> marker, which is removed before any option reaches a provider.
 /// A fallback run pins its parent's remaining chain, never the current setting, so a chain is
@@ -48,9 +48,11 @@ internal static class ModelFallbackPolicy
         code is "provider_quota_exhausted" or "provider_payment_required" or "provider_rate_limited";
 
     /// <summary>
-    /// Applies a settings save. The value is an array of <c>{backend, model}</c> objects, at most
-    /// <see cref="MaximumFallbacks"/>, each backend known and each pair listed once; null or an
-    /// empty array clears the chain. Anything else is an invalid payload.
+    /// Applies a settings save. The value is an array of <c>{backend, model, reasoning_effort?}</c>
+    /// objects, at most <see cref="MaximumFallbacks"/>, each backend known and each pair listed
+    /// once; an absent, null or <c>default</c> effort is the provider's default. Null or an empty
+    /// array clears the chain. Anything else is an invalid payload. Whether the model offers the
+    /// effort is decided when a fallback pins it: one that no longer does is skipped.
     /// </summary>
     internal static void Apply(JsonObject payload, JsonObject raw)
     {
@@ -63,20 +65,23 @@ internal static class ModelFallbackPolicy
 
         if (node is not JsonArray items || items.Count > MaximumFallbacks)
             throw new ArgumentException($"{SettingField} must be an array of at most {MaximumFallbacks} models.", nameof(payload));
-        var chain = new List<RunProviderIntent>(items.Count);
+        var chain = new List<ModelFallbackCandidate>(items.Count);
         foreach (var item in items)
         {
-            if (item is not JsonObject entry || entry.Count != 2
+            if (item is not JsonObject entry
+                || entry.Any(field => field.Key is not ("backend" or "model" or EffortField))
                 || Text(entry, "backend") is not { } backendText
                 || Text(entry, "model") is not { } model
-                || model.Length > MaximumModelChars || model.Any(char.IsControl))
-                throw new ArgumentException($"{SettingField} entries are {{backend, model}} strings.", nameof(payload));
+                || model.Length > MaximumModelChars || model.Any(char.IsControl)
+                || !TryReadEffort(entry, out var effort))
+                throw new ArgumentException(
+                    $"{SettingField} entries are {{backend, model, {EffortField}?}} strings.", nameof(payload));
             var backend = SettingsTransitionService.TryNormalizeBackend(backendText)
                 ?? throw new ArgumentException($"{SettingField} names an unknown provider.", nameof(payload));
-            var intent = new RunProviderIntent(backend, model);
-            if (chain.Contains(intent))
+            var candidate = new ModelFallbackCandidate(new RunProviderIntent(backend, model), effort);
+            if (chain.Any(existing => existing.Intent == candidate.Intent))
                 throw new ArgumentException($"{SettingField} lists a model twice.", nameof(payload));
-            chain.Add(intent);
+            chain.Add(candidate);
         }
 
         if (chain.Count == 0) raw.Remove(SettingField);
@@ -84,7 +89,7 @@ internal static class ModelFallbackPolicy
     }
 
     /// <summary>The saved chain. A stored value that no longer parses is treated as no chain.</summary>
-    internal static IReadOnlyList<RunProviderIntent> Read(SettingsSnapshot settings) =>
+    internal static IReadOnlyList<ModelFallbackCandidate> Read(SettingsSnapshot settings) =>
         Parse(settings.Raw[SettingField]) ?? [];
 
     /// <summary>
@@ -96,10 +101,10 @@ internal static class ModelFallbackPolicy
         var chain = Read(current);
         if (chain.Count == 0) return null;
         var own = new RunProviderIntent(backend, model);
-        return Marker(0, chain.Where(candidate => candidate != own).Take(MaximumFallbacks).ToArray());
+        return Marker(0, chain.Where(candidate => candidate.Intent != own).Take(MaximumFallbacks).ToArray());
     }
 
-    internal static JsonObject Marker(int hop, IReadOnlyList<RunProviderIntent> remaining)
+    internal static JsonObject Marker(int hop, IReadOnlyList<ModelFallbackCandidate> remaining)
     {
         if (hop is < 0 or > MaximumFallbacks || remaining.Count > MaximumFallbacks - hop)
             throw new ArgumentOutOfRangeException(nameof(hop));
@@ -141,32 +146,52 @@ internal static class ModelFallbackPolicy
         return new ModelFallbackPin(hop, remaining);
     }
 
-    internal static string Serialize(IReadOnlyList<RunProviderIntent> chain) => ToJson(chain).ToJsonString();
+    /// <summary>
+    /// The effort a fallback run pins: the one its source run's chain names for the run's own
+    /// model, or "default" for none. Null when the source chain does not list that model.
+    /// </summary>
+    internal static string? EffortFor(ModelFallbackPin? source, RunProviderIntent target) =>
+        source?.Remaining.FirstOrDefault(candidate => candidate.Intent == target) is { } candidate
+            ? candidate.ReasoningEffort ?? "default"
+            : null;
 
-    internal static IReadOnlyList<RunProviderIntent>? Deserialize(string json)
-    {
-        try { return Parse(JsonNode.Parse(json)); }
-        catch (JsonException) { return null; }
-    }
-
-    private static IReadOnlyList<RunProviderIntent>? Parse(JsonNode? node)
+    private static IReadOnlyList<ModelFallbackCandidate>? Parse(JsonNode? node)
     {
         if (node is not JsonArray items || items.Count > MaximumFallbacks) return null;
-        var chain = new List<RunProviderIntent>(items.Count);
+        var chain = new List<ModelFallbackCandidate>(items.Count);
         foreach (var item in items)
         {
             if (item is not JsonObject entry || Text(entry, "backend") is not { } backend
-                || Text(entry, "model") is not { } model)
+                || Text(entry, "model") is not { } model
+                || !TryReadEffort(entry, out var effort))
                 return null;
-            try { chain.Add(new RunProviderIntent(backend, model)); }
+            try { chain.Add(new ModelFallbackCandidate(new RunProviderIntent(backend, model), effort)); }
             catch (ArgumentException) { return null; }
         }
 
-        return chain.Distinct().Count() == chain.Count ? chain : null;
+        return chain.Select(candidate => candidate.Intent).Distinct().Count() == chain.Count ? chain : null;
     }
 
-    private static JsonArray ToJson(IReadOnlyList<RunProviderIntent> chain) =>
-        new(chain.Select(item => (JsonNode)new JsonObject { ["backend"] = item.Backend, ["model"] = item.Model }).ToArray());
+    private const string EffortField = "reasoning_effort";
+
+    /// <summary>An absent or null effort is no choice; anything but a bounded string is malformed.</summary>
+    private static bool TryReadEffort(JsonObject entry, out string? effort)
+    {
+        effort = null;
+        if (!entry.TryGetPropertyValue(EffortField, out var node) || node is null) return true;
+        if (node is not JsonValue value || !value.TryGetValue<string>(out var text)) return false;
+        try { effort = ModelFallbackCandidate.NormalizeEffort(text); }
+        catch (ArgumentException) { return false; }
+        return true;
+    }
+
+    private static JsonArray ToJson(IReadOnlyList<ModelFallbackCandidate> chain) =>
+        new(chain.Select(item =>
+        {
+            var entry = new JsonObject { ["backend"] = item.Intent.Backend, ["model"] = item.Intent.Model };
+            if (item.ReasoningEffort is { } effort) entry[EffortField] = effort;
+            return (JsonNode)entry;
+        }).ToArray());
 
     private static string? Text(JsonObject value, string key) =>
         value[key] is JsonValue node && node.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text)

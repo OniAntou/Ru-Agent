@@ -15,10 +15,17 @@ identity: a silent switch would hide which model answered. This ADR changes that
 ## Decision
 
 - **Off unless the user sets it.** The global setting `model_fallback_chain` is an
-  ordered list of up to two `{backend, model}` pairs, empty by default. Empty means a
+  ordered list of up to two `{backend, model, reasoning_effort?}` entries, empty by default. Empty means a
   run never falls back. At most three models answer one request: the selected model
   and two fallbacks. A pair equal to the run's own model is skipped. A backend must
   normalize like any provider choice, and a pair may appear only once.
+- **Each fallback names its own effort.** An entry may carry `reasoning_effort`. A
+  fallback run pins that level, or the provider's default when the entry names none
+  or `default`. It never takes the effort saved for that model in the chat, so what
+  a fallback does depends only on its row. The level travels with the chain into
+  each pin's marker and `agent_run_model_fallbacks.remaining`; the fallback run reads
+  it from its source run's pin. A model that no longer offers the level is skipped
+  like one that cannot pin, never moved to another level.
 - **Only limits trigger it.** Only these terminal codes are eligible:
   - `provider_quota_exhausted`
   - `provider_payment_required`
@@ -60,7 +67,10 @@ identity: a silent switch would hide which model answered. This ADR changes that
 - **The chat stays on the new model.** After a fallback the client saves the
   answering model as the chat's model. Turns queued under the exhausted model move
   with it. The model picker is never driven by the Host.
-- **Configured in the desktop app.** Settings > General > Model fallback sets the chain.
+- **Configured in the desktop app.** Settings > General > Model fallback sets the chain,
+  with a model button and a reasoning effort button on each row. The effort lists the
+  levels the model's catalog offers, as the chat does; picking another model resets it
+  to Default.
   The TUI follows a chain but adds no slash command. `GET/POST /settings` read and write
   the field.
 

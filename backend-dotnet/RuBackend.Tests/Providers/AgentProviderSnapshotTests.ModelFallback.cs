@@ -1,8 +1,10 @@
 using System.Text.Json.Nodes;
 using RuAgent.Harness.Core;
+using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Persistence;
 using RuBackend.Business;
 using RuBackend.Business.Settings;
+using RuBackend.Harness;
 using RuBackend.Providers;
 using RuBackend.Tests.Harness;
 using Xunit;
@@ -19,12 +21,13 @@ public sealed partial class AgentProviderSnapshotTests
     public async Task Root_pin_records_the_saved_chain_without_its_own_model_and_strips_it_from_the_wire()
     {
         var (pinned, bootstrap) = await PinWithFallbackChainAsync(
-            new JsonArray(Entry("Custom OpenAI", "a"), Entry("Custom OpenAI", "b")));
+            new JsonArray(Entry("Custom OpenAI", "a", "low"), Entry("Custom OpenAI", "b", "high")));
 
         var pin = ModelFallbackPolicy.ReadPinned(pinned);
         Assert.NotNull(pin);
         Assert.Equal(0, pin!.Hop);
-        Assert.Equal([new RunProviderIntent("Custom OpenAI", "b")], pin.Remaining);
+        // The run's own model is dropped by its pair, whatever effort its row named.
+        Assert.Equal([new ModelFallbackCandidate(new RunProviderIntent("Custom OpenAI", "b"), "high")], pin.Remaining);
         Assert.False(bootstrap.RequestOptions?.ContainsKey(ModelFallbackPolicy.PinField) ?? false);
     }
 
@@ -43,10 +46,22 @@ public sealed partial class AgentProviderSnapshotTests
         var raw = new JsonObject();
         ModelFallbackPolicy.Apply(new JsonObject
         {
-            [ModelFallbackPolicy.SettingField] = new JsonArray(Entry("openai", "gpt-x"), Entry("Anthropic", "claude-x")),
+            [ModelFallbackPolicy.SettingField] = new JsonArray(Entry("openai", "gpt-x", " high "), Entry("Anthropic", "claude-x", "default")),
         }, raw);
         var saved = ModelFallbackPolicy.Read(new SettingsSnapshot(raw, "OpenAI", "m", "m", "", "m", "m"));
-        Assert.Equal([new RunProviderIntent("OpenAI", "gpt-x"), new RunProviderIntent("Anthropic", "claude-x")], saved);
+        Assert.Equal([
+            new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "gpt-x"), "high"),
+            new ModelFallbackCandidate(new RunProviderIntent("Anthropic", "claude-x")),
+        ], saved);
+        // "default" is stored as no choice, not as a level.
+        Assert.False(((JsonObject)((JsonArray)raw[ModelFallbackPolicy.SettingField]!)[1]!).ContainsKey("reasoning_effort"));
+
+        // A pair without an effort still saves: the provider default.
+        ModelFallbackPolicy.Apply(new JsonObject
+        {
+            [ModelFallbackPolicy.SettingField] = new JsonArray(new JsonObject { ["backend"] = "OpenAI", ["model"] = "gpt-x" }),
+        }, raw);
+        Assert.Null(Assert.Single(ModelFallbackPolicy.Read(new SettingsSnapshot(raw, "OpenAI", "m", "m", "", "m", "m"))).ReasoningEffort);
 
         ModelFallbackPolicy.Apply(new JsonObject { [ModelFallbackPolicy.SettingField] = new JsonArray() }, raw);
         Assert.False(raw.ContainsKey(ModelFallbackPolicy.SettingField));
@@ -55,6 +70,11 @@ public sealed partial class AgentProviderSnapshotTests
                  {
                      new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "b"), Entry("OpenAI", "c")),
                      new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "a")),
+                     // The same pair with another effort is still the same model twice.
+                     new JsonArray(Entry("OpenAI", "a", "low"), Entry("OpenAI", "a", "high")),
+                     new JsonArray(Entry("OpenAI", "a", new string('x', 33))),
+                     new JsonArray(new JsonObject { ["backend"] = "OpenAI", ["model"] = "a", ["reasoning_effort"] = 3 }),
+                     new JsonArray(new JsonObject { ["backend"] = "OpenAI", ["model"] = "a", ["effort"] = "high" }),
                      new JsonArray(Entry("not-a-provider", "a")),
                      new JsonArray(new JsonObject { ["backend"] = "OpenAI" }),
                      JsonValue.Create("OpenAI/a"),
@@ -88,7 +108,116 @@ public sealed partial class AgentProviderSnapshotTests
         Assert.NotNull(ModelFallbackPolicy.ParseMarker(new JsonObject { ["hop"] = 2, ["remaining"] = new JsonArray() }));
     }
 
-    private static JsonObject Entry(string backend, string model) => new() { ["backend"] = backend, ["model"] = model };
+    [Fact]
+    public void A_stored_chain_keeps_each_models_effort_across_the_database_round_trip()
+    {
+        var stored = new RunModelFallback(new RunId("run_" + new string('a', 32)), 1, "provider_quota_exhausted",
+            [new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "c"), "high")]);
+
+        var read = RunModelFallback.DeserializeRemaining(stored.SerializeRemaining());
+
+        Assert.Equal("high", Assert.Single(read).ReasoningEffort);
+        // A chain stored before efforts were kept reads as the provider default.
+        Assert.Null(Assert.Single(RunModelFallback.DeserializeRemaining("""[{"backend":"OpenAI","model":"c"}]""")).ReasoningEffort);
+    }
+
+    [Fact]
+    public void A_fallback_run_takes_the_effort_its_source_chain_chose_for_it()
+    {
+        var source = new ModelFallbackPin(0, [
+            new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "b"), "high"),
+            new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "c")),
+        ]);
+
+        Assert.Equal("high", ModelFallbackPolicy.EffortFor(source, new RunProviderIntent("OpenAI", "b")));
+        Assert.Equal("default", ModelFallbackPolicy.EffortFor(source, new RunProviderIntent("OpenAI", "c")));
+        Assert.Null(ModelFallbackPolicy.EffortFor(source, new RunProviderIntent("OpenAI", "d")));
+    }
+
+    [Theory]
+    // The chat saved "low" for model a; the fallback row's own choice wins, and no choice is the default.
+    [InlineData("high", true, "high")]
+    [InlineData(null, true, null)]
+    // A level the model does not offer skips the candidate instead of pinning another level.
+    [InlineData("max", false, null)]
+    public async Task A_fallback_candidate_pins_its_own_effort_not_the_chats(
+        string? effort, bool pinnable, string? wireEffort)
+    {
+        var store = new SettingsStore(DataPaths.Resolve(_root, _root, _root, _root));
+        var current = await store.ReadAsync(default);
+        current = current with { Backend = "Custom OpenAI", CustomModel = "a", CustomUrl = "https://provider.invalid/v1" };
+        await store.SaveAsync(ProviderReasoningPreferences.Save(current, "low", ProviderSelection.From(current)), default);
+        current = await store.ReadAsync(default);
+        await using var harness = await BackendHarnessTestFixture.CreateAsync();
+        var credentials = new Credentials();
+        var catalog = new ProviderCatalogService(new HttpClient(new Handler()), credentials, TimeProvider.System);
+        await using var factory = new AgentProviderSnapshotFactory(
+            store, credentials, catalog, new SqliteAgentRunProviderSelectionStore(harness.Options), (_, _) => Task.FromResult(false));
+        var candidate = new ModelFallbackCandidate(new RunProviderIntent("Custom OpenAI", "a"), effort);
+
+        Assert.Equal(pinnable, await new SnapshotModelFallbackCandidates(factory)
+            .IsPinnableAsync(current, candidate, needsImageInput: false, default));
+        if (!pinnable) return;
+        var described = await factory.DescribeSelectionAsync(
+            AdvisorPolicy.CandidateFor(current, "Custom OpenAI", "a"), default, requireCatalogModel: true,
+            reasoningEffort: candidate.ReasoningEffort ?? "default");
+        var options = JsonNode.Parse(described.RequestOptionsJson)!.AsObject();
+        Assert.Equal(wireEffort, options["reasoning_effort"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_fallback_run_pins_the_effort_its_source_chain_named_and_carries_the_rest()
+    {
+        var store = new SettingsStore(DataPaths.Resolve(_root, _root, _root, _root));
+        var current = await store.ReadAsync(default);
+        current = current with { Backend = "Custom OpenAI", CustomModel = "a", CustomUrl = "https://provider.invalid/v1" };
+        // The chat saved "low" for model a; the fallback row chose "high".
+        await store.SaveAsync(ProviderReasoningPreferences.Save(current, "low", ProviderSelection.From(current)), default);
+        await using var harness = await BackendHarnessTestFixture.CreateAsync();
+        var source = await harness.SeedRunAsync();
+        var selections = new SqliteAgentRunProviderSelectionStore(harness.Options);
+        var options = new JsonObject
+        {
+            [ModelFallbackPolicy.PinField] = ModelFallbackPolicy.Marker(0, [
+                new ModelFallbackCandidate(new RunProviderIntent("Custom OpenAI", "a"), "high"),
+                new ModelFallbackCandidate(new RunProviderIntent("Custom OpenAI", "b"), "low"),
+            ]),
+        };
+        await selections.PinAsync(source.Run.RunId, new AgentRunProviderSelection("Custom OpenAI", "custom",
+            "openai_chat_completions", "https://provider.invalid/v1", "z", null, options.ToJsonString(), null, "z",
+            "native", 32_000, "provider_catalog", "catalog-test-v1", 4096), default);
+        var seeded = source.Run;
+        // A fallback follows its session's newest run once that run has failed.
+        await new AgentRunFailureTransition(harness.EventStore).FailAsync(seeded.RunId, "provider_quota_exhausted", default);
+        var fallbackRun = new AgentRun(new RunId("run_" + new string('2', 32)), seeded.SessionId, seeded.WorkspaceId,
+            new HarnessRunStatus(HarnessRunState.Created), 0, 1, 1, 0, 0, seeded.Preset, 1, seeded.PolicySnapshotSha256,
+            seeded.CreatedAt.AddSeconds(1), seeded.UpdatedAt.AddSeconds(1));
+        var created = await harness.EventStore.TryCreateRunAsync(new NewAgentRun(fallbackRun,
+            [new HarnessEventIntent(new EventId("evt_" + new string('2', 32)), HarnessEventKind.RunStateChanged)],
+            [], [], new RunCreationIdentity(new string('e', 64), new string('f', 64), 1),
+            new RunProviderIntent("Custom OpenAI", "a"),
+            new RunModelFallback(seeded.RunId, 1, "provider_quota_exhausted",
+                [new ModelFallbackCandidate(new RunProviderIntent("Custom OpenAI", "b"), "low")])), default);
+        Assert.Equal(CreateRunOutcome.Created, created.Outcome);
+        var credentials = new Credentials();
+        var catalog = new ProviderCatalogService(new HttpClient(new Handler()), credentials, TimeProvider.System);
+        await using var factory = new AgentProviderSnapshotFactory(
+            store, credentials, catalog, selections, (_, _) => Task.FromResult(false));
+
+        var bootstrap = await factory.GetAsync(fallbackRun.RunId, default);
+
+        Assert.Equal("high", bootstrap.RequestOptions?["reasoning_effort"]?.GetValue<string>());
+        var pin = ModelFallbackPolicy.ReadPinned((await selections.GetAsync(fallbackRun.RunId, default))!.Selection);
+        Assert.Equal(1, pin!.Hop);
+        Assert.Equal("low", Assert.Single(pin.Remaining).ReasoningEffort);
+    }
+
+    private static JsonObject Entry(string backend, string model, string? effort = null)
+    {
+        var entry = new JsonObject { ["backend"] = backend, ["model"] = model };
+        if (effort is not null) entry["reasoning_effort"] = effort;
+        return entry;
+    }
 
     private async Task<(AgentRunProviderSelection? Pinned, RuAgent.Runtime.Adapters.Bootstrap.ProviderBootstrapData Bootstrap)>
         PinWithFallbackChainAsync(JsonArray? chain)

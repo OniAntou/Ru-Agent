@@ -312,10 +312,10 @@
                                 <Button x:Name="ClearModelFallbackButton" Grid.Column="1" Content="Clear" VerticalAlignment="Center"
                                         IsEnabled="False" Click="OnClearModelFallbackClick" />
                             </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="44">
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" MinHeight="44">
                                 <TextBlock x:Name="FirstFallbackLabel" Text="First fallback" VerticalAlignment="Center"
                                            Style="{StaticResource SettingLabelStyle}" />
-                                <Button x:Name="FirstFallbackButton" Grid.Column="1" Width="320" VerticalAlignment="Center"
+                                <Button x:Name="FirstFallbackButton" Grid.Column="1" Width="248" VerticalAlignment="Center"
                                         HorizontalContentAlignment="Stretch" IsEnabled="False"
                                         Click="OnModelFallbackPickClick">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -325,17 +325,29 @@
                                                   VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
                                     </Grid>
                                 </Button>
-                                <Button x:Name="FirstFallbackRemoveButton" Grid.Column="2" VerticalAlignment="Center"
+                                <!-- The reasoning effort this fallback runs with; Default is the provider's. -->
+                                <Button x:Name="FirstFallbackEffortButton" Grid.Column="2" Width="112" VerticalAlignment="Center"
+                                        HorizontalContentAlignment="Stretch" Visibility="Collapsed"
+                                        Click="OnModelFallbackEffortClick"
+                                        ToolTipService.ToolTip="Reasoning effort">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <TextBlock x:Name="FirstFallbackEffortText" Text="Default"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
+                                                  VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                    </Grid>
+                                </Button>
+                                <Button x:Name="FirstFallbackRemoveButton" Grid.Column="3" VerticalAlignment="Center"
                                         Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
                                         AutomationProperties.Name="Remove first fallback"
                                         ToolTipService.ToolTip="Remove">
                                     <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" />
                                 </Button>
                             </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="44">
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" MinHeight="44">
                                 <TextBlock x:Name="SecondFallbackLabel" Text="Second fallback" VerticalAlignment="Center"
                                            Style="{StaticResource SettingLabelStyle}" />
-                                <Button x:Name="SecondFallbackButton" Grid.Column="1" Width="320" VerticalAlignment="Center"
+                                <Button x:Name="SecondFallbackButton" Grid.Column="1" Width="248" VerticalAlignment="Center"
                                         HorizontalContentAlignment="Stretch" IsEnabled="False"
                                         Click="OnModelFallbackPickClick">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -345,7 +357,19 @@
                                                   VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
                                     </Grid>
                                 </Button>
-                                <Button x:Name="SecondFallbackRemoveButton" Grid.Column="2" VerticalAlignment="Center"
+                                <!-- The reasoning effort this fallback runs with; Default is the provider's. -->
+                                <Button x:Name="SecondFallbackEffortButton" Grid.Column="2" Width="112" VerticalAlignment="Center"
+                                        HorizontalContentAlignment="Stretch" Visibility="Collapsed"
+                                        Click="OnModelFallbackEffortClick"
+                                        ToolTipService.ToolTip="Reasoning effort">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <TextBlock x:Name="SecondFallbackEffortText" Text="Default"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
+                                                  VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                    </Grid>
+                                </Button>
+                                <Button x:Name="SecondFallbackRemoveButton" Grid.Column="3" VerticalAlignment="Center"
                                         Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
                                         AutomationProperties.Name="Remove second fallback"
                                         ToolTipService.ToolTip="Remove">

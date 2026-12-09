@@ -19,7 +19,7 @@ namespace RuApp.Views;
 /// </summary>
 public sealed partial class SettingsView
 {
-    private sealed record ModelFallbackRow(Button Pick, TextBlock Label, Button Remove);
+    private sealed record ModelFallbackRow(Button Pick, TextBlock Label, Button Effort, TextBlock EffortLabel, Button Remove);
 
     private ApiService? _modelFallbackApi;
     private GroupedProviderCatalogController? _modelFallbackCatalogs;
@@ -30,8 +30,8 @@ public sealed partial class SettingsView
 
     private ModelFallbackRow[] ModelFallbackRows => _modelFallbackRows ??=
     [
-        new(FirstFallbackButton, FirstFallbackText, FirstFallbackRemoveButton),
-        new(SecondFallbackButton, SecondFallbackText, SecondFallbackRemoveButton),
+        new(FirstFallbackButton, FirstFallbackText, FirstFallbackEffortButton, FirstFallbackEffortText, FirstFallbackRemoveButton),
+        new(SecondFallbackButton, SecondFallbackText, SecondFallbackEffortButton, SecondFallbackEffortText, SecondFallbackRemoveButton),
     ];
 
     private void AttachModelFallback(ApiService api)
@@ -94,8 +94,12 @@ public sealed partial class SettingsView
             row.Label.Text = entry is null ? "Choose a model" : $"{entry.Model} · {ProviderName(entry.Backend)}";
             row.Remove.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
             row.Remove.IsEnabled = !_modelFallbackSaving;
-            AutomationProperties.SetName(row.Pick,
-                (index == 0 ? "First fallback: " : "Second fallback: ") + row.Label.Text);
+            row.EffortLabel.Text = ModelFallbackEffortLabel(entry?.ReasoningEffort);
+            row.Effort.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
+            row.Effort.IsEnabled = !_modelFallbackSaving;
+            string ordinal = index == 0 ? "First fallback" : "Second fallback";
+            AutomationProperties.SetName(row.Pick, $"{ordinal}: {row.Label.Text}");
+            AutomationProperties.SetName(row.Effort, $"{ordinal} reasoning effort: {row.EffortLabel.Text}");
         }
 
         // The second fallback follows the first: an empty first row would only be skipped.
@@ -115,6 +119,7 @@ public sealed partial class SettingsView
         foreach (var row in ModelFallbackRows)
         {
             row.Pick.IsEnabled = enabled;
+            row.Effort.IsEnabled = enabled;
             row.Remove.IsEnabled = enabled;
         }
 
@@ -163,12 +168,19 @@ public sealed partial class SettingsView
         }
         finally
         {
-            PublishModelFallbackPicker();
+            ShowModelFallbackCatalogs();
         }
     }
 
     private void OnModelFallbackCatalogChanged(object? sender, GroupedProviderCatalogState state) =>
-        DispatcherQueue.TryEnqueue(PublishModelFallbackPicker);
+        DispatcherQueue.TryEnqueue(ShowModelFallbackCatalogs);
+
+    /// <summary>Redraws whichever of the card's flyouts is open from the newest catalogs.</summary>
+    private void ShowModelFallbackCatalogs()
+    {
+        PublishModelFallbackPicker();
+        BuildModelFallbackEffortMenu();
+    }
 
     private void PublishModelFallbackPicker()
     {
@@ -201,9 +213,14 @@ public sealed partial class SettingsView
             return;
         }
 
-        var rows = _modelFallbackChain.Select(entry => ((string?)entry.Backend, (string?)entry.Model)).ToList();
-        while (rows.Count <= index) rows.Add((null, null));
-        rows[index] = (e.Backend, e.Model);
+        var rows = _modelFallbackChain
+            .Select(entry => ((string?)entry.Backend, (string?)entry.Model, entry.ReasoningEffort)).ToList();
+        while (rows.Count <= index) rows.Add((null, null, null));
+        // A new model starts at its default effort: the old level may not exist on it.
+        var kept = index < _modelFallbackChain.Count && _modelFallbackChain[index].IsSameModel(e.Backend, e.Model)
+            ? _modelFallbackChain[index].ReasoningEffort
+            : null;
+        rows[index] = (e.Backend, e.Model, kept);
         await SaveModelFallbackAsync(ModelFallbackChainSetting.FromRows(rows));
     }
 

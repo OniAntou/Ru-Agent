@@ -371,7 +371,7 @@ fields together: two strings select, two nulls clear, a half is rejected.
 ## Model Fallback
 
 The user's `model_fallback_chain` setting ([ADR 0066](../adr/0066-user-configured-model-fallback.md))
-lists up to two `{backend, model}` pairs, empty by default. A new root pin stores the chain
+lists up to two `{backend, model, reasoning_effort?}` entries, empty by default. A new root pin stores the chain
 without the run's own model as the `_ru_model_fallback_v1` marker (`{hop, remaining}`); no
 chain means no marker. The marker is removed before options reach a provider, and a
 malformed one fails closed as `provider_selection_invalid`.
@@ -384,7 +384,10 @@ the first that still resolves to a catalog model with the source
 run's prompt and images, records `agent_run_model_fallbacks`, and pins the remaining
 chain for that run rather than the current setting. Candidates that no longer resolve
 are skipped and count as hops, and so is a text-only candidate when the source model
-read the request's images; a chain never reaches past hop 2. The new run is an
+read the request's images, or a candidate whose model no longer offers its entry's
+`reasoning_effort`; a chain never reaches past hop 2. A fallback run pins its entry's
+effort (none means the provider default), never the effort saved for that model in the
+chat. The new run is an
 ordinary pinned run; nothing in the failed run changes.
 
 ## ChatGPT Plan

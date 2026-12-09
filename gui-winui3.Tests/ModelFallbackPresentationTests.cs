@@ -108,4 +108,28 @@ public sealed class ModelFallbackPresentationTests
     public void A_pick_that_repeats_another_row_is_caught_by_the_pair(int index, string backend, string model, bool repeats) =>
         Assert.Equal(repeats, ModelFallbackChainSetting.RepeatsAnotherRow(
             [new("OpenAI", "gpt-5"), new("Anthropic", "claude")], index, backend, model));
+
+    [Fact]
+    public void Each_fallback_keeps_its_own_effort_and_default_is_no_choice()
+    {
+        using var saved = System.Text.Json.JsonDocument.Parse(
+            """{"model_fallback_chain":[{"backend":"OpenAI","model":"a","reasoning_effort":"high"},{"backend":"Anthropic","model":"b"}]}""");
+
+        var chain = ModelFallbackChainSetting.Read(saved.RootElement);
+
+        Assert.Equal([new ModelFallbackEntry("OpenAI", "a", "high"), new ModelFallbackEntry("Anthropic", "b")], chain);
+        Assert.Equal(
+            """{"model_fallback_chain":[{"backend":"OpenAI","model":"a","reasoning_effort":"high"},{"backend":"Anthropic","model":"b"}]}""",
+            ModelFallbackChainSetting.Payload([chain[0], chain[1] with { ReasoningEffort = "default" }]).ToJsonString());
+    }
+
+    [Fact]
+    public void The_same_model_with_another_effort_is_still_a_repeat()
+    {
+        IReadOnlyList<ModelFallbackEntry> chain = [new("OpenAI", "a", "high"), new("Anthropic", "b")];
+
+        Assert.True(ModelFallbackChainSetting.RepeatsAnotherRow(chain, 1, "OpenAI", "a"));
+        Assert.Equal([new ModelFallbackEntry("OpenAI", "a", "low")],
+            ModelFallbackChainSetting.FromRows([("OpenAI", "a", "low"), ("OpenAI", "a", "high")]));
+    }
 }

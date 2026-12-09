@@ -168,9 +168,12 @@ public sealed partial class AgentRunCoordinator
             await _subagentInbox.DeliverMessagesAsync(runId, _time.UtcNow, cancellationToken).ConfigureAwait(false);
         if (_steerInbox is not null)
         {
-            var steers = await _steerInbox.DeliverAsync(runId, _time.UtcNow, cancellationToken).ConfigureAwait(false);
+            // One instant for the durable delivery and its live row, so both name the same time.
+            var deliveredAt = _time.UtcNow;
+            var steers = await _steerInbox.DeliverAsync(runId, deliveredAt, cancellationToken).ConfigureAwait(false);
             foreach (var steer in steers)
-                AgentActivityProjector.PublishSafe(_activitySink, runId, AgentActivityProjector.ProjectSteer(steer.SteerId, steer.DeliveredText));
+                AgentActivityProjector.PublishSafe(_activitySink, runId,
+                    AgentActivityProjector.ProjectSteer(steer.SteerId, steer.DeliveredText, deliveredAt));
         }
         var run = await RequireRunAsync(runId, cancellationToken).ConfigureAwait(false);
         if (run.State != HarnessRunState.Running)

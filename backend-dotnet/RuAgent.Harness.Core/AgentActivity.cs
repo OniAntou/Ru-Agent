@@ -42,4 +42,5 @@ public sealed record AgentActivity(
     int? ExitCode = null,
     string? RelativePath = null,
     string? ReasoningPayloadId = null,
-    string? ImagePayloadId = null);
+    string? ImagePayloadId = null,
+    DateTimeOffset? DeliveredAt = null);

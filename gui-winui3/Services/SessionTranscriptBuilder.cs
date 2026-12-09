@@ -225,11 +225,13 @@ internal static class SessionTranscriptBuilder
     {
         persistedText ??= message.Content;
         ApplyReplay(message, replay);
-        // A reopened turn never streamed here, so it says how long the run worked only when
-        // it ends at the run's recorded end. The final part is this instance; reply parts
-        // before a steer have no end of their own.
-        if (replay.EndedAt is { } ended) message.SettleAt(ended.LocalDateTime);
-        var parts = TranscriptSteerSplitter.Split(message);
+        // A reopened turn never streamed here, so its parts are timed from the run's recorded
+        // start, steers and end, never from what the message held before. With older activity
+        // still unread, the part above the first steer shown may begin on that page, so its
+        // start is not known; a run without steers is one part from start to end either way.
+        var steered = message.Segments?.Any(segment => segment is ActivitySegment { IsSteer: true }) == true;
+        var startedAt = steered && replay.HasMore ? null : replay.StartedAt?.LocalDateTime;
+        var parts = TranscriptSteerSplitter.Split(message, startedAt, replay.EndedAt?.LocalDateTime);
         foreach (var part in parts) part.OlderActivity = null;
         if (replay.NextBeforeSequence is { } next
             && parts.FirstOrDefault(part => part.Role == "assistant") is { } first)

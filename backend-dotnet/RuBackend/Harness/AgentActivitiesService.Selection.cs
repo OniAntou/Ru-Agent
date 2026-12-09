@@ -95,7 +95,7 @@ public sealed partial class AgentActivitiesService
                 if (await ReadSteerTextAsync(runId, steerPayloadId, ct).ConfigureAwait(false) is { } steerText)
                 {
                     selected.Add(new(candidate.Sequence, AgentActivityProjector.ProjectSteer(
-                        "steer_" + steerPayloadId.Value["payload_".Length..], steerText)));
+                        "steer_" + steerPayloadId.Value["payload_".Length..], steerText, candidate.SteerDeliveredAt)));
                 }
             }
             else if (needsActivity && candidate.Compaction is { } compaction)
@@ -161,5 +161,6 @@ public sealed partial class AgentActivitiesService
 
     private sealed record ReplayCandidate(long Sequence,
         CompactionReplayRow? Compaction = null, CompletedReplayCall? Completed = null,
-        ProposedReplayCall? Pending = null, ThinkingReplayRow? Thinking = null, PayloadId? Steer = null);
+        ProposedReplayCall? Pending = null, ThinkingReplayRow? Thinking = null, PayloadId? Steer = null,
+        DateTimeOffset? SteerDeliveredAt = null);
 }

@@ -1013,6 +1013,10 @@ before the step commits. A client reads the whole text on demand through
 through the same known-secret redaction as the excerpt. Reasoning used to be stored as
 its last 8,000 characters and replayed as the first 4,000 of those.
 
+A `steer` row (ADR 0056) carries `delivered_at` (only on `steer` rows, an ISO-8601
+instant): when the run read the steer, the same instant live and on replay. The desktop
+app times each reply part a steer splits off from it.
+
 Each desktop row reads as one line: a glyph for the kind of work, a verb in the
 row's tense ("Running", "Ran"), then the subject it acted on (file, command, query,
 host, tool) and a mono tail of numbers (line range, result count, duration, line

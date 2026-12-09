@@ -111,6 +111,31 @@ public sealed class SessionTranscriptBuilderTests
         Assert.Equal("Worked", rows[1].ProcessHeader);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Reopened_steered_turn_times_each_reply_from_the_runs_recorded_instants(bool olderUnread)
+    {
+        var started = new DateTimeOffset(2026, 12, 9, 8, 0, 0, TimeSpan.Zero);
+        var steer = new AgentActivityItem(new AgentActivityModel(
+            "act_" + new string('4', 32) + "_steer", AgentActivityKind.Steer, AgentActivityState.Completed,
+            null, null, null, null, null, null, null, null, "succeeded", null, null, null,
+            Detail: "also the docs", DeliveredAt: started.AddSeconds(30)));
+        var replay = new SessionRunReplay("r", [Activity("r-thinking"), steer],
+            [new(1, "text", "Looking.", null), new(2, "activity", null, "r-thinking"),
+             new(3, "activity", null, steer.ActivityId), new(4, "text", "Done.", null)],
+            NextBeforeSequence: olderUnread ? 1 : null, OlderCount: olderUnread ? 3 : 0,
+            StartedAt: started, EndedAt: started.AddSeconds(50));
+
+        var rows = SessionTranscriptBuilder.Build(
+            [new("user", "question", "r"), new("assistant", "Done.", "r")], [replay]);
+
+        Assert.Equal(new[] { "user", "assistant", "user", "assistant" }, rows.Select(row => row.Role));
+        // The part above the steer begins on the unread page when older activity remains.
+        Assert.Equal(olderUnread ? null : TimeSpan.FromSeconds(30), rows[1].Duration);
+        Assert.Equal(TimeSpan.FromSeconds(20), rows[3].Duration);
+    }
+
     [Fact]
     public async Task Session_api_preserves_the_run_identity_already_present_on_the_wire()
     {

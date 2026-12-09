@@ -28,7 +28,8 @@ public sealed record AgentActivityModel(
     int? ExitCode = null,
     string? RelativePath = null,
     string? ReasoningPayloadId = null,
-    string? ImagePayloadId = null)
+    string? ImagePayloadId = null,
+    DateTimeOffset? DeliveredAt = null)
 {
     public static bool TryParse(SseFrame frame, out AgentActivityModel? activity)
     {
@@ -97,7 +98,8 @@ public sealed record AgentActivityModel(
                 wire.ExitCode,
                 wire.RelativePath,
                 wire.ReasoningPayloadId,
-                wire.ImagePayloadId);
+                wire.ImagePayloadId,
+                wire.DeliveredAt);
             return true;
         }
         catch (JsonException)

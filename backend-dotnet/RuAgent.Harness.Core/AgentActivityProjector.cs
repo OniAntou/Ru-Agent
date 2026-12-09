@@ -79,15 +79,17 @@ public static class AgentActivityProjector
     /// A steer the user sent into the run, at the point the model received it. The row's
     /// text is the user's whole message as delivered, with its image note, so a client can
     /// split its files and images back out; it has the steer's own bound, not the 4,000
-    /// characters of other rows.
+    /// characters of other rows. <paramref name="deliveredAt"/> is the instant the run read
+    /// it, which divides the run's work into the reply before and the reply after.
     /// </summary>
-    public static AgentActivity ProjectSteer(string steerId, string text) =>
+    public static AgentActivity ProjectSteer(string steerId, string text, DateTimeOffset? deliveredAt = null) =>
         new(
             ActivityId(steerId) + "_steer",
             AgentActivityKind.Steer,
             AgentActivityState.Completed,
             ToolDisplay: null,
-            Detail: ClampDetail(text, RuAgent.Protocol.Harness.AgentSteerLimits.MaxDeliveredCharacters));
+            Detail: ClampDetail(text, RuAgent.Protocol.Harness.AgentSteerLimits.MaxDeliveredCharacters),
+            DeliveredAt: deliveredAt);
 
     /// <param name="imagePayloadId">
     /// The stored tool image a completed result carried. Live projection derives it from the

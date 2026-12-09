@@ -344,7 +344,8 @@ public sealed partial class AgentApiClient : IDisposable
                     wire.Todos,
                     wire.ExitCode,
                     wire.RelativePath,
-                    wire.ReasoningPayloadId));
+                    wire.ReasoningPayloadId,
+                    DeliveredAt: wire.DeliveredAt));
             }
 
             var transcript = new List<AgentRunTranscriptEntry>();

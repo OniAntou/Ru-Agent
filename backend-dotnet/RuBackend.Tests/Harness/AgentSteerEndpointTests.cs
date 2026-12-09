@@ -50,6 +50,8 @@ public sealed partial class AgentInputEndpointTests
             }
 
             Assert.Equal("pending", (await ListSteersAsync(client, runId)).Single().GetProperty("state").GetString());
+            // The run reads the steer only after this answer reaches the next step boundary.
+            var answeredAt = DateTimeOffset.UtcNow.AddSeconds(-1);
             using (var answer = await client.PostAsJsonAsync(
                        $"/agent/v1/runs/{runId}/inputs/{request!.Value.InputId}", new { answer = "staging" }))
             {
@@ -75,7 +77,16 @@ public sealed partial class AgentInputEndpointTests
 
             using var replay = await client.GetAsync($"/agent/v1/runs/{runId}/activities");
             replay.EnsureSuccessStatusCode();
-            Assert.Contains("Also skip the migration step", await replay.Content.ReadAsStringAsync());
+            var replayed = await replay.Content.ReadFromJsonAsync<JsonElement>();
+            var steerRow = replayed.GetProperty("activities").EnumerateArray()
+                .Single(row => row.GetProperty("kind").GetString() == "steer");
+            Assert.Equal("Also skip the migration step", steerRow.GetProperty("detail").GetString());
+            // The row names when the run read it: after the answer, before the replay.
+            Assert.InRange(steerRow.GetProperty("delivered_at").GetDateTimeOffset(),
+                answeredAt, DateTimeOffset.UtcNow.AddSeconds(1));
+            Assert.All(replayed.GetProperty("activities").EnumerateArray()
+                    .Where(row => row.GetProperty("kind").GetString() != "steer"),
+                row => Assert.False(row.TryGetProperty("delivered_at", out _)));
         }
         finally
         {

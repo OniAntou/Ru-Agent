@@ -107,7 +107,7 @@ public sealed partial class AgentActivitiesService
         var reasoning = new Dictionary<string, ReasoningReplayCall>(StringComparer.Ordinal);
         var stepTexts = new List<StepTextReplayRow>();
         var compactions = new List<CompactionReplayRow>();
-        var steers = new List<(PayloadId PayloadId, long Sequence)>();
+        var steers = new List<(PayloadId PayloadId, long Sequence, DateTimeOffset DeliveredAt)>();
 
         await foreach (var envelope in _store.ReadEventsAsync(runId, 0, cancellationToken).ConfigureAwait(false))
         {
@@ -179,7 +179,7 @@ public sealed partial class AgentActivitiesService
                 case "run.note_added"
                     when evt.PayloadId is { } steerPayloadId
                         && string.Equals(evt.SafeCode, RuAgent.Harness.Core.Steering.RunSteerContract.DeliveredSafeCode, StringComparison.Ordinal):
-                    steers.Add((steerPayloadId, evt.Sequence));
+                    steers.Add((steerPayloadId, evt.Sequence, evt.OccurredAt));
                     break;
                 case "context.compacted"
                     when string.Equals(evt.SafeCode, "context_compacted", StringComparison.Ordinal):
@@ -190,7 +190,7 @@ public sealed partial class AgentActivitiesService
 
         var before = beforeSequence ?? long.MaxValue;
         var candidates = compactions.Select(row => new ReplayCandidate(row.Sequence, Compaction: row))
-            .Concat(steers.Select(row => new ReplayCandidate(row.Sequence, Steer: row.PayloadId)))
+            .Concat(steers.Select(row => new ReplayCandidate(row.Sequence, Steer: row.PayloadId, SteerDeliveredAt: row.DeliveredAt)))
             .Concat(completed.Select(row => new ReplayCandidate(row.Sequence, Completed: row)))
             .Concat(proposed.Values.Where(row => !completedCallIds.Contains(row.ToolCallId.Value))
                 .Select(row => new ReplayCandidate(row.Sequence, Pending: row)))
@@ -557,7 +557,8 @@ public sealed partial class AgentActivitiesService
             activity.ExitCode,
             activity.RelativePath,
             activity.ReasoningPayloadId,
-            activity.ImagePayloadId);
+            activity.ImagePayloadId,
+            activity.DeliveredAt);
 
     /// <summary>
     /// The image payload ids this run still stores. Replay derives an image id from the result

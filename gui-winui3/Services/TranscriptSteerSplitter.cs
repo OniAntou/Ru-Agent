@@ -17,19 +17,32 @@ internal static class TranscriptSteerSplitter
     /// otherwise its reply parts with a user message between them. The final part keeps the
     /// original instance, which carries the run's answer.
     /// </summary>
-    internal static IReadOnlyList<ChatMessageItem> Split(ChatMessageItem message)
+    /// <param name="startedAt">
+    /// When the work the first part shows began: the run's start, or null when that part's
+    /// start lies on a page not read yet.
+    /// </param>
+    /// <param name="endedAt">When the run ended; null while it works or when unknown.</param>
+    /// <remarks>
+    /// Each reply part says how long it worked: from the run's start or the steer above it to
+    /// the steer below it or the run's end, the same instants the live transcript splits at.
+    /// A part with an unknown end keeps the plain header.
+    /// </remarks>
+    internal static IReadOnlyList<ChatMessageItem> Split(ChatMessageItem message,
+        DateTime? startedAt = null, DateTime? endedAt = null)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (message.Role != "assistant"
             || message.Segments is not { } segments
             || !segments.Any(segment => segment is ActivitySegment { IsSteer: true }))
         {
+            Time(message, startedAt, endedAt);
             return new[] { message };
         }
 
         var shown = new List<ChatMessageItem>();
         var earlier = new List<AgentActivityItem>();
         var part = new List<AssistantSegment>();
+        var partStart = startedAt;
         foreach (var segment in segments)
         {
             if (segment is not ActivitySegment { IsSteer: true } steer)
@@ -38,14 +51,17 @@ internal static class TranscriptSteerSplitter
                 continue;
             }
 
+            var delivered = steer.Item.DeliveredAt?.LocalDateTime;
             if (HasContent(part))
             {
                 var before = ReplyPart(message, part, reuse: null);
                 before.ContinuesInLaterReply = true;
                 if (before.AgentActivities is { } activities) earlier.AddRange(activities);
+                Time(before, partStart, delivered);
                 shown.Add(before);
             }
 
+            partStart = delivered;
             part = new List<AssistantSegment>();
             var (written, imageCount) = RuAgent.Protocol.Harness.AgentSteerText.Split(steer.Item.SteerText);
             var said = new ChatMessageItem
@@ -57,7 +73,7 @@ internal static class TranscriptSteerSplitter
                 SourceSteerId = ReplayImageAssignment.SteerIdFromActivityId(steer.Item.ActivityId),
                 Attachments = new ObservableCollection<ImageAttachmentItem>(),
                 MissingImageCount = imageCount,
-                // A steer is sent mid-run and its replayed activity carries no time.
+                // The row says when the run read the steer, not when it was sent.
                 HasSentTime = false,
             };
             // Files the steer carried show as chips and its images as a count, as on a reopened turn.
@@ -69,8 +85,20 @@ internal static class TranscriptSteerSplitter
         // empty: a run that read the steer and is still working continues in it.
         var last = ReplyPart(message, part, reuse: message);
         last.EarlierReplyActivities = earlier.Count > 0 ? earlier : null;
+        Time(last, partStart, endedAt);
         shown.Add(last);
         return shown;
+    }
+
+    /// <summary>
+    /// Settles a part at a known span. With either end unknown the part is left as it is:
+    /// a new part keeps the plain header, and a part timed on an earlier pass keeps its span.
+    /// </summary>
+    private static void Time(ChatMessageItem part, DateTime? start, DateTime? end)
+    {
+        if (start is not { } from || end is not { } to || to < from) return;
+        part.Timestamp = from;
+        part.SettleAt(to);
     }
 
     private static bool HasContent(IReadOnlyList<AssistantSegment> part) =>

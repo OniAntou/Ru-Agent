@@ -220,3 +220,18 @@ whole and JSON-escaped. The character bounds alone could not keep either promise
    replaced, so a malformed retry cannot append the message twice. A retried send is
    answered with the stored row's `pending`/`delivered`/`returned` state (unchanged
    from the 2026-11-26 amendment).
+
+## Amendment (2026-12-10): a steer row names when the run read it
+
+A transcript split at a steer could not say how long each reply part worked once it was
+reopened: the replayed `steer` row carried no time, so only the live transcript had its
+boundaries. A `steer` activity now carries `delivered_at`, the instant the run read it
+(the same instant as its `run.note_added` delivery event; the live row and replay name
+the same time). The field is optional and allowed only on `steer` rows; any other row
+carrying it is refused by the activity codec.
+
+The desktop app times each reply part between its boundaries: the run's start or the
+steer above it, and the steer below it or the run's end (`terminal_at`). A part whose
+boundary is unknown keeps the plain "Worked" header, as does the part above the first
+steer shown while older activity of the run is still unread. The reply after the last
+steer now reports its own span, not the whole run's, matching the live transcript.

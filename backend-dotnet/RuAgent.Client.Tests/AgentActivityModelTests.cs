@@ -123,6 +123,23 @@ public sealed class AgentActivityModelTests
     }
 
     [Fact]
+    public void TryParse_preserves_when_the_run_read_a_steer()
+    {
+        var frame = Frame("agent.activity", new
+        {
+            activity_id = "act_11111111111111111111111111111111_steer",
+            kind = "steer",
+            state = "completed",
+            safe_code = "succeeded",
+            detail = "also the docs",
+            delivered_at = "2026-12-09T08:00:42+00:00",
+        }, transientSequence: 11);
+
+        Assert.True(AgentActivityModel.TryParse(frame, out var model));
+        Assert.Equal(new DateTimeOffset(2026, 12, 9, 8, 0, 42, TimeSpan.Zero), model!.DeliveredAt);
+    }
+
+    [Fact]
     public void TryParse_defaults_the_image_payload_id_to_null()
     {
         var frame = Frame("agent.activity", new

@@ -49,7 +49,8 @@ public sealed class AgentActivityLivePublisher : IAgentActivitySink
             ExitCode: activity.ExitCode,
             RelativePath: activity.RelativePath,
             ReasoningPayloadId: activity.ReasoningPayloadId,
-            ImagePayloadId: activity.ImagePayloadId);
+            ImagePayloadId: activity.ImagePayloadId,
+            DeliveredAt: activity.DeliveredAt);
         AgentActivityWireValidator.Validate(wire);
         var json = AgentActivityWireCodec.Serialize(wire);
         _liveEvents.TryPublish(runId, "agent.activity", json);

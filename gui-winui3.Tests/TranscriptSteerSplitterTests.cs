@@ -106,11 +106,64 @@ public sealed class TranscriptSteerSplitterTests
         Assert.Same(segments, message.Segments);
     }
 
+    [Fact]
+    public void Each_reply_part_says_how_long_it_worked_between_its_steers()
+    {
+        var started = new DateTime(2026, 12, 9, 8, 0, 0);
+        var shown = TranscriptSteerSplitter.Split(SteeredReply(started.AddSeconds(20)), started, started.AddSeconds(65));
+
+        Assert.Equal(TimeSpan.FromSeconds(20), shown[0].Duration);
+        Assert.Equal(TimeSpan.FromSeconds(45), shown[2].Duration);
+        Assert.All(new[] { shown[0], shown[2] }, part => part.CompactAgentActivity = true);
+        Assert.Equal("Worked for 20s", shown[0].ProcessHeader);
+        Assert.Equal("Worked for 45s", shown[2].ProcessHeader);
+    }
+
+    [Fact]
+    public void A_steer_without_a_time_leaves_the_parts_around_it_plain()
+    {
+        var started = new DateTime(2026, 12, 9, 8, 0, 0);
+        var shown = TranscriptSteerSplitter.Split(SteeredReply(delivered: null), started, started.AddSeconds(65));
+
+        Assert.Null(shown[0].Duration);
+        Assert.Null(shown[2].Duration);
+    }
+
+    [Fact]
+    public void A_part_whose_start_is_unread_stays_plain_while_the_part_after_the_steer_is_timed()
+    {
+        var started = new DateTime(2026, 12, 9, 8, 0, 0);
+        var shown = TranscriptSteerSplitter.Split(SteeredReply(started.AddSeconds(20)), startedAt: null, started.AddSeconds(65));
+
+        Assert.Null(shown[0].Duration);
+        Assert.Equal(TimeSpan.FromSeconds(45), shown[2].Duration);
+    }
+
+    /// <summary>"Reading", a read, a steer, an edit and the answer, as a replay draws them.</summary>
+    private static ChatMessageItem SteeredReply(DateTime? delivered)
+    {
+        var read = Activity("act_read", AgentActivityKind.Explore);
+        var steer = Steer("act_" + new string('9', 32) + "_steer", "also update the changelog",
+            delivered is { } at ? new DateTimeOffset(at) : null);
+        var edit = Activity("act_edit", AgentActivityKind.Edit);
+        return new ChatMessageItem
+        {
+            Role = "assistant", SourceRunId = "run_1",
+            Timestamp = new DateTime(2026, 12, 9, 8, 0, 0),
+            Segments = new ObservableCollection<AssistantSegment>
+            {
+                new TextSegment("Reading."), new ActivitySegment(read.ActivityId, read),
+                new ActivitySegment(steer.ActivityId, steer), new ActivitySegment(edit.ActivityId, edit),
+                new TextSegment("Done."),
+            },
+        };
+    }
+
     private static AgentActivityItem Activity(string id, AgentActivityKind kind) =>
         new(new AgentActivityModel(id, kind, AgentActivityState.Completed, null, null, null, null, null, null, null, null,
             "succeeded", null, null, null));
 
-    private static AgentActivityItem Steer(string id, string text) =>
+    private static AgentActivityItem Steer(string id, string text, DateTimeOffset? deliveredAt = null) =>
         new(new AgentActivityModel(id, AgentActivityKind.Steer, AgentActivityState.Completed, null, null, null, null, null,
-            null, null, null, "succeeded", null, null, null, Detail: text));
+            null, null, null, "succeeded", null, null, null, Detail: text, DeliveredAt: deliveredAt));
 }

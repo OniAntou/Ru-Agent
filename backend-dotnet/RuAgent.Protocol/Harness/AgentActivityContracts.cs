@@ -136,7 +136,8 @@ public sealed record AgentActivityWire(
     [property: JsonPropertyName("exit_code")] int? ExitCode = null,
     [property: JsonPropertyName("relative_path")] string? RelativePath = null,
     [property: JsonPropertyName("reasoning_payload_id")] string? ReasoningPayloadId = null,
-    [property: JsonPropertyName("image_payload_id")] string? ImagePayloadId = null);
+    [property: JsonPropertyName("image_payload_id")] string? ImagePayloadId = null,
+    [property: JsonPropertyName("delivered_at")] DateTimeOffset? DeliveredAt = null);
 
 /// <summary>Stable row identities shared by activity publishers and their clients.</summary>
 public static class AgentActivityIdentity
@@ -240,6 +241,7 @@ public static class AgentActivityWireValidator
         "relative_path",
         "reasoning_payload_id",
         "image_payload_id",
+        "delivered_at",
     };
 
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
@@ -454,6 +456,12 @@ public static class AgentActivityWireValidator
         ValidateTodos(activity.Todos);
         ValidateReasoningPayloadId(activity);
         ValidateImagePayloadId(activity);
+
+        // When the run read a steer (ADR 0056): the only row that carries a time of its own.
+        if (activity.DeliveredAt is not null && activity.Kind != AgentActivityKind.Steer)
+        {
+            throw new JsonException("Delivered time is only allowed on a steer row.");
+        }
     }
 
     /// <summary>

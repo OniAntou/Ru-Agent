@@ -689,6 +689,9 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
     /// <summary>The user's steer as typed, for the user message the transcript shows for it.</summary>
     public string SteerText => Detail ?? string.Empty;
 
+    /// <summary>When the run read this steer, or null when the Host did not say.</summary>
+    public DateTimeOffset? DeliveredAt { get; private set; }
+
     /// <summary>
     /// Applies a newer frame for the same activity id. A stale <c>Started</c>
     /// frame arriving after the row already settled (reorder or retry) is
@@ -750,6 +753,7 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
         if (activity.ExitCode is { } exitCode) ExitCode = exitCode;
         // Only the settled thinking frame names its stored reasoning; keep it once known.
         if (activity.ReasoningPayloadId is { } reasoning) ReasoningPayloadId = reasoning;
+        if (activity.DeliveredAt is { } delivered) DeliveredAt = delivered;
         // Only a completed tool frame names a stored image; keep it once known too.
         ApplyToolImageFrame(activity);
         // Producer only sends the edit preview on Started; Completed carries

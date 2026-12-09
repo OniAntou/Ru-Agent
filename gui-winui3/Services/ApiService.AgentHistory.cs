@@ -687,7 +687,8 @@ namespace RuApp.Services
                         wire.ExitCode,
                         wire.RelativePath,
                         wire.ReasoningPayloadId,
-                        wire.ImagePayloadId));
+                        wire.ImagePayloadId,
+                        wire.DeliveredAt));
                 }
 
                 return ReadPaging(document.RootElement) is { } paging

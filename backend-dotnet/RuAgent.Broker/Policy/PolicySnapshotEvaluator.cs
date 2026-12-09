@@ -179,8 +179,21 @@ public sealed class PolicySnapshotEvaluator
         string? matchedDecision = null;
         string? matchedRuleId = null;
         string? externalGrantRuleId = null;
+        var protectedCwdGuarded = IsTerminal(context)
+            && context.WorkingDirectory is { IsProtected: true }
+            && !AgentPolicyProfileCatalog.OpensProtectedPaths(AgentPolicyProfileCatalog.Get(snapshot.Preset));
         foreach (var rule in snapshot.OrderedRules)
         {
+            // A folder-wide terminal allow (cwd "<folder>\**", ADR 0018 amendment 2026-12-10) reaches the
+            // folder's subfolders but never a protected one: there the protected-cwd ask still decides.
+            if (protectedCwdGuarded
+                && string.Equals(rule.Decision, "allow", StringComparison.Ordinal)
+                && rule.Matcher.CwdPattern is { } cwdPattern
+                && cwdPattern.Contains('*'))
+            {
+                continue;
+            }
+
             if (!PolicyRuleMatcher.Matches(rule, context, now))
             {
                 continue;

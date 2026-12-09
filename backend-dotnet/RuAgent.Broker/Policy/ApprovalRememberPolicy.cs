@@ -46,6 +46,7 @@ public static class ApprovalRememberPolicy
     private const string RuleAsksReason = "rule_asks";
     private const string ProbeRuleId = "approval-probe";
     private const int MaxRememberedArgvTokens = 2;
+    private const string SubtreeSuffix = "\\**";
 
     // Limits of the Host's PolicyMatcher. A matcher beyond them cannot be converted into a stored rule,
     // so the plan refuses it here rather than failing later in the Host.
@@ -105,7 +106,29 @@ public static class ApprovalRememberPolicy
         }
 
         var durableArgv = identity == ApprovalIdentityClass.ProcessLaunch ? GeneralizedArgv(context) : context.Argv;
-        return new ApprovalRememberPlan(session, MatcherFor(context, binding, durableArgv));
+        var durableCwd = identity == ApprovalIdentityClass.ProcessLaunch ? ExternalCwdSubtreePattern(context) : null;
+        return new ApprovalRememberPlan(session, MatcherFor(context, binding, durableArgv, durableCwd));
+    }
+
+    /// <summary>
+    /// The durable cwd of a terminal run launched outside the workspace: the approved launch folder and its
+    /// subtree ("&lt;folder&gt;\**"), so the same command prefix runs in a subfolder without asking again.
+    /// Null keeps the exact cwd: a launch inside the workspace, a protected folder, a root folder (its subtree
+    /// is the whole volume) or a cwd that is not a plain literal.
+    /// </summary>
+    internal static string? ExternalCwdSubtreePattern(PolicyContext context)
+    {
+        if (context.WorkingDirectory is not { IsOutsideWorkspace: true } directory
+            || context.CanonicalCwd is not { } cwd
+            || !string.Equals(directory.CanonicalPath, cwd, StringComparison.OrdinalIgnoreCase)
+            || ContainsWildcard(cwd)
+            || IsRootFolder(cwd))
+        {
+            return null;
+        }
+
+        var folder = cwd.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return folder.Length + SubtreeSuffix.Length > MaxCwdLength ? null : folder + SubtreeSuffix;
     }
 
     /// <summary>
@@ -190,13 +213,14 @@ public static class ApprovalRememberPolicy
     private static BrokerPolicyMatcherWire? MatcherFor(
         PolicyContext context,
         IdentityBinding binding,
-        IReadOnlyList<string> argv)
+        IReadOnlyList<string> argv,
+        string? cwdSubtree = null)
     {
         // The path candidate is the same one PolicyRuleMatcher compares: the workspace-relative path when
         // inside, otherwise the canonical path.
         var path = binding.Path ? PolicyRuleMatcher.PatternCandidate(context) : null;
         var executable = binding.Executable ? context.ResolvedExecutable : null;
-        var cwd = binding.Cwd ? context.CanonicalCwd : null;
+        var cwd = binding.Cwd ? cwdSubtree ?? context.CanonicalCwd : null;
         var argvPattern = binding.Argv ? argv.ToArray() : null;
         if ((binding.Path && (path is null || ContainsWildcard(path)))
             || (binding.Executable && executable is null)
@@ -365,7 +389,13 @@ public static class ApprovalRememberPolicy
             return null;
         }
 
-        if (ContainsWildcard(matcher.CwdPattern))
+        // The "\**" subtree suffix ExternalCwdSubtreePattern adds is the only glob a remembered cwd may carry.
+        var cwdLiteral = matcher.CwdPattern is { } cwdPattern
+            && cwdPattern.EndsWith(SubtreeSuffix, StringComparison.Ordinal)
+            && string.Equals(cwdPattern, ExternalCwdSubtreePattern(context), StringComparison.Ordinal)
+                ? cwdPattern[..^SubtreeSuffix.Length]
+                : matcher.CwdPattern;
+        if (ContainsWildcard(cwdLiteral))
         {
             return null;
         }

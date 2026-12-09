@@ -523,7 +523,8 @@ new prompt; the memory is in-process and dies with the session or a host
 restart, and a session allow still passes every protected-path denial (in
 `plan` and `standard`) and Broker evaluation. The explicit `allow_always` decision additionally saves the durable matcher the Broker built for
 that approval ([Remembered Approval](#remembered-approval)): for a terminal launch, the resolved
-executable, at most two leading non-flag argv tokens and the exact launch directory, with flag-first
+executable, at most two leading non-flag argv tokens and the launch directory (its `\**` subtree when
+it is outside the workspace and not a root, ADR 0018 amendment 2026-12-10), with flag-first
 and shell-mode invocations kept exact; for an outside file target, the target's own folder as a
 subtree pattern that survives restarts and later sessions of the workspace. `rule_asks` and
 `terminal_protected_path_requires_approval` keep only the session matcher, so no durable rule is

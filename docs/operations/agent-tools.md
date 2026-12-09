@@ -916,8 +916,10 @@ reason code:
 - `terminal_external_cwd_requires_approval` — Lệnh sẽ chạy ở thư mục ngoài
   workspace. Approval authorizes this launch; choosing always additionally
   remembers the bounded command pattern (resolved executable plus at most two
-  leading non-flag argv tokens) with the exact launch directory — không phải
-  một folder grant cho terminal.
+  leading non-flag argv tokens) with the launch directory and its subfolders
+  (`<folder>\**`; a drive root stays exact) — vẫn không phải một folder grant
+  cho mọi lệnh: lệnh khác và thư mục protected bên trong vẫn hỏi (ADR 0018
+  amendment 2026-12-10).
 - `rule_asks` — Rule của người dùng yêu cầu duyệt lời gọi này.
 - Older delete/unknown/network command-classification reason codes remain
   readable in stored activity; profile v2 no longer emits them as fallback asks.
@@ -1092,7 +1094,8 @@ Broker reply carries the matcher preview plus one `authorization_token`
 `allow_always` decision, and it carries the bounded pattern that decision
 remembered, as the Broker builds it ([Remembered Approval](../architecture/broker.md#remembered-approval)):
 a terminal run call stores the resolved executable plus at most two leading non-flag argv tokens with
-the exact launch directory (flag-first and shell-mode calls stay exact), an external-directory ask on a
+the launch directory, or its `\**` subtree when outside the workspace (flag-first and shell-mode argv
+stay exact), an external-directory ask on a
 file stores the target's own folder as a path pattern (a missing folder or a drive or share root stores
 nothing), and
 `rule_asks` / `terminal_protected_path_requires_approval` never become a reusable rule.

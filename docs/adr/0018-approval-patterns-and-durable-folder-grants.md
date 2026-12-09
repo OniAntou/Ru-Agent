@@ -22,6 +22,19 @@ amended_by: ADR-0021 full access is literally full
 > remembers nothing. The evaluator also honors an allow rule outside the
 > workspace only when the rule carries a path pattern, so a path-less allow
 > (`{tool_id:"read"}`) no longer opens every external path.
+>
+> Amended on 2026-12-10 (owner's choice, to cut repeat asks): `allow_always`
+> on a terminal run whose launch folder is outside the workspace stores the
+> folder's subtree, `<folder>\**`, as the cwd pattern instead of the exact
+> folder. The executable and argv prefix stay bound as below, so only the same
+> command runs in a subfolder without asking; a different command or a sibling
+> folder still asks. A launch inside the workspace, a protected folder and a
+> drive, volume or share root keep the exact cwd. The `\**` suffix is the only
+> glob a remembered cwd may carry. The evaluator skips any allow rule whose cwd
+> pattern is a glob when the launch folder is protected and the preset does not
+> open protected paths (`plan`, `standard`), so the protected-cwd ask still
+> decides there. The session-only exact intent is unchanged. The approval
+> prompt's wording is unchanged.
 
 ## Context
 

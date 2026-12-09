@@ -191,7 +191,95 @@
                           VerticalScrollBarVisibility="Auto"
                           Visibility="Visible">
                 <StackPanel Spacing="16">
-                    <!-- Appearance Card -->
+                    <!-- What Enter does while a run is working (ADR 0056). Steer is the
+                         default: the message reaches the run at its next step. -->
+                    <Border Style="{StaticResource FluentCardStyle}">
+                        <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
+                            <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                <TextBlock x:Name="WhileRunningLabel" Text="Sending while Ru is working" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="Steer gives your message to the run at its next step, without stopping it. Queue holds it and sends it as the next turn when the run ends."
+                                           Style="{StaticResource SettingDescStyle}" />
+                            </StackPanel>
+                            <ComboBox x:Name="WhileRunningBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
+                                      SelectionChanged="OnWhileRunningChanged"
+                                      AutomationProperties.LabeledBy="{Binding ElementName=WhileRunningLabel}">
+                                <ComboBoxItem Content="Steer the run" Tag="Steer" />
+                                <ComboBoxItem Content="Queue the next turn" Tag="Queue" />
+                            </ComboBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- Notifications: only while Ru is in the background. Windows
+                         notifications are opt-in because they register Ru with Windows. -->
+                    <Border Style="{StaticResource FluentCardStyle}">
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Notifications" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="Only while Ru is minimized or another window is in front. Notifications show the session title, never your prompts or Ru's questions."
+                                           Style="{StaticResource SettingDescStyle}" />
+                            </StackPanel>
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock Text="When a run finishes" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="Including when it stops on an error. Stopping it yourself never notifies." Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="NotifyFinishedToggle" Grid.Column="1" VerticalAlignment="Center"
+                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
+                                              AutomationProperties.Name="Notify when a run finishes" />
+                            </Grid>
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock Text="When Ru needs you" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="An approval to give or a question to answer." Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="NotifyAttentionToggle" Grid.Column="1" VerticalAlignment="Center"
+                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
+                                              AutomationProperties.Name="Notify when Ru needs approval or an answer" />
+                            </Grid>
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock Text="Flash the taskbar button" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="Ru's taskbar button flashes until you switch to it." Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="NotifyFlashToggle" Grid.Column="1" VerticalAlignment="Center"
+                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
+                                              AutomationProperties.Name="Flash the taskbar button" />
+                            </Grid>
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock Text="Play a sound" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="The Windows notification sound." Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="NotifySoundToggle" Grid.Column="1" VerticalAlignment="Center"
+                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
+                                              AutomationProperties.Name="Play a sound" />
+                            </Grid>
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                    <TextBlock Text="Windows notifications" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="A banner in the corner; click it to open the session. Turning this on registers Ru with Windows notifications for your account." Style="{StaticResource SettingDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="NotifyToastToggle" Grid.Column="1" VerticalAlignment="Center"
+                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
+                                              AutomationProperties.Name="Show Windows notifications" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Appearance Panel: background, colors, fonts, layout and theme files.
+                 Local GUI preferences only (appearance.json); see AppearanceState. -->
+            <ScrollViewer x:Name="PanelAppearanceScrollViewer"
+                          Grid.Row="1"
+                          Padding="28,20,28,32"
+                          Background="Transparent"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto"
+                          Visibility="Collapsed">
+                <StackPanel Spacing="16">
+                    <!-- Theme (moved here from General so every look setting is in one tab) -->
                     <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="16">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
@@ -344,94 +432,6 @@
                         </Grid>
                     </Border>
 
-                    <!-- What Enter does while a run is working (ADR 0056). Steer is the
-                         default: the message reaches the run at its next step. -->
-                    <Border Style="{StaticResource FluentCardStyle}">
-                        <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
-                            <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock x:Name="WhileRunningLabel" Text="Sending while Ru is working" Style="{StaticResource SettingLabelStyle}" />
-                                <TextBlock Text="Steer gives your message to the run at its next step, without stopping it. Queue holds it and sends it as the next turn when the run ends."
-                                           Style="{StaticResource SettingDescStyle}" />
-                            </StackPanel>
-                            <ComboBox x:Name="WhileRunningBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
-                                      SelectionChanged="OnWhileRunningChanged"
-                                      AutomationProperties.LabeledBy="{Binding ElementName=WhileRunningLabel}">
-                                <ComboBoxItem Content="Steer the run" Tag="Steer" />
-                                <ComboBoxItem Content="Queue the next turn" Tag="Queue" />
-                            </ComboBox>
-                        </Grid>
-                    </Border>
-
-                    <!-- Notifications: only while Ru is in the background. Windows
-                         notifications are opt-in because they register Ru with Windows. -->
-                    <Border Style="{StaticResource FluentCardStyle}">
-                        <StackPanel Spacing="12">
-                            <StackPanel Spacing="2">
-                                <TextBlock Text="Notifications" Style="{StaticResource SettingLabelStyle}" />
-                                <TextBlock Text="Only while Ru is minimized or another window is in front. Notifications show the session title, never your prompts or Ru's questions."
-                                           Style="{StaticResource SettingDescStyle}" />
-                            </StackPanel>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
-                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="When a run finishes" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Including when it stops on an error. Stopping it yourself never notifies." Style="{StaticResource SettingDescStyle}" />
-                                </StackPanel>
-                                <ToggleSwitch x:Name="NotifyFinishedToggle" Grid.Column="1" VerticalAlignment="Center"
-                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
-                                              AutomationProperties.Name="Notify when a run finishes" />
-                            </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
-                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="When Ru needs you" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="An approval to give or a question to answer." Style="{StaticResource SettingDescStyle}" />
-                                </StackPanel>
-                                <ToggleSwitch x:Name="NotifyAttentionToggle" Grid.Column="1" VerticalAlignment="Center"
-                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
-                                              AutomationProperties.Name="Notify when Ru needs approval or an answer" />
-                            </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
-                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Flash the taskbar button" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Ru's taskbar button flashes until you switch to it." Style="{StaticResource SettingDescStyle}" />
-                                </StackPanel>
-                                <ToggleSwitch x:Name="NotifyFlashToggle" Grid.Column="1" VerticalAlignment="Center"
-                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
-                                              AutomationProperties.Name="Flash the taskbar button" />
-                            </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
-                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Play a sound" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="The Windows notification sound." Style="{StaticResource SettingDescStyle}" />
-                                </StackPanel>
-                                <ToggleSwitch x:Name="NotifySoundToggle" Grid.Column="1" VerticalAlignment="Center"
-                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
-                                              AutomationProperties.Name="Play a sound" />
-                            </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
-                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Windows notifications" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="A banner in the corner; click it to open the session. Turning this on registers Ru with Windows notifications for your account." Style="{StaticResource SettingDescStyle}" />
-                                </StackPanel>
-                                <ToggleSwitch x:Name="NotifyToastToggle" Grid.Column="1" VerticalAlignment="Center"
-                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
-                                              AutomationProperties.Name="Show Windows notifications" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- Appearance Panel: background, colors, fonts, layout and theme files.
-                 Local GUI preferences only (appearance.json); see AppearanceState. -->
-            <ScrollViewer x:Name="PanelAppearanceScrollViewer"
-                          Grid.Row="1"
-                          Padding="28,20,28,32"
-                          Background="Transparent"
-                          HorizontalScrollBarVisibility="Disabled"
-                          VerticalScrollBarVisibility="Auto"
-                          Visibility="Collapsed">
-                <StackPanel Spacing="16">
                     <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
@@ -590,16 +590,6 @@
                                 <ToggleSwitch x:Name="AppearanceMessageRailToggle" Grid.Column="1" VerticalAlignment="Center"
                                               OnContent="" OffContent="" MinWidth="0" Toggled="OnAppearanceLayoutToggled"
                                               AutomationProperties.Name="Show the message rail" />
-                            </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
-                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Theme button in the sidebar" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="The light/dark button above Settings. You can still change the theme here in Settings."
-                                               Style="{StaticResource SettingDescStyle}" />
-                                </StackPanel>
-                                <ToggleSwitch x:Name="AppearanceThemeButtonToggle" Grid.Column="1" VerticalAlignment="Center"
-                                              OnContent="" OffContent="" MinWidth="0" Toggled="OnAppearanceLayoutToggled"
-                                              AutomationProperties.Name="Show the theme button in the sidebar" />
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">

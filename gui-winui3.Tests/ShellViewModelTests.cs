@@ -318,9 +318,6 @@ public sealed class ShellViewModelTests : IDisposable
 
         Assert.Equal(to, shell.Theme);
         Assert.Equal(to, store.Load());
-        bool dark = to != UiTheme.Light;
-        Assert.Equal(dark ? "Switch to light mode" : "Switch to dark mode", shell.ThemeToggleLabel);
-        Assert.Equal(dark ? "\uE793" : "\uE706", shell.ThemeToggleGlyph);
     }
 
     [Fact]

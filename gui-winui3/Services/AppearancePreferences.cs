@@ -91,9 +91,6 @@ public sealed record AppearancePreferences
     /// <summary>The thin rail of message ticks beside the transcript.</summary>
     public bool ShowMessageRail { get; init; } = true;
 
-    /// <summary>The light/dark button in the sidebar footer; Settings still switches the theme.</summary>
-    public bool ShowThemeButton { get; init; } = true;
-
     public AppearanceSidebarSide SidebarSide { get; init; } = AppearanceSidebarSide.Left;
 
     public AppearanceCornerStyle CornerStyle { get; init; } = AppearanceCornerStyle.Default;
@@ -137,7 +134,6 @@ public sealed record AppearancePreferences
                 ? Math.Round(Math.Clamp(FontScale, MinimumFontScale, MaximumFontScale), 2)
                 : 1.0,
             ShowMessageRail = ShowMessageRail,
-            ShowThemeButton = ShowThemeButton,
             SidebarSide = Enum.IsDefined(SidebarSide) ? SidebarSide : AppearanceSidebarSide.Left,
             CornerStyle = Enum.IsDefined(CornerStyle) ? CornerStyle : AppearanceCornerStyle.Default,
         };

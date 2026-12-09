@@ -105,7 +105,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial AgentPermissionPreset SettingsPreset { get; private set; } = AgentPermissionPreset.Standard;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDarkTheme), nameof(ThemeToggleLabel), nameof(ThemeToggleGlyph))]
+    [NotifyPropertyChangedFor(nameof(IsDarkTheme))]
     public partial UiTheme Theme { get; private set; }
 
     [ObservableProperty] public partial bool IsUpdateAvailable { get; private set; }
@@ -117,10 +117,6 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial bool CanToggleSidePanel { get; private set; }
 
     public bool IsDarkTheme => Theme is UiTheme.Dark or UiTheme.DarkMeteorShower;
-
-    public string ThemeToggleLabel => IsDarkTheme ? "Switch to light mode" : "Switch to dark mode";
-
-    public string ThemeToggleGlyph => IsDarkTheme ? "\uE793" : "\uE706";
 
     public string SidePanelToggleLabel => IsSidePanelHidden ? "Show side panel" : "Hide side panel";
 

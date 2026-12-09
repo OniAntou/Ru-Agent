@@ -136,8 +136,6 @@ namespace RuApp
             }
         }
 
-        private void OnThemeToggleClick(object sender, RoutedEventArgs e) => Shell.ToggleTheme();
-
         private void OnShellPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
             switch (e.PropertyName)
@@ -226,11 +224,6 @@ namespace RuApp
             RuApp.Services.RuThemePalettes.Apply(theme, AppearancePaletteFor(theme));
             ShellRoot.RequestedTheme = target;
 
-            // The label changes with the palette inside the fade, so it is set
-            // here rather than bound.
-            LabelThemeToggle.Text = Shell.ThemeToggleLabel;
-            ThemeToggleIcon.Glyph = Shell.ThemeToggleGlyph;
-            AutomationProperties.SetName(ThemeToggleButton, Shell.ThemeToggleLabel);
             ApplyTitleBarTheme();
             RefreshNavColors();
             _chatView?.RefreshBackdropEffect();
@@ -416,18 +409,6 @@ namespace RuApp
             SetupNavHover(NavChat);
             SetupNavHover(NavCustomize);
             SetupNavHover(NavSettings);
-
-            // Theme toggle button
-            ThemeToggleButton.PointerEntered += (s, e) =>
-            {
-                Services.UiMotion.FadeBrush(ThemeToggleButton, Control.BackgroundProperty, (Brush)Application.Current.Resources["RuCanvasBrush"]);
-                Services.UiMotion.FadeBrush(ThemeToggleButton, Control.ForegroundProperty, (Brush)Application.Current.Resources["RuInkBrush"]);
-            };
-            ThemeToggleButton.PointerExited += (s, e) =>
-            {
-                Services.UiMotion.FadeBrush(ThemeToggleButton, Control.BackgroundProperty, null);
-                Services.UiMotion.FadeBrush(ThemeToggleButton, Control.ForegroundProperty, (Brush)Application.Current.Resources["RuMutedBrush"]);
-            };
         }
 
         private void SetupNavHover(Button btn)

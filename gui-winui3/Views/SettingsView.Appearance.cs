@@ -119,7 +119,6 @@ namespace RuApp.Views
                 SelectByTag(AppearanceCornersBox, current.CornerStyle.ToString());
                 SelectTextSize(current.FontScale);
                 AppearanceMessageRailToggle.IsOn = current.ShowMessageRail;
-                AppearanceThemeButtonToggle.IsOn = current.ShowThemeButton;
                 SelectByTag(AppearanceSidebarBox, current.SidebarSide.ToString());
                 AppearanceUiFontBox.Text = current.UiFont ?? string.Empty;
                 AppearanceCodeFontBox.Text = current.CodeFont ?? string.Empty;
@@ -446,8 +445,7 @@ namespace RuApp.Views
         {
             if (AppearanceInputIgnored) return;
             bool rail = AppearanceMessageRailToggle.IsOn;
-            bool themeButton = AppearanceThemeButtonToggle.IsOn;
-            SaveAppearance(current => current with { ShowMessageRail = rail, ShowThemeButton = themeButton });
+            SaveAppearance(current => current with { ShowMessageRail = rail });
         }
 
         private void OnAppearanceSidebarChanged(object sender, SelectionChangedEventArgs e)

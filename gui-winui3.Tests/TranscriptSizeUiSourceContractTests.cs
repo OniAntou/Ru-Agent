@@ -51,7 +51,10 @@ public sealed class TranscriptSizeUiSourceContractTests
         foreach (var element in document.Descendants())
         {
             string? fontSize = GuiSource.AttributeValue(element, "FontSize");
-            if (fontSize is null || !fontSize.Contains("FontSize", StringComparison.Ordinal))
+            // The RuFontSize* tokens are compiled into App.xaml, so a template can resolve them;
+            // the crash this guards against was a resource registered later, in code.
+            if (fontSize is null || !fontSize.Contains("FontSize", StringComparison.Ordinal)
+                || fontSize.StartsWith("{StaticResource RuFontSize", StringComparison.Ordinal))
             {
                 continue;
             }

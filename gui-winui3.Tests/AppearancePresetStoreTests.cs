@@ -101,7 +101,7 @@ public sealed class AppearancePresetStoreTests : IDisposable
             FontScale = 1.1,
             CornerStyle = AppearanceCornerStyle.Round,
             DarkColors = new AppearanceColorSet(Canvas: "#101010"),
-            ShowThemeButton = false,
+            ShowMessageRail = false,
         })!;
 
         Assert.True(store.TrySave(saved));
@@ -112,7 +112,7 @@ public sealed class AppearancePresetStoreTests : IDisposable
         Assert.Equal(1.1, preset.Look.FontScale);
         Assert.Equal(AppearanceCornerStyle.Round, preset.Look.CornerStyle);
         Assert.Equal("#101010", preset.Look.DarkColors.Canvas);
-        Assert.False(preset.Look.ShowThemeButton);
+        Assert.False(preset.Look.ShowMessageRail);
     }
 
     [Fact]

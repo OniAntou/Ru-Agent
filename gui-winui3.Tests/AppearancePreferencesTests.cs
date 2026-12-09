@@ -241,7 +241,6 @@ public sealed class AppearancePreferencesTests : IDisposable
         var parsed = AppearancePreferenceStore.Parse(Encoding.UTF8.GetBytes("""{"fontScale":1.1}"""));
 
         Assert.True(parsed!.ShowMessageRail);
-        Assert.True(parsed.ShowThemeButton);
         Assert.False(new AppearancePreferences { ShowMessageRail = false }.Sanitized().ShowMessageRail);
     }
 

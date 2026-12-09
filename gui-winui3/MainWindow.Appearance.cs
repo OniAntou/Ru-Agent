@@ -69,7 +69,6 @@ public sealed partial class MainWindow
         double surfaceOpacity = showing ? preferences.PanelOpacity : 1;
         foreach (var key in BackdropSurfaceBrushKeys) SetBrushOpacity(key, surfaceOpacity);
         ApplySidebarSide(preferences.SidebarSide);
-        ThemeToggleButton.Visibility = preferences.ShowThemeButton ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>A file that no longer decodes falls back to no background rather than a blank window.</summary>

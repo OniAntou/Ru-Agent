@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **feat(gui)**: Settings > Appearance > Presets saves the current look (colors, fonts, text size, corners and layout) under a name and switches between saved looks in one click; Compact, Comfortable, Large text and Minimal come built in. Applying a preset never changes your background. Two new layout switches hide the message rail beside the conversation and the theme button in the sidebar. Saved presets live in `%LOCALAPPDATA%\Ru\appearance-presets.json` (up to 20).
+- **feat(gui)**: Settings > Appearance > Presets saves the current look (colors, fonts, text size, corners and layout) under a name and switches between saved looks in one click; Compact, Comfortable, Large text and Minimal come built in. Applying a preset never changes your background. Two new layout switches hide the message rail beside the conversation. Saved presets live in `%LOCALAPPDATA%\Ru\appearance-presets.json` (up to 20).
 - **feat(gui)**: Settings > Appearance > Text size scales the text across the whole desktop interface (90% to 140%, applied on the next launch). Every interface font size is now a `RuFontSize*` token that Ru scales at startup, so a size can no longer be hard-coded in XAML; the message text size and the WebView renderers keep their own settings.
 - **fix(gui)**: Drawing a diagram, formula or SVG could freeze the app, most often just after a build or install:
   a garbage collection dropped the renderer's event subscriptions.

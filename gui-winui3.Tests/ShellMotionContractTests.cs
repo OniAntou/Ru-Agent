@@ -200,7 +200,7 @@ public sealed class ShellMotionContractTests
     {
         var code = GuiSource.ViewText("MainWindow");
 
-        foreach (var member in new[] { "SetupNavHover", "InitializeSidebarHoverEffects", "SetActiveNav" })
+        foreach (var member in new[] { "SetupNavHover", "SetActiveNav" })
         {
             var body = GuiSource.MethodBody(code, member);
             Assert.Contains("UiMotion.FadeBrush", body, StringComparison.Ordinal);

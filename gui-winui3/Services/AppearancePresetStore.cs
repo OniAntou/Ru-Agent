@@ -22,7 +22,7 @@ public sealed class AppearancePresetStore
         new("Compact", new AppearancePreferences { FontScale = 0.9, CornerStyle = AppearanceCornerStyle.Square }),
         new("Comfortable", new AppearancePreferences { FontScale = 1.1, CornerStyle = AppearanceCornerStyle.Round }),
         new("Large text", new AppearancePreferences { FontScale = 1.25 }),
-        new("Minimal", new AppearancePreferences { ShowMessageRail = false, ShowThemeButton = false }),
+        new("Minimal", new AppearancePreferences { ShowMessageRail = false }),
     ];
 
     private sealed record PresetFile(List<AppearancePreset>? Presets);

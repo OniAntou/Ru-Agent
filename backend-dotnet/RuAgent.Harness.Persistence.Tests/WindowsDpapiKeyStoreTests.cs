@@ -281,7 +281,7 @@ public sealed class WindowsDpapiKeyStoreTests
 
     [Fact]
     [SupportedOSPlatform("windows")]
-    public async Task A_legacy_key_file_is_read_and_migrated_to_the_purpose_entropy()
+    public async Task A_pre_entropy_key_file_fails_closed_and_is_left_untouched()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -294,28 +294,21 @@ public sealed class WindowsDpapiKeyStoreTests
         var databasePath = Path.Combine(root, "agent_harness.db");
         try
         {
-            // Write the file in the pre-entropy format exactly as older builds did.
-            var legacyKey = RandomNumberGenerator.GetBytes(32);
-            var legacyProtected = ProtectedData.Protect(legacyKey, null, DataProtectionScope.CurrentUser);
-            var legacyFile = new byte[WindowsDpapiKeyStore.FileHeaderLength + legacyProtected.Length];
-            Encoding.ASCII.GetBytes("RUHK1").CopyTo(legacyFile, 0);
-            legacyProtected.CopyTo(legacyFile, WindowsDpapiKeyStore.FileHeaderLength);
-            await File.WriteAllBytesAsync(keyPath, legacyFile);
+            // The pre-entropy format builds before 0.1.0-preview.1 wrote; every later
+            // start rewrote it, so reading one now must not mint a replacement key.
+            var oldKey = RandomNumberGenerator.GetBytes(32);
+            var oldProtected = ProtectedData.Protect(oldKey, null, DataProtectionScope.CurrentUser);
+            var oldFile = new byte[WindowsDpapiKeyStore.FileHeaderLength + oldProtected.Length];
+            Encoding.ASCII.GetBytes("RUHK1").CopyTo(oldFile, 0);
+            oldProtected.CopyTo(oldFile, WindowsDpapiKeyStore.FileHeaderLength);
+            await File.WriteAllBytesAsync(keyPath, oldFile);
 
             var store = new WindowsDpapiKeyStore(keyPath, databasePath);
-            var loaded = (await store.GetOrCreateKeyAsync(CancellationToken.None)).ToArray();
+            var failure = await Assert.ThrowsAsync<HarnessStoreException>(
+                async () => await store.GetOrCreateKeyAsync(CancellationToken.None));
 
-            Assert.Equal(legacyKey, loaded);
-
-            // The rewrite must have replaced the legacy protection: unprotecting
-            // with the purpose entropy succeeds, the null-entropy read fails.
-            var current = await File.ReadAllBytesAsync(keyPath);
-            var protectedBytes = current[WindowsDpapiKeyStore.FileHeaderLength..];
-            Assert.Equal(
-                legacyKey,
-                ProtectedData.Unprotect(protectedBytes, WindowsDpapiKeyStore.DpapiEntropy, DataProtectionScope.CurrentUser));
-            Assert.Throws<CryptographicException>(
-                () => ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.CurrentUser));
+            Assert.Equal("harness_key_unprotect_failed", failure.Code);
+            Assert.Equal(oldFile, await File.ReadAllBytesAsync(keyPath));
         }
         finally
         {

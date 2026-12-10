@@ -104,7 +104,6 @@ public sealed class WindowsDpapiKeyStore : IHarnessKeyStore
             }
 
             var key = await LoadKeyAsync(cancellationToken).ConfigureAwait(false);
-            // Read the identity after loading: a legacy key is rewritten in place.
             keyFile.Refresh();
             if (keyFile.Exists)
             {
@@ -334,38 +333,16 @@ public sealed class WindowsDpapiKeyStore : IHarnessKeyStore
             throw new HarnessStoreException("harness_key_invalid");
         }
 
-        // Current format first; a key file written before the purpose entropy
-        // existed still unprotects with null entropy. The legacy read migrates
-        // the file in place so the fallback never has to fire again.
+        // Only the purpose-entropy format is read. A key file from before it (builds
+        // older than 0.1.0-preview.1, rewritten by every later start) fails closed.
         try
         {
             return UnprotectAndValidate(fileBytes.AsSpan(FileHeader.Length).ToArray(), DpapiEntropy);
-        }
-        catch (CryptographicException)
-        {
-        }
-
-        byte[] legacyKey;
-        try
-        {
-            legacyKey = UnprotectAndValidate(fileBytes.AsSpan(FileHeader.Length).ToArray(), null);
         }
         catch (CryptographicException exception)
         {
             throw new HarnessStoreException("harness_key_unprotect_failed", exception);
         }
-
-        try
-        {
-            await RewriteKeyFileAsync(legacyKey, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // The legacy key still works; the migration can happen on a later
-            // run when the file is not being read concurrently.
-        }
-
-        return legacyKey;
     }
 
     private static byte[] UnprotectAndValidate(byte[] protectedKey, byte[]? entropy)
@@ -378,37 +355,6 @@ public sealed class WindowsDpapiKeyStore : IHarnessKeyStore
         }
 
         return key;
-    }
-
-    /// <summary>
-    /// Re-protects an existing key under the purpose entropy and replaces the
-    /// key file atomically. Callers treat failure as non-fatal: the legacy
-    /// protection remains readable until a later migration.
-    /// </summary>
-    private async Task RewriteKeyFileAsync(byte[] key, CancellationToken cancellationToken)
-    {
-        var directory = Path.GetDirectoryName(_keyPath)
-            ?? throw new HarnessStoreException("harness_key_path_invalid");
-        Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, $".{Path.GetFileName(_keyPath)}.{Guid.NewGuid():N}.tmp");
-        try
-        {
-            var protectedKey = ProtectedData.Protect(key, DpapiEntropy, DataProtectionScope.CurrentUser);
-            var fileBytes = new byte[FileHeader.Length + protectedKey.Length];
-            FileHeader.CopyTo(fileBytes, 0);
-            protectedKey.CopyTo(fileBytes, FileHeader.Length);
-            await File.WriteAllBytesAsync(temporary, fileBytes, cancellationToken)
-                .ConfigureAwait(false);
-            HardenFile(temporary);
-            File.Move(temporary, _keyPath, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                File.Delete(temporary);
-            }
-        }
     }
 
     private static async Task<byte[]> ReadBoundedBytesAsync(string path, int maximumBytes, CancellationToken cancellationToken)

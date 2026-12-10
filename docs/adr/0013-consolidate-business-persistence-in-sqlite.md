@@ -54,3 +54,8 @@ before copying the database and any outstanding WAL. Copying only a live `.db`
 file is insufficient. Technical-log cleanup excludes legacy activity backups.
 ADR 0030 adds paged/search HTTP history routes and explicit maintenance commands;
 the Broker execution authority and SQLite ownership remain unchanged.
+
+Amendment (2026-12-10): the one-time JSON imports were removed once every user
+ran 0.1.6, which completed them on its first start. The stores no longer read the
+old files. The `business_migrations` table stays in the schema, but nothing
+writes it any more. See ADR 0004.

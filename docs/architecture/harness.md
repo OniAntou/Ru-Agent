@@ -525,15 +525,12 @@ projection. Settings and activity keep bounded JSON payloads inside SQLite rows.
 No new ORM or second database is introduced.
 Windows Credential Manager remains the API-key store.
 
-Each store imports its legacy `settings.json`, `sessions/*.json` or
-`activity_log.jsonl` once, atomically with a durable migration marker. Activity
-also imports leftover file outboxes and `.processing` files. Original files
-remain unchanged as backups and are ignored after successful import. Invalid
-session documents and malformed/oversized activity lines are skipped as before;
-invalid settings remain unmarked and can be repaired before a settings save.
-I/O failures or cancellation roll back the import so a later attempt can retry.
-See [ADR 0013](../adr/0013-consolidate-business-persistence-in-sqlite.md) for the
-migration and backup boundary.
+The stores read and write SQLite only. The `settings.json`, `sessions/*.json` and
+`activity_log.jsonl` files from before the SQLite store were imported by 0.1.6 on
+its first start; later builds no longer read them, and an upgrade from an older
+build must pass through 0.1.6. See
+[ADR 0013](../adr/0013-consolidate-business-persistence-in-sqlite.md) for the
+backup boundary.
 
 Session deletion is coordinated by the Public Host through
 `DELETE /sessions/{sessionId}`. The route keeps its stable HTTP 200 response

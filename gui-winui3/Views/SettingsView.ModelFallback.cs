@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using RuApp.Models;
 using RuApp.Services;
 
@@ -19,8 +20,8 @@ namespace RuApp.Views;
 /// </summary>
 public sealed partial class SettingsView
 {
-    private sealed record ModelFallbackRow(Button Pick, TextBlock Label, Button Effort, TextBlock EffortLabel, Button Remove,
-        TextBlock Warning);
+    private sealed record ModelFallbackRow(Button Pick, FontIcon AddIcon, TextBlock Label, TextBlock Provider, Button Effort,
+        TextBlock EffortLabel, Button Remove, FrameworkElement Warning, TextBlock WarningText);
 
     private ApiService? _modelFallbackApi;
     private GroupedProviderCatalogController? _modelFallbackCatalogs;
@@ -35,10 +36,10 @@ public sealed partial class SettingsView
 
     private ModelFallbackRow[] ModelFallbackRows => _modelFallbackRows ??=
     [
-        new(FirstFallbackButton, FirstFallbackText, FirstFallbackEffortButton, FirstFallbackEffortText, FirstFallbackRemoveButton,
-            FirstFallbackWarning),
-        new(SecondFallbackButton, SecondFallbackText, SecondFallbackEffortButton, SecondFallbackEffortText, SecondFallbackRemoveButton,
-            SecondFallbackWarning),
+        new(FirstFallbackButton, FirstFallbackIcon, FirstFallbackText, FirstFallbackProvider, FirstFallbackEffortButton,
+            FirstFallbackEffortText, FirstFallbackRemoveButton, FirstFallbackWarning, FirstFallbackWarningText),
+        new(SecondFallbackButton, SecondFallbackIcon, SecondFallbackText, SecondFallbackProvider, SecondFallbackEffortButton,
+            SecondFallbackEffortText, SecondFallbackRemoveButton, SecondFallbackWarning, SecondFallbackWarningText),
     ];
 
     private void AttachModelFallback(ApiService api)
@@ -145,17 +146,23 @@ public sealed partial class SettingsView
         {
             var row = ModelFallbackRows[index];
             var entry = index < _modelFallbackChain.Count ? _modelFallbackChain[index] : null;
-            row.Label.Text = entry is null ? "Choose a model" : $"{entry.Model} · {ProviderName(entry.Backend)}";
+            // The model leads; its provider follows in muted text, since a chain may keep the model and change only the provider.
+            row.Label.Text = entry is null ? "Choose a model" : entry.Model;
+            row.Label.Foreground = (Brush)Application.Current.Resources[entry is null ? "RuMutedBrush" : "RuInkBrush"];
+            row.Provider.Text = entry is null ? string.Empty : ProviderName(entry.Backend);
+            row.Provider.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
+            row.AddIcon.Visibility = entry is null ? Visibility.Visible : Visibility.Collapsed;
             row.Remove.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
             row.Remove.IsEnabled = !_modelFallbackSaving;
             row.EffortLabel.Text = ModelFallbackEffortLabel(entry?.ReasoningEffort);
             row.Effort.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
             row.Effort.IsEnabled = !_modelFallbackSaving;
             string? problem = entry is null ? null : ModelFallbackProblem(entry);
-            row.Warning.Text = problem ?? string.Empty;
+            row.WarningText.Text = problem ?? string.Empty;
             row.Warning.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
             string ordinal = index == 0 ? "First fallback" : "Second fallback";
-            AutomationProperties.SetName(row.Pick, problem is null ? $"{ordinal}: {row.Label.Text}" : $"{ordinal}: {row.Label.Text}. {problem}");
+            string named = entry is null ? row.Label.Text : $"{entry.Model} · {row.Provider.Text}";
+            AutomationProperties.SetName(row.Pick, problem is null ? $"{ordinal}: {named}" : $"{ordinal}: {named}. {problem}");
             AutomationProperties.SetName(row.Effort, $"{ordinal} reasoning effort: {row.EffortLabel.Text}");
         }
 

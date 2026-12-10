@@ -45,10 +45,12 @@ public sealed partial class SettingsView
         var resources = Application.Current.Resources;
         var presenter = new Style(typeof(FlyoutPresenter));
         presenter.Setters.Add(new Setter(Control.BackgroundProperty, resources["RuSurfaceBrush"]));
-        presenter.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
-        presenter.Setters.Add(new Setter(Control.CornerRadiusProperty, resources["AppModalCornerRadius"]));
+        presenter.Setters.Add(new Setter(Control.BorderBrushProperty, resources["RuHairlineBrush"]));
+        presenter.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+        presenter.Setters.Add(new Setter(Control.CornerRadiusProperty, resources["AppFlyoutCornerRadius"]));
         presenter.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6)));
-        presenter.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 220d));
+        presenter.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 280d));
+        presenter.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 280d));
         var flyout = new Flyout
         {
             Placement = FlyoutPlacementMode.Bottom,
@@ -120,7 +122,9 @@ public sealed partial class SettingsView
 
         var resources = Application.Current.Resources;
         var muted = (Brush)resources["RuMutedBrush"];
-        var rowStyle = (Style)resources["RuOptionRowStyle"];
+        var ink = (Brush)resources["RuInkBrush"];
+        var selectedBackground = (Brush)resources["RuAccentSoftBrush"];
+        var rowStyle = (Style)resources["RuDropdownItemButtonStyle"];
         panel.Children.Clear();
         panel.Children.Add(new TextBlock
         {
@@ -135,13 +139,29 @@ public sealed partial class SettingsView
         foreach (var option in options)
         {
             bool isSelected = string.Equals(option.Value, selected, StringComparison.OrdinalIgnoreCase);
-            var content = new Grid { ColumnSpacing = 16 };
+            // The level, what it does in a muted line under it, and a check on the chosen one.
+            var content = new Grid { ColumnSpacing = 12 };
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            content.Children.Add(new TextBlock { Text = ModelFallbackEffortLabel(option.Label ?? option.Value), VerticalAlignment = VerticalAlignment.Center });
+            var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock
+            {
+                Text = ModelFallbackEffortLabel(option.Label ?? option.Value),
+                FontSize = AppearanceResources.ScaleFont(13),
+                FontWeight = isSelected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+                Foreground = ink,
+            });
+            text.Children.Add(new TextBlock
+            {
+                Text = ReasoningEffortDescriptions.For(option.Value),
+                FontSize = AppearanceResources.ScaleFont(11.5),
+                Foreground = muted,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            content.Children.Add(text);
             if (isSelected)
             {
-                var check = new FontIcon { Glyph = "", FontSize = AppearanceResources.ScaleFont(12), VerticalAlignment = VerticalAlignment.Center };
+                var check = new FontIcon { Glyph = "", FontSize = AppearanceResources.ScaleFont(12), Foreground = ink, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(check, 1);
                 content.Children.Add(check);
             }
@@ -150,6 +170,8 @@ public sealed partial class SettingsView
             {
                 Style = rowStyle,
                 Content = content,
+                Padding = new Thickness(10, 6, 10, 6),
+                Background = isSelected ? selectedBackground : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 IsEnabled = option.IsEnabled && !_modelFallbackSaving,

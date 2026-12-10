@@ -307,86 +307,152 @@
                                                Style="{StaticResource SettingDescStyle}" />
                                     <TextBlock x:Name="ModelFallbackStatus" Style="{StaticResource SettingDescStyle}"
                                                Visibility="Collapsed"
-                                               Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                                               Foreground="{StaticResource RuDangerBrush}" />
                                 </StackPanel>
-                                <Button x:Name="ClearModelFallbackButton" Grid.Column="1" Content="Clear" VerticalAlignment="Center"
-                                        IsEnabled="False" Click="OnClearModelFallbackClick" />
+                                <Button x:Name="ClearModelFallbackButton" Grid.Column="1" VerticalAlignment="Center"
+                                        Style="{StaticResource RuSecondaryButtonStyle}" MinHeight="32" Padding="14,0"
+                                        IsEnabled="False" Click="OnClearModelFallbackClick"
+                                        AutomationProperties.Name="Clear all fallback models">
+                                    <TextBlock Text="Clear all" FontSize="{StaticResource RuFontSize13}" FontWeight="Medium" />
+                                </Button>
                             </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto"
-                                  ColumnSpacing="8" MinHeight="44">
-                                <TextBlock x:Name="FirstFallbackLabel" Text="First fallback" VerticalAlignment="Center"
-                                           Style="{StaticResource SettingLabelStyle}" />
-                                <Button x:Name="FirstFallbackButton" Grid.Column="1" Width="248" VerticalAlignment="Center"
-                                        HorizontalContentAlignment="Stretch" IsEnabled="False"
-                                        Click="OnModelFallbackPickClick">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <TextBlock x:Name="FirstFallbackText" Text="Choose a model"
-                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
-                                                  VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                            <!-- Label in column 0, every control in column 1: SettingsView.Layout moves column 1
+                                 under the label in a narrow window. -->
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="48">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <!-- The order Ru tries the models in. -->
+                                    <Border Width="22" Height="22" CornerRadius="11" VerticalAlignment="Center"
+                                            Background="{StaticResource RuAccentSoftBrush}">
+                                        <TextBlock Text="1" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource RuMutedBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock x:Name="FirstFallbackLabel" Text="First fallback" Style="{StaticResource SettingLabelStyle}" />
+                                        <TextBlock Text="Tried first when the chat's model hits a limit." Style="{StaticResource SettingDescStyle}" />
+                                    </StackPanel>
+                                </Grid>
+                                <!-- A fixed width keeps both rows' pickers in line whichever buttons a row shows. -->
+                                <StackPanel Grid.Column="1" Width="424" Spacing="6" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="FirstFallbackButton" Width="264"
+                                                Style="{StaticResource RuDropdownButtonStyle}" IsEnabled="False"
+                                                Click="OnModelFallbackPickClick">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                                                <!-- A plus while the row is empty; hidden once it names a model. -->
+                                                <FontIcon x:Name="FirstFallbackIcon" Glyph="&#xE710;" FontSize="{StaticResource RuFontSize12}"
+                                                          VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                                <TextBlock x:Name="FirstFallbackText" Grid.Column="1" Text="Choose a model"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="FirstFallbackProvider" Grid.Column="2" FontWeight="Normal"
+                                                           FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}"
+                                                           MaxWidth="110" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <FontIcon Grid.Column="3" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
+                                                          VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                            </Grid>
+                                        </Button>
+                                        <!-- The reasoning effort this fallback runs with; Default is the provider's. -->
+                                        <Button x:Name="FirstFallbackEffortButton" Width="112"
+                                                Style="{StaticResource RuDropdownButtonStyle}" Visibility="Collapsed"
+                                                Click="OnModelFallbackEffortClick"
+                                                ToolTipService.ToolTip="Reasoning effort">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                                <FontIcon Glyph="&#xE945;" FontSize="{StaticResource RuFontSize12}"
+                                                          VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                                <TextBlock x:Name="FirstFallbackEffortText" Grid.Column="1" Text="Default"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <FontIcon Grid.Column="2" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
+                                                          VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                            </Grid>
+                                        </Button>
+                                        <Button x:Name="FirstFallbackRemoveButton" Width="32" Height="32" Padding="0"
+                                                VerticalAlignment="Center" CornerRadius="{StaticResource AppControlCornerRadius}"
+                                                Style="{StaticResource RuToolbarButtonStyle}"
+                                                Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
+                                                AutomationProperties.Name="Remove first fallback"
+                                                ToolTipService.ToolTip="Remove">
+                                            <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}"
+                                                      Foreground="{StaticResource RuMutedBrush}" />
+                                        </Button>
+                                    </StackPanel>
+                                    <!-- Why Ru would skip this model now: no key, gone from the catalog, or a level it lost. -->
+                                    <Grid x:Name="FirstFallbackWarning" ColumnDefinitions="Auto,*" ColumnSpacing="6"
+                                          Margin="2,0,0,4" Visibility="Collapsed">
+                                        <FontIcon Glyph="&#xE7BA;" FontSize="{StaticResource RuFontSize12}" VerticalAlignment="Top"
+                                                  Margin="0,2,0,0" Foreground="{StaticResource RuWarningBrush}" />
+                                        <TextBlock x:Name="FirstFallbackWarningText" Grid.Column="1" TextWrapping="Wrap"
+                                                   Style="{StaticResource SettingDescStyle}" Foreground="{StaticResource RuWarningBrush}" />
                                     </Grid>
-                                </Button>
-                                <!-- The reasoning effort this fallback runs with; Default is the provider's. -->
-                                <Button x:Name="FirstFallbackEffortButton" Grid.Column="2" Width="112" VerticalAlignment="Center"
-                                        HorizontalContentAlignment="Stretch" Visibility="Collapsed"
-                                        Click="OnModelFallbackEffortClick"
-                                        ToolTipService.ToolTip="Reasoning effort">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                        <TextBlock x:Name="FirstFallbackEffortText" Text="Default"
-                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
-                                                  VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
-                                    </Grid>
-                                </Button>
-                                <Button x:Name="FirstFallbackRemoveButton" Grid.Column="3" VerticalAlignment="Center"
-                                        Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
-                                        AutomationProperties.Name="Remove first fallback"
-                                        ToolTipService.ToolTip="Remove">
-                                    <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" />
-                                </Button>
-                                <!-- Why Ru would skip this model now: no key, gone from the catalog, or a level it lost. -->
-                                <TextBlock x:Name="FirstFallbackWarning" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3"
-                                           Margin="0,0,0,8" TextWrapping="Wrap" Visibility="Collapsed"
-                                           Style="{StaticResource SettingDescStyle}"
-                                           Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                </StackPanel>
                             </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto"
-                                  ColumnSpacing="8" MinHeight="44">
-                                <TextBlock x:Name="SecondFallbackLabel" Text="Second fallback" VerticalAlignment="Center"
-                                           Style="{StaticResource SettingLabelStyle}" />
-                                <Button x:Name="SecondFallbackButton" Grid.Column="1" Width="248" VerticalAlignment="Center"
-                                        HorizontalContentAlignment="Stretch" IsEnabled="False"
-                                        Click="OnModelFallbackPickClick">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <TextBlock x:Name="SecondFallbackText" Text="Choose a model"
-                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
-                                                  VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                            <!-- Label in column 0, every control in column 1: SettingsView.Layout moves column 1
+                                 under the label in a narrow window. -->
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="48">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <!-- The order Ru tries the models in. -->
+                                    <Border Width="22" Height="22" CornerRadius="11" VerticalAlignment="Center"
+                                            Background="{StaticResource RuAccentSoftBrush}">
+                                        <TextBlock Text="2" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource RuMutedBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock x:Name="SecondFallbackLabel" Text="Second fallback" Style="{StaticResource SettingLabelStyle}" />
+                                        <TextBlock Text="Tried if the first fallback hits a limit too." Style="{StaticResource SettingDescStyle}" />
+                                    </StackPanel>
+                                </Grid>
+                                <!-- A fixed width keeps both rows' pickers in line whichever buttons a row shows. -->
+                                <StackPanel Grid.Column="1" Width="424" Spacing="6" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="SecondFallbackButton" Width="264"
+                                                Style="{StaticResource RuDropdownButtonStyle}" IsEnabled="False"
+                                                Click="OnModelFallbackPickClick">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                                                <!-- A plus while the row is empty; hidden once it names a model. -->
+                                                <FontIcon x:Name="SecondFallbackIcon" Glyph="&#xE710;" FontSize="{StaticResource RuFontSize12}"
+                                                          VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                                <TextBlock x:Name="SecondFallbackText" Grid.Column="1" Text="Choose a model"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="SecondFallbackProvider" Grid.Column="2" FontWeight="Normal"
+                                                           FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}"
+                                                           MaxWidth="110" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <FontIcon Grid.Column="3" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
+                                                          VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                            </Grid>
+                                        </Button>
+                                        <!-- The reasoning effort this fallback runs with; Default is the provider's. -->
+                                        <Button x:Name="SecondFallbackEffortButton" Width="112"
+                                                Style="{StaticResource RuDropdownButtonStyle}" Visibility="Collapsed"
+                                                Click="OnModelFallbackEffortClick"
+                                                ToolTipService.ToolTip="Reasoning effort">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                                <FontIcon Glyph="&#xE945;" FontSize="{StaticResource RuFontSize12}"
+                                                          VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                                <TextBlock x:Name="SecondFallbackEffortText" Grid.Column="1" Text="Default"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <FontIcon Grid.Column="2" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
+                                                          VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
+                                            </Grid>
+                                        </Button>
+                                        <Button x:Name="SecondFallbackRemoveButton" Width="32" Height="32" Padding="0"
+                                                VerticalAlignment="Center" CornerRadius="{StaticResource AppControlCornerRadius}"
+                                                Style="{StaticResource RuToolbarButtonStyle}"
+                                                Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
+                                                AutomationProperties.Name="Remove second fallback"
+                                                ToolTipService.ToolTip="Remove">
+                                            <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}"
+                                                      Foreground="{StaticResource RuMutedBrush}" />
+                                        </Button>
+                                    </StackPanel>
+                                    <!-- Why Ru would skip this model now: no key, gone from the catalog, or a level it lost. -->
+                                    <Grid x:Name="SecondFallbackWarning" ColumnDefinitions="Auto,*" ColumnSpacing="6"
+                                          Margin="2,0,0,4" Visibility="Collapsed">
+                                        <FontIcon Glyph="&#xE7BA;" FontSize="{StaticResource RuFontSize12}" VerticalAlignment="Top"
+                                                  Margin="0,2,0,0" Foreground="{StaticResource RuWarningBrush}" />
+                                        <TextBlock x:Name="SecondFallbackWarningText" Grid.Column="1" TextWrapping="Wrap"
+                                                   Style="{StaticResource SettingDescStyle}" Foreground="{StaticResource RuWarningBrush}" />
                                     </Grid>
-                                </Button>
-                                <!-- The reasoning effort this fallback runs with; Default is the provider's. -->
-                                <Button x:Name="SecondFallbackEffortButton" Grid.Column="2" Width="112" VerticalAlignment="Center"
-                                        HorizontalContentAlignment="Stretch" Visibility="Collapsed"
-                                        Click="OnModelFallbackEffortClick"
-                                        ToolTipService.ToolTip="Reasoning effort">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                        <TextBlock x:Name="SecondFallbackEffortText" Text="Default"
-                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
-                                                  VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
-                                    </Grid>
-                                </Button>
-                                <Button x:Name="SecondFallbackRemoveButton" Grid.Column="3" VerticalAlignment="Center"
-                                        Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
-                                        AutomationProperties.Name="Remove second fallback"
-                                        ToolTipService.ToolTip="Remove">
-                                    <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" />
-                                </Button>
-                                <!-- Why Ru would skip this model now: no key, gone from the catalog, or a level it lost. -->
-                                <TextBlock x:Name="SecondFallbackWarning" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3"
-                                           Margin="0,0,0,8" TextWrapping="Wrap" Visibility="Collapsed"
-                                           Style="{StaticResource SettingDescStyle}"
-                                           Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                </StackPanel>
                             </Grid>
                         </StackPanel>
                     </Border>

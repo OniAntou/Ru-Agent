@@ -91,6 +91,13 @@ public static class AppearanceResources
             }
         }
 
+        // WinUI's own controls and popups read these; point them at Ru's steps, after any
+        // corner style has been applied.
+        if (resources.TryGetValue("AppControlCornerRadius", out var control)) resources["ControlCornerRadius"] = control;
+        if (resources.TryGetValue("AppFlyoutCornerRadius", out var overlay)) resources["OverlayCornerRadius"] = overlay;
+
+        if (resources.TryGetValue("RuUiFontFamily", out var uiFont)) resources["ContentControlThemeFontFamily"] = uiFont;
+
         if (replacements.Count == 0 && corners.Count == 0 && !scaleFonts) return;
         RewriteStyles(resources, replacements, corners, scaleFonts);
         foreach (var theme in resources.ThemeDictionaries.Values.OfType<ResourceDictionary>())

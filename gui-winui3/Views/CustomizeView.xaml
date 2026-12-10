@@ -85,7 +85,7 @@
                 <ToggleButton x:Name="InstructionsTab" Content="Instructions" Click="OnTabClick" Tag="instructions"
                               Style="{StaticResource CustomizeTabStyle}" AutomationProperties.AutomationId="CustomizeInstructionsTab" />
             </StackPanel>
-            <TextBox x:Name="SearchBox" Grid.Column="1" MinWidth="96" MaxWidth="260" HorizontalAlignment="Right" MinHeight="32"
+            <TextBox x:Name="SearchBox" Grid.Column="1" MinWidth="96" MaxWidth="260" HorizontalAlignment="Right" VerticalAlignment="Center" MinHeight="32"
                      FontFamily="{StaticResource RuUiFontFamily}" PlaceholderText="Search skills"
                      TextChanged="OnSearchChanged" AutomationProperties.Name="Search skills" />
             <Button x:Name="RefreshButton" Grid.Column="2" Click="OnRefreshClick" Padding="8,6"

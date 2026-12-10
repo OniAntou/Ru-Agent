@@ -232,6 +232,7 @@ public sealed partial class CustomizeView
             var review = new HyperlinkButton
             {
                 Content = plugin.NeedsConsent ? "Review commands" : "View commands",
+                Style = (Style)Application.Current.Resources["RuLinkStyle"],
                 Padding = new Thickness(0),
                 Tag = plugin,
             };

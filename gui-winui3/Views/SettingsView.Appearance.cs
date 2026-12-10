@@ -188,9 +188,9 @@ namespace RuApp.Views
                 IsColorChannelTextInputVisible = false,
                 IsHexInputVisible = true,
             };
-            var flyout = new Flyout();
-            var apply = new Button { Content = "Apply" };
-            var useTheme = new Button { Content = "Use theme color" };
+            var flyout = new Flyout { FlyoutPresenterStyle = (Style)Application.Current.Resources["RuColorFlyoutStyle"] };
+            var apply = new Button { Content = "Apply", Style = (Style)Application.Current.Resources["RuPrimaryButtonStyle"], Padding = new Thickness(12, 5, 12, 5) };
+            var useTheme = new Button { Content = "Use theme color", Style = (Style)Application.Current.Resources["RuSecondaryButtonStyle"], Padding = new Thickness(12, 5, 12, 5) };
             apply.Click += (_, _) =>
             {
                 flyout.Hide();

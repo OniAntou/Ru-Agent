@@ -200,6 +200,7 @@ public sealed partial class CustomizeView
         {
             Content = content,
             NavigateUri = new Uri(url),
+            Style = (Style)Application.Current.Resources["RuLinkStyle"],
             Padding = new Thickness(0),
             MinHeight = 0,
             MinWidth = 0,
@@ -343,7 +344,7 @@ public sealed partial class CustomizeView
                     "changed" => "Commands changed, review again",
                     _ => "Commands need approval",
                 }, plugin.Consent == "approved" ? "RuInkBrush" : "RuWarningBrush"));
-                var review = new HyperlinkButton { Content = plugin.NeedsConsent ? "Review commands" : "View commands", Padding = new Thickness(0), Tag = plugin };
+                var review = new HyperlinkButton { Content = plugin.NeedsConsent ? "Review commands" : "View commands", Style = (Style)Application.Current.Resources["RuLinkStyle"], Padding = new Thickness(0), Tag = plugin };
                 AutomationProperties.SetName(review, $"Review the commands of the {plugin.Name} plugin");
                 review.Click += OnReviewPluginCommandsClick;
                 commands.Children.Add(review);

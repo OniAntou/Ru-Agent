@@ -379,7 +379,7 @@
                                    Foreground="{StaticResource RuMutedBrush}"
                                    AutomationProperties.LiveSetting="Polite"
                                    Visibility="{x:Bind HasThinkingLoadStatus, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                        <HyperlinkButton Content="Show more"
+                        <HyperlinkButton Content="Show more" Style="{StaticResource RuLinkStyle}"
                                          Padding="0"
                                          FontSize="{StaticResource RuFontSize11_5}"
                                          Click="OnShowMoreThinkingClick"
@@ -1573,7 +1573,7 @@
                         </Border>
                     </Popup>
 
-                    <TextBox x:Name="ChatInputTextBox"
+                    <TextBox x:Name="ChatInputTextBox" services:RuTextMenu.Enabled="False"
                               Grid.Row="2"
                               AutomationProperties.AutomationId="ChatInput"
                               AutomationProperties.Name="Message input"

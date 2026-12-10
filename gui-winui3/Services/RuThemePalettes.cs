@@ -83,6 +83,28 @@ public static class RuThemePalettes
         _ => StudioLight,
     };
 
+    private static ResourceDictionary? _controlResources;
+
+    /// <summary>
+    /// Stock control keys only take effect from a dictionary merged after
+    /// <c>XamlControlsResources</c>; the application's own theme dictionaries lose to it.
+    /// </summary>
+    private static ResourceDictionary ControlTheme(string key)
+    {
+        if (_controlResources is null)
+        {
+            _controlResources = new ResourceDictionary();
+            Application.Current.Resources.MergedDictionaries.Add(_controlResources);
+        }
+
+        if (!_controlResources.ThemeDictionaries.ContainsKey(key))
+        {
+            _controlResources.ThemeDictionaries[key] = new ResourceDictionary();
+        }
+
+        return (ResourceDictionary)_controlResources.ThemeDictionaries[key];
+    }
+
     private static void SetColor(ResourceDictionary dict, string key, Windows.UI.Color color) =>
         dict[key] = color;
 
@@ -107,6 +129,7 @@ public static class RuThemePalettes
             return;
         }
 
+        var controls = ControlTheme(BaseKey(theme));
         var hover = theme == UiTheme.Dark ? p.Surface : p.Canvas;
         SetColor(dict, "RuCanvasColor", p.Canvas);
         SetColor(dict, "RuSidebarColor", p.Sidebar);
@@ -125,77 +148,79 @@ public static class RuThemePalettes
         SetColor(dict, "RuVioletColor", p.Violet);
         SetColor(dict, "RuPinkColor", p.Pink);
 
-        SetBrush(dict, "ToggleSwitchFillOn", p.ToggleOn);
-        SetBrush(dict, "ToggleSwitchFillOnPointerOver", p.ToggleOver);
-        SetBrush(dict, "ToggleSwitchFillOnPressed", p.TogglePressed);
-        SetBrush(dict, "ToggleSwitchStrokeOn", p.ToggleOn);
-        SetBrush(dict, "ToggleSwitchStrokeOnPointerOver", p.ToggleOver);
-        SetBrush(dict, "ToggleSwitchStrokeOnPressed", p.TogglePressed);
-        SetBrush(dict, "SliderTrackValueFill", p.SliderValue);
-        SetBrush(dict, "SliderTrackValueFillPointerOver", p.SliderValueOver);
-        SetBrush(dict, "SliderThumbBackground", p.SliderThumb);
-        SetBrush(dict, "SliderThumbBackgroundPointerOver", p.SliderThumbOver);
-        SetBrush(dict, "ComboBoxItemPillFillBrush", p.Accent);
+        SetBrush(controls, "ToggleSwitchFillOn", p.ToggleOn);
+        SetBrush(controls, "ToggleSwitchFillOnPointerOver", p.ToggleOver);
+        SetBrush(controls, "ToggleSwitchFillOnPressed", p.TogglePressed);
+        SetBrush(controls, "ToggleSwitchStrokeOn", p.ToggleOn);
+        SetBrush(controls, "ToggleSwitchStrokeOnPointerOver", p.ToggleOver);
+        SetBrush(controls, "ToggleSwitchStrokeOnPressed", p.TogglePressed);
+        SetBrush(controls, "SliderTrackValueFill", p.SliderValue);
+        SetBrush(controls, "SliderTrackValueFillPointerOver", p.SliderValueOver);
+        SetBrush(controls, "SliderThumbBackground", p.SliderThumb);
+        SetBrush(controls, "SliderThumbBackgroundPointerOver", p.SliderThumbOver);
+        SetBrush(controls, "ComboBoxItemPillFillBrush", p.Accent);
 
-        SetBrush(dict, "ButtonBackgroundPointerOver", hover);
-        SetBrush(dict, "ButtonBackgroundPressed", p.AccentSoft);
-        SetBrush(dict, "ButtonForegroundPointerOver", p.Ink);
-        SetBrush(dict, "ButtonForegroundPressed", p.Ink);
+        SetBrush(controls, "ButtonBackgroundPointerOver", hover);
+        SetBrush(controls, "ButtonBackgroundPressed", p.AccentSoft);
+        SetBrush(controls, "ButtonForegroundPointerOver", p.Ink);
+        SetBrush(controls, "ButtonForegroundPressed", p.Ink);
 
-        SetBrush(dict, "SubtleFillColorSecondary", hover);
-        SetBrush(dict, "SubtleFillColorTertiary", p.AccentSoft);
+        SetBrush(controls, "SubtleFillColorSecondary", hover);
+        SetBrush(controls, "SubtleFillColorTertiary", p.AccentSoft);
 
-        SetBrush(dict, "ListViewItemBackgroundPointerOver", hover);
-        SetBrush(dict, "ListViewItemBackgroundPressed", p.AccentSoft);
-        SetBrush(dict, "ListViewItemBackgroundSelected", p.AccentSoft);
-        SetBrush(dict, "ListViewItemBackgroundSelectedPointerOver", p.Line);
-        SetBrush(dict, "ListViewItemBackgroundSelectedPressed", p.Line);
-        SetBrush(dict, "ListViewItemForegroundPointerOver", p.Ink);
-        SetBrush(dict, "ListViewItemForegroundSelected", p.Ink);
-        SetBrush(dict, "ListViewItemForegroundSelectedPointerOver", p.Ink);
+        SetBrush(controls, "ListViewItemBackgroundPointerOver", hover);
+        SetBrush(controls, "ListViewItemBackgroundPressed", p.AccentSoft);
+        SetBrush(controls, "ListViewItemBackgroundSelected", p.AccentSoft);
+        SetBrush(controls, "ListViewItemBackgroundSelectedPointerOver", p.Line);
+        SetBrush(controls, "ListViewItemBackgroundSelectedPressed", p.Line);
+        SetBrush(controls, "ListViewItemForegroundPointerOver", p.Ink);
+        SetBrush(controls, "ListViewItemForegroundSelected", p.Ink);
+        SetBrush(controls, "ListViewItemForegroundSelectedPointerOver", p.Ink);
 
-        SetBrush(dict, "ComboBoxBackground", p.Canvas);
-        SetBrush(dict, "ComboBoxBackgroundPointerOver", p.AccentSoft);
-        SetBrush(dict, "ComboBoxBackgroundPressed", p.Line);
-        SetBrush(dict, "ComboBoxBackgroundDisabled", p.Canvas);
-        SetBrush(dict, "ComboBoxBackgroundUnfocused", p.Canvas);
-        SetBrush(dict, "ComboBoxBackgroundFocused", p.Canvas);
-        SetBrush(dict, "ComboBoxBackgroundBorderBrushFocused", p.Ink);
-        SetBrush(dict, "ComboBoxBackgroundBorderBrushUnfocused", p.Line);
-        SetBrush(dict, "ComboBoxForeground", p.Ink);
-        SetBrush(dict, "ComboBoxForegroundPointerOver", p.Ink);
-        SetBrush(dict, "ComboBoxForegroundPressed", p.Ink);
-        SetBrush(dict, "ComboBoxForegroundDisabled", p.Muted);
-        SetBrush(dict, "ComboBoxForegroundFocused", p.Ink);
-        SetBrush(dict, "ComboBoxForegroundFocusedPressed", p.Ink);
-        SetBrush(dict, "ComboBoxBorderBrush", p.Line);
-        SetBrush(dict, "ComboBoxBorderBrushPointerOver", p.Muted);
-        SetBrush(dict, "ComboBoxBorderBrushPressed", p.Accent);
-        SetBrush(dict, "ComboBoxBorderBrushDisabled", p.Line);
-        SetBrush(dict, "ComboBoxDropDownGlyphForeground", p.Muted);
-        SetBrush(dict, "ComboBoxDropDownGlyphForegroundDisabled", p.Muted);
-        SetBrush(dict, "ComboBoxDropDownGlyphForegroundFocused", p.Ink);
-        SetBrush(dict, "ComboBoxDropDownForeground", p.Ink);
-        SetBrush(dict, "ComboBoxDropDownBackground", p.Surface);
-        SetBrush(dict, "ComboBoxDropDownBorderBrush", p.Line);
-        SetBrush(dict, "ComboBoxPlaceHolderForeground", p.Muted);
-        SetBrush(dict, "ComboBoxPlaceHolderForegroundPointerOver", p.Muted);
-        SetBrush(dict, "ComboBoxPlaceHolderForegroundPressed", p.Ink);
-        SetBrush(dict, "ComboBoxPlaceHolderForegroundDisabled", p.Muted);
-        SetBrush(dict, "ComboBoxPlaceHolderForegroundFocused", p.Muted);
-        SetBrush(dict, "ComboBoxItemForeground", p.Ink);
-        SetBrush(dict, "ComboBoxItemForegroundPointerOver", p.Ink);
-        SetBrush(dict, "ComboBoxItemForegroundPressed", p.Ink);
-        SetBrush(dict, "ComboBoxItemForegroundSelected", p.Ink);
-        SetBrush(dict, "ComboBoxItemForegroundSelectedPointerOver", p.Ink);
-        SetBrush(dict, "ComboBoxItemForegroundDisabled", p.Muted);
-        SetBrush(dict, "ComboBoxItemBackgroundPointerOver", hover);
-        SetBrush(dict, "ComboBoxItemBackgroundPressed", p.AccentSoft);
-        SetBrush(dict, "ComboBoxItemBackgroundSelected", p.AccentSoft);
-        SetBrush(dict, "ComboBoxItemBackgroundSelectedUnfocused", p.AccentSoft);
-        SetBrush(dict, "ComboBoxItemBackgroundSelectedPointerOver", p.Line);
-        SetBrush(dict, "ComboBoxItemBackgroundSelectedPressed", p.Line);
-        SetBrush(dict, "ComboBoxDropDownBackgroundPointerOver", p.AccentSoft);
-        SetBrush(dict, "ComboBoxDropDownBackgroundPointerPressed", p.Line);
+        SetBrush(controls, "ComboBoxBackground", p.Canvas);
+        SetBrush(controls, "ComboBoxBackgroundPointerOver", p.AccentSoft);
+        SetBrush(controls, "ComboBoxBackgroundPressed", p.Line);
+        SetBrush(controls, "ComboBoxBackgroundDisabled", p.Canvas);
+        SetBrush(controls, "ComboBoxBackgroundUnfocused", p.Canvas);
+        SetBrush(controls, "ComboBoxBackgroundFocused", p.Canvas);
+        SetBrush(controls, "ComboBoxBackgroundBorderBrushFocused", p.Ink);
+        SetBrush(controls, "ComboBoxBackgroundBorderBrushUnfocused", p.Line);
+        SetBrush(controls, "ComboBoxForeground", p.Ink);
+        SetBrush(controls, "ComboBoxForegroundPointerOver", p.Ink);
+        SetBrush(controls, "ComboBoxForegroundPressed", p.Ink);
+        SetBrush(controls, "ComboBoxForegroundDisabled", p.Muted);
+        SetBrush(controls, "ComboBoxForegroundFocused", p.Ink);
+        SetBrush(controls, "ComboBoxForegroundFocusedPressed", p.Ink);
+        SetBrush(controls, "ComboBoxBorderBrush", p.Line);
+        SetBrush(controls, "ComboBoxBorderBrushPointerOver", p.Muted);
+        SetBrush(controls, "ComboBoxBorderBrushPressed", p.Accent);
+        SetBrush(controls, "ComboBoxBorderBrushDisabled", p.Line);
+        SetBrush(controls, "ComboBoxDropDownGlyphForeground", p.Muted);
+        SetBrush(controls, "ComboBoxDropDownGlyphForegroundDisabled", p.Muted);
+        SetBrush(controls, "ComboBoxDropDownGlyphForegroundFocused", p.Ink);
+        SetBrush(controls, "ComboBoxDropDownForeground", p.Ink);
+        SetBrush(controls, "ComboBoxDropDownBackground", p.Surface);
+        SetBrush(controls, "ComboBoxDropDownBorderBrush", p.Line);
+        SetBrush(controls, "ComboBoxPlaceHolderForeground", p.Muted);
+        SetBrush(controls, "ComboBoxPlaceHolderForegroundPointerOver", p.Muted);
+        SetBrush(controls, "ComboBoxPlaceHolderForegroundPressed", p.Ink);
+        SetBrush(controls, "ComboBoxPlaceHolderForegroundDisabled", p.Muted);
+        SetBrush(controls, "ComboBoxPlaceHolderForegroundFocused", p.Muted);
+        SetBrush(controls, "ComboBoxItemForeground", p.Ink);
+        SetBrush(controls, "ComboBoxItemForegroundPointerOver", p.Ink);
+        SetBrush(controls, "ComboBoxItemForegroundPressed", p.Ink);
+        SetBrush(controls, "ComboBoxItemForegroundSelected", p.Ink);
+        SetBrush(controls, "ComboBoxItemForegroundSelectedPointerOver", p.Ink);
+        SetBrush(controls, "ComboBoxItemForegroundDisabled", p.Muted);
+        SetBrush(controls, "ComboBoxItemBackgroundPointerOver", hover);
+        SetBrush(controls, "ComboBoxItemBackgroundPressed", p.AccentSoft);
+        SetBrush(controls, "ComboBoxItemBackgroundSelected", p.AccentSoft);
+        SetBrush(controls, "ComboBoxItemBackgroundSelectedUnfocused", p.AccentSoft);
+        SetBrush(controls, "ComboBoxItemBackgroundSelectedPointerOver", p.Line);
+        SetBrush(controls, "ComboBoxItemBackgroundSelectedPressed", p.Line);
+        SetBrush(controls, "ComboBoxDropDownBackgroundPointerOver", p.AccentSoft);
+        SetBrush(controls, "ComboBoxDropDownBackgroundPointerPressed", p.Line);
+
+        foreach (var (key, color) in RuControlColors.For(p)) SetBrush(controls, key, color);
     }
 }

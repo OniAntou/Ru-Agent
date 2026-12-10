@@ -133,6 +133,7 @@ namespace RuApp.Controls
                 var fold = new HyperlinkButton
                 {
                     FontSize = AppearanceResources.ScaleFont(12),
+                    Style = (Style)Application.Current.Resources["RuLinkStyle"],
                     Padding = new Thickness(16, 2, 16, 10),
                     Visibility = folds ? Visibility.Visible : Visibility.Collapsed,
                 };

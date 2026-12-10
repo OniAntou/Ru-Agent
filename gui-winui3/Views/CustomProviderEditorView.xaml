@@ -97,7 +97,7 @@
         <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="Models" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
-                <HyperlinkButton x:Name="FetchModelsButton" Grid.Column="1" Content="Fetch available models"
+                <HyperlinkButton x:Name="FetchModelsButton" Grid.Column="1" Content="Fetch available models" Style="{StaticResource RuLinkStyle}"
                                  Command="{x:Bind ViewModel.FetchModelsCommand}"
                                  IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                                  ToolTipService.ToolTip="Saves this provider, then asks the server which models it serves" />
@@ -146,7 +146,7 @@
             <StackPanel x:Name="DiscoveredPanel" Spacing="8" Visibility="{x:Bind ViewModel.HasDiscovered, Mode=OneWay}">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Served by this server" Style="{StaticResource FieldHintStyle}" VerticalAlignment="Center" />
-                    <HyperlinkButton Grid.Column="1" Content="Add all" Command="{x:Bind ViewModel.AddAllDiscoveredCommand}" />
+                    <HyperlinkButton Grid.Column="1" Content="Add all" Style="{StaticResource RuLinkStyle}" Command="{x:Bind ViewModel.AddAllDiscoveredCommand}" />
                 </Grid>
                 <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Discovered}">

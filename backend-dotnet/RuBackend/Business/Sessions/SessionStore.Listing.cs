@@ -11,7 +11,7 @@ public sealed partial class SessionStore
 
     public async Task<SessionListResult> ListWithMetadataAsync(CancellationToken cancellationToken)
     {
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT summary FROM business_sessions ORDER BY updated_at_utc DESC, session_id LIMIT $limit;";
         command.Parameters.AddWithValue("$limit", MaximumListedSessions + 1);

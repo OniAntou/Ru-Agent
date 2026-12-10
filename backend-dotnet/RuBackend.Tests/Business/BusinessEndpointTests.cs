@@ -50,8 +50,8 @@ public sealed partial class BusinessEndpointTests
     public async Task GetSettings_returns_aliases_and_only_credential_presence()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.SettingsFile,
+        await BusinessSqliteTestData.SeedSettingsAsync(
+            data.Paths,
             "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\",\"max_tokens\":128,\"allow_web_search\":false}");
         var credentials = new FakeCredentialStore();
         credentials.Seed("Ru", "openai_api_key", "private-openai-key");
@@ -81,7 +81,7 @@ public sealed partial class BusinessEndpointTests
     public async Task A_search_provider_is_saved_with_its_own_key_and_only_its_presence_is_read_back()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(data.Paths.SettingsFile, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
+        await BusinessSqliteTestData.SeedSettingsAsync(data.Paths, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
         var credentials = new FakeCredentialStore();
         using var factory = CreateAspNetFactory(data.Paths, credentials: credentials);
         using var client = factory.CreateAuthenticatedClient();
@@ -116,7 +116,7 @@ public sealed partial class BusinessEndpointTests
     public async Task The_auto_compaction_trigger_is_set_read_back_kept_by_other_saves_and_cleared()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(data.Paths.SettingsFile, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
+        await BusinessSqliteTestData.SeedSettingsAsync(data.Paths, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
         using var factory = CreateAspNetFactory(data.Paths, credentials: new FakeCredentialStore());
         using var client = factory.CreateAuthenticatedClient();
         async Task<JsonNode> ReadAsync() =>
@@ -150,7 +150,7 @@ public sealed partial class BusinessEndpointTests
     public async Task The_subagent_compaction_trigger_is_saved_and_cleared_on_its_own()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(data.Paths.SettingsFile, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
+        await BusinessSqliteTestData.SeedSettingsAsync(data.Paths, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
         using var factory = CreateAspNetFactory(data.Paths, credentials: new FakeCredentialStore());
         using var client = factory.CreateAuthenticatedClient();
         async Task<JsonNode> ReadAsync() =>
@@ -181,8 +181,8 @@ public sealed partial class BusinessEndpointTests
     public async Task PostSettingsProviderRemove_deletes_only_the_named_provider_credential()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.SettingsFile,
+        await BusinessSqliteTestData.SeedSettingsAsync(
+            data.Paths,
             "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
         var credentials = new FakeCredentialStore();
         credentials.Seed("Ru", "openai_api_key", "private-openai-key");
@@ -211,8 +211,8 @@ public sealed partial class BusinessEndpointTests
     public async Task PostSettingsProviderRemove_is_idempotent_and_rejects_unknown_alias()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.SettingsFile,
+        await BusinessSqliteTestData.SeedSettingsAsync(
+            data.Paths,
             "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\"}");
         var credentials = new FakeCredentialStore();
         credentials.Seed("Ru", "openai_api_key", "private-openai-key");
@@ -243,7 +243,7 @@ public sealed partial class BusinessEndpointTests
     public async Task GetSettings_unknown_persisted_backend_never_reports_opencode()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(data.Paths.SettingsFile, "{\"backend\":\"future-provider\"}");
+        await BusinessSqliteTestData.SeedSettingsAsync(data.Paths, "{\"backend\":\"future-provider\"}");
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
 
@@ -430,8 +430,8 @@ public sealed partial class BusinessEndpointTests
     public async Task GetSettings_returns_the_new_backend_fields_and_custom_key_presence()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.SettingsFile,
+        await BusinessSqliteTestData.SeedSettingsAsync(
+            data.Paths,
             "{\"backend\":\"custom\",\"custom_model\":\"my-model\",\"custom_url\":\"http://localhost:9000/v1\"}");
         var credentials = new FakeCredentialStore();
         credentials.Seed("Ru", "custom_api_key", "private-custom-key");
@@ -453,8 +453,8 @@ public sealed partial class BusinessEndpointTests
     public async Task PostSettings_without_a_url_preserves_the_hand_edited_backend_url()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.SettingsFile,
+        await BusinessSqliteTestData.SeedSettingsAsync(
+            data.Paths,
             "{\"backend\":\"custom\",\"custom_model\":\"my-model\",\"custom_url\":\"http://10.0.0.5:9000/v1\"}");
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
@@ -476,7 +476,7 @@ public sealed partial class BusinessEndpointTests
     public async Task Computer_use_is_always_on_so_a_saved_opt_in_is_dropped_and_a_new_one_is_refused()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(data.Paths.SettingsFile, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\",\"computer_use_enabled\":false}");
+        await BusinessSqliteTestData.SeedSettingsAsync(data.Paths, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\",\"computer_use_enabled\":false}");
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
 
@@ -498,8 +498,7 @@ public sealed partial class BusinessEndpointTests
     {
         using var data = TemporaryBusinessData.Create();
         // A global advisor an older build saved is no longer read, shown or kept.
-        await File.WriteAllTextAsync(data.Paths.SettingsFile,
-            "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\",\"advisor_backend\":\"Anthropic\",\"advisor_model\":\"claude-opus-5-5\"}");
+        await BusinessSqliteTestData.SeedSettingsAsync(data.Paths, "{\"backend\":\"openai\",\"openai_model\":\"gpt-4o\",\"advisor_backend\":\"Anthropic\",\"advisor_model\":\"claude-opus-5-5\"}");
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
 
@@ -554,8 +553,8 @@ public sealed partial class BusinessEndpointTests
     public async Task PostSettings_selected_model_saves_one_atomic_candidate()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.SettingsFile,
+        await BusinessSqliteTestData.SeedSettingsAsync(
+            data.Paths,
             "{\"backend\":\"openai\",\"openai_model\":\"old-openai\",\"anthropic_model\":\"old-anthropic\"}");
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
@@ -585,8 +584,8 @@ public sealed partial class BusinessEndpointTests
         string expectedModelField)
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.SettingsFile,
+        await BusinessSqliteTestData.SeedSettingsAsync(
+            data.Paths,
             "{\"backend\":\"openai\",\"openai_model\":\"old-openai\",\"anthropic_model\":\"old-anthropic\"}");
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
@@ -613,8 +612,8 @@ public sealed partial class BusinessEndpointTests
     public async Task PostSettings_generic_backend_stores_model_in_shared_field()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.SettingsFile,
+        await BusinessSqliteTestData.SeedSettingsAsync(
+            data.Paths,
             "{\"backend\":\"openai\",\"openai_model\":\"openai/old\"}");
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
@@ -654,8 +653,8 @@ public sealed partial class BusinessEndpointTests
     public async Task PostSettings_invalid_selected_model_payloads_fail_closed(string json)
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.SettingsFile,
+        await BusinessSqliteTestData.SeedSettingsAsync(
+            data.Paths,
             "{\"backend\":\"opencode\",\"opencode_model\":\"opencode/free\",\"kilo_model\":\"old-kilo\"}");
         await new SettingsStore(data.Paths).ReadAsync(default);
         var originalSettings = await BusinessSqliteTestData.ReadSettingsAsync(data.Paths);
@@ -674,8 +673,8 @@ public sealed partial class BusinessEndpointTests
     public async Task PostSettings_selected_model_longer_than_256_characters_fails_closed()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.SettingsFile,
+        await BusinessSqliteTestData.SeedSettingsAsync(
+            data.Paths,
             "{\"backend\":\"openai\",\"openai_model\":\"openai/old\"}");
         await new SettingsStore(data.Paths).ReadAsync(default);
         var originalSettings = await BusinessSqliteTestData.ReadSettingsAsync(data.Paths);
@@ -884,24 +883,14 @@ public sealed partial class BusinessEndpointTests
     }
 
     [Fact]
-    public async Task Session_list_projects_legacy_branch_metadata()
+    public async Task Session_list_projects_branch_metadata()
     {
         using var data = TemporaryBusinessData.Create();
         var sessionId = Guid.NewGuid().ToString("N");
         var now = DateTimeOffset.UtcNow;
-        Directory.CreateDirectory(data.Paths.SessionDirectory);
-        await File.WriteAllTextAsync(
-            Path.Combine(data.Paths.SessionDirectory, sessionId + ".json"),
-            JsonSerializer.Serialize(new
-            {
-                id = sessionId,
-                title = "legacy branch",
-                created_at = now,
-                updated_at = now,
-                messages = Array.Empty<object>(),
-                parent_session_id = "parent-session",
-                forked_from_message_id = "msg-2",
-            }));
+        await BusinessSqliteTestData.SeedSessionsAsync(data.Paths, new SessionDocument(
+            sessionId, "branch", now, now, [],
+            ParentSessionId: "parent-session", ForkedFromMessageId: "msg-2"));
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
 
@@ -924,22 +913,10 @@ public sealed partial class BusinessEndpointTests
     public async Task Session_list_caps_results_and_reports_when_more_sessions_exist()
     {
         using var data = TemporaryBusinessData.Create();
-        Directory.CreateDirectory(data.Paths.SessionDirectory);
         var now = DateTimeOffset.UtcNow;
-        for (var index = 0; index < 501; index++)
-        {
-            var id = index.ToString("x32");
-            await File.WriteAllTextAsync(
-                Path.Combine(data.Paths.SessionDirectory, id + ".json"),
-                JsonSerializer.Serialize(new
-                {
-                    id,
-                    title = $"session-{index}",
-                    created_at = now,
-                    updated_at = now.AddSeconds(index),
-                    messages = Array.Empty<object>(),
-                }));
-        }
+        await BusinessSqliteTestData.SeedSessionsAsync(data.Paths, Enumerable.Range(0, 501)
+            .Select(index => new SessionDocument(index.ToString("x32"), $"session-{index}", now, now.AddSeconds(index), []))
+            .ToArray());
 
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
@@ -954,9 +931,8 @@ public sealed partial class BusinessEndpointTests
     public async Task Activity_routes_preserve_existing_response_shapes()
     {
         using var data = TemporaryBusinessData.Create();
-        await File.WriteAllTextAsync(
-            data.Paths.ActivityLogFile,
-            "{\"ts\":1,\"iso\":\"1970-01-01T00:00:01+00:00\",\"type\":\"synthetic\",\"session_id\":null,\"data\":{\"count\":1}}\n");
+        await BusinessSqliteTestData.SeedActivityAsync(data.Paths,
+            "{\"ts\":1,\"iso\":\"1970-01-01T00:00:01+00:00\",\"type\":\"synthetic\",\"session_id\":null,\"data\":{\"count\":1}}");
         using var factory = CreateAspNetFactory(data.Paths);
         using var client = factory.CreateAuthenticatedClient();
 
@@ -967,42 +943,8 @@ public sealed partial class BusinessEndpointTests
         Assert.Equal("synthetic", activity.GetProperty("events")[0].GetProperty("type").GetString());
         Assert.Equal("ok", (await cleared.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("status").GetString());
-        Assert.True(File.Exists(data.Paths.ActivityLogFile));
         Assert.Empty(await BusinessSqliteTestData.ReadActivityAsync(data.Paths));
     }
-
-    [Fact]
-    public async Task Session_list_ignores_legacy_file_edits_after_import()
-    {
-        using var data = TemporaryBusinessData.Create();
-        var sessionId = Guid.NewGuid().ToString("N");
-        Directory.CreateDirectory(data.Paths.SessionDirectory);
-        var path = Path.Combine(data.Paths.SessionDirectory, sessionId + ".json");
-        await File.WriteAllTextAsync(path, SessionJson(sessionId, "before replacement", 0));
-        using var factory = CreateAspNetFactory(data.Paths);
-        var store = factory.Services.GetRequiredService<ISessionStore>();
-
-        var first = await store.ListAsync(CancellationToken.None);
-        Assert.Equal("before replacement", Assert.Single(first).Title);
-
-        await File.WriteAllTextAsync(path, SessionJson(sessionId, "after replacement", 1));
-        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(2));
-        var second = await store.ListAsync(CancellationToken.None);
-
-        Assert.Equal("before replacement", Assert.Single(second).Title);
-    }
-
-    private static string SessionJson(string id, string title, int messageCount) =>
-        JsonSerializer.Serialize(new
-        {
-            id,
-            title,
-            created_at = DateTimeOffset.UnixEpoch,
-            updated_at = DateTimeOffset.UnixEpoch.AddSeconds(messageCount),
-            messages = Enumerable.Range(0, messageCount)
-                .Select(index => new { role = "user", content = $"message-{index}" })
-                .ToArray(),
-        });
 
     private static BackendWebApplicationFactory CreateAspNetFactory(
         DataPaths paths,

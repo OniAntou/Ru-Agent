@@ -63,15 +63,12 @@ public sealed partial class SettingsStore : ISettingsStore
         "subtitle_pos_y",
     ];
 
-    private readonly string _settingsFile;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly BusinessSqliteDatabase _database;
-    private volatile bool _isMigrated;
 
     public SettingsStore(DataPaths paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        _settingsFile = paths.SettingsFile;
         _database = new BusinessSqliteDatabase(paths);
     }
 
@@ -154,7 +151,7 @@ public sealed partial class SettingsStore : ISettingsStore
 
     private async Task<SettingsSnapshot> ReadUnlockedAsync(CancellationToken cancellationToken)
     {
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT document FROM business_settings WHERE id = 1;";
         var document = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
@@ -237,17 +234,14 @@ public sealed partial class SettingsStore : ISettingsStore
         var document = JsonSerializer.Serialize(persisted, JsonOptions);
         if (System.Text.Encoding.UTF8.GetByteCount(document) > MaximumSettingsFileBytes)
             throw new InvalidDataException("settings_file_too_large");
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         using var transaction = connection.BeginTransaction(deferred: false);
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "INSERT INTO business_settings(id, document) VALUES (1, $document) ON CONFLICT(id) DO UPDATE SET document = excluded.document;";
         command.Parameters.AddWithValue("$document", document);
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        if (!await BusinessSqliteDatabase.HasMigratedAsync(connection, transaction, "settings", cancellationToken).ConfigureAwait(false))
-            await BusinessSqliteDatabase.MarkMigratedAsync(connection, transaction, "settings", cancellationToken).ConfigureAwait(false);
         transaction.Commit();
-        _isMigrated = true;
     }
 
     private static string NormalizeBackend(string value)

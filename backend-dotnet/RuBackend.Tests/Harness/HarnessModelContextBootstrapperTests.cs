@@ -6,6 +6,7 @@ using RuAgent.Harness.Persistence.Context;
 using RuBackend.Business;
 using RuBackend.Business.Sessions;
 using RuBackend.Harness;
+using RuBackend.Tests.Business;
 using Xunit;
 
 namespace RuBackend.Tests.Harness;
@@ -143,7 +144,6 @@ public sealed partial class HarnessModelContextBootstrapperTests
             Path.Combine(root, "sessions"),
             Path.Combine(root, "activity.jsonl"));
         var sessions = new SessionStore(paths);
-        Directory.CreateDirectory(paths.SessionDirectory);
         var sessionId = request.Run.SessionId.Value;
         var document = new SessionDocument(
             sessionId,
@@ -170,9 +170,7 @@ public sealed partial class HarnessModelContextBootstrapperTests
                     "current-source",
                     request.Run.RunId.Value))
                 .ToArray());
-        await File.WriteAllTextAsync(
-            Path.Combine(paths.SessionDirectory, $"{sessionId}.json"),
-            System.Text.Json.JsonSerializer.Serialize(document));
+        await BusinessSqliteTestData.SeedSessionsAsync(paths, document);
         var bootstrapper = new HarnessModelContextBootstrapper(
             sessions,
             fixture.PayloadStore,

@@ -21,7 +21,7 @@ public sealed partial class SessionStore
         CancellationToken cancellationToken)
     {
         if (!IsValidSessionId(sourceId) || !IsSha256(revision)) return new(null, "invalid_fork_request");
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         using var transaction = connection.BeginTransaction(deferred: false);
         var source = await LoadUnlockedAsync(sourceId, cancellationToken, connection, transaction).ConfigureAwait(false);
         if (source is null) return new(null, "session_not_found");

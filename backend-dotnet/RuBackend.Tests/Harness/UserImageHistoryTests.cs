@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Persistence;
@@ -7,6 +6,7 @@ using RuAgent.Harness.Persistence.Context;
 using RuBackend.Business;
 using RuBackend.Business.Sessions;
 using RuBackend.Harness;
+using RuBackend.Tests.Business;
 using Xunit;
 
 namespace RuBackend.Tests.Harness;
@@ -43,12 +43,10 @@ public sealed class UserImageHistoryTests
 
         var paths = new DataPaths(Path.Combine(fixture.RootPath, "settings.json"),
             Path.Combine(fixture.RootPath, "sessions"), Path.Combine(fixture.RootPath, "activity.jsonl"));
-        Directory.CreateDirectory(paths.SessionDirectory);
         var document = new SessionDocument(next.SessionId.Value, "Images", ended, ended,
             visible ? [new SessionMessage("user", caption, "source-user-image", previous.Run.RunId.Value),
                 new SessionMessage("ai", "The attachment was received.", "source-ai-image", previous.Run.RunId.Value)] : []);
-        await File.WriteAllTextAsync(Path.Combine(paths.SessionDirectory, next.SessionId.Value + ".json"),
-            JsonSerializer.Serialize(document));
+        await BusinessSqliteTestData.SeedSessionsAsync(paths, document);
         var sessions = new SessionStore(paths);
         var bootstrapper = new HarnessModelContextBootstrapper(sessions, fixture.PayloadStore,
             new CryptographicIdGenerator(), TimeProvider.System);

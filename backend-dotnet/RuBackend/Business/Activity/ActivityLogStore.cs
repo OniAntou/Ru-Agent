@@ -8,15 +8,12 @@ public sealed partial class ActivityLogStore : IActivityLogStore
     private const int MaximumRead = 500;
     private const int MaximumEntries = 5_000;
     private const int MaximumRecordBytes = 256_000;
-    private readonly DataPaths _paths;
     private readonly BusinessSqliteDatabase _database;
     private readonly TimeProvider _clock;
-    private volatile bool _isMigrated;
 
     public ActivityLogStore(DataPaths paths, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        _paths = paths;
         _database = new BusinessSqliteDatabase(paths);
         _clock = clock ?? TimeProvider.System;
     }
@@ -25,7 +22,7 @@ public sealed partial class ActivityLogStore : IActivityLogStore
     {
         ArgumentNullException.ThrowIfNull(activity);
         var sanitized = ActivityPreview.SanitizeEvent(activity, _clock);
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         using var transaction = connection.BeginTransaction(deferred: false);
         await InsertAsync(connection, transaction, sanitized, cancellationToken).ConfigureAwait(false);
         await TrimAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
@@ -34,7 +31,7 @@ public sealed partial class ActivityLogStore : IActivityLogStore
 
     public async Task<IReadOnlyList<ActivityEvent>> ReadAsync(int limit, CancellationToken cancellationToken)
     {
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT document FROM (
@@ -55,7 +52,7 @@ public sealed partial class ActivityLogStore : IActivityLogStore
 
     public async Task ClearAsync(CancellationToken cancellationToken)
     {
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = "DELETE FROM business_activity;";
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);

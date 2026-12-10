@@ -1,11 +1,11 @@
 using System.Text;
-using System.Text.Json;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Persistence;
 using RuBackend.Business;
 using RuBackend.Business.Sessions;
 using RuBackend.Harness;
+using RuBackend.Tests.Business;
 using Xunit;
 
 namespace RuBackend.Tests.Harness;
@@ -265,16 +265,13 @@ public sealed class AgentOutboxDeliveryTests
             BackendHarnessTestFixture.Timestamp));
         if (createSession)
         {
-            Directory.CreateDirectory(paths.SessionDirectory);
             var document = new SessionDocument(
                 SessionIdValue,
                 "Agent",
                 BackendHarnessTestFixture.Timestamp,
                 BackendHarnessTestFixture.Timestamp,
                 []);
-            await File.WriteAllTextAsync(
-                Path.Combine(paths.SessionDirectory, $"{SessionIdValue}.json"),
-                JsonSerializer.Serialize(document));
+            await BusinessSqliteTestData.SeedSessionsAsync(paths, document);
         }
 
         return (store, paths);

@@ -126,112 +126,26 @@ public sealed class SessionStoreTests
     }
 
     [Fact]
-    public async Task List_imports_all_valid_sessions_and_selects_the_newest_500_by_update_time()
+    public async Task List_selects_the_newest_500_sessions_by_update_time()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(paths.SessionDirectory);
-        for (var index = 0; index < 2005; index++)
-        {
-            var id = index.ToString("x32");
-            await File.WriteAllTextAsync(
-                Path.Combine(paths.SessionDirectory, id + ".json"),
-                JsonSerializer.Serialize(new
-                {
-                    id,
-                    title = $"session-{index}",
-                    created_at = DateTimeOffset.UnixEpoch,
-                    updated_at = DateTimeOffset.UnixEpoch.AddSeconds(index),
-                    messages = Array.Empty<object>(),
-                }));
-        }
-
-        var enumerated = Directory.GetFiles(paths.SessionDirectory, "*.json");
-        var newestPath = enumerated[2000];
-        var newestId = Path.GetFileNameWithoutExtension(newestPath);
-        await File.WriteAllTextAsync(
-            newestPath,
-            JsonSerializer.Serialize(new
-            {
-                id = newestId,
-                title = "newest by persisted update time",
-                created_at = DateTimeOffset.UnixEpoch,
-                updated_at = DateTimeOffset.UnixEpoch.AddYears(100),
-                messages = Array.Empty<object>(),
-            }));
-        File.SetLastWriteTimeUtc(newestPath, DateTime.UnixEpoch);
+        await BusinessSqliteTestData.SeedSessionsAsync(paths, Enumerable.Range(0, 2005)
+            .Select(index => new SessionDocument(index.ToString("x32"), $"session-{index}",
+                DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(index), []))
+            .ToArray());
 
         var listing = await store.ListWithMetadataAsync(CancellationToken.None);
 
         Assert.Equal(500, listing.Sessions.Count);
-        Assert.Equal(newestId, listing.Sessions[0].Id);
+        Assert.Equal(2004.ToString("x32"), listing.Sessions[0].Id);
         Assert.True(listing.IsTruncated);
-    }
-
-    [Fact]
-    public async Task List_ignores_legacy_file_replacement_after_one_time_import()
-    {
-        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 10, 4, 0, 0, 0, TimeSpan.Zero));
-        var (store, paths) = CreateStore(clock);
-        const string sessionId = "22222222222222222222222222222222";
-        Directory.CreateDirectory(paths.SessionDirectory);
-        var path = Path.Combine(paths.SessionDirectory, sessionId + ".json");
-        await File.WriteAllTextAsync(path, SessionJson(sessionId, "Old title"));
-        var originalInfo = new FileInfo(path);
-        var originalWriteTime = originalInfo.LastWriteTimeUtc;
-        var originalCreationTime = originalInfo.CreationTimeUtc;
-        Assert.Equal("Old title", Assert.Single(await store.ListAsync(CancellationToken.None)).Title);
-
-        await File.WriteAllTextAsync(path, SessionJson(sessionId, "New title"));
-        File.SetLastWriteTimeUtc(path, originalWriteTime);
-        File.SetCreationTimeUtc(path, originalCreationTime);
-        var replacementInfo = new FileInfo(path);
-        Assert.Equal(originalInfo.Length, replacementInfo.Length);
-        Assert.Equal(originalWriteTime, replacementInfo.LastWriteTimeUtc);
-        Assert.Equal(originalCreationTime, replacementInfo.CreationTimeUtc);
-        clock.Advance(TimeSpan.FromSeconds(61));
-
-        var refreshed = await store.ListAsync(CancellationToken.None);
-
-        Assert.Equal("Old title", Assert.Single(refreshed).Title);
-    }
-
-    [Fact]
-    public async Task List_queries_all_imported_metadata_without_a_json_scan_budget()
-    {
-        var (store, paths) = CreateStore();
-        Directory.CreateDirectory(paths.SessionDirectory);
-        var padding = new string('x', 13 * 1024 * 1024);
-        foreach (var (id, second) in new[]
-        {
-            ("33333333333333333333333333333333", 2),
-            ("44444444444444444444444444444444", 1),
-            ("66666666666666666666666666666666", 0),
-        })
-        {
-            var path = Path.Combine(paths.SessionDirectory, id + ".json");
-            await File.WriteAllTextAsync(path, $$"""
-                {"id":"{{id}}","title":"large","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:0{{second}}Z","messages":[],"padding":"{{padding}}"}
-                """);
-            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(second));
-        }
-
-        var first = await store.ListWithMetadataAsync(CancellationToken.None);
-        var resumed = await store.ListWithMetadataAsync(CancellationToken.None);
-
-        Assert.Equal(3, first.Sessions.Count);
-        Assert.False(first.IsTruncated);
-        Assert.Equal(3, resumed.Sessions.Count);
-        Assert.False(resumed.IsTruncated);
     }
 
     [Fact]
     public async Task List_preserves_caller_cancellation_when_internal_work_is_bounded()
     {
-        var (store, paths) = CreateStore();
-        Directory.CreateDirectory(paths.SessionDirectory);
-        await File.WriteAllTextAsync(
-            Path.Combine(paths.SessionDirectory, "55555555555555555555555555555555.json"),
-            SessionJson("55555555555555555555555555555555", "cancel"));
+        var (store, _) = CreateStore();
+        Assert.NotNull(await store.CreateAsync(CancellationToken.None));
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
@@ -324,26 +238,6 @@ public sealed class SessionStoreTests
     }
 
     [Fact]
-    public async Task List_skips_a_torn_session_file_instead_of_failing()
-    {
-        // Previously ListAsync held the exclusive gate while loading every
-        // file, so one torn write failed the whole sidebar poll. Writes are
-        // atomic (temp + move) and reads no longer take the gate; a file that
-        // cannot be parsed is skipped and picked up on the next poll.
-        var (store, paths) = CreateStore();
-        var good = (await store.CreateAsync(CancellationToken.None))!;
-        Directory.CreateDirectory(paths.SessionDirectory);
-        await File.WriteAllTextAsync(
-            Path.Combine(paths.SessionDirectory, "22222222222222222222222222222222.json"),
-            "{ torn json,");
-
-        var listed = await store.ListAsync(CancellationToken.None);
-
-        var single = Assert.Single(listed);
-        Assert.Equal(good, single.Id);
-    }
-
-    [Fact]
     public async Task A_sidebar_listing_never_costs_a_chat_turn()
     {
         // ListAsync deliberately runs without the store gate on a three second
@@ -387,37 +281,6 @@ public sealed class SessionStoreTests
                 rounds,
                 session!.Messages.Count(message => message.Content.StartsWith("turn-", StringComparison.Ordinal)));
         }
-    }
-
-    [Fact]
-    public async Task Legacy_json_without_source_metadata_still_loads()
-    {
-        var (store, paths) = CreateStore();
-        const string sessionId = "11111111111111111111111111111111";
-        Directory.CreateDirectory(paths.SessionDirectory);
-        await File.WriteAllTextAsync(
-            Path.Combine(paths.SessionDirectory, $"{sessionId}.json"),
-            """
-            {
-              "id": "11111111111111111111111111111111",
-              "title": "Legacy",
-              "created_at": "2026-08-24T00:00:00+00:00",
-              "updated_at": "2026-08-24T00:00:00+00:00",
-              "messages": [
-                { "role": "user", "content": "old prompt" },
-                { "role": "ai", "content": "old reply" }
-              ]
-            }
-            """);
-
-        var loaded = await store.GetAsync(sessionId, CancellationToken.None);
-
-        Assert.NotNull(loaded);
-        Assert.All(loaded!.Messages, message =>
-        {
-            Assert.Null(message.SourceMessageId);
-            Assert.Null(message.SourceRunId);
-        });
     }
 
     [Fact]
@@ -484,30 +347,6 @@ public sealed class SessionStoreTests
 
         Assert.Equal(SessionAppendOutcome.InvalidMessage, result);
         Assert.Empty((await store.GetAsync(sessionId, CancellationToken.None))!.Messages);
-    }
-
-    [Fact]
-    public async Task Get_falls_back_to_default_for_an_oversized_persisted_title()
-    {
-        var (store, paths) = CreateStore();
-        const string sessionId = "22222222222222222222222222222222";
-        Directory.CreateDirectory(paths.SessionDirectory);
-        await File.WriteAllTextAsync(
-            Path.Combine(paths.SessionDirectory, $"{sessionId}.json"),
-            $$"""
-            {
-              "id": "{{sessionId}}",
-              "title": "{{new string('x', 51)}}",
-              "created_at": "2026-08-24T00:00:00+00:00",
-              "updated_at": "2026-08-24T00:00:00+00:00",
-              "messages": []
-            }
-            """);
-
-        var loaded = await store.GetAsync(sessionId, CancellationToken.None);
-
-        Assert.NotNull(loaded);
-        Assert.Equal("Cuộc trò chuyện mới", loaded!.Title);
     }
 
     [Fact]
@@ -627,33 +466,6 @@ public sealed class SessionStoreTests
         Assert.Equal(afterAi.LastAgentActivityAt, Assert.Single(summaries).LastAgentActivityAt);
     }
 
-    [Fact]
-    public async Task Legacy_json_without_agent_activity_loads_with_null_stamp()
-    {
-        var (store, paths) = CreateStore();
-        const string sessionId = "22222222222222222222222222222222";
-        Directory.CreateDirectory(paths.SessionDirectory);
-        await File.WriteAllTextAsync(
-            Path.Combine(paths.SessionDirectory, $"{sessionId}.json"),
-            """
-            {
-              "id": "22222222222222222222222222222222",
-              "title": "Legacy",
-              "created_at": "2026-08-24T00:00:00+00:00",
-              "updated_at": "2026-08-24T00:00:00+00:00",
-              "messages": [
-                { "role": "user", "content": "old prompt" },
-                { "role": "ai", "content": "old reply" }
-              ]
-            }
-            """);
-
-        var loaded = await store.GetAsync(sessionId, CancellationToken.None);
-
-        Assert.NotNull(loaded);
-        Assert.Null(loaded!.LastAgentActivityAt);
-    }
-
     private static (SessionStore Store, DataPaths Paths) CreateStore(TimeProvider? clock = null)
     {
         var root = Path.Combine(Path.GetTempPath(), "ru-session-tests", Guid.NewGuid().ToString("N"));
@@ -662,16 +474,6 @@ public sealed class SessionStoreTests
             Path.Combine(root, "activity.jsonl"));
         return (new SessionStore(paths, clock), paths);
     }
-
-    private static string SessionJson(string id, string title) =>
-        JsonSerializer.Serialize(new
-        {
-            id,
-            title,
-            created_at = DateTimeOffset.UnixEpoch,
-            updated_at = DateTimeOffset.UnixEpoch,
-            messages = Array.Empty<object>(),
-        });
 
     private sealed class MutableTimeProvider(DateTimeOffset current) : TimeProvider
     {

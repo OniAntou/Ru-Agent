@@ -82,17 +82,13 @@ public sealed class ActivityLogStoreTests
     }
 
     [Fact]
-    public async Task Read_skips_malformed_lines_sorts_by_timestamp_and_clamps_limit()
+    public async Task Read_sorts_by_timestamp_and_clamps_limit()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.ActivityLogFile)!);
-        await File.WriteAllTextAsync(paths.ActivityLogFile, """
-            not-json
-            {"event_id":"e3","ts":3,"iso":"three","type":"chat","session_id":null,"data":{"preview":"c","original_length":1,"redacted":false}}
-            {"event_id":"e1","ts":1,"iso":"one","type":"chat","session_id":null,"data":{"preview":"a","original_length":1,"redacted":false}}
-            {"event_id":"e2","ts":2,"iso":"two","type":"chat","session_id":null,"data":{"preview":"b","original_length":1,"redacted":false}}
-
-            """);
+        await BusinessSqliteTestData.SeedActivityAsync(paths,
+            """{"event_id":"e3","ts":3,"iso":"three","type":"chat","session_id":null,"data":{"preview":"c","original_length":1,"redacted":false}}""",
+            """{"event_id":"e1","ts":1,"iso":"one","type":"chat","session_id":null,"data":{"preview":"a","original_length":1,"redacted":false}}""",
+            """{"event_id":"e2","ts":2,"iso":"two","type":"chat","session_id":null,"data":{"preview":"b","original_length":1,"redacted":false}}""");
 
         var lastTwo = await store.ReadAsync(2, CancellationToken.None);
         var clampedToOne = await store.ReadAsync(0, CancellationToken.None);
@@ -103,13 +99,11 @@ public sealed class ActivityLogStoreTests
     }
 
     [Fact]
-    public async Task Read_resanitizes_legacy_raw_activity_before_returning_it()
+    public async Task Read_resanitizes_raw_stored_activity_before_returning_it()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.ActivityLogFile)!);
-        await File.WriteAllTextAsync(paths.ActivityLogFile, """
-            {"event_id":"legacy-raw","ts":4,"iso":"four","type":"chat","session_id":"s1","data":{"role":"user","content":"secret Bearer token and prompt"}}
-            """);
+        await BusinessSqliteTestData.SeedActivityAsync(paths,
+            """{"event_id":"legacy-raw","ts":4,"iso":"four","type":"chat","session_id":"s1","data":{"role":"user","content":"secret Bearer token and prompt"}}""");
 
         var actual = Assert.Single(await store.ReadAsync(200, CancellationToken.None));
 
@@ -119,27 +113,13 @@ public sealed class ActivityLogStoreTests
     }
 
     [Fact]
-    public async Task Read_skips_a_giant_legacy_line_and_continues_with_later_events()
-    {
-        var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.ActivityLogFile)!);
-        await File.WriteAllTextAsync(paths.ActivityLogFile,
-            new string('x', 512_000) +
-            "\n{\"event_id\":\"small\",\"ts\":2,\"iso\":\"two\",\"type\":\"chat\",\"data\":{\"preview\":\"ok\",\"original_length\":2,\"redacted\":false}}\n");
-
-        var actual = Assert.Single(await store.ReadAsync(200, CancellationToken.None));
-        Assert.Equal("small", actual.EventId);
-    }
-
-    [Fact]
     public async Task Append_retains_the_newest_5000_rows()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.ActivityLogFile)!);
         var existing = Enumerable.Range(0, 5000)
             .Select(index => $"{{\"event_id\":\"e_{index}\",\"ts\":{index},\"iso\":\"{index}\",\"type\":\"chat\",\"session_id\":null,\"data\":{{\"preview\":\"p\",\"original_length\":1,\"redacted\":false}}}}")
             .ToArray();
-        await File.WriteAllLinesAsync(paths.ActivityLogFile, existing);
+        await BusinessSqliteTestData.SeedActivityAsync(paths, existing);
 
         await store.AppendAsync(
             new ActivityEvent("e_5000", 5000, "5000", "chat", null, new JsonObject { ["content"] = "msg" }),

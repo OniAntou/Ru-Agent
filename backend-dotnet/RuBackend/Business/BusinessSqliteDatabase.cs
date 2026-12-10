@@ -24,24 +24,4 @@ internal sealed class BusinessSqliteDatabase(DataPaths paths)
         finally { _initializationGate.Release(); }
         return await _options.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
     }
-
-    public static async Task<bool> HasMigratedAsync(
-        SqliteConnection connection, SqliteTransaction transaction, string name, CancellationToken cancellationToken)
-    {
-        await using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT 1 FROM business_migrations WHERE name = $name;";
-        command.Parameters.AddWithValue("$name", name);
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
-    }
-
-    public static async Task MarkMigratedAsync(
-        SqliteConnection connection, SqliteTransaction transaction, string name, CancellationToken cancellationToken)
-    {
-        await using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "INSERT INTO business_migrations(name) VALUES ($name);";
-        command.Parameters.AddWithValue("$name", name);
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
 }

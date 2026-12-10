@@ -22,7 +22,7 @@ public sealed partial class SessionStore
         if (limit is < 1 or > MaximumPageMessages)
             throw new SessionHistoryException("session_history_limit_invalid");
 
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         using var transaction = connection.BeginTransaction(deferred: true);
         var metadata = await LoadUnlockedAsync(sessionId, cancellationToken, connection, transaction)
             .ConfigureAwait(false);
@@ -74,7 +74,7 @@ public sealed partial class SessionStore
                 throw new SessionHistoryException("session_history_cursor_query_mismatch");
         }
 
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         connection.CreateFunction<string?, string?>("invariant_fold", static value => value?.ToLowerInvariant(), isDeterministic: true);
         await using var command = connection.CreateCommand();
         command.CommandText = """
@@ -126,7 +126,7 @@ public sealed partial class SessionStore
             throw new SessionHistoryException("session_history_limit_invalid");
         var literal = ToFtsLiteral(query);
         if (literal is null) return [];
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT session_id, CAST(message_index AS INTEGER), role,

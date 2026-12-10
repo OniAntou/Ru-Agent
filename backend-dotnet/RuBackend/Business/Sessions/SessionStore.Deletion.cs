@@ -12,7 +12,7 @@ public sealed partial class SessionStore
         if (!IsValidSessionId(sessionId)) return SessionDeleteOutcome.Failed;
         try
         {
-            await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+            await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
             using var transaction = connection.BeginTransaction(deferred: false);
             await using var command = connection.CreateCommand();
             command.Transaction = transaction;

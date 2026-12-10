@@ -22,8 +22,7 @@ public sealed class SettingsStoreTests
     public async Task Read_observes_a_save_from_another_store_without_a_stale_cache()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """{"backend":"openai","model":"a"}""");
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """{"backend":"openai","model":"a"}""");
 
         Assert.Equal("a", (await store.ReadAsync(CancellationToken.None)).Model);
 
@@ -34,28 +33,10 @@ public sealed class SettingsStoreTests
     }
 
     [Fact]
-    public async Task Read_recovers_after_a_corrupt_file_is_rewritten()
-    {
-        // A corrupt legacy file stays unmarked so a repaired file can be imported.
-        var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, "{corrupt");
-
-        Assert.Equal("OpenAI", (await store.ReadAsync(CancellationToken.None)).Backend);
-
-        await File.WriteAllTextAsync(paths.SettingsFile, """{"backend":"openai","model":"recovered-model"}""");
-        var snapshot = await store.ReadAsync(CancellationToken.None);
-
-        Assert.Equal("OpenAI", snapshot.Backend);
-        Assert.Equal("recovered-model", snapshot.Model);
-    }
-
-    [Fact]
     public async Task Read_ignores_retired_generation_fields_and_normalizes_other_settings()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "backend": "kilo",
               "model": "fixture-cloud-model",
@@ -92,8 +73,7 @@ public sealed class SettingsStoreTests
     public async Task Read_retired_builtin_model_carries_into_the_generic_field()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "backend": "opencode",
               "model": "",
@@ -108,24 +88,10 @@ public sealed class SettingsStoreTests
     }
 
     [Fact]
-    public async Task Read_malformed_json_falls_back_to_defaults()
-    {
-        var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, "{not-json");
-
-        var snapshot = await store.ReadAsync(CancellationToken.None);
-
-        Assert.Equal("OpenAI", snapshot.Backend);
-        Assert.Empty(snapshot.Raw);
-    }
-
-    [Fact]
     public async Task Read_unknown_backend_stays_unselected_instead_of_falling_back_to_a_default()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "backend": "future-provider",
               "opencode_model": "must-not-be-selected"
@@ -141,8 +107,7 @@ public sealed class SettingsStoreTests
     public async Task Save_preserves_unknown_properties_and_removes_credential_fields()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "backend": "llama.cpp",
               "unknown_future_key": "preserve-me",
@@ -203,8 +168,7 @@ public sealed class SettingsStoreTests
     public async Task Read_retired_local_provider_fields_are_scrubbed_from_the_snapshot()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "backend": "custom",
               "ollama_model": "qwen3:8b",
@@ -236,8 +200,7 @@ public sealed class SettingsStoreTests
     public async Task Save_persists_the_new_backend_fields_and_strips_custom_api_key()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "backend": "custom",
               "custom_api_key": "must-not-survive"
@@ -267,8 +230,7 @@ public sealed class SettingsStoreTests
     public async Task Read_retired_gguf_backend_migrates_to_opencode_without_legacy_model()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "backend": "llama.cpp",
               "model": "LFM2.5-2.6B-Q4_K_M.gguf"
@@ -285,8 +247,7 @@ public sealed class SettingsStoreTests
     public async Task Read_uppercase_retired_gguf_backend_still_migrates_without_legacy_model()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "backend": "LLAMA.CPP",
               "model": "LFM2.5-2.6B-Q4_K_M.gguf"
@@ -302,8 +263,7 @@ public sealed class SettingsStoreTests
     public async Task Save_never_persists_a_retired_gguf_legacy_model()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "backend": "llama.cpp",
               "model": "LFM2.5-2.6B-Q4_K_M.gguf"
@@ -370,8 +330,7 @@ public sealed class SettingsStoreTests
     public async Task Read_keeps_models_dev_backend()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """{"backend":"Models.Dev:OpenRouter"}""");
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """{"backend":"Models.Dev:OpenRouter"}""");
 
         var snapshot = await store.ReadAsync(CancellationToken.None);
 
@@ -470,9 +429,7 @@ public sealed class SettingsStoreTests
     public async Task Read_an_invalid_compaction_trigger_tokens_value_as_automatic(string node)
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile,
-            $$"""{"compaction_trigger_tokens": {{node}}, "subagent_compaction_trigger_tokens": {{node}}}""");
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, $$"""{"compaction_trigger_tokens": {{node}}, "subagent_compaction_trigger_tokens": {{node}}}""");
 
         var snapshot = await store.ReadAsync(CancellationToken.None);
 
@@ -511,14 +468,13 @@ public sealed class SettingsStoreTests
         double targetRatio)
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
         var triggerNode = double.IsNaN(triggerRatio) || double.IsInfinity(triggerRatio)
             ? "null"
             : triggerRatio.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var targetNode = double.IsNaN(targetRatio) || double.IsInfinity(targetRatio)
             ? "null"
             : targetRatio.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        await File.WriteAllTextAsync(paths.SettingsFile, $$"""
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, $$"""
             {
               "compaction_trigger_ratio": {{triggerNode}},
               "compaction_target_ratio": {{targetNode}}
@@ -535,8 +491,7 @@ public sealed class SettingsStoreTests
     public async Task Read_missing_compaction_ratios_fall_back_to_defaults()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "backend": "kilo"
             }
@@ -552,8 +507,7 @@ public sealed class SettingsStoreTests
     public async Task Read_trigger_at_exactly_one_falls_back_to_defaults()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "compaction_trigger_ratio": 1.0,
               "compaction_target_ratio": 0.50
@@ -570,8 +524,7 @@ public sealed class SettingsStoreTests
     public async Task Read_trigger_just_below_one_is_accepted()
     {
         var (store, paths) = CreateStore();
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.SettingsFile)!);
-        await File.WriteAllTextAsync(paths.SettingsFile, """
+        await BusinessSqliteTestData.SeedSettingsAsync(paths, """
             {
               "compaction_trigger_ratio": 0.99,
               "compaction_target_ratio": 0.50

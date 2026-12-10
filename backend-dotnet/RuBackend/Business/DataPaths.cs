@@ -1,7 +1,7 @@
 namespace RuBackend.Business;
 
-// The three legacy locations are retained for one-time import and root resolution;
-// ongoing business persistence uses AgentHarnessDatabase.
+// Business data lives in AgentHarnessDatabase. SettingsFile still names the data root;
+// the JSON files these paths point at were imported by 0.1.6 and are no longer read.
 public sealed record DataPaths(
     string SettingsFile,
     string SessionDirectory,

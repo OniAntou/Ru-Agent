@@ -10,7 +10,7 @@ public sealed partial class SessionStore
 
         try
         {
-            await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+            await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
             using var transaction = connection.BeginTransaction(deferred: false);
             var current = await LoadUnlockedAsync(sessionId, cancellationToken, connection, transaction)
                 .ConfigureAwait(false);

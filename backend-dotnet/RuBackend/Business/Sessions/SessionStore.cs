@@ -24,15 +24,12 @@ public sealed partial class SessionStore : ISessionStore
         WriteIndented = true,
     };
 
-    private readonly string _sessionDirectory;
     private readonly TimeProvider _clock;
     private readonly BusinessSqliteDatabase _database;
-    private volatile bool _isMigrated;
 
     public SessionStore(DataPaths paths, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        _sessionDirectory = paths.SessionDirectory;
         _database = new BusinessSqliteDatabase(paths);
         _clock = clock ?? TimeProvider.System;
     }
@@ -46,7 +43,7 @@ public sealed partial class SessionStore : ISessionStore
             return null;
         }
 
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         using var transaction = connection.BeginTransaction(deferred: true);
         var metadata = await LoadUnlockedAsync(sessionId, cancellationToken, connection, transaction).ConfigureAwait(false);
         if (metadata is null) return null;
@@ -66,7 +63,7 @@ public sealed partial class SessionStore : ISessionStore
             throw new ArgumentException("Unknown session client source.", nameof(clientSource));
         try
         {
-            await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+            await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
             using var transaction = connection.BeginTransaction(deferred: false);
             var sessionId = Guid.NewGuid().ToString("N");
             var now = _clock.GetUtcNow().ToUniversalTime();
@@ -114,7 +111,7 @@ public sealed partial class SessionStore : ISessionStore
 
         try
         {
-            await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+            await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
             using var transaction = connection.BeginTransaction(deferred: false);
             var current = await LoadUnlockedAsync(sessionId, cancellationToken, connection, transaction)
                 .ConfigureAwait(false);
@@ -155,7 +152,7 @@ public sealed partial class SessionStore : ISessionStore
             return [];
         }
 
-        await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         using var transaction = connection.BeginTransaction(deferred: true);
         var metadata = await LoadUnlockedAsync(sessionId, cancellationToken, connection, transaction).ConfigureAwait(false);
         if (metadata is null) return [];
@@ -179,7 +176,7 @@ public sealed partial class SessionStore : ISessionStore
 
         try
         {
-            await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+            await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
             using var transaction = connection.BeginTransaction(deferred: true);
             var original = await LoadUnlockedAsync(sessionId, cancellationToken, connection, transaction).ConfigureAwait(false);
             if (original is null)
@@ -224,7 +221,7 @@ public sealed partial class SessionStore : ISessionStore
 
         try
         {
-            await using var connection = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+            await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
             using var transaction = connection.BeginTransaction(deferred: false);
             var original = await LoadUnlockedAsync(sessionId, cancellationToken, connection, transaction).ConfigureAwait(false);
             if (original is null)
@@ -275,7 +272,7 @@ public sealed partial class SessionStore : ISessionStore
         if (!IsValidSessionId(sessionId)) return null;
         if (connection is null)
         {
-            await using var owned = await OpenStoreAsync(cancellationToken).ConfigureAwait(false);
+            await using var owned = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
             return await LoadUnlockedAsync(sessionId, cancellationToken, owned).ConfigureAwait(false);
         }
         await using var command = connection.CreateCommand();
@@ -305,7 +302,7 @@ public sealed partial class SessionStore : ISessionStore
             HistoryEpoch: reader.GetInt64(8));
     }
 
-    private static async Task WriteUnlockedAsync(
+    internal static async Task WriteUnlockedAsync(
         SessionDocument document, SqliteConnection connection,
         SqliteTransaction transaction, CancellationToken cancellationToken)
     {
@@ -345,7 +342,7 @@ public sealed partial class SessionStore : ISessionStore
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task InsertMessagesAsync(
+    internal static async Task InsertMessagesAsync(
         IReadOnlyList<SessionMessage> messages, string sessionId, int startIndex,
         SqliteConnection connection, SqliteTransaction transaction, CancellationToken cancellationToken)
     {

@@ -48,15 +48,15 @@ public sealed partial class SettingsView
         presenter.Setters.Add(new Setter(Control.BorderBrushProperty, resources["RuHairlineBrush"]));
         presenter.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
         presenter.Setters.Add(new Setter(Control.CornerRadiusProperty, resources["AppFlyoutCornerRadius"]));
-        presenter.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6)));
-        presenter.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 280d));
-        presenter.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 280d));
+        presenter.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(4)));
+        presenter.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 176d));
+        presenter.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 220d));
         var flyout = new Flyout
         {
             Placement = FlyoutPlacementMode.Bottom,
             AreOpenCloseAnimationsEnabled = false,
             FlyoutPresenterStyle = presenter,
-            Content = new StackPanel { Spacing = 2 },
+            Content = new StackPanel { Spacing = 0 },
         };
         flyout.Opened += OnModelFallbackEffortOpened;
         flyout.Closed += OnModelFallbackEffortClosed;
@@ -123,42 +123,23 @@ public sealed partial class SettingsView
         var resources = Application.Current.Resources;
         var muted = (Brush)resources["RuMutedBrush"];
         var ink = (Brush)resources["RuInkBrush"];
-        var selectedBackground = (Brush)resources["RuAccentSoftBrush"];
         var rowStyle = (Style)resources["RuDropdownItemButtonStyle"];
         panel.Children.Clear();
-        panel.Children.Add(new TextBlock
-        {
-            Text = $"Reasoning effort · {entry.Model}",
-            FontSize = AppearanceResources.ScaleFont(12),
-            Foreground = muted,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 260,
-            Margin = new Thickness(8, 4, 8, 6),
-        });
-
         foreach (var option in options)
         {
             bool isSelected = string.Equals(option.Value, selected, StringComparison.OrdinalIgnoreCase);
-            // The level, what it does in a muted line under it, and a check on the chosen one.
+            // Just the level, with a check on the chosen one; what a level does is in its help text.
             var content = new Grid { ColumnSpacing = 12 };
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock
+            content.Children.Add(new TextBlock
             {
                 Text = ModelFallbackEffortLabel(option.Label ?? option.Value),
                 FontSize = AppearanceResources.ScaleFont(13),
                 FontWeight = isSelected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
-                Foreground = ink,
+                Foreground = isSelected ? ink : muted,
+                VerticalAlignment = VerticalAlignment.Center,
             });
-            text.Children.Add(new TextBlock
-            {
-                Text = ReasoningEffortDescriptions.For(option.Value),
-                FontSize = AppearanceResources.ScaleFont(11.5),
-                Foreground = muted,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
-            content.Children.Add(text);
             if (isSelected)
             {
                 var check = new FontIcon { Glyph = "", FontSize = AppearanceResources.ScaleFont(12), Foreground = ink, VerticalAlignment = VerticalAlignment.Center };
@@ -170,8 +151,8 @@ public sealed partial class SettingsView
             {
                 Style = rowStyle,
                 Content = content,
-                Padding = new Thickness(10, 6, 10, 6),
-                Background = isSelected ? selectedBackground : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Padding = new Thickness(8, 0, 8, 0),
+                MinHeight = 28,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 IsEnabled = option.IsEnabled && !_modelFallbackSaving,
@@ -192,7 +173,7 @@ public sealed partial class SettingsView
                 FontSize = AppearanceResources.ScaleFont(12),
                 Foreground = muted,
                 TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 260,
+                MaxWidth = 196,
                 Margin = new Thickness(8, 6, 8, 4),
             });
         }

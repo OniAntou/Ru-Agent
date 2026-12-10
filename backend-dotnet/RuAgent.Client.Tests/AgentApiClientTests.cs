@@ -466,6 +466,46 @@ public sealed partial class AgentApiClientTests
     }
 
     [Fact]
+    public async Task Strict_parsing_reads_a_model_fallback_runs_fields()
+    {
+        // ADR 0066: the Host names the fallback hop on the run it created and says whether
+        // a failed run has a model left; a strict client that refused either field turned
+        // the Host's accepted fallback into a failure.
+        var fallback = new AgentRunModelFallback("run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 1, "provider_payment_required");
+        var created = new CreateAgentRunResponse(
+            "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "ws_1",
+            "waiting_history",
+            "standard",
+            DateTimeOffset.UtcNow.ToString("O"),
+            DateTimeOffset.UtcNow.ToString("O"),
+            ProviderBackend: "OpenAI",
+            ProviderModel: "gpt-5",
+            ModelFallback: fallback);
+        var run = JsonNode.Parse(JsonSerializer.Serialize(RunSummary("OpenAI", "gpt-5")))!.AsObject();
+        run["model_fallback"] = JsonNode.Parse(JsonSerializer.Serialize(fallback));
+        run["model_fallback_available"] = true;
+        var client = new AgentApiClient(Session(), new HttpClient(new FakeHandler(request =>
+            request.Method == HttpMethod.Post
+                ? new HttpResponseMessage(HttpStatusCode.Created)
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(created), Encoding.UTF8, "application/json"),
+                }
+                : new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(run.ToJsonString(), Encoding.UTF8, "application/json"),
+                })));
+
+        var createResult = await client.CreateRunAsync(Request("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "standard"));
+        var getResult = await client.GetRunAsync("run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+
+        Assert.Equal(fallback, createResult.ModelFallback);
+        Assert.Equal(fallback, getResult.ModelFallback);
+        Assert.True(getResult.ModelFallbackAvailable);
+    }
+
+    [Fact]
     public async Task CreateRunStrictParsingRejectsInvalidProviderPinShape()
     {
         foreach (var payload in new[]

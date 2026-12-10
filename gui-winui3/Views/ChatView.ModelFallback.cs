@@ -21,11 +21,14 @@ namespace RuApp.Views
         {
             if (runId is null || _apiService is null || _activeSessionId is not { } sessionId) return false;
             var failed = await _apiService.GetRunAsync(runId, cancellationToken);
+            if (failed is null) GuiDiagnosticWriter.AppendTraceLine("[ChatView] Model fallback check could not read the run");
             if (failed is not { ModelFallbackAvailable: true }
                 || !string.Equals(failed.SessionId, sessionId, StringComparison.Ordinal)
                 || !string.Equals(_activeSessionId, sessionId, StringComparison.Ordinal)
                 || !ModelSelection.TryCaptureRunSelection(out var currentSelection))
             {
+                if (failed is { ModelFallbackAvailable: true })
+                    GuiDiagnosticWriter.AppendTraceLine("[ChatView] Model fallback skipped: the chat moved on or has no model selected");
                 return false;
             }
 
@@ -48,6 +51,7 @@ namespace RuApp.Views
             }
             catch (AgentApiException error) when (!accepted)
             {
+                GuiDiagnosticWriter.AppendTraceLine($"[ChatView] Model fallback refused: {error.ErrorCode}");
                 // The Host refused (another client already fell back, or the chain ran out):
                 // the failure above stands and queued turns go on as after any failure.
                 ShowAgentInlineStatus(AgentFailurePresentation.RenderStartFailure(

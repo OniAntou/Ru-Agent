@@ -127,6 +127,10 @@ namespace RuApp.Views
             }
             ChatMessageItem? placeholder = _activeAgentAssistantMessage;
             var runId = _activeAgentRunId;
+            // The view learns a run's id from its reply events, so a run that failed before
+            // replying (a quota or payment limit usually fails on the first step) has none
+            // here; the controller still holds the run that just ended.
+            var endedRunId = runId ?? _agentController?.CurrentRun?.RunId;
 
             string? latestAssistant = await ReloadSessionHistoryAsync(cancellationToken);
             if (!_sessionPresentation.IsCurrent(completion.Value)
@@ -156,7 +160,7 @@ namespace RuApp.Views
 
             // A turn that failed on a limit goes on with the next fallback model first
             // (ADR 0066); that turn's own completion drains the queue.
-            if (await TryStartModelFallbackAsync(runId, cancellationToken)) return;
+            if (await TryStartModelFallbackAsync(endedRunId, cancellationToken)) return;
 
             // Queued turns waited for exactly this moment: the previous turn is over
             // and its transcript is settled, so the next one may start.

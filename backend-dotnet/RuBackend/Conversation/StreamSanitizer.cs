@@ -11,16 +11,6 @@ public interface IStreamSanitizer
 
 public sealed class StreamSanitizer : IStreamSanitizer
 {
-    private static readonly string[] PrivateMarkerPrefixes =
-    [
-        "[[vts:",
-        "[[voice_pace:",
-        "[[emo:",
-        "[search:",
-        "[app_open:",
-        "[volume:",
-    ];
-
     public string Append(string raw, string delta)
     {
         ArgumentNullException.ThrowIfNull(raw);
@@ -50,33 +40,9 @@ public sealed class StreamSanitizer : IStreamSanitizer
     public string Visible(string raw)
     {
         ArgumentNullException.ThrowIfNull(raw);
-        var normalized = raw
+        return raw
             .Replace("\r\n", "\n", StringComparison.Ordinal)
             .Replace('\r', '\n')
             .Normalize(NormalizationForm.FormC);
-        var markerIndex = PrivateMarkerPrefixes
-            .Select(prefix => normalized.IndexOf(prefix, StringComparison.OrdinalIgnoreCase))
-            .Where(index => index >= 0)
-            .DefaultIfEmpty(-1)
-            .Min();
-        if (markerIndex >= 0)
-        {
-            return normalized[..markerIndex];
-        }
-
-        var heldCharacters = 0;
-        foreach (var prefix in PrivateMarkerPrefixes)
-        {
-            var maximum = Math.Min(prefix.Length, normalized.Length);
-            for (var length = 1; length <= maximum; length++)
-            {
-                if (normalized.EndsWith(prefix[..length], StringComparison.OrdinalIgnoreCase))
-                {
-                    heldCharacters = Math.Max(heldCharacters, length);
-                }
-            }
-        }
-
-        return heldCharacters == 0 ? normalized : normalized[..^heldCharacters];
     }
 }

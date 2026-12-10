@@ -4,19 +4,18 @@ namespace RuBackend.Conversation;
 
 public interface IMetadataPolicy
 {
-    string StripVoiceMarkers(string text);
+    /// <summary>The reply text a user sees: horizontal whitespace collapsed, blank runs bounded.</summary>
+    string VisibleText(string text);
 }
 
 public sealed partial class MetadataPolicy : IMetadataPolicy
 {
     public const string EmptyResponseText = "(Lỗi xử lý: không phản hồi được yêu cầu này.)";
 
-    public string StripVoiceMarkers(string text)
+    public string VisibleText(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var visible = CompletePrivateMarker().Replace(text, " ");
-        visible = UnterminatedPrivateMarker().Replace(visible, string.Empty);
-        visible = CollapseWhitespace(visible);
+        var visible = CollapseWhitespace(text);
         return string.IsNullOrWhiteSpace(visible) ? EmptyResponseText : visible;
     }
 
@@ -36,16 +35,6 @@ public sealed partial class MetadataPolicy : IMetadataPolicy
 
         return string.Join("\n", lines).Trim();
     }
-
-    [GeneratedRegex(
-        @"\s*(?:\[\[(?:VTS|VOICE_PACE|EMO):[^\]]*\]\]|\[(?:SEARCH|APP_OPEN|VOLUME):[^\]]*\])\s*",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex CompletePrivateMarker();
-
-    [GeneratedRegex(
-        @"\s*(?:\[\[(?:VTS|VOICE_PACE|EMO):|\[(?:SEARCH|APP_OPEN|VOLUME):).*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline)]
-    private static partial Regex UnterminatedPrivateMarker();
 
     [GeneratedRegex(@"[ \t\f\v\xA0]+", RegexOptions.CultureInvariant)]
     private static partial Regex HorizontalWhitespace();

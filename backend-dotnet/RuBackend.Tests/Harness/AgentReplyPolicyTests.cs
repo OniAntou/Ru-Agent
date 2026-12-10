@@ -15,27 +15,21 @@ public sealed class AgentReplyPolicyTests
         new(2026, 8, 29, 0, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task Policy_sanitizes_visible_text()
+    public async Task Policy_collapses_whitespace_and_keeps_bracketed_text()
     {
         var policy = new AgentReplyPolicy(new MetadataPolicy());
 
-        var reply = await policy.PrepareAsync(
-            Run(),
-            "Hay quá [[EMO:joy]] [[VTS:smile,expr]] [[VOICE_PACE:fast]]",
-            CancellationToken.None);
+        var reply = await policy.PrepareAsync(Run(), "Hay quá   [[VTS:smile]]  ", CancellationToken.None);
 
-        Assert.Equal("Hay quá", reply.VisibleText);
+        Assert.Equal("Hay quá [[VTS:smile]]", reply.VisibleText);
     }
 
     [Fact]
-    public async Task Policy_keeps_only_the_visible_text_when_every_marker_is_private()
+    public async Task Policy_turns_a_blank_reply_into_the_controlled_safe_text()
     {
         var policy = new AgentReplyPolicy(new MetadataPolicy());
 
-        var reply = await policy.PrepareAsync(
-            Run(),
-            "[[VTS:smile]] [[EMO:joy]]",
-            CancellationToken.None);
+        var reply = await policy.PrepareAsync(Run(), "  \n ", CancellationToken.None);
 
         Assert.Equal(MetadataPolicy.EmptyResponseText, reply.VisibleText);
     }
@@ -101,7 +95,7 @@ public sealed class AgentReplyPolicyTests
     }
 
     [Fact]
-    public void Transient_redactor_holds_private_markers_and_redacts_split_secrets()
+    public void Transient_redactor_redacts_split_secrets_and_streams_bracketed_text()
     {
         var redactor = new AgentReplyTransientRedactor(
             new RuAgent.Harness.Persistence.Privacy.KnownSecretRedactor(["split-secret"]),
@@ -113,29 +107,8 @@ public sealed class AgentReplyPolicyTests
         visible += session.Append("S:smile]]");
         visible += session.Complete();
 
-        Assert.Equal("before [REDACTED] ", visible);
-        Assert.DoesNotContain("[[VTS:", visible, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("before [REDACTED] [[VTS:smile]]", visible);
         Assert.DoesNotContain("split-secret", visible, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Transient_redactor_holds_marker_at_start_and_unterminated_marker()
-    {
-        var redactor = new AgentReplyTransientRedactor(
-            RuAgent.Harness.Persistence.Privacy.KnownSecretRedactor.Empty,
-            new StreamSanitizer());
-
-        var markerAtStart = redactor.CreateSession();
-        var first = markerAtStart.Append("[[VT");
-        first += markerAtStart.Append("S:smile]]");
-        first += markerAtStart.Complete();
-        Assert.Equal(string.Empty, first);
-
-        var unterminated = redactor.CreateSession();
-        var second = unterminated.Append("Xin chào [[VTS:smile");
-        second += unterminated.Complete();
-        Assert.Equal("Xin chào ", second);
-        Assert.DoesNotContain("[[VTS:", second, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

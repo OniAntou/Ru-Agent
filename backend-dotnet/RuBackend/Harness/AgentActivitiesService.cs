@@ -341,7 +341,7 @@ public sealed partial class AgentActivitiesService
             return null;
         }
 
-        var cleaned = _metadataPolicy.StripVoiceMarkers(raw);
+        var cleaned = _metadataPolicy.VisibleText(raw);
         if (string.IsNullOrWhiteSpace(cleaned)
             || string.Equals(cleaned, MetadataPolicy.EmptyResponseText, StringComparison.Ordinal))
         {

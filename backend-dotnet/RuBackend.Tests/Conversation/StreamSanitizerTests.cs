@@ -20,31 +20,15 @@ public sealed class StreamSanitizerTests
         Assert.Equal(raw, _sanitizer.Append(raw, "Chào"));
     }
 
-    [Theory]
-    [InlineData("Chào anh [[VT", "Chào anh ")]
-    [InlineData("Chào anh [[VTS:vts_01]]", "Chào anh ")]
-    [InlineData("Chào anh [[VOICE_PA", "Chào anh ")]
-    [InlineData("Chào anh [[VOICE_PACE:quick]]", "Chào anh ")]
-    [InlineData("Chào anh [[EM", "Chào anh ")]
-    [InlineData("Chào anh [[EMO:joy]]", "Chào anh ")]
-    [InlineData("Để em tìm [SEAR", "Để em tìm ")]
-    public void Visible_holds_partial_and_complete_private_markers(string raw, string expected)
-    {
-        Assert.Equal(expected, _sanitizer.Visible(raw));
-    }
-
     [Fact]
-    public void Marker_split_across_deltas_is_never_publicly_visible()
+    public void Visible_shows_bracketed_text_as_soon_as_it_streams()
     {
-        var raw = _sanitizer.Append(string.Empty, "Em nghe đây. [[VOI");
-        var first = _sanitizer.Visible(raw);
-        raw = _sanitizer.Append(raw, "CE_PACE:quick]] [[VTS:vts_01]]");
-        var second = _sanitizer.Visible(raw);
-
-        Assert.Equal("Em nghe đây. ", first);
-        Assert.Equal("Em nghe đây. ", second);
-        Assert.DoesNotContain("[[", first, StringComparison.Ordinal);
-        Assert.DoesNotContain("[[", second, StringComparison.Ordinal);
+        // The retired voice surface's [[VTS:]] / [search:] markers are no longer held
+        // back: a reply streams every character, including a partial "[[" or "[SEAR".
+        var raw = _sanitizer.Append(string.Empty, "arr[[i");
+        Assert.Equal("arr[[i", _sanitizer.Visible(raw));
+        raw = _sanitizer.Append(raw, "]] và [SEARCH: x]");
+        Assert.Equal("arr[[i]] và [SEARCH: x]", _sanitizer.Visible(raw));
     }
 
     [Fact]

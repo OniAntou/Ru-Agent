@@ -5,8 +5,8 @@ using RuBackend.Conversation;
 namespace RuBackend.Harness;
 
 /// <summary>
-/// Keeps private reply markers out of transient Agent frames while retaining the
-/// existing split-secret redaction boundary.
+/// Streams the visible reply into transient Agent frames, holding back a secret
+/// split across chunks until it can be redacted.
 /// </summary>
 public sealed class AgentReplyTransientRedactor : ITransientContentRedactor
 {
@@ -76,9 +76,8 @@ public sealed class AgentReplyTransientRedactor : ITransientContentRedactor
                 return nextVisible[_visible.Length..];
             }
 
-            // Private markers are terminal metadata. If an upstream model violates
-            // that contract and rewrites visible text, let final payload reconciliation
-            // correct the UI instead of emitting duplicated content.
+            // A provider that rewrites earlier text never re-emits it here: final payload
+            // reconciliation corrects the UI instead of duplicating content.
             return string.Empty;
         }
     }

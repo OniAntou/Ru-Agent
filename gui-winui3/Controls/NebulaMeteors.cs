@@ -23,13 +23,13 @@ internal struct NebulaSprite
 /// </summary>
 internal sealed class NebulaMeteors
 {
-    public const int Capacity = 320;
-    public const int FaintCount = 92, BrightCount = 12, TwinkleCount = 16;
+    public const int Capacity = 480;
+    public const int FaintCount = 150, BrightCount = 16, TwinkleCount = 16;
     private const float StraightRadius = 6000;
 
     private static readonly Vector3[] Tints =
     [
-        Rgb(255, 170, 90), Rgb(105, 224, 230), Rgb(176, 150, 255), Rgb(140, 190, 255), Rgb(225, 236, 255),
+        Rgb(255, 170, 90), Rgb(105, 224, 230), Rgb(176, 150, 255), Rgb(140, 190, 255), Rgb(150, 255, 190), Rgb(255, 150, 200), Rgb(225, 236, 255),
     ];
     private static readonly Vector3 Faint = Rgb(190, 214, 255);
     private static readonly Vector3 TwinkleTint = Rgb(180, 205, 255);
@@ -136,13 +136,17 @@ internal sealed class NebulaMeteors
             Bends = bends,
             Life = life,
             Age = aged * life,
-            Length = bright ? Pick(220, 360) : Pick(45, 160),
-            Speed = bright ? Pick(120, 210) : Pick(80, 170),
+            Length = bright ? Pick(260, 420) : Pick(70, 240),
+            Speed = bright ? Pick(130, 220) : Pick(110, 210),
             Width = bright ? Pick(2, 3) : Pick(0.8f, 1.6f),
             Alpha = bright ? Pick(0.85f, 1) : Pick(0.34f, 0.88f),
-            Color = bright ? Tints[_brightSpawned++ % Tints.Length] : Faint,
+            Color = bright ? Tints[_brightSpawned++ % Tints.Length] : FaintColor(),
         };
     }
+
+    /// <summary>Most thin meteors are pale blue; about one in four carries a softened tint.</summary>
+    private Vector3 FaintColor() =>
+        Next() < 0.25f ? Vector3.Lerp(Faint, Tints[_random.Next(Tints.Length)], 0.6f) : Faint;
 
     /// <summary>How visible a meteor is right now: it fades in, fades out and dims behind the greeting.</summary>
     internal static float AlphaOf(Meteor meteor, Vector2 head, Vector2 calm)

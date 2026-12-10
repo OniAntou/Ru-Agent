@@ -87,8 +87,9 @@ float4 PSClouds(Full input) : SV_Target
     float2 u = px / AreaHeight;
     float T = Time;
 
-    float3 base = lerp(float3(0.018, 0.028, 0.066), float3(0.043, 0.072, 0.160), smoothstep(0.0, 0.72, u.y));
-    base = lerp(base, float3(0.034, 0.046, 0.092), smoothstep(0.72, 1.0, u.y));
+    // Deep indigo overhead, a bluer night toward the middle, darker again at the foot.
+    float3 base = lerp(float3(0.010, 0.013, 0.040), float3(0.040, 0.050, 0.130), smoothstep(0.0, 0.70, u.y));
+    base = lerp(base, float3(0.016, 0.022, 0.060), smoothstep(0.70, 1.0, u.y));
 
     float s, t, w, core, halo;
     Band(u, s, t, w, core, halo);
@@ -96,40 +97,50 @@ float4 PSClouds(Full input) : SV_Target
     float2 q = float2(s * 4.2, t * 9);
     float2 wp = float2(Fbm(q + float2(2.1, 9.4) + T * float2(0.9, 0.35)), Fbm(q + float2(7.9, 3.3) - T * float2(0.4, 0.8)));
     float c = Fbm(q + 2.2 * wp - float2(T * 0.8, 0));
-    float cl = smoothstep(0.34, 0.78, c);
+    float cl = smoothstep(0.30, 0.74, c);
     float fine = Fbm(float2(s * 19, t * 34) + 3 * wp - float2(T * 1.6, 0));
+    float hue = Fbm(q * 0.6 + 4 + wp - float2(T * 0.5, 0));
 
-    float3 L = float3(0.030, 0.070, 0.190) * halo * (0.45 + 1.1 * Fbm(q * 0.6 + 4 - float2(T * 0.5, 0)));
-    L += lerp(float3(0.065, 0.150, 0.420), float3(0.50, 0.66, 0.98), cl * cl) * core * (0.12 + 1.15 * cl) * (0.55 + 0.9 * fine);
+    // A wide blue glow, then the azure-to-white core in bright clumps.
+    float glow = exp(-t * t / (w * w * 16));
+    float3 L = float3(0.010, 0.026, 0.110) * glow * (0.6 + 0.7 * hue);
+    L += float3(0.040, 0.080, 0.240) * halo * (0.25 + 1.2 * hue);
+    float3 lit = lerp(float3(0.10, 0.32, 1.00), float3(0.86, 0.95, 1.15), cl * cl);
+    L += lit * core * (0.18 + 1.9 * cl) * (0.45 + 1.1 * fine);
     float bulge = exp(-(s - 0.66) * (s - 0.66) / 0.09) * exp(-t * t / (w * w * 0.8));
-    L += float3(0.50, 0.42, 0.39) * bulge * (0.15 + 0.95 * cl) * (0.5 + fine);
-    float2 rp = u - float2(0.47, 0.155) + (wp - 0.5) * 0.12;
-    L += float3(0.56, 0.15, 0.24) * exp(-dot(rp, rp) / 0.0042) * (0.35 + 1.3 * fine * fine);
+    L += float3(0.60, 0.72, 1.00) * bulge * (0.25 + 1.2 * cl) * (0.5 + fine);
 
-    // Dust lanes absorb the band, blue first.
+    // Violet and rose knots strung along the band.
+    float knots = smoothstep(0.56, 0.76, hue) * (core + 0.2 * halo) * (0.3 + 1.2 * fine);
+    L += lerp(float3(0.34, 0.14, 0.80), float3(0.95, 0.20, 0.52), smoothstep(0.35, 0.70, fine)) * knots * 0.6;
+    float2 rp = u - float2(0.47, 0.155) + (wp - 0.5) * 0.12;
+    L += float3(0.90, 0.22, 0.48) * exp(-dot(rp, rp) / 0.0042) * (0.35 + 1.3 * fine * fine);
+
+    // Dust lanes cut the band down to night blue.
     float dn = Fbm(float2(s * 5.5, t * 15) + wp * 2.8 + 31 - float2(T * 0.7, 0));
     float lane = smoothstep(0.47, 0.66, dn) * exp(-(t - 0.012) * (t - 0.012) / (w * w * 0.5625));
     float dn2 = Fbm(float2(s * 13, t * 30) + wp * 4 + 57);
     lane += 0.55 * smoothstep(0.52, 0.70, dn2) * core;
-    L *= exp(-lane * float3(1.35, 1.65, 2.05));
+    L *= exp(-lane * float3(2.3, 2.0, 1.6));
 
     L *= 1 - 0.42 * Quiet(px);
 
-    float3 col = base + (1 - exp(-L * float3(1.55, 1.72, 1.9))) * (1 - base);
+    float3 col = base + (1 - exp(-L * float3(1.5, 1.7, 1.9))) * (1 - base);
 
-    // Dark clouds drifting under the band.
+    // Dark clouds drift across the sky; the edges facing the band catch its light.
     float2 warp = float2(Fbm(u * 3 + T * 0.25), Fbm(u * 3 + 5 - T * 0.2));
     float dk = Fbm(float2(u.x * 2.1 - T * 0.7, u.y * 6.4) + 1.6 * warp + 13);
-    float zone = smoothstep(0.20, 0.46, u.y) * (1 - smoothstep(0.80, 1.02, u.y));
-    float cm = smoothstep(0.45, 0.80, dk) * zone * (1 - 0.65 * smoothstep(0.2, 1.0, core));
-    float rim = smoothstep(0.34, 0.52, dk) * (1 - smoothstep(0.52, 0.72, dk)) * zone;
-    col = lerp(col, float3(0.017, 0.024, 0.058), cm * 0.82);
-    col += float3(0.010, 0.018, 0.042) * rim;
+    float zone = smoothstep(0.10, 0.40, u.y) * (1 - 0.5 * smoothstep(0.85, 1.05, u.y));
+    float cm = smoothstep(0.44, 0.74, dk) * zone * (1 - 0.70 * smoothstep(0.2, 1.0, core));
+    float rim = smoothstep(0.36, 0.50, dk) * (1 - smoothstep(0.50, 0.66, dk)) * zone;
+    float3 body = lerp(float3(0.006, 0.009, 0.026), float3(0.030, 0.050, 0.120), saturate(halo + 0.4 * glow));
+    col = lerp(col, body, cm * 0.92);
+    col += lerp(float3(0.016, 0.030, 0.080), float3(0.16, 0.30, 0.62), saturate(halo * 1.4)) * rim * (0.5 + warp.x);
 
-    return float4(col, (1 - 0.45 * saturate(lane)) * (1 - 0.92 * cm));
+    return float4(col, (1 - 0.45 * saturate(lane)) * (1 - 0.94 * cm));
 }
 
-float3 StarLayer(float2 px, float cell, float chance, float radius, float amount, float seed)
+float3 StarLayer(float2 px, float cell, float chance, float radius, float amount, float seed, float spikes = 0)
 {
     float2 id = floor(px / cell);
     if (Hash(id + seed) > chance) return 0;
@@ -137,7 +148,16 @@ float3 StarLayer(float2 px, float cell, float chance, float radius, float amount
     float m = pow(abs(Hash(id + seed + 11.3)), 5);
     float r = radius * (1 + m), d = length(px - pos), tint = Hash(id + seed + 19.9);
     float3 c = tint < 0.22 ? float3(1.0, 0.82, 0.66) : tint < 0.55 ? float3(0.70, 0.82, 1.0) : float3(0.93, 0.95, 1.0);
-    return c * exp(-d * d / (r * r)) * amount * (0.25 + 1.5 * m);
+    float3 light = c * exp(-d * d / (r * r)) * amount * (0.25 + 1.5 * m);
+    // The brightest few wear a soft halo and four thin spikes.
+    if (spikes > 0 && m > 0.4)
+    {
+        float2 o = abs(px - pos);
+        float arm = spikes * m;
+        float cross_ = exp(-o.x / arm - o.y * o.y / 0.35) + exp(-o.y / arm - o.x * o.x / 0.35);
+        light += c * (cross_ * 0.9 + exp(-d * d / (r * r * 16)) * 0.35) * amount * m;
+    }
+    return light;
 }
 
 float4 PSStars(Full input) : SV_Target
@@ -147,15 +167,17 @@ float4 PSStars(Full input) : SV_Target
     Band(px / AreaHeight, s, t, w, core, halo);
 
     float calm = Quiet(px);
-    float density = 0.025 + 0.72 * halo;
-    float3 light = StarLayer(px, 5, density * 0.55, 0.52, 0.55, 1);
-    light += StarLayer(px, 17, 0.09 + 0.42 * halo, 0.75, 0.9, 40);
-    light += StarLayer(px, 83, 0.42, 1.15, 1.35, 90);
+    // Star clouds: far denser inside the band, and clumped there.
+    float clump = 0.6 + 0.8 * Noise(px / 46);
+    float density = 0.03 + 0.85 * halo * clump;
+    float3 light = StarLayer(px, 4, density * 0.6, 0.48, 0.6, 1);
+    light += StarLayer(px, 13, 0.08 + 0.55 * halo * clump, 0.7, 0.95, 40);
+    light += StarLayer(px, 61, 0.40, 1.1, 1.4, 90, 22);
     light *= 1 - 0.55 * calm;
 
     // The grain of unresolved stars along the band.
-    float grain = pow(abs(Noise(px * 0.85)), 7) + pow(abs(Noise(px * 0.47 + 91)), 9);
-    light += float3(0.75, 0.82, 1.0) * grain * core * 0.4 * (1 - 0.42 * calm);
+    float grain = pow(abs(Noise(px * 0.85)), 6) + pow(abs(Noise(px * 0.47 + 91)), 8);
+    light += float3(0.70, 0.84, 1.0) * grain * (core + 0.3 * halo) * 0.65 * (1 - 0.42 * calm);
     return float4(light, 1);
 }
 

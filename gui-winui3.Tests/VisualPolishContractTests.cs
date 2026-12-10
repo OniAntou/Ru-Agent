@@ -170,8 +170,6 @@ public sealed class VisualPolishContractTests
         Assert.Contains("RuDangerBrush", diagnostics, StringComparison.Ordinal);
         Assert.Contains("RuInfoBrush", diagnostics, StringComparison.Ordinal);
         Assert.Contains("RuInfoBrush", log, StringComparison.Ordinal);
-        Assert.Contains("RuVioletBrush", log, StringComparison.Ordinal);
-        Assert.Contains("RuPinkBrush", log, StringComparison.Ordinal);
     }
 
     [Fact]

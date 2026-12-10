@@ -120,67 +120,53 @@ public sealed class ActivityPreviewTests
     }
 
     [Fact]
-    public void SanitizeEvent_allows_safe_emotion_vts_and_observation_fields()
+    public void SanitizeEvent_reduces_retired_activity_types_to_the_bounded_generic_fields()
     {
-        var emotionEvt = new ActivityEvent(null, 100, "2026-08-20T00:00:00Z", "emotion", null, new JsonObject
+        // VTS, emotion and screen observation were removed; their stored rows keep only
+        // the generic status/category/duration fields and never any free text.
+        var emotion = ActivityPreview.SanitizeEvent(new ActivityEvent(null, 100, "2026-08-20T00:00:00Z", "emotion", null, new JsonObject
         {
             ["emotion"] = "happy",
             ["status"] = "succeeded",
             ["secret_key"] = "bad",
-        });
-        var sanitizedEmotion = ActivityPreview.SanitizeEvent(emotionEvt);
-        Assert.Equal("happy", sanitizedEmotion.Data["emotion"]!.GetValue<string>());
-        Assert.False(sanitizedEmotion.Data.ContainsKey("secret_key"));
+        }));
+        Assert.Equal("emotion", emotion.Type);
+        Assert.Equal("succeeded", emotion.Data["status"]!.GetValue<string>());
+        Assert.False(emotion.Data.ContainsKey("emotion"));
+        Assert.False(emotion.Data.ContainsKey("secret_key"));
 
-        var vtsEvt = new ActivityEvent(null, 100, "2026-08-20T00:00:00Z", "vts_action", null, new JsonObject
+        var vts = ActivityPreview.SanitizeEvent(new ActivityEvent(null, 100, "2026-08-20T00:00:00Z", "vts_action", null, new JsonObject
         {
             ["category"] = "hotkey",
             ["status"] = "succeeded",
             ["private_vts_code"] = "hidden",
-        });
-        var sanitizedVts = ActivityPreview.SanitizeEvent(vtsEvt);
-        Assert.Equal("hotkey", sanitizedVts.Data["category"]!.GetValue<string>());
-        Assert.False(sanitizedVts.Data.ContainsKey("private_vts_code"));
+        }));
+        Assert.Equal("hotkey", vts.Data["category"]!.GetValue<string>());
+        Assert.False(vts.Data.ContainsKey("private_vts_code"));
 
-        var obsEvt = new ActivityEvent(null, 100, "2026-08-20T00:00:00Z", "observation", null, new JsonObject
+        var observation = ActivityPreview.SanitizeEvent(new ActivityEvent(null, 100, "2026-08-20T00:00:00Z", "observation", null, new JsonObject
         {
             ["status"] = "completed",
             ["duration_ms"] = 123.456,
             ["screenshot_b64"] = "data",
-        });
-        var sanitizedObs = ActivityPreview.SanitizeEvent(obsEvt);
-        Assert.Equal("completed", sanitizedObs.Data["status"]!.GetValue<string>());
-        Assert.Equal(123.46, sanitizedObs.Data["duration_ms"]!.GetValue<double>());
-        Assert.False(sanitizedObs.Data.ContainsKey("screenshot_b64"));
-    }
+        }));
+        Assert.Equal("completed", observation.Data["status"]!.GetValue<string>());
+        Assert.Equal(123.46, observation.Data["duration_ms"]!.GetValue<double>());
+        Assert.False(observation.Data.ContainsKey("screenshot_b64"));
 
-    [Fact]
-    public void SanitizeEvent_preserves_bounded_observation_reaction_preview_without_private_markers()
-    {
-        var text = "React [[SCREENSHOT:private]] Bearer token123 and sk-1234567890abcdef";
-        var rawEvent = new ActivityEvent(null, 100, "2026-08-20T00:00:00Z", "observation_reaction", "s1", new JsonObject
+        var reaction = ActivityPreview.SanitizeEvent(new ActivityEvent(null, 100, "2026-08-20T00:00:00Z", "observation_reaction", "s1", new JsonObject
         {
-            ["text"] = text,
-            ["scene"] = new string('s', 150),
-            ["event"] = new string('e', 150),
-            ["observation_id"] = new string('o', 150),
+            ["text"] = "React Bearer token123 and sk-1234567890abcdef",
+            ["preview"] = "React",
+            ["scene"] = "living room",
             ["private_payload"] = "must not persist",
-        });
-
-        var sanitized = ActivityPreview.SanitizeEvent(rawEvent);
-        var data = sanitized.Data;
-
-        Assert.Equal("observation_reaction", sanitized.Type);
-        Assert.Equal(text.Length, data["original_length"]!.GetValue<int>());
-        Assert.True(data["redacted"]!.GetValue<bool>());
-        Assert.DoesNotContain("[[SCREENSHOT", data["preview"]!.GetValue<string>());
-        Assert.DoesNotContain("Bearer token123", data["preview"]!.GetValue<string>());
-        Assert.DoesNotContain("sk-1234567890abcdef", data["preview"]!.GetValue<string>());
-        Assert.True(data["preview"]!.GetValue<string>().Length <= 120);
-        Assert.True(data["scene"]!.GetValue<string>().Length <= 100);
-        Assert.True(data["event"]!.GetValue<string>().Length <= 100);
-        Assert.True(data["observation_id"]!.GetValue<string>().Length <= 64);
-        Assert.False(data.ContainsKey("private_payload"));
+        }));
+        Assert.Equal("observation_reaction", reaction.Type);
+        Assert.Equal("s1", reaction.SessionId);
+        foreach (var key in new[] { "text", "preview", "scene", "private_payload" })
+        {
+            Assert.False(reaction.Data.ContainsKey(key), key);
+        }
     }
 
     [Theory]
@@ -202,7 +188,6 @@ public sealed class ActivityPreviewTests
         {
             ("chat", "content"),
             ("agent", "content"),
-            ("observation_reaction", "text"),
         })
         {
             var rawEvent = new ActivityEvent(null, 100, "2026-08-20T00:00:00Z", type, "s1", new JsonObject

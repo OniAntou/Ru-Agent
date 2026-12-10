@@ -137,62 +137,10 @@ public static class ActivityPreview
             sanitizedData["redacted"] = privacyRedacted;
             sanitizedData["truncated"] = truncated;
         }
-        else if (type == "emotion")
-        {
-            var emotion = ReadBoundedString(
-                rawData, "emotion",
-                ReadBoundedString(rawData, "name", "neutral", 64), 64);
-
-            var status = ReadBoundedString(rawData, "status", "succeeded", 64);
-
-            sanitizedData["emotion"] = emotion;
-            sanitizedData["status"] = status;
-        }
-        else if (type == "vts_action")
-        {
-            var category = ReadBoundedString(
-                rawData, "category",
-                ReadBoundedString(rawData, "action", "vts_action", 100), 100);
-
-            var status = ReadBoundedString(rawData, "status", "succeeded", 64);
-
-            sanitizedData["category"] = category;
-            sanitizedData["status"] = status;
-        }
-        else if (type == "observation_reaction")
-        {
-            string? rawPreview = ReadString(rawData, "text") ?? ReadString(rawData, "preview");
-
-            var (preview, originalLength, privacyRedacted, truncated) = FormatPreview(rawPreview, 120);
-            originalLength = NormalizeOriginalLength(rawData, "original_length", originalLength);
-            if (ReadOptionalBool(rawData, "redacted"))
-            {
-                privacyRedacted = true;
-            }
-
-            sanitizedData["preview"] = preview;
-            sanitizedData["original_length"] = originalLength;
-            sanitizedData["redacted"] = privacyRedacted;
-            sanitizedData["truncated"] = truncated;
-
-            CopyBoundedString(rawData, sanitizedData, "scene", 100);
-            CopyBoundedString(rawData, sanitizedData, "event", 100);
-            CopyBoundedString(rawData, sanitizedData, "observation_id", 64);
-        }
-        else if (type == "observation")
-        {
-            var status = ReadBoundedString(rawData, "status", "succeeded", 64);
-
-            sanitizedData["status"] = status;
-
-            if (rawData.TryGetPropertyValue("duration_ms", out var dur) && dur is JsonValue durv && durv.TryGetValue<double>(out var durVal))
-            {
-                sanitizedData["duration_ms"] = Math.Round(durVal, 2);
-            }
-        }
         else
         {
-            // Strictly bounded fallback for unclassified activity types
+            // Strictly bounded fallback for every other type, including rows the retired
+            // VTS, emotion and observation surfaces left behind: no free text survives.
             CopyBoundedString(rawData, sanitizedData, "status", 64);
             CopyBoundedString(rawData, sanitizedData, "category", 100);
             if (rawData.TryGetPropertyValue("duration_ms", out var dur) && dur is JsonValue durv && durv.TryGetValue<double>(out var durVal))

@@ -30,8 +30,6 @@ namespace RuApp.Views
         {
             this.InitializeComponent();
             FilterChat.IsChecked = true;
-            FilterEmotion.IsChecked = true;
-            FilterVts.IsChecked = true;
         }
 
         private bool _isActive = true;
@@ -113,21 +111,13 @@ namespace RuApp.Views
         private void ApplyFilter(bool isUserAction = false)
         {
             bool showChat = FilterChat.IsChecked == true;
-            bool showEmotion = FilterEmotion.IsChecked == true;
-            bool showVts = FilterVts.IsChecked == true;
 
             var rows = _allEvents
-                .Where(e => e.Type switch
-                {
-                    "chat" => showChat,
-                    "emotion" => showEmotion,
-                    "vts_action" => showVts,
-                    _ => true,
-                })
+                .Where(e => showChat || !IsChatType(e.Type))
                 .Select(ToRow)
                 .ToList();
 
-            string signature = $"{showChat}_{showEmotion}_{showVts}_{rows.Count}_{(rows.Count > 0 ? rows[^1].Time + rows[^1].Content : string.Empty)}";
+            string signature = $"{showChat}_{rows.Count}_{(rows.Count > 0 ? rows[^1].Time + rows[^1].Content : string.Empty)}";
             if (!isUserAction && !_isFirstLoad && string.Equals(signature, _lastFilterSignature, StringComparison.Ordinal))
             {
                 return;
@@ -171,14 +161,7 @@ namespace RuApp.Views
                 time = "--:--:--";
             }
 
-            string summary = e.Type switch
-            {
-                "chat" => FormatChat(e.Data),
-                "emotion" => FormatEmotion(e.Data),
-                "vts_action" => FormatVts(e.Data),
-                "observation_reaction" => FormatObservationReaction(e.Data),
-                _ => e.Type ?? "",
-            };
+            string summary = Summarize(e.Type, e.Data);
 
             string detail =
                 $"Type: {e.Type ?? "-"}\n" +
@@ -186,27 +169,21 @@ namespace RuApp.Views
                 $"Session: {e.SessionId ?? "-"}\n" +
                 $"Content: {summary}";
 
-            return e.Type switch
-            {
-                "chat" => new LogRow(time, GetActivityBadge(e.Type), LogRowKind.Chat, summary, detail),
-                "emotion" => new LogRow(time, GetActivityBadge(e.Type), LogRowKind.Emotion, summary, detail),
-                "vts_action" => new LogRow(time, GetActivityBadge(e.Type), LogRowKind.Vts, summary, detail),
-                "observation_reaction" => new LogRow(time, GetActivityBadge(e.Type), LogRowKind.Observation, summary, detail),
-                _ => new LogRow(time, GetActivityBadge(e.Type), LogRowKind.Info, summary, detail),
-            };
+            var kind = IsChatType(e.Type) ? LogRowKind.Chat : LogRowKind.Info;
+            return new LogRow(time, GetActivityBadge(e.Type), kind, summary, detail);
         }
 
-        private static string GetActivityBadge(string? type)
-        {
-            return type switch
-            {
-                "chat" => "CHAT",
-                "emotion" => "EMOTION",
-                "vts_action" => "VTS",
-                "observation_reaction" => "OBSERVATION",
-                _ => type ?? "?",
-            };
-        }
+        /// <summary>
+        /// The Host records each turn as <c>agent</c>; <c>chat</c> is the same shape from
+        /// logs written before the agent harness, so both read as conversation rows.
+        /// </summary>
+        internal static bool IsChatType(string? type) => type is "chat" or "agent";
+
+        internal static string Summarize(string? type, JsonElement data) =>
+            IsChatType(type) ? FormatChat(data) : type ?? "";
+
+        internal static string GetActivityBadge(string? type) =>
+            IsChatType(type) ? "CHAT" : type ?? "?";
 
         private static string TimeVietnam(DateTimeOffset utc)
         {
@@ -214,7 +191,7 @@ namespace RuApp.Views
             return local.ToString("HH:mm:ss");
         }
 
-        private static string FormatChat(JsonElement data)
+        internal static string FormatChat(JsonElement data)
         {
             try
             {
@@ -229,66 +206,6 @@ namespace RuApp.Views
             catch
             {
                 return "";
-            }
-        }
-
-        private static string FormatEmotion(JsonElement data)
-        {
-            try
-            {
-                string emotion = data.TryGetProperty("emotion", out var emotionElement) ? (emotionElement.GetString() ?? "unknown") : "unknown";
-                return $"Emotion: {emotion}";
-            }
-            catch
-            {
-                return "Emotion: unknown";
-            }
-        }
-
-        private static string FormatVts(JsonElement data)
-        {
-            try
-            {
-                string category = data.TryGetProperty("category", out var categoryElement) ? (categoryElement.GetString() ?? "") : "";
-                string status = data.TryGetProperty("status", out var statusElement) ? (statusElement.GetString() ?? "") : "";
-
-                if (!string.IsNullOrEmpty(category))
-                    return $"VTS: {category} ({status})";
-                return "VTS Action";
-            }
-            catch
-            {
-                return "VTS Action";
-            }
-        }
-
-        private static string FormatObservationReaction(JsonElement data)
-        {
-            try
-            {
-                string preview = data.TryGetProperty("preview", out var previewValue)
-                    ? previewValue.GetString() ?? ""
-                    : "";
-                if (!string.IsNullOrWhiteSpace(preview))
-                {
-                    return $"Observation: {preview}";
-                }
-
-                string scene = data.TryGetProperty("scene", out var sceneValue)
-                    ? sceneValue.GetString() ?? ""
-                    : "";
-                string observedEvent = data.TryGetProperty("event", out var eventValue)
-                    ? eventValue.GetString() ?? ""
-                    : "";
-                if (!string.IsNullOrWhiteSpace(scene) && !string.IsNullOrWhiteSpace(observedEvent))
-                {
-                    return $"Observation: {scene} ({observedEvent})";
-                }
-                return "Observation Reaction";
-            }
-            catch
-            {
-                return "Observation Reaction";
             }
         }
 
@@ -368,16 +285,12 @@ namespace RuApp.Views
     public enum LogRowKind
     {
         Chat,
-        Emotion,
-        Vts,
-        Observation,
         Info,
     }
 
     public sealed class LogRow
     {
-        // Legacy record kinds (chat/emotion/vts/observation) still render, but
-        // they paint from the theme palette like everything else.
+        // Rows paint from the theme palette; any other recorded type is an Info row.
         private static SolidColorBrush Brush(string key) =>
             (SolidColorBrush)Application.Current.Resources[key];
 
@@ -398,9 +311,6 @@ namespace RuApp.Views
             DotBrush = kind switch
             {
                 LogRowKind.Chat => Brush("RuInfoBrush"),
-                LogRowKind.Emotion => Brush("RuVioletBrush"),
-                LogRowKind.Vts => Brush("RuPinkBrush"),
-                LogRowKind.Observation => Brush("RuSuccessBrush"),
                 _ => Brush("RuMutedBrush"),
             };
             LabelBrush = DotBrush;

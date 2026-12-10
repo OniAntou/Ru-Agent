@@ -64,16 +64,6 @@
                           Background="{StaticResource AppAccentSubtleBrush}" BorderBrush="{StaticResource RuInfoBrush}" BorderThickness="1"
                           CornerRadius="{StaticResource AppControlCornerRadius}"/>
 
-            <ToggleButton x:Name="FilterEmotion" Content="Emotion" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
-                          Checked="OnFilterToggled" Unchecked="OnFilterToggled" Foreground="{StaticResource RuVioletBrush}"
-                          Background="{StaticResource AppAccentSubtleBrush}" BorderBrush="{StaticResource RuVioletBrush}" BorderThickness="1"
-                          CornerRadius="{StaticResource AppControlCornerRadius}"/>
-
-            <ToggleButton x:Name="FilterVts" Content="VTS" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
-                          Checked="OnFilterToggled" Unchecked="OnFilterToggled" Foreground="{StaticResource RuPinkBrush}"
-                          Background="{StaticResource AppAccentSubtleBrush}" BorderBrush="{StaticResource RuPinkBrush}" BorderThickness="1"
-                          CornerRadius="{StaticResource AppControlCornerRadius}"/>
-
             <Button x:Name="ClearButton" Content="Clear Logs" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
                     Click="OnClearClicked" Foreground="{StaticResource AppDangerBrush}" Background="{StaticResource AppDangerSubtleBrush}"
                     BorderBrush="{StaticResource AppDangerBrush}" BorderThickness="1" CornerRadius="{StaticResource AppControlCornerRadius}"

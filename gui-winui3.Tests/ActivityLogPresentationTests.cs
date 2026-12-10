@@ -1,6 +1,4 @@
-using System.Reflection;
 using System.Text.Json;
-using RuApp.Models;
 using RuApp.Views;
 using Xunit;
 
@@ -8,29 +6,32 @@ namespace RuApp.Tests;
 
 public sealed class ActivityLogPresentationTests
 {
-    [Fact]
-    public void Observation_reaction_is_presented_as_a_bounded_activity_row()
+    [Theory]
+    [InlineData("agent")]
+    [InlineData("chat")]
+    public void Conversation_rows_show_their_preview_under_the_chat_badge(string type)
     {
-        using var document = JsonDocument.Parse("""
-            {"preview":"Anh thấy một chuyển động mới","scene":"phòng khách","event":"person_arrived","observation_id":"obs-1"}
-            """);
-        var activity = new ActivityLogEventDto
-        {
-            Type = "observation_reaction",
-            Ts = 100,
-            Iso = "2026-08-20T00:00:00Z",
-            SessionId = "s1",
-            Data = document.RootElement.Clone(),
-        };
+        // The Host records every turn as "agent"; the timeline once formatted only
+        // "chat", so each live row read as the bare word "agent".
+        using var assistant = JsonDocument.Parse("""{"role":"assistant","preview":"Đã sửa xong lỗi build"}""");
+        using var user = JsonDocument.Parse("""{"role":"user","preview":"Sửa lỗi build giúp mình"}""");
 
-        var formatter = typeof(LogView).GetMethod("FormatObservationReaction", BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.NotNull(formatter);
-        var content = (string)formatter!.Invoke(null, new object[] { activity.Data })!;
+        Assert.True(LogView.IsChatType(type));
+        Assert.Equal("CHAT", LogView.GetActivityBadge(type));
+        Assert.Equal("Ru: Đã sửa xong lỗi build", LogView.Summarize(type, assistant.RootElement));
+        Assert.Equal("You: Sửa lỗi build giúp mình", LogView.Summarize(type, user.RootElement));
+    }
 
-        Assert.Equal("Observation: Anh thấy một chuyển động mới", content);
+    [Theory]
+    [InlineData("emotion")]
+    [InlineData("vts_action")]
+    [InlineData("observation_reaction")]
+    public void Rows_left_by_retired_surfaces_render_as_plain_info_rows(string type)
+    {
+        using var data = JsonDocument.Parse("""{"preview":"must not be shown","status":"succeeded"}""");
 
-        var badgeFormatter = typeof(LogView).GetMethod("GetActivityBadge", BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.NotNull(badgeFormatter);
-        Assert.Equal("OBSERVATION", badgeFormatter!.Invoke(null, new object[] { activity.Type }));
+        Assert.False(LogView.IsChatType(type));
+        Assert.Equal(type, LogView.GetActivityBadge(type));
+        Assert.Equal(type, LogView.Summarize(type, data.RootElement));
     }
 }

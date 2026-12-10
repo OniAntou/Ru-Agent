@@ -1482,7 +1482,7 @@
                             </Grid>
                             <Border x:Name="FullAccessNotice" Visibility="Collapsed"
                                     Padding="12,8"
-                                    BorderBrush="{StaticResource AppWarningBrush}"
+                                    BorderBrush="{StaticResource RuWarningBrush}"
                                     BorderThickness="1"
                                     CornerRadius="{StaticResource AppControlCornerRadius}">
                                 <TextBlock Text="Full Access skips approval prompts. Terminal commands run as your Windows user, with no filesystem or network confinement."

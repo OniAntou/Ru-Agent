@@ -181,9 +181,9 @@ namespace RuApp
 
         private Brush StatusBrush(ShellStatusTone tone) => (Brush)Application.Current.Resources[tone switch
         {
-            ShellStatusTone.Ready => "AppSuccessBrush",
-            ShellStatusTone.Danger => "AppDangerBrush",
-            _ => "AppWarningBrush",
+            ShellStatusTone.Ready => "RuSuccessBrush",
+            ShellStatusTone.Danger => "RuDangerBrush",
+            _ => "RuWarningBrush",
         }];
 
         private void OnProjectRootResolved(string projectRoot) =>

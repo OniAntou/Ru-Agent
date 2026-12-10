@@ -293,24 +293,6 @@
             <FontFamily x:Key="RuDisplayFontFamily">ms-appx:///Assets/Fonts/Inter-Variable.ttf#Inter, Segoe UI Variable, Segoe UI, Segoe UI Emoji</FontFamily>
             <FontFamily x:Key="RuMonoFontFamily">Cascadia Code, Consolas</FontFamily>
 
-            <!-- Legacy resource names remain available to untouched views. -->
-            <SolidColorBrush x:Key="AppCardBackgroundBrush" Color="{ThemeResource RuSurfaceColor}" />
-            <SolidColorBrush x:Key="AppCardBackgroundHoverBrush" Color="{ThemeResource RuAccentSoftColor}" />
-            <SolidColorBrush x:Key="AppCardBorderBrush" Color="{ThemeResource RuLineColor}" Opacity="0.6" />
-            <SolidColorBrush x:Key="AppCardBorderSubtleBrush" Color="{ThemeResource RuLineColor}" Opacity="0.6" />
-
-            <SolidColorBrush x:Key="AppAccentHoverBrush" Color="{ThemeResource RuAccentColor}" />
-            <SolidColorBrush x:Key="AppAccentSubtleBrush" Color="{ThemeResource RuAccentSoftColor}" />
-
-            <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="{ThemeResource RuInkColor}" />
-            <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="{ThemeResource RuMutedColor}" />
-            <SolidColorBrush x:Key="AppTextTertiaryBrush" Color="{ThemeResource RuMutedColor}" />
-
-            <SolidColorBrush x:Key="AppSuccessBrush" Color="{ThemeResource RuSuccessColor}" />
-            <SolidColorBrush x:Key="AppWarningBrush" Color="{ThemeResource RuWarningColor}" />
-            <SolidColorBrush x:Key="AppDangerBrush" Color="{ThemeResource RuDangerColor}" />
-            <SolidColorBrush x:Key="AppDangerSubtleBrush" Color="{ThemeResource RuSidebarColor}" />
-
             <!-- CornerRadius scale. One value per step, so two panels of the
                  same kind never end up with different roundness:
                    micro 3  - bars 6px tall, so 3 is a fully rounded end
@@ -333,7 +315,7 @@
 
             <!-- Card Border Style -->
             <Style x:Key="FluentCardStyle" TargetType="Border">
-                <Setter Property="Background" Value="{StaticResource AppCardBackgroundBrush}" />
+                <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="CornerRadius" Value="{StaticResource AppCardCornerRadius}" />
                 <Setter Property="Padding" Value="24,20" />
@@ -1205,7 +1187,7 @@
                 <Setter Property="FontFamily" Value="{StaticResource RuDisplayFontFamily}" />
                 <Setter Property="FontSize" Value="22" />
                 <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
+                <Setter Property="Foreground" Value="{StaticResource RuInkBrush}" />
             </Style>
 
         </ResourceDictionary>

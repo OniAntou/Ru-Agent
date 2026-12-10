@@ -57,8 +57,3 @@ function Set-RuShortcut([string] $Path) {
 
 Set-RuShortcut (Join-Path $desktop 'Ru Desktop App.lnk')
 Set-RuShortcut $repositoryShortcut
-
-$legacy = Join-Path $desktop 'Run MiniGPT Dev.lnk'
-if (Test-Path -LiteralPath $legacy -PathType Leaf) {
-    Set-RuShortcut $legacy
-}

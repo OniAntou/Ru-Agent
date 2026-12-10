@@ -332,8 +332,8 @@ namespace RuApp.Views
             _isPaused = !_isPaused;
             PauseButton.Content = _isPaused ? "Resume" : "Pause";
             PauseButton.Foreground = _isPaused
-                ? (SolidColorBrush)Application.Current.Resources["AppAccentHoverBrush"]
-                : (SolidColorBrush)Application.Current.Resources["AppTextPrimaryBrush"];
+                ? (SolidColorBrush)Application.Current.Resources["RuAccentBrush"]
+                : (SolidColorBrush)Application.Current.Resources["RuInkBrush"];
         }
 
         private void ApplyFilter()

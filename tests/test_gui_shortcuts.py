@@ -88,14 +88,12 @@ def test_installer_targets_published_gui_without_shell_launcher(tmp_path: Path) 
     executable.parent.mkdir(parents=True)
     executable.write_bytes(b"placeholder")
     repository_shortcut = project / "Ru Assistant.lnk"
-    _create_shortcut(desktop / "Run MiniGPT Dev.lnk", project / "start_dev.bat")
 
     result = _run_installer(project, desktop, repository_shortcut)
 
     assert result.returncode == 0, result.stdout + result.stderr
     for shortcut in [
         desktop / "Ru Desktop App.lnk",
-        desktop / "Run MiniGPT Dev.lnk",
         repository_shortcut,
     ]:
         actual = _read_shortcut(shortcut)

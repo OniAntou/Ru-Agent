@@ -164,8 +164,8 @@ namespace RuApp.Views
         /// <summary>Maps a status tone to its theme brush; used by x:Bind.</summary>
         public Brush ToneBrush(string tone) => (Brush)Application.Current.Resources[tone switch
         {
-            ProviderConnectionTest.SuccessTone => "AppSuccessBrush",
-            ProviderConnectionTest.ErrorTone => "AppDangerBrush",
+            ProviderConnectionTest.SuccessTone => "RuSuccessBrush",
+            ProviderConnectionTest.ErrorTone => "RuDangerBrush",
             _ => "RuMutedBrush",
         }];
 

@@ -55,18 +55,18 @@
         <Grid Grid.Row="0" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" Margin="0,0,0,16" VerticalAlignment="Center">
             <StackPanel x:Name="HeaderTitlePanel" Grid.Row="0" Grid.Column="0" Spacing="4">
                 <TextBlock Text="Activity Timeline" Style="{StaticResource RuViewHeaderStyle}"/>
-                <TextBlock Text="Review recent chat activity and the events recorded earlier" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource AppTextSecondaryBrush}"/>
+                <TextBlock Text="Review recent chat activity and the events recorded earlier" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}"/>
             </StackPanel>
 
             <StackPanel x:Name="HeaderActionsPanel" Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
             <ToggleButton x:Name="FilterChat" Content="Chat" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
                           Checked="OnFilterToggled" Unchecked="OnFilterToggled" Foreground="{StaticResource RuInfoBrush}"
-                          Background="{StaticResource AppAccentSubtleBrush}" BorderBrush="{StaticResource RuInfoBrush}" BorderThickness="1"
+                          Background="{StaticResource RuAccentSoftBrush}" BorderBrush="{StaticResource RuInfoBrush}" BorderThickness="1"
                           CornerRadius="{StaticResource AppControlCornerRadius}"/>
 
             <Button x:Name="ClearButton" Content="Clear Logs" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
-                    Click="OnClearClicked" Foreground="{StaticResource AppDangerBrush}" Background="{StaticResource AppDangerSubtleBrush}"
-                    BorderBrush="{StaticResource AppDangerBrush}" BorderThickness="1" CornerRadius="{StaticResource AppControlCornerRadius}"
+                    Click="OnClearClicked" Foreground="{StaticResource RuDangerBrush}" Background="{StaticResource RuSidebarBrush}"
+                    BorderBrush="{StaticResource RuDangerBrush}" BorderThickness="1" CornerRadius="{StaticResource AppControlCornerRadius}"
                     HorizontalAlignment="Right"/>
             </StackPanel>
         </Grid>
@@ -94,7 +94,7 @@
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate>
-                        <Border Background="{StaticResource AppCardBackgroundHoverBrush}" BorderBrush="{StaticResource AppCardBorderSubtleBrush}"
+                        <Border Background="{StaticResource RuAccentSoftBrush}" BorderBrush="{StaticResource RuHairlineBrush}"
                                 BorderThickness="1" CornerRadius="{StaticResource AppControlCornerRadius}" Padding="14,10">
                             <Grid ColumnDefinitions="Auto,Auto,Auto,*">
                                 <!-- Dot -->
@@ -103,7 +103,7 @@
 
                                 <!-- Time -->
                                 <TextBlock Grid.Column="1" Text="{Binding Time}" FontFamily="Consolas, Cascadia Code, Courier New"
-                                           FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource AppTextTertiaryBrush}" VerticalAlignment="Top" Margin="0,3,8,0"/>
+                                           FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Top" Margin="0,3,8,0"/>
 
                                 <!-- Type badge -->
                                 <Border Grid.Column="2" Background="{Binding LabelBrush}" CornerRadius="6"
@@ -114,16 +114,16 @@
 
                                 <!-- Content + Detail -->
                                 <StackPanel Grid.Column="3" MinWidth="0">
-                                    <TextBlock Text="{Binding Content}" TextWrapping="Wrap" Foreground="{StaticResource AppTextPrimaryBrush}"
+                                    <TextBlock Text="{Binding Content}" TextWrapping="Wrap" Foreground="{StaticResource RuInkBrush}"
                                                FontSize="{StaticResource RuFontSize13_5}" VerticalAlignment="Top" Margin="0,2,0,4"/>
 
-                                    <Border Background="{StaticResource RuCanvasBrush}" BorderBrush="{StaticResource AppCardBorderBrush}" BorderThickness="1"
+                                    <Border Background="{StaticResource RuCanvasBrush}" BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
                                             CornerRadius="6" Padding="12,10" Margin="0,6,0,4"
                                             Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel Spacing="4">
-                                            <TextBlock Text="DATA DETAILS" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource AppAccentHoverBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="DATA DETAILS" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuAccentBrush}" FontWeight="SemiBold"/>
                                             <TextBlock Text="{Binding Detail}" FontFamily="Consolas, Cascadia Code, Courier New"
-                                                       FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"/>
+                                                       FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>

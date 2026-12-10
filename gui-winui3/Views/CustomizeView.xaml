@@ -70,7 +70,7 @@
     <Grid Padding="36,24,36,24" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16" Background="Transparent">
         <StackPanel Grid.Row="0" Spacing="4">
             <TextBlock Text="Customize" Style="{StaticResource RuViewHeaderStyle}" />
-            <TextBlock x:Name="WorkspaceText" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource AppTextSecondaryBrush}"
+            <TextBlock x:Name="WorkspaceText" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}"
                        TextTrimming="CharacterEllipsis" />
         </StackPanel>
 

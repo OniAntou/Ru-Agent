@@ -38,6 +38,8 @@ public sealed partial class AgentRunIdempotencyTests
         Assert.Equal(failed.Value, body.GetProperty("model_fallback").GetProperty("of_run_id").GetString());
         Assert.Equal(1, body.GetProperty("model_fallback").GetProperty("hop").GetInt32());
         Assert.Equal("provider_quota_exhausted", body.GetProperty("model_fallback").GetProperty("source_code").GetString());
+        // The chain names no effort for model-b, so the fallback runs on the provider's own.
+        Assert.Equal("default", body.GetProperty("model_fallback").GetProperty("reasoning_effort").GetString());
 
         var selections = factory.Services.GetRequiredService<SqliteAgentRunProviderSelectionStore>();
         Assert.Equal(new RunProviderIntent("Anthropic", "model-b"), await selections.GetIntentAsync(fallbackRun, default));
@@ -59,6 +61,36 @@ public sealed partial class AgentRunIdempotencyTests
         var runs = (await listed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray().ToArray();
         Assert.Contains(runs, run => run.GetProperty("run_id").GetString() == fallbackRun.Value
             && run.GetProperty("model_fallback").GetProperty("hop").GetInt32() == 1);
+    }
+
+    [Fact]
+    public async Task Fallback_names_the_effort_its_chain_gave_the_model()
+    {
+        using var tmp = TempWorkspace.Create();
+        using var factory = FallbackFactory(tmp, new Candidates());
+        using var client = factory.CreateAuthenticatedClient();
+        var session = await CreateSessionAsync(client);
+        var failed = await CreateFailedRunAsync(factory, client, session, tmp.Path, "provider_payment_required",
+            [new ModelFallbackCandidate(new RunProviderIntent("Anthropic", "model-b"), "low")],
+            withImage: false, sourceSeesImages: false);
+
+        using var created = await PostFallbackAsync(client, session, tmp.Path, failed, "effort-key");
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var body = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var fallbackRun = body.GetProperty("run_id").GetString()!;
+        using var replay = await PostFallbackAsync(client, session, tmp.Path, failed, "effort-key-2");
+        using var listed = await client.GetAsync($"/agent/v1/sessions/{session}/runs");
+        var listedRun = (await listed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray()
+            .Single(run => run.GetProperty("run_id").GetString() == fallbackRun);
+
+        // Create, replay, read and list all name the same effort, before the run's first step pins it.
+        Assert.Equal("low", body.GetProperty("model_fallback").GetProperty("reasoning_effort").GetString());
+        Assert.Equal("low", (await replay.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("model_fallback").GetProperty("reasoning_effort").GetString());
+        Assert.Equal("low", (await GetRunAsync(client, new RunId(fallbackRun)))
+            .GetProperty("model_fallback").GetProperty("reasoning_effort").GetString());
+        Assert.Equal("low", listedRun.GetProperty("model_fallback").GetProperty("reasoning_effort").GetString());
+        Assert.False((await GetRunAsync(client, failed)).TryGetProperty("model_fallback", out _));
     }
 
     [Fact]
@@ -172,8 +204,15 @@ public sealed partial class AgentRunIdempotencyTests
     private const string Png =
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
-    private static async Task<RunId> CreateFailedRunAsync(BackendWebApplicationFactory factory, HttpClient client,
+    private static Task<RunId> CreateFailedRunAsync(BackendWebApplicationFactory factory, HttpClient client,
         string session, string workspace, string terminalCode, (string Backend, string Model)[] chain,
+        bool withImage, bool sourceSeesImages) =>
+        CreateFailedRunAsync(factory, client, session, workspace, terminalCode,
+            chain.Select(item => new ModelFallbackCandidate(new RunProviderIntent(item.Backend, item.Model))).ToArray(),
+            withImage, sourceSeesImages);
+
+    private static async Task<RunId> CreateFailedRunAsync(BackendWebApplicationFactory factory, HttpClient client,
+        string session, string workspace, string terminalCode, ModelFallbackCandidate[] chain,
         bool withImage, bool sourceSeesImages)
     {
         using var created = await client.PostAsJsonAsync("/agent/v1/runs/selected", new
@@ -187,8 +226,7 @@ public sealed partial class AgentRunIdempotencyTests
         var runId = new RunId((await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("run_id").GetString()!);
         var options = new JsonObject();
         if (chain.Length > 0)
-            options[ModelFallbackPolicy.PinField] = ModelFallbackPolicy.Marker(0,
-                chain.Select(item => new ModelFallbackCandidate(new RunProviderIntent(item.Backend, item.Model))).ToArray());
+            options[ModelFallbackPolicy.PinField] = ModelFallbackPolicy.Marker(0, chain);
         if (sourceSeesImages) options[ImageInputPolicy.PinField] = true;
         await factory.Services.GetRequiredService<SqliteAgentRunProviderSelectionStore>().PinAsync(runId,
             new AgentRunProviderSelection("OpenAI", "openai", "openai_responses", "https://api.openai.com/v1",

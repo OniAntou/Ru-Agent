@@ -21,11 +21,18 @@ public sealed record CreateAgentRunRequest(
     [property: JsonPropertyName("fallback_of_run_id")]
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FallbackOfRunId = null);
 
-/// <summary>Marks a run the Host created as the model fallback of a failed run (ADR 0066).</summary>
+/// <summary>
+/// Marks a run the Host created as the model fallback of a failed run (ADR 0066).
+/// <see cref="ReasoningEffort"/> is the effort the user's fallback chain names for the run's
+/// model ("default" for the provider's own), so a client can keep the chat on it; null when
+/// the failed run's chain can no longer be read.
+/// </summary>
 public sealed record AgentRunModelFallback(
     [property: JsonPropertyName("of_run_id")] string OfRunId,
     [property: JsonPropertyName("hop")] int Hop,
-    [property: JsonPropertyName("source_code")] string SourceCode);
+    [property: JsonPropertyName("source_code")] string SourceCode,
+    [property: JsonPropertyName("reasoning_effort")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasoningEffort = null);
 
 public sealed record CreateRunProviderSelection(
     [property: JsonPropertyName("backend")] string Backend,

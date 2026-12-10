@@ -85,12 +85,12 @@ namespace RuApp.Views
             if (replyIndex >= 0) Messages.Insert(replyIndex, notice);
             else Messages.Add(notice);
 
-            // The session stays on the model that answered (the user's choice): later turns
-            // start there instead of asking the exhausted model again.
+            // The session stays on the model that answered, at the effort the user's chain gave
+            // it: later turns start there instead of asking the exhausted model again.
             var next = new CreateRunProviderSelection(backend, model);
             if (previous is not null) Composer.Queue.Repoint(previous, next);
             UpdateQueuedTurnsPanel();
-            _ = ModelSelection.SelectModelAsync(model, backend);
+            _ = ModelSelection.AdoptFallbackAsync(model, backend, fallback.ReasoningEffort);
         }
     }
 }

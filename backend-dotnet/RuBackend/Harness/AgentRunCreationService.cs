@@ -479,7 +479,8 @@ public sealed class AgentRunCreationService
         {
             ProviderBackend = plan.Target.Backend,
             ProviderModel = plan.Target.Model,
-            ModelFallback = new AgentRunModelFallback(plan.Fallback.FallbackOf.Value, plan.Fallback.Hop, plan.Fallback.SourceCode),
+            ModelFallback = new AgentRunModelFallback(plan.Fallback.FallbackOf.Value, plan.Fallback.Hop,
+                plan.Fallback.SourceCode, plan.ReasoningEffort),
         };
 
     /// <summary>The Host's fixed note to a fallback model; it names codes and models, never user text.</summary>

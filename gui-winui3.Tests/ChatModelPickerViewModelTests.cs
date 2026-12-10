@@ -101,6 +101,25 @@ public sealed partial class ChatModelPickerViewModelTests
         Assert.True(changes > 0);
     }
 
+    [Theory]
+    [InlineData("low", "low")]
+    [InlineData("max", "high")]
+    [InlineData(null, "high")]
+    public async Task A_fallback_takes_the_effort_its_chain_named_when_the_model_offers_it(string? chainEffort, string shown)
+    {
+        // ADR 0066: the chat stays on the fallback model at the chain's effort. A level the
+        // model does not offer, or none at all, leaves the model's own saved effort ("high").
+        var (viewModel, backend, _, _) = NewViewModel();
+        await viewModel.LoadAsync();
+
+        await viewModel.AdoptFallbackAsync(Model, "models.dev:anthropic", chainEffort);
+
+        Assert.Equal(("models.dev:anthropic", Model), Assert.Single(backend.ModelSaves));
+        Assert.Equal(shown, viewModel.EffortLabel);
+        if (chainEffort == "low") Assert.Equal(("low", Model, "identity-1"), Assert.Single(backend.ReasoningSaves));
+        else Assert.Empty(backend.ReasoningSaves);
+    }
+
     [Fact]
     public async Task A_failed_model_save_shows_a_notice_that_clears_itself()
     {

@@ -41,6 +41,20 @@ public sealed class ChatModelFallbackTests
         Assert.Equal(["hello"], prompts.ToArray());
     }
 
+    [Theory]
+    [InlineData("model-b", "low", "high", true)]
+    [InlineData("model-b", "default", "high", true)]
+    [InlineData("model-b", "max", "high", false)]
+    [InlineData("model-b", "high", "high", false)]
+    [InlineData("model-a", "low", "high", false)]
+    public void The_chat_takes_the_chain_effort_only_when_the_fallback_model_offers_it(
+        string snapshotModel, string effort, string saved, bool expected)
+    {
+        var snapshot = new RuAgent.Client.ModelReasoningSnapshot("identity-1", snapshotModel, saved, "levels", ["low", "high"]);
+
+        Assert.Equal(expected, ChatSessionFallbackEffort.ShouldSave(snapshot, "model-b", effort));
+    }
+
     [Fact]
     public async Task Queued_prompts_follow_the_chat_to_the_fallback_model()
     {

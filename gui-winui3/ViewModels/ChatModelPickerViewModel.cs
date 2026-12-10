@@ -372,6 +372,37 @@ public sealed partial class ChatModelPickerViewModel : ObservableObject, IDispos
         }
     }
 
+    /// <summary>
+    /// Follows a model fallback (ADR 0066): selects the model that answered and takes the effort
+    /// the user's fallback chain named for it, so later turns run the way the fallback run did.
+    /// An effort the model's catalog does not offer leaves the model's own effort in place.
+    /// </summary>
+    internal async Task AdoptFallbackAsync(string model, string backend, string? effort)
+    {
+        await SelectModelAsync(model, backend);
+        if (effort is null || _disposed || !IsSelected(model, backend)) return;
+        try
+        {
+            // The selection started this refresh; awaiting it shares the request in flight, so
+            // the levels and the credential identity the effort is saved under are this model's.
+            if (_catalog is { } catalog) await catalog.RefreshAsync();
+            if (_disposed || !IsSelected(model, backend)
+                || !ReasoningOptions().Any(option => string.Equals(option.Value, effort, StringComparison.OrdinalIgnoreCase)))
+            {
+                return;
+            }
+
+            if (!string.Equals(SelectedEffort, effort, StringComparison.OrdinalIgnoreCase)) await ApplyEffortAsync(effort);
+        }
+        catch (Exception ex)
+        {
+            GuiDiagnosticWriter.AppendTraceLine($"[ChatModelPicker] Error adopting the fallback effort: {ex.GetType().Name}");
+        }
+    }
+
+    private bool IsSelected(string model, string backend) =>
+        string.Equals(Model, model, StringComparison.Ordinal) && string.Equals(Backend, backend, StringComparison.Ordinal);
+
     private void ShowModelSaveFailure()
     {
         ModelSaveFailure = "Could not save selected model.";

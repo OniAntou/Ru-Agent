@@ -66,8 +66,9 @@ public sealed class AgentRunQueryService
             providerSelection?.Selection) with
         {
             ImagePayloads = await ReadImagePayloadsAsync(run.RunId, cancellationToken).ConfigureAwait(false),
-            ModelFallback = MapModelFallback(
-                await _providerSelections.GetModelFallbackAsync(run.RunId, cancellationToken).ConfigureAwait(false)),
+            ModelFallback = await MapModelFallbackAsync(run.RunId,
+                await _providerSelections.GetModelFallbackAsync(run.RunId, cancellationToken).ConfigureAwait(false),
+                cancellationToken).ConfigureAwait(false),
             ModelFallbackAvailable = await ModelFallbackPlanner.IsAvailableAsync(
                 run, providerSelection?.Selection, _providerSelections, cancellationToken).ConfigureAwait(false),
         };
@@ -229,11 +230,15 @@ public sealed class AgentRunQueryService
             runs.Select(run => run.RunId).ToArray(), cancellationToken).ConfigureAwait(false);
         var fallbacks = await _providerSelections.GetModelFallbacksAsync(
             runs.Select(run => run.RunId).ToArray(), cancellationToken).ConfigureAwait(false);
-        var items = runs.Select(run => WithProviderMetadata(MapRun(run),
-            providerSelections.GetValueOrDefault(run.RunId)?.Selection) with
+        var items = new List<GetAgentRunResponse>(runs.Count);
+        foreach (var run in runs)
+        {
+            items.Add(WithProviderMetadata(MapRun(run), providerSelections.GetValueOrDefault(run.RunId)?.Selection) with
             {
-                ModelFallback = MapModelFallback(fallbacks.GetValueOrDefault(run.RunId)),
-            }).ToList();
+                ModelFallback = await MapModelFallbackAsync(run.RunId, fallbacks.GetValueOrDefault(run.RunId),
+                    cancellationToken).ConfigureAwait(false),
+            });
+        }
         var resp = new SessionRunsResponse(items, nextCursor);
         return new AgentServiceResult(200, resp);
     }
@@ -378,8 +383,21 @@ public sealed class AgentRunQueryService
 
     // Single and paged reads expose the same pinned display/context fields.
     // Endpoint addresses, credential accounts and raw request options stay private.
-    private static AgentRunModelFallback? MapModelFallback(RunModelFallback? fallback) =>
-        fallback is null ? null : new AgentRunModelFallback(fallback.FallbackOf.Value, fallback.Hop, fallback.SourceCode);
+    /// <summary>
+    /// A fallback run's marker, with the effort its source run's chain names for its model: the
+    /// same value the fallback run pinned (ADR 0066), read before its first step pins it.
+    /// </summary>
+    private async Task<AgentRunModelFallback?> MapModelFallbackAsync(RunId runId, RunModelFallback? fallback,
+        CancellationToken cancellationToken)
+    {
+        if (fallback is null) return null;
+        var source = await _providerSelections.GetAsync(fallback.FallbackOf, cancellationToken).ConfigureAwait(false);
+        var target = await _providerSelections.GetIntentAsync(runId, cancellationToken).ConfigureAwait(false);
+        var effort = target is null
+            ? null
+            : Providers.ModelFallbackPolicy.EffortFor(Providers.ModelFallbackPolicy.ReadPinned(source?.Selection), target);
+        return new AgentRunModelFallback(fallback.FallbackOf.Value, fallback.Hop, fallback.SourceCode, effort);
+    }
 
     private static GetAgentRunResponse WithProviderMetadata(GetAgentRunResponse response,
         AgentRunProviderSelection? selection) => response with

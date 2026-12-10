@@ -7,13 +7,17 @@ using RuBackend.Providers;
 
 namespace RuBackend.Harness;
 
-/// <summary>The run a model fallback creates (ADR 0066): its chain position, model and request.</summary>
+/// <summary>
+/// The run a model fallback creates (ADR 0066): its chain position, model, the effort the chain
+/// names for that model ("default" for the provider's own; null when unreadable) and request.
+/// </summary>
 public sealed record ModelFallbackPlan(
     RunModelFallback Fallback,
     RunProviderIntent Target,
     WorkspaceId WorkspaceId,
     string Prompt,
-    IReadOnlyList<string> Images);
+    IReadOnlyList<string> Images,
+    string? ReasoningEffort = null);
 
 /// <summary>Whether a fallback model can be pinned now: signed in and listed by its provider.</summary>
 public interface IModelFallbackCandidates
@@ -81,6 +85,8 @@ public sealed class ModelFallbackPlanner(
             return Refuse(404, "run_not_found", "Run not found in this session.");
         if (run.State != HarnessRunState.Failed || !ModelFallbackPolicy.IsEligibleCode(run.TerminalErrorCode))
             return Refuse(409, ModelFallbackPolicy.IneligibleCode, "The run did not end with a quota, payment or rate limit.");
+        var pinned = (await selections.GetAsync(runId, ct).ConfigureAwait(false))?.Selection;
+        var pin = ModelFallbackPolicy.ReadPinned(pinned);
         // A second client asking for the same fallback gets the plan of the run already created,
         // so creation replays that run through its idempotency key instead of refusing.
         if (await selections.GetModelFallbackRunAsync(runId, ct).ConfigureAwait(false) is { } existing)
@@ -91,11 +97,10 @@ public sealed class ModelFallbackPlanner(
                 return Refuse(409, ModelFallbackPolicy.ExistsCode, "The run already has a fallback run.");
             return (new ModelFallbackPlan(record, target, run.WorkspaceId,
                 await ReadPromptAsync(runId, ct).ConfigureAwait(false),
-                await ReadImagesAsync(runId, ct).ConfigureAwait(false)), null);
+                await ReadImagesAsync(runId, ct).ConfigureAwait(false),
+                ModelFallbackPolicy.EffortFor(pin, target)), null);
         }
 
-        var pinned = (await selections.GetAsync(runId, ct).ConfigureAwait(false))?.Selection;
-        var pin = ModelFallbackPolicy.ReadPinned(pinned);
         if (pin is null || pin.Remaining.Count == 0)
             return Refuse(409, pin is null ? ModelFallbackPolicy.UnavailableCode : ModelFallbackPolicy.ExhaustedCode,
                 pin is null ? "No model fallback chain applies to this run." : "The model fallback chain is used up.");
@@ -112,7 +117,8 @@ public sealed class ModelFallbackPlanner(
             var fallback = new RunModelFallback(runId, pin.Hop + index + 1, run.TerminalErrorCode!,
                 pin.Remaining.Skip(index + 1).ToArray());
             var prompt = await ReadPromptAsync(runId, ct).ConfigureAwait(false);
-            return (new ModelFallbackPlan(fallback, candidate.Intent, run.WorkspaceId, prompt, images), null);
+            return (new ModelFallbackPlan(fallback, candidate.Intent, run.WorkspaceId, prompt, images,
+                candidate.ReasoningEffort ?? "default"), null);
         }
 
         return Refuse(409, ModelFallbackPolicy.ExhaustedCode, "No model left in the fallback chain can be used now.");

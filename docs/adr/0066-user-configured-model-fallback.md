@@ -59,18 +59,25 @@ identity: a silent switch would hide which model answered. This ADR changes that
   - **Idempotency.** The idempotency key is derived from the source run, so a second
     attached client replays the same fallback run instead of creating another.
 - **Always visible.** Each fallback run is a new run with its own pinned identity. Run
-  reads and session run lists carry `model_fallback {of_run_id, hop, source_code}`. The
+  reads and session run lists carry `model_fallback {of_run_id, hop, source_code,
+  reasoning_effort}`, where `reasoning_effort` is the level the chain names for the
+  run's model (`default` for the provider's own). The
   desktop app and the TUI draw the repeated request as one "switched to *model* ·
   *provider*" notice instead of a second copy of the user's message. The provider is
   named because a chain may keep the model and change only the provider. A steer the run took later is still
   shown as the user's message.
 - **The chat stays on the new model.** After a fallback the client saves the
-  answering model as the chat's model. Turns queued under the exhausted model move
-  with it. The model picker is never driven by the Host.
+  answering model as the chat's model, and the run's `model_fallback.reasoning_effort`
+  as that model's effort when its catalog offers the level, so later turns run the way
+  the fallback run did (decided 2026-12-10). Turns queued under the exhausted model
+  move with it. The model picker is never driven by the Host.
 - **Configured in the desktop app.** Settings > General > Model fallback sets the chain,
   with a model button and a reasoning effort button on each row. The effort lists the
   levels the model's catalog offers, as the chat does; picking another model resets it
-  to Default.
+  to Default. A row says why the Host would skip its model, from firm catalog signals
+  only: no working key or sign-in, a provider that was removed or does not resolve, a
+  model the catalog no longer lists or Ru cannot run, or a level it no longer offers. A
+  catalog that timed out or failed otherwise says nothing.
   The TUI follows a chain but adds no slash command. `GET/POST /settings` read and write
   the field.
 

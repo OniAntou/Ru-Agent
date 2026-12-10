@@ -388,7 +388,9 @@ read the request's images, or a candidate whose model no longer offers its entry
 `reasoning_effort`; a chain never reaches past hop 2. A fallback run pins its entry's
 effort (none means the provider default), never the effort saved for that model in the
 chat. The new run is an
-ordinary pinned run; nothing in the failed run changes.
+ordinary pinned run; nothing in the failed run changes. Its `model_fallback` read names
+that effort as `reasoning_effort`, and a following client saves it as the answering
+model's effort when the model's catalog offers it, so the chat stays on both.
 
 ## ChatGPT Plan
 

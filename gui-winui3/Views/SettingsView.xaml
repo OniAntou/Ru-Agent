@@ -312,7 +312,8 @@
                                 <Button x:Name="ClearModelFallbackButton" Grid.Column="1" Content="Clear" VerticalAlignment="Center"
                                         IsEnabled="False" Click="OnClearModelFallbackClick" />
                             </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" MinHeight="44">
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto"
+                                  ColumnSpacing="8" MinHeight="44">
                                 <TextBlock x:Name="FirstFallbackLabel" Text="First fallback" VerticalAlignment="Center"
                                            Style="{StaticResource SettingLabelStyle}" />
                                 <Button x:Name="FirstFallbackButton" Grid.Column="1" Width="248" VerticalAlignment="Center"
@@ -343,8 +344,14 @@
                                         ToolTipService.ToolTip="Remove">
                                     <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" />
                                 </Button>
+                                <!-- Why Ru would skip this model now: no key, gone from the catalog, or a level it lost. -->
+                                <TextBlock x:Name="FirstFallbackWarning" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3"
+                                           Margin="0,0,0,8" TextWrapping="Wrap" Visibility="Collapsed"
+                                           Style="{StaticResource SettingDescStyle}"
+                                           Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                             </Grid>
-                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" MinHeight="44">
+                            <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto"
+                                  ColumnSpacing="8" MinHeight="44">
                                 <TextBlock x:Name="SecondFallbackLabel" Text="Second fallback" VerticalAlignment="Center"
                                            Style="{StaticResource SettingLabelStyle}" />
                                 <Button x:Name="SecondFallbackButton" Grid.Column="1" Width="248" VerticalAlignment="Center"
@@ -375,6 +382,11 @@
                                         ToolTipService.ToolTip="Remove">
                                     <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" />
                                 </Button>
+                                <!-- Why Ru would skip this model now: no key, gone from the catalog, or a level it lost. -->
+                                <TextBlock x:Name="SecondFallbackWarning" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3"
+                                           Margin="0,0,0,8" TextWrapping="Wrap" Visibility="Collapsed"
+                                           Style="{StaticResource SettingDescStyle}"
+                                           Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                             </Grid>
                         </StackPanel>
                     </Border>

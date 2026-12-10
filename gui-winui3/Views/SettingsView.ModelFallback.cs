@@ -19,19 +19,26 @@ namespace RuApp.Views;
 /// </summary>
 public sealed partial class SettingsView
 {
-    private sealed record ModelFallbackRow(Button Pick, TextBlock Label, Button Effort, TextBlock EffortLabel, Button Remove);
+    private sealed record ModelFallbackRow(Button Pick, TextBlock Label, Button Effort, TextBlock EffortLabel, Button Remove,
+        TextBlock Warning);
 
     private ApiService? _modelFallbackApi;
     private GroupedProviderCatalogController? _modelFallbackCatalogs;
     private ModelFallbackRow[]? _modelFallbackRows;
     private IReadOnlyList<ModelFallbackEntry> _modelFallbackChain = [];
+    // What the card last read about each fallback's provider, so a row can say why Ru would
+    // skip it. Null custom ids: the settings read failed, so a removed provider is unknown.
+    private Dictionary<string, ProviderCatalogState> _modelFallbackChecks = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string>? _modelFallbackCustomBackends;
     private int _modelFallbackPicking = -1;
     private bool _modelFallbackSaving;
 
     private ModelFallbackRow[] ModelFallbackRows => _modelFallbackRows ??=
     [
-        new(FirstFallbackButton, FirstFallbackText, FirstFallbackEffortButton, FirstFallbackEffortText, FirstFallbackRemoveButton),
-        new(SecondFallbackButton, SecondFallbackText, SecondFallbackEffortButton, SecondFallbackEffortText, SecondFallbackRemoveButton),
+        new(FirstFallbackButton, FirstFallbackText, FirstFallbackEffortButton, FirstFallbackEffortText, FirstFallbackRemoveButton,
+            FirstFallbackWarning),
+        new(SecondFallbackButton, SecondFallbackText, SecondFallbackEffortButton, SecondFallbackEffortText, SecondFallbackRemoveButton,
+            SecondFallbackWarning),
     ];
 
     private void AttachModelFallback(ApiService api)
@@ -64,6 +71,50 @@ public sealed partial class SettingsView
         _modelFallbackChain = chain;
         await LoadModelFallbackProvidersAsync(api);
         ShowModelFallback();
+        await CheckModelFallbacksAsync(api, chain);
+    }
+
+    /// <summary>
+    /// Reads each fallback provider's catalog once, so a row can say why Ru would skip its
+    /// model; the picker's catalogs only load while it is open.
+    /// </summary>
+    private async Task CheckModelFallbacksAsync(ApiService api, IReadOnlyList<ModelFallbackEntry> chain)
+    {
+        var checks = new Dictionary<string, ProviderCatalogState>(StringComparer.OrdinalIgnoreCase);
+        foreach (var backend in chain.Select(entry => entry.Backend).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (_modelFallbackCustomBackends is { } custom && CustomProviderPolicy.IsCustomChoice(backend)
+                && !custom.Contains(backend))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (await api.GetProviderCatalogAsync(backend) is { } snapshot)
+                    checks[backend] = ProviderCatalogState.FromSnapshot(snapshot, string.Empty);
+            }
+            catch (Exception ex)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[SettingsView] Fallback check failed: {ex.GetType().Name}");
+            }
+        }
+
+        if (!ReferenceEquals(chain, _modelFallbackChain)) return;
+        _modelFallbackChecks = checks;
+        ShowModelFallback();
+    }
+
+    private string? ModelFallbackProblem(ModelFallbackEntry entry)
+    {
+        bool? configured = CustomProviderPolicy.IsCustomChoice(entry.Backend)
+            ? _modelFallbackCustomBackends?.Contains(entry.Backend)
+            : null;
+        // The picker's catalog is newer while it polls; otherwise the card's own read.
+        var catalog = ModelFallbackCatalog(entry.Backend) is { IsSuccess: true, Stale: false } live
+            ? live
+            : _modelFallbackChecks.GetValueOrDefault(entry.Backend);
+        return ModelFallbackAvailability.Problem(entry, ProviderName(entry.Backend), configured, catalog);
     }
 
     /// <summary>The picker's provider groups: named custom providers, then every Models.dev provider.</summary>
@@ -75,6 +126,9 @@ public sealed partial class SettingsView
             var settings = await api.GetSettingsAsync();
             var custom = settings?.CustomProviders?
                 .Select(provider => new ModelsDevEntry(CustomProviderPolicy.Backend(provider.Id), provider.DisplayName)) ?? [];
+            _modelFallbackCustomBackends = settings is null
+                ? null
+                : new HashSet<string>(custom.Select(provider => provider.Id), StringComparer.OrdinalIgnoreCase);
             var modelsDev = await api.GetModelsDevAsync();
             await catalogs.SetModelsDevProvidersAsync(
                 custom.Concat(modelsDev.Select(entry => new ModelsDevEntry(entry.Id, entry.Name))).ToArray());
@@ -97,8 +151,11 @@ public sealed partial class SettingsView
             row.EffortLabel.Text = ModelFallbackEffortLabel(entry?.ReasoningEffort);
             row.Effort.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
             row.Effort.IsEnabled = !_modelFallbackSaving;
+            string? problem = entry is null ? null : ModelFallbackProblem(entry);
+            row.Warning.Text = problem ?? string.Empty;
+            row.Warning.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
             string ordinal = index == 0 ? "First fallback" : "Second fallback";
-            AutomationProperties.SetName(row.Pick, $"{ordinal}: {row.Label.Text}");
+            AutomationProperties.SetName(row.Pick, problem is null ? $"{ordinal}: {row.Label.Text}" : $"{ordinal}: {row.Label.Text}. {problem}");
             AutomationProperties.SetName(row.Effort, $"{ordinal} reasoning effort: {row.EffortLabel.Text}");
         }
 

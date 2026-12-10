@@ -53,6 +53,9 @@
         <!-- The user's background picture or video, under everything (Settings > Appearance). -->
         <controls:AppearanceBackdrop x:Name="AppearanceBackdrop" Grid.Row="0" Grid.RowSpan="2" />
 
+        <!-- The Nebula theme's moving sky; collapsed under every other theme. -->
+        <controls:NebulaSky x:Name="NebulaSky" Grid.Row="0" Grid.RowSpan="2" />
+
         <!-- Custom App TitleBar (Clean draggable titlebar) -->
         <Grid x:Name="AppTitleBar" Grid.Row="0" Height="40" Background="Transparent">
             <Grid.Resources>

@@ -258,7 +258,7 @@ internal sealed unsafe class BlackHoleRenderer : IDisposable
     }
 
     /// <summary>ISwapChainPanelNative::SetSwapChain, called through the panel's COM object.</summary>
-    private static void AttachToPanel(SwapChainPanel panel, IntPtr swapChain)
+    internal static void AttachToPanel(SwapChainPanel panel, IntPtr swapChain)
     {
         var iid = new Guid("63aad0b8-7c24-40ff-85a8-640d944cc325");
         var unknown = ((WinRT.IWinRTObject)panel).NativeObject.ThisPtr;

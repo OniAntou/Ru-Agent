@@ -157,12 +157,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         {
             "dark" => "dark",
             "dark-meteor" => "dark-meteor",
+            "nebula" => "nebula",
             _ => "light",
         };
         ThemeChanged?.Invoke(ThemeChoice switch
         {
             "dark" => UiTheme.Dark,
             "dark-meteor" => UiTheme.DarkMeteorShower,
+            "nebula" => UiTheme.Nebula,
             _ => UiTheme.Light,
         });
     }
@@ -1060,6 +1062,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         UiTheme.Dark => "dark",
         UiTheme.DarkMeteorShower => "dark-meteor",
+        UiTheme.Nebula => "nebula",
         _ => "light",
     };
 

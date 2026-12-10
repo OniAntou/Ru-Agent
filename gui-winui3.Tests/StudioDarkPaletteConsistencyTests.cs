@@ -19,6 +19,16 @@ public sealed class StudioDarkPaletteConsistencyTests
         Assert.NotEqual(meteor.Canvas, RuThemePalettes.StudioDark.Canvas);
     }
     [Fact]
+    public void NebulaPackIsItsOwnNavySet()
+    {
+        var nebula = RuThemePalettes.PaletteFor(UiTheme.Nebula);
+        string Hex(Windows.UI.Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+        Assert.Equal(new[] { "#0B1022", "#090D1C", "#151C36", "#EEF2FF", "#97A3C4", "#2A3558", "#1F2A4D", "#DCE6FF" },
+            new[] { nebula.Canvas, nebula.Sidebar, nebula.Surface, nebula.Ink, nebula.Muted, nebula.Line, nebula.AccentSoft, nebula.Accent }.Select(Hex));
+        Assert.True(RuThemePalettes.IsDark(UiTheme.Nebula));
+    }
+
+    [Fact]
     public void StartupAndRuntimeDefaultPacksAgreeAndKeepNeutralInteractionSurfaces()
     {
         var key = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Key";

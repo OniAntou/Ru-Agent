@@ -10,6 +10,7 @@ public sealed class RuControlColorsTests
     [InlineData(UiTheme.Light)]
     [InlineData(UiTheme.Dark)]
     [InlineData(UiTheme.DarkMeteorShower)]
+    [InlineData(UiTheme.Nebula)]
     public void Accent_surfaces_follow_the_pack(UiTheme theme)
     {
         var palette = RuThemePalettes.PaletteFor(theme);

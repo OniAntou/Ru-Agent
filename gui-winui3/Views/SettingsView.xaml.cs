@@ -181,7 +181,7 @@ namespace RuApp.Views
         {
             if (ThemeChoice == null) return;
             var current = ViewModel.ThemeChoice;
-            foreach (var segment in new[] { ThemeLightOption, ThemeDarkOption, ThemeDarkMeteorOption })
+            foreach (var segment in new[] { ThemeLightOption, ThemeDarkOption, ThemeDarkMeteorOption, ThemeNebulaOption })
                 segment.IsChecked = string.Equals(segment.Tag as string, current, StringComparison.OrdinalIgnoreCase);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(ThemeChoice, current);
             PlaceSegmentThumb(ThemeThumb);

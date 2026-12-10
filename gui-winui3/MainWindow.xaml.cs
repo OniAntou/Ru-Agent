@@ -227,6 +227,7 @@ namespace RuApp
             ApplyTitleBarTheme();
             RefreshNavColors();
             _chatView?.RefreshBackdropEffect();
+            NebulaSky.Refresh();
         }
 
         private void ApplyTitleBarTheme()
@@ -297,6 +298,7 @@ namespace RuApp
                 AttachNotifications(_agentController);
 
                 _chatView = new ChatView();
+                _chatView.ViewModeChanged += NebulaSky.Refresh;
                 _chatView.Initialize(
                     _apiService,
                     _composition.HarnessEvents,
@@ -739,6 +741,7 @@ namespace RuApp
             DisposeCustomizeView();
             StopSessionTitleWaves();
             WelcomeOverlay?.Dispose();
+            NebulaSky.Dispose();
             Shell.Close();
             _startup.Cancel();
             _sessionsTimer?.Stop();

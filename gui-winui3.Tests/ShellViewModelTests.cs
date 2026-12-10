@@ -307,6 +307,7 @@ public sealed class ShellViewModelTests : IDisposable
     [InlineData(UiTheme.Dark, UiTheme.Light)]
     [InlineData(UiTheme.Light, UiTheme.Dark)]
     [InlineData(UiTheme.DarkMeteorShower, UiTheme.Dark)]
+    [InlineData(UiTheme.Nebula, UiTheme.Dark)]
     public void The_theme_button_flips_the_plain_pair_and_persists(UiTheme from, UiTheme to)
     {
         var store = new UiThemePreferenceStore(Path.Combine(_root, "ui-preferences.json"));

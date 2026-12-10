@@ -13,6 +13,7 @@ public sealed partial class MainWindow
 {
     /// <summary>The sidebar keeps some of its own tint over a background so the two areas stay distinct.</summary>
     private const double SidebarOpacityOverBackground = 0.55;
+    private const double SidebarOpacityOverSky = 0.7;
 
     /// <summary>The fills on the chat and docked side panel that follow the panel opacity over a background.</summary>
     private static readonly string[] BackdropSurfaceBrushKeys =
@@ -30,6 +31,7 @@ public sealed partial class MainWindow
         VisibilityChanged += (_, args) => AppearanceBackdrop.SetWindowVisible(args.Visible);
         // The startup theme write already used these colors.
         _appliedAppearance = Appearance.Current;
+        InitializeNebula();
         ApplyAppearance();
     }
 
@@ -63,12 +65,25 @@ public sealed partial class MainWindow
         if (colorsChanged && _hasAppliedTheme) ApplyThemeCore(CurrentTheme);
 
         AppearanceBackdrop.Apply(preferences, Appearance.BackgroundPath);
+        ApplySurfaceOpacity();
+        ApplySidebarSide(preferences.SidebarSide);
+        NebulaSky.Refresh();
+    }
+
+    /// <summary>
+    /// Thins the panels over whatever is behind them: the user's picture, else the Nebula
+    /// sky as it fades, else nothing. The one writer of these shared brushes' opacity.
+    /// </summary>
+    private void ApplySurfaceOpacity()
+    {
+        var preferences = Appearance.Current;
         bool showing = AppearanceBackdrop.IsShowing;
-        SetBrushOpacity("RuBackdropCanvasBrush", showing ? 0 : 1);
-        SetBrushOpacity("RuBackdropSidebarBrush", showing ? SidebarOpacityOverBackground : 1);
+        double sky = NebulaSky.Presence;
+        SetBrushOpacity("RuBackdropCanvasBrush", showing || sky > 0 ? 0 : 1);
+        SetBrushOpacity("RuBackdropSidebarBrush",
+            showing ? SidebarOpacityOverBackground : 1 - (1 - SidebarOpacityOverSky) * sky);
         double surfaceOpacity = showing ? preferences.PanelOpacity : 1;
         foreach (var key in BackdropSurfaceBrushKeys) SetBrushOpacity(key, surfaceOpacity);
-        ApplySidebarSide(preferences.SidebarSide);
     }
 
     /// <summary>A file that no longer decodes falls back to no background rather than a blank window.</summary>

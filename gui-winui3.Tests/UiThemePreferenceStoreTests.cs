@@ -47,6 +47,15 @@ public sealed class UiThemePreferenceStoreTests : IDisposable
         Assert.Equal(UiTheme.DarkMeteorShower, store.Load());
     }
 
+    [Fact]
+    public void TrySave_and_load_round_trip_nebula_theme()
+    {
+        var store = new UiThemePreferenceStore(Path.Combine(_root, "ui-preferences.json"));
+
+        Assert.True(store.TrySave(UiTheme.Nebula));
+        Assert.Equal(UiTheme.Nebula, store.Load());
+    }
+
     [Theory]
     [InlineData("StarryNight")]
     [InlineData("starry-night")]

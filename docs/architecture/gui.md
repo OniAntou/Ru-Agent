@@ -476,11 +476,20 @@ like paths or URIs, and background names Ru did not generate fall back to defaul
   A video plays muted and looped, pauses while the window is hidden, and holds still
   when Windows animations are off. A file that fails to decode clears the background.
 - **Colors.** Overrides are stored per base theme (`lightColors`, `darkColors`; Dark and
-  Meteor Shower share the dark set) as `#RRGGBB`. `AppearancePalette.Build` lays them over
+  Meteor Shower and Nebula share the dark set) as `#RRGGBB`. `AppearancePalette.Build` lays them over
   the theme pack, derives the colors the user did not pick, and applies a contrast floor:
   text at 4.5:1 against canvas, cards and sidebar, secondary text and accent at 3:1 against
   the canvas. The result is written through `RuThemePalettes.Apply(theme, palette)`, so the
-  theme toggle, title bar and Meteor backdrop still key off the `UiTheme` enum.
+  theme toggle, title bar, Meteor backdrop and Nebula sky still key off the `UiTheme` enum.
+- **Nebula sky.** `NebulaSky` sits under the whole window and draws with Direct3D 11
+  (`NebulaRenderer`, `NebulaShader`; the meteor motion is `NebulaMeteors`). The shell shows
+  it only for an empty conversation under the Nebula theme with no user background, and
+  it fades out on the first message. While it shows, the canvas brush is clear and the
+  sidebar thins to 0.7; `ApplySurfaceOpacity` is the one writer of those opacities. The
+  clouds are drawn at up to half resolution about 15 times a second, the stars once per
+  size, and frames at about 30. It stops while the window is hidden, frees its GPU objects
+  when not wanted, shows one still frame without meteors when Windows animations are off,
+  and after a GPU failure traces `[Nebula]` and leaves the plain theme.
 - **Fonts and corners.** `AppearanceResources.ApplyAtStartup` replaces `RuUiFontFamily`,
   `RuDisplayFontFamily`, `RuMonoFontFamily` and the corner tokens before the first window
   is built, because XAML reads them with `StaticResource`. App.xaml styles that already
@@ -601,7 +610,7 @@ surface, with no visible divider in idle, hover or drag states. The native resiz
 cursor and keyboard focus indicator remain available. A 1 px column with negative
 margins clips a UserControl's pointer target.
 The removed Starry Night preference resolves to plain Dark;
-only Light, Dark and Meteor Shower remain selectable.
+only Light, Dark, Meteor Shower and Nebula remain selectable.
 Settings navigation scrolls horizontally in narrow mode and vertically in the
 wide sidebar; category buttons can grow with text scaling. The command palette
 uses a 620 px maximum width, safe viewport margins and a height bounded by the

@@ -357,6 +357,20 @@ namespace RuApp.Views
             UpdateWelcomeHero(Messages.Count > 0);
             ApplySidePanelState();
             RefreshBackdropEffect();
+            ViewModeChanged?.Invoke();
+        }
+
+        /// <summary>The conversation went from empty to started or back.</summary>
+        public event Action? ViewModeChanged;
+
+        public bool IsEmptyConversation => Messages.Count == 0;
+
+        /// <summary>Where the greeting is drawn, or null before it has a layout.</summary>
+        public Windows.Foundation.Rect? GreetingBounds(UIElement relativeTo)
+        {
+            if (WelcomeHeroPanel is not { ActualWidth: > 0, ActualHeight: > 0 } hero) return null;
+            return hero.TransformToVisual(relativeTo)
+                .TransformBounds(new Windows.Foundation.Rect(0, 0, hero.ActualWidth, hero.ActualHeight));
         }
 
         /// <summary>

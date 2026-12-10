@@ -6,7 +6,8 @@ public enum UiTheme
 {
     Light,
     Dark,
-    DarkMeteorShower
+    DarkMeteorShower,
+    Nebula
 }
 
 public sealed class UiThemePreferenceStore

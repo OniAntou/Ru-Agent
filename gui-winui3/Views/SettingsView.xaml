@@ -588,7 +588,7 @@
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                     <TextBlock Text="Appearance" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Light, Dark, or Meteor Shower (dark with falling stars)" Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock Text="Light, Dark, Meteor Shower (dark with falling stars) or Nebula (a moving night sky)" Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <Border x:Name="ThemeChoice" Grid.Column="1"
                                         VerticalAlignment="Center"
@@ -640,6 +640,10 @@
                                                       Style="{StaticResource ThemeSegment}"
                                                       Click="OnThemeOptionClick"
                                                       AutomationProperties.Name="Dark Meteor Shower theme" />
+                                        <ToggleButton x:Name="ThemeNebulaOption" Content="Nebula" Tag="nebula"
+                                                      Style="{StaticResource ThemeSegment}"
+                                                      Click="OnThemeOptionClick"
+                                                      AutomationProperties.Name="Nebula theme" />
                                     </StackPanel></Grid>
                                 </Border>
                             </Grid>

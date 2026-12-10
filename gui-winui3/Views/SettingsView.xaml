@@ -321,7 +321,7 @@
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="48">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <!-- The order Ru tries the models in. -->
-                                    <Border Width="22" Height="22" CornerRadius="11" VerticalAlignment="Center"
+                                    <Border Width="22" Height="22" CornerRadius="{StaticResource AppPillCornerRadius}" VerticalAlignment="Center"
                                             Background="{StaticResource RuAccentSoftBrush}">
                                         <TextBlock Text="1" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
                                                    Foreground="{StaticResource RuMutedBrush}"
@@ -388,7 +388,7 @@
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="48">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <!-- The order Ru tries the models in. -->
-                                    <Border Width="22" Height="22" CornerRadius="11" VerticalAlignment="Center"
+                                    <Border Width="22" Height="22" CornerRadius="{StaticResource AppPillCornerRadius}" VerticalAlignment="Center"
                                             Background="{StaticResource RuAccentSoftBrush}">
                                         <TextBlock Text="2" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
                                                    Foreground="{StaticResource RuMutedBrush}"

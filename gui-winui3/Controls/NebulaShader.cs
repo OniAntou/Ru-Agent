@@ -105,6 +105,7 @@ float4 PSClouds(Full input) : SV_Target
     float glow = exp(-t * t / (w * w * 16));
     float3 L = float3(0.010, 0.026, 0.110) * glow * (0.6 + 0.7 * hue);
     L += float3(0.040, 0.080, 0.240) * halo * (0.25 + 1.2 * hue);
+    L += float3(0.020, 0.110, 0.130) * halo * (1 - core) * smoothstep(0.35, 0.7, fine);
     float3 lit = lerp(float3(0.10, 0.32, 1.00), float3(0.86, 0.95, 1.15), cl * cl);
     L += lit * core * (0.18 + 1.9 * cl) * (0.45 + 1.1 * fine);
     float bulge = exp(-(s - 0.66) * (s - 0.66) / 0.09) * exp(-t * t / (w * w * 0.8));
@@ -186,8 +187,14 @@ float4 PSSky(Full input) : SV_Target
     float2 window = input.Position.xy * DipsPerPixel;
     float4 sky = Clouds.Sample(LinearClamp, window / TargetSize);
     float3 col = sky.rgb + Stars.Load(int3(input.Position.xy, 0)).rgb * sky.a;
+    // A film grade: muted, cooler shadows, a gentle S-curve, and a vignette that pulls the eye in.
+    float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+    col = lerp(lerp(luma * float3(0.78, 0.84, 1.12), col, 0.72), col, smoothstep(0.18, 0.6, luma));
+    col = pow(saturate(col), 1.12) * 1.08;
+    float2 v = (window / TargetSize - float2(0.55, 0.42)) * float2(1.0, 1.25);
+    col *= 1 - 0.62 * smoothstep(0.10, 0.62, dot(v, v));
     col = lerp(col, Canvas.rgb, 0.45 * (1 - smoothstep(36.0, 56.0, window.y)));
-    col += (Hash(input.Position.xy) - 0.5) / 200;
+    col += (Hash(input.Position.xy) - 0.5) / 160;
     return float4(col, 1);
 }
 
@@ -236,7 +243,7 @@ SpriteOut VSSprite(uint vertex : SV_VertexID, uint instance : SV_InstanceID)
         // Heads sit at the arc's start angle minus the distance travelled; twinkles are given directly.
         float angle = sprite.Arc.w - head / sprite.Arc.z;
         p = sprite.Color.w > 1.5 ? sprite.Arc.xy : sprite.Arc.xy + float2(cos(angle), sin(angle)) * sprite.Arc.z;
-        float size = sprite.Color.w > 1.5 ? width : width * 5;
+        float size = sprite.Color.w > 1.5 ? width : width * 9;
         float2 corner = float2((vertex & 1) ? 1 : -1, (vertex & 2) ? 1 : -1) * size;
         p += corner;
         o.Local = float4(corner, width, size);
@@ -268,14 +275,14 @@ float4 PSSprite(SpriteOut i) : SV_Target
         return float4(glow * i.Alpha, 0);
     }
 
-    float3 light = d < 0.14 ? lerp(float3(0.9, 0.9, 0.9), color * 0.8, d / 0.14)
-                 : d < 0.4 ? lerp(color * 0.8, color * 0.2, (d - 0.14) / 0.26)
-                 : color * 0.2 * saturate((1 - d) / 0.6);
+    // A white-hot core in a coloured bloom that fades out before the quad's edge.
+    float3 light = 1.1 * exp(-d * d / 0.003) + color * (1.3 * exp(-d * d / 0.015) + 0.55 * exp(-d * d / 0.07));
+    light *= saturate((1 - d) / 0.35);
     // The four-point sparkle.
-    float arm = i.Local.z * 4.2;
+    float arm = i.Local.z * 6.5;
     float cross_ = max(saturate(1 - (abs(offset.x) / arm + abs(offset.y) / 0.6)),
                        saturate(1 - (abs(offset.y) / arm + abs(offset.x) / 0.6)));
-    light += float3(1.0, 0.96, 0.92) * saturate(cross_ * 3) * 0.75;
+    light += lerp(float3(1.0, 0.97, 0.94), color, 0.3) * saturate(cross_ * 3) * 0.8;
     return float4(light * i.Alpha, 0);
 }
 """;

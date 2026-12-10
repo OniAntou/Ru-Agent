@@ -23,8 +23,8 @@ internal struct NebulaSprite
 /// </summary>
 internal sealed class NebulaMeteors
 {
-    public const int Capacity = 480;
-    public const int FaintCount = 150, BrightCount = 16, TwinkleCount = 16;
+    public const int Capacity = 640;
+    public const int FaintCount = 210, BrightCount = 22, TwinkleCount = 16;
     private const float StraightRadius = 6000;
 
     private static readonly Vector3[] Tints =
@@ -136,9 +136,9 @@ internal sealed class NebulaMeteors
             Bends = bends,
             Life = life,
             Age = aged * life,
-            Length = bright ? Pick(260, 420) : Pick(70, 240),
+            Length = bright ? Pick(300, 520) : Pick(90, 320),
             Speed = bright ? Pick(130, 220) : Pick(110, 210),
-            Width = bright ? Pick(2, 3) : Pick(0.8f, 1.6f),
+            Width = bright ? Pick(1.8f, 2.8f) : Pick(0.7f, 1.4f),
             Alpha = bright ? Pick(0.85f, 1) : Pick(0.34f, 0.88f),
             Color = bright ? Tints[_brightSpawned++ % Tints.Length] : FaintColor(),
         };

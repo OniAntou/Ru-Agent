@@ -239,12 +239,6 @@ A subagent the user asked, in their own words, to keep running after the main ag
 Implementation: [ADR 0045](docs/adr/0045-detached-background-subagents.md), [operations](docs/operations/subagents.md#detached-background-children).
 _Avoid_: a cloud or background service, a setting the model can enable, or extra permission for the child
 
-
-**Evolution Run** (proposed, not implemented):
-An ordinary `standard` run, off by default, that works in a private worktree of one user-named Ru source checkout and ends in an Evolution Candidate: a local `evolve/<id>` branch with an evidence report. A deterministic scope guard and a receipt-based fitness gate decide whether the candidate is kept; the owner reviews and merges it. It never merges, pushes, updates an installed product or writes the checkout's working tree.
-Implementation: [ADR 0046](docs/adr/0046-self-evolution-runs.md).
-_Avoid_: a new execution authority, self-updating binaries, a benchmark score as proof of improvement, automatic merge
-
 **Advisor**:
 A second provider/model the user selects for one session with `/advisor` in the TUI or the desktop composer (a new session has none) and the session's new root runs pin as `_ru_advisor_v1` (or as unavailable, or as none selected). The user may instead name a model or effort in their request, which the main model relays. The main model calls the Host-intercepted `advisor` tool when it chooses, and the Host recommends a consultation once before a root run finishes, never making one itself; the Host sends the run's quoted active context, without provider-native blocks or images, to that model in one tool-less request and returns the advice as an ordinary tool result. Advice is untrusted input and grants nothing; children never consult.
 Implementation: [agent tools](docs/operations/agent-tools.md#advisor), [ADR 0047](docs/adr/0047-advisor-consultation.md).

@@ -237,18 +237,15 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
   outline-offset: 3px;
 }
 
-/* Every other section sits on a tint band, so the page changes rhythm as it scrolls. */
+/* The bench and the terminal sit on a tint band, so the page changes rhythm as it scrolls. */
 .bench,
-.providers,
-.steps {
+.terminal {
   background: var(--ru-tint);
 }
 
 .desk .features,
 .desk .native,
-.desk .terminal,
-.desk .providers,
-.desk .steps {
+.desk .terminal {
   padding-bottom: clamp(3.5rem, 7vw, 5.5rem);
 }
 
@@ -400,15 +397,8 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
   padding-bottom: clamp(3.5rem, 6vw, 5.5rem);
 }
 
-.window--hero {
-  position: relative;
-  z-index: 1;
-  max-width: min(72rem, 100%);
-  margin: clamp(2.4rem, 4vw, 3.4rem) auto 0;
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .window--hero {
+  .hero .window--stage {
     animation: window-rise 1100ms cubic-bezier(0.16, 1, 0.3, 1) 520ms backwards;
   }
 
@@ -424,25 +414,20 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
   font-size: 0.92rem;
 }
 
-.hero__demo {
-  margin: 1rem auto 0;
-  max-width: 44rem;
-  font-size: 0.9rem;
-  color: var(--ru-ink-3);
-}
-
 /* ------------------------------------------------------------------ replay */
 
+/* The replay sits in the hero: the window plays one real run and the Ask, Watch and Done beats follow
+   it in a row underneath, each filling its top rule as its phase plays. */
 .replay {
   position: relative;
-  max-width: var(--desk-max);
-  margin: 0 auto;
-  padding: clamp(4.5rem, 9vw, 7.5rem) var(--desk-pad) 0;
-  display: grid;
-  gap: 2.4rem;
+  max-width: min(72rem, 100%);
+  margin: clamp(2.4rem, 4vw, 3.4rem) auto 0;
+  text-align: left;
 }
 
 .window--stage {
+  position: relative;
+  z-index: 1;
   background: #1a1a1a;
 }
 
@@ -463,35 +448,36 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
 }
 
 .replay__steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(1.4rem, 3vw, 2.6rem);
   list-style: none;
-  margin: 0;
+  margin: 2.2rem 0 0;
   padding: 0;
 }
 
 .beat {
   position: relative;
-  padding: 1.6rem 0 1.7rem 1.5rem;
-  border-top: 1px solid var(--ru-rule);
+  padding: 1.3rem 0 0.4rem;
   transition: opacity 360ms var(--ru-ease);
 }
 
-.beat::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 1.7rem;
-  bottom: 1.8rem;
-  width: 2px;
-  background: var(--ru-rule);
-}
-
+.beat::before,
 .beat::after {
   content: "";
   position: absolute;
   left: 0;
-  top: 1.7rem;
-  width: 2px;
-  height: calc((100% - 3.5rem) * var(--fill, 0));
+  top: 0;
+  height: 2px;
+}
+
+.beat::before {
+  right: 0;
+  background: var(--ru-rule);
+}
+
+.beat::after {
+  width: calc(100% * var(--fill, 0));
   background: var(--ru-ink);
 }
 
@@ -519,42 +505,24 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
 }
 
 .beat h3 {
-  font-size: 1.35rem;
-  line-height: 1.2;
+  font-size: 1.2rem;
+  line-height: 1.25;
 }
 
 .beat p:not(.beat__label) {
   max-width: 44ch;
-  margin: 0.8rem 0 0;
+  margin: 0.7rem 0 0;
+  font-size: 0.96rem;
   color: var(--ru-ink-2);
 }
 
 .replay__caption {
-  padding-top: 1.2rem;
+  grid-column: 1 / -1;
+  margin-top: 1.6rem;
+  padding-top: 1rem;
   border-top: 1px solid var(--ru-rule);
   font-size: 0.88rem;
   color: var(--ru-ink-3);
-  max-width: 44ch;
-}
-
-@media (min-width: 64em) {
-  .replay {
-    grid-template-columns: minmax(18rem, 0.36fr) minmax(0, 1fr);
-    column-gap: clamp(2rem, 4vw, 4rem);
-    align-items: start;
-  }
-
-  .replay__stage {
-    grid-column: 2;
-    grid-row: 1;
-    position: sticky;
-    top: 5.5rem;
-  }
-
-  .replay__steps {
-    grid-column: 1;
-    grid-row: 1;
-  }
 }
 
 /* ------------------------------------------------------------------ shared band title */
@@ -576,8 +544,6 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
 .install,
 .bench,
 .features,
-.providers,
-.steps,
 .faq {
   max-width: var(--desk-max);
   margin: 0 auto;
@@ -618,6 +584,18 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
   max-width: 36ch;
   font-size: 0.98rem;
   color: var(--ru-ink-2);
+}
+
+/* The providers run the full width under the native list, as the last part of the same section. */
+.native__providers {
+  grid-column: 1 / -1;
+  margin-top: clamp(3rem, 6vw, 4.5rem);
+}
+
+.native__sub,
+.install__then {
+  font-size: 1.35rem;
+  line-height: 1.2;
 }
 
 /* ------------------------------------------------------------------ modes */
@@ -843,8 +821,12 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
   border-color: var(--ru-brand);
 }
 
+.install__then {
+  margin-top: clamp(2.6rem, 5vw, 3.6rem);
+}
+
 .install__next {
-  margin: 1.6rem 0 0;
+  margin: 2rem 0 0;
   color: var(--ru-ink-2);
 }
 
@@ -1276,39 +1258,6 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
   }
 }
 
-/* ------------------------------------------------------------------ at a glance */
-
-.facts {
-  max-width: var(--desk-max);
-  margin: 0 auto;
-  padding: clamp(2.5rem, 5vw, 4rem) var(--desk-pad) 0;
-}
-
-.facts dl {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0 2rem;
-  margin: 0;
-  border-top: 1px solid var(--ru-rule);
-}
-
-.facts dl > div {
-  padding: 1.1rem 0 0;
-}
-
-.facts dt {
-  font-weight: 600;
-  font-size: 0.98rem;
-  color: var(--ru-ink);
-}
-
-.facts dd {
-  margin: 0.3rem 0 0;
-  font-size: 0.92rem;
-  line-height: 1.5;
-  color: var(--ru-ink-2);
-}
-
 /* ------------------------------------------------------------------ features */
 
 .feature {
@@ -1660,9 +1609,9 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
 }
 
 @media (max-width: 60em) {
-  .facts dl,
-  .steps__list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .steps__list,
+  .replay__steps {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .feature {
@@ -1679,9 +1628,4 @@ html[data-ru-theme="dark"] .theme-switch .i-sun {
   }
 }
 
-@media (max-width: 36em) {
-  .facts dl,
-  .steps__list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+

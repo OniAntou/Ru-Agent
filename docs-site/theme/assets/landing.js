@@ -1,6 +1,6 @@
 /*
- * The cover's behaviour: the rebuilt Ru window (ru-app.js) as a still in the hero and as a playing run in
- * the replay, whose phases drive the Ask, Watch and Done beats; the headline's word-by-word entrance; the
+ * The cover's behaviour: the rebuilt Ru window (ru-app.js) playing one real run in the hero, whose phases
+ * drive the Ask, Watch and Done beats; the headline's word-by-word entrance; the
  * one-time reveal of sections on scroll; the bar's scrolled state; and the install copy button. With
  * reduced motion everything is shown at rest.
  */
@@ -8,12 +8,6 @@
   "use strict";
 
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-  // The hero holds a scripted, clickable copy of the app (sessions, New Chat, panels, a fixed reply).
-  function initHero() {
-    var host = document.querySelector('[data-ru-app="live"]');
-    if (host && window.RuApp) window.RuApp.mount(host, { mode: "live" });
-  }
 
   // The replay plays the run while it is in view; the beats follow its phases and can jump to them.
   function initReplay() {
@@ -71,9 +65,9 @@
   function initReveal() {
     if (reduceMotion.matches || !("IntersectionObserver" in window)) return;
     var targets = document.querySelectorAll(
-      ".replay__stage, .replay__steps, .band-title, .native__list > div, .modes__lede, .modes__dial li, .limits, " +
+      ".band-title, .native__list > div, .modes__lede, .modes__dial li, .limits, " +
       ".terminal__copy, .window--term, .install__card, .install__next, .bench__head, .bench__chart, .bench__idle, .closer__inner, " +
-      ".facts, .feature, .providers__lede, .providers__list, .providers__note, .steps__list > li, .faq__list"
+      ".feature, .providers__lede, .providers__list, .providers__note, .steps__list > li, .faq__list"
     );
     document.documentElement.classList.add("has-reveal");
     var io = new IntersectionObserver(
@@ -165,7 +159,6 @@
 
   function init() {
     initHeadline();
-    initHero();
     initReplay();
     initReveal();
     initBar();

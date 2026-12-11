@@ -234,6 +234,8 @@ def stage(destination: Path) -> dict[str, int]:
     manual = destination / "_manual"
     shutil.copytree(THEME / "assets", manual)
     shutil.copy2(ROOT / "docs" / "assets" / "wordmark-clean.svg", manual / "wordmark.svg")
+    # The tab icon is the desktop app's own icon, so the site and the app share one mark.
+    shutil.copy2(ROOT / "gui-winui3" / "Assets" / "AppIcon.ico", manual / "favicon.ico")
     # The cover's interactive parts (docs-site/web, built with `npm run build`); the site works without them.
     if (WEB_DIST / "cover.js").is_file():
         shutil.copytree(WEB_DIST, manual / "cover")
@@ -375,6 +377,7 @@ def write_config(staged_root: Path, config_path: Path, nav: list) -> None:
     base["nav"] = nav
     base["theme"]["custom_dir"] = str(THEME / "overrides")
     base["theme"]["logo"] = "_manual/wordmark.svg"
+    base["theme"]["favicon"] = "_manual/favicon.ico"
     base["extra_css"] = [FONTS, "_manual/manual.css"]
     base["extra_javascript"] = ["_manual/manual.js"]
     base["extra"] = {"cover_bundle": (WEB_DIST / "cover.js").is_file()}

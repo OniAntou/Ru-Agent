@@ -174,8 +174,9 @@ read as trying to look luxurious. Neither is wanted; the product's own picture c
   On white, green text uses the deeper #006b36. The wordmark is a CSS mask (`.brand`) over `wordmark.svg`,
   so it takes the ink of its ground.
 - **The window** is the only element with a deep shadow. Hero: kicker line, headline, lede, one primary
-  action, then the app window.
-- **The replay.** The window is an HTML rebuild of the app (`theme/assets/ru-app.js`, `ru-app.css`, dark
+  action, then the replay window with the Ask, Watch and Done beats in a row under it. The app window
+  appears once on the cover (owner direction, 2026-12-12).
+- **The replay.** The hero window is an HTML rebuild of the app (`theme/assets/ru-app.js`, `ru-app.css`, dark
   tokens from `gui-winui3/App.xaml`, lengths measured against real 1584x992 captures, structure re-synced to
   the XAML and a live capture on 2026-12-07: flat New Chat, sentence-case sidebar sections, borderless
   composer with the workspace chip, right-aligned user bubble, "Worked for" disclosure with the app's recap
@@ -185,20 +186,19 @@ read as trying to look luxurious. Neither is wanted; the product's own picture c
   `prefers-reduced-motion` it shows the finished run at rest.
 - **Theme.** A sun/moon button in the bar switches light and dark; the choice is saved in `localStorage`
   and defaults to the system setting. Every cover colour is a `--ru-*` token in `landing.css`; the app window
-  and terminal stay dark in both themes. Bench, providers and steps sit on a tint band for rhythm.
+  and terminal stay dark in both themes. The bench and the terminal sections sit on a tint band for rhythm.
 - **Islands.** `docs-site/web` (Vite, React) builds `cover.js`/`cover.css` into `web/dist`, which
   `build.py` copies to `_manual/cover`. Static HTML stays as the no-JS fallback; the islands add a clickable
   permission prompt and the permission-mode switch with the real allow/ask/deny table. Without `web/dist`
   the cover still builds and works. Never show behaviour in an island that the app does not have.
-- **The hero window is clickable.** `RuApp.mount(el, {mode: "live"})` makes it a scripted copy of the app:
-  sessions in two workspaces, New Chat, folding sidebar sections and panels, a Session panel with the
-  files changed, and a composer that streams a few steps and then one fixed reply. Nothing runs, and a note
-  under the window says so. Session content is sample text in `ru-app.js`; keep it plausible and never present
-  it as a real run (only session one is the recorded run).
 - **Rebuilt, not invented.** The owner chose (2026-11-17) a crisp HTML rebuild over blurry 1x captures. Its
   content is one real run's prompt, steps and reply, and the caption says it is rebuilt; never add UI or
   results the app does not produce.
-- **Measured, then close.** After the replay, "Light on your machine" charts Ru's terminal app against
+- **Sections, in order.** Hero with the replay; what it does (five features); the bench; "Built for
+  Windows" with the providers as its second half; permission modes and limits; the terminal UI; install, with
+  the three first-task steps under the two install cards; questions; the closing band. Nothing is said
+  twice: the "at a glance" row was dropped because these sections already carry each of its facts.
+- **Measured, then close.** After the features, "Light on your machine" charts Ru's terminal app against
   other terminal agents (install size, memory while idle, time to a ready prompt) as three small multiples,
   one scale each, rows in a fixed order with Ru first. Ru's bar is the only green mark; the others are
   neutral and named on every row, with values labelled and a full table under "See every number". Every

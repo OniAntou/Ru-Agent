@@ -17,25 +17,11 @@ hide:
 <a class="hero__alt" href="#install">or install the CLI</a>
 </div>
 </div>
-<div class="window window--hero ra-host" data-ru-app="live">
-<noscript><img src="_manual/shots/desktop-steps.png" width="1584" height="992" alt="The Ru desktop app working on a task."></noscript>
-</div>
-<p class="hero__demo">Try it: type a prompt, press New Chat, open another session, fold the panels. It is a scripted demo, so nothing runs.</p>
-</section>
-
-<section class="facts" aria-label="At a glance">
-<dl>
-<div><dt>Native Windows app</dt><dd>WinUI 3 on Windows x64, plus a full-screen terminal UI.</dd></div>
-<div><dt>Your model, your key</dt><dd>Keys live in Windows Credential Manager. No Ru account.</dd></div>
-<div><dt>You set the limits</dt><dd>Three permission modes, workspace trust and per-action approvals.</dd></div>
-<div><dt>Open source</dt><dd>MIT licence. Preview builds, unsigned, from GitHub releases.</dd></div>
-</dl>
-</section>
-
-<section class="replay" aria-labelledby="replay-title">
-<h2 id="replay-title" class="visually-hidden">One real task, start to finish</h2>
+<div class="replay">
+<h2 class="visually-hidden">One real task, start to finish</h2>
 <div class="replay__stage">
 <figure class="window window--stage">
+<noscript><img src="_manual/shots/desktop-steps.png" width="1584" height="992" alt="The Ru desktop app working on a task."></noscript>
 <div class="ra-host" data-ru-app="play" role="img" aria-label="The Ru desktop app replaying a real run: the prompt is typed and sent, steps stream into the activity feed, and the finished, checked reply lands."></div>
 <div class="replay__progress" aria-hidden="true"><span></span></div>
 </figure>
@@ -58,6 +44,7 @@ hide:
 </li>
 <li class="replay__caption">Rebuilt in HTML to match the current desktop app. The prompt, steps and reply are from a real Ru 0.1.3 Preview run on a demo project, sped up; the real task took about a minute.</li>
 </ol>
+</div>
 </section>
 
 <section class="features" aria-labelledby="features-title">
@@ -195,10 +182,8 @@ hide:
 <div><dt>A terminal that knows PowerShell</dt><dd>Commands run as you, in your workspace, with output streamed into the conversation and long jobs moved to the background.</dd></div>
 <div><dt>Your history stays home</dt><dd>Sessions, run history and workspace state live on your machine. Prompts and tool results go to the provider you select; web search and fetch make their own requests when you use them.</dd></div>
 </dl>
-</section>
-
-<section class="providers" aria-labelledby="providers-title">
-<h2 id="providers-title" class="band-title">Bring the model you already use.</h2>
+<div class="native__providers">
+<h3 class="native__sub">Bring the model you already use.</h3>
 <p class="providers__lede">Ru has no model of its own. Pick a provider in Settings, add your key, and choose a model beside the message box.</p>
 <ul class="providers__list">
 <li><b>OpenAI</b><span>API key</span></li>
@@ -208,6 +193,7 @@ hide:
 <li><b>Custom endpoint</b><span>Any OpenAI-compatible server, keyless works</span></li>
 </ul>
 <p class="providers__note">Ru never switches provider, model, key or reasoning effort on its own. If a request fails, the run ends with a named error.</p>
+</div>
 </section>
 
 <section class="modes" aria-labelledby="modes-title">
@@ -238,15 +224,6 @@ hide:
 </figure>
 </section>
 
-<section class="steps" aria-labelledby="steps-title">
-<h2 id="steps-title" class="band-title">From download to first task.</h2>
-<ol class="steps__list">
-<li><h3>Install</h3><p>Run the Desktop installer, or the one-line CLI install below. The .NET SDK is only needed to build from source.</p><a href="docs/guide/install/">Install Ru</a></li>
-<li><h3>Connect a provider</h3><p>Settings &rsaquo; Models &amp; Providers: pick the provider, paste the key, test the connection.</p><a href="docs/guide/first-task/">Connect a provider</a></li>
-<li><h3>Open a project and ask</h3><p>Open a folder, review the workspace trust prompt, and start small: ask Ru to explain how the project handles configuration before changing anything.</p><a href="docs/guide/first-task/">Run your first task</a></li>
-</ol>
-</section>
-
 <section class="install" id="install" aria-labelledby="install-title">
 <h2 id="install-title" class="band-title">Get Ru on your machine.</h2>
 <div class="install__grid">
@@ -265,7 +242,13 @@ hide:
 <p class="install__after">Then open a new terminal and run <code>ru</code>.</p>
 </div>
 </div>
-<p class="install__next">First time? <a href="docs/guide/install/">Install</a>, <a href="docs/guide/first-task/">connect a provider and run your first task</a>, then read <a href="docs/guide/permissions/">permissions and approvals</a>. Building from source: <a href="overview/#quick-start">Quick start</a>.</p>
+<h3 class="install__then">Then, from download to first task</h3>
+<ol class="steps__list">
+<li><h3>Install</h3><p>Run the Desktop installer, or the one-line CLI install above. The .NET SDK is only needed to build from source.</p><a href="docs/guide/install/">Install Ru</a></li>
+<li><h3>Connect a provider</h3><p>Settings &rsaquo; Models &amp; Providers: pick the provider, paste the key, test the connection.</p><a href="docs/guide/first-task/">Connect a provider</a></li>
+<li><h3>Open a project and ask</h3><p>Open a folder, review the workspace trust prompt, and start small: ask Ru to explain how the project handles configuration before changing anything.</p><a href="docs/guide/first-task/">Run your first task</a></li>
+</ol>
+<p class="install__next">Building from source? See the <a href="overview/#quick-start">Quick start</a>.</p>
 </section>
 
 <section class="faq" aria-labelledby="faq-title">

@@ -392,15 +392,29 @@ public sealed class AnthropicMessagesModelProvider : IModelProvider, IModelReque
             messages.Add(new JsonObject { ["role"] = "user", ["content"] = request.Prompt });
         }
 
+        var cached = UsesAutomaticPromptCache(request.Endpoint);
+        var marked = UsesExplicitPromptCache(request.Endpoint);
+        if (marked) MarkLastBlock(messages);
         var body = new JsonObject
         {
             ["model"] = request.Model,
-            ["system"] = request.SystemPrompt,
+            // Tools and system render first and never change within a run. An explicit marker
+            // at their end gives them a read point that survives any rewrite of the history
+            // (compaction, a dropped snapshot, a carried chain starting over) and a turn longer
+            // than the automatic breakpoint's lookback.
+            ["system"] = (cached || marked) && !string.IsNullOrEmpty(request.SystemPrompt)
+                ? new JsonArray(new JsonObject
+                {
+                    ["type"] = "text",
+                    ["text"] = request.SystemPrompt,
+                    ["cache_control"] = new JsonObject { ["type"] = "ephemeral" },
+                })
+                : request.SystemPrompt,
             ["messages"] = messages,
             ["stream"] = true,
             ["max_tokens"] = request.MaximumOutputTokens!.Value,
         };
-        if (UsesAutomaticPromptCache(request.Endpoint))
+        if (cached)
             body["cache_control"] = new JsonObject { ["type"] = "ephemeral" };
         if (request.Settings["thinking"] is JsonObject thinking) body["thinking"] = (JsonObject)thinking.DeepClone();
         if (request.Settings["output_config"] is JsonObject oc) body["output_config"] = (JsonObject)oc.DeepClone();
@@ -434,13 +448,50 @@ public sealed class AnthropicMessagesModelProvider : IModelProvider, IModelReque
     /// <summary>
     /// Anthropic caches a prompt only when the request asks for it. Agent requests keep
     /// their prefix stable across steps, so a top-level <c>cache_control</c> lets each
-    /// step read the previous history from cache instead of paying for it again. Only
+    /// step read the previous history from cache instead of paying for it again, and a
+    /// marker on the system prompt keeps tools and system cached on their own. Only
     /// the first-party endpoint gets the field: Anthropic-compatible gateways are free
     /// to reject it, and a rejected request would fail the run rather than run uncached.
     /// </summary>
     internal static bool UsesAutomaticPromptCache(Uri endpoint) =>
         endpoint.Scheme == Uri.UriSchemeHttps
         && string.Equals(endpoint.Host, "api.anthropic.com", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Gateways that pass block-level <c>cache_control</c> through but do not cache on their
+    /// own. OpenCode's Anthropic route caches only marked requests, as OpenCode's own client
+    /// sends them. Block markers are the long-standing form; the top-level automatic field
+    /// is newer and is not sent to gateways.
+    /// </summary>
+    internal static bool UsesExplicitPromptCache(Uri endpoint) =>
+        endpoint.Scheme == Uri.UriSchemeHttps
+        && string.Equals(endpoint.Host, "opencode.ai", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Marks the last block of the last message, the request's growing end: the next step's
+    /// request reads everything up to it from cache. A string content becomes one text block.
+    /// Thinking blocks cannot carry a marker, so such an ending is left unmarked.
+    /// </summary>
+    internal static void MarkLastBlock(JsonArray messages)
+    {
+        if (messages.Count == 0 || messages[^1] is not JsonObject last) return;
+        var marker = new JsonObject { ["type"] = "ephemeral" };
+        switch (last["content"])
+        {
+            case JsonValue value when value.TryGetValue<string>(out var text) && text.Length > 0:
+                last["content"] = new JsonArray(new JsonObject
+                {
+                    ["type"] = "text", ["text"] = text, ["cache_control"] = marker,
+                });
+                break;
+            case JsonArray blocks when blocks.Count > 0 && blocks[^1] is JsonObject block
+                && block["type"]?.GetValue<string>() is { } type
+                && type is not ("thinking" or "redacted_thinking")
+                && !(type == "text" && string.IsNullOrEmpty(block["text"]?.GetValue<string>())):
+                block["cache_control"] = marker;
+                break;
+        }
+    }
 
     private static JsonArray BuildTools(JsonArray? modelTools)
     {

@@ -224,8 +224,15 @@ Exact serialized-request preflight accounts for every dispatched context message
 Cache availability and latency remain provider-dependent. Anthropic caches only
 on request: requests to the first-party `https://api.anthropic.com` endpoint carry
 a top-level `cache_control: {"type":"ephemeral"}` so each step reads the stable
-prefix from cache. Anthropic-compatible gateways do not receive the field, since
-one that rejects it would fail the run instead of running uncached.
+prefix from cache, and the system prompt is sent as one text block with its own
+ephemeral marker, so tools and system keep a read point when the history is
+rewritten (compaction, a carried chain starting over) or a turn outgrows the
+automatic breakpoint's 20-block lookback. Anthropic-compatible gateways do not receive the field, since
+one that rejects it would fail the run instead of running uncached. OpenCode's
+gateway (`https://opencode.ai`) caches only marked requests, so it gets block
+markers instead: the system text block and the last block of the last message.
+Without them its Anthropic route cached nothing; with them a Claude Haiku 5.5
+probe read 82% of its input from cache.
 
 ### Client image attachments
 

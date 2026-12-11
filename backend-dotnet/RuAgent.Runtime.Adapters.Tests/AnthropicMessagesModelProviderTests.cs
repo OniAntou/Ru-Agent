@@ -91,10 +91,54 @@ public sealed class AnthropicMessagesModelProviderTests
 
         Assert.Equal("ephemeral", body["cache_control"]!["type"]!.GetValue<string>());
         Assert.Single(body["cache_control"]!.AsObject());
+        // Tools and system get their own read point ahead of the growing history.
+        var system = Assert.IsType<JsonObject>(Assert.Single(body["system"]!.AsArray()));
+        Assert.Equal("text", system["type"]!.GetValue<string>());
+        Assert.Equal("system prompt", system["text"]!.GetValue<string>());
+        Assert.Equal("ephemeral", system["cache_control"]!["type"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ProjectRequestBody_marks_blocks_for_the_opencode_gateway_without_the_top_level_field()
+    {
+        var provider = new AnthropicMessagesModelProvider(new HttpClient());
+        var body = JsonNode.Parse(provider.ProjectRequestBody(
+            Request(null, 8192, endpoint: new Uri("https://opencode.ai/inference/go/anthropic/v1/messages"))))!.AsObject();
+
+        Assert.False(body.ContainsKey("cache_control"));
+        var system = Assert.IsType<JsonObject>(Assert.Single(body["system"]!.AsArray()));
+        Assert.Equal("ephemeral", system["cache_control"]!["type"]!.GetValue<string>());
+        // The growing end of the request is marked, so the next step reads up to it.
+        var last = Assert.IsType<JsonObject>(Assert.Single(body["messages"]!.AsArray()[^1]!["content"]!.AsArray()));
+        Assert.Equal("hello", last["text"]!.GetValue<string>());
+        Assert.Equal("ephemeral", last["cache_control"]!["type"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void MarkLastBlock_marks_a_tool_result_ending_and_leaves_thinking_or_empty_endings_alone()
+    {
+        var results = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = new JsonArray(
+            new JsonObject { ["type"] = "tool_result", ["tool_use_id"] = "a", ["content"] = "one" },
+            new JsonObject { ["type"] = "tool_result", ["tool_use_id"] = "b", ["content"] = "two" }) });
+        AnthropicMessagesModelProvider.MarkLastBlock(results);
+        var blocks = results[0]!["content"]!.AsArray();
+        Assert.Null(blocks[0]!["cache_control"]);
+        Assert.Equal("ephemeral", blocks[1]!["cache_control"]!["type"]!.GetValue<string>());
+
+        var thinking = new JsonArray(new JsonObject { ["role"] = "assistant", ["content"] = new JsonArray(
+            new JsonObject { ["type"] = "thinking", ["thinking"] = "", ["signature"] = "s" }) });
+        AnthropicMessagesModelProvider.MarkLastBlock(thinking);
+        Assert.Null(thinking[0]!["content"]![0]!["cache_control"]);
+
+        var empty = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = "" });
+        AnthropicMessagesModelProvider.MarkLastBlock(empty);
+        Assert.Equal("", empty[0]!["content"]!.GetValue<string>());
     }
 
     [Theory]
     [InlineData("https://gateway.example.com/anthropic/v1/messages")]
+    [InlineData("http://opencode.ai/inference/go/anthropic/v1/messages")]
+    [InlineData("https://opencode.ai.example.com/v1/messages")]
     [InlineData("http://api.anthropic.com/v1/messages")]
     [InlineData("https://api.anthropic.com.example.com/v1/messages")]
     public void ProjectRequestBody_leaves_compatible_endpoints_uncached(string endpoint)
@@ -104,6 +148,7 @@ public sealed class AnthropicMessagesModelProviderTests
             Request(null, 8192, endpoint: new Uri(endpoint))))!.AsObject();
 
         Assert.False(body.ContainsKey("cache_control"));
+        Assert.Equal("system prompt", body["system"]!.GetValue<string>());
     }
 
     [Fact]

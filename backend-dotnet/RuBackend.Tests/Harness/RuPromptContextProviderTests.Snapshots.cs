@@ -215,6 +215,42 @@ public sealed partial class RuPromptContextProviderTests
     }
 
     [Fact]
+    public async Task Run_state_from_a_later_step_does_not_resend_the_runtime_snapshot()
+    {
+        using var fixture = RuInstructionLoaderTestsRoot.Create();
+        var provider = new RuPromptContextProvider(
+            fixture.Root,
+            fixture.CreateLoader(),
+            new StubSettingsStore(Settings()),
+            new FixedTimeProvider(DateTimeOffset.UtcNow))
+        {
+            IncludeRunState = true,
+        };
+
+        async Task<string> RenderAsync(int modelStepsInWindow)
+        {
+            var context = await provider.BuildAsync(
+                RunWithBudget(budgetWindow: 1, modelStepsInWindow),
+                new ModelContextSnapshot(Array.Empty<ModelContextEntry>(), Array.Empty<byte>()),
+                CancellationToken.None);
+            var runtime = SystemPromptComposer.Compose(context, new HashSet<string>(), deferRuntimeContext: true).RuntimeContext;
+            return RuntimeContextSnapshot.Render(runtime, null)!;
+        }
+
+        var first = await RenderAsync(2);
+        var retained = ModelContextEntry.Text(RuntimeContextSnapshot.SourcePrefix + "one", 1, ModelContextRole.User, first);
+        var history = new ModelContextSnapshot([retained], Array.Empty<byte>());
+        var later = await RenderAsync(40);
+        var nearlyFull = await RenderAsync(AgentBudgetPolicy.ModelStepLimit - 5);
+
+        Assert.NotEqual(first, later);
+        Assert.Null(RuntimeContextSnapshot.Pending(history, later));
+        Assert.DoesNotContain(RuntimeContextSnapshot.RunStateNearlyFullLine, later, StringComparison.Ordinal);
+        Assert.Contains(RuntimeContextSnapshot.RunStateNearlyFullLine, nearlyFull, StringComparison.Ordinal);
+        Assert.Equal(nearlyFull, RuntimeContextSnapshot.Pending(history, nearlyFull));
+    }
+
+    [Fact]
     public async Task Run_state_is_absent_unless_the_shell_asks_for_it()
     {
         using var fixture = RuInstructionLoaderTestsRoot.Create();

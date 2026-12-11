@@ -188,7 +188,11 @@ versions taken from file metadata. It never executes a probed program and is cap
 4 KiB. `run_state` reports the model step against the per-window step limit together
 with the budget-window ordinal, tool calls used against their window limit, visible
 transcript counts, known subagents and open work items; the session notes are best
-effort, cached for ten seconds and omitted when their store is unavailable.
+effort, cached for ten seconds and omitted when their store is unavailable. The three
+counters change every step, so a runtime snapshot that differs only in them is not sent
+again, like one that differs only in receipt bookkeeping: the counters in the retained
+snapshot may be stale. When fewer than an eighth of a window's steps or tool calls remain,
+`run_state` adds a fixed nearly-full line, which sends one snapshot with current counters.
 
 All three are opt-in and fail-soft: an absent hook, probe failure or timeout omits
 that reference (for `workspace_snapshot`, only the repository half is lost while a

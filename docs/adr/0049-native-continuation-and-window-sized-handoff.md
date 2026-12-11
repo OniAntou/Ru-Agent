@@ -92,3 +92,17 @@ runs natively was rejected because each load would recurse through every earlier
 carried history would grow without bound. Copying the source's entries into the new run's base
 was rejected because the base stores text only, and storing receipts there would need a schema
 change for no gain over reading the immutable source.
+
+## Amendment (2026-12-12): runtime snapshots are carried
+
+The closed slice now keeps the runtime context snapshots the source's last request sent, at
+their positions; snapshots it never sent and recovery and repetition notes are dropped. Since a snapshot is no longer resent when only the
+`run_state` counters change, a turn's snapshots stay inside its history instead of being
+replaced at the tail. Dropping them on continuation moved every later entry, so the new run's
+first request missed the provider prefix cache for nearly the whole previous turn.
+`RuntimeContextSnapshot.Sent` reads only positions, so it picks the same snapshots again and
+carried snapshots add no break to the prefix the new run's first request shares with the source's
+last one. This does not make the chain cacheable: a run that itself continued another carries
+only its own history, so its successor still misses from where the earlier run's history began.
+Snapshots are untrusted runtime data and grant nothing; the newest one, carried or new, says
+it supersedes the earlier ones.

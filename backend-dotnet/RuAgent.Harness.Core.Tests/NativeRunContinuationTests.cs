@@ -1,5 +1,6 @@
 using System.Text.Json;
 using RuAgent.Harness.Core.Context;
+using RuAgent.Harness.Core.Prompting;
 using Xunit;
 
 namespace RuAgent.Harness.Core.Tests;
@@ -114,6 +115,44 @@ public sealed class NativeRunContinuationTests
     }
 
     [Fact]
+    public void Carried_runtime_snapshots_are_sent_as_the_source_run_last_sent_them()
+    {
+        // snap-a stays current for two steps (kept), snap-b is replaced after one (dropped as
+        // the cached tail), snap-c is the source's current snapshot with two steps after it.
+        ModelContextEntry[] source =
+        [
+            Text(1, "request"), Snapshot(2, "a"),
+            Step(3, "Reading", "call-1"), Result(4, "call-1", ToolExecutionOutcome.Succeeded, "ok"),
+            Step(5, "Reading", "call-2"), Result(6, "call-2", ToolExecutionOutcome.Succeeded, "ok"),
+            Snapshot(7, "b"),
+            Step(8, "Editing", "call-3"), Result(9, "call-3", ToolExecutionOutcome.Succeeded, "ok"),
+            Snapshot(10, "c"),
+            Step(11, "Editing", "call-4"), Result(12, "call-4", ToolExecutionOutcome.Succeeded, "ok"),
+            Step(13, "Checking", "call-5"), Result(14, "call-5", ToolExecutionOutcome.Succeeded, "ok"),
+        ];
+        var sourceSent = RuntimeContextSnapshot.Sent(source, replacedAtEnd: false)
+            .Select(entry => entry.SourceId).ToArray();
+
+        var slice = NativeRunContinuation.Close(source);
+        ModelContextEntry[] next =
+        [
+            Text(1, "earlier turn"), .. slice.Entries.Select((entry, index) => Renumber(entry, index + 2)),
+            Text(100, "next request"), Snapshot(101, "d"),
+        ];
+        // The new run's first request appends its own snapshot after the carried history.
+        var firstRequestSent = RuntimeContextSnapshot.Sent(next[..^1], replacedAtEnd: true)
+            .Select(entry => entry.SourceId).ToArray();
+        var laterSent = RuntimeContextSnapshot.Sent(next, replacedAtEnd: false)
+            .Select(entry => entry.SourceId).ToArray();
+
+        Assert.Equal(["runtime-snapshot:a", "runtime-snapshot:c"], sourceSent);
+        Assert.Equal(source.Length - 1, slice.Entries.Count);
+        Assert.DoesNotContain(slice.Entries, entry => entry.SourceId == "runtime-snapshot:b");
+        Assert.Equal(sourceSent, firstRequestSent);
+        Assert.Equal([.. sourceSent, "runtime-snapshot:d"], laterSent);
+    }
+
+    [Fact]
     public void Only_the_reserved_marker_names_a_source()
     {
         var run = new RunId("run_" + new string('d', 32));
@@ -139,6 +178,20 @@ public sealed class NativeRunContinuationTests
         ModelContextEntry.Assistant("event:step-" + sequence, sequence, new AssistantStep(text,
             callIds.Select(id => new ModelToolCall(id, "edit", "1", JsonDocument.Parse("{}").RootElement)).ToArray(),
             AssistantFinishReason.ToolCalls, 1));
+
+    private static ModelContextEntry Snapshot(long sequence, string id) =>
+        ModelContextEntry.Text(RuntimeContextSnapshot.SourcePrefix + id, sequence, ModelContextRole.User,
+            "RUNTIME CONTEXT SNAPSHOT " + id);
+
+    // The continuation store rebuilds carried entries with new sequences after the base.
+    private static ModelContextEntry Renumber(ModelContextEntry entry, long sequence) => entry.Kind switch
+    {
+        ModelContextEntryKind.Text => ModelContextEntry.Text(entry.SourceId, sequence, entry.Role, entry.Content!),
+        ModelContextEntryKind.AssistantStep => ModelContextEntry.Assistant(entry.SourceId, sequence, entry.AssistantStep!),
+        ModelContextEntryKind.ToolResult => ModelContextEntry.ToolResult(entry.SourceId, sequence, entry.ToolReceipt!,
+            entry.Content!),
+        _ => throw new InvalidOperationException(),
+    };
 
     private static ModelContextEntry Result(long sequence, string callId, ToolExecutionOutcome outcome, string code) =>
         ModelContextEntry.ToolResult("event:result-" + sequence, sequence, new ToolExecutionReceipt(

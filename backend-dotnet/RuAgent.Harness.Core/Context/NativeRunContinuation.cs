@@ -99,8 +99,13 @@ public static class NativeRunContinuation
         ArgumentNullException.ThrowIfNull(runLocal);
         // Recovery and repetition notes were guidance for the source run. The guards count
         // them by context position, so carrying them would spend the new run's note budget.
-        var entries = runLocal.Where(entry => !Prompting.RuntimeContextSnapshot.IsSnapshot(entry)
-            && !IsSourceRunNote(entry)).ToArray();
+        // The runtime snapshots the source's last request sent stay at their positions, so
+        // they do not break the cached prefix the new run's first request shares with it;
+        // RuntimeContextSnapshot.Sent picks the same ones again from the same positions.
+        // Snapshots it never sent are left out and do not count against the slice limits.
+        var sent = Prompting.RuntimeContextSnapshot.Sent(runLocal, replacedAtEnd: false);
+        var entries = runLocal.Where(entry => !IsSourceRunNote(entry)
+            && (!Prompting.RuntimeContextSnapshot.IsSnapshot(entry) || sent.Contains(entry))).ToArray();
         var pending = new HashSet<string>(StringComparer.Ordinal);
         int closedEnd = 0;
         for (var index = 0; index < entries.Length; index++)

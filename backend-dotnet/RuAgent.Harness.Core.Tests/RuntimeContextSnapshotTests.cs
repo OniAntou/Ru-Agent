@@ -34,6 +34,28 @@ public sealed class RuntimeContextSnapshotTests
     }
 
     [Fact]
+    public void Run_state_counters_alone_do_not_resend_a_snapshot_but_notes_and_the_nearly_full_line_do()
+    {
+        static string RunState(int step, int tools, string? tail = null) =>
+            "reference (run_state; host run counters and session state):\nrun_state:\n"
+            + $"{RuntimeContextSnapshot.RunStateModelStepPrefix}{step} of 128 in budget window 1\n"
+            + $"{RuntimeContextSnapshot.RunStateToolCallsPrefix}{tools} of 256\n"
+            + $"{RuntimeContextSnapshot.RunStateTranscriptPrefix}{step - 1} assistant step(s), {tools} tool result(s)"
+            + (tail is null ? string.Empty : "\n" + tail);
+        var before = RuntimeContextSnapshot.Render(RunState(2, 1), null)!;
+        var retained = ModelContextEntry.Text(RuntimeContextSnapshot.SourcePrefix + "one", 1, ModelContextRole.User, before);
+        var context = new ModelContextSnapshot([retained], ReadOnlyMemory<byte>.Empty);
+
+        Assert.Null(RuntimeContextSnapshot.Pending(context, RuntimeContextSnapshot.Render(RunState(9, 14), null)));
+        var tasks = RuntimeContextSnapshot.Render(RunState(9, 14, "  work items: 1 open, 0 completed; open: fix it"), null)!;
+        Assert.Equal(tasks, RuntimeContextSnapshot.Pending(context, tasks));
+        var subagents = RuntimeContextSnapshot.Render(RunState(9, 14, "  subagents: 1 subagent(s): a"), null)!;
+        Assert.Equal(subagents, RuntimeContextSnapshot.Pending(context, subagents));
+        var nearlyFull = RuntimeContextSnapshot.Render(RunState(115, 14, RuntimeContextSnapshot.RunStateNearlyFullLine), null)!;
+        Assert.Equal(nearlyFull, RuntimeContextSnapshot.Pending(context, nearlyFull));
+    }
+
+    [Fact]
     public void A_snapshot_replaced_after_one_step_is_dropped_because_it_was_the_cached_tail()
     {
         var first = Snapshot("one", 1);

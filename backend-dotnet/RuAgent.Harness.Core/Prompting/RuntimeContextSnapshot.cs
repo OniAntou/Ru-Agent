@@ -10,6 +10,18 @@ public static class RuntimeContextSnapshot
     public const int MaximumBytes = 128 * 1024;
     public const string Cleared = "Current runtime/workflow context is empty. Earlier runtime-context snapshots no longer apply.";
 
+    // run_state counter lines. They change on every step, so they do not make a snapshot
+    // new by themselves; the renderer and the filter below share these prefixes.
+    public const string RunStateModelStepPrefix = "  model step: ";
+    public const string RunStateToolCallsPrefix = "  tool calls this window: ";
+    public const string RunStateTranscriptPrefix = "  visible transcript: ";
+
+    /// <summary>
+    /// A fixed run_state line shown once a budget window is nearly full. Unlike the counters it
+    /// is compared, so its appearance sends a snapshot with current counts before the limit.
+    /// </summary>
+    public const string RunStateNearlyFullLine = "  budget window: nearly full";
+
     public static bool IsSnapshot(ModelContextEntry entry) =>
         entry.Kind == ModelContextEntryKind.Text && entry.Role == ModelContextRole.User
         && entry.SourceId.StartsWith(SourcePrefix, StringComparison.Ordinal);
@@ -73,19 +85,25 @@ public static class RuntimeContextSnapshot
         var text = current ?? Cleared;
         if (string.Equals(retained, text, StringComparison.Ordinal)) return null;
 
-        // Receipt bookkeeping (observed files, recorded checks, the state version) changes on
-        // every tool call, and the tool calls themselves are already in the retained history.
-        // A snapshot that differs only there says nothing new, so it is not sent again; once
-        // history has been compacted the receipts are no longer visible and the full state is.
+        // Receipt bookkeeping (observed files, recorded checks, the state version) and the
+        // run_state counters change on every tool call or step, and the calls themselves are
+        // already in the retained history. A snapshot that differs only there says nothing
+        // new, so it is not sent again: a new snapshot at the end of every request kept the
+        // whole snapshot out of the provider's prefix cache. The retained counters may then
+        // be stale; the nearly-full line resends them before a window limit. Once history has
+        // been compacted the receipts are no longer visible and the full state is sent.
         return retainedEntry is not null && current is not null
             && !context.Entries.Any(entry => entry.Kind == ModelContextEntryKind.Summary && entry.Sequence > retainedEntry.Sequence)
-            && string.Equals(WithoutReceiptBookkeeping(retained!), WithoutReceiptBookkeeping(text), StringComparison.Ordinal)
+            && string.Equals(WithoutBookkeeping(retained!), WithoutBookkeeping(text), StringComparison.Ordinal)
             ? null : text;
     }
 
-    private static string WithoutReceiptBookkeeping(string snapshot) => string.Join('\n', snapshot.Split('\n')
+    private static string WithoutBookkeeping(string snapshot) => string.Join('\n', snapshot.Split('\n')
         .Where(line => !line.StartsWith("[session_work_state ", StringComparison.Ordinal)
             && !line.StartsWith("Receipt-observed file: ", StringComparison.Ordinal)
             && !line.StartsWith("Recorded verification: ", StringComparison.Ordinal)
-            && !line.StartsWith(SessionWorkStateRenderer.VisibleReceiptsNote, StringComparison.Ordinal)));
+            && !line.StartsWith(SessionWorkStateRenderer.VisibleReceiptsNote, StringComparison.Ordinal)
+            && !line.StartsWith(RunStateModelStepPrefix, StringComparison.Ordinal)
+            && !line.StartsWith(RunStateToolCallsPrefix, StringComparison.Ordinal)
+            && !line.StartsWith(RunStateTranscriptPrefix, StringComparison.Ordinal)));
 }

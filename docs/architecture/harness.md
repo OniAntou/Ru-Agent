@@ -680,7 +680,9 @@ base URI, model, account, calling mode, tool profile, and computer-use and provi
 Last, `ReadNativeContinuationSliceAsync` projects the source without following its own
 continuation. `NativeRunContinuation.Close` keeps the closed prefix and turns the first unsettled
 batch, and everything after it, into a Host note listing each call and its receipt or `none`;
-the source's recovery and repetition notes are dropped. The slice must hold at most 256 entries,
+the source's recovery and repetition notes are dropped. The runtime context snapshots the
+source's last request sent stay at their positions and the others are left out, so carried
+snapshots add no break to the cached prefix the new run's first request shares with it. The slice must hold at most 256 entries,
 keeping carried base sequences inside the guards' 512-sequence window, and leave half of the
 window free, assuming 128,000 tokens when no window is published.
 

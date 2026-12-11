@@ -473,9 +473,14 @@ public sealed partial class RuPromptContextProvider : ISystemPromptContextProvid
             : TryCreateReference("machine_snapshot", "bounded machine and toolchain facts", _machineSnapshotText);
     }
 
+    // Remaining capacity below which run_state adds its nearly-full line (one eighth of each limit).
+    private const int NearlyFullModelSteps = AgentBudgetPolicy.ModelStepLimit / 8;
+    private const int NearlyFullToolCalls = AgentBudgetPolicy.ToolCallLimit / 8;
+
     /// <summary>
     /// Run counters and session notes. They change every step, so they travel as
-    /// runtime references after history instead of in the stable system prefix.
+    /// runtime references after history instead of in the stable system prefix, and the
+    /// counters alone do not resend a runtime snapshot (see <see cref="RuntimeContextSnapshot"/>).
     /// </summary>
     private async Task<PromptReference?> BuildRunStateReferenceAsync(
         AgentRun run,
@@ -495,9 +500,15 @@ public sealed partial class RuPromptContextProvider : ISystemPromptContextProvid
         var builder = new StringBuilder();
         builder.AppendLine("run_state:");
         builder.AppendLine(
-            $"  model step: {stepInWindow} of {AgentBudgetPolicy.ModelStepLimit} in budget window {run.BudgetWindow}");
-        builder.AppendLine($"  tool calls this window: {run.ToolCallsInWindow} of {AgentBudgetPolicy.ToolCallLimit}");
-        builder.AppendLine($"  visible transcript: {steps} assistant step(s), {results} tool result(s)");
+            $"{RuntimeContextSnapshot.RunStateModelStepPrefix}{stepInWindow} of {AgentBudgetPolicy.ModelStepLimit} in budget window {run.BudgetWindow}");
+        builder.AppendLine(
+            $"{RuntimeContextSnapshot.RunStateToolCallsPrefix}{run.ToolCallsInWindow} of {AgentBudgetPolicy.ToolCallLimit}");
+        builder.AppendLine($"{RuntimeContextSnapshot.RunStateTranscriptPrefix}{steps} assistant step(s), {results} tool result(s)");
+        if (AgentBudgetPolicy.ModelStepLimit - stepInWindow < NearlyFullModelSteps
+            || AgentBudgetPolicy.ToolCallLimit - run.ToolCallsInWindow < NearlyFullToolCalls)
+        {
+            builder.AppendLine(RuntimeContextSnapshot.RunStateNearlyFullLine);
+        }
 
         var subagents = await ReadNoteAsync(ActiveSubagents, cancellationToken).ConfigureAwait(false);
         if (subagents is not null)

@@ -6,16 +6,24 @@ namespace RuAgent.Harness.Persistence.Context;
 public sealed partial class SqliteModelContextSource
 {
     /// <summary>
-    /// Reads the closed part of one terminal root run's own projected history (ADR 0049).
-    /// The read neither caches nor follows that run's own continuation, so a run continues
-    /// exactly one predecessor and the chain never grows.
+    /// Reads the closed part of one terminal root run's projected history (ADR 0049). The read
+    /// does not cache. A single read takes only that run's own history; a chained read also
+    /// follows the run's own continuation, up to <see cref="NativeRunContinuation.MaximumChainDepth"/> links.
     /// </summary>
+    /// <param name="chained">
+    /// True to read the source's whole history as the source's own requests sent it: its base,
+    /// what it carried from its own source (followed link by link) and its run-local entries.
+    /// </param>
+    /// <param name="chainDepth">How many chained links lead to this read; bounded.</param>
     internal static async Task<NativeRunContinuation.Slice> ReadContinuationSliceAsync(
-        HarnessSqliteOptions options, HarnessPayloadStore payloadStore, RunId sourceRunId, CancellationToken ct)
+        HarnessSqliteOptions options, HarnessPayloadStore payloadStore, RunId sourceRunId, CancellationToken ct,
+        bool chained = false, int chainDepth = 1)
     {
-        var reader = new SqliteModelContextSource(options, payloadStore, readsContinuationSource: true);
+        if (chainDepth > NativeRunContinuation.MaximumChainDepth)
+            throw new HarnessStoreException("native_continuation_chain_too_deep");
+        var reader = new SqliteModelContextSource(options, payloadStore, followsContinuation: chained, chainDepth);
         var source = await reader.LoadAsync(sourceRunId, depth: 1, ct).ConfigureAwait(false);
-        return NativeRunContinuation.Close(source.RunLocal);
+        return NativeRunContinuation.Close(chained ? [.. source.SessionBase, .. source.RunLocal] : source.RunLocal);
     }
 
     /// <summary>
@@ -29,14 +37,20 @@ public sealed partial class SqliteModelContextSource
         if (marker is null) return;
         var sourceRunId = NativeRunContinuation.DecodeMarker(marker)
             ?? throw new HarnessStoreException("native_continuation_marker_invalid");
-        var slice = await ReadContinuationSliceAsync(_options, _payloadStore, sourceRunId, ct).ConfigureAwait(false);
+        var slice = await ReadContinuationSliceAsync(_options, _payloadStore, sourceRunId, ct,
+            NativeRunContinuation.IsChainedMarker(marker), _chainDepth + 1).ConfigureAwait(false);
         long sequence = sessionBase.Count == 0 ? 0 : sessionBase.Max(entry => entry.Sequence);
         foreach (var entry in slice.Entries)
         {
             sequence++;
+            // A chained slice can hold the note an earlier link added; it stays where the source
+            // sent it, under its own id, so this run's own note cannot collide with it.
+            var sourceId = entry.SourceId.StartsWith(NativeRunContinuation.NoteSourceId, StringComparison.Ordinal)
+                ? NativeRunContinuation.NoteSourceId + ":" + sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : entry.SourceId;
             sessionBase.Add(entry.Kind switch
             {
-                ModelContextEntryKind.Text => ModelContextEntry.Text(entry.SourceId, sequence, entry.Role, entry.Content!),
+                ModelContextEntryKind.Text => ModelContextEntry.Text(sourceId, sequence, entry.Role, entry.Content!),
                 ModelContextEntryKind.AssistantStep => ModelContextEntry.Assistant(entry.SourceId, sequence, entry.AssistantStep!),
                 ModelContextEntryKind.ToolResult => ModelContextEntry.ToolResult(entry.SourceId, sequence, entry.ToolReceipt!,
                     entry.Content!),

@@ -102,7 +102,30 @@ replaced at the tail. Dropping them on continuation moved every later entry, so 
 first request missed the provider prefix cache for nearly the whole previous turn.
 `RuntimeContextSnapshot.Sent` reads only positions, so it picks the same snapshots again and
 carried snapshots add no break to the prefix the new run's first request shares with the source's
-last one. This does not make the chain cacheable: a run that itself continued another carries
-only its own history, so its successor still misses from where the earlier run's history began.
+last one. On its own this did not make the chain cacheable: a run that itself continued another carried
+only its own history, so its successor still missed from where the earlier run's history began.
+The chained continuation amendment below addresses that.
 Snapshots are untrusted runtime data and grant nothing; the newest one, carried or new, says
 it supersedes the earlier ones.
+
+## Amendment (2026-12-12): chained continuation
+
+The owner delegated the choice of the next cache improvement, and this one was chosen. Carrying
+only the source's own history meant a third turn missed the provider prefix cache from the start
+of its message history, because the source's own carried history and dialogue were rebuilt as
+text. When the source itself continued a run natively, every run in that chain is still visible,
+the chain is at most `MaximumChainDepth` (16) runs and the source's whole history fits the
+existing limits, the new run's marker carries a chain flag. Its base then holds no dialogue turns
+and no rendered handoff, and the slice is the source's whole closed history as the source loaded
+it: its base, what it carried (read link by link) and its run-local entries, after the source's
+own compactions. Snapshots it never sent, its session work state and its recovery notes are
+dropped as before.
+
+This revises the rejection of chaining above: the history cannot grow without bound because the
+256-entry and half-window limits now apply to the whole chain, and a chain that does not fit
+falls back to single-run continuation, then to the text handoff, which starts a new chain. A
+marker without the flag, including every marker written before this amendment, loads exactly as
+before. Each chained load reads one more source per link; loads are cached per run. Provider
+replay items (reasoning and output items) are read for every run whose entries the history holds:
+the run, its source, and past it only while each marker is chained, so a carried step from two
+runs back still goes to the provider with its own items.

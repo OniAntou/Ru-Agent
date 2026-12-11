@@ -105,7 +105,7 @@ public sealed partial class SqliteModelContextSource
     }
 
     /// <param name="tolerateUncoveredRanges">
-    /// True only for a continuation source read: its own carried history is not loaded, so a
+    /// True only for a single continuation source read: its own carried history is not loaded, so a
     /// summary that covered only that history has nothing left to replace and is skipped.
     /// </param>
     private static void ApplyCompaction(List<ModelContextEntry> sessionBase,

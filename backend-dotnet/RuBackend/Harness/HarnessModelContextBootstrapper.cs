@@ -69,14 +69,18 @@ public sealed class HarnessModelContextBootstrapper : IHarnessModelContextBootst
             .Select(message => message.SourceRunId!).Distinct(StringComparer.Ordinal).ToArray();
         var facts = _modelFacts is null ? null
             : await _modelFacts.ReadAsync(runId, cancellationToken).ConfigureAwait(false);
-        var nativeSource = facts is null ? null
+        var native = facts is null ? null
             : await ChooseNativeSourceAsync(runId, sessionId, visibleSourceRunIds, facts, cancellationToken)
                 .ConfigureAwait(false);
+        var nativeSource = native?.RunId;
+        var chained = native?.Chained == true;
 
         // A natively continued run reads its source's own prompt and reply as native entries,
-        // so that turn is not repeated as dialogue.
+        // so that turn is not repeated as dialogue. A chained one reads the source's whole
+        // history, its earlier dialogue and handoff included, so it renders none of its own.
         var turns = SessionContextTurns.Select(session.Messages, MaximumContextTurns)
             .Where(turn => nativeSource is null || turn.SourceRunId != nativeSource.Value.Value).ToArray();
+        if (chained) turns = [];
         var imageCounts = await _payloads.ReadSessionImageCountsAsync(sessionId,
             turns.Where(turn => turn.SourceRunId is not null).Select(turn => turn.SourceRunId!)
                 .Distinct(StringComparer.Ordinal).ToArray(), cancellationToken).ConfigureAwait(false);
@@ -114,7 +118,7 @@ public sealed class HarnessModelContextBootstrapper : IHarnessModelContextBootst
             .ConfigureAwait(false);
         if (handoff is not null)
         {
-            if (handoff.RenderedHandoff.Length > 0)
+            if (handoff.RenderedHandoff.Length > 0 && !chained)
                 entries.Add(new HarnessBaseContextEntry(_ids.NewPayloadId(), SessionRunHandoff.ContextSourceId,
                     sequence++, ModelContextRole.User, handoff.RenderedHandoff));
             var scopeHints = SessionScopeHints.Encode(handoff.ObservedPaths);
@@ -125,7 +129,7 @@ public sealed class HarnessModelContextBootstrapper : IHarnessModelContextBootst
         // The decision is recorded once: every later load reads the same source natively.
         if (nativeSource is { } continued)
             entries.Add(new HarnessBaseContextEntry(_ids.NewPayloadId(), NativeRunContinuation.MarkerSourceId,
-                sequence++, ModelContextRole.User, NativeRunContinuation.EncodeMarker(continued)));
+                sequence++, ModelContextRole.User, NativeRunContinuation.EncodeMarker(continued, chained)));
 
         var outcome = await _payloads.CaptureBaseContextAsync(
                 runId,
@@ -138,12 +142,17 @@ public sealed class HarnessModelContextBootstrapper : IHarnessModelContextBootst
             : ContextBootstrapOutcome.AlreadyCaptured;
     }
 
+    private sealed record NativeChoice(RunId RunId, bool Chained);
+
     /// <summary>
     /// The newest earlier root run this run continues natively (ADR 0049): same preset and
     /// pinned model, an ending that was not a context overflow, and a closed history that
     /// leaves at least half the window free. Anything else reads it through the text handoff.
+    /// When the source itself continued a run natively, every run in that chain is still
+    /// visible and the source's whole history fits, the continuation is chained: the new run
+    /// starts from exactly what the source's requests sent, so their cached prefix holds.
     /// </summary>
-    private async Task<RunId?> ChooseNativeSourceAsync(RunId runId, SessionId sessionId,
+    private async Task<NativeChoice?> ChooseNativeSourceAsync(RunId runId, SessionId sessionId,
         IReadOnlyCollection<string> visibleSourceRunIds, RunHandoffModelFacts facts, CancellationToken cancellationToken)
     {
         var candidate = await _payloads.ReadNativeContinuationCandidateAsync(runId, sessionId, visibleSourceRunIds,
@@ -151,6 +160,8 @@ public sealed class HarnessModelContextBootstrapper : IHarnessModelContextBootst
         if (candidate is null
             || !await _modelFacts!.SharesModelAsync(runId, candidate.RunId, cancellationToken).ConfigureAwait(false))
             return null;
+        if (await ChainFitsAsync(candidate.RunId, visibleSourceRunIds, facts, cancellationToken).ConfigureAwait(false))
+            return new NativeChoice(candidate.RunId, Chained: true);
         NativeRunContinuation.Slice slice;
         try
         {
@@ -163,6 +174,31 @@ public sealed class HarnessModelContextBootstrapper : IHarnessModelContextBootst
             // say) still reaches the new run through the text handoff.
             return null;
         }
-        return NativeRunContinuation.Fits(slice, facts.KnownContextWindowTokens) ? candidate.RunId : null;
+        return NativeRunContinuation.Fits(slice, facts.KnownContextWindowTokens)
+            ? new NativeChoice(candidate.RunId, Chained: false) : null;
+    }
+
+    private async Task<bool> ChainFitsAsync(RunId sourceRunId, IReadOnlyCollection<string> visibleSourceRunIds,
+        RunHandoffModelFacts facts, CancellationToken cancellationToken)
+    {
+        var chain = await _payloads.ReadNativeContinuationChainAsync(sourceRunId, cancellationToken)
+            .ConfigureAwait(false);
+        // Only a source that itself continued a run natively has history to chain, and a
+        // rewound run must not come back through it. Sessions rewind only their tail, so a
+        // visible source also keeps the older runs its captured dialogue and handoff describe.
+        // The new run adds one more link, and the provider replay reads at most the bound.
+        if (chain.Count < 2 || chain.Count >= NativeRunContinuation.MaximumChainDepth
+            || chain.Any(run => !visibleSourceRunIds.Contains(run.Value)))
+            return false;
+        try
+        {
+            var slice = await _payloads.ReadNativeContinuationSliceAsync(sourceRunId, cancellationToken, chained: true)
+                .ConfigureAwait(false);
+            return NativeRunContinuation.Fits(slice, facts.KnownContextWindowTokens);
+        }
+        catch (HarnessStoreException)
+        {
+            return false;
+        }
     }
 }

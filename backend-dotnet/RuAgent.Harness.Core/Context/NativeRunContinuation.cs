@@ -31,6 +31,13 @@ public static class NativeRunContinuation
     private const int MaximumListedCalls = 16;
     private const int MaximumNoteTextCharacters = 500;
     private const string MarkerProperty = "run_id";
+    private const string ChainProperty = "chain";
+
+    /// <summary>
+    /// The most runs a chained continuation reads back through. Each link is one more source
+    /// load; the carried size limits usually end a chain long before this.
+    /// </summary>
+    public const int MaximumChainDepth = 16;
 
     /// <summary>
     /// A source run that ended because its context did not fit would fail the new run the
@@ -61,8 +68,27 @@ public static class NativeRunContinuation
         return slice.Characters / (double)CharactersPerToken <= window * MaximumWindowShare;
     }
 
-    public static string EncodeMarker(RunId sourceRunId) =>
-        JsonSerializer.Serialize(new Dictionary<string, string> { [MarkerProperty] = sourceRunId.Value });
+    /// <param name="chained">
+    /// True to carry the source's whole history as the source itself read it, including what
+    /// it carried from its own source and its base turns and handoff; false (and every marker
+    /// written before chaining) carries only the source's own run-local history.
+    /// </param>
+    public static string EncodeMarker(RunId sourceRunId, bool chained = false)
+    {
+        var marker = new Dictionary<string, string> { [MarkerProperty] = sourceRunId.Value };
+        if (chained) marker[ChainProperty] = "true";
+        return JsonSerializer.Serialize(marker);
+    }
+
+    /// <summary>Whether a reserved marker asks for a chained continuation.</summary>
+    public static bool IsChainedMarker(ModelContextEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (DecodeMarker(entry) is null) return false;
+        using var document = JsonDocument.Parse(entry.Content!);
+        return document.RootElement.TryGetProperty(ChainProperty, out var value)
+            && value.ValueKind == JsonValueKind.String && value.GetString() == "true";
+    }
 
     /// <summary>The source run named by a reserved marker; quoted marker text elsewhere is ignored.</summary>
     public static RunId? DecodeMarker(ModelContextEntry entry)
@@ -94,6 +120,10 @@ public static class NativeRunContinuation
     /// the first unsettled batch is dropped and described in a note, so the provider never sees
     /// a call without its result.
     /// </summary>
+    /// <param name="runLocal">
+    /// The source's own run-local history, or for a chained continuation its whole history in
+    /// the order its requests sent it.
+    /// </param>
     public static Slice Close(IReadOnlyList<ModelContextEntry> runLocal)
     {
         ArgumentNullException.ThrowIfNull(runLocal);
@@ -104,7 +134,9 @@ public static class NativeRunContinuation
         // RuntimeContextSnapshot.Sent picks the same ones again from the same positions.
         // Snapshots it never sent are left out and do not count against the slice limits.
         var sent = Prompting.RuntimeContextSnapshot.Sent(runLocal, replacedAtEnd: false);
+        // The session work state is current data the new run renders for itself.
         var entries = runLocal.Where(entry => !IsSourceRunNote(entry)
+            && entry.SourceId != SessionWorkState.ContextSourceId
             && (!Prompting.RuntimeContextSnapshot.IsSnapshot(entry) || sent.Contains(entry))).ToArray();
         var pending = new HashSet<string>(StringComparer.Ordinal);
         int closedEnd = 0;

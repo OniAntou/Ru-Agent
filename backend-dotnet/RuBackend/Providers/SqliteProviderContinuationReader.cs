@@ -50,19 +50,24 @@ public sealed class SqliteProviderContinuationReader(HarnessSqliteOptions option
             "chat_completions" when bootstrap.ReplayChatReasoning => "chat",
             _ => throw new ProviderCatalogException("provider_continuation_invalid"),
         };
-        // A natively continued run replays its source run's steps too (ADR 0049). The source is
-        // the one its own captured marker names, and both runs share provider, model and account,
-        // so the items go back to the provider that produced them. No other run's state is read.
-        RunId sourceRunId;
+        // A natively continued run replays its source run's steps too (ADR 0049), and a chained
+        // one the steps of every run its source carried. The runs are the ones the captured
+        // markers name, all under the same provider, model and account, so the items go back to
+        // the provider that produced them. No other run's state is read.
+        IReadOnlyList<RunId> runs;
         try
         {
-            sourceRunId = await payloads.ReadNativeContinuationSourceAsync(runId, cancellationToken).ConfigureAwait(false)
-                ?? runId;
+            runs = await payloads.ReadNativeContinuationChainAsync(runId, cancellationToken).ConfigureAwait(false);
         }
         catch (HarnessStoreException)
         {
             throw new ProviderCatalogException("provider_continuation_invalid");
         }
+        if (runs.Count > RuAgent.Harness.Core.Context.NativeRunContinuation.MaximumChainDepth)
+            throw new ProviderCatalogException("provider_continuation_invalid");
+        var runParameters = runs.Select((_, index) => "$run_" + index).ToArray();
+        // Oldest run first, the run itself last: the order the history holds their steps.
+        var runOrder = string.Join(" ", runParameters.Select((name, index) => $"WHEN {name} THEN {runs.Count - index}"));
         await using var connection = await options.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         var eventParameters = retainedAssistantEventIds.Select((_, index) => "$step_event_" + index).ToArray();
@@ -73,14 +78,14 @@ public sealed class SqliteProviderContinuationReader(HarnessSqliteOptions option
               ON continuation.run_id = assistant_step.run_id
              AND continuation.model_step_id = assistant_step.model_step_id
              AND continuation.kind = 'model.provider_continuation_recorded'
-            WHERE assistant_step.run_id IN ($run_id, $source_run_id)
+            WHERE assistant_step.run_id IN ({string.Join(",", runParameters)})
               AND assistant_step.kind = 'model.step_completed'
               AND assistant_step.event_id IN ({string.Join(",", eventParameters)})
-            ORDER BY assistant_step.run_id = $run_id, assistant_step.sequence
+            ORDER BY CASE assistant_step.run_id {runOrder} END, assistant_step.sequence
             LIMIT {MaximumRows + 1}
             """;
-        command.Parameters.AddWithValue("$run_id", runId.Value);
-        command.Parameters.AddWithValue("$source_run_id", sourceRunId.Value);
+        for (var index = 0; index < runs.Count; index++)
+            command.Parameters.AddWithValue(runParameters[index], runs[index].Value);
         for (var index = 0; index < retainedAssistantEventIds.Count; index++)
             command.Parameters.AddWithValue(eventParameters[index], retainedAssistantEventIds[index]);
         var references = new List<ContinuationReference>();

@@ -40,7 +40,10 @@ public sealed partial class HarnessPayloadStore
     /// The source run a run continues natively, read from its captured marker; null for a run
     /// that reads earlier runs through the text handoff.
     /// </summary>
-    public async Task<RunId?> ReadNativeContinuationSourceAsync(RunId runId, CancellationToken ct)
+    public async Task<RunId?> ReadNativeContinuationSourceAsync(RunId runId, CancellationToken ct) =>
+        (await ReadNativeContinuationMarkerAsync(runId, ct).ConfigureAwait(false))?.Source;
+
+    private async Task<(RunId Source, bool Chained)?> ReadNativeContinuationMarkerAsync(RunId runId, CancellationToken ct)
     {
         var options = RequireOptions();
         PayloadId payloadId;
@@ -60,11 +63,35 @@ public sealed partial class HarnessPayloadStore
         var content = await ReadForModelAsync(runId, payloadId, ct).ConfigureAwait(false);
         var marker = ModelContextEntry.Text(NativeRunContinuation.MarkerSourceId, 1, ModelContextRole.User,
             System.Text.Encoding.UTF8.GetString(content.Plaintext.Span));
-        return NativeRunContinuation.DecodeMarker(marker)
+        var source = NativeRunContinuation.DecodeMarker(marker)
             ?? throw new HarnessStoreException("native_continuation_marker_invalid");
+        return (source, NativeRunContinuation.IsChainedMarker(marker));
     }
 
-    /// <summary>The closed part of a source run's own projected history.</summary>
-    public Task<NativeRunContinuation.Slice> ReadNativeContinuationSliceAsync(RunId sourceRunId, CancellationToken ct) =>
-        SqliteModelContextSource.ReadContinuationSliceAsync(RequireOptions(), this, sourceRunId, ct);
+    /// <summary>
+    /// The closed part of a source run's projected history: its own history, or when
+    /// <paramref name="chained"/> its whole history as its requests sent it.
+    /// </summary>
+    public Task<NativeRunContinuation.Slice> ReadNativeContinuationSliceAsync(RunId sourceRunId, CancellationToken ct,
+        bool chained = false) =>
+        SqliteModelContextSource.ReadContinuationSliceAsync(RequireOptions(), this, sourceRunId, ct, chained);
+
+    /// <summary>
+    /// The runs whose entries <paramref name="runId"/>'s own loaded history holds: the run, the
+    /// source it continues natively, and past that source only while each marker is chained.
+    /// A chained continuation of <paramref name="runId"/> carries exactly these runs' entries.
+    /// Stops after one more run than <see cref="NativeRunContinuation.MaximumChainDepth"/>, so a
+    /// caller can tell the chain is too deep.
+    /// </summary>
+    public async Task<IReadOnlyList<RunId>> ReadNativeContinuationChainAsync(RunId runId, CancellationToken ct)
+    {
+        var chain = new List<RunId> { runId };
+        while (chain.Count <= NativeRunContinuation.MaximumChainDepth
+               && await ReadNativeContinuationMarkerAsync(chain[^1], ct).ConfigureAwait(false) is { } marker)
+        {
+            chain.Add(marker.Source);
+            if (!marker.Chained) break;
+        }
+        return chain;
+    }
 }

@@ -48,9 +48,12 @@ public sealed partial class SqliteModelContextSource : IModelContextSource
     private readonly ContextEntryCache? _entryCache;
     private readonly ActiveContextCache? _activeCache;
 
-    // A source-run reader for native continuation (ADR 0049). It reads one run's own
-    // history without following that run's continuation, so the chain never recurses.
+    // A source-run reader for native continuation (ADR 0049). A single read takes one run's
+    // own history without following that run's continuation; a chained read follows it, one
+    // link per reader, to rebuild the history the source itself sent.
     private readonly bool _readsContinuationSource;
+    private readonly bool _followsContinuation = true;
+    private readonly int _chainDepth;
 
     public SqliteModelContextSource(
         HarnessSqliteOptions options,
@@ -66,9 +69,13 @@ public sealed partial class SqliteModelContextSource : IModelContextSource
     }
 
     private SqliteModelContextSource(HarnessSqliteOptions options, HarnessPayloadStore payloadStore,
-        bool readsContinuationSource)
-        : this(options, payloadStore, workStates: null, enableEntryCache: false) =>
-        _readsContinuationSource = readsContinuationSource;
+        bool followsContinuation, int chainDepth)
+        : this(options, payloadStore, workStates: null, enableEntryCache: false)
+    {
+        _readsContinuationSource = true;
+        _followsContinuation = followsContinuation;
+        _chainDepth = chainDepth;
+    }
 
     public Task<ModelContextSourceSnapshot> LoadAsync(
         RunId runId,

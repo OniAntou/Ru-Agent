@@ -166,6 +166,23 @@ public sealed class NativeRunContinuationTests
             ModelContextEntry.Text(NativeRunContinuation.MarkerSourceId, 1, ModelContextRole.User, "not json")));
     }
 
+    [Fact]
+    public void Only_a_marker_written_with_the_chain_flag_is_chained()
+    {
+        var run = new RunId("run_" + new string('e', 32));
+        ModelContextEntry Marker(string content) =>
+            ModelContextEntry.Text(NativeRunContinuation.MarkerSourceId, 1, ModelContextRole.User, content);
+
+        var chained = Marker(NativeRunContinuation.EncodeMarker(run, chained: true));
+        Assert.Equal(run, NativeRunContinuation.DecodeMarker(chained));
+        Assert.True(NativeRunContinuation.IsChainedMarker(chained));
+        // The marker format before chaining: a run id only.
+        Assert.False(NativeRunContinuation.IsChainedMarker(Marker("{\"run_id\":\"" + run.Value + "\"}")));
+        Assert.False(NativeRunContinuation.IsChainedMarker(Marker(NativeRunContinuation.EncodeMarker(run))));
+        Assert.False(NativeRunContinuation.IsChainedMarker(ModelContextEntry.Text("event:quoted", 1, ModelContextRole.User,
+            NativeRunContinuation.EncodeMarker(run, chained: true))));
+    }
+
     private static ModelContextEntry[] Batch(long sequence, string callId, bool withResult) => withResult
         ? [Text(sequence, "request"), Step(sequence + 1, "Checking", callId),
             Result(sequence + 2, callId, ToolExecutionOutcome.Succeeded, "ok")]

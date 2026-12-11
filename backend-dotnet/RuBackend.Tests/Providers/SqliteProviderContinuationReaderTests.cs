@@ -154,6 +154,29 @@ public sealed class SqliteProviderContinuationReaderTests
         var continuations = await reader.ReadAsync(target.RunId, bootstrap, [assistantEvent.Value], CancellationToken.None);
 
         Assert.Equal("call-c", Assert.Single(continuations).OutputItems[0]["call_id"]!.GetValue<string>());
+
+        // A chained continuation of the target holds the source's steps too, and replays them.
+        var targetEnded = ended.AddSeconds(2);
+        Assert.Equal(HarnessCommitOutcome.Committed, (await fixture.EventStore.CommitAsync(new HarnessCommit(target.RunId, 0,
+            new AgentRun(target.RunId, target.SessionId, target.WorkspaceId, new HarnessRunStatus(HarnessRunState.Failed),
+                1, target.LastSequence + 1, target.BudgetWindow, 0, 0, target.Preset, 1, target.PolicySnapshotSha256,
+                target.CreatedAt, targetEnded, terminalAt: targetEnded, terminalErrorCode: "tool_call_budget_exhausted"),
+            [new HarnessEventIntent(new EventId(Event(25)), HarnessEventKind.RunStateChanged)], [], []),
+            CancellationToken.None)).Outcome);
+        var chained = new AgentRun(new RunId("run_33333333333333333333333333333333"), source.SessionId, source.WorkspaceId,
+            new HarnessRunStatus(HarnessRunState.Created), 0, 1, 1, 0, 0, source.Preset, 1, source.PolicySnapshotSha256,
+            targetEnded.AddSeconds(1), targetEnded.AddSeconds(1));
+        await fixture.EventStore.TryCreateRunAsync(new NewAgentRun(chained,
+            [new HarnessEventIntent(new EventId(Event(26)), HarnessEventKind.RunStateChanged)], [], [],
+            new RunCreationIdentity(new string('a', 64), new string('b', 64), 1)), CancellationToken.None);
+        await fixture.PayloadStore.CaptureBaseContextAsync(chained.RunId,
+            [new(Payload(27), RuAgent.Harness.Core.Context.NativeRunContinuation.MarkerSourceId, 1,
+                RuAgent.Harness.Core.Context.ModelContextRole.User,
+                RuAgent.Harness.Core.Context.NativeRunContinuation.EncodeMarker(target.RunId, chained: true))],
+            BackendHarnessTestFixture.Timestamp, CancellationToken.None);
+        var replayed = await reader.ReadAsync(chained.RunId, bootstrap, [assistantEvent.Value], CancellationToken.None);
+
+        Assert.Equal("call-c", Assert.Single(replayed).OutputItems[0]["call_id"]!.GetValue<string>());
     }
 
     private static HarnessPayloadIntent AssistantPayload(PayloadId payloadId) => new(

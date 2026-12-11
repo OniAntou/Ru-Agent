@@ -42,6 +42,53 @@ public sealed partial class HarnessModelContextBootstrapperTests
         Assert.Contains(messages!, message => message.Role == "tool" && message.Content.Contains("12 passed", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_run_after_a_native_continuation_chains_it_while_every_run_in_it_is_visible(bool firstVisible)
+    {
+        await using var fixture = await BackendHarnessTestFixture.CreateAsync();
+        var (previous, next, selections) = await SeedStoppedRunAsync(fixture, ModelA, ModelA, captureSourceBase: true);
+        await NewBootstrapper(fixture, previous, selections).CaptureAsync(next.RunId, next.SessionId, default);
+        var current = await fixture.EventStore.GetRunAsync(next.RunId, default) ?? throw new InvalidOperationException();
+        var nextEnded = next.UpdatedAt.AddSeconds(2);
+        await fixture.EventStore.CommitAsync(new HarnessCommit(next.RunId, current.Version,
+            new AgentRun(next.RunId, next.SessionId, next.WorkspaceId, new HarnessRunStatus(HarnessRunState.Completed),
+                current.Version + 1, current.LastSequence + 1, 1, 0, 0, next.Preset, 1, next.PolicySnapshotSha256,
+                next.CreatedAt, nextEnded, terminalAt: nextEnded),
+            [new HarnessEventIntent(new EventId("evt_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"), HarnessEventKind.RunStateChanged)],
+            [], []), default);
+        var third = new AgentRun(new RunId("run_33333333333333333333333333333333"), next.SessionId, next.WorkspaceId,
+            new HarnessRunStatus(HarnessRunState.Created), 0, 1, 1, 0, 0, next.Preset, 1, next.PolicySnapshotSha256,
+            nextEnded.AddSeconds(1), nextEnded.AddSeconds(1));
+        await fixture.EventStore.TryCreateRunAsync(new NewAgentRun(third,
+            [new HarnessEventIntent(new EventId("evt_ffffffffffffffffffffffffffffffff"), HarnessEventKind.RunStateChanged)],
+            [], [], new RunCreationIdentity(new string('a', 64), new string('b', 64), 1)), default);
+        await selections.PinAsync(third.RunId, ModelA, default);
+        // Only a hidden run in the chain stops chaining; that cannot happen through a tail rewind,
+        // so the visibility is set directly here.
+        var messages = new List<SessionMessage>();
+        if (firstVisible)
+            messages.AddRange([new SessionMessage("user", "Fix the parser and run its tests.", "source-old-user",
+                previous.RunId.Value), new SessionMessage("ai", "Stopped: tool call budget exhausted.")]);
+        messages.AddRange([new SessionMessage("user", "Check the results and continue.", "next-user", next.RunId.Value),
+            new SessionMessage("ai", "Done.")]);
+        var bootstrapper = new HarnessModelContextBootstrapper(new SnapshotSessionStore(new SessionDocument(
+                next.SessionId.Value, "Continue", BackendHarnessTestFixture.Timestamp, BackendHarnessTestFixture.Timestamp,
+                messages)), fixture.PayloadStore, new CryptographicIdGenerator(), TimeProvider.System,
+            new AgentRunHandoffModelFacts(new FixedMetadataResolver(), selections));
+
+        await bootstrapper.CaptureAsync(third.RunId, third.SessionId, default);
+        var snapshot = await new SqliteModelContextSource(fixture.Options, fixture.PayloadStore).LoadAsync(third.RunId, default);
+
+        Assert.Equal(firstVisible ? [third.RunId, next.RunId, previous.RunId] : [third.RunId, next.RunId],
+            await fixture.PayloadStore.ReadNativeContinuationChainAsync(third.RunId, default));
+        Assert.Equal(firstVisible, snapshot.SessionBase.Any(entry => entry.AssistantStep?.ToolCalls
+            .Any(call => call.ProviderCallId == "old-call") == true));
+        Assert.Contains(snapshot.SessionBase, entry => entry.Content == "Check the results and continue.");
+        Assert.DoesNotContain(snapshot.SessionBase, entry => entry.SourceId.StartsWith("base:turn:", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Another_model_reads_the_previous_run_through_the_text_handoff()
     {

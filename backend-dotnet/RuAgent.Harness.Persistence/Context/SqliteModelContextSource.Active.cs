@@ -43,7 +43,7 @@ public sealed partial class SqliteModelContextSource
         if (cached is null && sessionBase.Count != header.BaseCount) throw new HarnessStoreException("context_base_incomplete");
         // The carried history joins the base before compactions apply, so this run's own
         // summaries can cover it, and the cached projection keeps it on later steps.
-        if (cached is null && !_readsContinuationSource)
+        if (cached is null && _followsContinuation)
             await AppendNativeContinuationAsync(sessionBase, ct).ConfigureAwait(false);
         // Seed only the call association, never replay old receipts against seeded checks.
         var evidenceEntries = cached?.LastAssistant is { } assistant
@@ -63,7 +63,8 @@ public sealed partial class SqliteModelContextSource
         ReplaceSkillInvocationSeeds(sessionBase);
         ReplaceSkillInvocationSeeds(runLocal);
         await ApplyCompactionsAsync(connection, transaction, runId, sessionBase, runLocal,
-            cached?.Version ?? -1, header.Version, ct, tolerateUncoveredRanges: _readsContinuationSource)
+            cached?.Version ?? -1, header.Version, ct,
+            tolerateUncoveredRanges: _readsContinuationSource && !_followsContinuation)
             .ConfigureAwait(false);
 
         // Cache only active model entries and bounded receipt projections. Images,

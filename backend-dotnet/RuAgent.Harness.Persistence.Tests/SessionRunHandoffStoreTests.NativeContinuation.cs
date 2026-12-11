@@ -185,6 +185,81 @@ public sealed partial class SessionRunHandoffStoreTests
         Assert.Null(await fixture.PayloadStore.ReadNativeContinuationSourceAsync(target.Run.RunId, default));
     }
 
+    [Fact]
+    public async Task A_chained_continuation_starts_from_the_whole_history_its_source_sent()
+    {
+        await using var fixture = await HarnessStoreTestFixture.CreateAsync();
+        await fixture.RegisterWorkspaceAsync(1);
+        var first = await CreateAsync(fixture, 1, 1, 1);
+        await CaptureEmptyBaseAsync(fixture, first);
+        await EndAsync(fixture, first, 1, "first-result");
+        var second = await CreateAsync(fixture, 2, 1, 1);
+        await CaptureMarkerAsync(fixture, second, first.Run.RunId, chained: false, 980);
+        await EndAsync(fixture, second, 2, "second-result");
+        var third = await CreateAsync(fixture, 3, 1, 1);
+        await CaptureMarkerAsync(fixture, third, second.Run.RunId, chained: true, 970);
+        // A second session, since the first still holds the live third run.
+        var fourth = await CreateAsync(fixture, 4, 2, 1);
+        await CaptureMarkerAsync(fixture, fourth, second.Run.RunId, chained: false, 960);
+
+        var secondView = await new SqliteModelContextSource(fixture.Options, fixture.PayloadStore)
+            .LoadAsync(second.Run.RunId, default);
+        var chainedView = await new SqliteModelContextSource(fixture.Options, fixture.PayloadStore)
+            .LoadAsync(third.Run.RunId, default);
+        var singleView = await new SqliteModelContextSource(fixture.Options, fixture.PayloadStore)
+            .LoadAsync(fourth.Run.RunId, default);
+
+        // What the second run sent is, in order, what the chained third run starts from.
+        static string Shape(ModelContextEntry entry) => entry.Kind + ":" + (entry.Content
+            ?? string.Join(",", entry.AssistantStep!.ToolCalls.Select(call => call.ProviderCallId)));
+        Assert.Equal(secondView.SessionBase.Concat(secondView.RunLocal).Select(Shape),
+            chainedView.SessionBase.Select(Shape));
+        Assert.Contains(chainedView.SessionBase, entry => entry.Content == "first-result");
+        // The runs each history holds: a single marker stops at its source, a chained one goes on.
+        Assert.Equal([second.Run.RunId, first.Run.RunId],
+            await fixture.PayloadStore.ReadNativeContinuationChainAsync(second.Run.RunId, default));
+        Assert.Equal([third.Run.RunId, second.Run.RunId, first.Run.RunId],
+            await fixture.PayloadStore.ReadNativeContinuationChainAsync(third.Run.RunId, default));
+        Assert.Equal([fourth.Run.RunId, second.Run.RunId],
+            await fixture.PayloadStore.ReadNativeContinuationChainAsync(fourth.Run.RunId, default));
+        // A marker without the chain flag, as every marker written before chaining, keeps
+        // carrying the source's own history only.
+        Assert.DoesNotContain(singleView.SessionBase, entry => entry.Content == "first-result");
+        Assert.Contains(singleView.SessionBase, entry => entry.Content == "second-result");
+    }
+
+    [Fact]
+    public async Task A_chain_of_runs_that_each_left_calls_unsettled_keeps_every_note_once()
+    {
+        await using var fixture = await HarnessStoreTestFixture.CreateAsync();
+        await fixture.RegisterWorkspaceAsync(1);
+        var first = await CreateAsync(fixture, 1, 1, 1);
+        await CaptureEmptyBaseAsync(fixture, first);
+        await EndAsync(fixture, first, 1, "first-result", endsWithUnsettledCall: true);
+        var second = await CreateAsync(fixture, 2, 1, 1);
+        await CaptureMarkerAsync(fixture, second, first.Run.RunId, chained: false, 980);
+        await EndAsync(fixture, second, 2, "second-result", endsWithUnsettledCall: true);
+        var third = await CreateAsync(fixture, 3, 1, 1);
+        await CaptureMarkerAsync(fixture, third, second.Run.RunId, chained: true, 970);
+
+        var context = await new AgentContextAssembler(new SqliteModelContextSource(fixture.Options, fixture.PayloadStore))
+            .AssembleAsync(third.Run.RunId, default);
+
+        var notes = context.Entries.Where(entry => entry.SourceId.StartsWith(NativeRunContinuation.NoteSourceId,
+            StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, notes.Length);
+        Assert.Contains("call=call-open-1 ", notes[0].Content);
+        Assert.Contains("call=call-open-2 ", notes[1].Content);
+    }
+
+    private static Task CaptureMarkerAsync(HarnessStoreTestFixture fixture, NewAgentRun request, RunId source,
+        bool chained, int payload) =>
+        fixture.PayloadStore.CaptureBaseContextAsync(request.Run.RunId,
+        [
+            new(HarnessStoreTestFixture.Payload(payload), NativeRunContinuation.MarkerSourceId, 1, ModelContextRole.User,
+                NativeRunContinuation.EncodeMarker(source, chained)),
+        ], HarnessStoreTestFixture.Timestamp, default);
+
     // Every root run captures its base before it runs; a source run is read through it.
     private static Task CaptureEmptyBaseAsync(HarnessStoreTestFixture fixture, NewAgentRun request) =>
         fixture.PayloadStore.CaptureBaseContextAsync(request.Run.RunId, [], HarnessStoreTestFixture.Timestamp, default);

@@ -112,5 +112,6 @@ export const S = {
     external_directory_required: "Action outside the workspace folder",
     approval_denied: "Denied",
     workspace_trust_required: "Workspace is not trusted yet",
+    repeated_tool_call: "Stopped: Ru kept repeating the same tool call",
   } as Record<string, string>,
 }

@@ -2,6 +2,7 @@
 // It keeps no execution semantics of its own; every action is a bridge method.
 import { RpcClient, RpcError } from "./rpc"
 import { S } from "./strings"
+import { humanize } from "./theme"
 
 export type Role = "user" | "assistant" | "activity" | "thinking" | "summary" | "note" | "error"
 /** One agent.activity row: a tool call, as the Host describes it safely. */
@@ -382,7 +383,8 @@ export class ChatController {
         break
       case "run.detached":
         if (p.subscription_id === this.subscriptionId && this.state.runId && this.state.phase !== "idle") {
-          void this.attach(this.state.runId)
+          // The subscription ended: catch up, and settle a run that ended meanwhile.
+          void this.attach(this.state.runId).then(() => this.refreshRun())
         }
         break
       case "bridge.shutdown":
@@ -519,8 +521,11 @@ export class ChatController {
         for (const id of this.streamByStep.values()) this.updateEntry(id, (e) => ({ ...e, streaming: false }))
         void this.reconcileStep(p)
         break
+      // A run can end on run.failed alone, with no terminal run.state_changed after it.
       case "run.failed":
-        this.push("error", p.safe_summary || S.errors.runFailed)
+        this.push("error", humanize(p.safe_summary ?? p.safe_code) || S.errors.runFailed)
+        this.finishRun("failed", p.safe_summary ?? p.safe_code)
+        void this.refreshModel()
         break
       // run.note_added carries host bookkeeping (e.g. runtime snapshots), not prose.
       case "context.compacted":

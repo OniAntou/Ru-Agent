@@ -629,7 +629,8 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
   return (
     <box marginTop={gap} flexDirection="column" paddingLeft={2}>
       <box flexDirection="row" justifyContent="space-between" height={1}>
-        <text>
+        {/* One row: a long command is cut with an ellipsis instead of spilling below. */}
+        <text wrapMode="none" truncate flexShrink={1} minWidth={0}>
           <span fg={icon.fg}>{icon.ch} </span>
           <span fg={T.text}>
             <strong>{act.label}</strong>
@@ -642,7 +643,9 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
           {act.exitCode !== undefined && act.exitCode !== 0 ? <span fg={T.err}>{`  exit ${act.exitCode}`}</span> : null}
           {failedCode ? <span fg={T.err}>{`  ${humanize(act.safeCode)}`}</span> : null}
         </text>
-        <text fg={T.faint}>{meta.join("  ·  ")}</text>
+        <text fg={T.faint} flexShrink={0} paddingLeft={2}>
+          {meta.join("  ·  ")}
+        </text>
       </box>
       {showPlan && act.todos && act.todos.length > 0 && <Plan todos={act.todos} />}
       {lines.length > 0 && (

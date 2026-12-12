@@ -425,3 +425,30 @@ test("a prompt typed while connecting starts once the bridge answers", async () 
   await Bun.sleep(10)
   expect(rpc.calls.find((c) => c.method === "run.start")?.params.prompt).toBe("early bird")
 })
+
+test("a run that ends on run.failed alone returns to idle", async () => {
+  const { rpc, chat, t } = await setup()
+  await t.mockInput.typeText("loop")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => chat.state.phase === "running")
+  frames(rpc).event({ event_type: "run.failed", safe_summary: "repeated_tool_call" })
+  const frame = await frameWith(t, "kept repeating the same tool call")
+  expect(chat.state.phase).toBe("idle")
+  expect(frame).not.toContain("Working")
+  expect(frame).toContain("Failed")
+})
+
+test("a long command stays on its row, cut short", async () => {
+  const { rpc, t } = await setup(60)
+  await t.mockInput.typeText("go")
+  t.mockInput.pressEnter()
+  await frameWith(t, "Working")
+  frames(rpc).activity({ activity_id: "x1", kind: "terminal", state: "completed", tool_display: "Terminal",
+    detail: "Invoke-WebRequest -Uri http://127.0.0.1:8000/ -UseBasicParsing; Write-Output TAIL_MARKER", duration_ms: 250, exit_code: 0 })
+  const frame = await frameWith(t, "Terminal")
+  // Cut in the middle on its own row; nothing spills onto the next line.
+  const rows = frame.split("\n").filter((l) => l.includes("Invoke") || l.includes("TAIL_MARKER"))
+  expect(rows.length).toBe(1)
+  expect(rows[0]).toContain("...")
+  expect(rows[0]).toContain("250ms")
+})

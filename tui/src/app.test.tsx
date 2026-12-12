@@ -259,6 +259,8 @@ test("resuming a session shows its history and continues it", async () => {
   expect(frame).toContain("Thought")
   expect(frame).toContain("Done")
   expect(frame.indexOf("src/parse.ts")).toBeLessThan(frame.indexOf("A missing comma."))
+  // The context meter comes back with the session.
+  expect(frame.split("\n")[0]).toContain("17k / 1M")
   expect(chat.state.sessionId).toBe("sess_old")
   expect(chat.workspace).toBe("D:/proj")
   await t.mockInput.typeText("and now?")

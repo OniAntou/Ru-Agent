@@ -65,6 +65,7 @@ export function fakeRpc() {
             messages: [{ role: "user", text: "why does it fail" }, { role: "assistant", text: "A missing comma." }],
             hidden: 1,
             shortened: 0,
+            context: { used: 16_669, max: 1_048_576 },
             turns: rpc.withoutTurns
               ? undefined
               : [

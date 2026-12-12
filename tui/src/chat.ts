@@ -262,7 +262,11 @@ export class ChatController {
       workspace: session.workspace_path || this.state.workspace,
       entries,
       tokens: { input: 0, output: 0 },
-      context: undefined,
+      // How full the context was after the session's last step; the next run updates it.
+      context:
+        typeof history.context?.used === "number" && typeof history.context?.max === "number"
+          ? { used: history.context.used, max: history.context.max }
+          : undefined,
     })
     this.push("note", S.notes.resumed(history.title || session.title || session.id, history.hidden ?? 0))
     if (session.is_agent_running) this.push("note", S.notes.runningElsewhere)

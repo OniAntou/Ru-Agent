@@ -9,6 +9,10 @@ export interface RunEvent {
   status?: string;
   safe_summary?: string | null;
   payload_ref?: string | null;
+  /** Set on `approval.requested`: the id `run.approve` takes. */
+  approval_id?: string | null;
+  /** The model step this event belongs to, as its `assistant.delta` frames name it. */
+  model_step_id?: string | null;
 }
 
 export interface RunTransient {

@@ -95,6 +95,47 @@ public sealed class RpcRunBridgeTests
     }
 
     [Fact]
+    public async Task Run_events_carry_the_approval_and_model_step_ids()
+    {
+        var published = new List<JsonObject>();
+        var approvalId = "apr_" + new string('c', 32);
+        var stepId = "step_" + new string('d', 32);
+        var approval = Envelope(1, "approval.requested", "running").TrimEnd('}')
+            + ",\"approval_id\":\"" + approvalId + "\"}";
+        var step = Envelope(2, "model.step_completed", "completed").TrimEnd('}')
+            + ",\"model_step_id\":\"" + stepId + "\"}";
+        var body = "id: 1\nevent: durable\ndata: " + approval + "\n\n"
+            + "id: 2\nevent: durable\ndata: " + step + "\n\n"
+            + "id: 3\nevent: durable\ndata: " + Envelope(3, "run.state_changed", "running") + "\n\n";
+        using var bridge = new RpcRunBridge(
+            new AgentSseClient(RpcTestHost.CreateSession(), Sse(body)),
+            new AgentApiClient(RpcTestHost.CreateSession(), TerminalRun()),
+            publish: notification =>
+            {
+                published.Add(notification);
+                return true;
+            });
+
+        bridge.Attach(RunId, 0, includeTransient: false);
+        await bridge.WaitForSubscriptionsAsync(TimeSpan.FromSeconds(5));
+
+        var events = published
+            .Where(p => p["method"]!.GetValue<string>() == "run.event")
+            .Select(p => p["params"]!.AsObject())
+            .ToArray();
+        Assert.Equal(3, events.Length);
+        Assert.Equal(approvalId, events[0]["approval_id"]!.GetValue<string>());
+        Assert.Null(events[0]["model_step_id"]);
+        Assert.Equal(stepId, events[1]["model_step_id"]!.GetValue<string>());
+        Assert.Null(events[1]["approval_id"]);
+        // An event without either id still carries both keys, as null.
+        Assert.True(events[2].ContainsKey("approval_id"));
+        Assert.True(events[2].ContainsKey("model_step_id"));
+        Assert.Null(events[2]["approval_id"]);
+        Assert.Null(events[2]["model_step_id"]);
+    }
+
+    [Fact]
     public async Task A_stream_that_dies_before_terminal_publishes_run_detached()
     {
         var published = new List<JsonObject>();

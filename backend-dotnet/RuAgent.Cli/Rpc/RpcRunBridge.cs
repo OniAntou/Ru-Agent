@@ -269,6 +269,10 @@ public sealed class RpcRunBridge : IRunBridge, IDisposable
             ["status"] = envelope.Status,
             ["safe_summary"] = envelope.SafeSummary,
             ["payload_ref"] = envelope.PayloadRef,
+            // approval_id is the only handle run.approve accepts; model_step_id
+            // ties a durable step to its assistant.delta frames.
+            ["approval_id"] = envelope.ApprovalId,
+            ["model_step_id"] = envelope.ModelStepId,
             ["input_tokens"] = envelope.InputTokens,
             ["output_tokens"] = envelope.OutputTokens,
             ["total_tokens"] = envelope.TotalTokens,

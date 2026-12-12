@@ -117,29 +117,29 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           "markup.heading": { fg: T.violet, bold: true },
           "markup.heading.1": { fg: T.violet, bold: true },
           "markup.heading.2": { fg: T.violet, bold: true },
-          "markup.heading.3": { fg: T.accent, bold: true },
-          "markup.heading.4": { fg: T.accent, bold: true },
+          "markup.heading.3": { fg: T.text, bold: true },
+          "markup.heading.4": { fg: T.text, bold: true },
           "markup.raw.block": { fg: T.text },
           "markup.strong": { fg: T.text, bold: true },
           "markup.italic": { italic: true },
           "markup.raw": { fg: T.cyan },
-          "markup.link.label": { fg: T.accent },
-          "markup.link.url": { fg: T.accent, underline: true },
+          "markup.link.label": { fg: T.cyan },
+          "markup.link.url": { fg: T.cyan, underline: true },
           "markup.list": { fg: T.violet },
           "markup.quote": { fg: T.muted, italic: true },
           keyword: { fg: T.violet },
-          string: { fg: T.ok },
+          string: { fg: "#c9b98a" },
           comment: { fg: T.faint, italic: true },
-          function: { fg: T.accent },
+          function: { fg: T.cyan },
           type: { fg: T.cyan },
           number: { fg: T.warn },
           operator: { fg: T.muted },
           "keyword.operator": { fg: T.violet },
           "keyword.import": { fg: T.violet },
           "keyword.type": { fg: T.violet },
-          "function.call": { fg: T.accent },
-          "function.method": { fg: T.accent },
-          "function.method.call": { fg: T.accent },
+          "function.call": { fg: T.cyan },
+          "function.method": { fg: T.cyan },
+          "function.method.call": { fg: T.cyan },
           "function.builtin": { fg: T.cyan },
           "type.builtin": { fg: T.cyan },
           constant: { fg: T.warn },
@@ -254,6 +254,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
             key={panel}
             title={panelSpec.title}
             load={panelSpec.load}
+            remove={panelSpec.remove}
             maxRows={Math.max(4, Math.min(12, height - 16))}
             onClose={() => setPanel(null)}
             onPick={(item) => {
@@ -267,7 +268,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
         <box
           border
           borderStyle="rounded"
-          borderColor={inputFocused ? T.accent : T.line}
+          borderColor={inputFocused ? T.faint : T.line}
           backgroundColor={T.panel}
           flexDirection="row"
           height={composerLines(draft, width) + 2}
@@ -375,12 +376,13 @@ function ContextMeter({ used, max }: { used: number; max: number }) {
   const cells = 8
   const ratio = Math.min(1, used / Math.max(1, max))
   const filled = Math.max(used > 0 ? 1 : 0, Math.round(ratio * cells))
-  const color = ratio > 0.8 ? T.err : ratio > 0.5 ? T.warn : T.accent
+  const color = ratio > 0.8 ? T.err : ratio > 0.5 ? T.warn : T.muted
   return (
     <>
       <span fg={color}>{"▰".repeat(filled)}</span>
       <span fg={T.line}>{"▱".repeat(cells - filled)}</span>
-      <span fg={T.faint}>{` ${fmtTokens(used)}  `}</span>
+      <span fg={T.muted}>{` ${fmtTokens(used)}`}</span>
+      <span fg={T.faint}>{` / ${fmtTokens(max)}  `}</span>
     </>
   )
 }
@@ -477,7 +479,7 @@ function LiveLine({ state, tick }: { state: ChatState; tick: number }) {
 function Welcome({ workspace }: { workspace: string }) {
   return (
     <box flexDirection="column" alignItems="center" paddingTop={2}>
-      <ascii-font text="ru" font="block" color={[T.accent, T.violet]} />
+      <ascii-font text="ru" font="block" color={[T.accent, T.accent]} />
       <text fg={T.muted} marginTop={1}>
         {S.tagline}
       </text>
@@ -579,7 +581,7 @@ function ThinkingRow({ entry, gap, tick }: { entry: Entry; gap: number; tick: nu
 
 const PLAN_MARK: Record<string, { ch: string; fg: string }> = {
   completed: { ch: "✓", fg: T.ok },
-  in_progress: { ch: "◐", fg: T.accent },
+  in_progress: { ch: "◐", fg: T.text },
   pending: { ch: "○", fg: T.faint },
 }
 
@@ -606,12 +608,12 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
   const bad = act.state === "failed" || act.safeCode === "approval_denied" || (act.exitCode ?? 0) !== 0
   const icon =
     act.state === "started"
-      ? { ch: SPINNER[tick % SPINNER.length]!, fg: T.accent }
+      ? { ch: SPINNER[tick % SPINNER.length]!, fg: T.muted }
       : act.state === "waiting"
         ? { ch: "◐", fg: T.warn }
         : bad
           ? { ch: "●", fg: T.err }
-          : { ch: "●", fg: T.ok }
+          : { ch: "●", fg: T.faint }
   const terminal = act.kind === "terminal"
   const meta: string[] = []
   // An edit's +/− and a plan's done/total already say how much.
@@ -728,7 +730,7 @@ function ApprovalCard({ state, choice }: { state: ChatState; choice: number }) {
       <text fg={T.muted}>{humanize(approval.summary) || S.approval.fallback}</text>
       <text marginTop={1}>
         <Choice k="1" color={T.ok} label={S.approval.once} active={choice === 0} />
-        <Choice k="2" color={T.accent} label={S.approval.folder} active={choice === 1} />
+        <Choice k="2" color={T.ok} label={S.approval.folder} active={choice === 1} />
         <Choice k="3" color={T.err} label={S.approval.deny} active={choice === 2} />
       </text>
     </box>

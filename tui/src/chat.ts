@@ -237,6 +237,12 @@ export class ChatController {
     return Array.isArray(res?.sessions) ? res.sessions : []
   }
 
+  /** Deletes a session on the Host; the Host decides what else goes with it. */
+  async deleteSession(sessionId: string) {
+    if (!this.supports("session.delete")) throw new Error(S.notes.unsupported("session.delete"))
+    await this.rpc.request("session.delete", { sessionId })
+  }
+
   async resumeSession(session: SessionSummary) {
     if (this.state.phase !== "idle") return
     const history = await this.call(() => this.rpc.request("session.get", { sessionId: session.id }))

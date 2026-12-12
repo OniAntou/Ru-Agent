@@ -106,6 +106,11 @@ export const S = {
     untitled: "Untitled",
     ago: (n: number, unit: "m" | "h" | "d") => `${n}${unit} ago`,
     justNow: "just now",
+    deleteKey: ["ctrl+d", "delete"] as [string, string],
+    confirmDelete: (title: string) => `Delete "${title}"? ctrl+d again to delete, any other key keeps it.`,
+    deleting: "Deleting…",
+    cantDeleteOpen: "This session is open here; start another before deleting it.",
+    cantDeleteRunning: "Ru is still working in this session; wait or stop it first.",
   },
   slashKeys: [["↑↓", "move"], ["tab", "complete"], ["enter", "open"], ["esc", "clear"]] as [string, string][],
   codes: {

@@ -470,3 +470,30 @@ test("the model and effort sit on the composer, not in the header", async () => 
   expect(lines[0]).not.toContain(model)
   expect(lines.find((l) => l.includes(model))).toContain("╰")
 })
+
+test("ctrl+d twice deletes a session; another key keeps it", async () => {
+  const { rpc, t } = await setup()
+  await openPanel(t, "/sessions", "Fix the parser")
+  t.mockInput.pressKey("d", { ctrl: true })
+  await frameWith(t, "ctrl+d again to delete")
+  // Any other key steps back.
+  t.mockInput.pressArrow("down")
+  await t.renderOnce()
+  t.mockInput.pressKey("d", { ctrl: true })
+  await frameWith(t, "ctrl+d again to delete")
+  t.mockInput.pressKey("d", { ctrl: true })
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "session.delete"))
+  expect(rpc.calls.filter((c) => c.method === "session.delete").length).toBe(1)
+  expect(rpc.calls.find((c) => c.method === "session.delete")!.params).toEqual({ sessionId: "sess_old" })
+  const frame = await frameWith(t, "Nothing matches.")
+  expect(frame).not.toContain("Fix the parser")
+})
+
+test("the context meter shows used and window", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await frameWith(t, "Working")
+  frames(rpc).usage(39_000, 1_000_000)
+  await frameWith(t, "39k / 1M")
+})

@@ -16,7 +16,7 @@ export function fakeRpc() {
     },
     initialize: async () => ({
       protocolVersion: 1,
-      methods: ["host.status", "session.list", "session.get", "model.list", "model.select", "reasoning.get", "reasoning.set", "run.start"],
+      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "run.start"],
     }),
     close: async () => {},
     async request(method: string, params: any = {}) {
@@ -47,6 +47,8 @@ export function fakeRpc() {
         case "model.select":
           model = params.model
           return { wire_choice: params.wireChoice, model }
+        case "session.delete":
+          return { status: "ok" }
         case "session.list":
           return {
             status: "ok",

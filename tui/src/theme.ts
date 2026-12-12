@@ -1,17 +1,17 @@
 import { S } from "./strings"
 
-// Ru's brand palette (docs-site/DESIGN.md): graphite tinted toward green,
-// bone inks, and Ru green as the one brand ink for primary and engaged marks.
+// A neutral black base. Ru green (docs-site/DESIGN.md) is kept for the few
+// marks that mean "engaged" or "primary": logo, focused composer, mode, done.
 export const T = {
-  bg: "#070b09",
-  panel: "#0b100e",
-  raised: "#17211d",
-  line: "#26332d",
-  text: "#e6ece7",
-  muted: "#a9b6af",
-  faint: "#6b7a72",
+  bg: "#000000",
+  panel: "#0c0c0c",
+  raised: "#1c1c1c",
+  line: "#2e2e2e",
+  text: "#e8e8e8",
+  muted: "#a6a6a6",
+  faint: "#6a6a6a",
   accent: "#00e676",
-  violet: "#4ff0a1",
+  violet: "#d0d0d0",
   cyan: "#7cc4ff",
   ok: "#00e676",
   warn: "#ffb224",
@@ -37,7 +37,7 @@ export const BAR = {
 }
 
 export function fmtTokens(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`
   if (n >= 1000) return `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k`
   return String(n)
 }

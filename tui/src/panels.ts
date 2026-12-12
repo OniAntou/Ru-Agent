@@ -10,6 +10,8 @@ export interface PanelSpec {
   title: string
   load: () => Promise<PickData>
   pick: (item: PickItem) => void
+  /** Rows this panel can delete: why one cannot go, and how to delete it. */
+  remove?: { refuse: (item: PickItem) => string | undefined; run: (item: PickItem) => Promise<void> }
 }
 
 export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
@@ -83,6 +85,15 @@ export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
           }
         },
         pick: (item) => void chat.resumeSession(item.value as SessionSummary),
+        remove: {
+          refuse: (item) =>
+            item.key === chat.state.sessionId
+              ? S.panel.cantDeleteOpen
+              : (item.value as SessionSummary).is_agent_running
+                ? S.panel.cantDeleteRunning
+                : undefined,
+          run: (item) => chat.deleteSession(item.key),
+        },
       }
   }
 }

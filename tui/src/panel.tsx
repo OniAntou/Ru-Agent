@@ -32,17 +32,25 @@ export function PickerPanel({
   onPick,
   onClose,
   maxRows,
+  remove,
 }: {
   title: string
   load: () => Promise<PickData>
   onPick: (item: PickItem) => void
   onClose: () => void
   maxRows: number
+  remove?: { refuse: (item: PickItem) => string | undefined; run: (item: PickItem) => Promise<void> }
 }) {
   const [data, setData] = useState<PickData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState("")
   const [selected, setSelectedState] = useState(-1)
+  // Deleting takes two presses: the first names the row, the second deletes it.
+  const [notice, setNotice] = useState<{ text: string; tone: "warn" | "err" | "muted" } | null>(null)
+  const armedRef = useRef<string | null>(null)
+  const arm = (key: string | null) => {
+    armedRef.current = key
+  }
   // Keys can arrive faster than renders: enter right after an arrow must see the move.
   const selectedRef = useRef(-1)
   const itemsRef = useRef<PickItem[]>([])
@@ -88,7 +96,34 @@ export function PickerPanel({
     }
   }
 
+  const deleteSelected = (key: { preventDefault: () => void }) => {
+    key.preventDefault()
+    const item = itemsRef.current[selectedRef.current]
+    if (!remove || !item) return
+    const refusal = remove.refuse(item)
+    if (refusal) return setNotice({ text: refusal, tone: "err" })
+    if (armedRef.current !== item.key) {
+      arm(item.key)
+      return setNotice({ text: S.panel.confirmDelete(item.label), tone: "warn" })
+    }
+    arm(null)
+    setNotice({ text: S.panel.deleting, tone: "muted" })
+    remove.run(item).then(
+      () => {
+        setNotice(null)
+        setData((d) => (d ? { ...d, items: d.items.filter((i) => i.key !== item.key) } : d))
+      },
+      (e) => setNotice({ text: e instanceof Error ? e.message : String(e), tone: "err" }),
+    )
+  }
+
   useKeyboard((key) => {
+    if (remove && key.ctrl && key.name === "d") return deleteSelected(key)
+    // Any other key steps back from a pending delete.
+    if (armedRef.current) {
+      arm(null)
+      setNotice(null)
+    }
     if (key.name === "escape") onClose()
     else if (key.name === "up") move(-1)
     else if (key.name === "down") move(1)
@@ -113,10 +148,10 @@ export function PickerPanel({
     <box
       border
       borderStyle="rounded"
-      borderColor={T.accent}
+      borderColor={T.faint}
       backgroundColor={T.panel}
       title={data?.title ?? title}
-      titleColor={T.accent}
+      titleColor={T.text}
       flexDirection="column"
       flexShrink={0}
       paddingLeft={2}
@@ -144,6 +179,7 @@ export function PickerPanel({
         </box>
       </box>
       {data?.note ? <text fg={T.muted}>{data.note}</text> : null}
+      {notice ? <text fg={notice.tone === "err" ? T.err : notice.tone === "warn" ? T.warn : T.muted}>{notice.text}</text> : null}
       <box flexDirection="column" marginTop={1}>
         {error ? (
           <text fg={T.err}>{error}</text>
@@ -164,10 +200,10 @@ export function PickerPanel({
         )}
       </box>
       <text marginTop={1}>
-        {S.panel.keys.map(([k, label], i) => (
+        {(remove ? [...S.panel.keys, S.panel.deleteKey] : S.panel.keys).map(([k, label], i, keys) => (
           <span key={k}>
             <span fg={T.muted}>{k}</span>
-            <span fg={T.faint}>{` ${label}${i < S.panel.keys.length - 1 ? "   " : ""}`}</span>
+            <span fg={T.faint}>{` ${label}${i < keys.length - 1 ? "   " : ""}`}</span>
           </span>
         ))}
         {rows.length > maxRows ? <span fg={T.faint}>{`   ${selected + 1}/${items.length}`}</span> : null}

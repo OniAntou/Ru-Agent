@@ -71,7 +71,7 @@ The first request must be `initialize`:
 ```
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"bridge":{"version":"1.0.0.0"},"methods":["initialize","host.status","session.create","session.list","session.rewind","run.start","run.attach","run.detach","run.trust","run.approve","run.cancel","run.status","run.command","run.output","run.steer","subagent.list","subagent.get","policy.list","policy.import","policy.remove"],"notifications":["run.event","run.transient","run.detached","bridge.shutdown"]}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"bridge":{"version":"1.0.0.0"},"methods":["initialize","host.status","session.create","session.list","session.rewind","session.get","session.delete","model.list","model.select","reasoning.get","reasoning.set","run.start","run.attach","run.detach","run.trust","run.approve","run.cancel","run.status","run.command","run.output","run.steer","subagent.list","subagent.get","policy.list","policy.import","policy.remove"],"notifications":["run.event","run.transient","run.detached","bridge.shutdown"]}}
 ```
 
 - `protocolVersion` must be `1`. Any other value is rejected with `-32000` and
@@ -97,6 +97,12 @@ truncating it.
 | `session.create` | — | `{ "session_id": "..." }` | `POST /sessions/new` |
 | `session.list` | — | session list (passthrough) | `GET /sessions` |
 | `session.rewind` | `sessionId`, `index`, `restoreFiles`? (also restores the files the rewound turns changed; ADR 0059) | rewind payload (passthrough), with a `files` report when `restoreFiles` is set | `POST /sessions/{sessionId}/rewind` |
+| `session.get` | `sessionId` | `{ "session_id", "title", "messages": [{ "role": "user" \| "assistant", "text" }], "hidden", "shortened" }`: the last 20 messages, each cut to 6,000 characters; other roles are counted in `hidden`. `turns` (when the run record reads) holds the newest 12 turns as ordered items: `user`, `text` and `note` with `text`, `activity` with the live `agent.activity` wire object, and `end` with `status`, `error_code`, `started_at`, `ended_at`; oldest turns drop first to stay inside the frame. `context` (when one of the last three runs recorded usage) is `{ "used", "max" }`: the prompt tokens of the newest usage report and that run's context window. A read: the route's name is historical | `POST /sessions/{sessionId}/activate`, `GET /sessions/{sessionId}/messages`, `GET /agent/v1/runs/{runId}`, `GET /agent/v1/runs/{runId}/activities` |
+| `session.delete` | `sessionId` | `{ "status": "ok" }`, with `artifacts_pending: true` when the session went but its artifacts need another delete; a Host refusal comes back as an error with its message | `DELETE /sessions/{sessionId}` |
+| `model.list` | — | `{ "backend", "model", "groups": [{ "backend", "wire_choice", "display", "current", "error", "models": [{ "id", "supported" }] }] }`: the active provider, then every connected one (at most 8), as `/model` shows them; a catalog that failed keeps its group with `error` | `GET /settings`, `GET /models?backend=…` per provider |
+| `model.select` | `wireChoice`, `model` | `{ "wire_choice", "model" }`; applies to the next run | `POST /settings` (`backend_choice`, `selected_model`) |
+| `reasoning.get` | — | `{ "identity", "model", "effort", "state", "options" }` for the selected model | `GET /settings`, `GET /models` |
+| `reasoning.set` | `effort`, `model`, `identity` (echo `reasoning.get`; the Host rejects a stale one; `default` is always accepted) | `{ "effort", "model" }` | `POST /settings` (exactly `reasoning_effort`, `reasoning_model`, `reasoning_identity`) |
 | `run.start` | `workspace`, `prompt`, `preset`?, `sessionId`?, `trustWorkspace`?, `confirmFullAccess`?; `prompt` is bounded to 1,000,000 characters and 1 MiB of UTF-8 text (`AgentRunLimits.MaxPromptChars` / `MaxPromptBytes`; one RPC frame is 1 MiB, so over RPC the frame bound applies first) | `{ "run_id", "session_id", "status", "workspace_id" }` | `POST /agent/v1/runs` |
 | `run.attach` | `runId`, `afterSequence`?, `includeTransient`? | `{ "subscription_id", "run_id", "include_transient" }` | `GET /agent/v1/runs/{runId}/events` (SSE) |
 | `run.detach` | `subscriptionId` (or `runId` for cleanup) | `{ "detached": "<subscriptionId>" }` or `{ "detached": <count>, "run_id": "<runId>" }` | internal |
@@ -164,15 +170,19 @@ Details that are easy to get wrong:
 ```
 
 ```json
-{"jsonrpc":"2.0","method":"run.event","params":{"subscription_id":"sub_1","protocol_version":1,"event_id":"4d5e6f708192a3b4c5d6e7f8091a2b3c","run_id":"run_0123456789abcdef0123456789abcdef","session_id":"7b1e4f5a9c2d4e6f8a0b1c2d3e4f5061","sequence":1,"event_type":"run.state_changed","occurred_at":"2026-09-30T00:00:00Z","status":"running","safe_summary":"Run is running.","payload_ref":null,"input_tokens":null,"output_tokens":null,"total_tokens":null,"cache_read_input_tokens":null,"cache_write_input_tokens":null}}
+{"jsonrpc":"2.0","method":"run.event","params":{"subscription_id":"sub_1","protocol_version":1,"event_id":"4d5e6f708192a3b4c5d6e7f8091a2b3c","run_id":"run_0123456789abcdef0123456789abcdef","session_id":"7b1e4f5a9c2d4e6f8a0b1c2d3e4f5061","sequence":1,"event_type":"run.state_changed","occurred_at":"2026-09-30T00:00:00Z","status":"running","safe_summary":"Run is running.","payload_ref":null,"approval_id":null,"model_step_id":null,"input_tokens":null,"output_tokens":null,"total_tokens":null,"cache_read_input_tokens":null,"cache_write_input_tokens":null}}
 ```
 
 ## Notifications
 
 - **`run.event`** — one durable event per run, replayed from `afterSequence`. Params:
   `subscription_id`, `protocol_version`, `event_id`, `run_id`, `session_id`, `sequence`,
-  `event_type`, `occurred_at`, `status`, `safe_summary`, `payload_ref`, `input_tokens`,
-  `output_tokens`, `total_tokens`, `cache_read_input_tokens`, `cache_write_input_tokens`.
+  `event_type`, `occurred_at`, `status`, `safe_summary`, `payload_ref`, `approval_id`,
+  `model_step_id`, `input_tokens`, `output_tokens`, `total_tokens`,
+  `cache_read_input_tokens`, `cache_write_input_tokens`. `approval_id` is set on
+  `approval.requested` and is the id `run.approve` takes; `model_step_id` names the
+  model step an event belongs to, the same id its `assistant.delta` frames carry.
+  Both are `null` when the event has none.
   Token counts are run totals so far; `null` means no step reported that count. Cache
   counts follow the run's protocol: `chat_completions` and `openai_responses` include
   them in `input_tokens`, `anthropic_messages` reports them as separate buckets. The envelope is safe by construction: it carries a

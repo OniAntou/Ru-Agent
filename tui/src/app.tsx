@@ -225,6 +225,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
     else if (key.ctrl && key.name === "n") chat.newSession()
   })
 
+  // Only the newest plan shows its items; earlier ones keep their one-line count.
+  const latestPlan = [...state.entries].reverse().find((e) => e.act?.todos)?.id
   const inputFocused = !panel && (state.phase === "idle" || state.phase === "running")
   const narrow = width < 80
 
@@ -238,7 +240,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           <Welcome workspace={chat.workspace} />
         ) : (
           state.entries.map((e, i) => (
-            <Row key={e.id} entry={e} prev={state.entries[i - 1]} syntax={syntax} tick={tick} />
+            <Row key={e.id} entry={e} prev={state.entries[i - 1]} syntax={syntax} tick={tick} latestPlan={e.id === latestPlan} />
           ))
         )}
       </scrollbox>
@@ -503,7 +505,19 @@ function Tip({ k, text }: { k: string; text: string }) {
   )
 }
 
-function Row({ entry, prev, syntax, tick }: { entry: Entry; prev?: Entry; syntax: SyntaxStyle; tick: number }) {
+function Row({
+  entry,
+  prev,
+  syntax,
+  tick,
+  latestPlan,
+}: {
+  entry: Entry
+  prev?: Entry
+  syntax: SyntaxStyle
+  tick: number
+  latestPlan: boolean
+}) {
   // Tool rows sit together; everything else gets air above it.
   const tight = entry.role === "activity" && (prev?.role === "activity" || prev?.role === "thinking")
   const gap = prev && !tight ? 1 : 0
@@ -529,7 +543,7 @@ function Row({ entry, prev, syntax, tick }: { entry: Entry; prev?: Entry; syntax
     case "thinking":
       return <ThinkingRow entry={entry} gap={prev ? 1 : 0} tick={tick} />
     case "activity":
-      return <ActivityRow act={entry.act!} gap={gap} tick={tick} />
+      return <ActivityRow act={entry.act!} gap={gap} tick={tick} showPlan={latestPlan} />
     case "summary":
       return <SummaryRow entry={entry} />
     case "note":
@@ -566,7 +580,32 @@ function ThinkingRow({ entry, gap, tick }: { entry: Entry; gap: number; tick: nu
   )
 }
 
-function ActivityRow({ act, gap, tick }: { act: Activity; gap: number; tick: number }) {
+const PLAN_MARK: Record<string, { ch: string; fg: string }> = {
+  completed: { ch: "✓", fg: T.ok },
+  in_progress: { ch: "◐", fg: T.accent },
+  pending: { ch: "○", fg: T.faint },
+}
+
+function Plan({ todos }: { todos: { content: string; status: string }[] }) {
+  return (
+    <box marginLeft={1} paddingLeft={2} border={["left"]} borderStyle="single" borderColor={T.line} flexDirection="column">
+      {todos.map((t, i) => {
+        const mark = PLAN_MARK[t.status] ?? PLAN_MARK.pending!
+        const done = t.status === "completed"
+        // One capped line each: the text is the model's own.
+        const text = clip(t.content.replace(/\s+/g, " ").trim(), 100)
+        return (
+          <text key={i}>
+            <span fg={mark.fg}>{`${mark.ch} `}</span>
+            <span fg={done ? T.faint : t.status === "in_progress" ? T.text : T.muted}>{text}</span>
+          </text>
+        )
+      })}
+    </box>
+  )
+}
+
+function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number; tick: number; showPlan: boolean }) {
   const bad = act.state === "failed" || act.safeCode === "approval_denied" || (act.exitCode ?? 0) !== 0
   const icon =
     act.state === "started"
@@ -601,6 +640,7 @@ function ActivityRow({ act, gap, tick }: { act: Activity; gap: number; tick: num
         </text>
         <text fg={T.faint}>{meta.join("  ·  ")}</text>
       </box>
+      {showPlan && act.todos && act.todos.length > 0 && <Plan todos={act.todos} />}
       {lines.length > 0 && (
         <box border={["left"]} borderStyle="single" borderColor={T.line} marginLeft={1} paddingLeft={2} flexDirection="column">
           {lines.map((l, i) => (

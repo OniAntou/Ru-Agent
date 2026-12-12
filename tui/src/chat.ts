@@ -19,6 +19,8 @@ export interface Activity {
   safeCode?: string
   /** Tail of a terminal tool's live output. */
   output?: string
+  /** The agent's plan after a todo_write; model-authored text. */
+  todos?: { content: string; status: string }[]
   startedAt: number
 }
 export interface Entry {
@@ -70,7 +72,7 @@ const KIND_LABEL: Record<string, string> = {
   skill: "Skill",
   program: "Program",
   advisor: "Advisor",
-  todo: "Todo",
+  todo: "Plan",
   compaction: "Compact",
   retry: "Retry",
   status: "Status",
@@ -450,6 +452,10 @@ export class ChatController {
       removed: a.removed,
       exitCode: a.exit_code,
       safeCode: a.safe_code,
+      todos: todos
+        ?.filter((t: any) => typeof t?.content === "string")
+        .slice(0, 20)
+        .map((t: any) => ({ content: t.content, status: String(t.status ?? "pending") })),
     }
     for (const k of Object.keys(patch) as (keyof Activity)[]) if (patch[k] === undefined) delete patch[k]
     if (existing === undefined) {

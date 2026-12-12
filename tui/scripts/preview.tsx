@@ -42,6 +42,11 @@ const scenes: Scene[] = [
       f.activity({ activity_id: "a1", kind: "thinking", state: "started" })
       f.activity({ activity_id: "a1", kind: "thinking", state: "completed", duration_ms: 2800 })
       f.delta("Let me look at the project layout first.", "step_" + "1".repeat(32))
+      f.activity({ activity_id: "t1", kind: "todo", state: "completed", count: 3, todos: [
+        { content: "Read the config loader", status: "completed" },
+        { content: "Add parseConfig with defaults", status: "in_progress" },
+        { content: "Cover it with tests", status: "pending" },
+      ] })
       f.activity({ activity_id: "a2", kind: "explore", state: "completed", tool_display: "List", count: 14, duration_ms: 31, safe_code: "ok" })
       f.activity({ activity_id: "a3", kind: "analyze", state: "completed", tool_display: "View", file_name: "src/config.ts", duration_ms: 44, safe_code: "ok" })
       f.activity({ activity_id: "a4", kind: "edit", state: "completed", tool_display: "Edit", file_name: "src/config.ts", added: 18, removed: 2, duration_ms: 120, safe_code: "ok" })

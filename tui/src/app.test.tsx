@@ -391,3 +391,21 @@ test("page up scrolls the conversation back", async () => {
   }
   expect(frame).not.toContain("row 59")
 })
+
+test("the newest plan lists its items; an older one keeps its count", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("plan it")
+  t.mockInput.pressEnter()
+  await frameWith(t, "Working")
+  const f = frames(rpc)
+  f.activity({ activity_id: "p1", kind: "todo", state: "completed", todos: [{ content: "old step", status: "pending" }] })
+  f.activity({ activity_id: "p2", kind: "todo", state: "completed", todos: [
+    { content: "first step", status: "completed" },
+    { content: "second step", status: "in_progress" },
+  ] })
+  const frame = await frameWith(t, "second step")
+  expect(frame).toContain("✓ first step")
+  expect(frame).toContain("◐ second step")
+  expect(frame).not.toContain("old step")
+  expect(frame).toContain("Plan  0/1")
+})

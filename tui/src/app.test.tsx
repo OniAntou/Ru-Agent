@@ -24,11 +24,11 @@ async function frameWith(t: Setup, needle: string): Promise<string> {
   throw new Error(`frame never showed ${JSON.stringify(needle)}:\n${frame}`)
 }
 
-async function setup() {
+async function setup(width = 90) {
   const rpc = fakeRpc()
   const chat = new ChatController("D:/work", rpc as any)
   await chat.connect()
-  const t = await testRender(<App chat={chat} onExit={() => {}} />, { width: 90, height: 24 })
+  const t = await testRender(<App chat={chat} onExit={() => {}} />, { width, height: 24 })
   teardown = () => t.renderer.destroy() as any
   await t.renderOnce()
   return { rpc, chat, t }
@@ -152,4 +152,11 @@ test("a finished run leaves a summary row", async () => {
   await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
   frames(rpc).event({ event_type: "run.state_changed", status: "completed" })
   await frameWith(t, "✓ Xong")
+})
+
+test("a narrow composer clips its placeholder inside the border", async () => {
+  const { t } = await setup(40)
+  const frame = await frameWith(t, "› Hỏi Ru")
+  const line = frame.split("\n").find((l) => l.includes("› Hỏi Ru"))!
+  expect(line.trimEnd().endsWith("│")).toBe(true)
 })

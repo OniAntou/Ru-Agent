@@ -142,22 +142,25 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           <text fg={inputFocused ? T.violet : T.faint} width={2}>
             ›
           </text>
-          <input
-            key={inputKey}
-            flexGrow={1}
-            focused={inputFocused}
-            backgroundColor={T.panel}
-            focusedBackgroundColor={T.panel}
-            textColor={T.text}
-            focusedTextColor={T.text}
-            placeholderColor={T.faint}
-            cursorColor={T.violet}
-            placeholder={state.phase === "running" ? "Gửi thêm hướng dẫn cho lượt đang chạy…" : "Hỏi Ru, hoặc mô tả việc cần làm…"}
-            onSubmit={(v: string) => {
-              setInputKey((k) => k + 1)
-              void chat.submit(v)
-            }}
-          />
+          {/* The input does not clip its placeholder; this box does. */}
+          <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden" height={1}>
+            <input
+              key={inputKey}
+              width="100%"
+              focused={inputFocused}
+              backgroundColor={T.panel}
+              focusedBackgroundColor={T.panel}
+              textColor={T.text}
+              focusedTextColor={T.text}
+              placeholderColor={T.faint}
+              cursorColor={T.violet}
+              placeholder={state.phase === "running" ? "Gửi thêm hướng dẫn cho lượt đang chạy…" : "Hỏi Ru, hoặc mô tả việc cần làm…"}
+              onSubmit={(v: string) => {
+                setInputKey((k) => k + 1)
+                void chat.submit(v)
+              }}
+            />
+          </box>
         </box>
         <Footer state={state} narrow={narrow} />
       </box>
@@ -227,10 +230,10 @@ function Footer({ state, narrow }: { state: ChatState; narrow: boolean }) {
   return (
     <box flexDirection="row" height={1} paddingLeft={1} paddingRight={1} justifyContent="space-between">
       <text>
-        {keys.map(([k, label], i) => (
+        {(narrow ? keys.slice(0, 2) : keys).map(([k, label], i, shown) => (
           <span key={k}>
             <span fg={T.muted}>{k}</span>
-            <span fg={T.faint}>{` ${label}${i < keys.length - 1 ? "   " : ""}`}</span>
+            <span fg={T.faint}>{` ${label}${i < shown.length - 1 ? "   " : ""}`}</span>
           </span>
         ))}
       </text>

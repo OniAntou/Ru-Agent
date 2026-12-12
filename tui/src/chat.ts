@@ -277,6 +277,8 @@ export class ChatController {
       return
     }
     this.push("user", prompt)
+    // A new session is named after its first prompt, as the Host names it.
+    if (!this.state.sessionTitle) this.set({ sessionTitle: titleFrom(prompt) })
     // Typed before the bridge answered: it starts once connected.
     if (this.state.phase === "connecting") {
       this.queued = prompt
@@ -633,4 +635,9 @@ function looksLikeJson(text: string) {
 function msg(e: unknown): string {
   if (e instanceof RpcError) return e.ruCode ? `${e.ruCode}: ${e.message}` : e.message
   return e instanceof Error ? e.message : String(e)
+}
+
+/** The first prompt's words on one line, like the Host's own session title. */
+export function titleFrom(prompt: string) {
+  return prompt.replace(/\s+/g, " ").trim().slice(0, 80)
 }

@@ -346,13 +346,11 @@ function Header({ state, workspace, narrow }: { state: ChatState; workspace: str
   const plan = state.preset === "plan"
   return (
     <box flexDirection="row" height={1} flexShrink={0} backgroundColor={T.panel} paddingLeft={2} paddingRight={2} justifyContent="space-between">
-      {/* Folder, session, model: plain values, no labels or rules between them. */}
+      {/* The session's name leads; the model and effort follow in a fainter ink. */}
       <text wrapMode="none" truncate flexShrink={1} minWidth={0}>
-        <span fg={T.accent}>
-          <strong>ru</strong>
+        <span fg={T.text}>
+          <strong>{clip(state.sessionTitle || S.newSession, narrow ? 24 : 60)}</strong>
         </span>
-        <span fg={T.muted}>{"  " + (basename(workspace) || workspace)}</span>
-        {state.sessionTitle ? <span fg={T.text}>{"  " + clip(state.sessionTitle, narrow ? 20 : 40)}</span> : null}
         {!narrow && state.model ? (
           <span fg={T.faint}>
             {"  " + state.model + (state.effort && state.effort !== "default" ? ` ${state.effort}` : "")}

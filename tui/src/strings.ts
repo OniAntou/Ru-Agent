@@ -20,6 +20,7 @@ export const S = {
   placeholderIdle: "Ask Ru, or describe a task…",
   placeholderRunning: "Steer the running turn…",
   presetPlan: " PLAN ",
+  newSession: "New session",
   presetStandard: " STANDARD ",
   working: "Working",
   escToStop: "esc to stop",

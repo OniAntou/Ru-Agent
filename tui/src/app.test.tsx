@@ -43,8 +43,11 @@ test("enter submits the draft, clears the input and starts a run", async () => {
   expect(start.params.prompt).toBe("hello ru")
   expect(start.params.preset).toBe("standard")
   const frame = await frameWith(t, "Working")
-  // The prompt now shows once, as the user row; the input is empty again.
-  expect(frame.split("hello ru").length - 1).toBe(1)
+  // The header names the session after it; below it the prompt shows once,
+  // as the user row, and the input is empty again.
+  const [header, ...body] = frame.split("\n")
+  expect(header).toContain("hello ru")
+  expect(body.join("\n").split("hello ru").length - 1).toBe(1)
 })
 
 test("tab switches the preset shown in the header", async () => {
@@ -273,11 +276,13 @@ test("an unknown command is a note, not a prompt", async () => {
 test("the header appears only once the session has a message", async () => {
   const { t } = await setup()
   const welcome = await frameWith(t, "Coding agent for Windows")
-  expect(welcome).not.toContain("ru  work")
+  expect(welcome.split("\n")[0]).not.toContain("hi")
   expect(welcome).toContain("STANDARD")
   await t.mockInput.typeText("hi")
   t.mockInput.pressEnter()
-  const header = (await frameWith(t, "ru  work")).split("\n")[0]
+  const header = (await frameWith(t, "hi  ")).split("\n")[0]
+  expect(header).toContain("hi")
+  expect(header).not.toContain("work")
   expect(header).not.toContain("context")
   expect(header).not.toContain("│")
 })

@@ -164,5 +164,14 @@ pre{font:14px "Cascadia Mono","Cascadia Code",Consolas,monospace;display:inline-
 h2{font-weight:500;font-size:13px;color:#889;margin:8px 0}</style>${parts.join("")}`
 }
 
-Bun.serve({ port, async fetch() { return new Response(await page(), { headers: { "content-type": "text/html; charset=utf-8" } }) } })
+// Scenes render one page at a time: two test renderers at once trip each other.
+let rendering: Promise<string> | undefined
+Bun.serve({
+  port,
+  async fetch(req) {
+    if (new URL(req.url).pathname !== "/") return new Response("", { status: 404 })
+    rendering ??= page().finally(() => (rendering = undefined))
+    return new Response(await rendering, { headers: { "content-type": "text/html; charset=utf-8" } })
+  },
+})
 console.log(`preview on http://localhost:${port}`)

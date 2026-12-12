@@ -489,17 +489,19 @@ function Welcome({ workspace }: { workspace: string }) {
       <text fg={T.faint}>{workspace}</text>
       <box flexDirection="column" marginTop={2} border borderStyle="rounded" borderColor={T.line} paddingLeft={2} paddingRight={2}>
         {S.tips.map(([k, text]) => (
-          <Tip key={k} k={k} text={text} />
+          <Tip key={k} k={k} text={text} width={tipWidth} />
         ))}
       </box>
     </box>
   )
 }
 
-function Tip({ k, text }: { k: string; text: string }) {
+const tipWidth = Math.max(...S.tips.map(([k]) => k.length)) + 3
+
+function Tip({ k, text, width }: { k: string; text: string; width: number }) {
   return (
     <text>
-      <span fg={T.violet}>{k.padEnd(7)}</span>
+      <span fg={T.violet}>{k.padEnd(width)}</span>
       <span fg={T.muted}>{text}</span>
     </text>
   )
@@ -617,7 +619,8 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
           : { ch: "●", fg: T.ok }
   const terminal = act.kind === "terminal"
   const meta: string[] = []
-  if (act.count !== undefined && act.kind !== "edit") meta.push(S.items(act.count))
+  // An edit's +/− and a plan's done/total already say how much.
+  if (act.count !== undefined && act.kind !== "edit" && !act.todos) meta.push(S.items(act.count))
   if (act.durationMs !== undefined && act.state !== "started") meta.push(fmtDuration(act.durationMs))
   const failedCode = act.safeCode && !["ok", "succeeded", "in_progress"].includes(act.safeCode)
   const output = act.output?.replace(/\s+$/, "")

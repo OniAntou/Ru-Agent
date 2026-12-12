@@ -267,3 +267,54 @@ test("an unknown command is a note, not a prompt", async () => {
   await frameWith(t, "Unknown command /nope")
   expect(rpc.calls.some((c) => c.method === "run.start")).toBe(false)
 })
+
+// --- arrows and the header ------------------------------------------------------
+
+test("the header appears only once the session has a message", async () => {
+  const { t } = await setup()
+  const welcome = await frameWith(t, "Coding agent for Windows")
+  expect(welcome).not.toContain("◆ ru")
+  expect(welcome).toContain("STANDARD")
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await frameWith(t, "◆ ru")
+})
+
+test("approval starts on deny; arrows choose and enter confirms", async () => {
+  const { rpc, chat, t } = await setup()
+  await t.mockInput.typeText("write it")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => chat.state.phase === "running")
+  frames(rpc).event({ event_type: "approval.requested", safe_summary: "x", approval_id: "apr_" + "d".repeat(32) })
+  await frameWith(t, "Permission needed")
+  // The card starts on deny; right wraps to "once", right again to "folder".
+  t.mockInput.pressArrow("right")
+  await t.renderOnce()
+  t.mockInput.pressArrow("right")
+  await t.renderOnce()
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.approve"))
+  expect(rpc.calls.find((c) => c.method === "run.approve")!.params.decision).toBe("allow_session_directory")
+})
+
+test("up brings back the last prompt and down returns to an empty draft", async () => {
+  const { rpc, chat, t } = await setup()
+  await t.mockInput.typeText("first prompt")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => chat.state.phase === "running")
+  frames(rpc).event({ event_type: "run.state_changed", status: "completed" })
+  await t.waitFor(() => chat.state.phase === "idle")
+  await frameWith(t, "Done") // the key handler sees state once it has rendered
+  t.mockInput.pressArrow("up")
+  const recalled = await frameWith(t, "│ › first prompt")
+  expect(recalled).toContain("first prompt")
+  await t.renderOnce()
+  t.mockInput.pressArrow("down")
+  await frameWith(t, "› Ask Ru")
+  // Recalled again, the cursor lands after the text, so typing extends it.
+  await t.renderOnce()
+  t.mockInput.pressArrow("up")
+  await frameWith(t, "│ › first prompt")
+  await t.mockInput.typeText("!")
+  await frameWith(t, "│ › first prompt!")
+})

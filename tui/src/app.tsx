@@ -42,15 +42,21 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const [draft, setDraft] = useState("")
   const [slashIndex, setSlashIndex] = useState(0)
   const [panel, setPanel] = useState<PanelKind | null>(null)
+  // The highlighted button of the approval or trust card.
+  const [choice, setChoice] = useState(0)
+  // Earlier prompts of this transcript, newest last; -1 means the live draft.
+  const [historyAt, setHistoryAt] = useState(-1)
+  const history = state.entries.filter((e) => e.role === "user").map((e) => e.text)
   const panelSpec = useMemo(() => (panel ? panelFor(panel, chat) : null), [panel, chat])
   // Suggestions show while the draft is a bare command word.
   const slash = /^\/\S*$/.test(draft) ? S.commands.filter(([name]) => name.startsWith(draft.toLowerCase())) : []
   const slashOpen = slash.length > 0 && !panel
   const slashPick = slash[Math.min(slashIndex, slash.length - 1)]
 
-  const resetDraft = (text = "") => {
+  const resetDraft = (text = "", fromHistory = -1) => {
     setDraft(text)
     setSlashIndex(0)
+    setHistoryAt(fromHistory)
     setInputKey((k) => k + 1)
   }
 
@@ -66,6 +72,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   // An approval or trust question takes the bottom area over from a panel.
   useEffect(() => {
     if (state.phase === "approval" || state.phase === "trust" || state.phase === "closed") setPanel(null)
+    // A stray enter must not grant anything: the cards start on deny / don't trust.
+    setChoice(state.phase === "approval" ? 2 : 1)
   }, [state.phase])
   const live = state.phase === "running" || state.phase === "connecting" || hasLiveRow(state)
   const tick = useTick(live)
@@ -121,7 +129,11 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
     // An open panel owns every other key.
     if (panel) return
     if (state.phase === "approval") {
-      if (key.name === "1") void chat.decideApproval("allow_once")
+      const decisions = ["allow_once", "allow_session_directory", "deny"] as const
+      if (key.name === "left" || key.name === "up") setChoice((c) => (c + 2) % 3)
+      else if (key.name === "right" || key.name === "down") setChoice((c) => (c + 1) % 3)
+      else if (key.name === "return") void chat.decideApproval(decisions[choice])
+      else if (key.name === "1") void chat.decideApproval("allow_once")
       else if (key.name === "2") void chat.decideApproval("allow_session_directory")
       else if (key.name === "3") void chat.decideApproval("deny")
       // Without an approval id the decision cannot be sent; esc still ends the run.
@@ -130,7 +142,9 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       return
     }
     if (state.phase === "trust") {
-      if (key.name === "y") void chat.decideTrust(true)
+      if (["left", "right", "up", "down"].includes(key.name)) setChoice((c) => 1 - c)
+      else if (key.name === "return") void chat.decideTrust(choice === 0)
+      else if (key.name === "y") void chat.decideTrust(true)
       else if (key.name === "n" || key.name === "escape") void chat.decideTrust(false)
       return
     }
@@ -139,6 +153,15 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       else if (key.name === "down") setSlashIndex((i) => (i + 1) % slash.length)
       else if (key.name === "tab") resetDraft(slashPick[0])
       else if (key.name === "escape") resetDraft()
+      return
+    }
+    if ((key.name === "up" || key.name === "down") && history.length > 0) {
+      // Only an empty draft or one already taken from history is replaced.
+      if (historyAt < 0 && draft !== "") return
+      const from = historyAt < 0 ? history.length : historyAt
+      const next = key.name === "up" ? Math.max(0, from - 1) : from + 1
+      if (next >= history.length) resetDraft()
+      else resetDraft(history[next], next)
       return
     }
     if (key.name === "escape") void chat.cancel()
@@ -151,7 +174,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
 
   return (
     <box flexDirection="column" width="100%" height="100%" backgroundColor={T.bg}>
-      <Header state={state} workspace={chat.workspace} narrow={narrow} />
+      {/* The welcome screen carries its own title; the header appears with the first message. */}
+      {state.entries.length > 0 && <Header state={state} workspace={chat.workspace} narrow={narrow} />}
 
       <scrollbox flexGrow={1} stickyScroll stickyStart="bottom" paddingLeft={2} paddingRight={2} paddingTop={1}>
         {state.entries.length === 0 ? (
@@ -165,8 +189,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
 
       <box flexDirection="column" flexShrink={0} paddingLeft={2} paddingRight={2} paddingBottom={1}>
         {state.phase === "running" && <LiveLine state={state} tick={tick} />}
-        {state.phase === "approval" && state.approval && <ApprovalCard state={state} />}
-        {state.phase === "trust" && <TrustCard workspace={chat.workspace} />}
+        {state.phase === "approval" && state.approval && <ApprovalCard state={state} choice={choice} />}
+        {state.phase === "trust" && <TrustCard workspace={chat.workspace} choice={choice} />}
         {panelSpec && (
           <PickerPanel
             key={panel}
@@ -204,6 +228,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
               onInput={(v: string) => {
                 setDraft(v)
                 setSlashIndex(0)
+                setHistoryAt(-1)
               }}
               width="100%"
               focused={inputFocused}
@@ -299,7 +324,16 @@ function Footer({ state, narrow, slash }: { state: ChatState; narrow: boolean; s
           </span>
         ))}
       </text>
-      <text fg={T.faint}>{narrow ? "" : tokens || (state.phase === "closed" ? S.disconnected : "")}</text>
+      {state.entries.length === 0 ? (
+        // Without the header, the welcome screen shows the preset here.
+        <text>
+          <span fg={T.ink} bg={state.preset === "plan" ? T.warn : T.accent}>
+            <strong>{state.preset === "plan" ? S.presetPlan : S.presetStandard}</strong>
+          </span>
+        </text>
+      ) : (
+        <text fg={T.faint}>{narrow ? "" : tokens || (state.phase === "closed" ? S.disconnected : "")}</text>
+      )}
     </box>
   )
 }
@@ -514,7 +548,20 @@ function Key({ k, color }: { k: string; color: string }) {
   )
 }
 
-function ApprovalCard({ state }: { state: ChatState }) {
+/** A card button: its key chip, and its label highlighted while chosen. */
+function Choice({ k, color, label, active }: { k: string; color: string; label: string; active: boolean }) {
+  return (
+    <>
+      <Key k={k} color={color} />
+      <span fg={active ? T.text : T.muted} bg={active ? T.raised : undefined}>
+        {active ? <strong>{` ${label.trim()} `}</strong> : ` ${label.trim()} `}
+      </span>
+      <span>{"   "}</span>
+    </>
+  )
+}
+
+function ApprovalCard({ state, choice }: { state: ChatState; choice: number }) {
   const approval = state.approval!
   // The row that is waiting is the newest activity that has not finished.
   const waiting = [...state.entries]
@@ -548,18 +595,15 @@ function ApprovalCard({ state }: { state: ChatState }) {
       ) : null}
       <text fg={T.muted}>{humanize(approval.summary) || S.approval.fallback}</text>
       <text marginTop={1}>
-        <Key k="1" color={T.ok} />
-        <span fg={T.text}>{S.approval.once}</span>
-        <Key k="2" color={T.accent} />
-        <span fg={T.text}>{S.approval.folder}</span>
-        <Key k="3" color={T.err} />
-        <span fg={T.text}>{S.approval.deny}</span>
+        <Choice k="1" color={T.ok} label={S.approval.once} active={choice === 0} />
+        <Choice k="2" color={T.accent} label={S.approval.folder} active={choice === 1} />
+        <Choice k="3" color={T.err} label={S.approval.deny} active={choice === 2} />
       </text>
     </box>
   )
 }
 
-function TrustCard({ workspace }: { workspace: string }) {
+function TrustCard({ workspace, choice }: { workspace: string; choice: number }) {
   return (
     <box
       border
@@ -577,10 +621,8 @@ function TrustCard({ workspace }: { workspace: string }) {
       <text fg={T.text}>{workspace}</text>
       <text fg={T.muted}>{S.trust.body}</text>
       <text marginTop={1}>
-        <Key k="y" color={T.ok} />
-        <span fg={T.text}>{S.trust.yes}</span>
-        <Key k="n" color={T.err} />
-        <span fg={T.text}>{S.trust.no}</span>
+        <Choice k="y" color={T.ok} label={S.trust.yes} active={choice === 0} />
+        <Choice k="n" color={T.err} label={S.trust.no} active={choice === 1} />
       </text>
     </box>
   )

@@ -38,8 +38,14 @@ language setting can swap that table later.
 
 ## Keys
 
-`enter` send (steers a working run) · `tab` plan/standard · `ctrl+n` new session ·
-`esc` cancel run · `1/2/3` approve once / directory / deny · `y/n` trust · `ctrl+c` quit.
+`enter` send (steers a working run) · `↑↓` earlier prompts · `tab` plan/standard ·
+`ctrl+n` new session · `esc` cancel run · `ctrl+c` quit.
+
+Approval and trust cards: `←→` choose, `enter` confirms, or `1/2/3` and `y/n` directly.
+They start on deny / don't trust, so a stray `enter` grants nothing.
+
+The header (workspace, model, context, preset) appears once the session has a message;
+the welcome screen shows the preset beside its key hints.
 
 ## Commands
 

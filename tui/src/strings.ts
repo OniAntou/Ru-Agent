@@ -17,14 +17,15 @@ export const S = {
   tips: [
     ["enter", "send a request; while Ru works, send more to steer it"],
     ["tab", "switch between standard and plan (read-only planning)"],
+    ["↑↓", "bring back an earlier prompt"],
     ["esc", "stop the running turn"],
     ["/", "choose the model, reasoning effort or an earlier session"],
   ] as [string, string][],
   keys: {
-    approval: [["1", "once"], ["2", "folder"], ["3", "deny"], ["esc", "deny"]] as [string, string][],
-    trust: [["y", "trust"], ["n", "no"]] as [string, string][],
+    approval: [["←→", "choose"], ["enter", "confirm"], ["1/2/3", "pick"], ["esc", "deny"]] as [string, string][],
+    trust: [["←→", "choose"], ["enter", "confirm"], ["y/n", "pick"]] as [string, string][],
     running: [["enter", "steer"], ["esc", "stop"], ["ctrl+c", "quit"]] as [string, string][],
-    idle: [["enter", "send"], ["tab", "mode"], ["ctrl+n", "new session"], ["ctrl+c", "quit"]] as [string, string][],
+    idle: [["enter", "send"], ["↑↓", "history"], ["tab", "mode"], ["/", "commands"], ["ctrl+c", "quit"]] as [string, string][],
   },
   summary: {
     completed: "Done",

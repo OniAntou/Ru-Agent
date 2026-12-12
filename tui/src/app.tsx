@@ -1,7 +1,7 @@
 import { SyntaxStyle, getTreeSitterClient } from "@opentui/core"
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { basename } from "node:path"
-import type { KeyBinding, TextareaRenderable } from "@opentui/core"
+import type { KeyBinding, ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
 import { PickerPanel } from "./panel"
@@ -54,6 +54,14 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const [draft, setDraft] = useState("")
   const composer = useRef<TextareaRenderable>(null)
   const draftRef = useRef("") // the draft as of the last change, ahead of renders
+  const transcript = useRef<ScrollBoxRenderable>(null)
+  // ctrl+c clears a draft; on an empty one it arms, and a second press quits.
+  const [quitArmed, setQuitArmed] = useState(false)
+  useEffect(() => {
+    if (!quitArmed) return
+    const t = setTimeout(() => setQuitArmed(false), 2000)
+    return () => clearTimeout(t)
+  }, [quitArmed])
   const [slashIndex, setSlashIndex] = useState(0)
   const [panel, setPanel] = useState<PanelKind | null>(null)
   // The highlighted button of the approval or trust card.
@@ -148,7 +156,26 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   )
 
   useKeyboard((key) => {
-    if (key.ctrl && key.name === "c") return onExit()
+    if (key.ctrl && key.name === "c") {
+      key.preventDefault()
+      if (quitArmed) return onExit()
+      if (!panel && draftRef.current !== "") return resetDraft()
+      return setQuitArmed(true)
+    }
+    if (quitArmed) setQuitArmed(false)
+    // The transcript scrolls by page from anywhere, panels included.
+    const box = transcript.current
+    if (box && (key.name === "pageup" || key.name === "pagedown") && !panel) {
+      key.preventDefault()
+      const page = Math.max(3, height - 12)
+      box.scrollTop = box.scrollTop + (key.name === "pageup" ? -page : page)
+      return
+    }
+    if (box && key.ctrl && (key.name === "home" || key.name === "end")) {
+      key.preventDefault()
+      box.scrollTop = key.name === "home" ? 0 : box.scrollHeight
+      return
+    }
     // An open panel owns every other key.
     if (panel) return
     if (state.phase === "approval") {
@@ -206,7 +233,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       {/* The welcome screen carries its own title; the header appears with the first message. */}
       {state.entries.length > 0 && <Header state={state} workspace={chat.workspace} narrow={narrow} />}
 
-      <scrollbox flexGrow={1} stickyScroll stickyStart="bottom" paddingLeft={2} paddingRight={2} paddingTop={1}>
+      <scrollbox ref={transcript} flexGrow={1} stickyScroll stickyStart="bottom" paddingLeft={2} paddingRight={2} paddingTop={1}>
         {state.entries.length === 0 ? (
           <Welcome workspace={chat.workspace} />
         ) : (
@@ -288,7 +315,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
             />
           </box>
         </box>
-        <Footer state={state} narrow={narrow} slash={slashOpen} />
+        <Footer state={state} narrow={narrow} slash={slashOpen} quitArmed={quitArmed} />
       </box>
     </box>
   )
@@ -361,7 +388,13 @@ function ContextMeter({ used, max }: { used: number; max: number }) {
   )
 }
 
-function Footer({ state, narrow, slash }: { state: ChatState; narrow: boolean; slash: boolean }) {
+function Footer({ state, narrow, slash, quitArmed }: { state: ChatState; narrow: boolean; slash: boolean; quitArmed: boolean }) {
+  if (quitArmed)
+    return (
+      <box height={1} paddingLeft={1}>
+        <text fg={T.warn}>{S.quitAgain}</text>
+      </box>
+    )
   const keys: [string, string][] = slash
     ? S.slashKeys
     : state.phase === "approval"

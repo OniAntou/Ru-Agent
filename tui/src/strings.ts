@@ -29,12 +29,14 @@ export const S = {
   items: (n: number) => `${n} ${n === 1 ? "item" : "items"}`,
   tokensInOut: (input: string, output: string) => `${input} in · ${output} out`,
   disconnected: "disconnected",
+  quitAgain: "Press ctrl+c again to quit",
   tips: [
     ["enter", "send a request; while Ru works, send more to steer it"],
     ["tab", "switch between standard and plan (read-only planning)"],
     ["ctrl+j", "start a new line (shift+enter where the terminal reports it)"],
     ["↑↓", "bring back an earlier prompt"],
     ["esc", "stop the running turn"],
+    ["pgup/pgdn", "scroll the conversation (ctrl+home/end: top or bottom)"],
     ["/", "choose the model, reasoning effort or an earlier session"],
   ] as [string, string][],
   keys: {

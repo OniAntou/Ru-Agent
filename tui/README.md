@@ -41,7 +41,8 @@ language setting can swap that table later.
 `enter` send (steers a working run) · `ctrl+j` new line (also `alt+enter`, and
 `shift+enter` where the terminal reports shift; ConPTY does not) · `↑↓` earlier prompts
 in a one-line draft · `tab` plan/standard ·
-`ctrl+n` new session · `esc` cancel run · `ctrl+c` quit.
+`ctrl+n` new session · `esc` cancel run · `pgup/pgdn` scroll, `ctrl+home/end` top or
+bottom · `ctrl+c` clears the draft, and twice on an empty one quits.
 
 Approval and trust cards: `←→` choose, `enter` confirms, or `1/2/3` and `y/n` directly.
 They start on deny / don't trust, so a stray `enter` grants nothing.

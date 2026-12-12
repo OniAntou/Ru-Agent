@@ -355,3 +355,39 @@ test("an unknown command keeps its text; a path is sent as a prompt", async () =
   await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
   expect(rpc.calls.find((c) => c.method === "run.start")!.params.prompt).toBe("/etc/hosts is wrong")
 })
+
+// --- ctrl+c and scrolling -------------------------------------------------------------
+
+test("ctrl+c clears a draft first, then needs a second press to quit", async () => {
+  const rpc = fakeRpc()
+  const chat = new ChatController("D:/work", rpc as any)
+  await chat.connect()
+  let exits = 0
+  const t = await testRender(<App chat={chat} onExit={() => exits++} />, { width: 90, height: 24, exitOnCtrlC: false } as any)
+  teardown = () => t.renderer.destroy() as any
+  await t.mockInput.typeText("draft")
+  await frameWith(t, "› draft")
+  t.mockInput.pressCtrlC()
+  await frameWith(t, "› Ask Ru")
+  expect(exits).toBe(0)
+  t.mockInput.pressCtrlC()
+  await frameWith(t, "Press ctrl+c again")
+  t.mockInput.pressCtrlC()
+  expect(exits).toBe(1)
+})
+
+test("page up scrolls the conversation back", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("go")
+  t.mockInput.pressEnter()
+  await frameWith(t, "Working")
+  frames(rpc).delta(Array.from({ length: 60 }, (_, i) => `row ${i}`).join("\n\n"))
+  await frameWith(t, "row 59")
+  t.mockInput.pressKey("\x1b[5~")
+  let frame = ""
+  for (let i = 0; i < 20 && !frame.includes("row 3"); i++) {
+    await t.renderOnce()
+    frame = t.captureCharFrame()
+  }
+  expect(frame).not.toContain("row 59")
+})

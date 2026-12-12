@@ -1,3 +1,5 @@
+import { S } from "./strings"
+
 // Nebula: the navy palette of the desktop app's Nebula theme, tuned for cells.
 export const T = {
   bg: "#0b1021",
@@ -46,14 +48,8 @@ export function fmtDuration(ms: number) {
   return `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`
 }
 
-const CODES: Record<string, string> = {
-  external_directory_required: "Thao tác ngoài thư mục workspace",
-  approval_denied: "Đã bị từ chối",
-  workspace_trust_required: "Workspace chưa được tin cậy",
-}
-
 /** Turns a Host safe code into words; an unknown code stays readable as-is. */
 export function humanize(code: string | undefined) {
   if (!code) return ""
-  return CODES[code] ?? code.replace(/_/g, " ")
+  return S.codes[code] ?? code.replace(/_/g, " ")
 }

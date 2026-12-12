@@ -42,7 +42,7 @@ test("enter submits the draft, clears the input and starts a run", async () => {
   const start = rpc.calls.find((c) => c.method === "run.start")!
   expect(start.params.prompt).toBe("hello ru")
   expect(start.params.preset).toBe("standard")
-  const frame = await frameWith(t, "đang chạy")
+  const frame = await frameWith(t, "Working")
   // The prompt now shows once, as the user row; the input is empty again.
   expect(frame.split("hello ru").length - 1).toBe(1)
 })
@@ -67,9 +67,9 @@ test("streamed deltas render as assistant text", async () => {
         data: JSON.stringify({ text, model_step_id: "step_" + "b".repeat(32) }),
       }),
     })
-  delta("Xin ")
-  delta("chào")
-  await frameWith(t, "Xin chào")
+  delta("Hello ")
+  delta("there")
+  await frameWith(t, "Hello there")
 })
 
 test("esc cancels the run when an approval arrives without an id", async () => {
@@ -78,7 +78,7 @@ test("esc cancels the run when an approval arrives without an id", async () => {
   t.mockInput.pressEnter()
   await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
   rpc.emit("run.event", { subscription_id: "sub_1", sequence: 3, event_type: "approval.requested", safe_summary: "write file" })
-  await frameWith(t, "Cần cho phép")
+  await frameWith(t, "Permission needed")
   t.mockInput.pressEscape()
   // A lone ESC byte is held briefly in case an escape sequence follows.
   await Bun.sleep(150)
@@ -99,7 +99,7 @@ test("1 approves once with the approval id from the event", async () => {
     safe_summary: "write file",
     approval_id: approvalId,
   })
-  await frameWith(t, "Cần cho phép")
+  await frameWith(t, "Permission needed")
   t.mockInput.pressKey("1")
   await t.waitFor(() => rpc.calls.some((c) => c.method === "run.approve"))
   const approve = rpc.calls.find((c) => c.method === "run.approve")!
@@ -151,12 +151,12 @@ test("a finished run leaves a summary row", async () => {
   t.mockInput.pressEnter()
   await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
   frames(rpc).event({ event_type: "run.state_changed", status: "completed" })
-  await frameWith(t, "✓ Xong")
+  await frameWith(t, "✓ Done")
 })
 
 test("a narrow composer clips its placeholder inside the border", async () => {
   const { t } = await setup(40)
-  const frame = await frameWith(t, "› Hỏi Ru")
-  const line = frame.split("\n").find((l) => l.includes("› Hỏi Ru"))!
+  const frame = await frameWith(t, "› Ask Ru")
+  const line = frame.split("\n").find((l) => l.includes("› Ask Ru"))!
   expect(line.trimEnd().endsWith("│")).toBe(true)
 })

@@ -3,6 +3,7 @@ import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { basename } from "node:path"
 import { useEffect, useMemo, useState } from "react"
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
+import { S } from "./strings"
 import { BAR, SPINNER, T, fmtDuration, fmtTokens, humanize } from "./theme"
 
 const treeSitter = getTreeSitterClient()
@@ -154,7 +155,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
               focusedTextColor={T.text}
               placeholderColor={T.faint}
               cursorColor={T.violet}
-              placeholder={state.phase === "running" ? "Gửi thêm hướng dẫn cho lượt đang chạy…" : "Hỏi Ru, hoặc mô tả việc cần làm…"}
+              placeholder={state.phase === "running" ? S.placeholderRunning : S.placeholderIdle}
               onSubmit={(v: string) => {
                 setInputKey((k) => k + 1)
                 void chat.submit(v)
@@ -195,7 +196,7 @@ function Header({ state, workspace, narrow }: { state: ChatState; workspace: str
       <text>
         {state.context && !narrow ? <ContextMeter used={state.context.used} max={state.context.max} /> : null}
         <span fg={T.ink} bg={plan ? T.warn : T.accent}>
-          <strong>{plan ? " PLAN " : " STANDARD "}</strong>
+          <strong>{plan ? S.presetPlan : S.presetStandard}</strong>
         </span>
       </text>
     </box>
@@ -209,7 +210,7 @@ function ContextMeter({ used, max }: { used: number; max: number }) {
   const color = ratio > 0.8 ? T.err : ratio > 0.5 ? T.warn : T.accent
   return (
     <>
-      <span fg={T.faint}>ngữ cảnh </span>
+      <span fg={T.faint}>{`${S.context} `}</span>
       <span fg={color}>{"▰".repeat(filled)}</span>
       <span fg={T.line}>{"▱".repeat(cells - filled)}</span>
       <span fg={T.faint}>{` ${fmtTokens(used)}  `}</span>
@@ -220,13 +221,13 @@ function ContextMeter({ used, max }: { used: number; max: number }) {
 function Footer({ state, narrow }: { state: ChatState; narrow: boolean }) {
   const keys: [string, string][] =
     state.phase === "approval"
-      ? [["1", "một lần"], ["2", "thư mục"], ["3", "từ chối"], ["esc", "từ chối"]]
+      ? S.keys.approval
       : state.phase === "trust"
-        ? [["y", "tin cậy"], ["n", "không"]]
+        ? S.keys.trust
         : state.phase === "running"
-      ? [["enter", "gửi thêm"], ["esc", "dừng"], ["ctrl+c", "thoát"]]
-      : [["enter", "gửi"], ["tab", "chế độ"], ["ctrl+n", "phiên mới"], ["ctrl+c", "thoát"]]
-  const tokens = state.tokens.input > 0 ? `${fmtTokens(state.tokens.input)} vào · ${fmtTokens(state.tokens.output)} ra` : ""
+          ? S.keys.running
+          : S.keys.idle
+  const tokens = state.tokens.input > 0 ? S.tokensInOut(fmtTokens(state.tokens.input), fmtTokens(state.tokens.output)) : ""
   return (
     <box flexDirection="row" height={1} paddingLeft={1} paddingRight={1} justifyContent="space-between">
       <text>
@@ -237,7 +238,7 @@ function Footer({ state, narrow }: { state: ChatState; narrow: boolean }) {
           </span>
         ))}
       </text>
-      <text fg={T.faint}>{narrow ? "" : tokens || (state.phase === "closed" ? "mất kết nối" : "")}</text>
+      <text fg={T.faint}>{narrow ? "" : tokens || (state.phase === "closed" ? S.disconnected : "")}</text>
     </box>
   )
 }
@@ -262,8 +263,8 @@ function LiveLine({ state, tick }: { state: ChatState; tick: number }) {
     <box height={1} paddingLeft={1}>
       <text>
         <span fg={T.violet}>{SPINNER[tick % SPINNER.length]} </span>
-        <Shimmer text="Đang làm việc" tick={tick} base={T.muted} hi={T.text} />
-        <span fg={T.faint}>{`  ${elapsed < 1000 ? "0s" : fmtDuration(Math.floor(elapsed / 1000) * 1000)}  ·  esc để dừng`}</span>
+        <Shimmer text={S.working} tick={tick} base={T.muted} hi={T.text} />
+        <span fg={T.faint}>{`  ${elapsed < 1000 ? "0s" : fmtDuration(Math.floor(elapsed / 1000) * 1000)}  ·  ${S.escToStop}`}</span>
       </text>
     </box>
   )
@@ -276,13 +277,13 @@ function Welcome({ workspace }: { workspace: string }) {
     <box flexDirection="column" alignItems="center" paddingTop={2}>
       <ascii-font text="ru" font="block" color={[T.violet, T.accent]} />
       <text fg={T.muted} marginTop={1}>
-        Trợ lý lập trình cho Windows
+        {S.tagline}
       </text>
       <text fg={T.faint}>{workspace}</text>
       <box flexDirection="column" marginTop={2} border borderStyle="rounded" borderColor={T.line} paddingLeft={2} paddingRight={2}>
-        <Tip k="enter" text="gửi yêu cầu; khi Ru đang làm, gửi thêm để chỉnh hướng" />
-        <Tip k="tab" text="đổi giữa standard và plan (chỉ đọc, lên kế hoạch)" />
-        <Tip k="esc" text="dừng lượt đang chạy" />
+        {S.tips.map(([k, text]) => (
+          <Tip key={k} k={k} text={text} />
+        ))}
       </box>
     </box>
   )
@@ -353,7 +354,7 @@ function ThinkingRow({ entry, gap, tick }: { entry: Entry; gap: number; tick: nu
     <box marginTop={gap} paddingLeft={2} height={1}>
       <text>
         <span fg={live ? T.violet : T.faint}>✻ </span>
-        {live ? <Shimmer text="Đang suy nghĩ" tick={tick} base={T.faint} hi={T.muted} /> : <span fg={T.faint}>Suy nghĩ</span>}
+        {live ? <Shimmer text={S.thinkingLive} tick={tick} base={T.faint} hi={T.muted} /> : <span fg={T.faint}>{S.thinkingDone}</span>}
         {ms !== undefined ? <span fg={T.faint}>{`  ${fmtDuration(Math.floor(ms / 100) * 100)}`}</span> : null}
       </text>
     </box>
@@ -372,7 +373,7 @@ function ActivityRow({ act, gap, tick }: { act: Activity; gap: number; tick: num
           : { ch: "●", fg: T.ok }
   const terminal = act.kind === "terminal"
   const meta: string[] = []
-  if (act.count !== undefined && act.kind !== "edit") meta.push(`${act.count} mục`)
+  if (act.count !== undefined && act.kind !== "edit") meta.push(S.items(act.count))
   if (act.durationMs !== undefined && act.state !== "started") meta.push(fmtDuration(act.durationMs))
   const failedCode = act.safeCode && !["ok", "succeeded", "in_progress"].includes(act.safeCode)
   const output = act.output?.replace(/\s+$/, "")
@@ -410,13 +411,7 @@ function ActivityRow({ act, gap, tick }: { act: Activity; gap: number; tick: num
 
 function SummaryRow({ entry }: { entry: Entry }) {
   const ok = entry.status === "completed"
-  const label: Record<string, string> = {
-    completed: "Xong",
-    failed: "Thất bại",
-    cancelled: "Đã dừng",
-    interrupted: "Bị ngắt",
-  }
-  const parts = [label[entry.status ?? ""] ?? entry.status ?? ""]
+  const parts = [S.summary[entry.status ?? ""] ?? entry.status ?? ""]
   if (entry.durationMs !== undefined) parts.push(fmtDuration(entry.durationMs))
   if (entry.text) parts.push(humanize(entry.text))
   return (
@@ -451,7 +446,7 @@ function ApprovalCard({ state }: { state: ChatState }) {
       borderStyle="rounded"
       borderColor={T.warn}
       backgroundColor={T.panel}
-      title=" Cần cho phép "
+      title={S.approval.title}
       flexShrink={0}
       titleColor={T.warn}
       flexDirection="column"
@@ -471,14 +466,14 @@ function ApprovalCard({ state }: { state: ChatState }) {
           ) : null}
         </text>
       ) : null}
-      <text fg={T.muted}>{humanize(approval.summary) || "Ru cần quyền để chạy thao tác này."}</text>
+      <text fg={T.muted}>{humanize(approval.summary) || S.approval.fallback}</text>
       <text marginTop={1}>
         <Key k="1" color={T.ok} />
-        <span fg={T.text}>{" Cho phép một lần    "}</span>
+        <span fg={T.text}>{S.approval.once}</span>
         <Key k="2" color={T.accent} />
-        <span fg={T.text}>{" Cho phép thư mục này    "}</span>
+        <span fg={T.text}>{S.approval.folder}</span>
         <Key k="3" color={T.err} />
-        <span fg={T.text}> Từ chối</span>
+        <span fg={T.text}>{S.approval.deny}</span>
       </text>
     </box>
   )
@@ -491,7 +486,7 @@ function TrustCard({ workspace }: { workspace: string }) {
       borderStyle="rounded"
       borderColor={T.warn}
       backgroundColor={T.panel}
-      title=" Tin cậy workspace? "
+      title={S.trust.title}
       flexShrink={0}
       titleColor={T.warn}
       flexDirection="column"
@@ -500,12 +495,12 @@ function TrustCard({ workspace }: { workspace: string }) {
       marginBottom={1}
     >
       <text fg={T.text}>{workspace}</text>
-      <text fg={T.muted}>Lần đầu Ru làm việc ở thư mục này. Chỉ tin cậy thư mục của anh.</text>
+      <text fg={T.muted}>{S.trust.body}</text>
       <text marginTop={1}>
         <Key k="y" color={T.ok} />
-        <span fg={T.text}>{" Tin cậy    "}</span>
+        <span fg={T.text}>{S.trust.yes}</span>
         <Key k="n" color={T.err} />
-        <span fg={T.text}> Không</span>
+        <span fg={T.text}>{S.trust.no}</span>
       </text>
     </box>
   )

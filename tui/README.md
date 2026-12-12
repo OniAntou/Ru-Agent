@@ -33,6 +33,9 @@ terminal call's live output tail, and a summary row when the turn ends. The head
 carries the workspace, model, context use (`agent.usage_estimate`) and the preset;
 approvals and workspace trust open as cards above the composer.
 
+The interface is English. Every visible string lives in `src/strings.ts`, so a
+language setting can swap that table later.
+
 ## Keys
 
 `enter` send (steers a working run) · `tab` plan/standard · `ctrl+n` new session ·

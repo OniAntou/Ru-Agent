@@ -10,11 +10,11 @@ import { fakeRpc, frames } from "../src/testing/fake-rpc"
 type Scene = { name: string; width: number; height: number; play: (f: ReturnType<typeof frames>, chat: ChatController) => Promise<void> }
 
 const md = [
-  "Đã thêm hàm `parseConfig` và test cho nó.",
+  "Added `parseConfig` and tests for it.",
   "",
-  "## Thay đổi",
-  "- **src/config.ts**: đọc file, kiểm tra khóa bắt buộc",
-  "- **src/config.test.ts**: 3 test mới",
+  "## Changes",
+  "- **src/config.ts**: reads the file and checks required keys",
+  "- **src/config.test.ts**: 3 new tests",
   "",
   "```ts",
   "export function parseConfig(text: string): Config {",
@@ -25,17 +25,17 @@ const md = [
 ].join("\n")
 
 const scenes: Scene[] = [
-  { name: "Chào mừng", width: 110, height: 30, play: async () => {} },
+  { name: "Welcome", width: 110, height: 30, play: async () => {} },
   {
-    name: "Hội thoại có tool",
+    name: "Conversation with tools",
     width: 110,
     height: 44,
     play: async (f, chat) => {
-      await chat.submit("Thêm hàm parseConfig đọc config.json, kèm test")
+      await chat.submit("Add a parseConfig function that reads config.json, with tests")
       f.usage(18_800, 200_000)
       f.activity({ activity_id: "a1", kind: "thinking", state: "started" })
       f.activity({ activity_id: "a1", kind: "thinking", state: "completed", duration_ms: 2800 })
-      f.delta("Mình sẽ xem cấu trúc dự án trước.", "step_" + "1".repeat(32))
+      f.delta("Let me look at the project layout first.", "step_" + "1".repeat(32))
       f.activity({ activity_id: "a2", kind: "explore", state: "completed", tool_display: "List", count: 14, duration_ms: 31, safe_code: "ok" })
       f.activity({ activity_id: "a3", kind: "analyze", state: "completed", tool_display: "View", file_name: "src/config.ts", duration_ms: 44, safe_code: "ok" })
       f.activity({ activity_id: "a4", kind: "edit", state: "completed", tool_display: "Edit", file_name: "src/config.ts", added: 18, removed: 2, duration_ms: 120, safe_code: "ok" })
@@ -51,11 +51,11 @@ const scenes: Scene[] = [
     },
   },
   {
-    name: "Đang chạy",
+    name: "Running",
     width: 110,
     height: 26,
     play: async (f, chat) => {
-      await chat.submit("Chạy toàn bộ test")
+      await chat.submit("Run the whole test suite")
       f.usage(42_000, 200_000)
       f.activity({ activity_id: "b1", kind: "thinking", state: "started" })
       f.activity({ activity_id: "b1", kind: "thinking", state: "completed", duration_ms: 900 })
@@ -64,11 +64,11 @@ const scenes: Scene[] = [
     },
   },
   {
-    name: "Duyệt quyền",
+    name: "Approval",
     width: 110,
     height: 26,
     play: async (f, chat) => {
-      await chat.submit("Ghi ghi chú ra C:\\notes\\todo.md")
+      await chat.submit("Write a note to C:\\notes\\todo.md")
       f.activity({ activity_id: "c1", kind: "edit", state: "started", tool_display: "Write", file_name: "C:\\notes\\todo.md" })
       f.event({ event_type: "approval.requested", safe_summary: "external_directory_required", approval_id: "apr_" + "c".repeat(32) })
     },

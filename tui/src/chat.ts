@@ -1,6 +1,7 @@
 // Chat controller: turns RPC calls and notifications into a small view model.
 // It keeps no execution semantics of its own; every action is a bridge method.
 import { RpcClient, RpcError } from "./rpc"
+import { S } from "./strings"
 
 export type Role = "user" | "assistant" | "activity" | "thinking" | "summary" | "note" | "error"
 /** One agent.activity row: a tool call, as the Host describes it safely. */
@@ -101,7 +102,7 @@ export class ChatController {
       const status = await this.rpc.request("host.status")
       this.set({ phase: "idle", hostUrl: status.base_url })
     } catch (e) {
-      this.push("error", `Không kết nối được Host: ${msg(e)}`)
+      this.push("error", S.errors.hostUnreachable(msg(e)))
       this.set({ phase: "closed" })
     }
   }
@@ -168,7 +169,7 @@ export class ChatController {
     const approval = this.state.approval
     if (!approval || !this.state.runId) return
     if (!approval.approvalId) {
-      this.push("error", "Bridge chưa gửi approval_id nên không duyệt được từ TUI này.")
+      this.push("error", S.errors.noApprovalId)
       return
     }
     const ok = await this.call(() =>
@@ -182,7 +183,7 @@ export class ChatController {
     this.pendingTrustPrompt = undefined
     if (pending !== undefined) {
       if (approve) return this.start(pending, true)
-      this.push("note", "Đã từ chối tin cậy workspace.")
+      this.push("note", S.notes.trustDeclined)
       return this.set({ phase: "idle" })
     }
     if (!this.state.runId) return
@@ -235,7 +236,7 @@ export class ChatController {
         break
       case "bridge.shutdown":
       case "bridge.closed":
-        this.push("error", `Bridge đã đóng: ${p.message ?? p.reason ?? method}`)
+        this.push("error", S.errors.bridgeClosed(p.message ?? p.reason ?? method))
         this.set({ phase: "closed" })
         break
     }
@@ -364,7 +365,7 @@ export class ChatController {
         void this.reconcileStep(p)
         break
       case "run.failed":
-        this.push("error", p.safe_summary || "Run thất bại.")
+        this.push("error", p.safe_summary || S.errors.runFailed)
         break
       // run.note_added carries host bookkeeping (e.g. runtime snapshots), not prose.
       case "context.compacted":

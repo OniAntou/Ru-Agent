@@ -2,12 +2,34 @@
 // It keeps no execution semantics of its own; every action is a bridge method.
 import { RpcClient, RpcError } from "./rpc"
 
-export type Role = "user" | "assistant" | "tool" | "note" | "error"
+export type Role = "user" | "assistant" | "activity" | "thinking" | "summary" | "note" | "error"
+/** One agent.activity row: a tool call, as the Host describes it safely. */
+export interface Activity {
+  activityId: string
+  kind: string
+  state: "started" | "completed" | "failed" | "waiting"
+  label: string
+  target?: string
+  durationMs?: number
+  count?: number
+  added?: number
+  removed?: number
+  exitCode?: number
+  safeCode?: string
+  /** Tail of a terminal tool's live output. */
+  output?: string
+  startedAt: number
+}
 export interface Entry {
   id: number
   role: Role
   text: string
   streaming?: boolean
+  act?: Activity
+  /** thinking/summary: when it began and how long it took. */
+  startedAt?: number
+  durationMs?: number
+  status?: string
 }
 export type Phase = "connecting" | "idle" | "running" | "approval" | "trust" | "closed"
 export interface Approval {
@@ -24,7 +46,29 @@ export interface ChatState {
   tokens: { input: number; output: number }
   approval?: Approval
   hostUrl?: string
+  /** Estimated prompt size against the model's window, from agent.usage_estimate. */
+  context?: { used: number; max: number }
+  runStartedAt?: number
 }
+
+const KIND_LABEL: Record<string, string> = {
+  explore: "Explore",
+  search: "Search",
+  analyze: "Analyze",
+  edit: "Edit",
+  terminal: "Terminal",
+  web: "Web",
+  mcp: "MCP",
+  computer: "Computer",
+  skill: "Skill",
+  program: "Program",
+  advisor: "Advisor",
+  todo: "Todo",
+  compaction: "Compact",
+  retry: "Retry",
+  status: "Status",
+}
+const OUTPUT_TAIL = 4096
 
 const TERMINAL = new Set(["completed", "failed", "cancelled", "interrupted"])
 
@@ -39,7 +83,7 @@ export class ChatController {
   state: ChatState = { phase: "connecting", entries: [], preset: "standard", tokens: { input: 0, output: 0 } }
 
   constructor(
-    private workspace: string,
+    readonly workspace: string,
     rpc = new RpcClient(),
   ) {
     this.rpc = rpc
@@ -72,7 +116,7 @@ export class ChatController {
   newSession() {
     if (this.state.phase === "running") return
     this.streamByStep.clear()
-    this.set({ sessionId: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 } })
+    this.set({ sessionId: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, context: undefined })
   }
 
   async submit(text: string) {
@@ -89,7 +133,7 @@ export class ChatController {
   }
 
   private async start(prompt: string, trustWorkspace: boolean) {
-    this.set({ phase: "running" })
+    this.set({ phase: "running", runStartedAt: Date.now() })
     let started: any
     try {
       started = await this.rpc.request("run.start", {
@@ -201,11 +245,27 @@ export class ChatController {
     let outer: any, inner: any
     try {
       outer = JSON.parse(p.data)
-      if (outer?.kind !== "assistant.delta" || typeof outer.data !== "string") return
+      if (typeof outer?.data !== "string") return
       inner = JSON.parse(outer.data)
     } catch {
       return
     }
+    switch (outer.kind) {
+      case "assistant.delta":
+        return this.onDelta(inner)
+      case "agent.activity":
+        return this.onActivity(inner)
+      case "tool.output.delta":
+        return this.onToolOutput(inner)
+      case "agent.usage_estimate":
+        if (typeof inner.estimated_input_tokens === "number" && typeof inner.max_prompt_tokens === "number") {
+          this.set({ context: { used: inner.estimated_input_tokens, max: inner.max_prompt_tokens } })
+        }
+        return
+    }
+  }
+
+  private onDelta(inner: any) {
     const step = inner.model_step_id as string
     if (typeof step !== "string" || typeof inner.text !== "string") return
     let id = this.streamByStep.get(step)
@@ -216,6 +276,71 @@ export class ChatController {
       this.stepEntries.set(step, id)
     }
     this.updateEntry(id, (e) => ({ ...e, text: inner.reset ? "" : e.text + inner.text }))
+  }
+
+  private activityEntries = new Map<string, number>() // activity_id -> entry id
+
+  private onActivity(a: any) {
+    if (typeof a.activity_id !== "string" || typeof a.kind !== "string") return
+    // Narration repeats the streamed reply and steer repeats the user's own
+    // message; both already have rows.
+    if (a.kind === "narration" || a.kind === "steer") return
+    const state = (["started", "completed", "failed", "waiting"].includes(a.state) ? a.state : "started") as Activity["state"]
+    const existing = this.activityEntries.get(a.activity_id)
+    if (a.kind === "thinking") {
+      if (existing === undefined) {
+        if (state !== "started") return
+        const id = this.push("thinking", "")
+        this.activityEntries.set(a.activity_id, id)
+        this.updateEntry(id, (e) => ({ ...e, startedAt: Date.now(), status: state }))
+      } else {
+        this.updateEntry(existing, (e) => ({ ...e, status: state, durationMs: a.duration_ms ?? e.durationMs }))
+      }
+      return
+    }
+    const todos = Array.isArray(a.todos) ? a.todos : undefined
+    const patch: Partial<Activity> = {
+      kind: a.kind,
+      state,
+      label: a.tool_display ?? KIND_LABEL[a.kind] ?? a.kind,
+      target:
+        a.file_name ??
+        a.relative_path ??
+        (todos ? `${todos.filter((t: any) => t.status === "completed").length}/${todos.length}` : undefined) ??
+        (typeof a.detail === "string" ? a.detail.split("\n")[0] : undefined),
+      durationMs: a.duration_ms,
+      count: a.count,
+      added: a.added,
+      removed: a.removed,
+      exitCode: a.exit_code,
+      safeCode: a.safe_code,
+    }
+    for (const k of Object.keys(patch) as (keyof Activity)[]) if (patch[k] === undefined) delete patch[k]
+    if (existing === undefined) {
+      const id = this.push("activity", "")
+      this.activityEntries.set(a.activity_id, id)
+      this.updateEntry(id, (e) => ({
+        ...e,
+        act: { activityId: a.activity_id, startedAt: Date.now(), label: a.kind, ...patch } as Activity,
+      }))
+    } else {
+      this.updateEntry(existing, (e) => ({ ...e, act: { ...e.act!, ...patch } }))
+    }
+  }
+
+  private onToolOutput(inner: any) {
+    if (typeof inner.text !== "string") return
+    // Output frames name an execution, not an activity: they belong to the
+    // terminal row that is still running.
+    const entries = this.state.entries
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const e = entries[i]!
+      if (e.role === "activity" && e.act?.kind === "terminal" && e.act.state === "started") {
+        const text = inner.reset ? "" : (e.act.output ?? "") + inner.text
+        this.updateEntry(e.id, (x) => ({ ...x, act: { ...x.act!, output: text.slice(-OUTPUT_TAIL) } }))
+        return
+      }
+    }
   }
 
   private async onEvent(p: any) {
@@ -231,10 +356,6 @@ export class ChatController {
       })
     }
     switch (p.event_type) {
-      case "tool.proposed":
-      case "tool.execution_completed":
-        if (p.safe_summary) this.push("tool", p.safe_summary)
-        break
       case "approval.requested":
         this.set({ phase: "approval", approval: { approvalId: p.approval_id, summary: p.safe_summary ?? "" } })
         break
@@ -292,10 +413,19 @@ export class ChatController {
     if (this.state.phase === "idle") return
     for (const id of this.streamByStep.values()) this.updateEntry(id, (e) => ({ ...e, streaming: false }))
     this.streamByStep.clear()
-    if (status !== "completed") this.push("note", `Run ${status}${errorCode ? `: ${errorCode}` : ""}`)
+    // An activity still "started" when the run ends will not hear back.
+    for (const id of this.activityEntries.values()) {
+      this.updateEntry(id, (e) =>
+        e.act?.state === "started" ? { ...e, act: { ...e.act, state: "failed" } } : e.role === "thinking" && e.status === "started" ? { ...e, status: "completed" } : e,
+      )
+    }
+    this.activityEntries.clear()
+    const id = this.push("summary", errorCode ?? "")
+    const started = this.state.runStartedAt
+    this.updateEntry(id, (e) => ({ ...e, status, durationMs: started ? Date.now() - started : undefined }))
     if (this.subscriptionId) void this.rpc.request("run.detach", { subscriptionId: this.subscriptionId }).catch(() => {})
     this.subscriptionId = undefined
-    this.set({ phase: "idle", approval: undefined })
+    this.set({ phase: "idle", approval: undefined, runStartedAt: undefined })
   }
 
   private async call<T>(fn: () => Promise<T>): Promise<T | undefined> {

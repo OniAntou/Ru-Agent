@@ -2,42 +2,7 @@ import { testRender } from "@opentui/react/test-utils"
 import { afterEach, expect, test } from "bun:test"
 import { App } from "./app"
 import { ChatController } from "./chat"
-
-// A bridge stand-in: records requests and lets a test push notifications.
-function fakeRpc() {
-  const calls: { method: string; params: any }[] = []
-  const outputs: Record<string, string> = {}
-  let notify: (m: string, p: any) => void = () => {}
-  const rpc = {
-    calls,
-    outputs,
-    emit: (m: string, p: any) => notify(m, p),
-    onNotification(h: typeof notify) {
-      notify = h
-      return () => {}
-    },
-    initialize: async () => ({ protocolVersion: 1 }),
-    close: async () => {},
-    async request(method: string, params: any = {}) {
-      calls.push({ method, params })
-      switch (method) {
-        case "host.status":
-          return { ready: true, base_url: "http://127.0.0.1:1/" }
-        case "run.start":
-          return { run_id: "run_" + "a".repeat(32), session_id: "s1", status: "running" }
-        case "run.attach":
-          return { subscription_id: "sub_1" }
-        case "run.output":
-          return { encoding: "base64", data: Buffer.from(outputs[params.payloadId] ?? "").toString("base64") }
-        case "run.status":
-          return { status: "running", provider_model: "test-model" }
-        default:
-          return {}
-      }
-    },
-  }
-  return rpc
-}
+import { fakeRpc, frames } from "./testing/fake-rpc"
 
 let teardown: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -113,7 +78,7 @@ test("esc cancels the run when an approval arrives without an id", async () => {
   t.mockInput.pressEnter()
   await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
   rpc.emit("run.event", { subscription_id: "sub_1", sequence: 3, event_type: "approval.requested", safe_summary: "write file" })
-  await frameWith(t, "Cần duyệt")
+  await frameWith(t, "Cần cho phép")
   t.mockInput.pressEscape()
   // A lone ESC byte is held briefly in case an escape sequence follows.
   await Bun.sleep(150)
@@ -134,7 +99,7 @@ test("1 approves once with the approval id from the event", async () => {
     safe_summary: "write file",
     approval_id: approvalId,
   })
-  await frameWith(t, "Cần duyệt")
+  await frameWith(t, "Cần cho phép")
   t.mockInput.pressKey("1")
   await t.waitFor(() => rpc.calls.some((c) => c.method === "run.approve"))
   const approve = rpc.calls.find((c) => c.method === "run.approve")!
@@ -161,4 +126,30 @@ test("a completed step restores a reply head the stream missed", async () => {
     model_step_id: step,
   })
   await frameWith(t, "Hello world")
+})
+
+test("tool activity shows its label, target, live output and result", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("run tests")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  f.activity({ activity_id: "a1", kind: "analyze", state: "completed", tool_display: "View", file_name: "src/x.ts", duration_ms: 40, safe_code: "ok" })
+  f.activity({ activity_id: "a2", kind: "terminal", state: "started", tool_display: "Terminal", detail: "bun test" })
+  f.output("3 pass\n0 fail\n")
+  await frameWith(t, "3 pass")
+  f.activity({ activity_id: "a2", kind: "terminal", state: "completed", tool_display: "Terminal", detail: "bun test", exit_code: 1, duration_ms: 1200, safe_code: "ok" })
+  const frame = await frameWith(t, "exit 1")
+  expect(frame).toContain("View  src/x.ts")
+  expect(frame).toContain("$ bun test")
+  expect(frame).toContain("1.2s")
+})
+
+test("a finished run leaves a summary row", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  frames(rpc).event({ event_type: "run.state_changed", status: "completed" })
+  await frameWith(t, "✓ Xong")
 })

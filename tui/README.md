@@ -15,6 +15,7 @@ bun run start      # TUI with the tui folder as workspace
 bun run smoke      # headless bridge check, no model call
 bun run typecheck
 bun test           # UI behavior against a fake bridge
+bun run preview    # scripted screens as colored HTML on http://localhost:4790
 ```
 
 To work on another project, run `bun <path>\tui\src\index.tsx` from that project's folder:
@@ -22,6 +23,15 @@ the workspace is the current directory.
 
 The CLI is found via `RU_CLI`, else the Release publish output of this checkout or
 of the main checkout when run from a linked worktree (`build.bat` produces it).
+
+## Design
+
+The palette is Nebula (`src/theme.ts`), the navy of the desktop app's Nebula theme.
+The transcript shows the Host's own safe activity stream (`agent.activity`): a thinking
+row with its duration, one row per tool call with its target, result and time, a
+terminal call's live output tail, and a summary row when the turn ends. The header
+carries the workspace, model, context use (`agent.usage_estimate`) and the preset;
+approvals and workspace trust open as cards above the composer.
 
 ## Keys
 

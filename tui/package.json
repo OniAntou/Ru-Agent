@@ -6,7 +6,8 @@
     "start": "bun run src/index.tsx",
     "smoke": "bun run src/smoke.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "preview": "bun scripts/preview.tsx"
   },
   "dependencies": {
     "@opentui/core": "^0.9.17",

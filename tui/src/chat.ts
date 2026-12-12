@@ -39,6 +39,8 @@ export interface Approval {
 }
 export interface ChatState {
   phase: Phase
+  /** Where runs start; resuming a session adopts the folder it last used. */
+  workspace: string
   entries: Entry[]
   preset: "plan" | "standard"
   sessionId?: string
@@ -73,6 +75,37 @@ const OUTPUT_TAIL = 4096
 
 const TERMINAL = new Set(["completed", "failed", "cancelled", "interrupted"])
 
+/** model.list: providers in /model order; a failed catalog keeps its group. */
+export interface ModelGroup {
+  backend: string
+  wire_choice: string
+  display: string
+  current: boolean
+  error: string | null
+  models: { id: string; supported: boolean }[]
+}
+export interface ModelCatalog {
+  backend: string | null
+  model: string | null
+  groups: ModelGroup[]
+}
+/** reasoning.get: identity is echoed back so the Host can reject a stale pick. */
+export interface ReasoningSnapshot {
+  identity: string
+  model: string | null
+  effort: string
+  state: string
+  options: string[]
+}
+export interface SessionSummary {
+  id: string
+  title?: string
+  updated_at?: string
+  message_count?: number
+  workspace_label?: string
+  workspace_path?: string
+}
+
 export class ChatController {
   private rpc: RpcClient
   private listeners = new Set<(s: ChatState) => void>()
@@ -81,14 +114,16 @@ export class ChatController {
   private lastSequence = 0
   private streamByStep = new Map<string, number>() // model_step_id -> entry id
   private pendingTrustPrompt?: string
-  state: ChatState = { phase: "connecting", entries: [], preset: "standard", tokens: { input: 0, output: 0 } }
+  state: ChatState
 
-  constructor(
-    readonly workspace: string,
-    rpc = new RpcClient(),
-  ) {
+  constructor(workspace: string, rpc = new RpcClient()) {
+    this.state = { phase: "connecting", workspace, entries: [], preset: "standard", tokens: { input: 0, output: 0 } }
     this.rpc = rpc
     rpc.onNotification((m, p) => this.onNotification(m, p))
+  }
+
+  get workspace() {
+    return this.state.workspace
   }
 
   subscribe(fn: (s: ChatState) => void) {
@@ -120,6 +155,66 @@ export class ChatController {
     this.set({ sessionId: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, context: undefined })
   }
 
+  /** A local notice in the transcript. */
+  note(text: string) {
+    this.push("note", text)
+  }
+
+  // --- settings panels: each is one bridge method; changes apply to the next run.
+
+  listModels(): Promise<ModelCatalog> {
+    return this.rpc.request("model.list")
+  }
+
+  async selectModel(group: ModelGroup, model: string) {
+    const ok = await this.call(() => this.rpc.request("model.select", { wireChoice: group.wire_choice, model }))
+    if (ok === undefined) return
+    const running = this.state.phase !== "idle"
+    // A running turn stays pinned to its model, so its label stays too.
+    if (!running) this.set({ model })
+    this.push("note", S.notes.modelSet(model, group.display, running))
+  }
+
+  getReasoning(): Promise<ReasoningSnapshot> {
+    return this.rpc.request("reasoning.get")
+  }
+
+  async setReasoning(snapshot: ReasoningSnapshot, effort: string) {
+    const ok = await this.call(() =>
+      this.rpc.request("reasoning.set", { effort, model: snapshot.model, identity: snapshot.identity }),
+    )
+    if (ok === undefined) return
+    this.push("note", S.notes.reasoningSet(effort, this.state.phase !== "idle"))
+  }
+
+  async listSessions(): Promise<SessionSummary[]> {
+    const res = await this.rpc.request("session.list")
+    return Array.isArray(res?.sessions) ? res.sessions : []
+  }
+
+  async resumeSession(session: SessionSummary) {
+    if (this.state.phase !== "idle") return
+    const history = await this.call(() => this.rpc.request("session.get", { sessionId: session.id }))
+    if (!history) return
+    this.streamByStep.clear()
+    this.activityEntries.clear()
+    this.stepEntries.clear()
+    const entries: Entry[] = (history.messages ?? []).map((m: { role: string; text: string }) => ({
+      id: this.nextEntry++,
+      role: m.role === "user" ? "user" : "assistant",
+      text: m.text,
+    }))
+    this.set({
+      sessionId: session.id,
+      runId: undefined,
+      workspace: session.workspace_path || this.state.workspace,
+      entries,
+      tokens: { input: 0, output: 0 },
+      context: undefined,
+    })
+    this.push("note", S.notes.resumed(history.title || session.title || session.id, history.hidden ?? 0))
+  }
+
   async submit(text: string) {
     const prompt = text.trim()
     if (!prompt) return
@@ -138,7 +233,7 @@ export class ChatController {
     let started: any
     try {
       started = await this.rpc.request("run.start", {
-        workspace: this.workspace,
+        workspace: this.state.workspace,
         prompt,
         preset: this.state.preset,
         sessionId: this.state.sessionId ?? null,

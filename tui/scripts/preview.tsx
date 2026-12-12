@@ -7,7 +7,13 @@ import { App } from "../src/app"
 import { ChatController } from "../src/chat"
 import { fakeRpc, frames } from "../src/testing/fake-rpc"
 
-type Scene = { name: string; width: number; height: number; play: (f: ReturnType<typeof frames>, chat: ChatController) => Promise<void> }
+type Input = Awaited<ReturnType<typeof testRender>>["mockInput"]
+type Scene = {
+  name: string
+  width: number
+  height: number
+  play: (f: ReturnType<typeof frames>, chat: ChatController, input: Input) => Promise<void>
+}
 
 const md = [
   "Added `parseConfig` and tests for it.",
@@ -73,6 +79,34 @@ const scenes: Scene[] = [
       f.event({ event_type: "approval.requested", safe_summary: "external_directory_required", approval_id: "apr_" + "c".repeat(32) })
     },
   },
+  {
+    name: "Slash commands",
+    width: 110,
+    height: 26,
+    play: async (_f, _chat, input) => {
+      await input.typeText("/")
+    },
+  },
+  {
+    name: "Model panel",
+    width: 110,
+    height: 30,
+    play: async (_f, _chat, input) => {
+      await input.typeText("/model")
+      input.pressEnter()
+      await Bun.sleep(50)
+      input.pressArrow("down")
+    },
+  },
+  {
+    name: "Sessions panel",
+    width: 110,
+    height: 26,
+    play: async (_f, _chat, input) => {
+      await input.typeText("/sessions")
+      input.pressEnter()
+    },
+  },
 ]
 
 function toHtml(frame: CapturedFrame) {
@@ -104,7 +138,7 @@ async function renderScene(scene: Scene) {
   await chat.connect()
   const t = await testRender(<App chat={chat} onExit={() => {}} />, { width: scene.width, height: scene.height })
   await t.renderOnce()
-  await scene.play(frames(rpc), chat)
+  await scene.play(frames(rpc), chat, t.mockInput)
   for (let i = 0; i < 12; i++) {
     await Bun.sleep(50)
     await t.renderOnce()

@@ -1,0 +1,191 @@
+import { useKeyboard } from "@opentui/react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { S } from "./strings"
+import { T } from "./theme"
+
+export interface PickItem {
+  key: string
+  label: string
+  detail?: string
+  /** Consecutive items with the same section sit under one heading. */
+  section?: string
+  disabled?: boolean
+  current?: boolean
+  value?: unknown
+}
+
+export interface PickData {
+  items: PickItem[]
+  title?: string
+  note?: string
+}
+
+type Row = { kind: "header"; text: string } | { kind: "item"; item: PickItem; index: number }
+
+/**
+ * A filterable list card above the composer. It loads once when opened and
+ * drops a result that arrives after it closed.
+ */
+export function PickerPanel({
+  title,
+  load,
+  onPick,
+  onClose,
+  maxRows,
+}: {
+  title: string
+  load: () => Promise<PickData>
+  onPick: (item: PickItem) => void
+  onClose: () => void
+  maxRows: number
+}) {
+  const [data, setData] = useState<PickData | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [filter, setFilter] = useState("")
+  const [selected, setSelectedState] = useState(-1)
+  // Keys can arrive faster than renders: enter right after an arrow must see the move.
+  const selectedRef = useRef(-1)
+  const itemsRef = useRef<PickItem[]>([])
+  const setSelected = (i: number) => {
+    selectedRef.current = i
+    setSelectedState(i)
+  }
+
+  useEffect(() => {
+    let open = true
+    load().then(
+      (d) => open && setData(d),
+      (e) => open && setError(e instanceof Error ? e.message : String(e)),
+    )
+    return () => {
+      open = false
+    }
+  }, [])
+
+  const items = useMemo(() => {
+    const all = data?.items ?? []
+    const needle = filter.trim().toLowerCase()
+    if (!needle) return all
+    return all.filter((i) => `${i.label} ${i.detail ?? ""} ${i.section ?? ""}`.toLowerCase().includes(needle))
+  }, [data, filter])
+
+  itemsRef.current = items
+  const pickable = (i: number) => !!itemsRef.current[i] && !itemsRef.current[i].disabled
+
+  // A new list or filter starts on the current item, else the first choosable one.
+  useEffect(() => {
+    const current = items.findIndex((i) => i.current && !i.disabled)
+    setSelected(current >= 0 ? current : items.findIndex((i) => !i.disabled))
+  }, [items])
+
+  const move = (step: number) => {
+    const count = itemsRef.current.length
+    let i = selectedRef.current
+    for (let n = 0; n < count; n++) {
+      i = Math.min(count - 1, Math.max(0, i + step))
+      if (pickable(i)) return setSelected(i)
+      if (i === 0 || i === count - 1) break
+    }
+  }
+
+  useKeyboard((key) => {
+    if (key.name === "escape") onClose()
+    else if (key.name === "up") move(-1)
+    else if (key.name === "down") move(1)
+    else if (key.name === "pageup") move(-maxRows)
+    else if (key.name === "pagedown") move(maxRows)
+  })
+
+  const rows: Row[] = []
+  let section: string | undefined
+  items.forEach((item, index) => {
+    if (item.section && item.section !== section) rows.push({ kind: "header", text: item.section })
+    section = item.section
+    rows.push({ kind: "item", item, index })
+  })
+
+  // Keep the selected row, and its heading when it fits, inside the window.
+  const at = rows.findIndex((r) => r.kind === "item" && r.index === selected)
+  const start = Math.max(0, Math.min(at - Math.floor(maxRows / 2), rows.length - maxRows))
+  const shown = rows.slice(start, start + maxRows)
+
+  return (
+    <box
+      border
+      borderStyle="rounded"
+      borderColor={T.accent}
+      backgroundColor={T.panel}
+      title={data?.title ?? title}
+      titleColor={T.accent}
+      flexDirection="column"
+      flexShrink={0}
+      paddingLeft={2}
+      paddingRight={2}
+      marginBottom={1}
+    >
+      <box flexDirection="row" height={1}>
+        <text fg={T.violet} width={2}>
+          ⌕
+        </text>
+        <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden" height={1}>
+          <input
+            width="100%"
+            focused
+            backgroundColor={T.panel}
+            focusedBackgroundColor={T.panel}
+            textColor={T.text}
+            focusedTextColor={T.text}
+            placeholderColor={T.faint}
+            cursorColor={T.violet}
+            placeholder={S.panel.filter}
+            onInput={setFilter}
+            onSubmit={() => pickable(selectedRef.current) && onPick(itemsRef.current[selectedRef.current])}
+          />
+        </box>
+      </box>
+      {data?.note ? <text fg={T.muted}>{data.note}</text> : null}
+      <box flexDirection="column" marginTop={1}>
+        {error ? (
+          <text fg={T.err}>{error}</text>
+        ) : !data ? (
+          <text fg={T.faint}>{S.panel.loading}</text>
+        ) : rows.length === 0 ? (
+          <text fg={T.faint}>{S.panel.empty}</text>
+        ) : (
+          shown.map((row, i) =>
+            row.kind === "header" ? (
+              <text key={`h${start + i}`} fg={T.violet}>
+                <strong>{row.text}</strong>
+              </text>
+            ) : (
+              <ItemRow key={row.item.key} item={row.item} active={row.index === selected} />
+            ),
+          )
+        )}
+      </box>
+      <text marginTop={1}>
+        {S.panel.keys.map(([k, label], i) => (
+          <span key={k}>
+            <span fg={T.muted}>{k}</span>
+            <span fg={T.faint}>{` ${label}${i < S.panel.keys.length - 1 ? "   " : ""}`}</span>
+          </span>
+        ))}
+        {rows.length > maxRows ? <span fg={T.faint}>{`   ${selected + 1}/${items.length}`}</span> : null}
+      </text>
+    </box>
+  )
+}
+
+function ItemRow({ item, active }: { item: PickItem; active: boolean }) {
+  const fg = item.disabled ? T.faint : active ? T.text : T.muted
+  return (
+    <box flexDirection="row" height={1} backgroundColor={active ? T.raised : undefined} justifyContent="space-between">
+      <text fg={fg}>
+        <span fg={active ? T.violet : T.panel}>{active ? "› " : "  "}</span>
+        {item.current ? <span fg={T.ok}>{"● "}</span> : <span>{"  "}</span>}
+        {active ? <strong>{item.label}</strong> : item.label}
+      </text>
+      <text fg={T.faint}>{item.detail ?? ""}</text>
+    </box>
+  )
+}

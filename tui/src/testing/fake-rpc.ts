@@ -27,6 +27,33 @@ export function fakeRpc() {
           return { encoding: "base64", data: Buffer.from(outputs[params.payloadId] ?? "").toString("base64") }
         case "run.status":
           return { status: "running", provider_model: "test-model" }
+        case "model.list":
+          return {
+            backend: "OpenAI",
+            model: "gpt-b",
+            groups: [
+              { backend: "OpenAI", wire_choice: "openai", display: "OpenAI", current: true, error: null,
+                models: [{ id: "gpt-b", supported: true }, { id: "gpt-old", supported: false }, { id: "gpt-c", supported: true }] },
+              { backend: "Anthropic", wire_choice: "anthropic", display: "Anthropic", current: false, error: "HTTP 401", models: [] },
+            ],
+          }
+        case "reasoning.get":
+          return { identity: "id-1", model: "gpt-b", effort: "default", state: "supported", options: ["low", "high"] }
+        case "session.list":
+          return {
+            status: "ok",
+            sessions: [
+              { id: "sess_old", title: "Fix the parser", message_count: 4, workspace_label: "proj", workspace_path: "D:/proj" },
+            ],
+          }
+        case "session.get":
+          return {
+            session_id: params.sessionId,
+            title: "Fix the parser",
+            messages: [{ role: "user", text: "why does it fail" }, { role: "assistant", text: "A missing comma." }],
+            hidden: 1,
+            shortened: 0,
+          }
         default:
           return {}
       }

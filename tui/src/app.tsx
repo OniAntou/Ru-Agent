@@ -3,6 +3,8 @@ import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { basename } from "node:path"
 import { useEffect, useMemo, useState } from "react"
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
+import { PickerPanel } from "./panel"
+import { type PanelKind, panelFor } from "./panels"
 import { S } from "./strings"
 import { BAR, SPINNER, T, fmtDuration, fmtTokens, humanize } from "./theme"
 
@@ -35,8 +37,36 @@ function useTick(active: boolean, ms = 80) {
 export function App({ chat, onExit }: { chat: ChatController; onExit: () => void }) {
   const state = useChat(chat)
   const renderer = useRenderer()
-  const { width } = useTerminalDimensions()
-  const [inputKey, setInputKey] = useState(0) // remounting empties the input
+  const { width, height } = useTerminalDimensions()
+  const [inputKey, setInputKey] = useState(0) // remounting resets the input to `draft`
+  const [draft, setDraft] = useState("")
+  const [slashIndex, setSlashIndex] = useState(0)
+  const [panel, setPanel] = useState<PanelKind | null>(null)
+  const panelSpec = useMemo(() => (panel ? panelFor(panel, chat) : null), [panel, chat])
+  // Suggestions show while the draft is a bare command word.
+  const slash = /^\/\S*$/.test(draft) ? S.commands.filter(([name]) => name.startsWith(draft.toLowerCase())) : []
+  const slashOpen = slash.length > 0 && !panel
+  const slashPick = slash[Math.min(slashIndex, slash.length - 1)]
+
+  const resetDraft = (text = "") => {
+    setDraft(text)
+    setSlashIndex(0)
+    setInputKey((k) => k + 1)
+  }
+
+  const runCommand = (line: string) => {
+    const name = line.trim().split(/\s+/)[0].toLowerCase()
+    const known = S.commands.find(([n]) => n === name)?.[0] ?? (slashOpen ? slashPick[0] : undefined)
+    resetDraft()
+    if (!known) return chat.note(S.notes.unknownCommand(name))
+    if (known === "/sessions" && state.phase !== "idle") return chat.note(S.notes.sessionsWhileRunning)
+    setPanel(known.slice(1) as PanelKind)
+  }
+
+  // An approval or trust question takes the bottom area over from a panel.
+  useEffect(() => {
+    if (state.phase === "approval" || state.phase === "trust" || state.phase === "closed") setPanel(null)
+  }, [state.phase])
   const live = state.phase === "running" || state.phase === "connecting" || hasLiveRow(state)
   const tick = useTick(live)
 
@@ -88,6 +118,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
 
   useKeyboard((key) => {
     if (key.ctrl && key.name === "c") return onExit()
+    // An open panel owns every other key.
+    if (panel) return
     if (state.phase === "approval") {
       if (key.name === "1") void chat.decideApproval("allow_once")
       else if (key.name === "2") void chat.decideApproval("allow_session_directory")
@@ -102,12 +134,19 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       else if (key.name === "n" || key.name === "escape") void chat.decideTrust(false)
       return
     }
+    if (slashOpen) {
+      if (key.name === "up") setSlashIndex((i) => (i - 1 + slash.length) % slash.length)
+      else if (key.name === "down") setSlashIndex((i) => (i + 1) % slash.length)
+      else if (key.name === "tab") resetDraft(slashPick[0])
+      else if (key.name === "escape") resetDraft()
+      return
+    }
     if (key.name === "escape") void chat.cancel()
     else if (key.name === "tab") chat.cyclePreset()
     else if (key.ctrl && key.name === "n") chat.newSession()
   })
 
-  const inputFocused = state.phase === "idle" || state.phase === "running"
+  const inputFocused = !panel && (state.phase === "idle" || state.phase === "running")
   const narrow = width < 80
 
   return (
@@ -128,6 +167,20 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
         {state.phase === "running" && <LiveLine state={state} tick={tick} />}
         {state.phase === "approval" && state.approval && <ApprovalCard state={state} />}
         {state.phase === "trust" && <TrustCard workspace={chat.workspace} />}
+        {panelSpec && (
+          <PickerPanel
+            key={panel}
+            title={panelSpec.title}
+            load={panelSpec.load}
+            maxRows={Math.max(4, Math.min(12, height - 16))}
+            onClose={() => setPanel(null)}
+            onPick={(item) => {
+              setPanel(null)
+              panelSpec.pick(item)
+            }}
+          />
+        )}
+        {slashOpen && <SlashBar items={slash} selected={slashPick[0]} />}
 
         <box
           border
@@ -147,6 +200,11 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden" height={1}>
             <input
               key={inputKey}
+              value={draft}
+              onInput={(v: string) => {
+                setDraft(v)
+                setSlashIndex(0)
+              }}
               width="100%"
               focused={inputFocused}
               backgroundColor={T.panel}
@@ -157,13 +215,15 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
               cursorColor={T.violet}
               placeholder={state.phase === "running" ? S.placeholderRunning : S.placeholderIdle}
               onSubmit={(v: string) => {
-                setInputKey((k) => k + 1)
+                // A command line never reaches the run, not even as steering.
+                if (v.trimStart().startsWith("/")) return runCommand(v.trimStart())
+                resetDraft()
                 void chat.submit(v)
               }}
             />
           </box>
         </box>
-        <Footer state={state} narrow={narrow} />
+        <Footer state={state} narrow={narrow} slash={slashOpen} />
       </box>
     </box>
   )
@@ -218,9 +278,10 @@ function ContextMeter({ used, max }: { used: number; max: number }) {
   )
 }
 
-function Footer({ state, narrow }: { state: ChatState; narrow: boolean }) {
-  const keys: [string, string][] =
-    state.phase === "approval"
+function Footer({ state, narrow, slash }: { state: ChatState; narrow: boolean; slash: boolean }) {
+  const keys: [string, string][] = slash
+    ? S.slashKeys
+    : state.phase === "approval"
       ? S.keys.approval
       : state.phase === "trust"
         ? S.keys.trust
@@ -239,6 +300,25 @@ function Footer({ state, narrow }: { state: ChatState; narrow: boolean }) {
         ))}
       </text>
       <text fg={T.faint}>{narrow ? "" : tokens || (state.phase === "closed" ? S.disconnected : "")}</text>
+    </box>
+  )
+}
+
+function SlashBar({ items, selected }: { items: [string, string][]; selected: string }) {
+  return (
+    <box flexDirection="column" flexShrink={0} backgroundColor={T.panel} paddingLeft={1} paddingRight={1} marginBottom={1}>
+      {items.map(([name, label]) => {
+        const active = name === selected
+        return (
+          <box key={name} flexDirection="row" height={1} backgroundColor={active ? T.raised : undefined}>
+            <text>
+              <span fg={active ? T.violet : T.panel}>{active ? "› " : "  "}</span>
+              <span fg={active ? T.text : T.muted}>{active ? <strong>{name.padEnd(12)}</strong> : name.padEnd(12)}</span>
+              <span fg={T.faint}>{label}</span>
+            </text>
+          </box>
+        )
+      })}
     </box>
   )
 }

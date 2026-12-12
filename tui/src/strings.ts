@@ -18,6 +18,7 @@ export const S = {
     ["enter", "send a request; while Ru works, send more to steer it"],
     ["tab", "switch between standard and plan (read-only planning)"],
     ["esc", "stop the running turn"],
+    ["/", "choose the model, reasoning effort or an earlier session"],
   ] as [string, string][],
   keys: {
     approval: [["1", "once"], ["2", "folder"], ["3", "deny"], ["esc", "deny"]] as [string, string][],
@@ -52,7 +53,39 @@ export const S = {
   },
   notes: {
     trustDeclined: "Workspace trust declined.",
+    modelSet: (model: string, provider: string, running: boolean) =>
+      `Model set to ${model} (${provider}).${running ? " The running turn keeps its model; the next one uses this." : ""}`,
+    reasoningSet: (effort: string, running: boolean) =>
+      `Reasoning effort set to ${effort}.${running ? " It applies from the next turn." : ""}`,
+    resumed: (title: string, hidden: number) =>
+      `Resumed "${title}".${hidden > 0 ? ` ${hidden} tool ${hidden === 1 ? "message is" : "messages are"} not shown.` : ""}`,
+    unknownCommand: (name: string) => `Unknown command ${name}. Try /model, /reasoning or /sessions.`,
+    sessionsWhileRunning: "Wait for the turn to finish, or stop it, before switching sessions.",
   },
+  commands: [
+    ["/model", "Choose the provider and model"],
+    ["/reasoning", "Choose the reasoning effort"],
+    ["/sessions", "Resume an earlier session"],
+  ] as [string, string][],
+  panel: {
+    filter: "Type to filter…",
+    loading: "Loading…",
+    empty: "Nothing matches.",
+    keys: [["↑↓", "move"], ["enter", "choose"], ["esc", "close"]] as [string, string][],
+    current: "current",
+    unsupported: "not supported",
+    modelTitle: " Model ",
+    modelNone: "No provider is set up yet. Add one in the desktop app's Settings.",
+    reasoningTitle: (model: string) => ` Reasoning · ${model} `,
+    reasoningNone: "This model publishes no reasoning levels; only default is offered.",
+    reasoningDefault: "Let the provider decide",
+    sessionsTitle: " Sessions ",
+    messages: (n: number) => `${n} ${n === 1 ? "message" : "messages"}`,
+    untitled: "Untitled",
+    ago: (n: number, unit: "m" | "h" | "d") => `${n}${unit} ago`,
+    justNow: "just now",
+  },
+  slashKeys: [["↑↓", "move"], ["tab", "complete"], ["enter", "open"], ["esc", "clear"]] as [string, string][],
   codes: {
     external_directory_required: "Action outside the workspace folder",
     approval_denied: "Denied",

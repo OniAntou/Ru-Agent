@@ -41,7 +41,18 @@ language setting can swap that table later.
 `enter` send (steers a working run) · `tab` plan/standard · `ctrl+n` new session ·
 `esc` cancel run · `1/2/3` approve once / directory / deny · `y/n` trust · `ctrl+c` quit.
 
+## Commands
+
+Type `/` to list them; `↑↓` moves, `tab` completes, `enter` opens, `esc` clears.
+
+- `/model` picks the provider and model, grouped as the CLI's `/model` groups them.
+- `/reasoning` picks the selected model's reasoning effort.
+- `/sessions` resumes an earlier session: its last messages show and the next prompt
+  continues it, in the folder it last used.
+
+Each opens a filterable panel above the composer. Changes go through the bridge's
+`model.select` and `reasoning.set` and apply to the next run.
+
 ## Known gaps
 
-- No `full_access` (needs its own confirmation flow), session picker, model picker,
-  attachments or history replay yet.
+- No `full_access` (needs its own confirmation flow), attachments or prompt history yet.

@@ -160,3 +160,110 @@ test("a narrow composer clips its placeholder inside the border", async () => {
   const line = frame.split("\n").find((l) => l.includes("› Ask Ru"))!
   expect(line.trimEnd().endsWith("│")).toBe(true)
 })
+
+// --- slash commands and panels ------------------------------------------------
+
+async function openPanel(t: Setup, command: string, needle: string) {
+  await t.mockInput.typeText(command)
+  t.mockInput.pressEnter()
+  return frameWith(t, needle)
+}
+
+const escape = async (t: Setup) => {
+  t.mockInput.pressEscape()
+  await Bun.sleep(200) // a lone ESC is recognized after a short wait
+}
+
+test("a slash draft lists the commands and enter opens the panel, never a run", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("/")
+  const bar = await frameWith(t, "/sessions")
+  expect(bar).toContain("/model")
+  await t.mockInput.typeText("mo")
+  t.mockInput.pressEnter()
+  await frameWith(t, "gpt-c")
+  expect(rpc.calls.some((c) => c.method === "model.list")).toBe(true)
+  expect(rpc.calls.some((c) => c.method === "run.start")).toBe(false)
+})
+
+test("tab completes a command instead of switching the preset", async () => {
+  const { chat, t } = await setup()
+  await t.mockInput.typeText("/re")
+  await frameWith(t, "/reasoning")
+  t.mockInput.pressTab()
+  await t.renderOnce()
+  expect(chat.state.preset).toBe("standard")
+  t.mockInput.pressEnter()
+  await frameWith(t, "Reasoning · gpt-b")
+})
+
+test("esc closes a panel without cancelling the run", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await frameWith(t, "Working")
+  await openPanel(t, "/model", "gpt-c")
+  await escape(t)
+  const frame = await frameWith(t, "Steer the running turn")
+  expect(frame).not.toContain("gpt-c")
+  expect(rpc.calls.some((c) => c.method === "run.cancel")).toBe(false)
+})
+
+test("the model panel skips unsupported models and saves provider with model", async () => {
+  const { rpc, chat, t } = await setup()
+  const frame = await openPanel(t, "/model", "gpt-c")
+  expect(frame).toContain("not supported")
+  expect(frame).toContain("HTTP 401") // a failed provider keeps its heading
+  t.mockInput.pressArrow("down") // from the current gpt-b, past gpt-old
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "model.select"))
+  expect(rpc.calls.find((c) => c.method === "model.select")!.params).toEqual({ wireChoice: "openai", model: "gpt-c" })
+  await frameWith(t, "Model set to gpt-c")
+  expect(chat.state.model).toBe("gpt-c")
+})
+
+test("typing in a panel filters it", async () => {
+  const { t } = await setup()
+  await openPanel(t, "/model", "gpt-c")
+  await t.mockInput.typeText("old")
+  let frame = ""
+  for (let i = 0; i < 20 && (frame.includes("gpt-c") || !frame); i++) {
+    await t.renderOnce()
+    frame = t.captureCharFrame()
+  }
+  expect(frame).toContain("gpt-old")
+  expect(frame).not.toContain("gpt-c")
+})
+
+test("the reasoning panel echoes the identity it read", async () => {
+  const { rpc, t } = await setup()
+  await openPanel(t, "/reasoning", "high")
+  t.mockInput.pressArrow("down")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "reasoning.set"))
+  expect(rpc.calls.find((c) => c.method === "reasoning.set")!.params).toEqual({ effort: "low", model: "gpt-b", identity: "id-1" })
+})
+
+test("resuming a session shows its history and continues it", async () => {
+  const { rpc, chat, t } = await setup()
+  await openPanel(t, "/sessions", "Fix the parser")
+  t.mockInput.pressEnter()
+  const frame = await frameWith(t, "A missing comma.")
+  expect(frame).toContain("why does it fail")
+  expect(chat.state.sessionId).toBe("sess_old")
+  expect(chat.workspace).toBe("D:/proj")
+  await t.mockInput.typeText("and now?")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  const start = rpc.calls.find((c) => c.method === "run.start")!.params
+  expect(start.sessionId).toBe("sess_old")
+  expect(start.workspace).toBe("D:/proj")
+})
+
+test("an unknown command is a note, not a prompt", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("/nope now")
+  t.mockInput.pressEnter()
+  await frameWith(t, "Unknown command /nope")
+  expect(rpc.calls.some((c) => c.method === "run.start")).toBe(false)
+})

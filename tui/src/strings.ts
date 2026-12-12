@@ -32,6 +32,7 @@ export const S = {
   tips: [
     ["enter", "send a request; while Ru works, send more to steer it"],
     ["tab", "switch between standard and plan (read-only planning)"],
+    ["ctrl+j", "start a new line (shift+enter where the terminal reports it)"],
     ["↑↓", "bring back an earlier prompt"],
     ["esc", "stop the running turn"],
     ["/", "choose the model, reasoning effort or an earlier session"],

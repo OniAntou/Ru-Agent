@@ -38,7 +38,9 @@ language setting can swap that table later.
 
 ## Keys
 
-`enter` send (steers a working run) · `↑↓` earlier prompts · `tab` plan/standard ·
+`enter` send (steers a working run) · `ctrl+j` new line (also `alt+enter`, and
+`shift+enter` where the terminal reports shift; ConPTY does not) · `↑↓` earlier prompts
+in a one-line draft · `tab` plan/standard ·
 `ctrl+n` new session · `esc` cancel run · `ctrl+c` quit.
 
 Approval and trust cards: `←→` choose, `enter` confirms, or `1/2/3` and `y/n` directly.

@@ -1,7 +1,8 @@
 import { SyntaxStyle, getTreeSitterClient } from "@opentui/core"
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { basename } from "node:path"
-import { useEffect, useMemo, useState } from "react"
+import type { KeyBinding, TextareaRenderable } from "@opentui/core"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
 import { PickerPanel } from "./panel"
 import { type PanelKind, panelFor } from "./panels"
@@ -9,6 +10,17 @@ import { S } from "./strings"
 import { BAR, SPINNER, T, fmtDuration, fmtTokens, humanize } from "./theme"
 
 const treeSitter = getTreeSitterClient()
+
+// enter sends; ctrl+j, alt+enter and (where the terminal reports it) shift+enter
+// start a new line. ConPTY drops shift from enter, hence ctrl+j.
+const COMPOSER_KEYS: KeyBinding[] = [
+  { name: "return", action: "submit" },
+  { name: "kpenter", action: "submit" },
+  { name: "linefeed", action: "newline" },
+  { name: "return", shift: true, action: "newline" },
+  { name: "return", meta: true, action: "newline" },
+]
+const COMPOSER_MAX_LINES = 6
 
 // --- hooks -------------------------------------------------------------------
 
@@ -38,8 +50,10 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const state = useChat(chat)
   const renderer = useRenderer()
   const { width, height } = useTerminalDimensions()
-  const [inputKey, setInputKey] = useState(0) // remounting resets the input to `draft`
+  const [inputKey, setInputKey] = useState(0) // remounting resets the composer to `draft`
   const [draft, setDraft] = useState("")
+  const composer = useRef<TextareaRenderable>(null)
+  const draftRef = useRef("") // the draft as of the last change, ahead of renders
   const [slashIndex, setSlashIndex] = useState(0)
   const [panel, setPanel] = useState<PanelKind | null>(null)
   // The highlighted button of the approval or trust card.
@@ -49,11 +63,12 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const history = state.entries.filter((e) => e.role === "user").map((e) => e.text)
   const panelSpec = useMemo(() => (panel ? panelFor(panel, chat) : null), [panel, chat])
   // Suggestions show while the draft is a bare command word.
-  const slash = /^\/\S*$/.test(draft) ? S.commands.filter(([name]) => name.startsWith(draft.toLowerCase())) : []
+  const slash = /^\/[^\s]*$/.test(draft) ? S.commands.filter(([name]) => name.startsWith(draft.toLowerCase())) : []
   const slashOpen = slash.length > 0 && !panel
   const slashPick = slash[Math.min(slashIndex, slash.length - 1)]
 
   const resetDraft = (text = "", fromHistory = -1) => {
+    draftRef.current = text
     setDraft(text)
     setSlashIndex(0)
     setHistoryAt(fromHistory)
@@ -63,13 +78,19 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const runCommand = (line: string) => {
     const name = line.trim().split(/\s+/)[0].toLowerCase()
     const known = S.commands.find(([n]) => n === name)?.[0] ?? (slashOpen ? slashPick[0] : undefined)
-    resetDraft()
+    // An unknown command keeps its text, so a typo can be fixed.
     if (!known) return chat.note(S.notes.unknownCommand(name))
+    resetDraft()
     const needs = { "/model": "model.list", "/reasoning": "reasoning.get", "/sessions": "session.get" }[known]
     if (needs && !chat.supports(needs)) return chat.note(S.notes.unsupported(known))
     if (known === "/sessions" && state.phase !== "idle") return chat.note(S.notes.sessionsWhileRunning)
     setPanel(known.slice(1) as PanelKind)
   }
+
+  // A remounted composer starts with its cursor after the text it was given.
+  useEffect(() => {
+    composer.current?.gotoBufferEnd()
+  }, [inputKey])
 
   // An approval or trust question takes the bottom area over from a panel.
   useEffect(() => {
@@ -150,6 +171,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       else if (key.name === "n" || key.name === "escape") void chat.decideTrust(false)
       return
     }
+    const consume = () => key.preventDefault()
+    if (slashOpen && ["up", "down", "tab", "escape"].includes(key.name)) consume()
     if (slashOpen) {
       if (key.name === "up") setSlashIndex((i) => (i - 1 + slash.length) % slash.length)
       else if (key.name === "down") setSlashIndex((i) => (i + 1) % slash.length)
@@ -157,9 +180,10 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       else if (key.name === "escape") resetDraft()
       return
     }
-    if ((key.name === "up" || key.name === "down") && history.length > 0) {
+    if ((key.name === "up" || key.name === "down") && history.length > 0 && !draft.includes("\n")) {
       // Only an empty draft or one already taken from history is replaced.
       if (historyAt < 0 && draft !== "") return
+      consume()
       const from = historyAt < 0 ? history.length : historyAt
       const next = key.name === "up" ? Math.max(0, from - 1) : from + 1
       if (next >= history.length) resetDraft()
@@ -167,7 +191,10 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       return
     }
     if (key.name === "escape") void chat.cancel()
-    else if (key.name === "tab") chat.cyclePreset()
+    else if (key.name === "tab") {
+      consume()
+      chat.cyclePreset()
+    }
     else if (key.ctrl && key.name === "n") chat.newSession()
   })
 
@@ -214,7 +241,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           borderColor={inputFocused ? T.accent : T.line}
           backgroundColor={T.panel}
           flexDirection="row"
-          height={3}
+          height={composerLines(draft, width) + 2}
           flexShrink={0}
           paddingLeft={1}
           paddingRight={1}
@@ -222,17 +249,25 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           <text fg={inputFocused ? T.violet : T.faint} width={2}>
             ›
           </text>
-          {/* The input does not clip its placeholder; this box does. */}
-          <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden" height={1}>
-            <input
+          {/* The composer does not clip its placeholder; this box does. */}
+          <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+            <textarea
               key={inputKey}
-              value={draft}
-              onInput={(v: string) => {
+              ref={composer}
+              initialValue={draft}
+              keyBindings={COMPOSER_KEYS}
+              onContentChange={() => {
+                const v = composer.current?.plainText ?? ""
+                // A remount reports its initial text too; only a real edit leaves history.
+                if (v === draftRef.current) return
+                draftRef.current = v
                 setDraft(v)
                 setSlashIndex(0)
                 setHistoryAt(-1)
               }}
               width="100%"
+              height="100%"
+              wrapMode="word"
               focused={inputFocused}
               backgroundColor={T.panel}
               focusedBackgroundColor={T.panel}
@@ -241,9 +276,12 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
               placeholderColor={T.faint}
               cursorColor={T.violet}
               placeholder={state.phase === "running" ? S.placeholderRunning : S.placeholderIdle}
-              onSubmit={(v: string) => {
-                // A command line never reaches the run, not even as steering.
-                if (v.trimStart().startsWith("/")) return runCommand(v.trimStart())
+              onSubmit={() => {
+                const v = composer.current?.plainText ?? ""
+                // A one-line command never reaches the run, not even as steering.
+                // A path such as /etc/hosts is not a command word, so it is sent as written.
+                if (!v.includes("\n") && /^\/[a-z][a-z-]*(\s|$)/i.test(v.trimStart())) return runCommand(v.trimStart())
+                if (!v.trim()) return
                 resetDraft()
                 void chat.submit(v)
               }}
@@ -254,6 +292,13 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       </box>
     </box>
   )
+}
+
+/** Rows the composer needs for its draft, wrapped to the terminal, up to a cap. */
+function composerLines(draft: string, width: number) {
+  const inner = Math.max(10, width - 10) // margins, border, padding and the prompt
+  const rows = draft.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / inner)), 0)
+  return Math.min(COMPOSER_MAX_LINES, Math.max(1, rows))
 }
 
 function clip(text: string, max: number) {

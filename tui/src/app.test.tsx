@@ -318,3 +318,40 @@ test("up brings back the last prompt and down returns to an empty draft", async 
   await t.mockInput.typeText("!")
   await frameWith(t, "│ › first prompt!")
 })
+
+// --- multi-line composer -----------------------------------------------------------
+
+test("ctrl+j starts a new line, the composer grows, and enter sends both lines", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("line one")
+  t.mockInput.pressKey("j", { ctrl: true })
+  await t.mockInput.typeText("line two")
+  const frame = await frameWith(t, "line two")
+  expect(frame).toContain("› line one")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  expect(rpc.calls.find((c) => c.method === "run.start")!.params.prompt).toBe("line one\nline two")
+})
+
+test("a pasted block stays in the composer until enter", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.pasteBracketedText("first\nsecond\nthird")
+  await frameWith(t, "third")
+  expect(rpc.calls.some((c) => c.method === "run.start" || c.method === "run.steer")).toBe(false)
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  expect(rpc.calls.find((c) => c.method === "run.start")!.params.prompt).toBe("first\nsecond\nthird")
+})
+
+test("an unknown command keeps its text; a path is sent as a prompt", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("/modle")
+  t.mockInput.pressEnter()
+  const frame = await frameWith(t, "Unknown command")
+  expect(frame).toContain("› /modle")
+  for (let i = 0; i < 6; i++) t.mockInput.pressBackspace()
+  await t.mockInput.typeText("/etc/hosts is wrong")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  expect(rpc.calls.find((c) => c.method === "run.start")!.params.prompt).toBe("/etc/hosts is wrong")
+})

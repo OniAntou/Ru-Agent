@@ -4,6 +4,8 @@ export function fakeRpc() {
   const calls: { method: string; params: any }[] = []
   const outputs: Record<string, string> = {}
   let notify: (m: string, p: any) => void = () => {}
+  // Settings the fake Host keeps, so a read after a save sees the save.
+  let model = "gpt-b"
   const rpc = {
     calls,
     outputs,
@@ -12,7 +14,10 @@ export function fakeRpc() {
       notify = h
       return () => {}
     },
-    initialize: async () => ({ protocolVersion: 1 }),
+    initialize: async () => ({
+      protocolVersion: 1,
+      methods: ["host.status", "session.list", "session.get", "model.list", "model.select", "reasoning.get", "reasoning.set", "run.start"],
+    }),
     close: async () => {},
     async request(method: string, params: any = {}) {
       calls.push({ method, params })
@@ -38,7 +43,10 @@ export function fakeRpc() {
             ],
           }
         case "reasoning.get":
-          return { identity: "id-1", model: "gpt-b", effort: "default", state: "supported", options: ["low", "high"] }
+          return { identity: "id-1", model, effort: "default", state: "supported", options: ["low", "high"] }
+        case "model.select":
+          model = params.model
+          return { wire_choice: params.wireChoice, model }
         case "session.list":
           return {
             status: "ok",

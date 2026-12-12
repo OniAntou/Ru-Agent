@@ -1,9 +1,18 @@
 import { createCliRenderer } from "@opentui/core"
 import { createRoot } from "@opentui/react"
 import { App } from "./app"
+import { parseArgs } from "./args"
 import { ChatController } from "./chat"
+import { RpcClient } from "./rpc"
 
-const chat = new ChatController(process.cwd())
+// Flags are read before the renderer takes the screen, so help and errors print plainly.
+const parsed = parseArgs(process.argv.slice(2), process.cwd())
+if (!parsed.ok) {
+  ;(parsed.exitCode === 0 ? console.log : console.error)(parsed.message)
+  process.exit(parsed.exitCode)
+}
+const { options } = parsed
+const chat = new ChatController(options.workspace, new RpcClient(), options.preset)
 const renderer = await createCliRenderer({ exitOnCtrlC: false })
 
 let exiting = false
@@ -34,4 +43,4 @@ renderer.on("resize", () => {
 })
 
 createRoot(renderer).render(<App chat={chat} onExit={exit} />)
-void chat.connect()
+void chat.connect().then(() => options.resume && chat.resumeAtStart(options.resume))

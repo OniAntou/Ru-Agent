@@ -65,6 +65,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
     const known = S.commands.find(([n]) => n === name)?.[0] ?? (slashOpen ? slashPick[0] : undefined)
     resetDraft()
     if (!known) return chat.note(S.notes.unknownCommand(name))
+    const needs = { "/model": "model.list", "/reasoning": "reasoning.get", "/sessions": "session.get" }[known]
+    if (needs && !chat.supports(needs)) return chat.note(S.notes.unsupported(known))
     if (known === "/sessions" && state.phase !== "idle") return chat.note(S.notes.sessionsWhileRunning)
     setPanel(known.slice(1) as PanelKind)
   }
@@ -254,6 +256,10 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   )
 }
 
+function clip(text: string, max: number) {
+  return text.length > max ? text.slice(0, max - 1) + "…" : text
+}
+
 function hasLiveRow(state: ChatState) {
   const last = state.entries[state.entries.length - 1]
   return !!last && (last.streaming || last.act?.state === "started" || (last.role === "thinking" && last.status === "started"))
@@ -271,10 +277,17 @@ function Header({ state, workspace, narrow }: { state: ChatState; workspace: str
         </span>
         <span fg={T.line}>{"  │  "}</span>
         <span fg={T.muted}>{basename(workspace) || workspace}</span>
+        {state.sessionTitle ? (
+          <>
+            <span fg={T.line}>{"  │  "}</span>
+            <span fg={T.text}>{clip(state.sessionTitle, narrow ? 20 : 40)}</span>
+          </>
+        ) : null}
         {!narrow && state.model ? (
           <>
             <span fg={T.line}>{"  │  "}</span>
             <span fg={T.faint}>{state.model}</span>
+            {state.effort && state.effort !== "default" ? <span fg={T.faint}>{` · ${state.effort}`}</span> : null}
           </>
         ) : null}
       </text>

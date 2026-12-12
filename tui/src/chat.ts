@@ -45,7 +45,11 @@ export interface ChatState {
   preset: "plan" | "standard"
   sessionId?: string
   runId?: string
+  /** Title of a resumed session, shown in the header. */
+  sessionTitle?: string
   model?: string
+  /** Reasoning effort saved for the selected model. */
+  effort?: string
   tokens: { input: number; output: number }
   approval?: Approval
   hostUrl?: string
@@ -104,6 +108,7 @@ export interface SessionSummary {
   message_count?: number
   workspace_label?: string
   workspace_path?: string
+  is_agent_running?: boolean
 }
 
 export class ChatController {
@@ -114,10 +119,12 @@ export class ChatController {
   private lastSequence = 0
   private streamByStep = new Map<string, number>() // model_step_id -> entry id
   private pendingTrustPrompt?: string
+  /** Methods the bridge advertised; an older Ru lacks the settings ones. */
+  private methods = new Set<string>()
   state: ChatState
 
-  constructor(workspace: string, rpc = new RpcClient()) {
-    this.state = { phase: "connecting", workspace, entries: [], preset: "standard", tokens: { input: 0, output: 0 } }
+  constructor(workspace: string, rpc = new RpcClient(), preset: "plan" | "standard" = "standard") {
+    this.state = { phase: "connecting", workspace, entries: [], preset, tokens: { input: 0, output: 0 } }
     this.rpc = rpc
     rpc.onNotification((m, p) => this.onNotification(m, p))
   }
@@ -133,9 +140,11 @@ export class ChatController {
 
   async connect() {
     try {
-      await this.rpc.initialize()
+      const hello = await this.rpc.initialize()
+      this.methods = new Set(Array.isArray(hello?.methods) ? hello.methods : [])
       const status = await this.rpc.request("host.status")
       this.set({ phase: "idle", hostUrl: status.base_url })
+      void this.refreshSettings()
     } catch (e) {
       this.push("error", S.errors.hostUnreachable(msg(e)))
       this.set({ phase: "closed" })
@@ -152,7 +161,34 @@ export class ChatController {
   newSession() {
     if (this.state.phase === "running") return
     this.streamByStep.clear()
-    this.set({ sessionId: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, context: undefined })
+    this.set({ sessionId: undefined, sessionTitle: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, context: undefined })
+  }
+
+  supports(method: string) {
+    return this.methods.has(method)
+  }
+
+  /** The saved model and effort for the header; a running turn keeps its pinned label. */
+  async refreshSettings() {
+    if (!this.supports("reasoning.get")) return
+    const snap = await this.rpc.request("reasoning.get").catch(() => undefined)
+    if (!snap) return
+    const patch: Partial<ChatState> = { effort: snap.effort }
+    if (this.state.phase === "idle" && snap.model) patch.model = snap.model
+    this.set(patch)
+  }
+
+  /** Resumes what the startup flags asked for, once connected. */
+  async resumeAtStart(resume: { latest: true } | { sessionId: string }) {
+    if (this.state.phase !== "idle") return
+    if ("sessionId" in resume) return this.resumeSession({ id: resume.sessionId })
+    const sessions = await this.call(() => this.listSessions())
+    const here = sameFolder(this.state.workspace)
+    const latest = sessions
+      ?.filter((s) => s.workspace_path && sameFolder(s.workspace_path) === here && (s.message_count ?? 1) > 0)
+      .sort((a, b) => Date.parse(b.updated_at ?? "") - Date.parse(a.updated_at ?? ""))[0]
+    if (!latest) return this.note(S.notes.nothingToContinue)
+    await this.resumeSession(latest)
   }
 
   /** A local notice in the transcript. */
@@ -173,6 +209,7 @@ export class ChatController {
     // A running turn stays pinned to its model, so its label stays too.
     if (!running) this.set({ model })
     this.push("note", S.notes.modelSet(model, group.display, running))
+    void this.refreshSettings()
   }
 
   getReasoning(): Promise<ReasoningSnapshot> {
@@ -185,6 +222,7 @@ export class ChatController {
     )
     if (ok === undefined) return
     this.push("note", S.notes.reasoningSet(effort, this.state.phase !== "idle"))
+    this.set({ effort })
   }
 
   async listSessions(): Promise<SessionSummary[]> {
@@ -206,6 +244,7 @@ export class ChatController {
     }))
     this.set({
       sessionId: session.id,
+      sessionTitle: history.title || session.title || undefined,
       runId: undefined,
       workspace: session.workspace_path || this.state.workspace,
       entries,
@@ -213,6 +252,7 @@ export class ChatController {
       context: undefined,
     })
     this.push("note", S.notes.resumed(history.title || session.title || session.id, history.hidden ?? 0))
+    if (session.is_agent_running) this.push("note", S.notes.runningElsewhere)
   }
 
   async submit(text: string) {
@@ -547,6 +587,11 @@ export class ChatController {
     this.state = { ...this.state, ...patch }
     for (const l of this.listeners) l(this.state)
   }
+}
+
+/** Windows paths compare case-insensitively and with either slash. */
+function sameFolder(path: string) {
+  return path.replace(/[\\/]+$/, "").replace(/\//g, "\\").toLowerCase()
 }
 
 function looksLikeJson(text: string) {

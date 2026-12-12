@@ -1,6 +1,21 @@
 // Every user-visible string of the TUI, in English. A language setting can
 // later swap this table for another one with the same shape.
 export const S = {
+  cli: {
+    usage: [
+      "Usage: ru-tui [folder] [options]",
+      "",
+      "  folder              workspace to work in (default: the current folder)",
+      "  -c, --continue      resume the newest session of this folder",
+      "  -s, --session <id>  resume a session by id",
+      "      --plan          start in plan mode (read-only planning)",
+      "  -h, --help          show this help",
+    ].join("\n"),
+    unknownFlag: (flag: string) => `Unknown option ${flag}.`,
+    extraArgument: (arg: string) => `Only one folder can be given; got another: ${arg}.`,
+    needsSessionId: "--session needs a session id.",
+    notAFolder: (path: string) => `Not a folder: ${path}`,
+  },
   tagline: "Coding agent for Windows",
   placeholderIdle: "Ask Ru, or describe a task…",
   placeholderRunning: "Steer the running turn…",
@@ -61,6 +76,9 @@ export const S = {
     resumed: (title: string, hidden: number) =>
       `Resumed "${title}".${hidden > 0 ? ` ${hidden} tool ${hidden === 1 ? "message is" : "messages are"} not shown.` : ""}`,
     unknownCommand: (name: string) => `Unknown command ${name}. Try /model, /reasoning or /sessions.`,
+    nothingToContinue: "No earlier session in this folder; starting a new one.",
+    runningElsewhere: "A run is still working in this session elsewhere; wait for it before sending.",
+    unsupported: (command: string) => `This Ru build has no ${command}. Update Ru, or set RU_CLI to a newer build.`,
     sessionsWhileRunning: "Wait for the turn to finish, or stop it, before switching sessions.",
   },
   commands: [

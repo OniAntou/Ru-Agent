@@ -423,6 +423,7 @@ public sealed partial class RpcDispatchSurfaceTests
                 "session.list",
                 "session.rewind",
                 "session.get",
+                "session.delete",
                 "model.list",
                 "model.select",
                 "reasoning.get",

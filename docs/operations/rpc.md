@@ -71,7 +71,7 @@ The first request must be `initialize`:
 ```
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"bridge":{"version":"1.0.0.0"},"methods":["initialize","host.status","session.create","session.list","session.rewind","session.get","model.list","model.select","reasoning.get","reasoning.set","run.start","run.attach","run.detach","run.trust","run.approve","run.cancel","run.status","run.command","run.output","run.steer","subagent.list","subagent.get","policy.list","policy.import","policy.remove"],"notifications":["run.event","run.transient","run.detached","bridge.shutdown"]}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"bridge":{"version":"1.0.0.0"},"methods":["initialize","host.status","session.create","session.list","session.rewind","session.get","session.delete","model.list","model.select","reasoning.get","reasoning.set","run.start","run.attach","run.detach","run.trust","run.approve","run.cancel","run.status","run.command","run.output","run.steer","subagent.list","subagent.get","policy.list","policy.import","policy.remove"],"notifications":["run.event","run.transient","run.detached","bridge.shutdown"]}}
 ```
 
 - `protocolVersion` must be `1`. Any other value is rejected with `-32000` and
@@ -98,6 +98,7 @@ truncating it.
 | `session.list` | — | session list (passthrough) | `GET /sessions` |
 | `session.rewind` | `sessionId`, `index`, `restoreFiles`? (also restores the files the rewound turns changed; ADR 0059) | rewind payload (passthrough), with a `files` report when `restoreFiles` is set | `POST /sessions/{sessionId}/rewind` |
 | `session.get` | `sessionId` | `{ "session_id", "title", "messages": [{ "role": "user" \| "assistant", "text" }], "hidden", "shortened" }`: the last 20 messages, each cut to 6,000 characters; other roles are counted in `hidden`. A read: the route's name is historical | `POST /sessions/{sessionId}/activate` |
+| `session.delete` | `sessionId` | `{ "status": "ok" }`; a Host refusal comes back as an error with its message | `DELETE /sessions/{sessionId}` |
 | `model.list` | — | `{ "backend", "model", "groups": [{ "backend", "wire_choice", "display", "current", "error", "models": [{ "id", "supported" }] }] }`: the active provider, then every connected one (at most 8), as `/model` shows them; a catalog that failed keeps its group with `error` | `GET /settings`, `GET /models?backend=…` per provider |
 | `model.select` | `wireChoice`, `model` | `{ "wire_choice", "model" }`; applies to the next run | `POST /settings` (`backend_choice`, `selected_model`) |
 | `reasoning.get` | — | `{ "identity", "model", "effort", "state", "options" }` for the selected model | `GET /settings`, `GET /models` |

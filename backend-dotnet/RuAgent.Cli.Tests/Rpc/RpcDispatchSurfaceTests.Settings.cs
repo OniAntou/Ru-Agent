@@ -42,6 +42,18 @@ public sealed partial class RpcDispatchSurfaceTests
     }
 
     [Fact]
+    public async Task Session_delete_sends_the_hosts_delete_route()
+    {
+        List<string> seen = [];
+        var dispatcher = await CreateInitializedAsync(_ => Task.FromResult(RpcTestHost.Json("{\"status\":\"ok\"}")), seen);
+
+        var result = await dispatcher.DispatchAsync(Req("session.delete", "{\"sessionId\":\"sess_1\"}"), CancellationToken.None);
+
+        Assert.Contains("DELETE /sessions/sess_1", seen);
+        Assert.Equal("ok", result!["status"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Model_list_groups_the_active_provider_with_its_ordered_catalog()
     {
         List<string> seen = [];

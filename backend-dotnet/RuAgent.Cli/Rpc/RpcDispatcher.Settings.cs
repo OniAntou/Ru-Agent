@@ -53,6 +53,17 @@ public sealed partial class RpcDispatcher
         };
     }
 
+    /// <summary>
+    /// Deletes a session through the Host's own route: the Host decides whether it may go
+    /// (a running session is refused there) and what else goes with it.
+    /// </summary>
+    private async Task<JsonNode> SessionDeleteAsync(RpcRequest request, CancellationToken ct)
+    {
+        var sessionId = RequireString(request, "sessionId", 64);
+        var result = await _sessionClient.DeleteAsync(sessionId, ct).ConfigureAwait(false);
+        return JsonNode.Parse(result.GetRawText())!;
+    }
+
     private async Task<JsonNode> ModelListAsync(CancellationToken ct)
     {
         var settings = await _settingsClient.GetAsync(ct).ConfigureAwait(false);

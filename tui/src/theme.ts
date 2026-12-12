@@ -1,21 +1,21 @@
 import { S } from "./strings"
 
-// Nebula: the navy palette of the desktop app's Nebula theme, tuned for cells.
+// Black: a neutral black base with the same accent hues, tuned for cells.
 export const T = {
-  bg: "#0b1021",
-  panel: "#11182e",
-  raised: "#18213d",
-  line: "#26304f",
-  text: "#dce2f3",
-  muted: "#9099b8",
-  faint: "#5b6585",
+  bg: "#000000",
+  panel: "#0e0e0e",
+  raised: "#1a1a1a",
+  line: "#2c2c2c",
+  text: "#e6e6e6",
+  muted: "#a3a3a3",
+  faint: "#666666",
   accent: "#7aa2ff",
   violet: "#b490ff",
   cyan: "#6fd6e8",
   ok: "#7fdc9f",
   warn: "#f3c97a",
   err: "#ff7d93",
-  ink: "#0b1021",
+  ink: "#000000",
 } as const
 
 export const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]

@@ -26,7 +26,7 @@ of the main checkout when run from a linked worktree (`build.bat` produces it).
 
 ## Design
 
-The palette is Nebula (`src/theme.ts`), the navy of the desktop app's Nebula theme.
+The palette is black (`src/theme.ts`): a neutral black base with blue and violet accents.
 The transcript shows the Host's own safe activity stream (`agent.activity`): a thinking
 row with its duration, one row per tool call with its target, result and time, a
 terminal call's live output tail, and a summary row when the turn ends. The header

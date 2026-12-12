@@ -153,7 +153,7 @@ const page = async () => {
   const parts: string[] = []
   for (const s of scenes) parts.push(`<h2>${s.name}</h2><pre>${await renderScene(s)}</pre>`)
   return `<!doctype html><meta charset="utf-8"><title>Ru TUI preview</title>
-<style>body{background:#05070f;color:#ccc;font:14px system-ui;padding:16px}
+<style>body{background:#111;color:#ccc;font:14px system-ui;padding:16px}
 pre{font:14px "Cascadia Mono","Cascadia Code",Consolas,monospace;display:inline-block;margin:0 0 24px;border:1px solid #222}
 .l{height:19px;line-height:19px;white-space:pre}.l span{display:inline-block;height:19px}
 h2{font-weight:500;font-size:13px;color:#889;margin:8px 0}</style>${parts.join("")}`

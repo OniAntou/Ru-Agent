@@ -19,7 +19,6 @@ export const S = {
   tagline: "Coding agent for Windows",
   placeholderIdle: "Ask Ru, or describe a task…",
   placeholderRunning: "Steer the running turn…",
-  context: "context",
   presetPlan: " PLAN ",
   presetStandard: " STANDARD ",
   working: "Working",

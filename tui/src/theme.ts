@@ -1,21 +1,22 @@
 import { S } from "./strings"
 
-// Black: a neutral black base with the same accent hues, tuned for cells.
+// Ru's brand palette (docs-site/DESIGN.md): graphite tinted toward green,
+// bone inks, and Ru green as the one brand ink for primary and engaged marks.
 export const T = {
-  bg: "#000000",
-  panel: "#0e0e0e",
-  raised: "#1a1a1a",
-  line: "#2c2c2c",
-  text: "#e6e6e6",
-  muted: "#a3a3a3",
-  faint: "#666666",
-  accent: "#7aa2ff",
-  violet: "#b490ff",
-  cyan: "#6fd6e8",
-  ok: "#7fdc9f",
-  warn: "#f3c97a",
-  err: "#ff7d93",
-  ink: "#000000",
+  bg: "#070b09",
+  panel: "#0b100e",
+  raised: "#17211d",
+  line: "#26332d",
+  text: "#e6ece7",
+  muted: "#a9b6af",
+  faint: "#6b7a72",
+  accent: "#00e676",
+  violet: "#4ff0a1",
+  cyan: "#7cc4ff",
+  ok: "#00e676",
+  warn: "#ffb224",
+  err: "#ff6b5e",
+  ink: "#04140b",
 } as const
 
 export const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]

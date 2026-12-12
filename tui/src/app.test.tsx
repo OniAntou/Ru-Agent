@@ -273,11 +273,13 @@ test("an unknown command is a note, not a prompt", async () => {
 test("the header appears only once the session has a message", async () => {
   const { t } = await setup()
   const welcome = await frameWith(t, "Coding agent for Windows")
-  expect(welcome).not.toContain("◆ ru")
+  expect(welcome).not.toContain("ru  work")
   expect(welcome).toContain("STANDARD")
   await t.mockInput.typeText("hi")
   t.mockInput.pressEnter()
-  await frameWith(t, "◆ ru")
+  const header = (await frameWith(t, "ru  work")).split("\n")[0]
+  expect(header).not.toContain("context")
+  expect(header).not.toContain("│")
 })
 
 test("approval starts on deny; arrows choose and enter confirms", async () => {

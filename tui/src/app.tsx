@@ -346,27 +346,20 @@ function Header({ state, workspace, narrow }: { state: ChatState; workspace: str
   const plan = state.preset === "plan"
   return (
     <box flexDirection="row" height={1} flexShrink={0} backgroundColor={T.panel} paddingLeft={2} paddingRight={2} justifyContent="space-between">
-      <text>
-        <span fg={T.violet}>
-          <strong>◆ ru</strong>
+      {/* Folder, session, model: plain values, no labels or rules between them. */}
+      <text wrapMode="none" truncate flexShrink={1} minWidth={0}>
+        <span fg={T.accent}>
+          <strong>ru</strong>
         </span>
-        <span fg={T.line}>{"  │  "}</span>
-        <span fg={T.muted}>{basename(workspace) || workspace}</span>
-        {state.sessionTitle ? (
-          <>
-            <span fg={T.line}>{"  │  "}</span>
-            <span fg={T.text}>{clip(state.sessionTitle, narrow ? 20 : 40)}</span>
-          </>
-        ) : null}
+        <span fg={T.muted}>{"  " + (basename(workspace) || workspace)}</span>
+        {state.sessionTitle ? <span fg={T.text}>{"  " + clip(state.sessionTitle, narrow ? 20 : 40)}</span> : null}
         {!narrow && state.model ? (
-          <>
-            <span fg={T.line}>{"  │  "}</span>
-            <span fg={T.faint}>{state.model}</span>
-            {state.effort && state.effort !== "default" ? <span fg={T.faint}>{` · ${state.effort}`}</span> : null}
-          </>
+          <span fg={T.faint}>
+            {"  " + state.model + (state.effort && state.effort !== "default" ? ` ${state.effort}` : "")}
+          </span>
         ) : null}
       </text>
-      <text>
+      <text flexShrink={0}>
         {state.context && !narrow ? <ContextMeter used={state.context.used} max={state.context.max} /> : null}
         <span fg={T.ink} bg={plan ? T.warn : T.accent}>
           <strong>{plan ? S.presetPlan : S.presetStandard}</strong>
@@ -383,7 +376,6 @@ function ContextMeter({ used, max }: { used: number; max: number }) {
   const color = ratio > 0.8 ? T.err : ratio > 0.5 ? T.warn : T.accent
   return (
     <>
-      <span fg={T.faint}>{`${S.context} `}</span>
       <span fg={color}>{"▰".repeat(filled)}</span>
       <span fg={T.line}>{"▱".repeat(cells - filled)}</span>
       <span fg={T.faint}>{` ${fmtTokens(used)}  `}</span>
@@ -483,7 +475,7 @@ function LiveLine({ state, tick }: { state: ChatState; tick: number }) {
 function Welcome({ workspace }: { workspace: string }) {
   return (
     <box flexDirection="column" alignItems="center" paddingTop={2}>
-      <ascii-font text="ru" font="block" color={[T.violet, T.accent]} />
+      <ascii-font text="ru" font="block" color={[T.accent, T.violet]} />
       <text fg={T.muted} marginTop={1}>
         {S.tagline}
       </text>

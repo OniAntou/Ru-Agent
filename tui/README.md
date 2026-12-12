@@ -1,0 +1,34 @@
+# Ru TUI (OpenTUI, experimental)
+
+A from-scratch terminal UI for Ru built on [OpenTUI](https://github.com/anomalyco/opentui)
+(React renderer, Bun). It replaces nothing yet: the Terminal.Gui CLI stays the shipped TUI.
+
+The UI speaks only the stdio JSON-RPC bridge (`RuAgent.Cli agent rpc`, protocol 1).
+The bridge owns Host attach, authentication and the Broker boundary, so this app adds
+no execution path of its own.
+
+## Run
+
+```powershell
+bun install
+bun run start      # TUI with the tui folder as workspace
+bun run smoke      # headless bridge check, no model call
+bun run typecheck
+bun test           # UI behavior against a fake bridge
+```
+
+To work on another project, run `bun <path>\tui\src\index.tsx` from that project's folder:
+the workspace is the current directory.
+
+The CLI is found via `RU_CLI`, else the Release publish output of this checkout or
+of the main checkout when run from a linked worktree (`build.bat` produces it).
+
+## Keys
+
+`enter` send (steers a working run) · `tab` plan/standard · `ctrl+n` new session ·
+`esc` cancel run · `1/2/3` approve once / directory / deny · `y/n` trust · `ctrl+c` quit.
+
+## Known gaps
+
+- No `full_access` (needs its own confirmation flow), session picker, model picker,
+  attachments or history replay yet.

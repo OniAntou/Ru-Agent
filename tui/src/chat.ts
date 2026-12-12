@@ -1,0 +1,340 @@
+// Chat controller: turns RPC calls and notifications into a small view model.
+// It keeps no execution semantics of its own; every action is a bridge method.
+import { RpcClient, RpcError } from "./rpc"
+
+export type Role = "user" | "assistant" | "tool" | "note" | "error"
+export interface Entry {
+  id: number
+  role: Role
+  text: string
+  streaming?: boolean
+}
+export type Phase = "connecting" | "idle" | "running" | "approval" | "trust" | "closed"
+export interface Approval {
+  approvalId?: string
+  summary: string
+}
+export interface ChatState {
+  phase: Phase
+  entries: Entry[]
+  preset: "plan" | "standard"
+  sessionId?: string
+  runId?: string
+  model?: string
+  tokens: { input: number; output: number }
+  approval?: Approval
+  hostUrl?: string
+}
+
+const TERMINAL = new Set(["completed", "failed", "cancelled", "interrupted"])
+
+export class ChatController {
+  private rpc: RpcClient
+  private listeners = new Set<(s: ChatState) => void>()
+  private nextEntry = 1
+  private subscriptionId?: string
+  private lastSequence = 0
+  private streamByStep = new Map<string, number>() // model_step_id -> entry id
+  private pendingTrustPrompt?: string
+  state: ChatState = { phase: "connecting", entries: [], preset: "standard", tokens: { input: 0, output: 0 } }
+
+  constructor(
+    private workspace: string,
+    rpc = new RpcClient(),
+  ) {
+    this.rpc = rpc
+    rpc.onNotification((m, p) => this.onNotification(m, p))
+  }
+
+  subscribe(fn: (s: ChatState) => void) {
+    this.listeners.add(fn)
+    return () => this.listeners.delete(fn)
+  }
+
+  async connect() {
+    try {
+      await this.rpc.initialize()
+      const status = await this.rpc.request("host.status")
+      this.set({ phase: "idle", hostUrl: status.base_url })
+    } catch (e) {
+      this.push("error", `Không kết nối được Host: ${msg(e)}`)
+      this.set({ phase: "closed" })
+    }
+  }
+
+  cyclePreset() {
+    if (this.state.phase === "running") return
+    // full_access needs its own confirmation flow; this skeleton offers only
+    // the presets that the bridge accepts without one.
+    this.set({ preset: this.state.preset === "standard" ? "plan" : "standard" })
+  }
+
+  newSession() {
+    if (this.state.phase === "running") return
+    this.streamByStep.clear()
+    this.set({ sessionId: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 } })
+  }
+
+  async submit(text: string) {
+    const prompt = text.trim()
+    if (!prompt) return
+    if (this.state.phase === "running" && this.state.runId) {
+      this.push("user", prompt)
+      await this.call(() => this.rpc.request("run.steer", { runId: this.state.runId, text: prompt }))
+      return
+    }
+    if (this.state.phase !== "idle") return
+    this.push("user", prompt)
+    await this.start(prompt, false)
+  }
+
+  private async start(prompt: string, trustWorkspace: boolean) {
+    this.set({ phase: "running" })
+    let started: any
+    try {
+      started = await this.rpc.request("run.start", {
+        workspace: this.workspace,
+        prompt,
+        preset: this.state.preset,
+        sessionId: this.state.sessionId ?? null,
+        trustWorkspace,
+      })
+    } catch (e) {
+      if (e instanceof RpcError && e.ruCode === "workspace_trust_required" && !trustWorkspace) {
+        // First-seen workspace: ask once, then resend the same prompt with the
+        // explicit trust flag the bridge requires.
+        this.pendingTrustPrompt = prompt
+        return this.set({ phase: "trust" })
+      }
+      this.push("error", msg(e))
+      return this.set({ phase: "idle" })
+    }
+    this.set({ runId: started.run_id, sessionId: started.session_id })
+    this.lastSequence = 0
+    await this.attach(started.run_id)
+    await this.refreshRun()
+  }
+
+  async cancel() {
+    if (this.state.phase !== "running" && this.state.phase !== "approval") return
+    if (this.state.runId) await this.call(() => this.rpc.request("run.cancel", { runId: this.state.runId }))
+  }
+
+  async decideApproval(decision: "allow_once" | "allow_session_directory" | "deny") {
+    const approval = this.state.approval
+    if (!approval || !this.state.runId) return
+    if (!approval.approvalId) {
+      this.push("error", "Bridge chưa gửi approval_id nên không duyệt được từ TUI này.")
+      return
+    }
+    const ok = await this.call(() =>
+      this.rpc.request("run.approve", { runId: this.state.runId, approvalId: approval.approvalId, decision }),
+    )
+    if (ok) this.set({ approval: undefined, phase: "running" })
+  }
+
+  async decideTrust(approve: boolean) {
+    const pending = this.pendingTrustPrompt
+    this.pendingTrustPrompt = undefined
+    if (pending !== undefined) {
+      if (approve) return this.start(pending, true)
+      this.push("note", "Đã từ chối tin cậy workspace.")
+      return this.set({ phase: "idle" })
+    }
+    if (!this.state.runId) return
+    const ok = await this.call(() => this.rpc.request("run.trust", { runId: this.state.runId, approve }))
+    if (ok) this.set({ phase: approve ? "running" : "idle" })
+  }
+
+  async dispose() {
+    await this.rpc.close()
+  }
+
+  // --- internals -----------------------------------------------------------
+
+  private async attach(runId: string) {
+    const res = await this.call(() =>
+      this.rpc.request("run.attach", { runId, afterSequence: this.lastSequence, includeTransient: true }),
+    )
+    if (res) this.subscriptionId = res.subscription_id
+  }
+
+  private async refreshRun() {
+    if (!this.state.runId) return
+    const run = await this.call(() => this.rpc.request("run.status", { runId: this.state.runId }))
+    if (!run) return
+    const model = run.provider_model_label ?? run.provider_model
+    if (model) this.set({ model })
+    if (run.trust_request_id && !run.terminal_at) this.set({ phase: "trust" })
+    if (TERMINAL.has(run.status)) this.finishRun(run.status, run.terminal_error_code)
+  }
+
+  private async refreshModel() {
+    if (!this.state.runId) return
+    const run = await this.rpc.request("run.status", { runId: this.state.runId }).catch(() => undefined)
+    const model = run?.provider_model_label ?? run?.provider_model
+    if (model) this.set({ model })
+  }
+
+  private onNotification(method: string, p: any) {
+    switch (method) {
+      case "run.transient":
+        if (p.subscription_id === this.subscriptionId) this.onTransient(p)
+        break
+      case "run.event":
+        if (p.subscription_id === this.subscriptionId) void this.onEvent(p)
+        break
+      case "run.detached":
+        if (p.subscription_id === this.subscriptionId && this.state.runId && this.state.phase !== "idle") {
+          void this.attach(this.state.runId)
+        }
+        break
+      case "bridge.shutdown":
+      case "bridge.closed":
+        this.push("error", `Bridge đã đóng: ${p.message ?? p.reason ?? method}`)
+        this.set({ phase: "closed" })
+        break
+    }
+  }
+
+  private onTransient(p: any) {
+    let outer: any, inner: any
+    try {
+      outer = JSON.parse(p.data)
+      if (outer?.kind !== "assistant.delta" || typeof outer.data !== "string") return
+      inner = JSON.parse(outer.data)
+    } catch {
+      return
+    }
+    const step = inner.model_step_id as string
+    if (typeof step !== "string" || typeof inner.text !== "string") return
+    let id = this.streamByStep.get(step)
+    if (id === undefined) {
+      if (inner.reset) return
+      id = this.push("assistant", "", true)
+      this.streamByStep.set(step, id)
+      this.stepEntries.set(step, id)
+    }
+    this.updateEntry(id, (e) => ({ ...e, text: inner.reset ? "" : e.text + inner.text }))
+  }
+
+  private async onEvent(p: any) {
+    if (typeof p.sequence === "number") this.lastSequence = Math.max(this.lastSequence, p.sequence)
+    // Usage arrives once per model step on model.usage_recorded; the terminal
+    // state change repeats the same numbers, so it is not counted again.
+    if (p.event_type === "model.usage_recorded") {
+      this.set({
+        tokens: {
+          input: p.input_tokens ?? this.state.tokens.input,
+          output: this.state.tokens.output + (p.output_tokens ?? 0),
+        },
+      })
+    }
+    switch (p.event_type) {
+      case "tool.proposed":
+      case "tool.execution_completed":
+        if (p.safe_summary) this.push("tool", p.safe_summary)
+        break
+      case "approval.requested":
+        this.set({ phase: "approval", approval: { approvalId: p.approval_id, summary: p.safe_summary ?? "" } })
+        break
+      case "model.step_completed":
+        for (const id of this.streamByStep.values()) this.updateEntry(id, (e) => ({ ...e, streaming: false }))
+        void this.reconcileStep(p)
+        break
+      case "run.failed":
+        this.push("error", p.safe_summary || "Run thất bại.")
+        break
+      // run.note_added carries host bookkeeping (e.g. runtime snapshots), not prose.
+      case "context.compacted":
+        if (p.safe_summary) this.push("note", p.safe_summary)
+        break
+      case "run.state_changed":
+        if (TERMINAL.has(p.status)) {
+          this.finishRun(p.status)
+          void this.refreshModel()
+        } else if (p.status === "waiting_workspace_trust") {
+          this.set({ phase: "trust" })
+        } else if (p.status === "running" && (this.state.phase === "approval" || this.state.phase === "trust")) {
+          this.set({ phase: "running", approval: undefined })
+        }
+        break
+    }
+  }
+
+  /**
+   * Deltas published before run.attach landed are never replayed, so a fast
+   * reply can miss its head. The step's durable payload is complete: show it
+   * when it extends what streamed. A suppressed (`*_advised`) reply stays hidden.
+   */
+  private async reconcileStep(p: any) {
+    const step = p.model_step_id
+    if (typeof step !== "string" || !p.payload_ref || String(p.safe_summary ?? "").endsWith("_advised")) return
+    const runId = this.state.runId
+    const out = await this.rpc.request("run.output", { runId, payloadId: p.payload_ref }).catch(() => undefined)
+    if (!out || out.encoding !== "base64" || runId !== this.state.runId) return
+    const text = new TextDecoder().decode(Buffer.from(out.data, "base64"))
+    if (!text.trim() || looksLikeJson(text)) return
+    const id = this.streamByStep.get(step) ?? this.findEntryForStep(step)
+    if (id === undefined) {
+      this.streamByStep.set(step, this.push("assistant", text))
+      return
+    }
+    this.updateEntry(id, (e) => (text.startsWith(e.text) || text.endsWith(e.text) ? { ...e, text } : e))
+  }
+
+  private stepEntries = new Map<string, number>()
+  private findEntryForStep(step: string) {
+    return this.stepEntries.get(step)
+  }
+
+  private finishRun(status: string, errorCode?: string) {
+    if (this.state.phase === "idle") return
+    for (const id of this.streamByStep.values()) this.updateEntry(id, (e) => ({ ...e, streaming: false }))
+    this.streamByStep.clear()
+    if (status !== "completed") this.push("note", `Run ${status}${errorCode ? `: ${errorCode}` : ""}`)
+    if (this.subscriptionId) void this.rpc.request("run.detach", { subscriptionId: this.subscriptionId }).catch(() => {})
+    this.subscriptionId = undefined
+    this.set({ phase: "idle", approval: undefined })
+  }
+
+  private async call<T>(fn: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await fn()
+    } catch (e) {
+      this.push("error", msg(e))
+      return undefined
+    }
+  }
+
+  private push(role: Role, text: string, streaming = false): number {
+    const id = this.nextEntry++
+    this.set({ entries: [...this.state.entries, { id, role, text, streaming }] })
+    return id
+  }
+
+  private updateEntry(id: number, fn: (e: Entry) => Entry) {
+    this.set({ entries: this.state.entries.map((e) => (e.id === id ? fn(e) : e)) })
+  }
+
+  private set(patch: Partial<ChatState>) {
+    this.state = { ...this.state, ...patch }
+    for (const l of this.listeners) l(this.state)
+  }
+}
+
+function looksLikeJson(text: string) {
+  const t = text.trim()
+  if (!t.startsWith("{") && !t.startsWith("[")) return false
+  try {
+    JSON.parse(t)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function msg(e: unknown): string {
+  if (e instanceof RpcError) return e.ruCode ? `${e.ruCode}: ${e.message}` : e.message
+  return e instanceof Error ? e.message : String(e)
+}

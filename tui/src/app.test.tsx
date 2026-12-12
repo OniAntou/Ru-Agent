@@ -1,0 +1,164 @@
+import { testRender } from "@opentui/react/test-utils"
+import { afterEach, expect, test } from "bun:test"
+import { App } from "./app"
+import { ChatController } from "./chat"
+
+// A bridge stand-in: records requests and lets a test push notifications.
+function fakeRpc() {
+  const calls: { method: string; params: any }[] = []
+  const outputs: Record<string, string> = {}
+  let notify: (m: string, p: any) => void = () => {}
+  const rpc = {
+    calls,
+    outputs,
+    emit: (m: string, p: any) => notify(m, p),
+    onNotification(h: typeof notify) {
+      notify = h
+      return () => {}
+    },
+    initialize: async () => ({ protocolVersion: 1 }),
+    close: async () => {},
+    async request(method: string, params: any = {}) {
+      calls.push({ method, params })
+      switch (method) {
+        case "host.status":
+          return { ready: true, base_url: "http://127.0.0.1:1/" }
+        case "run.start":
+          return { run_id: "run_" + "a".repeat(32), session_id: "s1", status: "running" }
+        case "run.attach":
+          return { subscription_id: "sub_1" }
+        case "run.output":
+          return { encoding: "base64", data: Buffer.from(outputs[params.payloadId] ?? "").toString("base64") }
+        case "run.status":
+          return { status: "running", provider_model: "test-model" }
+        default:
+          return {}
+      }
+    },
+  }
+  return rpc
+}
+
+let teardown: (() => Promise<void>) | undefined
+afterEach(async () => {
+  await teardown?.()
+  teardown = undefined
+})
+
+type Setup = Awaited<ReturnType<typeof testRender>>
+
+// The test renderer does not run a frame loop: render, then read the frame.
+async function frameWith(t: Setup, needle: string): Promise<string> {
+  let frame = ""
+  for (let i = 0; i < 50; i++) {
+    await t.renderOnce()
+    frame = t.captureCharFrame()
+    if (frame.includes(needle)) return frame
+    await Bun.sleep(10)
+  }
+  throw new Error(`frame never showed ${JSON.stringify(needle)}:\n${frame}`)
+}
+
+async function setup() {
+  const rpc = fakeRpc()
+  const chat = new ChatController("D:/work", rpc as any)
+  await chat.connect()
+  const t = await testRender(<App chat={chat} onExit={() => {}} />, { width: 90, height: 24 })
+  teardown = () => t.renderer.destroy() as any
+  await t.renderOnce()
+  return { rpc, chat, t }
+}
+
+test("enter submits the draft, clears the input and starts a run", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("hello ru")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  const start = rpc.calls.find((c) => c.method === "run.start")!
+  expect(start.params.prompt).toBe("hello ru")
+  expect(start.params.preset).toBe("standard")
+  const frame = await frameWith(t, "đang chạy")
+  // The prompt now shows once, as the user row; the input is empty again.
+  expect(frame.split("hello ru").length - 1).toBe(1)
+})
+
+test("tab switches the preset shown in the header", async () => {
+  const { chat, t } = await setup()
+  t.mockInput.pressTab()
+  await t.waitFor(() => chat.state.preset === "plan")
+  await frameWith(t, "plan")
+})
+
+test("streamed deltas render as assistant text", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const delta = (text: string) =>
+    rpc.emit("run.transient", {
+      subscription_id: "sub_1",
+      data: JSON.stringify({
+        kind: "assistant.delta",
+        data: JSON.stringify({ text, model_step_id: "step_" + "b".repeat(32) }),
+      }),
+    })
+  delta("Xin ")
+  delta("chào")
+  await frameWith(t, "Xin chào")
+})
+
+test("esc cancels the run when an approval arrives without an id", async () => {
+  const { rpc, chat, t } = await setup()
+  await t.mockInput.typeText("go")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  rpc.emit("run.event", { subscription_id: "sub_1", sequence: 3, event_type: "approval.requested", safe_summary: "write file" })
+  await frameWith(t, "Cần duyệt")
+  t.mockInput.pressEscape()
+  // A lone ESC byte is held briefly in case an escape sequence follows.
+  await Bun.sleep(150)
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.cancel"))
+  expect(chat.state.phase).toBe("approval")
+})
+
+test("1 approves once with the approval id from the event", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("go")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const approvalId = "apr_" + "c".repeat(32)
+  rpc.emit("run.event", {
+    subscription_id: "sub_1",
+    sequence: 3,
+    event_type: "approval.requested",
+    safe_summary: "write file",
+    approval_id: approvalId,
+  })
+  await frameWith(t, "Cần duyệt")
+  t.mockInput.pressKey("1")
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.approve"))
+  const approve = rpc.calls.find((c) => c.method === "run.approve")!
+  expect(approve.params).toMatchObject({ approvalId, decision: "allow_once" })
+})
+
+test("a completed step restores a reply head the stream missed", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const step = "step_" + "e".repeat(32)
+  rpc.emit("run.transient", {
+    subscription_id: "sub_1",
+    data: JSON.stringify({ kind: "assistant.delta", data: JSON.stringify({ text: "world", model_step_id: step }) }),
+  })
+  rpc.outputs["pay_1"] = "Hello world"
+  rpc.emit("run.event", {
+    subscription_id: "sub_1",
+    sequence: 4,
+    event_type: "model.step_completed",
+    safe_summary: "model.step_completed",
+    payload_ref: "pay_1",
+    model_step_id: step,
+  })
+  await frameWith(t, "Hello world")
+})

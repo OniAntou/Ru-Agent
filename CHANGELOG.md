@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(rpc)**: `run.event` notifications from `agent rpc` now carry `approval_id` and `model_step_id` (both `null` when the event has none). An RPC client can answer an `approval.requested` event with `run.approve` without reading the run elsewhere, and tie a durable model step to its `assistant.delta` frames.
+- **feat(tui)**: An experimental terminal UI built on OpenTUI (Bun, React) in `tui/`, speaking only the stdio RPC bridge. It streams replies as markdown, steers a working run, asks for workspace trust and approvals, and switches between `plan` and `standard`. The Terminal.Gui TUI is unchanged and remains the shipped one.
 - **perf(providers)**: Anthropic-protocol models on OpenCode Zen and Go now mark the system prompt and the newest message block for caching. The gateway caches only marked requests: a Claude Haiku 5.5 run went from no cache reads to 82% of its input read from cache (the other models on that route were not measured).
 - **perf(providers)**: Requests to `api.anthropic.com` now also mark the end of the system prompt for caching, beside the top-level automatic marker, so the tools and system prompt stay cached when the conversation history is rewritten (compaction, a native-continuation chain starting over) or one turn adds more than 20 blocks. Anthropic-compatible gateways are unchanged.
 

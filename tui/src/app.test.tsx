@@ -513,3 +513,14 @@ test("a bridge without turns resumes with the plain messages", async () => {
   expect(frame).toContain("why does it fail")
   expect(frame).not.toContain("src/parse.ts")
 })
+
+test("a bare slash, an arrow and enter open the highlighted panel", async () => {
+  const { rpc, t } = await setup()
+  await frameWith(t, "Coding agent for Windows")
+  await t.mockInput.typeText("/")
+  await frameWith(t, "/sessions")
+  t.mockInput.pressArrow("down")
+  t.mockInput.pressEnter()
+  await frameWith(t, "Reasoning")
+  expect(rpc.calls.some((c) => c.method === "run.start")).toBe(false)
+})

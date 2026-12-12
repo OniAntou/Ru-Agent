@@ -74,18 +74,29 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const slash = /^\/[^\s]*$/.test(draft) ? S.commands.filter(([name]) => name.startsWith(draft.toLowerCase())) : []
   const slashOpen = slash.length > 0 && !panel
   const slashPick = slash[Math.min(slashIndex, slash.length - 1)]
+  // Keys can land before the next render: the highlighted row is kept here too.
+  const slashIndexRef = useRef(0)
+  slashIndexRef.current = slashIndex
+
+  /** The command the list highlights for this text, read from the text itself, not the last render. */
+  const slashChoice = (text: string) => {
+    if (!/^\/[^\s]*$/.test(text)) return undefined
+    const matches = S.commands.filter(([name]) => name.startsWith(text.toLowerCase()))
+    return matches[Math.min(slashIndexRef.current, matches.length - 1)]?.[0]
+  }
 
   const resetDraft = (text = "", fromHistory = -1) => {
     draftRef.current = text
     setDraft(text)
     setSlashIndex(0)
+    slashIndexRef.current = 0
     setHistoryAt(fromHistory)
     setInputKey((k) => k + 1)
   }
 
   const runCommand = (line: string) => {
     const name = line.trim().split(/\s+/)[0].toLowerCase()
-    const known = S.commands.find(([n]) => n === name)?.[0] ?? (slashOpen ? slashPick[0] : undefined)
+    const known = S.commands.find(([n]) => n === name)?.[0] ?? slashChoice(line)
     // An unknown command keeps its text, so a typo can be fixed.
     if (!known) return chat.note(S.notes.unknownCommand(name))
     resetDraft()
@@ -201,8 +212,13 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
     const consume = () => key.preventDefault()
     if (slashOpen && ["up", "down", "tab", "escape"].includes(key.name)) consume()
     if (slashOpen) {
-      if (key.name === "up") setSlashIndex((i) => (i - 1 + slash.length) % slash.length)
-      else if (key.name === "down") setSlashIndex((i) => (i + 1) % slash.length)
+      const step = (d: number) => {
+        const next = (Math.min(slashIndexRef.current, slash.length - 1) + d + slash.length) % slash.length
+        slashIndexRef.current = next
+        setSlashIndex(next)
+      }
+      if (key.name === "up") step(-1)
+      else if (key.name === "down") step(1)
       else if (key.name === "tab") resetDraft(slashPick[0])
       else if (key.name === "escape") resetDraft()
       return
@@ -311,6 +327,9 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
               placeholder={state.phase === "running" ? S.placeholderRunning : S.placeholderIdle}
               onSubmit={() => {
                 const v = composer.current?.plainText ?? ""
+                // With the command list open, enter opens the highlighted command, even for a bare "/".
+                const picked = !panel && slashChoice(v)
+                if (picked) return runCommand(picked)
                 // A one-line command never reaches the run, not even as steering.
                 // A path such as /etc/hosts is not a command word, so it is sent as written.
                 if (!v.includes("\n") && /^\/[a-z][a-z-]*(\s|$)/i.test(v.trimStart())) return runCommand(v.trimStart())

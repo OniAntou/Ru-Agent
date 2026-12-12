@@ -271,6 +271,9 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           backgroundColor={T.panel}
           flexDirection="row"
           height={composerLines(draft, width) + 2}
+          // The model and reasoning effort the next prompt goes to, on the composer's rim.
+          bottomTitle={modelLabel(state, width)}
+          bottomTitleAlignment="right"
           flexShrink={0}
           paddingLeft={1}
           paddingRight={1}
@@ -346,16 +349,11 @@ function Header({ state, workspace, narrow }: { state: ChatState; workspace: str
   const plan = state.preset === "plan"
   return (
     <box flexDirection="row" height={1} flexShrink={0} backgroundColor={T.panel} paddingLeft={2} paddingRight={2} justifyContent="space-between">
-      {/* The session's name leads; the model and effort follow in a fainter ink. */}
+      {/* Only the session's name; the model sits on the composer. */}
       <text wrapMode="none" truncate flexShrink={1} minWidth={0}>
         <span fg={T.text}>
           <strong>{clip(state.sessionTitle || S.newSession, narrow ? 24 : 60)}</strong>
         </span>
-        {!narrow && state.model ? (
-          <span fg={T.faint}>
-            {"  " + state.model + (state.effort && state.effort !== "default" ? ` ${state.effort}` : "")}
-          </span>
-        ) : null}
       </text>
       <text flexShrink={0}>
         {state.context && !narrow ? <ContextMeter used={state.context.used} max={state.context.max} /> : null}
@@ -365,6 +363,12 @@ function Header({ state, workspace, narrow }: { state: ChatState; workspace: str
       </text>
     </box>
   )
+}
+
+function modelLabel(state: ChatState, width: number) {
+  if (!state.model) return undefined
+  const effort = state.effort && state.effort !== "default" ? ` · ${state.effort}` : ""
+  return ` ${clip(state.model + effort, Math.max(8, Math.floor(width / 2)))} `
 }
 
 function ContextMeter({ used, max }: { used: number; max: number }) {

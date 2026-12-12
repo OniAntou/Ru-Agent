@@ -459,3 +459,14 @@ test("a long command stays on its row, cut short", async () => {
   expect(rows[0]).toContain("...")
   expect(rows[0]).toContain("250ms")
 })
+
+test("the model and effort sit on the composer, not in the header", async () => {
+  const { chat, t } = await setup()
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  const frame = await frameWith(t, "Working")
+  const model = chat.state.model!
+  const lines = frame.split("\n")
+  expect(lines[0]).not.toContain(model)
+  expect(lines.find((l) => l.includes(model))).toContain("╰")
+})

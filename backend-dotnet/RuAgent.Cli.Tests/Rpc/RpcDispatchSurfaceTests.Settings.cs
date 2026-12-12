@@ -54,6 +54,59 @@ public sealed partial class RpcDispatchSurfaceTests
     }
 
     [Fact]
+    public async Task Session_delete_that_left_artifacts_answers_as_deleted()
+    {
+        var body = JsonSerializer.Serialize(new { status = "error", message = SessionDeleteResult.PartialArtifactsMessage });
+        var dispatcher = await CreateInitializedAsync(_ => Task.FromResult(RpcTestHost.Json(body)), []);
+
+        var result = await dispatcher.DispatchAsync(Req("session.delete", "{\"sessionId\":\"sess_1\"}"), CancellationToken.None);
+
+        Assert.Equal("ok", result!["status"]!.GetValue<string>());
+        Assert.True(result["artifacts_pending"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void A_replayed_turn_keeps_record_order_and_its_ending()
+    {
+        static RuAgent.Client.AgentActivityModel Row(string id, RuAgent.Protocol.Harness.AgentActivityKind kind, string? detail = null) =>
+            new(id, kind, RuAgent.Protocol.Harness.AgentActivityState.Completed, null, null, null, null, null, null, null,
+                250, "succeeded", "Terminal", 1, null, detail);
+        var replay = new RuAgent.Client.AgentRunActivityReplay(
+            [Row("act_1", RuAgent.Protocol.Harness.AgentActivityKind.Terminal, new string('c', 900))],
+            [
+                new RuAgent.Client.AgentRunTranscriptEntry(1, "text", "Let me ", null),
+                new RuAgent.Client.AgentRunTranscriptEntry(2, "text", "look.", null),
+                new RuAgent.Client.AgentRunTranscriptEntry(3, "activity", null, "act_1"),
+                new RuAgent.Client.AgentRunTranscriptEntry(4, "text", "Done.", null),
+            ]);
+        var run = new RuAgent.Protocol.Harness.GetAgentRunResponse(
+            "run_1", "sess_1", "ws_1", "failed", null, "standard", 1, "sha", 1, 9,
+            "2026-12-12T18:40:29Z", "2026-12-12T18:41:17Z", "2026-12-12T18:41:17Z", "repeated_tool_call");
+        // The stored reply repeats the last narration, so it is not drawn twice.
+        var turn = new ChatReplayTurn("run_1", ["check it"], ["Done."], run, replay);
+
+        var items = RpcDispatcher.ReplayTurnNode(turn)["items"]!.AsArray();
+
+        Assert.Equal(["user", "text", "activity", "text", "end"], items.Select(i => i!["type"]!.GetValue<string>()).ToArray());
+        Assert.Equal("Let me look.", items[1]!["text"]!.GetValue<string>());
+        var activity = items[2]!["activity"]!;
+        Assert.Equal("terminal", activity["kind"]!.GetValue<string>());
+        Assert.True(activity["detail"]!.GetValue<string>().Length < 900);
+        Assert.Equal("repeated_tool_call", items[4]!["error_code"]!.GetValue<string>());
+        Assert.Equal("failed", items[4]!["status"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_turn_without_a_record_replays_its_reply_text()
+    {
+        var turn = new ChatReplayTurn(null, ["hi"], ["hello"]);
+
+        var items = RpcDispatcher.ReplayTurnNode(turn)["items"]!.AsArray();
+
+        Assert.Equal(["user", "text"], items.Select(i => i!["type"]!.GetValue<string>()).ToArray());
+    }
+
+    [Fact]
     public async Task Model_list_groups_the_active_provider_with_its_ordered_catalog()
     {
         List<string> seen = [];

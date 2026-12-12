@@ -43,7 +43,7 @@ public sealed partial class RpcDispatcher
             });
         }
 
-        return new JsonObject
+        var result = new JsonObject
         {
             ["session_id"] = sessionId,
             ["title"] = replay.Title,
@@ -51,17 +51,29 @@ public sealed partial class RpcDispatcher
             ["hidden"] = replay.Hidden,
             ["shortened"] = shortened,
         };
+        // The turns with their tool rows; absent when the record cannot be read.
+        var turns = await SessionTurnsAsync(sessionId, ReplayFrameBudget - result.ToJsonString().Length, ct).ConfigureAwait(false);
+        if (turns is not null) result["turns"] = turns;
+        return result;
     }
 
     /// <summary>
-    /// Deletes a session through the Host's own route: the Host decides whether it may go
-    /// (a running session is refused there) and what else goes with it.
+    /// Deletes a session through the Host's own route; the Host decides what else goes with
+    /// it. A delete that left only artifacts behind still removed the session, so it answers
+    /// as deleted with the Host's retry advice, as the CLI does.
     /// </summary>
     private async Task<JsonNode> SessionDeleteAsync(RpcRequest request, CancellationToken ct)
     {
         var sessionId = RequireString(request, "sessionId", 64);
-        var result = await _sessionClient.DeleteAsync(sessionId, ct).ConfigureAwait(false);
-        return JsonNode.Parse(result.GetRawText())!;
+        try
+        {
+            var result = await _sessionClient.DeleteAsync(sessionId, ct).ConfigureAwait(false);
+            return JsonNode.Parse(result.GetRawText())!;
+        }
+        catch (AgentApiException ex) when (string.Equals(ex.Message, SessionDeleteResult.PartialArtifactsMessage, StringComparison.Ordinal))
+        {
+            return new JsonObject { ["status"] = "ok", ["artifacts_pending"] = true };
+        }
     }
 
     private async Task<JsonNode> ModelListAsync(CancellationToken ct)

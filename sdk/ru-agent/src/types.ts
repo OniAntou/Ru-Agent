@@ -112,6 +112,18 @@ export interface SessionHistory {
   messages: { role: "user" | "assistant"; text: string }[];
   hidden: number;
   shortened: number;
+  /** The newest turns with their tool rows, in draw order; absent when the record cannot be read. */
+  turns?: SessionTurn[];
+}
+
+/** One replayed turn: prompts, narration, `agent.activity` rows in their final state, and how the run ended. */
+export interface SessionTurn {
+  run_id: string | null;
+  items: (
+    | { type: "user" | "text" | "note"; text: string }
+    | { type: "activity"; activity: Record<string, unknown> }
+    | { type: "end"; status: string; error_code: string | null; started_at: string; ended_at: string }
+  )[];
 }
 
 /** One provider in `model.list`; a failed catalog keeps its row with `error`. */

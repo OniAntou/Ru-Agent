@@ -62,6 +62,43 @@ public sealed partial class RpcDispatcher
         return new JsonArray([.. kept]);
     }
 
+    /// <summary>Newest runs searched for a usage report, as the CLI's own restore does.</summary>
+    private const int ContextRunScan = 3;
+
+    /// <summary>
+    /// How full the context was after the session's last model step: the prompt tokens of
+    /// the newest usage report and its run's context window. Null when no run recorded one.
+    /// </summary>
+    private async Task<JsonObject?> SessionContextAsync(string sessionId, CancellationToken ct)
+    {
+        try
+        {
+            var runs = await _agentClient.ListSessionRunsAsync(sessionId, ct).ConfigureAwait(false);
+            for (int index = runs.Count - 1, scanned = 0; index >= 0 && scanned < ContextRunScan; index--, scanned++)
+            {
+                var run = runs[index];
+                if (run.SessionId != sessionId || run.ContextWindowTokens is not > 0) continue;
+                var lines = await _agentClient.ListRunEventLinesAsync(run.RunId, ct).ConfigureAwait(false);
+                if (SessionUsageReplayPolicy.FindLatestUsageReport(lines) is not { } report) continue;
+                var payload = await _agentClient.GetPayloadContentAsync(run.RunId, report.PayloadRef, ct).ConfigureAwait(false);
+                if (payload.Kind != "modelusage" || payload.Encoding != "json") continue;
+                if (!ProviderPromptTokens.TryRead(payload.Content, run.ProviderProtocol, out var prompt, out _) || prompt is not > 0)
+                    continue;
+                return new JsonObject { ["used"] = prompt, ["max"] = run.ContextWindowTokens };
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // The meter is optional; the history still answers.
+        }
+
+        return null;
+    }
+
     internal static JsonObject ReplayTurnNode(ChatReplayTurn turn)
     {
         var items = new JsonArray();

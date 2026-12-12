@@ -54,6 +54,7 @@ public sealed partial class RpcDispatcher
         // The turns with their tool rows; absent when the record cannot be read.
         var turns = await SessionTurnsAsync(sessionId, ReplayFrameBudget - result.ToJsonString().Length, ct).ConfigureAwait(false);
         if (turns is not null) result["turns"] = turns;
+        if (await SessionContextAsync(sessionId, ct).ConfigureAwait(false) is { } context) result["context"] = context;
         return result;
     }
 

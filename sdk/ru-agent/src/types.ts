@@ -114,6 +114,8 @@ export interface SessionHistory {
   shortened: number;
   /** The newest turns with their tool rows, in draw order; absent when the record cannot be read. */
   turns?: SessionTurn[];
+  /** Prompt tokens after the last model step and that run's context window; absent when none was recorded. */
+  context?: { used: number; max: number };
 }
 
 /** One replayed turn: prompts, narration, `agent.activity` rows in their final state, and how the run ended. */

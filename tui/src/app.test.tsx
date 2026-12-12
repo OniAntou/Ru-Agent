@@ -409,3 +409,19 @@ test("the newest plan lists its items; an older one keeps its count", async () =
   expect(frame).not.toContain("old step")
   expect(frame).toContain("Plan  0/1")
 })
+
+test("a prompt typed while connecting starts once the bridge answers", async () => {
+  const rpc = fakeRpc()
+  let release!: () => void
+  const gate = new Promise<void>((r) => (release = r))
+  const init = rpc.initialize
+  rpc.initialize = async () => (await gate, init())
+  const chat = new ChatController("D:/work", rpc as any)
+  const connecting = chat.connect()
+  await chat.submit("early bird")
+  expect(rpc.calls.some((c) => c.method === "run.start")).toBe(false)
+  release()
+  await connecting
+  await Bun.sleep(10)
+  expect(rpc.calls.find((c) => c.method === "run.start")?.params.prompt).toBe("early bird")
+})

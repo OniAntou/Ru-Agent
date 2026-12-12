@@ -123,6 +123,7 @@ export class ChatController {
   private pendingTrustPrompt?: string
   /** Methods the bridge advertised; an older Ru lacks the settings ones. */
   private methods = new Set<string>()
+  private queued?: string
   state: ChatState
 
   constructor(workspace: string, rpc = new RpcClient(), preset: "plan" | "standard" = "standard") {
@@ -147,6 +148,9 @@ export class ChatController {
       const status = await this.rpc.request("host.status")
       this.set({ phase: "idle", hostUrl: status.base_url })
       void this.refreshSettings()
+      const queued = this.queued
+      this.queued = undefined
+      if (queued) void this.start(queued, false)
     } catch (e) {
       this.push("error", S.errors.hostUnreachable(msg(e)))
       this.set({ phase: "closed" })
@@ -257,16 +261,26 @@ export class ChatController {
     if (session.is_agent_running) this.push("note", S.notes.runningElsewhere)
   }
 
+  /** Whether a prompt typed now would be taken: sent, steered or queued. */
+  canSubmit() {
+    const { phase, runId } = this.state
+    return phase === "idle" || phase === "connecting" || (phase === "running" && !!runId)
+  }
+
   async submit(text: string) {
     const prompt = text.trim()
-    if (!prompt) return
-    if (this.state.phase === "running" && this.state.runId) {
+    if (!prompt || !this.canSubmit()) return
+    if (this.state.phase === "running") {
       this.push("user", prompt)
       await this.call(() => this.rpc.request("run.steer", { runId: this.state.runId, text: prompt }))
       return
     }
-    if (this.state.phase !== "idle") return
     this.push("user", prompt)
+    // Typed before the bridge answered: it starts once connected.
+    if (this.state.phase === "connecting") {
+      this.queued = prompt
+      return
+    }
     await this.start(prompt, false)
   }
 

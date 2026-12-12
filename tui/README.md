@@ -18,8 +18,9 @@ bun test           # UI behavior against a fake bridge
 bun run preview    # scripted screens as colored HTML on http://localhost:4790
 ```
 
-To work on another project, run `bun <path>\tui\src\index.tsx` from that project's folder:
-the workspace is the current directory.
+To work on another project, pass its folder: `bun <path>\tui\src\index.tsx D:\proj`
+(default: the current folder). `-c`/`--continue` resumes that folder's newest session,
+`-s`/`--session <id>` a given one, `--plan` starts in plan mode, `--help` lists them.
 
 The CLI is found via `RU_CLI`, else the Release publish output of this checkout or
 of the main checkout when run from a linked worktree (`build.bat` produces it).

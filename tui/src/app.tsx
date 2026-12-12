@@ -310,7 +310,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                 // A one-line command never reaches the run, not even as steering.
                 // A path such as /etc/hosts is not a command word, so it is sent as written.
                 if (!v.includes("\n") && /^\/[a-z][a-z-]*(\s|$)/i.test(v.trimStart())) return runCommand(v.trimStart())
-                if (!v.trim()) return
+                // A prompt that cannot be taken yet stays in the composer.
+                if (!v.trim() || !chat.canSubmit()) return
                 resetDraft()
                 void chat.submit(v)
               }}

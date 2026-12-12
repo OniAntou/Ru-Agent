@@ -79,6 +79,8 @@ export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
               key: s.id,
               label: s.title?.trim() || S.panel.untitled,
               detail: sessionDetail(s),
+              // Still found by its folder when filtering.
+              search: s.workspace_label ?? undefined,
               current: s.id === chat.state.sessionId,
               value: s,
             })),
@@ -98,12 +100,9 @@ export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
   }
 }
 
+/** Only when it was last used; the folder and size stay out of the list. */
 function sessionDetail(s: SessionSummary) {
-  const parts: string[] = []
-  if (s.workspace_label) parts.push(s.workspace_label)
-  if (s.message_count !== undefined) parts.push(S.panel.messages(s.message_count))
-  if (s.updated_at) parts.push(ago(s.updated_at))
-  return parts.join(" · ")
+  return s.updated_at ? ago(s.updated_at) : ""
 }
 
 function ago(iso: string) {

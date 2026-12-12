@@ -250,11 +250,11 @@ export class ChatController {
     this.streamByStep.clear()
     this.activityEntries.clear()
     this.stepEntries.clear()
-    const entries: Entry[] = (history.messages ?? []).map((m: { role: string; text: string }) => ({
-      id: this.nextEntry++,
-      role: m.role === "user" ? "user" : "assistant",
-      text: m.text,
-    }))
+    // Turns carry the tool rows; a bridge or record without them leaves the plain messages.
+    const rows: Omit<Entry, "id">[] = Array.isArray(history.turns)
+      ? replayRows(history.turns)
+      : (history.messages ?? []).map((m: { role: string; text: string }) => ({ role: m.role === "user" ? "user" : "assistant", text: m.text }))
+    const entries: Entry[] = rows.map((r) => ({ ...r, id: this.nextEntry++ }))
     this.set({
       sessionId: session.id,
       sessionTitle: history.title || session.title || undefined,
@@ -460,28 +460,7 @@ export class ChatController {
       }
       return
     }
-    const todos = Array.isArray(a.todos) ? a.todos : undefined
-    const patch: Partial<Activity> = {
-      kind: a.kind,
-      state,
-      label: a.tool_display ?? KIND_LABEL[a.kind] ?? a.kind,
-      target:
-        a.file_name ??
-        a.relative_path ??
-        (todos ? `${todos.filter((t: any) => t.status === "completed").length}/${todos.length}` : undefined) ??
-        (typeof a.detail === "string" ? a.detail.split("\n")[0] : undefined),
-      durationMs: a.duration_ms,
-      count: a.count,
-      added: a.added,
-      removed: a.removed,
-      exitCode: a.exit_code,
-      safeCode: a.safe_code,
-      todos: todos
-        ?.filter((t: any) => typeof t?.content === "string")
-        .slice(0, 20)
-        .map((t: any) => ({ content: t.content, status: String(t.status ?? "pending") })),
-    }
-    for (const k of Object.keys(patch) as (keyof Activity)[]) if (patch[k] === undefined) delete patch[k]
+    const patch = activityPatch(a, state)
     if (existing === undefined) {
       const id = this.push("activity", "")
       this.activityEntries.set(a.activity_id, id)
@@ -646,4 +625,68 @@ function msg(e: unknown): string {
 /** The first prompt's words on one line, like the Host's own session title. */
 export function titleFrom(prompt: string) {
   return prompt.replace(/\s+/g, " ").trim().slice(0, 80)
+}
+
+/** The row fields one agent.activity frame carries, live or replayed. */
+function activityPatch(a: any, state: Activity["state"]): Partial<Activity> {
+  const todos = Array.isArray(a.todos) ? a.todos : undefined
+  const patch: Partial<Activity> = {
+    kind: a.kind,
+    state,
+    label: a.tool_display ?? KIND_LABEL[a.kind] ?? a.kind,
+    target:
+      a.file_name ??
+      a.relative_path ??
+      (todos ? `${todos.filter((t: any) => t.status === "completed").length}/${todos.length}` : undefined) ??
+      (typeof a.detail === "string" ? a.detail.split("\n")[0] : undefined),
+    durationMs: a.duration_ms,
+    count: a.count,
+    added: a.added,
+    removed: a.removed,
+    exitCode: a.exit_code,
+    safeCode: a.safe_code,
+    todos: todos
+      ?.filter((t: any) => typeof t?.content === "string")
+      .slice(0, 20)
+      .map((t: any) => ({ content: t.content, status: String(t.status ?? "pending") })),
+  }
+  for (const k of Object.keys(patch) as (keyof Activity)[]) if (patch[k] === undefined) delete patch[k]
+  return patch
+}
+
+const ACTIVITY_STATES = ["started", "completed", "failed", "waiting"]
+
+/**
+ * The rows of a reopened session's turns, in the order the bridge gives them: prompts,
+ * narration, tool and thinking rows in their final state, then how each run ended.
+ */
+export function replayRows(turns: any[]): Omit<Entry, "id">[] {
+  const rows: Omit<Entry, "id">[] = []
+  for (const turn of turns) {
+    for (const item of Array.isArray(turn?.items) ? turn.items : []) {
+      switch (item?.type) {
+        case "user":
+        case "note":
+          rows.push({ role: item.type, text: String(item.text ?? "") })
+          break
+        case "text":
+          rows.push({ role: "assistant", text: String(item.text ?? "") })
+          break
+        case "activity": {
+          const a = item.activity
+          if (typeof a?.activity_id !== "string" || typeof a.kind !== "string" || a.kind === "narration" || a.kind === "steer") break
+          const state = (ACTIVITY_STATES.includes(a.state) ? a.state : "completed") as Activity["state"]
+          if (a.kind === "thinking") rows.push({ role: "thinking", text: "", status: state, durationMs: a.duration_ms })
+          else rows.push({ role: "activity", text: "", act: { activityId: a.activity_id, startedAt: 0, label: a.kind, ...activityPatch(a, state) } as Activity })
+          break
+        }
+        case "end": {
+          const took = Date.parse(item.ended_at) - Date.parse(item.started_at)
+          rows.push({ role: "summary", text: item.error_code ?? "", status: item.status, durationMs: Number.isFinite(took) && took >= 0 ? took : undefined })
+          break
+        }
+      }
+    }
+  }
+  return rows
 }

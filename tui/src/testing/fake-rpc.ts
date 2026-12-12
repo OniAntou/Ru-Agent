@@ -7,6 +7,8 @@ export function fakeRpc() {
   // Settings the fake Host keeps, so a read after a save sees the save.
   let model = "gpt-b"
   const rpc = {
+    /** Answer session.get without turns, as a bridge before them did. */
+    withoutTurns: false,
     calls,
     outputs,
     emit: (m: string, p: any) => notify(m, p),
@@ -63,6 +65,20 @@ export function fakeRpc() {
             messages: [{ role: "user", text: "why does it fail" }, { role: "assistant", text: "A missing comma." }],
             hidden: 1,
             shortened: 0,
+            turns: rpc.withoutTurns
+              ? undefined
+              : [
+                  {
+                    run_id: "run_old",
+                    items: [
+                      { type: "user", text: "why does it fail" },
+                      { type: "activity", activity: { activity_id: "act_t", kind: "thinking", state: "completed", duration_ms: 1200 } },
+                      { type: "activity", activity: { activity_id: "act_v", kind: "explore", state: "completed", tool_display: "View", file_name: "src/parse.ts", duration_ms: 40 } },
+                      { type: "text", text: "A missing comma." },
+                      { type: "end", status: "completed", error_code: null, started_at: "2026-12-12T10:00:00Z", ended_at: "2026-12-12T10:00:12Z" },
+                    ],
+                  },
+                ],
           }
         default:
           return {}

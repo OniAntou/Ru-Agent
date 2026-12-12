@@ -253,6 +253,12 @@ test("resuming a session shows its history and continues it", async () => {
   t.mockInput.pressEnter()
   const frame = await frameWith(t, "A missing comma.")
   expect(frame).toContain("why does it fail")
+  // The run's own rows come back with it, in order, ending in its summary.
+  expect(frame).toContain("View")
+  expect(frame).toContain("src/parse.ts")
+  expect(frame).toContain("Thought")
+  expect(frame).toContain("Done")
+  expect(frame.indexOf("src/parse.ts")).toBeLessThan(frame.indexOf("A missing comma."))
   expect(chat.state.sessionId).toBe("sess_old")
   expect(chat.workspace).toBe("D:/proj")
   await t.mockInput.typeText("and now?")
@@ -496,4 +502,14 @@ test("the context meter shows used and window", async () => {
   await frameWith(t, "Working")
   frames(rpc).usage(39_000, 1_000_000)
   await frameWith(t, "39k / 1M")
+})
+
+test("a bridge without turns resumes with the plain messages", async () => {
+  const { rpc, t } = await setup()
+  rpc.withoutTurns = true
+  await openPanel(t, "/sessions", "Fix the parser")
+  t.mockInput.pressEnter()
+  const frame = await frameWith(t, "A missing comma.")
+  expect(frame).toContain("why does it fail")
+  expect(frame).not.toContain("src/parse.ts")
 })

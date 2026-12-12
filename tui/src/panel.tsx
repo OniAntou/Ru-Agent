@@ -11,6 +11,8 @@ export interface PickItem {
   section?: string
   disabled?: boolean
   current?: boolean
+  /** Extra text the filter matches but the row does not show. */
+  search?: string
   value?: unknown
 }
 
@@ -74,7 +76,7 @@ export function PickerPanel({
     const all = data?.items ?? []
     const needle = filter.trim().toLowerCase()
     if (!needle) return all
-    return all.filter((i) => `${i.label} ${i.detail ?? ""} ${i.section ?? ""}`.toLowerCase().includes(needle))
+    return all.filter((i) => `${i.label} ${i.detail ?? ""} ${i.section ?? ""} ${i.search ?? ""}`.toLowerCase().includes(needle))
   }, [data, filter])
 
   itemsRef.current = items
@@ -216,12 +218,14 @@ function ItemRow({ item, active }: { item: PickItem; active: boolean }) {
   const fg = item.disabled ? T.faint : active ? T.text : T.muted
   return (
     <box flexDirection="row" height={1} backgroundColor={active ? T.raised : undefined} justifyContent="space-between">
-      <text fg={fg}>
-        <span fg={active ? T.violet : T.panel}>{active ? "› " : "  "}</span>
-        {item.current ? <span fg={T.ok}>{"● "}</span> : <span>{"  "}</span>}
+      {/* The highlight marks the row; a dot marks the one in use. */}
+      <text fg={fg} wrapMode="none" truncate flexShrink={1} minWidth={0}>
+        {item.current ? <span fg={T.ok}>{" ● "}</span> : <span>{"   "}</span>}
         {active ? <strong>{item.label}</strong> : item.label}
       </text>
-      <text fg={T.faint}>{item.detail ?? ""}</text>
+      <text fg={T.faint} flexShrink={0} paddingLeft={2}>
+        {item.detail ?? ""}
+      </text>
     </box>
   )
 }

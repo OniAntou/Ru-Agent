@@ -9,6 +9,10 @@ export interface RunEvent {
   status?: string;
   safe_summary?: string | null;
   payload_ref?: string | null;
+  /** Set on `approval.requested`: the id `run.approve` takes. */
+  approval_id?: string | null;
+  /** The model step this event belongs to, as its `assistant.delta` frames name it. */
+  model_step_id?: string | null;
 }
 
 export interface RunTransient {
@@ -100,3 +104,51 @@ export interface RuAgentStartOptions {
 }
 
 export type { SubagentList, SubagentSummary, SubagentAttempt, SubagentResult, SubagentDetail, SubagentUserAction } from "./subagents.js";
+
+/** `session.get`: the last messages of a session, each bounded. */
+export interface SessionHistory {
+  session_id: string;
+  title: string | null;
+  messages: { role: "user" | "assistant"; text: string }[];
+  hidden: number;
+  shortened: number;
+  /** The newest turns with their tool rows, in draw order; absent when the record cannot be read. */
+  turns?: SessionTurn[];
+  /** Prompt tokens after the last model step and that run's context window; absent when none was recorded. */
+  context?: { used: number; max: number };
+}
+
+/** One replayed turn: prompts, narration, `agent.activity` rows in their final state, and how the run ended. */
+export interface SessionTurn {
+  run_id: string | null;
+  items: (
+    | { type: "user" | "text" | "note"; text: string }
+    | { type: "activity"; activity: Record<string, unknown> }
+    | { type: "end"; status: string; error_code: string | null; started_at: string; ended_at: string }
+  )[];
+}
+
+/** One provider in `model.list`; a failed catalog keeps its row with `error`. */
+export interface ModelGroup {
+  backend: string;
+  wire_choice: string;
+  display: string;
+  current: boolean;
+  error: string | null;
+  models: { id: string; supported: boolean }[];
+}
+
+export interface ModelCatalog {
+  backend: string | null;
+  model: string | null;
+  groups: ModelGroup[];
+}
+
+/** `reasoning.get`: `identity` must be echoed back to `reasoning.set`. */
+export interface ReasoningSnapshot {
+  identity: string;
+  model: string | null;
+  effort: string;
+  state: string;
+  options: string[];
+}

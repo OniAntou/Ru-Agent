@@ -105,6 +105,7 @@ export const S = {
     untitled: "Untitled",
     ago: (n: number, unit: "m" | "h" | "d") => `${n}${unit} ago`,
     justNow: "just now",
+    days: { today: "Today", yesterday: "Yesterday", week: "Previous 7 days", month: "Previous 30 days", older: "Older" },
     deleteKey: ["ctrl+d", "delete"] as [string, string],
     confirmDelete: (title: string) => `Delete "${title}"? ctrl+d again to delete, any other key keeps it.`,
     deleting: "Deleting…",

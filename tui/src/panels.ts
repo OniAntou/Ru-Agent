@@ -73,9 +73,12 @@ export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
       return {
         title: S.panel.sessionsTitle,
         load: async () => {
-          const sessions = await chat.listSessions()
+          // Newest first, so each day's heading appears once.
+          const sessions = [...(await chat.listSessions())].sort((a, b) => stamp(b) - stamp(a))
+          const now = new Date()
           return {
             items: sessions.map((s) => ({
+              section: dayGroup(s.updated_at, now),
               key: s.id,
               label: s.title?.trim() || S.panel.untitled,
               detail: sessionDetail(s),
@@ -103,6 +106,24 @@ export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
 /** Only when it was last used; the folder and size stay out of the list. */
 function sessionDetail(s: SessionSummary) {
   return s.updated_at ? ago(s.updated_at) : ""
+}
+
+function stamp(s: SessionSummary) {
+  const t = Date.parse(s.updated_at ?? "")
+  return Number.isFinite(t) ? t : 0
+}
+
+/** Today, Yesterday, the previous 7 and 30 days, then Older, by local calendar day. */
+export function dayGroup(iso: string | undefined, now: Date) {
+  const t = Date.parse(iso ?? "")
+  if (!Number.isFinite(t)) return S.panel.days.older
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((day(now) - day(new Date(t))) / 86_400_000)
+  if (days <= 0) return S.panel.days.today
+  if (days === 1) return S.panel.days.yesterday
+  if (days < 7) return S.panel.days.week
+  if (days < 30) return S.panel.days.month
+  return S.panel.days.older
 }
 
 function ago(iso: string) {

@@ -5,7 +5,7 @@ import path from "node:path";
 import { BridgeTransport } from "./transport.js";
 import { RuRpcError } from "./errors.js";
 import { Run } from "./run.js";
-import type { HostStatus, RunHandleInfo, RuAgentStartOptions } from "./types.js";
+import type { HostStatus, ModelCatalog, ReasoningSnapshot, RunHandleInfo, RuAgentStartOptions, SessionHistory } from "./types.js";
 
 /** Keep in sync with package.json. */
 const SDK_VERSION = "0.1.4";
@@ -116,6 +116,27 @@ export class RuAgent {
       list: (): Promise<Record<string, unknown>> => this.#transport.request<Record<string, unknown>>("session.list", {}),
       rewind: (sessionId: string, index: number): Promise<Record<string, unknown>> =>
         this.#transport.request<Record<string, unknown>>("session.rewind", { sessionId, index }),
+      /** The last messages of a session, bounded for one frame. */
+      get: (sessionId: string): Promise<SessionHistory> =>
+        this.#transport.request<SessionHistory>("session.get", { sessionId }),
+    };
+  }
+
+  /** Model selection; a change applies to the next run. */
+  get models() {
+    return {
+      list: (): Promise<ModelCatalog> => this.#transport.request<ModelCatalog>("model.list", {}),
+      select: (wireChoice: string, model: string): Promise<{ wire_choice: string; model: string }> =>
+        this.#transport.request("model.select", { wireChoice, model }),
+    };
+  }
+
+  /** Reasoning effort of the selected model; set echoes the identity get returned. */
+  get reasoning() {
+    return {
+      get: (): Promise<ReasoningSnapshot> => this.#transport.request<ReasoningSnapshot>("reasoning.get", {}),
+      set: (snapshot: Pick<ReasoningSnapshot, "identity" | "model">, effort: string): Promise<{ effort: string; model: string }> =>
+        this.#transport.request("reasoning.set", { effort, model: snapshot.model, identity: snapshot.identity }),
     };
   }
 

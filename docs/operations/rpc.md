@@ -71,7 +71,7 @@ The first request must be `initialize`:
 ```
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"bridge":{"version":"1.0.0.0"},"methods":["initialize","host.status","session.create","session.list","session.rewind","run.start","run.attach","run.detach","run.trust","run.approve","run.cancel","run.status","run.command","run.output","run.steer","subagent.list","subagent.get","policy.list","policy.import","policy.remove"],"notifications":["run.event","run.transient","run.detached","bridge.shutdown"]}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"bridge":{"version":"1.0.0.0"},"methods":["initialize","host.status","session.create","session.list","session.rewind","session.get","model.list","model.select","reasoning.get","reasoning.set","run.start","run.attach","run.detach","run.trust","run.approve","run.cancel","run.status","run.command","run.output","run.steer","subagent.list","subagent.get","policy.list","policy.import","policy.remove"],"notifications":["run.event","run.transient","run.detached","bridge.shutdown"]}}
 ```
 
 - `protocolVersion` must be `1`. Any other value is rejected with `-32000` and
@@ -97,6 +97,11 @@ truncating it.
 | `session.create` | — | `{ "session_id": "..." }` | `POST /sessions/new` |
 | `session.list` | — | session list (passthrough) | `GET /sessions` |
 | `session.rewind` | `sessionId`, `index`, `restoreFiles`? (also restores the files the rewound turns changed; ADR 0059) | rewind payload (passthrough), with a `files` report when `restoreFiles` is set | `POST /sessions/{sessionId}/rewind` |
+| `session.get` | `sessionId` | `{ "session_id", "title", "messages": [{ "role": "user" \| "assistant", "text" }], "hidden", "shortened" }`: the last 20 messages, each cut to 6,000 characters; other roles are counted in `hidden`. A read: the route's name is historical | `POST /sessions/{sessionId}/activate` |
+| `model.list` | — | `{ "backend", "model", "groups": [{ "backend", "wire_choice", "display", "current", "error", "models": [{ "id", "supported" }] }] }`: the active provider, then every connected one (at most 8), as `/model` shows them; a catalog that failed keeps its group with `error` | `GET /settings`, `GET /models?backend=…` per provider |
+| `model.select` | `wireChoice`, `model` | `{ "wire_choice", "model" }`; applies to the next run | `POST /settings` (`backend_choice`, `selected_model`) |
+| `reasoning.get` | — | `{ "identity", "model", "effort", "state", "options" }` for the selected model | `GET /settings`, `GET /models` |
+| `reasoning.set` | `effort`, `model`, `identity` (echo `reasoning.get`; the Host rejects a stale one; `default` is always accepted) | `{ "effort", "model" }` | `POST /settings` (exactly `reasoning_effort`, `reasoning_model`, `reasoning_identity`) |
 | `run.start` | `workspace`, `prompt`, `preset`?, `sessionId`?, `trustWorkspace`?, `confirmFullAccess`?; `prompt` is bounded to 1,000,000 characters and 1 MiB of UTF-8 text (`AgentRunLimits.MaxPromptChars` / `MaxPromptBytes`; one RPC frame is 1 MiB, so over RPC the frame bound applies first) | `{ "run_id", "session_id", "status", "workspace_id" }` | `POST /agent/v1/runs` |
 | `run.attach` | `runId`, `afterSequence`?, `includeTransient`? | `{ "subscription_id", "run_id", "include_transient" }` | `GET /agent/v1/runs/{runId}/events` (SSE) |
 | `run.detach` | `subscriptionId` (or `runId` for cleanup) | `{ "detached": "<subscriptionId>" }` or `{ "detached": <count>, "run_id": "<runId>" }` | internal |

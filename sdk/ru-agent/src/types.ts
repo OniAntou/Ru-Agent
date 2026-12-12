@@ -104,3 +104,37 @@ export interface RuAgentStartOptions {
 }
 
 export type { SubagentList, SubagentSummary, SubagentAttempt, SubagentResult, SubagentDetail, SubagentUserAction } from "./subagents.js";
+
+/** `session.get`: the last messages of a session, each bounded. */
+export interface SessionHistory {
+  session_id: string;
+  title: string | null;
+  messages: { role: "user" | "assistant"; text: string }[];
+  hidden: number;
+  shortened: number;
+}
+
+/** One provider in `model.list`; a failed catalog keeps its row with `error`. */
+export interface ModelGroup {
+  backend: string;
+  wire_choice: string;
+  display: string;
+  current: boolean;
+  error: string | null;
+  models: { id: string; supported: boolean }[];
+}
+
+export interface ModelCatalog {
+  backend: string | null;
+  model: string | null;
+  groups: ModelGroup[];
+}
+
+/** `reasoning.get`: `identity` must be echoed back to `reasoning.set`. */
+export interface ReasoningSnapshot {
+  identity: string;
+  model: string | null;
+  effort: string;
+  state: string;
+  options: string[];
+}

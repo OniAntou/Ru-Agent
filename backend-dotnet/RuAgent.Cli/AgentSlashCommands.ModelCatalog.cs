@@ -30,7 +30,7 @@ public sealed partial class AgentSlashCommands
 
     private sealed record ModelGroupRequest(string Backend, string WireChoice, string Display, bool IsCurrent);
 
-    private sealed record ModelCatalogReading(
+    internal sealed record ModelCatalogReading(
         IReadOnlyList<Tui.TuiSurfaces.ModelGroup> Groups,
         IReadOnlyDictionary<string, bool> KeyStates);
 
@@ -39,7 +39,7 @@ public sealed partial class AgentSlashCommands
     /// calls are best-effort: an unavailable models.dev list leaves the active provider only,
     /// which is exactly the old single-provider behavior.
     /// </summary>
-    private async Task<ModelCatalogReading> ReadModelCatalogAsync(
+    internal async Task<ModelCatalogReading> ReadModelCatalogAsync(
         JsonElement settings,
         CancellationToken cancellationToken)
     {

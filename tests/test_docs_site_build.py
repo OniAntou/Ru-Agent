@@ -196,6 +196,8 @@ def test_stage_only_does_not_validate_or_touch_out(tmp_path, monkeypatch):
     monkeypatch.setattr(
         build, "stage", lambda _destination: {"files": 0, "to_github": 0, "missing": 0, "outside": 0}
     )
+    # write_download asks GitHub for the latest release; keep the test offline.
+    monkeypatch.setattr(build, "write_download", lambda _staged_root: None)
     monkeypatch.setattr(build, "navigation", lambda _staged_root: [])
     monkeypatch.setattr(build, "write_cover", lambda _staged_root, _nav: None)
     monkeypatch.setattr(build, "write_config", lambda _staged_root, _config_path, _nav: None)

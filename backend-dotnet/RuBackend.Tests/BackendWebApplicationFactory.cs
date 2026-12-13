@@ -52,6 +52,8 @@ public sealed class BackendWebApplicationFactory : WebApplicationFactory<Program
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("RU_DESKTOP_TOKEN", "test-secret");
+        // A test Host never calls providers on its own as it starts.
+        builder.UseSetting("RU_CATALOG_WARMUP", "0");
         if (_settings is not null)
         {
             foreach (var (key, value) in _settings)

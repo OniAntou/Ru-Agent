@@ -153,23 +153,8 @@ public static partial class BusinessEndpoints
         try
         {
             var providers = await catalog.GetModelsDevAsync(cancellationToken).ConfigureAwait(false);
-            var withKeys = new List<string>();
-            foreach (var provider in providers.Take(5000))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var id = provider.Id.Trim().ToLowerInvariant();
-                if (id.Length == 0 || id.Length > 64
-                    || id.Any(c => !(char.IsLetterOrDigit(c) || c is '-' or '_')))
-                {
-                    continue;
-                }
-
-                var account = id + "_api_key";
-                if (await HasCredentialAsync(credentials, account, cancellationToken).ConfigureAwait(false))
-                {
-                    withKeys.Add(id);
-                }
-            }
+            var withKeys = await RuBackend.Providers.ModelsDevKeyScan.ListAsync(providers, credentials, cancellationToken)
+                .ConfigureAwait(false);
 
             return Results.Json(new
             {

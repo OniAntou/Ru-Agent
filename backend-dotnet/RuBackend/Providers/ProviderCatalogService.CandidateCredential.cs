@@ -74,7 +74,7 @@ public sealed partial class ProviderCatalogService
         // The normal provider-specific catalog path, but an isolated cache and a
         // read-only candidate credential: the candidate never reaches the vault, and a
         // rejected probe cannot poison the signed-in provider's live catalog.
-        var probe = new ProviderCatalogService(http, new CandidateCredential(account, key), clock, _modelsDevSource.CacheFile);
+        using var probe = new ProviderCatalogService(http, new CandidateCredential(account, key), clock, _modelsDevSource.CacheFile);
         var snapshot = await probe.GetAsync(selection, settings, refresh: true, ct).ConfigureAwait(false);
         if (snapshot.Status != "ok")
         {

@@ -130,6 +130,23 @@ entry when its canonical credential changes. Each fetch has a 15-second
 timeout, a 4 MiB response limit and at most 5,000 model entries. HTTP redirects
 are disabled. HTTP 429 respects Retry-After within 30 seconds to one hour.
 
+A list counts as fresh for five minutes. Past that, `GET /models` (the picker's
+listing) answers at once with the last list that worked, marked `stale`, while
+one background fetch replaces it; concurrent stale reads share that fetch, and
+it ends when the Host stops. A list that never loaded, one whose last fetch
+failed, and `refresh=true` are awaited as before. Every other catalog reader
+(run pinning, reasoning, key checks) still awaits a stale list.
+
+As the Host starts it loads, in the background and without holding up startup,
+the lists the picker would ask for: the selected provider first, then OpenAI,
+Anthropic, the ChatGPT plan and each `models.dev` provider with a stored key or
+sign-in, at most eight. These are the same requests, with the same stored
+credentials, that opening the picker makes, only earlier; for the ChatGPT plan
+that can renew its sign-in token as an ordinary catalog read does. A failure is
+logged by provider id and code and the list is read again on demand. A Host on
+an isolated data root (`RU_DATA_ROOT`) or with `RU_CATALOG_WARMUP=0` does not
+warm up.
+
 An outage retains only the same identity's last successful catalog and marks
 it stale. A successful empty response is not an outage. Removed models stay
 selected but unavailable; refresh does not select the first model or save a

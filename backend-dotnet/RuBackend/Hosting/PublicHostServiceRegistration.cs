@@ -85,6 +85,8 @@ internal static class PublicHostServiceRegistration
             services.GetRequiredService<TimeProvider>(),
             Path.Combine(services.GetRequiredService<DataPaths>().BusinessDataRoot, "models-dev.json"),
             services.GetRequiredService<RuBackend.Providers.ChatGptPlan.ChatGptPlanSession>()));
+        // The picker's model lists load in the background as the Host starts.
+        services.AddHostedService<ProviderCatalogWarmupService>();
         // Loopback probes for Ollama and LM Studio (ADR 0063): never through a proxy or a redirect.
         services.AddHttpClient("LocalModels")
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });

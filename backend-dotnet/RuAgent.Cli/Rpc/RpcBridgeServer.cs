@@ -173,6 +173,8 @@ public sealed class RpcBridgeServer
             // A pump that ends during shutdown must not be mistaken for a full
             // queue: the channel is closing, so there is nothing left to fail.
             _writerCompleted = true;
+            // A browser sign-in left running would hold the Host's flow open until it times out.
+            await _dispatcher.CancelProviderSignInAsync().ConfigureAwait(false);
             await TryWriteShutdownAsync(reason).ConfigureAwait(false);
             _outbound.Writer.TryComplete();
         }

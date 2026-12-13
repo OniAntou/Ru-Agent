@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and Conventional Commits.
 
-## [Unreleased]
+## [0.1.7-preview.1] - 2026-12-13
 
 - **feat(rpc)**: `run.event` notifications from `agent rpc` now carry `approval_id` and `model_step_id` (both `null` when the event has none). An RPC client can answer an `approval.requested` event with `run.approve` without reading the run elsewhere, and tie a durable model step to its `assistant.delta` frames.
 - **fix(cli)**: `/model` and the `model.list` bridge method no longer list the Custom endpoint while it still has the Host's default address (`http://localhost:8000/v1`), no key and is not the selected provider. Asking that unused port took about four seconds on Windows every time the picker opened. A Custom endpoint with its own address, a key, or selected keeps its group.

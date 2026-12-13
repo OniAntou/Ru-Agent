@@ -5,6 +5,14 @@ namespace RuBackend.Harness;
 
 public sealed partial class AgentRuntimeLoopService
 {
+    /// <summary>
+    /// Completes when the baseline work queued so far for the workspace (capture, and any
+    /// cleanup after the last drive left) has run. The capture runs in the background, so a
+    /// test reads the baseline only after this.
+    /// </summary>
+    internal Task WhenWorkspaceSettledAsync(string workspaceRoot) =>
+        _workspaceWatches?.WhenSettledAsync(workspaceRoot) ?? Task.CompletedTask;
+
     // Observe only authority-produced file-tool receipts, never model-selected
     // paths or arbitrary MCP/terminal output with similarly named JSON fields.
     internal async Task ObserveFileToolResultAsync(string root, string tool, JsonObject output, CancellationToken ct)

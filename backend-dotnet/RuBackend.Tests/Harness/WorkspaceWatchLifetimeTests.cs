@@ -53,6 +53,10 @@ public sealed class WorkspaceWatchLifetimeTests
             // This iteration only snapshotted the first worker. Its completion
             // includes finally cleanup while the second worker stays active.
             await firstDrive.WaitAsync(cancellation.Token);
+            // The baseline is captured in the background. Waiting for every queued baseline
+            // task also covers a cleanup the first drive's release might have queued, so a
+            // peer that wrongly cleared the baseline still fails below.
+            await loop.WhenWorkspaceSettledAsync(root).WaitAsync(cancellation.Token);
             Assert.True(monitor.TryGetExpectedContent(root, "app.txt", out var original),
                 "A peer drive removed the still-active workspace baseline.");
             Assert.Equal("original", System.Text.Encoding.UTF8.GetString(original!));

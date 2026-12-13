@@ -456,11 +456,21 @@ public sealed partial class AgentSlashCommands
         && settings.TryGetProperty(field, out var value)
         && value.ValueKind == JsonValueKind.True;
 
+    /// <summary>The URL the Host reports for the custom endpoint when none was set.</summary>
+    internal const string DefaultCustomUrl = "http://localhost:8000/v1";
+
+    /// <summary>
+    /// Whether the custom endpoint was configured. The Host reports its default URL when none
+    /// was set, and asking that unused port for models costs each picker about four seconds on
+    /// Windows (a refused connection is retried per address), so the default does not count.
+    /// </summary>
     private static bool HasCustomEndpoint(JsonElement settings) =>
         settings.ValueKind == JsonValueKind.Object
         && settings.TryGetProperty("custom_url", out var value)
         && value.ValueKind == JsonValueKind.String
-        && !string.IsNullOrWhiteSpace(value.GetString());
+        && value.GetString() is { } url
+        && !string.IsNullOrWhiteSpace(url)
+        && !string.Equals(url.Trim().TrimEnd('/'), DefaultCustomUrl, StringComparison.OrdinalIgnoreCase);
 
     private static string WireChoiceForBackend(string backend) =>
         backend.Trim() switch

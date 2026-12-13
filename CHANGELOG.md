@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and Conventional Commits.
 
+## [Unreleased]
+
+- **ci(docs)**: Publishing a release now rebuilds the documentation site from `dev`, so its download page offers the new release without a manual run.
+
 ## [0.1.7-preview.1] - 2026-12-13
 
 - **fix(cli)**: The plain (non-TUI) chat view now serializes its own diagnostic writes. It runs work on the caller's thread, so two parts of the chat engine could write at once; this was harmless on the console, whose error stream is already synchronized, but corrupted any other writer it was given.

@@ -18,6 +18,10 @@ on:
       - "docs-site/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
+  # The download page reads the newest release when it builds, so a published release
+  # needs a rebuild. Pages deploys only from dev, so this event starts a dev run below.
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -27,7 +31,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  rebuild-on-release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run docs.yml --ref dev --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

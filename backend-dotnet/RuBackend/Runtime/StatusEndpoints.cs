@@ -53,9 +53,11 @@ public static class StatusEndpoints
                 return Results.Json(discovered.ToJson());
             }
 
+            // The picker's listing answers with a list that worked before while it refreshes.
+            var refresh = context.Request.Query["refresh"] == "true";
             var result = requested.Length == 0
-                ? await catalog.GetAsync(current, context.Request.Query["refresh"] == "true", cancellationToken)
-                : await catalog.GetAsync(requested, current, context.Request.Query["refresh"] == "true", cancellationToken);
+                ? await catalog.GetAsync(current, refresh, cancellationToken, serveStale: true)
+                : await catalog.GetAsync(requested, current, refresh, cancellationToken, serveStale: true);
             return Results.Json(result.ToJson());
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }

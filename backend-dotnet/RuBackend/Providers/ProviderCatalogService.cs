@@ -14,13 +14,16 @@ public sealed partial class ProviderCatalogService(
     ICredentialStore credentials,
     TimeProvider clock,
     string? modelsDevCacheFile = null,
-    ChatGptPlan.ChatGptPlanSession? chatGptPlan = null)
+    ChatGptPlan.ChatGptPlanSession? chatGptPlan = null) : IDisposable
 {
     private const int MaximumBytes = 4 * 1024 * 1024;
     private readonly ModelsDevCatalogSource _modelsDevSource = new(http, clock, modelsDevCacheFile);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _credentialRevisions = new(StringComparer.Ordinal);
+
+    /// <summary>Ends background refreshes when the Host stops; a request's token would end them with the response.</summary>
+    private readonly CancellationTokenSource _lifetime = new();
 
     private sealed class Entry
     {
@@ -34,12 +37,23 @@ public sealed partial class ProviderCatalogService(
 
         /// <summary>When <see cref="Error"/> was recorded, so a cached failure can say so.</summary>
         public DateTimeOffset? ErrorAt { get; set; }
+
+        /// <summary>The refresh started behind a stale answer, so stale reads share one fetch.</summary>
+        public Task? BackgroundRefresh { get; set; }
     }
 
-    public async Task<ProviderCatalogSnapshot> GetAsync(SettingsSnapshot settings, bool refresh, CancellationToken ct)
+    /// <remarks>Idempotent; the source is not disposed, so a late refresh only sees it cancelled.</remarks>
+    public void Dispose() => _lifetime.Cancel();
+
+    /// <param name="serveStale">
+    /// For the model listing only: a list that worked before is answered at once while a
+    /// background fetch replaces it. Callers that pin or check a run keep awaiting.
+    /// </param>
+    public async Task<ProviderCatalogSnapshot> GetAsync(
+        SettingsSnapshot settings, bool refresh, CancellationToken ct, bool serveStale = false)
     {
         var selection = await ResolveSelectionAsync(settings, ct).ConfigureAwait(false);
-        return await GetAsyncCore(selection, settings, refresh, ct).ConfigureAwait(false);
+        return await GetAsyncCore(selection, settings, refresh, ct, serveStale).ConfigureAwait(false);
     }
 
     public Task<ProviderCatalogSnapshot> GetAsync(
@@ -53,15 +67,17 @@ public sealed partial class ProviderCatalogService(
         return GetAsyncCore(selection, settings, refresh, ct);
     }
 
-    public async Task<ProviderCatalogSnapshot> GetAsync(string alias, SettingsSnapshot settings, bool refresh, CancellationToken ct)
+    /// <param name="serveStale">As for <see cref="GetAsync(SettingsSnapshot, bool, CancellationToken, bool)"/>.</param>
+    public async Task<ProviderCatalogSnapshot> GetAsync(
+        string alias, SettingsSnapshot settings, bool refresh, CancellationToken ct, bool serveStale = false)
     {
         if (ProviderSelection.NormalizeModelsDevBackend(alias) is { } generic)
         {
             var genericSelection = await ResolveGenericAsync(settings, generic, ct).ConfigureAwait(false);
-            return await GetAsyncCore(genericSelection, settings, refresh, ct).ConfigureAwait(false);
+            return await GetAsyncCore(genericSelection, settings, refresh, ct, serveStale).ConfigureAwait(false);
         }
 
-        return await GetAsyncCore(ProviderSelection.From(settings, alias), settings, refresh, ct).ConfigureAwait(false);
+        return await GetAsyncCore(ProviderSelection.From(settings, alias), settings, refresh, ct, serveStale).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -495,7 +511,8 @@ public sealed partial class ProviderCatalogService(
         ProviderSelection selection,
         SettingsSnapshot settings,
         bool refresh,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool serveStale = false)
     {
         if (selection.IsCustomProvider)
             return await GetCustomProviderAsync(selection, settings, ct).ConfigureAwait(false);
@@ -555,11 +572,46 @@ public sealed partial class ProviderCatalogService(
             finally { _gate.Release(); }
         }
 
-        await RefreshIfNeededAsync(entry, scope, selection, credential, refresh, ct).ConfigureAwait(false);
+        if (!(serveStale && !refresh && await TryRefreshBehindAsync(entry, scope, selection, credential, ct).ConfigureAwait(false)))
+            await RefreshIfNeededAsync(entry, scope, selection, credential, refresh, ct).ConfigureAwait(false);
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             return BuildSnapshot(selection, settings, entry, revision);
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>
+    /// For a list that worked last time: starts one background refresh when it has gone
+    /// stale and reports true, so the caller answers with what is cached. A list that never
+    /// loaded, or whose last fetch failed, reports false and is awaited as before.
+    /// </summary>
+    private async Task<bool> TryRefreshBehindAsync(
+        Entry entry, string scope, ProviderSelection selection, string credential, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!entry.Success.HasValue || entry.Error is not null || !IsCurrentEntry(scope, entry))
+                return false;
+            if (clock.GetUtcNow() - entry.Success.Value < TimeSpan.FromMinutes(5)
+                || entry.BackgroundRefresh is { IsCompleted: false })
+            {
+                return true;
+            }
+
+            var lifetime = _lifetime.Token;
+            entry.BackgroundRefresh = Task.Run(
+                () => RefreshIfNeededAsync(entry, scope, selection, credential, refresh: false, lifetime),
+                CancellationToken.None);
+            // Its outcome lands in the entry; a cancelled Host leaves nothing to report.
+            _ = entry.BackgroundRefresh.ContinueWith(
+                task => _ = task.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            return true;
         }
         finally { _gate.Release(); }
     }

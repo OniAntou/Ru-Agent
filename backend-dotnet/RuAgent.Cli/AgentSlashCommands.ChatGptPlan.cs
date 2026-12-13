@@ -39,7 +39,7 @@ public sealed partial class AgentSlashCommands
     /// <summary>Shows a sign-in page; tests replace it so no real browser opens.</summary>
     internal Action<Uri> BrowserOpener { get; set; } = OpenInBrowser;
 
-    private static void OpenInBrowser(Uri uri)
+    internal static void OpenInBrowser(Uri uri)
     {
         try
         {

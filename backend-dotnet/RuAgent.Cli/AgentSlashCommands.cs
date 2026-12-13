@@ -195,7 +195,7 @@ public sealed partial class AgentSlashCommands
     /// provider without a credential instead of letting a run discover it.
     /// Best-effort: a failed lookup keeps the settings-derived states.
     /// </summary>
-    private async Task<IReadOnlyDictionary<string, bool>> ReadAllKeyStatesAsync(JsonElement settings, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyDictionary<string, bool>> ReadAllKeyStatesAsync(JsonElement settings, CancellationToken cancellationToken)
     {
         var states = new Dictionary<string, bool>(ReadKeyStates(settings), StringComparer.OrdinalIgnoreCase);
         try
@@ -245,7 +245,7 @@ public sealed partial class AgentSlashCommands
     /// fetch failure and swallowed it into a silently short list, so the caller prints
     /// the reason and falls back to the providers the CLI has always known.
     /// </summary>
-    private async Task<(IReadOnlyList<(string Id, string Name)>? Providers, string? Error)> ReadModelsDevProvidersAsync(CancellationToken cancellationToken)
+    internal async Task<(IReadOnlyList<(string Id, string Name)>? Providers, string? Error)> ReadModelsDevProvidersAsync(CancellationToken cancellationToken)
     {
         try
         {

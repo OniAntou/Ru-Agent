@@ -29,6 +29,13 @@ def _sdk_required() -> list[str]:
     return _quoted(block.group(1))
 
 
+def _sdk_optional() -> list[str]:
+    source = (ROOT / "sdk/ru-agent/src/client.ts").read_text(encoding="utf-8")
+    block = re.search(r"OPTIONAL_BRIDGE_METHODS\s*=\s*\[(.*?)\]\s*as const", source, re.S)
+    assert block, "OPTIONAL_BRIDGE_METHODS not found"
+    return _quoted(block.group(1))
+
+
 def _fake_bridge_methods() -> list[str]:
     source = (ROOT / "sdk/ru-agent/test/fixtures/fake-bridge.mjs").read_text(encoding="utf-8")
     block = re.search(r"const METHODS\s*=\s*\[(.*?)\];", source, re.S)
@@ -57,10 +64,19 @@ def test_every_transport_method_the_sdk_calls_is_served_by_the_bridge() -> None:
 
 def test_every_method_the_sdk_calls_is_required_by_the_handshake() -> None:
     # A call the SDK can make without requiring its advertisement would fail only at the
-    # call, after a handshake that should have rejected the bridge.
+    # call, after a handshake that should have rejected the bridge. The one exception is
+    # a method the SDK names as optional, kept so older bridges still connect.
     calls = _sdk_calls()
-    missing = sorted(calls - set(_sdk_required()))
+    missing = sorted(calls - set(_sdk_required()) - set(_sdk_optional()))
     assert calls and not missing, f"SDK calls methods it does not require in the handshake: {missing}"
+
+
+def test_optional_sdk_methods_are_called_served_and_not_also_required() -> None:
+    optional = set(_sdk_optional())
+    assert optional, "OPTIONAL_BRIDGE_METHODS must not be empty while it exists"
+    assert not optional & set(_sdk_required())
+    assert not optional - _sdk_calls(), "an optional method the SDK never calls is stale"
+    assert not optional - set(_bridge_methods()), "an optional method the bridge does not serve"
 
 
 def test_the_sdk_test_bridge_advertises_exactly_the_real_bridge_methods() -> None:

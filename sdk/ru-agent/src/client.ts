@@ -33,6 +33,13 @@ const REQUIRED_BRIDGE_METHODS = [
   "policy.remove",
 ] as const;
 
+/**
+ * Methods the SDK calls but does not require, so it still connects to a bridge from
+ * before they existed; on such a bridge only that call fails, with method not found.
+ * Not checked at runtime: the contract test reads this list.
+ */
+const OPTIONAL_BRIDGE_METHODS = ["session.get", "model.list", "model.select", "reasoning.get", "reasoning.set"] as const;
+
 const HANDSHAKE_ERROR_MAX_CHARS = 256;
 
 function assertBridgeHandshake(handshake: Record<string, unknown>): void {

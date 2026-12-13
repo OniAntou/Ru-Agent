@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using RuAgent.Broker.Configuration;
 using RuAgent.Broker.Runtime;
+using RuAgent.Broker.Tests.Support;
 using RuAgent.Broker.Tools;
 using RuAgent.Broker.Tools.Terminal;
 using RuAgent.Protocol;
@@ -851,7 +852,7 @@ public sealed partial class ToolExecutionServiceTests
         finally
         {
             await service.DisposeAsync();
-            Directory.Delete(root, recursive: true);
+            TemporaryDirectories.DeleteEventually(root);
         }
     }
 

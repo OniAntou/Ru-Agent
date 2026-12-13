@@ -33,7 +33,7 @@ public sealed class AdapterConformanceTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            TemporaryDirectories.DeleteEventually(root);
         }
 
         Assert.False(Directory.Exists(root));

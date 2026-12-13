@@ -110,7 +110,7 @@ export const S = {
     ago: (n: number, unit: "m" | "h" | "d") => `${n}${unit} ago`,
     justNow: "just now",
     providerTitle: " Provider ",
-    providerSections: { built_in: "Providers", set_up: "Set up on models.dev", more: "More on models.dev" } as Record<string, string>,
+    providerSections: { signed_in: "Signed in", oauth: "OAuth", providers: "Providers" } as Record<string, string>,
     providerReady: "✓ ready",
     providerBrowser: "browser sign-in",
     providerCatalogUnavailable: "The models.dev list could not be read; showing the providers Ru knows.",

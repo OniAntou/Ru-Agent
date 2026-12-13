@@ -119,10 +119,16 @@ export function PickerPanel({
     remove.run(item).then(
       (kept) => {
         setNotice(null)
-        // A row that stays (a provider without its key) comes back changed; others go.
-        setData((d) =>
-          d ? { ...d, items: kept ? d.items.map((i) => (i.key === item.key ? kept : i)) : d.items.filter((i) => i.key !== item.key) } : d,
-        )
+        // A row that stays (a provider without its key) comes back changed, at the top
+        // of its new section if it moved; others go.
+        setData((d) => {
+          if (!d) return d
+          const rest = d.items.filter((i) => i.key !== item.key)
+          if (!kept) return { ...d, items: rest }
+          if (kept.section === item.section) return { ...d, items: d.items.map((i) => (i.key === item.key ? kept : i)) }
+          const at = rest.findIndex((i) => i.section === kept.section)
+          return { ...d, items: at < 0 ? [...rest, kept] : [...rest.slice(0, at), kept, ...rest.slice(at)] }
+        })
       },
       (e) => setNotice({ text: e instanceof Error ? e.message : String(e), tone: "err" }),
     )

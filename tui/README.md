@@ -56,7 +56,8 @@ the welcome screen shows the preset beside its key hints.
 Type `/` to list them; `↑↓` moves, `tab` completes, `enter` opens, `esc` clears.
 
 - `/model` picks the provider and model, grouped as the CLI's `/model` groups them.
-- `/provider` sets up a provider. A key provider asks for its key in a masked prompt
+- `/provider` sets up a provider, grouped as Signed in (a saved key or sign-in), OAuth
+  (browser sign-in) and Providers. A key provider asks for its key in a masked prompt
   (typed or pasted; it is sent to Ru's Host on this computer, saved in Windows
   Credential Manager and never shown again). The ChatGPT plan and OpenRouter sign in
   through the browser. `ctrl+d` twice removes a saved key. Then `/model` opens on its

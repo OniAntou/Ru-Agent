@@ -86,7 +86,7 @@ const TERMINAL = new Set(["completed", "failed", "cancelled", "interrupted"])
 export interface ProviderItem {
   choice: string
   label: string
-  section: "built_in" | "set_up" | "more"
+  section: "signed_in" | "oauth" | "providers"
   current: boolean
   has_key: boolean
   sign_in_only: boolean
@@ -254,10 +254,10 @@ export class ChatController {
   }
 
   /** Removes a saved key; resolves to the row's flags without it. */
-  async removeProvider(choice: string): Promise<Pick<ProviderItem, "has_key" | "can_sign_in">> {
+  async removeProvider(choice: string): Promise<Pick<ProviderItem, "has_key" | "can_sign_in" | "section">> {
     const result = await this.rpc.request("provider.remove", { choice })
     this.push("note", S.notes.providerRemoved(result?.display_name ?? choice))
-    return { has_key: false, can_sign_in: !!result?.can_sign_in }
+    return { has_key: false, can_sign_in: !!result?.can_sign_in, section: result?.section ?? "providers" }
   }
 
   signInStart(choice: string): Promise<{ url: string }> {

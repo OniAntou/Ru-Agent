@@ -80,7 +80,12 @@ export function panelFor(kind: PanelKind, chat: ChatController, scope?: string):
           run: async (item) => {
             const flags = await chat.removeProvider(item.key)
             const p = { ...(item.value as ProviderItem), ...flags }
-            return { ...item, value: p, detail: p.can_sign_in ? S.panel.providerBrowser : undefined }
+            return {
+              ...item,
+              value: p,
+              section: S.panel.providerSections[p.section] ?? p.section,
+              detail: p.can_sign_in ? S.panel.providerBrowser : undefined,
+            }
           },
           words: { key: S.panel.removeKey, confirm: S.panel.confirmRemoveKey, busy: S.panel.removingKey },
         },

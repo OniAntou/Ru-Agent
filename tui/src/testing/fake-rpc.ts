@@ -56,15 +56,15 @@ export function fakeRpc() {
             current: "models.dev:deepseek",
             catalog_unavailable: false,
             items: [
-              { choice: "chatgpt", label: "ChatGPT plan", section: "built_in", current: false, has_key: false, sign_in_only: true, key_optional: false, can_sign_in: true },
-              { choice: "models.dev:deepseek", label: "DeepSeek", section: "set_up", current: true, has_key: true, sign_in_only: false, key_optional: false, can_sign_in: false },
-              { choice: "models.dev:mistral", label: "Mistral", section: "more", current: false, has_key: false, sign_in_only: false, key_optional: false, can_sign_in: false },
+              { choice: "models.dev:deepseek", label: "DeepSeek", section: "signed_in", current: true, has_key: true, sign_in_only: false, key_optional: false, can_sign_in: false },
+              { choice: "chatgpt", label: "ChatGPT plan", section: "oauth", current: false, has_key: false, sign_in_only: true, key_optional: false, can_sign_in: true },
+              { choice: "models.dev:mistral", label: "Mistral", section: "providers", current: false, has_key: false, sign_in_only: false, key_optional: false, can_sign_in: false },
             ],
           }
         case "provider.select":
           return { choice: params.choice, display_name: params.choice === "chatgpt" ? "ChatGPT plan" : "Mistral", key_unchecked: false }
         case "provider.remove":
-          return { choice: params.choice, display_name: "DeepSeek", has_key: false, can_sign_in: false }
+          return { choice: params.choice, display_name: "DeepSeek", has_key: false, can_sign_in: false, section: "providers" }
         case "provider.signIn.start":
           return { choice: params.choice, url: "https://auth.openai.com/authorize?x=1" }
         case "provider.signIn.status":

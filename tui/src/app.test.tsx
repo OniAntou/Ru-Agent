@@ -564,14 +564,14 @@ test("esc in the key prompt goes back to the list and saves nothing", async () =
   await frameWith(t, "API key · Mistral")
   await t.mockInput.typeText("abc")
   t.mockInput.pressEscape()
-  await frameWith(t, "More on models.dev")
+  await frameWith(t, "OAuth")
   expect(rpc.calls.some((c) => c.method === "provider.select")).toBe(false)
 })
 
 test("a sign-in provider opens the browser flow and selects once signed in", async () => {
   const { rpc, t } = await setup()
   await openPanel(t, "/provider", "ChatGPT plan")
-  t.mockInput.pressArrow("up")
+  t.mockInput.pressArrow("down")
   await t.renderOnce()
   t.mockInput.pressEnter()
   await frameWith(t, "https://auth.openai.com/authorize?x=1")
@@ -588,5 +588,24 @@ test("ctrl+d twice removes a provider's key and keeps its row", async () => {
   t.mockInput.pressKey("d", { ctrl: true })
   await t.waitFor(() => rpc.calls.some((c) => c.method === "provider.remove"))
   const frame = await frameWith(t, "Removed the saved key for DeepSeek")
-  expect(frame).toContain("DeepSeek")
+  // Without its key it leaves Signed in for the top of Providers.
+  const rows = frame.split("\n")
+  // The transcript note names DeepSeek too; look inside the panel only.
+  const top = rows.findIndex((r) => r.includes("Provider ") && r.includes("╭"))
+  const at = (needle: string) => rows.findIndex((r, i) => i > top && r.includes(needle))
+  expect(at("Signed in")).toBe(-1)
+  expect(at("Providers")).toBeLessThan(at("DeepSeek"))
+  expect(at("DeepSeek")).toBeLessThan(at("Mistral"))
+})
+
+test("/provider groups rows as Signed in, OAuth and Providers", async () => {
+  const { t } = await setup()
+  const frame = await openPanel(t, "/provider", "Mistral")
+  const rows = frame.split("\n")
+  const at = (needle: string) => rows.findIndex((r) => r.includes(needle))
+  expect(at("Signed in")).toBeLessThan(at("DeepSeek"))
+  expect(at("DeepSeek")).toBeLessThan(at("OAuth"))
+  expect(at("OAuth")).toBeLessThan(at("ChatGPT plan"))
+  expect(at("ChatGPT plan")).toBeLessThan(at("Providers"))
+  expect(at("Providers")).toBeLessThan(at("Mistral"))
 })

@@ -1,0 +1,59 @@
+---
+date: 2026-12-14
+description: What a coding agent may do on your computer, how Ru's permission modes and approvals work, and where they stop. Ru has no operating-system sandbox.
+---
+
+# What can a coding agent do on your PC? Ru's answer, limits included
+
+*14 December 2026 · Ru 0.1.7 Preview*
+
+A coding agent edits files and runs commands on your machine. Before you give one that job, you should
+know what stops it and what does not.
+
+## There is no operating-system sandbox
+
+Terminal commands that Ru launches run **as your Windows user**. They can reach files outside the
+project and they can reach the network. Ru's permission modes decide what needs your approval; they do
+not confine a child process once it runs.
+
+We tried an AppContainer sandbox and
+[retired it](../adr/0015-retire-terminal-os-sandbox.md) in favour of coding reliability. If you need
+hard isolation, run the agent inside a virtual machine that holds nothing you care about.
+
+## Three modes
+
+| Mode | What it allows |
+| --- | --- |
+| `plan` | Read-only exploration. No terminal commands and no edits. |
+| `standard` | Work inside the project without asking. Paths and launch folders outside it ask first. |
+| `full_access` | Skips the asking, including for protected paths. Requests that are invalid on their face are still denied. |
+
+In `standard`, commands started from the project folder run **without a prompt**, unless one of your
+rules says to ask or the command is a long foreground one. A command can also read more than the folder
+it started in. That includes the file holding the token Ru's own apps use to
+approve requests. So in `standard` an approval prompt guards against mistakes, not against a command
+written to get around it. Use `plan` when commands must not run at all.
+
+`full_access` means what it says. A model that is compromised or misled by text it reads could change
+Ru's own records and rules, with no undo. The desktop app and the terminal both ask for explicit
+confirmation before turning it on.
+
+## What does hold
+
+- **You trust a folder before anything runs in it.** In the terminal UI, pressing Enter or Esc never
+  grants access.
+- **Text grants nothing.** Instruction files, skills, web pages and model output can shape what Ru
+  tries, but only the mode and your answers give permission.
+- **You can stop and review.** Each step appears in the conversation as it happens.
+- **Saved rules are yours to remove** with `ru agent policy list` and `ru agent policy remove`.
+
+## Choosing a mode
+
+Pick it in **Settings → General → Permission Preset** in the desktop app, or with `--preset` when you
+start the terminal UI. The mode belongs to the session.
+
+## Read more
+
+- [Permissions and approvals](../guide/permissions.md), including computer use and the browser
+- [Agent tools and truthful execution](../operations/agent-tools.md), the full contract
+- [Download Ru](https://github.com/OniAntou/Ru-Agent/releases)

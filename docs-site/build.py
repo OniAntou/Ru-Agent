@@ -304,6 +304,26 @@ def adr_navigation(staged_root: Path) -> list[dict[str, str]]:
     return entries
 
 
+def blog_navigation(staged_root: Path) -> list[dict[str, str]]:
+    """The blog index, then every post under ``docs/blog``, newest first by its ``date`` front matter."""
+    folder = staged_root / "docs" / "blog"
+    posts = []
+    for path in sorted(folder.glob("*.md")):
+        if path.name == "README.md":
+            continue
+        text = path.read_text(encoding="utf-8")
+        match = re.search(r"^date:\s*(\d{4}-\d{2}-\d{2})\s*$", text, flags=re.MULTILINE)
+        if not match or not re.search(r"^description:\s*\S", text, flags=re.MULTILINE):
+            raise ValueError(f"blog post {path.name} needs 'date: YYYY-MM-DD' and 'description:' front matter")
+        posts.append((match.group(1), path))
+    posts.sort(key=lambda post: post[0], reverse=True)
+    entries = [{title_of(path): path.relative_to(staged_root).as_posix()} for _date, path in posts]
+    index = folder / "README.md"
+    if index.is_file():
+        entries.insert(0, {"All posts": index.relative_to(staged_root).as_posix()})
+    return entries
+
+
 def navigation(staged_root: Path) -> list:
     def page(title: str, relative: str):
         return {title: relative} if (staged_root / relative).exists() else None
@@ -368,6 +388,10 @@ def navigation(staged_root: Path) -> list:
     decisions = adr_navigation(staged_root)
     if decisions:
         nav.append({"Decisions": decisions})
+    # Last, so that adding the blog leaves the manual's chapter numbers as they were.
+    posts = blog_navigation(staged_root)
+    if posts:
+        nav.append({"Blog": posts})
     return nav
 
 

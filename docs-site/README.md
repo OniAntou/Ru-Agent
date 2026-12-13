@@ -17,6 +17,9 @@ still builds and the cover shows its static fallback.
 
 - The menu is generated: the sections are listed in `build.py`, and the Decisions section reads
   `docs/adr` so a new ADR needs no edit.
+- `docs/blog/` holds the blog, the last section of the menu. Each post needs `date:` and `description:` front
+  matter and a line in `docs/blog/README.md`; posts are ordered newest first. A post states only what the
+  repository can back up, and keeps the stated scope of any measured number.
 - `docs/guide/` holds the task-oriented user guides (install, first task, permissions, terminal UI,
   teaching Ru, subagents, troubleshooting). They are written for users and must stay short and true to the
   behaviour documented in `docs/operations/` and the CLI README; the reference chapters keep the detail.

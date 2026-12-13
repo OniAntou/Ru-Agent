@@ -206,3 +206,37 @@ def test_stage_only_does_not_validate_or_touch_out(tmp_path, monkeypatch):
 
     assert sentinel.read_text(encoding="utf-8") == "do not delete"
     assert [entry.name for entry in victim.iterdir()] == ["keep.txt"]
+
+
+def test_blog_navigation_lists_the_index_then_posts_newest_first(tmp_path):
+    build = _load_build()
+    blog = tmp_path / "docs" / "blog"
+    blog.mkdir(parents=True)
+    (blog / "README.md").write_text("# Ru blog\n", encoding="utf-8")
+    (blog / "a-older.md").write_text("---\ndate: 2026-01-02\ndescription: Old.\n---\n\n# Older\n", encoding="utf-8")
+    (blog / "b-newer.md").write_text("---\ndate: 2026-03-04\ndescription: New.\n---\n\n# Newer\n", encoding="utf-8")
+
+    assert build.blog_navigation(tmp_path) == [
+        {"All posts": "docs/blog/README.md"},
+        {"Newer": "docs/blog/b-newer.md"},
+        {"Older": "docs/blog/a-older.md"},
+    ]
+
+
+def test_blog_navigation_refuses_a_post_without_front_matter(tmp_path):
+    build = _load_build()
+    blog = tmp_path / "docs" / "blog"
+    blog.mkdir(parents=True)
+    (blog / "undated.md").write_text("# Undated\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="undated.md"):
+        build.blog_navigation(tmp_path)
+
+
+def test_every_blog_post_is_listed_on_the_blog_index():
+    blog = ROOT / "docs" / "blog"
+    index = (blog / "README.md").read_text(encoding="utf-8")
+
+    missing = [path.name for path in blog.glob("*.md") if path.name != "README.md" and f"]({path.name})" not in index]
+
+    assert missing == []

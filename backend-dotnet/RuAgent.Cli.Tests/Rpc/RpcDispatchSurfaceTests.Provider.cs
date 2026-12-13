@@ -33,7 +33,25 @@ public sealed partial class RpcDispatchSurfaceTests
         Assert.All(items, item => Assert.False(string.IsNullOrEmpty(item!["choice"]!.GetValue<string>())));
         var chatgpt = items.Single(i => i!["choice"]!.GetValue<string>() == "chatgpt");
         Assert.True(chatgpt!["sign_in_only"]!.GetValue<bool>());
-        Assert.Equal("built_in", chatgpt["section"]!.GetValue<string>());
+        Assert.Equal("oauth", chatgpt["section"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Provider_list_puts_set_up_providers_first_then_browser_sign_ins()
+    {
+        var dispatcher = await CreateInitializedAsync(request => ProviderHost(request, r =>
+            r.RequestUri!.AbsolutePath == "/settings/models-dev-keys"
+                ? RpcTestHost.Json("{\"status\":\"ok\",\"provider_ids\":[\"kilo\"]}")
+                : null), []);
+
+        var result = await dispatcher.DispatchAsync(Req("provider.list"), CancellationToken.None);
+
+        var items = result!["items"]!.AsArray().Select(i => i!).ToList();
+        var sections = items.Select(i => i["section"]!.GetValue<string>()).ToList();
+        Assert.Equal(sections.OrderBy(s => Array.IndexOf(new[] { "signed_in", "oauth", "providers" }, s)), sections);
+        Assert.Equal("models.dev:kilo", items[0]["choice"]!.GetValue<string>());
+        Assert.Equal("oauth", items.Single(i => i["choice"]!.GetValue<string>() == "models.dev:openrouter")["section"]!.GetValue<string>());
+        Assert.Equal("providers", items.Single(i => i["choice"]!.GetValue<string>() == "openai")["section"]!.GetValue<string>());
     }
 
     [Fact]
@@ -248,5 +266,6 @@ public sealed partial class RpcDispatchSurfaceTests
         Assert.Contains("POST /settings/provider/remove", seen);
         Assert.False(result!["has_key"]!.GetValue<bool>());
         Assert.True(result["can_sign_in"]!.GetValue<bool>());
+        Assert.Equal("oauth", result["section"]!.GetValue<string>());
     }
 }

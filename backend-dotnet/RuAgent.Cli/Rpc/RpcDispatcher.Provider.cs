@@ -26,6 +26,15 @@ public sealed partial class RpcDispatcher
     /// </summary>
     private readonly HashSet<string> _signedIn = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The panel's sections, in order: set up, browser sign-in, everything else.</summary>
+    private static readonly string[] ProviderSections = ["signed_in", "oauth", "providers"];
+
+    private static bool CanSignInWithBrowser(ProviderCredentialTarget target) =>
+        target.SignInOnly || target.Choice == SettingsApiClient.OpenRouterChoice;
+
+    private static string ProviderSection(bool hasKey, bool canBrowse) =>
+        hasKey ? "signed_in" : canBrowse ? "oauth" : "providers";
+
     private sealed record ProviderSignIn(string Choice, CancellationTokenSource Cancel, Task<BrowserSignInResult> Flow);
 
     private async Task<JsonNode> ProviderListAsync(CancellationToken ct)
@@ -36,25 +45,31 @@ public sealed partial class RpcDispatcher
         var (catalog, error) = await commands.ReadModelsDevProvidersAsync(ct).ConfigureAwait(false);
         var current = AgentSlashCommands.ReadBackend(settings);
 
-        var items = new JsonArray();
+        var rows = new List<JsonObject>();
         foreach (var row in Tui.TuiSurfaces.ProviderChoices(current, states, catalog))
         {
             // Blank rows only space the CLI's list; sections say the same here.
             if (row.Value.Length == 0 || ProviderCredential.Resolve(row.Value) is not { } target) continue;
             var hasKey = states.TryGetValue(row.Value, out var present) && present;
             var isCurrent = string.Equals(row.Value, current, StringComparison.OrdinalIgnoreCase);
-            items.Add(new JsonObject
+            var canBrowse = CanSignInWithBrowser(target);
+            rows.Add(new JsonObject
             {
                 ["choice"] = row.Value,
                 ["label"] = row.Label,
-                ["section"] = !target.IsModelsDev ? "built_in" : hasKey || isCurrent ? "set_up" : "more",
+                ["section"] = ProviderSection(hasKey, canBrowse),
                 ["current"] = isCurrent,
                 ["has_key"] = hasKey,
                 ["sign_in_only"] = target.SignInOnly,
                 ["key_optional"] = target.KeyIsOptional,
-                ["can_sign_in"] = target.SignInOnly || !hasKey && row.Value == SettingsApiClient.OpenRouterChoice,
+                ["can_sign_in"] = target.SignInOnly || !hasKey && canBrowse,
             });
         }
+
+        // Set-up providers lead, then the browser sign-ins, then the rest, each in the CLI's order.
+        var items = new JsonArray(rows
+            .OrderBy(r => Array.IndexOf(ProviderSections, r["section"]!.GetValue<string>()))
+            .ToArray<JsonNode?>());
 
         return new JsonObject { ["current"] = current, ["items"] = items, ["catalog_unavailable"] = error is not null };
     }
@@ -128,7 +143,8 @@ public sealed partial class RpcDispatcher
             ["choice"] = provider.Choice,
             ["display_name"] = provider.DisplayName,
             ["has_key"] = false,
-            ["can_sign_in"] = provider.SignInOnly || provider.Choice == SettingsApiClient.OpenRouterChoice,
+            ["can_sign_in"] = CanSignInWithBrowser(provider),
+            ["section"] = ProviderSection(false, CanSignInWithBrowser(provider)),
         };
     }
 

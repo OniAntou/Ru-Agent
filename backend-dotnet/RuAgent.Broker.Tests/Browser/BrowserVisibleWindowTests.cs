@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using RuAgent.Broker.Tools.Browser;
+using RuAgent.Broker.Tests.Support;
 using Xunit;
 
 namespace RuAgent.Broker.Tests.Browser;
@@ -12,7 +13,7 @@ namespace RuAgent.Broker.Tests.Browser;
 /// browser shuts down. Windows are matched to browsers this test process started, so the user's
 /// own Edge or Firefox never counts.
 /// </summary>
-[Collection(nameof(BrowserPersistentProfileTests))]
+[Collection(RealBrowserCollection.Name)]
 public sealed class BrowserVisibleWindowTests
 {
     [BrowserFact]

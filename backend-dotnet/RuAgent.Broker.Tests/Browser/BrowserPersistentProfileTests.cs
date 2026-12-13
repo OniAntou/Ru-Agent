@@ -1,4 +1,5 @@
 using RuAgent.Broker.Tools.Browser;
+using RuAgent.Broker.Tests.Support;
 using Xunit;
 
 namespace RuAgent.Broker.Tests.Browser;
@@ -8,7 +9,7 @@ namespace RuAgent.Broker.Tests.Browser;
 /// cookie set in one browser process is there after a clean exit and a new launch, and a second
 /// Host cannot start the same profile at once. The profile root points at a temporary folder.
 /// </summary>
-[Collection(nameof(BrowserPersistentProfileTests))]
+[Collection(RealBrowserCollection.Name)]
 public sealed class BrowserPersistentProfileTests
 {
     [BrowserFact]
@@ -75,6 +76,3 @@ public sealed class BrowserPersistentProfileTests
         }
     }
 }
-
-[CollectionDefinition(nameof(BrowserPersistentProfileTests), DisableParallelization = true)]
-public sealed class BrowserPersistentProfileCollection;

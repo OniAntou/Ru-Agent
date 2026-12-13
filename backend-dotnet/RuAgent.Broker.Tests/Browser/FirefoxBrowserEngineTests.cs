@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using RuAgent.Broker.Tools.Browser;
+using RuAgent.Broker.Tests.Support;
 using Xunit;
 
 namespace RuAgent.Broker.Tests.Browser;
@@ -11,6 +12,7 @@ namespace RuAgent.Broker.Tests.Browser;
 /// installation is available. Firefox is launched headless with an ephemeral profile, so the
 /// tests only need a loopback page server and no network access.
 /// </summary>
+[Collection(RealBrowserCollection.Name)]
 public sealed class FirefoxBrowserEngineTests
 {
     private const string PageHtml = """

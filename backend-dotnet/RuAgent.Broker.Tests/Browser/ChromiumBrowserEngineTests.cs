@@ -2,11 +2,13 @@
 using System.Net.Sockets;
 using System.Text;
 using RuAgent.Broker.Tools.Browser;
+using RuAgent.Broker.Tests.Support;
 using Xunit;
 
 namespace RuAgent.Broker.Tests.Browser;
 
 /// <summary>Real Edge/Chrome checks for the CDP engine (ADR 0055); skipped when no browser exists.</summary>
+[Collection(RealBrowserCollection.Name)]
 public sealed class ChromiumBrowserEngineTests
 {
     private const string PageHtml = """

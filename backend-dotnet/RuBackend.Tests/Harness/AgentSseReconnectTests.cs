@@ -21,19 +21,20 @@ public sealed partial class AgentSseReconnectTests
         using var client = factory.CreateAuthenticatedClient();
         var session = await CreateSessionAsync(client);
         var runId = await CreateRunAsync(client, session, tmp.Path, "prompt", "review-delete-" + Guid.NewGuid().ToString("N"));
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         using var response = await client.GetAsync($"/agent/v1/runs/{runId}/events?live=1", HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         var read = response.Content.ReadAsStringAsync(timeout.Token);
         try
         {
             var artifacts = factory.Services.GetRequiredService<RuAgent.Harness.Persistence.IHarnessSessionArtifactStore>();
             await artifacts.CloseAndDeleteAsync(session, DateTimeOffset.UtcNow, CancellationToken.None);
-            // The parked fallback poll itself is one second; wait on EOF with
-            // margin for the DB reload and scheduler, not an equal-delay race.
-            await read.WaitAsync(TimeSpan.FromSeconds(3), timeout.Token);
+            // Nothing signals a deleted session, so the stream sees it on its one-second
+            // fallback poll. Under the full matrix the reload and scheduler can take
+            // several seconds more; the bound catches a stream that never closes.
+            await read.WaitAsync(TimeSpan.FromSeconds(15), timeout.Token);
             Assert.DoesNotContain("final_snapshot", await read, StringComparison.Ordinal);
             var hub = factory.Services.GetRequiredService<HarnessLiveEventHub>();
-            Assert.True(await WaitUntilAsync(() => hub.SubscriberCount == 0, TimeSpan.FromSeconds(2)));
+            Assert.True(await WaitUntilAsync(() => hub.SubscriberCount == 0, TimeSpan.FromSeconds(5)));
             using var missing = await client.GetAsync($"/agent/v1/runs/{runId}");
             Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         }

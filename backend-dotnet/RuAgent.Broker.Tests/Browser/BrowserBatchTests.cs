@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using RuAgent.Broker.Tools.Browser;
+using RuAgent.Broker.Tests.Support;
 using Xunit;
 
 namespace RuAgent.Broker.Tests.Browser;
@@ -8,6 +9,7 @@ namespace RuAgent.Broker.Tests.Browser;
 /// The <c>batch</c> action against a real browser: several page actions in one tool call
 /// (ADR 0055 amendment 2026-11-23), so an Agent turn does not pay one model step per action.
 /// </summary>
+[Collection(RealBrowserCollection.Name)]
 public sealed class BrowserBatchTests
 {
     [AnyBrowserFact]

@@ -1,8 +1,10 @@
 using RuAgent.Broker.Tools.Browser;
+using RuAgent.Broker.Tests.Support;
 using Xunit;
 
 namespace RuAgent.Broker.Tests.Browser;
 
+[Collection(RealBrowserCollection.Name)]
 public sealed class AutoBrowserEngineTests
 {
     [AnyBrowserFact]

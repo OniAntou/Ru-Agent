@@ -4,11 +4,13 @@ using System.Net.Sockets;
 using System.Text;
 using RuAgent.Broker.Tests.Browser;
 using RuAgent.Broker.Tools.Web;
+using RuAgent.Broker.Tests.Support;
 using Xunit;
 
 namespace RuAgent.Broker.Tests;
 
 /// <summary>web_fetch running a script-only page in a headless browser held to its own boundary.</summary>
+[Collection(RealBrowserCollection.Name)]
 public sealed class WebRenderTests
 {
     private const string Shell = "<html><head><title>App</title></head><body><div id='root'></div><script>boot()</script></body></html>";

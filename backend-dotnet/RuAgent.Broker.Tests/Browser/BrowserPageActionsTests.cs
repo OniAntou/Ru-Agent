@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using RuAgent.Broker.Tools;
 using RuAgent.Broker.Tools.Browser;
+using RuAgent.Broker.Tests.Support;
 using Xunit;
 
 namespace RuAgent.Broker.Tests.Browser;
@@ -13,6 +14,7 @@ namespace RuAgent.Broker.Tests.Browser;
 /// scroll, hover, dialogs, screenshots, uploads, history moves and popups as session tabs.
 /// Each engine family runs the same flow; a family that is not installed is skipped.
 /// </summary>
+[Collection(RealBrowserCollection.Name)]
 public sealed class BrowserPageActionsTests
 {
     private const string MainHtml = """

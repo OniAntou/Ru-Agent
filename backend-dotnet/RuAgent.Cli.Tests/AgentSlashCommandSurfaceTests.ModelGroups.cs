@@ -19,11 +19,16 @@ public sealed partial class AgentSlashCommandSurfaceTests
         return Json($"{{\"status\":\"ok\",\"catalog\":[{string.Join(',', entries)}]}}");
     }
 
-    private static string CombinedSettings(string backend, string model) =>
-        $"{{\"status\":\"ok\",\"backend\":\"{backend}\",\"model\":\"{model}\",\"has_openai_api_key\":false,\"has_anthropic_api_key\":false}}";
+    private static string CombinedSettings(string backend, string model, string customUrl = "http://localhost:8000/v1") =>
+        $"{{\"status\":\"ok\",\"backend\":\"{backend}\",\"model\":\"{model}\",\"has_openai_api_key\":false,\"has_anthropic_api_key\":false,\"custom_url\":\"{customUrl}\"}}";
 
     private static Func<HttpRequestMessage, Task<HttpResponseMessage>> TwoProviderHost(
         List<string> posted,
+        params string[] modelsDevKeys) => TwoProviderHost(posted, "http://localhost:8000/v1", modelsDevKeys);
+
+    private static Func<HttpRequestMessage, Task<HttpResponseMessage>> TwoProviderHost(
+        List<string> posted,
+        string customUrl,
         params string[] modelsDevKeys)
     {
         return async request =>
@@ -41,7 +46,7 @@ public sealed partial class AgentSlashCommandSurfaceTests
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
                         Content = new StringContent(
-                            CombinedSettings("models.dev:kilo", "kilo-model"),
+                            CombinedSettings("models.dev:kilo", "kilo-model", customUrl),
                             System.Text.Encoding.UTF8,
                             "application/json"),
                     };
@@ -103,6 +108,28 @@ public sealed partial class AgentSlashCommandSurfaceTests
         Assert.Equal("models.dev:opencode-go", saved.GetProperty("backend_choice").GetString());
         Assert.Equal("go-flash", saved.GetProperty("selected_model").GetString());
         Assert.Contains("✓ model: go-flash (OpenCode Go)", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("http://localhost:8000/v1", false)]
+    [InlineData("http://LOCALHOST:8000/v1/", false)]
+    [InlineData("http://localhost:1234/v1", true)]
+    public async Task Model_ListsTheCustomEndpointOnlyOnceItWasConfigured(string customUrl, bool listed)
+    {
+        var requested = new List<string>();
+        var host = TwoProviderHost([], customUrl, "kilo");
+        var commands = Create(new StringWriter(), request =>
+        {
+            requested.Add(Uri.UnescapeDataString(request.RequestUri!.PathAndQuery));
+            return host(request);
+        });
+
+        var reading = await commands.ReadModelCatalogAsync(
+            JsonDocument.Parse(CombinedSettings("models.dev:kilo", "kilo-model", customUrl)).RootElement,
+            CancellationToken.None);
+
+        Assert.Equal(listed, reading.Groups.Any(group => group.WireChoice == "custom"));
+        Assert.Equal(listed, requested.Contains("/models?backend=custom"));
     }
 
     [Fact]

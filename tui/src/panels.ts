@@ -1,17 +1,17 @@
 // The three settings panels as picker data. Each loader reads the bridge once;
 // each pick is one controller call.
-import type { ChatController, ModelGroup, ReasoningSnapshot, SessionSummary } from "./chat"
+import type { ChatController, ModelGroup, ProviderItem, ReasoningSnapshot, SessionSummary } from "./chat"
 import type { PickData, PickItem } from "./panel"
 import { S } from "./strings"
 
-export type PanelKind = "model" | "reasoning" | "sessions"
+export type PanelKind = "model" | "provider" | "reasoning" | "sessions"
 
 export interface PanelSpec {
   title: string
   load: () => Promise<PickData>
   pick: (item: PickItem) => void
   /** Rows this panel can delete: why one cannot go, and how to delete it. */
-  remove?: { refuse: (item: PickItem) => string | undefined; run: (item: PickItem) => Promise<void> }
+  remove?: { refuse: (item: PickItem) => string | undefined; run: (item: PickItem) => Promise<PickItem | void> }
 }
 
 export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
@@ -45,6 +45,35 @@ export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
         pick: (item) => {
           const { group, model } = item.value as { group: ModelGroup; model: string }
           void chat.selectModel(group, model)
+        },
+      }
+    case "provider":
+      return {
+        title: S.panel.providerTitle,
+        load: async () => {
+          const list = await chat.listProviders()
+          return {
+            note: list.catalog_unavailable ? S.panel.providerCatalogUnavailable : undefined,
+            items: list.items.map((p) => ({
+              key: p.choice,
+              label: p.label,
+              section: S.panel.providerSections[p.section] ?? p.section,
+              current: p.current,
+              detail: p.has_key ? S.panel.providerReady : p.can_sign_in ? S.panel.providerBrowser : undefined,
+              value: p,
+            })),
+          }
+        },
+        // The app takes the next step: a key prompt or a browser sign-in.
+        pick: () => {},
+        remove: {
+          refuse: (item) => ((item.value as ProviderItem).has_key ? undefined : S.panel.noSavedKey),
+          run: async (item) => {
+            await chat.removeProvider(item.key)
+            const p = { ...(item.value as ProviderItem), has_key: false }
+            p.can_sign_in = p.sign_in_only || p.choice === "models.dev:openrouter"
+            return { ...item, value: p, detail: p.can_sign_in ? S.panel.providerBrowser : undefined }
+          },
         },
       }
     case "reasoning": {

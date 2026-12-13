@@ -82,6 +82,23 @@ const OUTPUT_TAIL = 4096
 
 const TERMINAL = new Set(["completed", "failed", "cancelled", "interrupted"])
 
+/** provider.list: each provider with how it signs in and whether it is set up. */
+export interface ProviderItem {
+  choice: string
+  label: string
+  section: "built_in" | "set_up" | "more"
+  current: boolean
+  has_key: boolean
+  sign_in_only: boolean
+  key_optional: boolean
+  can_sign_in: boolean
+}
+export interface ProviderList {
+  current: string
+  items: ProviderItem[]
+  catalog_unavailable: boolean
+}
+
 /** model.list: providers in /model order; a failed catalog keeps its group. */
 export interface ModelGroup {
   backend: string
@@ -217,6 +234,40 @@ export class ChatController {
     if (!running) this.set({ model })
     this.push("note", S.notes.modelSet(model, group.display, running))
     void this.refreshSettings()
+  }
+
+  listProviders(): Promise<ProviderList> {
+    return this.rpc.request("provider.list")
+  }
+
+  /**
+   * Stores a key when given (the Host checks it first) and selects the provider. The key
+   * goes only into this request: it is never kept, logged or shown, and the bridge answers
+   * a failure with fixed text that does not quote it.
+   */
+  async selectProvider(choice: string, key?: string): Promise<boolean> {
+    const result = await this.call(() => this.rpc.request("provider.select", key ? { choice, key } : { choice }))
+    if (!result) return false
+    this.push("note", S.notes.providerSet(result.display_name ?? choice, !!result.key_unchecked, this.state.phase !== "idle"))
+    void this.refreshSettings()
+    return true
+  }
+
+  async removeProvider(choice: string) {
+    const result = await this.rpc.request("provider.remove", { choice })
+    this.push("note", S.notes.providerRemoved(result?.display_name ?? choice))
+  }
+
+  signInStart(choice: string): Promise<{ url: string }> {
+    return this.rpc.request("provider.signIn.start", { choice })
+  }
+
+  signInStatus(): Promise<{ state: string; message?: string }> {
+    return this.rpc.request("provider.signIn.status")
+  }
+
+  signInCancel() {
+    return this.rpc.request("provider.signIn.cancel").catch(() => undefined)
   }
 
   getReasoning(): Promise<ReasoningSnapshot> {

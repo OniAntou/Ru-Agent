@@ -18,7 +18,7 @@ export function fakeRpc() {
     },
     initialize: async () => ({
       protocolVersion: 1,
-      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "run.start"],
+      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start"],
     }),
     close: async () => {},
     async request(method: string, params: any = {}) {
@@ -49,6 +49,26 @@ export function fakeRpc() {
         case "model.select":
           model = params.model
           return { wire_choice: params.wireChoice, model }
+        case "provider.list":
+          return {
+            current: "models.dev:deepseek",
+            catalog_unavailable: false,
+            items: [
+              { choice: "chatgpt", label: "ChatGPT plan", section: "built_in", current: false, has_key: false, sign_in_only: true, key_optional: false, can_sign_in: true },
+              { choice: "models.dev:deepseek", label: "DeepSeek", section: "set_up", current: true, has_key: true, sign_in_only: false, key_optional: false, can_sign_in: false },
+              { choice: "models.dev:mistral", label: "Mistral", section: "more", current: false, has_key: false, sign_in_only: false, key_optional: false, can_sign_in: false },
+            ],
+          }
+        case "provider.select":
+          return { choice: params.choice, display_name: params.choice === "chatgpt" ? "ChatGPT plan" : "Mistral", key_unchecked: false }
+        case "provider.remove":
+          return { choice: params.choice, display_name: "DeepSeek" }
+        case "provider.signIn.start":
+          return { choice: params.choice, url: "https://auth.openai.com/authorize?x=1" }
+        case "provider.signIn.status":
+          return calls.filter((c) => c.method === "provider.signIn.status").length > 1 ? { state: "signed_in" } : { state: "pending" }
+        case "provider.signIn.cancel":
+          return { state: "canceled" }
         case "session.delete":
           return { status: "ok" }
         case "session.list":

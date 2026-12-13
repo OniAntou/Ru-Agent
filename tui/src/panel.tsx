@@ -41,7 +41,7 @@ export function PickerPanel({
   onPick: (item: PickItem) => void
   onClose: () => void
   maxRows: number
-  remove?: { refuse: (item: PickItem) => string | undefined; run: (item: PickItem) => Promise<void> }
+  remove?: { refuse: (item: PickItem) => string | undefined; run: (item: PickItem) => Promise<PickItem | void> }
 }) {
   const [data, setData] = useState<PickData | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -111,9 +111,12 @@ export function PickerPanel({
     arm(null)
     setNotice({ text: S.panel.deleting, tone: "muted" })
     remove.run(item).then(
-      () => {
+      (kept) => {
         setNotice(null)
-        setData((d) => (d ? { ...d, items: d.items.filter((i) => i.key !== item.key) } : d))
+        // A row that stays (a provider without its key) comes back changed; others go.
+        setData((d) =>
+          d ? { ...d, items: kept ? d.items.map((i) => (i.key === item.key ? kept : i)) : d.items.filter((i) => i.key !== item.key) } : d,
+        )
       },
       (e) => setNotice({ text: e instanceof Error ? e.message : String(e), tone: "err" }),
     )

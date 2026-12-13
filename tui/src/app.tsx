@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
 import { PickerPanel } from "./panel"
 import { type PanelKind, panelFor } from "./panels"
+import { type ProviderStep, ProviderStepPanel, stepFor } from "./provider"
+import type { ProviderItem } from "./chat"
 import { S } from "./strings"
 import { BAR, SPINNER, T, fmtDuration, fmtTokens, humanize } from "./theme"
 
@@ -64,6 +66,10 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   }, [quitArmed])
   const [slashIndex, setSlashIndex] = useState(0)
   const [panel, setPanel] = useState<PanelKind | null>(null)
+  // After a provider row: its key prompt or browser sign-in, shown in the panel's place.
+  const [providerStep, setProviderStep] = useState<ProviderStep | null>(null)
+  // A remount reloads the provider list after a step is cancelled.
+  const [panelLoad, setPanelLoad] = useState(0)
   // The highlighted button of the approval or trust card.
   const [choice, setChoice] = useState(0)
   // Earlier prompts of this transcript, newest last; -1 means the live draft.
@@ -100,7 +106,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
     // An unknown command keeps its text, so a typo can be fixed.
     if (!known) return chat.note(S.notes.unknownCommand(name))
     resetDraft()
-    const needs = { "/model": "model.list", "/reasoning": "reasoning.get", "/sessions": "session.get" }[known]
+    const needs = { "/model": "model.list", "/provider": "provider.list", "/reasoning": "reasoning.get", "/sessions": "session.get" }[known]
     if (needs && !chat.supports(needs)) return chat.note(S.notes.unsupported(known))
     if (known === "/sessions" && state.phase !== "idle") return chat.note(S.notes.sessionsWhileRunning)
     setPanel(known.slice(1) as PanelKind)
@@ -113,7 +119,10 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
 
   // An approval or trust question takes the bottom area over from a panel.
   useEffect(() => {
-    if (state.phase === "approval" || state.phase === "trust" || state.phase === "closed") setPanel(null)
+    if (state.phase === "approval" || state.phase === "trust" || state.phase === "closed") {
+      setPanel(null)
+      setProviderStep(null)
+    }
     // A stray enter must not grant anything: the cards start on deny / don't trust.
     setChoice(state.phase === "approval" ? 2 : 1)
   }, [state.phase])
@@ -265,15 +274,37 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
         {state.phase === "running" && <LiveLine state={state} tick={tick} />}
         {state.phase === "approval" && state.approval && <ApprovalCard state={state} choice={choice} />}
         {state.phase === "trust" && <TrustCard workspace={chat.workspace} choice={choice} />}
-        {panelSpec && (
+        {providerStep ? (
+          <ProviderStepPanel
+            step={providerStep}
+            chat={chat}
+            onDone={() => {
+              // A provider's own models: choose one now, as the CLI does.
+              setProviderStep(null)
+              setPanel("model")
+            }}
+            onCancel={() => {
+              setProviderStep(null)
+              setPanelLoad((n) => n + 1)
+            }}
+          />
+        ) : panelSpec && (
           <PickerPanel
-            key={panel}
+            key={`${panel}:${panelLoad}`}
             title={panelSpec.title}
             load={panelSpec.load}
             remove={panelSpec.remove}
             maxRows={Math.max(4, Math.min(12, height - 16))}
             onClose={() => setPanel(null)}
             onPick={(item) => {
+              if (panel === "provider") {
+                const p = item.value as ProviderItem
+                const mode = stepFor(p)
+                if (mode) return setProviderStep({ provider: p, mode })
+                setPanel(null)
+                void chat.selectProvider(p.choice).then((ok) => ok && setPanel("model"))
+                return
+              }
               setPanel(null)
               panelSpec.pick(item)
             }}

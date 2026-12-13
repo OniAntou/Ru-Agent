@@ -523,6 +523,68 @@ test("a bare slash, an arrow and enter open the highlighted panel", async () => 
   await frameWith(t, "/sessions")
   t.mockInput.pressArrow("down")
   t.mockInput.pressEnter()
-  await frameWith(t, "Reasoning")
+  await frameWith(t, "Provider")
   expect(rpc.calls.some((c) => c.method === "run.start")).toBe(false)
+})
+
+// --- /provider ------------------------------------------------------------------
+
+const FAKE_KEY = "sk-test-NEVER-ON-SCREEN-42"
+
+test("/provider takes a pasted key masked, saves it, then offers the models", async () => {
+  const { rpc, t } = await setup()
+  await openPanel(t, "/provider", "Mistral")
+  t.mockInput.pressArrow("down")
+  await t.renderOnce()
+  t.mockInput.pressArrow("down")
+  await t.renderOnce()
+  t.mockInput.pressEnter()
+  await frameWith(t, "API key · Mistral")
+  await t.mockInput.pasteBracketedText(FAKE_KEY + "\n")
+  const masked = await frameWith(t, "•".repeat(FAKE_KEY.length))
+  expect(masked).not.toContain(FAKE_KEY)
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "provider.select"))
+  expect(rpc.calls.find((c) => c.method === "provider.select")!.params).toEqual({ choice: "models.dev:mistral", key: FAKE_KEY })
+  const after = await frameWith(t, "Provider set to Mistral")
+  expect(after).not.toContain(FAKE_KEY)
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "model.list"))
+})
+
+test("esc in the key prompt goes back to the list and saves nothing", async () => {
+  const { rpc, t } = await setup()
+  await openPanel(t, "/provider", "Mistral")
+  t.mockInput.pressArrow("down")
+  await t.renderOnce()
+  t.mockInput.pressArrow("down")
+  await t.renderOnce()
+  t.mockInput.pressEnter()
+  await frameWith(t, "API key · Mistral")
+  await t.mockInput.typeText("abc")
+  t.mockInput.pressEscape()
+  await frameWith(t, "More on models.dev")
+  expect(rpc.calls.some((c) => c.method === "provider.select")).toBe(false)
+})
+
+test("a sign-in provider opens the browser flow and selects once signed in", async () => {
+  const { rpc, t } = await setup()
+  await openPanel(t, "/provider", "ChatGPT plan")
+  t.mockInput.pressArrow("up")
+  await t.renderOnce()
+  t.mockInput.pressEnter()
+  await frameWith(t, "https://auth.openai.com/authorize?x=1")
+  const until = Date.now() + 5000
+  while (!rpc.calls.some((c) => c.method === "provider.select") && Date.now() < until) await Bun.sleep(50)
+  expect(rpc.calls.find((c) => c.method === "provider.select")!.params).toEqual({ choice: "chatgpt" })
+})
+
+test("ctrl+d twice removes a provider's key and keeps its row", async () => {
+  const { rpc, t } = await setup()
+  await openPanel(t, "/provider", "DeepSeek")
+  t.mockInput.pressKey("d", { ctrl: true })
+  await frameWith(t, "ctrl+d again to delete")
+  t.mockInput.pressKey("d", { ctrl: true })
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "provider.remove"))
+  const frame = await frameWith(t, "Removed the saved key for DeepSeek")
+  expect(frame).toContain("DeepSeek")
 })

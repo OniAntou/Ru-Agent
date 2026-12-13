@@ -56,12 +56,17 @@ the welcome screen shows the preset beside its key hints.
 Type `/` to list them; `↑↓` moves, `tab` completes, `enter` opens, `esc` clears.
 
 - `/model` picks the provider and model, grouped as the CLI's `/model` groups them.
+- `/provider` sets up a provider. A key provider asks for its key in a masked prompt
+  (typed or pasted; it is sent to Ru's Host on this computer, saved in Windows
+  Credential Manager and never shown again). The ChatGPT plan and OpenRouter sign in
+  through the browser. `ctrl+d` twice removes a saved key. Then `/model` opens on its
+  models.
 - `/reasoning` picks the selected model's reasoning effort.
 - `/sessions` resumes an earlier session: its last messages show and the next prompt
   continues it, in the folder it last used.
 
 Each opens a filterable panel above the composer. Changes go through the bridge's
-`model.select` and `reasoning.set` and apply to the next run.
+`model.select`, `provider.*` and `reasoning.set` and apply to the next run.
 
 ## Known gaps
 

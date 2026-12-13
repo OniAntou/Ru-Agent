@@ -153,6 +153,16 @@ uninstall removes only the matching installation entry.
 Publishing the draft is a separate maintainer action. No package manager listing
 or published release is implied by this workflow.
 
+Publishing a release starts `.github/workflows/winget.yml`, which opens one
+winget-pkgs pull request per package (`OniAntou.Ru.Desktop`, `OniAntou.Ru.CLI`)
+with Microsoft's `wingetcreate`, pinned by version and SHA-256. It needs the
+`WINGET_TOKEN` secret: a classic personal access token of the winget-pkgs fork
+owner with the `public_repo` scope. Without the secret it only warns. A package
+not yet accepted into winget-pkgs is skipped, because the first version of each
+is submitted by hand; a version already listed is skipped too. Run it from the
+Actions tab with a version to resubmit. Microsoft reviews each pull request
+before winget offers the version.
+
 `scripts/installer_local_smoke.ps1` supplies a workspace-only native test variant:
 a separate test AppId, no uninstall registration, shortcuts, PATH changes or GUI
 launch. It checks file installation, lock refusal, helper handoff, owned-file

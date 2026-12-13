@@ -1,0 +1,85 @@
+name: Winget
+
+# Submits the winget-pkgs update for each package once a release is published (the release
+# workflow only makes a draft; publishing it is the maintainer's step). One pull request per
+# package, as winget-pkgs accepts one manifest per pull request. The token is a classic PAT of
+# the fork owner with the public_repo scope, stored as the WINGET_TOKEN secret; GITHUB_TOKEN
+# cannot open pull requests on microsoft/winget-pkgs.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published release version without v (for example 0.1.7-preview.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winget
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      WINGETCREATE_VERSION: '1.28.1.0'
+      WINGETCREATE_SHA256: '63D980BA79E97042395BD6EB5992C2DB9E01E9E7A8A22958A95C288F27310413'
+    steps:
+      - name: Submit winget-pkgs updates
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = if ($env:INPUT_VERSION) { $env:INPUT_VERSION } else { $env:GITHUB_REF_NAME.TrimStart('v') }
+          if ($version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?\z') { throw 'Invalid release version' }
+          if (-not $env:WINGET_TOKEN) {
+            Write-Output '::warning::WINGET_TOKEN is not set; no winget-pkgs update was submitted.'
+            return
+          }
+
+          $release = gh release view "v$version" --repo $env:GITHUB_REPOSITORY --json isDraft,publishedAt | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $release.isDraft) { throw "Release v$version is not published" }
+          $releaseDate = ([datetime]$release.publishedAt).ToUniversalTime().ToString('yyyy-MM-dd')
+
+          $tool = Join-Path $env:RUNNER_TEMP 'wingetcreate.exe'
+          gh release download "v$env:WINGETCREATE_VERSION" --repo microsoft/winget-create --pattern wingetcreate.exe --output $tool --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download wingetcreate' }
+          if ((Get-FileHash $tool -Algorithm SHA256).Hash -ne $env:WINGETCREATE_SHA256) { throw 'wingetcreate hash mismatch' }
+          # wingetcreate targets .NET 9; the runner's newer runtime runs it.
+          $env:DOTNET_ROLL_FORWARD = 'Major'
+
+          foreach ($product in 'CLI', 'Desktop') {
+            $id = "OniAntou.Ru.$product"
+            $packagePath = "repos/microsoft/winget-pkgs/contents/manifests/o/OniAntou/Ru/$product"
+            gh api $packagePath --silent 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              # The first version is submitted by hand; updates start once it is merged.
+              Write-Output "::warning::$id is not in winget-pkgs yet; skipped."
+              continue
+            }
+            gh api "$packagePath/$version" --silent 2>$null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Output "$id $version is already in winget-pkgs; skipped."
+              continue
+            }
+
+            $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/Ru-$product-$version-win-x64-Setup.exe"
+            & $tool update $id `
+              --version $version `
+              --display-version $version `
+              --urls $url `
+              --release-notes-url "https://github.com/$env:GITHUB_REPOSITORY/releases/tag/v$version" `
+              --release-date $releaseDate `
+              --prtitle "Update: $id to $version" `
+              --submit `
+              --no-open `
+              --token $env:WINGET_TOKEN
+            if ($LASTEXITCODE -ne 0) { throw "wingetcreate failed for $id" }
+          }

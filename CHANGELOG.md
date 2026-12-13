@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **ci(winget)**: Publishing a release now opens a winget-pkgs pull request for each of `OniAntou.Ru.Desktop` and `OniAntou.Ru.CLI` with Microsoft's `wingetcreate`, pinned by version and SHA-256. It needs the `WINGET_TOKEN` secret and skips a package winget-pkgs does not list yet.
 - **ci(docs)**: Publishing a release now rebuilds the documentation site from `dev`, so its download page offers the new release without a manual run.
 
 ## [0.1.7-preview.1] - 2026-12-13

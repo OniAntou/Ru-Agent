@@ -253,9 +253,11 @@ export class ChatController {
     return true
   }
 
-  async removeProvider(choice: string) {
+  /** Removes a saved key; resolves to the row's flags without it. */
+  async removeProvider(choice: string): Promise<Pick<ProviderItem, "has_key" | "can_sign_in">> {
     const result = await this.rpc.request("provider.remove", { choice })
     this.push("note", S.notes.providerRemoved(result?.display_name ?? choice))
+    return { has_key: false, can_sign_in: !!result?.can_sign_in }
   }
 
   signInStart(choice: string): Promise<{ url: string }> {

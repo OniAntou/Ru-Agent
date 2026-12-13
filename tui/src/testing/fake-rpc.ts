@@ -42,6 +42,8 @@ export function fakeRpc() {
               { backend: "OpenAI", wire_choice: "openai", display: "OpenAI", current: true, error: null,
                 models: [{ id: "gpt-b", supported: true }, { id: "gpt-old", supported: false }, { id: "gpt-c", supported: true }] },
               { backend: "Anthropic", wire_choice: "anthropic", display: "Anthropic", current: false, error: "HTTP 401", models: [] },
+              { backend: "models.dev:mistral", wire_choice: "models.dev:mistral", display: "Mistral", current: false, error: null,
+                models: [{ id: "mistral-large", supported: true }] },
             ],
           }
         case "reasoning.get":
@@ -62,7 +64,7 @@ export function fakeRpc() {
         case "provider.select":
           return { choice: params.choice, display_name: params.choice === "chatgpt" ? "ChatGPT plan" : "Mistral", key_unchecked: false }
         case "provider.remove":
-          return { choice: params.choice, display_name: "DeepSeek" }
+          return { choice: params.choice, display_name: "DeepSeek", has_key: false, can_sign_in: false }
         case "provider.signIn.start":
           return { choice: params.choice, url: "https://auth.openai.com/authorize?x=1" }
         case "provider.signIn.status":

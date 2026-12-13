@@ -37,7 +37,7 @@ export const S = {
     ["tab", "switch standard / plan (read-only planning)"],
     ["esc", "stop the running turn"],
     ["pgup pgdn", "scroll the conversation"],
-    ["/", "model, reasoning effort, earlier sessions"],
+    ["/", "model, provider, reasoning effort, sessions"],
   ] as [string, string][],
   keys: {
     approval: [["←→", "choose"], ["enter", "confirm"], ["1/2/3", "pick"], ["esc", "deny"]] as [string, string][],
@@ -131,6 +131,9 @@ export const S = {
     deleteKey: ["ctrl+d", "delete"] as [string, string],
     confirmDelete: (title: string) => `Delete "${title}"? ctrl+d again to delete, any other key keeps it.`,
     deleting: "Deleting…",
+    removeKey: ["ctrl+d", "remove key"] as [string, string],
+    confirmRemoveKey: (provider: string) => `Remove the saved key for ${provider}? ctrl+d again to remove, any other key keeps it.`,
+    removingKey: "Removing the key…",
     cantDeleteOpen: "This session is open here; start another before deleting it.",
     cantDeleteRunning: "Ru is still working in this session; wait or stop it first.",
   },

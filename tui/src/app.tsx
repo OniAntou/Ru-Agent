@@ -70,12 +70,22 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const [providerStep, setProviderStep] = useState<ProviderStep | null>(null)
   // A remount reloads the provider list after a step is cancelled.
   const [panelLoad, setPanelLoad] = useState(0)
+  // The backend /provider just chose: the model panel then lists its models alone.
+  const [modelScope, setModelScope] = useState<string | undefined>(undefined)
+  // Read by late callbacks: a provider chosen while an approval came up opens nothing.
+  const phaseRef = useRef(state.phase)
+  phaseRef.current = state.phase
+  const openModelsFor = (choice: string) => {
+    if (phaseRef.current !== "idle" && phaseRef.current !== "running") return
+    setModelScope(choice)
+    setPanel("model")
+  }
   // The highlighted button of the approval or trust card.
   const [choice, setChoice] = useState(0)
   // Earlier prompts of this transcript, newest last; -1 means the live draft.
   const [historyAt, setHistoryAt] = useState(-1)
   const history = state.entries.filter((e) => e.role === "user").map((e) => e.text)
-  const panelSpec = useMemo(() => (panel ? panelFor(panel, chat) : null), [panel, chat])
+  const panelSpec = useMemo(() => (panel ? panelFor(panel, chat, panel === "model" ? modelScope : undefined) : null), [panel, chat, modelScope])
   // Suggestions show while the draft is a bare command word.
   const slash = /^\/[^\s]*$/.test(draft) ? S.commands.filter(([name]) => name.startsWith(draft.toLowerCase())) : []
   const slashOpen = slash.length > 0 && !panel
@@ -109,6 +119,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
     const needs = { "/model": "model.list", "/provider": "provider.list", "/reasoning": "reasoning.get", "/sessions": "session.get" }[known]
     if (needs && !chat.supports(needs)) return chat.note(S.notes.unsupported(known))
     if (known === "/sessions" && state.phase !== "idle") return chat.note(S.notes.sessionsWhileRunning)
+    setModelScope(undefined)
     setPanel(known.slice(1) as PanelKind)
   }
 
@@ -280,8 +291,9 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
             chat={chat}
             onDone={() => {
               // A provider's own models: choose one now, as the CLI does.
+              const choice = providerStep.provider.choice
               setProviderStep(null)
-              setPanel("model")
+              openModelsFor(choice)
             }}
             onCancel={() => {
               setProviderStep(null)
@@ -302,7 +314,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                 const mode = stepFor(p)
                 if (mode) return setProviderStep({ provider: p, mode })
                 setPanel(null)
-                void chat.selectProvider(p.choice).then((ok) => ok && setPanel("model"))
+                void chat.selectProvider(p.choice).then((ok) => ok && openModelsFor(p.choice))
                 return
               }
               setPanel(null)

@@ -41,7 +41,13 @@ export function PickerPanel({
   onPick: (item: PickItem) => void
   onClose: () => void
   maxRows: number
-  remove?: { refuse: (item: PickItem) => string | undefined; run: (item: PickItem) => Promise<PickItem | void> }
+  remove?: {
+    refuse: (item: PickItem) => string | undefined
+    /** Resolves to the row's new form when it stays, or nothing when it goes. */
+    run: (item: PickItem) => Promise<PickItem | void>
+    /** What ctrl+d does here; a session is deleted by default. */
+    words?: { key: [string, string]; confirm: (label: string) => string; busy: string }
+  }
 }) {
   const [data, setData] = useState<PickData | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -106,10 +112,10 @@ export function PickerPanel({
     if (refusal) return setNotice({ text: refusal, tone: "err" })
     if (armedRef.current !== item.key) {
       arm(item.key)
-      return setNotice({ text: S.panel.confirmDelete(item.label), tone: "warn" })
+      return setNotice({ text: (remove.words?.confirm ?? S.panel.confirmDelete)(item.label), tone: "warn" })
     }
     arm(null)
-    setNotice({ text: S.panel.deleting, tone: "muted" })
+    setNotice({ text: remove.words?.busy ?? S.panel.deleting, tone: "muted" })
     remove.run(item).then(
       (kept) => {
         setNotice(null)
@@ -205,7 +211,7 @@ export function PickerPanel({
         )}
       </box>
       <text marginTop={1}>
-        {(remove ? [...S.panel.keys, S.panel.deleteKey] : S.panel.keys).map(([k, label], i, keys) => (
+        {(remove ? [...S.panel.keys, remove.words?.key ?? S.panel.deleteKey] : S.panel.keys).map(([k, label], i, keys) => (
           <span key={k}>
             <span fg={T.muted}>{k}</span>
             <span fg={T.faint}>{` ${label}${i < keys.length - 1 ? "   " : ""}`}</span>

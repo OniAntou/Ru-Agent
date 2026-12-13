@@ -11,10 +11,17 @@ export interface PanelSpec {
   load: () => Promise<PickData>
   pick: (item: PickItem) => void
   /** Rows this panel can delete: why one cannot go, and how to delete it. */
-  remove?: { refuse: (item: PickItem) => string | undefined; run: (item: PickItem) => Promise<PickItem | void> }
+  remove?: {
+    refuse: (item: PickItem) => string | undefined
+    /** Resolves to the row's new form when it stays, or nothing when it goes. */
+    run: (item: PickItem) => Promise<PickItem | void>
+    /** What ctrl+d does here; a session is deleted by default. */
+    words?: { key: [string, string]; confirm: (label: string) => string; busy: string }
+  }
 }
 
-export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
+/** `scope`: a backend whose models alone the model panel lists, after /provider chose it. */
+export function panelFor(kind: PanelKind, chat: ChatController, scope?: string): PanelSpec {
   switch (kind) {
     case "model":
       return {
@@ -22,8 +29,10 @@ export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
         load: async () => {
           const catalog = await chat.listModels()
           if (catalog.groups.length === 0) return { items: [], note: S.panel.modelNone }
+          const scoped = scope ? catalog.groups.filter((g) => g.wire_choice === scope || g.backend === scope) : []
+          const groups = scoped.length > 0 ? scoped : catalog.groups
           const items: PickItem[] = []
-          catalog.groups.forEach((group, g) => {
+          groups.forEach((group, g) => {
             const section = group.error ? `${group.display} · ${group.error}` : group.display
             for (const m of group.models) {
               items.push({
@@ -69,11 +78,11 @@ export function panelFor(kind: PanelKind, chat: ChatController): PanelSpec {
         remove: {
           refuse: (item) => ((item.value as ProviderItem).has_key ? undefined : S.panel.noSavedKey),
           run: async (item) => {
-            await chat.removeProvider(item.key)
-            const p = { ...(item.value as ProviderItem), has_key: false }
-            p.can_sign_in = p.sign_in_only || p.choice === "models.dev:openrouter"
+            const flags = await chat.removeProvider(item.key)
+            const p = { ...(item.value as ProviderItem), ...flags }
             return { ...item, value: p, detail: p.can_sign_in ? S.panel.providerBrowser : undefined }
           },
+          words: { key: S.panel.removeKey, confirm: S.panel.confirmRemoveKey, busy: S.panel.removingKey },
         },
       }
     case "reasoning": {

@@ -548,7 +548,9 @@ test("/provider takes a pasted key masked, saves it, then offers the models", as
   expect(rpc.calls.find((c) => c.method === "provider.select")!.params).toEqual({ choice: "models.dev:mistral", key: FAKE_KEY })
   const after = await frameWith(t, "Provider set to Mistral")
   expect(after).not.toContain(FAKE_KEY)
-  await t.waitFor(() => rpc.calls.some((c) => c.method === "model.list"))
+  // The model panel lists the new provider's models alone.
+  const models = await frameWith(t, "mistral-large")
+  expect(models).not.toContain("gpt-c")
 })
 
 test("esc in the key prompt goes back to the list and saves nothing", async () => {
@@ -582,7 +584,7 @@ test("ctrl+d twice removes a provider's key and keeps its row", async () => {
   const { rpc, t } = await setup()
   await openPanel(t, "/provider", "DeepSeek")
   t.mockInput.pressKey("d", { ctrl: true })
-  await frameWith(t, "ctrl+d again to delete")
+  await frameWith(t, "ctrl+d again to remove")
   t.mockInput.pressKey("d", { ctrl: true })
   await t.waitFor(() => rpc.calls.some((c) => c.method === "provider.remove"))
   const frame = await frameWith(t, "Removed the saved key for DeepSeek")

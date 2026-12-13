@@ -147,3 +147,106 @@ public sealed partial class RpcDispatchSurfaceTests
         Assert.Equal("sign_in_unsupported", error.RuCode);
     }
 }
+
+public sealed partial class RpcDispatchSurfaceTests
+{
+    private static Func<HttpRequestMessage, HttpResponseMessage?> SignInRoutes(string flowState) => r => r.RequestUri!.AbsolutePath switch
+    {
+        "/settings/provider/sign-in" => RpcTestHost.Json(
+            "{\"status\":\"ok\",\"flow_id\":\"flow_1\",\"authorize_url\":\"https://auth.openai.com/authorize?x=1\"}"),
+        "/settings/provider/sign-in/flow_1" => RpcTestHost.Json($"{{\"status\":\"ok\",\"state\":\"{flowState}\"}}"),
+        "/settings/provider/sign-in/flow_1/cancel" => RpcTestHost.Json("{\"status\":\"ok\"}"),
+        _ => null,
+    };
+
+    private static async Task<string> SettleSignInAsync(RpcDispatcher dispatcher)
+    {
+        var until = DateTime.UtcNow.AddSeconds(10);
+        while (true)
+        {
+            var status = await dispatcher.DispatchAsync(Req("provider.signIn.status"), CancellationToken.None);
+            var state = status!["state"]!.GetValue<string>();
+            if (state != "pending" || DateTime.UtcNow > until) return state;
+            await Task.Delay(100);
+        }
+    }
+
+    [Fact]
+    public async Task ChatGpt_is_selected_only_after_it_signed_in()
+    {
+        List<string> seen = [];
+        var dispatcher = await CreateInitializedAsync(r => ProviderHost(r, SignInRoutes("signed_in")), seen);
+        dispatcher.BrowserOpener = _ => { };
+
+        var refused = await Assert.ThrowsAsync<RpcDispatchException>(() =>
+            dispatcher.DispatchAsync(Req("provider.select", "{\"choice\":\"chatgpt\"}"), CancellationToken.None));
+        Assert.Equal("sign_in_required", refused.RuCode);
+
+        await dispatcher.DispatchAsync(Req("provider.signIn.start", "{\"choice\":\"chatgpt\"}"), CancellationToken.None);
+        Assert.Equal("signed_in", await SettleSignInAsync(dispatcher));
+        var selected = await dispatcher.DispatchAsync(Req("provider.select", "{\"choice\":\"chatgpt\"}"), CancellationToken.None);
+
+        Assert.Equal("chatgpt", selected!["choice"]!.GetValue<string>());
+        Assert.Contains("POST /settings", seen);
+    }
+
+    [Fact]
+    public async Task A_browser_that_cannot_open_still_hands_back_the_address()
+    {
+        var dispatcher = await CreateInitializedAsync(r => ProviderHost(r, SignInRoutes("signed_in")), []);
+        dispatcher.BrowserOpener = _ => throw new InvalidOperationException("no browser");
+
+        var started = await dispatcher.DispatchAsync(Req("provider.signIn.start", "{\"choice\":\"chatgpt\"}"), CancellationToken.None);
+
+        Assert.Equal("https://auth.openai.com/authorize?x=1", started!["url"]!.GetValue<string>());
+        Assert.Equal("signed_in", await SettleSignInAsync(dispatcher));
+    }
+
+    [Fact]
+    public async Task Cancel_ends_the_hosts_sign_in_flow()
+    {
+        List<string> seen = [];
+        var dispatcher = await CreateInitializedAsync(r => ProviderHost(r, SignInRoutes("pending")), seen);
+        dispatcher.BrowserOpener = _ => { };
+
+        await dispatcher.DispatchAsync(Req("provider.signIn.start", "{\"choice\":\"chatgpt\"}"), CancellationToken.None);
+        var canceled = await dispatcher.DispatchAsync(Req("provider.signIn.cancel"), CancellationToken.None);
+
+        Assert.Equal("canceled", canceled!["state"]!.GetValue<string>());
+        Assert.Contains("POST /settings/provider/sign-in/flow_1/cancel", seen);
+        var none = await Assert.ThrowsAsync<RpcDispatchException>(() =>
+            dispatcher.DispatchAsync(Req("provider.signIn.status"), CancellationToken.None));
+        Assert.Equal("no_sign_in", none.RuCode);
+    }
+
+    [Fact]
+    public async Task Starting_again_cancels_the_flow_in_progress()
+    {
+        List<string> seen = [];
+        var dispatcher = await CreateInitializedAsync(r => ProviderHost(r, SignInRoutes("pending")), seen);
+        dispatcher.BrowserOpener = _ => { };
+
+        await dispatcher.DispatchAsync(Req("provider.signIn.start", "{\"choice\":\"chatgpt\"}"), CancellationToken.None);
+        await dispatcher.DispatchAsync(Req("provider.signIn.start", "{\"choice\":\"chatgpt\"}"), CancellationToken.None);
+
+        Assert.Contains("POST /settings/provider/sign-in/flow_1/cancel", seen);
+        await dispatcher.DispatchAsync(Req("provider.signIn.cancel"), CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Remove_drops_the_key_and_reports_the_rows_new_flags()
+    {
+        List<string> seen = [];
+        var dispatcher = await CreateInitializedAsync(r => ProviderHost(r, req =>
+            req.RequestUri!.AbsolutePath == "/settings/provider/remove"
+                ? RpcTestHost.Json("{\"status\":\"success\",\"message\":\"removed\"}")
+                : null), seen);
+
+        var result = await dispatcher.DispatchAsync(
+            Req("provider.remove", "{\"choice\":\"models.dev:openrouter\"}"), CancellationToken.None);
+
+        Assert.Contains("POST /settings/provider/remove", seen);
+        Assert.False(result!["has_key"]!.GetValue<bool>());
+        Assert.True(result["can_sign_in"]!.GetValue<bool>());
+    }
+}

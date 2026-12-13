@@ -20,6 +20,12 @@ public sealed partial class RpcDispatcher
 
     private ProviderSignIn? _signIn;
 
+    /// <summary>
+    /// Providers this bridge saw sign in. Settings can trail the sign-in by a moment; the
+    /// CLI selects right after it too, without reading the key state again.
+    /// </summary>
+    private readonly HashSet<string> _signedIn = new(StringComparer.OrdinalIgnoreCase);
+
     private sealed record ProviderSignIn(string Choice, CancellationTokenSource Cancel, Task<BrowserSignInResult> Flow);
 
     private async Task<JsonNode> ProviderListAsync(CancellationToken ct)
@@ -68,7 +74,8 @@ public sealed partial class RpcDispatcher
             var settings = await _settingsClient.GetAsync(ct).ConfigureAwait(false);
             var states = await new AgentSlashCommands(_settingsClient, TextWriter.Null, TextWriter.Null)
                 .ReadAllKeyStatesAsync(settings, ct).ConfigureAwait(false);
-            var hasKey = states.TryGetValue(provider.Choice, out var present) && present;
+            var hasKey = states.TryGetValue(provider.Choice, out var present) && present
+                || _signedIn.Contains(provider.Choice);
             if (provider.SignInOnly ? !hasKey : key.Length == 0 && !hasKey && !provider.KeyIsOptional)
             {
                 throw provider.SignInOnly
@@ -114,7 +121,15 @@ public sealed partial class RpcDispatcher
         var provider = ProviderCredential.Resolve(RequireString(request, "choice", 128))
             ?? throw Refuse("invalid_provider", "invalid_provider: use a provider from provider.list.");
         await _settingsClient.RemoveProviderAsync(provider.Choice, ct).ConfigureAwait(false);
-        return new JsonObject { ["choice"] = provider.Choice, ["display_name"] = provider.DisplayName };
+        _signedIn.Remove(provider.Choice);
+        // The row stays in the list without its key; these are its flags now.
+        return new JsonObject
+        {
+            ["choice"] = provider.Choice,
+            ["display_name"] = provider.DisplayName,
+            ["has_key"] = false,
+            ["can_sign_in"] = provider.SignInOnly || provider.Choice == SettingsApiClient.OpenRouterChoice,
+        };
     }
 
     /// <summary>
@@ -134,7 +149,15 @@ public sealed partial class RpcDispatcher
         Task OpenBrowser(Uri uri)
         {
             opened.TrySetResult(uri);
-            BrowserOpener(uri);
+            try
+            {
+                BrowserOpener(uri);
+            }
+            catch (Exception)
+            {
+                // No browser opened: the client shows the address to visit instead.
+            }
+
             return Task.CompletedTask;
         }
 
@@ -162,6 +185,7 @@ public sealed partial class RpcDispatcher
         signIn.Cancel.Dispose();
         var result = signIn.Flow.IsCompletedSuccessfully ? signIn.Flow.Result : null;
         var state = result?.State ?? (signIn.Flow.IsCanceled ? "canceled" : "failed");
+        if (result?.SignedIn == true) _signedIn.Add(signIn.Choice);
         var message = result is null
             ? "The sign-in did not complete. Try again."
             : signIn.Choice == "chatgpt"

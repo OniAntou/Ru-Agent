@@ -8,7 +8,7 @@ public sealed partial class MarkdownBlock
 {
     private sealed record RenderedBlock(MarkdownRenderKey Key, Paragraph[] Paragraphs,
         List<(FrameworkElement Element, double Inset)> Embedded, bool Settled, List<QuoteSpan> Quotes,
-        Run[] CodeRuns);
+        Run[] CodeRuns, bool IsChoices);
 
     private readonly List<RenderedBlock> _renderedBlocks = [];
 
@@ -37,7 +37,9 @@ public sealed partial class MarkdownBlock
                     ? new ReplyWidgets(label => ChoiceSelected?.Invoke(this, new ReplyChoiceEventArgs(label)), () => ChoicesOpen)
                     : null);
             var paragraphs = renderer.BuildBlocks(document[index], 0).ToArray();
-            staged.Add(new(keys[index], paragraphs, embedded, settled, quotes, InlineCodeRuns(paragraphs)));
+            bool choices = document[index] is FencedCodeBlock { Parent: MarkdownDocument } fence
+                && Services.ReplyChoices.IsChoices(fence.Info);
+            staged.Add(new(keys[index], paragraphs, embedded, settled, quotes, InlineCodeRuns(paragraphs), choices));
         }
 
         int paragraphCount = _renderedBlocks.Take(retained).Sum(row => row.Paragraphs.Length);

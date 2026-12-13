@@ -25,26 +25,17 @@ namespace RuApp.Controls
         /// </summary>
         private sealed partial class ReplyChoicesRow : Grid
         {
-            private readonly ContentControl _buttons;
-
             public ReplyChoicesRow(UIElement buttons)
             {
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
                 ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Arrow);
-                _buttons = new ContentControl
+                Children.Add(new ContentControl
                 {
                     Content = buttons,
                     HorizontalContentAlignment = HorizontalAlignment.Stretch,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     IsTabStop = false,
-                };
-                Children.Add(_buttons);
-            }
-
-            /// <summary>Whether the replies can still be clicked.</summary>
-            public bool Open
-            {
-                set => _buttons.IsEnabled = value;
+                });
             }
         }
 
@@ -56,6 +47,18 @@ namespace RuApp.Controls
             /// </summary>
             private Paragraph ChoiceButtons(IReadOnlyList<string> choices, ReplyWidgets widgets)
             {
+                // Answered or superseded: nothing to show. The block still needs a paragraph,
+                // so it is an empty one that takes no visible room.
+                if (!widgets.ChoicesOpen())
+                {
+                    return new Paragraph
+                    {
+                        Margin = new Thickness(0),
+                        LineHeight = 1,
+                        LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                    };
+                }
+
                 var list = new StackPanel { Spacing = 6 };
                 list.Children.Add(new TextBlock
                 {
@@ -79,7 +82,7 @@ namespace RuApp.Controls
                     list.Children.Add(button);
                 }
 
-                var host = new ReplyChoicesRow(list) { Open = widgets.ChoicesOpen() };
+                var host = new ReplyChoicesRow(list);
                 fitBlock(host, 0);
                 var paragraph = new Paragraph { Margin = new Thickness(0, 2, 0, 12) };
                 paragraph.Inlines.Add(new InlineUIContainer { Child = host });

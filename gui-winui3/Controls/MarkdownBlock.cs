@@ -93,12 +93,18 @@ namespace RuApp.Controls
         /// <summary>The user clicked a suggested reply.</summary>
         public event EventHandler<ReplyChoiceEventArgs>? ChoiceSelected;
 
+        /// <summary>
+        /// Suggested replies show only while they can be used: once one is chosen or the user
+        /// writes anything else, the row leaves the reply rather than staying greyed out. The
+        /// blocks from the first choice block on are built again; everything above is kept.
+        /// </summary>
         private void ApplyChoicesOpen()
         {
-            foreach (var (element, _) in _embeddedBlocks)
-            {
-                if (element is ReplyChoicesRow choices) choices.Open = ChoicesOpen;
-            }
+            int first = _renderedBlocks.FindIndex(row => row.IsChoices);
+            if (first < 0 || _lastRenderedText is null) return;
+            _renderedBlocks.RemoveRange(first, _renderedBlocks.Count - first);
+            _lastRenderedText = null;
+            RenderMarkdown();
         }
 
         public FontWeight FontWeightProperties => FontWeights.Normal;

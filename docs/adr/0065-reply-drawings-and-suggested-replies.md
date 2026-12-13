@@ -25,8 +25,9 @@ itself, and every choice it offered had to be typed back.
 - **Labels are checked.** One to eight per block, 120 characters each, no duplicates,
   nothing starting with `/ ! @ #`, no control or invisible characters. A block that
   fails stays a code card. Fences nested in a list or quote are not offered.
-- **One use.** Buttons disable once clicked or once any user message follows the
-  reply, including after a reload.
+- **One use.** The suggested replies leave the reply once one is clicked or once any
+  user message follows it, including after a reload; they are not kept greyed out. A
+  click that could not be sent brings them back.
 - **Terminal.** The TUI lists the choices as bullets and shows SVG as source.
 
 ## Consequences

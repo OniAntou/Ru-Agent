@@ -84,6 +84,20 @@ public sealed class ReplyChoicesTests
         Assert.True(MarkdownPictures.MayHold(source));
 
     [Fact]
+    public void Closed_choices_leave_the_reply_instead_of_staying_greyed_out()
+    {
+        // Once chosen or answered, the row is not built at all; a change of state rebuilds
+        // the reply from its first choice block, keeping everything above it.
+        string choices = File.ReadAllText(Source("Controls", "MarkdownBlock.Choices.cs"));
+        string block = File.ReadAllText(Source("Controls", "MarkdownBlock.cs"));
+
+        Assert.Contains("if (!widgets.ChoicesOpen())", choices, StringComparison.Ordinal);
+        Assert.DoesNotContain("IsEnabled", choices, StringComparison.Ordinal);
+        Assert.Contains("FindIndex(row => row.IsChoices)", block, StringComparison.Ordinal);
+        Assert.Contains("RenderMarkdown()", GuiSource.MethodBody(block, "ApplyChoicesOpen"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Only_the_reply_templates_offer_widgets_and_a_click_goes_through_the_composer()
     {
         string xaml = File.ReadAllText(Source("Views", "ChatView.xaml"));

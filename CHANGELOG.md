@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.7-preview.1] - 2026-12-13
 
+- **fix(cli)**: The plain (non-TUI) chat view now serializes its own diagnostic writes. It runs work on the caller's thread, so two parts of the chat engine could write at once; this was harmless on the console, whose error stream is already synchronized, but corrupted any other writer it was given.
 - **fix(browser)**: A browser that exits while starting now reports its last output reliably. Ru waited a fixed 150 ms for the output after the exit, which a busy machine could miss, leaving the failure without the browser's own message; it now waits for both output pipes to close, at most two seconds.
 - **feat(rpc)**: `run.event` notifications from `agent rpc` now carry `approval_id` and `model_step_id` (both `null` when the event has none). An RPC client can answer an `approval.requested` event with `run.approve` without reading the run elsewhere, and tie a durable model step to its `assistant.delta` frames.
 - **fix(cli)**: `/model` and the `model.list` bridge method no longer list the Custom endpoint while it still has the Host's default address (`http://localhost:8000/v1`), no key and is not the selected provider. Asking that unused port took about four seconds on Windows every time the picker opened. A Custom endpoint with its own address, a key, or selected keeps its group.

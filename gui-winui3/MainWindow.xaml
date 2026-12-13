@@ -253,7 +253,7 @@
                              no right-click path anymore. It stays focusable so
                              keyboard users reach the same menu without a pointer. -->
                         <Button x:Name="SessionMoreButton" HorizontalAlignment="Right"
-                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 Style="{StaticResource RuQuietButtonStyle}" BorderThickness="0" Padding="0"
                                  Width="22" Height="22" CornerRadius="{StaticResource AppControlCornerRadius}"
                                  Tag="{x:Bind Id, Mode=OneTime}" Opacity="0" IsHitTestVisible="False" IsTabStop="True"
                                  AutomationProperties.Name="More actions">
@@ -271,7 +271,7 @@
                             </Button.Flyout>
                         </Button>
                         <Button x:Name="SessionDeleteButton" HorizontalAlignment="Right"
-                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 Style="{StaticResource RuQuietButtonStyle}" BorderThickness="0" Padding="0"
                                  Width="22" Height="22" CornerRadius="{StaticResource AppControlCornerRadius}" Click="OnDeleteSessionClick"
                                  Tag="{x:Bind Id}" Opacity="0" IsHitTestVisible="False" IsTabStop="True"
                                  AutomationProperties.Name="Delete session">
@@ -407,7 +407,7 @@
                                     <TextBlock x:Name="WorkspaceHeader" Text="Workspaces" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
                                                Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
                                 </StackPanel>
-                                <Button x:Name="WorkspaceNewButton" Grid.Column="1" Click="OnWorkspaceAddClick" Background="Transparent" BorderThickness="0" Padding="6,4"
+                                <Button x:Name="WorkspaceNewButton" Grid.Column="1" Click="OnWorkspaceAddClick" Style="{StaticResource RuQuietButtonStyle}" BorderThickness="0" Padding="6,4"
                                         AutomationProperties.Name="Add workspace">
                                     <FontIcon Glyph="&#xE710;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}"/>
                                 </Button>
@@ -520,7 +520,7 @@
 
                             <!-- Skills and plugins, below New Chat -->
                             <Button x:Name="NavCustomize" Tag="customize" Click="OnNavClick" HorizontalAlignment="Stretch"
-                                    Background="Transparent" Foreground="{StaticResource RuMutedBrush}"
+                                    Style="{StaticResource RuQuietButtonStyle}" Foreground="{StaticResource RuMutedBrush}"
                                     Padding="10,8" CornerRadius="{StaticResource AppControlCornerRadius}" BorderBrush="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
                                     AutomationProperties.AutomationId="CustomizeButton"
                                     AutomationProperties.Name="Customize"
@@ -533,7 +533,7 @@
 
                             <!-- Navigation Tabs -->
                             <Button x:Name="NavChat" Tag="chat" Click="OnNavClick" HorizontalAlignment="Stretch" Visibility="Collapsed"
-                                    Background="Transparent" Foreground="{StaticResource RuMutedBrush}"
+                                    Style="{StaticResource RuQuietButtonStyle}" Foreground="{StaticResource RuMutedBrush}"
                                     Padding="10,8" CornerRadius="{StaticResource AppControlCornerRadius}" BorderBrush="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
                                     AutomationProperties.Name="Chat">
                                 <StackPanel x:Name="ContentChat" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -591,7 +591,7 @@
                           </StackPanel>
 
                         <Button x:Name="NavSettings" Tag="settings" Click="OnNavClick" HorizontalAlignment="Stretch"
-                                Background="Transparent" Foreground="{StaticResource RuMutedBrush}"
+                                Style="{StaticResource RuQuietButtonStyle}" Foreground="{StaticResource RuMutedBrush}"
                                 Padding="10,8" CornerRadius="{StaticResource AppControlCornerRadius}" BorderBrush="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
                                 AutomationProperties.Name="Settings">
                             <StackPanel x:Name="ContentSettings" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -671,7 +671,7 @@
                             Margin="0,16,16,0"
                             Canvas.ZIndex="10"
                             Click="OnCloseSettingsButtonClick"
-                            Background="Transparent"
+                            Style="{StaticResource RuQuietButtonStyle}"
                             BorderThickness="0"
                             Padding="4"
                             Width="32"
@@ -724,7 +724,7 @@
                             Margin="0,16,16,0"
                             Canvas.ZIndex="10"
                             Click="OnCloseSessionUsageClick"
-                            Background="Transparent"
+                            Style="{StaticResource RuQuietButtonStyle}"
                             BorderThickness="0"
                             Padding="4"
                             Width="32"

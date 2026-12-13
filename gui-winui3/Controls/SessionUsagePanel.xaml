@@ -180,7 +180,7 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Stretch"
                             Padding="0,8"
-                            Background="Transparent"
+                            Style="{StaticResource RuQuietButtonStyle}"
                             BorderThickness="0"
                             AutomationProperties.Name="Show runs">
                         <Grid ColumnSpacing="12" ColumnDefinitions="*,Auto">

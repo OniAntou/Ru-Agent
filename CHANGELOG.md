@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Icon and nav buttons without a surface (copy and rewind under messages, attach and context in the composer, the sidebar nav, session actions, close buttons, the document preview toolbar) now use Ru's own hover: one soft fill that fades in and turns the icon to ink, and a darker fill on press. WinUI's template washed them faintly, drew a hairline, and dimmed them on press as if disabled.
 - **fix(gui)**: The "Edited N files" card no longer flashes as the pointer crosses its rows. The list's own hover and the button hover were drawn on top of each other with different timings; each row now shows one steady hover.
 - **feat(gui)**: Suggested replies disappear once one is chosen or the user sends any other message, instead of staying on the reply greyed out. A choice that could not be sent brings them back.
 - **feat(gui)**: An activity row now folds from anywhere on its line. Clicking the file name, the line counts or a command's duration opens the diff or terminal card, not only the icon beside the verb, and the fold chevron shows while the pointer is anywhere on the line.

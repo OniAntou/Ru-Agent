@@ -154,7 +154,7 @@
                                        VerticalAlignment="Center" />
                             <!-- The same rewind as the context menu's "Rewind to here", one click away. -->
                             <Button x:Name="UserMessageRewind" Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
-                                    Background="Transparent" BorderThickness="0"
+                                    Style="{StaticResource RuQuietButtonStyle}" BorderThickness="0"
                                     CornerRadius="{StaticResource AppControlCornerRadius}"
                                     Click="OnRewindToMessageClick" Tag="{x:Bind}"
                                     GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
@@ -164,7 +164,7 @@
                                 <FontIcon Glyph="&#xE7A7;" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                             <Button Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
-                                    Background="Transparent" BorderThickness="0"
+                                    Style="{StaticResource RuQuietButtonStyle}" BorderThickness="0"
                                     CornerRadius="{StaticResource AppControlCornerRadius}"
                                     Click="OnCopyUserMessageClick" Tag="{x:Bind}"
                                     GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
@@ -577,7 +577,7 @@
                                    VerticalAlignment="Center"
                                    Visibility="{x:Bind HasSpeed, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                         <Button Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
-                                Background="Transparent" BorderThickness="0"
+                                Style="{StaticResource RuQuietButtonStyle}" BorderThickness="0"
                                 CornerRadius="{StaticResource AppControlCornerRadius}"
                                 Click="OnCopyUserMessageClick" Tag="{x:Bind}"
                                 GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
@@ -1351,7 +1351,7 @@
                                                     Width="28"
                                                     Height="28"
                                                     Padding="0"
-                                                    Background="Transparent"
+                                                    Style="{StaticResource RuQuietButtonStyle}"
                                                     Foreground="{StaticResource RuMutedBrush}"
                                                     BorderThickness="0"
                                                     CornerRadius="{StaticResource AppPillCornerRadius}"
@@ -1413,7 +1413,7 @@
                                                     <TextBlock Text="{x:Bind FileName, Mode=OneWay}" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" MaxWidth="120" TextTrimming="CharacterEllipsis"/>
                                                     <TextBlock Text="{x:Bind FormattedSize, Mode=OneWay}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" Margin="0,0,2,0"/>
                                                     <Button Width="28" Height="28" Padding="0"
-                                                            Background="Transparent" Foreground="{StaticResource RuMutedBrush}"
+                                                            Style="{StaticResource RuQuietButtonStyle}" Foreground="{StaticResource RuMutedBrush}"
                                                             BorderThickness="0" CornerRadius="{StaticResource AppPillCornerRadius}"
                                                             Click="OnRemoveAttachmentClick" Tag="{x:Bind Id}"
                                                             AutomationProperties.Name="Remove attachment">
@@ -1625,7 +1625,7 @@
                                 HorizontalContentAlignment="Center"
                                 VerticalContentAlignment="Center"
                                 CornerRadius="{StaticResource AppControlCornerRadius}"
-                                Background="Transparent"
+                                Style="{StaticResource RuQuietButtonStyle}"
                                 BorderThickness="0"
                                 VerticalAlignment="Center"
                                 Margin="0"
@@ -1759,7 +1759,7 @@
                                     Padding="0"
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"
-                                    Background="Transparent"
+                                    Style="{StaticResource RuQuietButtonStyle}"
                                     BorderThickness="0"
                                     CornerRadius="{StaticResource AppPillCornerRadius}"
                                     VerticalAlignment="Center">

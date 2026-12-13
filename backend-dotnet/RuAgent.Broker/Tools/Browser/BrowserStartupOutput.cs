@@ -12,9 +12,13 @@ namespace RuAgent.Broker.Tools.Browser;
 internal sealed class BrowserStartupOutput
 {
     private const int MaxChars = 480;
+    // A browser that exited may have left a child holding its pipes open; past this wait the
+    // failure reports whatever output arrived.
+    private static readonly TimeSpan PipeCloseWait = TimeSpan.FromSeconds(2);
     private readonly object _gate = new();
     private readonly StringBuilder _tail = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly List<Task> _pumps = new(2);
 
     public static BrowserStartupOutput Drain(Process process)
     {
@@ -24,14 +28,25 @@ internal sealed class BrowserStartupOutput
         return output;
     }
 
-    public BrowserEngineException ExitedDuringStartup(Process process, string executable, bool persistentProfile)
+    public async Task<BrowserEngineException> ExitedDuringStartupAsync(
+        Process process, string executable, bool persistentProfile, CancellationToken cancellationToken)
     {
-        // The exit is reported as soon as it is seen; give the pipes a moment to deliver the last lines.
-        Thread.Sleep(150);
+        // The exit is seen before the pipes deliver their last lines: wait for both to reach
+        // their end, as a fixed pause lost the output on a loaded machine.
+        var elapsed = _clock.ElapsedMilliseconds;
+        try
+        {
+            await Task.WhenAll(_pumps).WaitAsync(PipeCloseWait, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // Report what arrived.
+        }
+
         return new BrowserEngineException(
             "browser_launch_failed",
             $"The browser ({Path.GetFileName(executable)}) exited during startup with code {process.ExitCode} after " +
-            $"{_clock.ElapsedMilliseconds} ms, using {(persistentProfile ? "Ru's persistent profile" : "an isolated profile")}. " +
+            $"{elapsed} ms, using {(persistentProfile ? "Ru's persistent profile" : "an isolated profile")}. " +
             "Browser output: " + Tail() + ".");
     }
 
@@ -40,7 +55,7 @@ internal sealed class BrowserStartupOutput
             $"The browser ({Path.GetFileName(executable)}) did not {waitedFor}, using " +
             $"{(persistentProfile ? "Ru's persistent profile" : "an isolated profile")}. Browser output: " + Tail() + ".");
 
-    private void Pump(StreamReader reader) => _ = Task.Run(async () =>
+    private void Pump(StreamReader reader) => _pumps.Add(Task.Run(async () =>
     {
         var buffer = new char[1024];
         try
@@ -59,7 +74,7 @@ internal sealed class BrowserStartupOutput
         {
             // The browser closed its pipes; whatever arrived is kept.
         }
-    });
+    }));
 
     private string Tail()
     {

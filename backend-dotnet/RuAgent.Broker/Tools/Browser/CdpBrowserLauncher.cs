@@ -146,7 +146,7 @@ internal sealed class CdpBrowserProcess : IAsyncDisposable
         while (DateTime.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (process.HasExited) throw output.ExitedDuringStartup(process, executable, persistentProfile);
+            if (process.HasExited) throw await output.ExitedDuringStartupAsync(process, executable, persistentProfile, cancellationToken).ConfigureAwait(false);
 
             if (File.Exists(activePort))
             {

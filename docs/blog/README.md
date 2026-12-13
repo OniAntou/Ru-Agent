@@ -3,5 +3,8 @@
 Notes on building and using Ru, a local-first coding agent for Windows.
 
 - [Run a coding agent on Windows with Ollama or LM Studio](local-models-ollama-lm-studio.md) (14 December 2026)
+- [Out of quota mid-task? Switch models without surprises](model-fallback-without-surprises.md) (14 December 2026)
 - [How we got later turns from 45–49% to 95% cached input](prompt-cache-45-to-95.md) (14 December 2026)
+- [What's new in Ru 0.1.7 Preview](ru-0-1-7-preview.md) (14 December 2026)
+- [Stop repeating yourself: teach your coding agent the project](teach-ru-your-project.md) (14 December 2026)
 - [What can a coding agent do on your PC? Ru's answer, limits included](what-ru-can-do-on-your-pc.md) (14 December 2026)

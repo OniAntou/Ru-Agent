@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(gui)**: The "Edited N files" card no longer flashes as the pointer crosses its rows. The list's own hover and the button hover were drawn on top of each other with different timings; each row now shows one steady hover.
 - **feat(gui)**: Suggested replies disappear once one is chosen or the user sends any other message, instead of staying on the reply greyed out. A choice that could not be sent brings them back.
 - **feat(gui)**: An activity row now folds from anywhere on its line. Clicking the file name, the line counts or a command's duration opens the diff or terminal card, not only the icon beside the verb, and the fold chevron shows while the pointer is anywhere on the line.
 - **feat(gui)**: A finished turn whose header turns red because a step failed now says how many: "Worked for 3m 35s · Edited 16 files, … · 1 failed". Before, a turn that still answered showed a red header with no reason.

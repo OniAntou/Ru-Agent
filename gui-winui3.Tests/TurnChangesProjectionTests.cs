@@ -164,6 +164,17 @@ public sealed class TurnChangesProjectionTests
     }
 
     [Fact]
+    public void The_card_rows_draw_one_hover_so_they_do_not_flash()
+    {
+        // The stock list item hover and the stock button hover stacked with different timings
+        // and flashed across two rows as the pointer moved; the row button now owns the hover.
+        string card = GuiSource.Text("Controls", "TurnChangesSummaryControl.xaml");
+        Assert.Contains("<SolidColorBrush x:Key=\"ListViewItemBackgroundPointerOver\" Color=\"Transparent\" />", card, StringComparison.Ordinal);
+        Assert.Contains("<SolidColorBrush x:Key=\"ListViewItemBackgroundPressed\" Color=\"Transparent\" />", card, StringComparison.Ordinal);
+        Assert.Equal(3, card.Split("Style=\"{StaticResource RuDropdownItemButtonStyle}\"").Length - 1);
+    }
+
+    [Fact]
     public void The_card_bounds_its_file_list_and_releases_native_subscriptions()
     {
         var card = GuiSource.Xml("Controls", "TurnChangesSummaryControl.xaml");

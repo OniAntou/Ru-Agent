@@ -276,6 +276,9 @@
             <SolidColorBrush x:Key="RuHairlineBrush" Color="{ThemeResource RuLineColor}" Opacity="0.6" />
             <!-- Row selection: translucent ink, visible on any theme's fill. -->
             <SolidColorBrush x:Key="RuSelectionBrush" Color="{ThemeResource RuInkColor}" Opacity="0.1" />
+            <!-- The fill behind an inline code span in a reply (MarkdownBlock.CodeChips). -->
+            <SolidColorBrush x:Key="RuInlineCodeBrush" Color="{ThemeResource RuInkColor}" Opacity="0.1" />
+            <SolidColorBrush x:Key="RuInlineCodeEdgeBrush" Color="{ThemeResource RuInkColor}" Opacity="0.12" />
             <SolidColorBrush x:Key="RuAccentBrush" Color="{ThemeResource RuAccentColor}" />
             <SolidColorBrush x:Key="RuAccentSoftBrush" Color="{ThemeResource RuAccentSoftColor}" />
             <SolidColorBrush x:Key="RuAccentHoverBrush" Color="{ThemeResource RuAccentHoverColor}" />

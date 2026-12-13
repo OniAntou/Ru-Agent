@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **feat(docs-site)**: The documentation site has a blog (`docs/blog/`), with three first posts on prompt caching, local models with Ollama or LM Studio, and what Ru may do on your PC. The cover links to it.
+- **feat(gui)**: An activity row now folds from anywhere on its line. Clicking the file name, the line counts or a command's duration opens the diff or terminal card, not only the icon beside the verb, and the fold chevron shows while the pointer is anywhere on the line.
+- **feat(gui)**: A finished turn whose header turns red because a step failed now says how many: "Worked for 3m 35s · Edited 16 files, … · 1 failed". Before, a turn that still answered showed a red header with no reason.
+- **feat(gui)**: The turn header no longer counts steps. A finished turn reads "Worked for 21s · Ran 2 commands" instead of "… · Ran 2 commands · 2 steps", and a running turn shows only its live line.
+- **feat(gui)**: Inline code in a reply sits on a rounded fill, drawn behind the text so it stays selectable and wraps on its baseline.
+
+- **feat(docs-site)**: The documentation site has a blog (`docs/blog/`), with first posts on prompt caching, local models, model fallback, project instructions, permissions and the 0.1.7 Preview. The cover links to it.
 - **ci(winget)**: Publishing a release now opens a winget-pkgs pull request for each of `OniAntou.Ru.Desktop` and `OniAntou.Ru.CLI` with Microsoft's `wingetcreate`, pinned by version and SHA-256. It needs the `WINGET_TOKEN` secret and skips a package winget-pkgs does not list yet.
 - **ci(docs)**: Publishing a release now rebuilds the documentation site from `dev`, so its download page offers the new release without a manual run.
 

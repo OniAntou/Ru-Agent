@@ -25,8 +25,8 @@ public sealed class TurnProcessHeaderTests
         Assert.True(message.ShowProcessHeader);
         Assert.StartsWith("Worked for 1m ", message.ProcessHeader);
         Assert.Contains("s", message.ProcessHeader);
-        // A finished turn recaps its work before the step count.
-        Assert.Equal("Listed files · 1 step", message.ProcessMeta);
+        // A finished turn recaps its work, with no step count after it.
+        Assert.Equal("Listed files", message.ProcessMeta);
         Assert.Equal("\uE8A5", message.ProcessGlyph);
         Assert.False(message.ProcessIsFailed);
     }
@@ -67,7 +67,36 @@ public sealed class TurnProcessHeaderTests
         Assert.Equal("1h 2m", ChatMessageItem.FormatDuration(TimeSpan.FromMinutes(62)));
     }
 
-    private static AgentActivityItem Activity() => new(new(
-        "activity", AgentActivityKind.Explore, AgentActivityState.Completed,
-        null, null, null, null, null, null, null, null, "succeeded", null, null, null));
+    [Fact]
+    public void Answered_turn_with_a_failed_step_says_how_many_failed()
+    {
+        // The header turns red when a step failed even though the turn answered; the
+        // tail names the count so the red has a reason the reader can see.
+        var message = new ChatMessageItem
+        {
+            Role = "assistant",
+            Content = "done anyway",
+            Timestamp = DateTime.Now.AddSeconds(-5),
+            IsStreaming = true,
+            AgentActivities = new ObservableCollection<AgentActivityItem>
+            {
+                Activity(),
+                Activity("failing", AgentActivityState.Failed),
+            },
+        };
+
+        Assert.DoesNotContain("failed", message.ProcessMeta, StringComparison.Ordinal);
+
+        message.IsStreaming = false;
+
+        Assert.StartsWith("Worked for", message.ProcessHeader);
+        Assert.True(message.ProcessIsFailed);
+        Assert.EndsWith(" · 1 failed", message.ProcessMeta, StringComparison.Ordinal);
+    }
+
+    private static AgentActivityItem Activity(
+        string id = "activity", AgentActivityState state = AgentActivityState.Completed) => new(new(
+        id, AgentActivityKind.Explore, state,
+        null, null, null, null, null, null, null, null,
+        state == AgentActivityState.Failed ? "failed" : "succeeded", null, null, null));
 }

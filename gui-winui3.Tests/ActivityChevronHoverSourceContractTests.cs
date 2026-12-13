@@ -48,6 +48,24 @@ public sealed class ActivityChevronHoverSourceContractTests
     }
 
     [Fact]
+    public void The_whole_row_line_folds_and_reveals_the_chevron()
+    {
+        // The subject and numbers after the verb sit outside the toggle; the line they
+        // share forwards a tap to the same fold and shows the chevron while hovered.
+        var document = GuiSource.Xml("Views", "ChatView.xaml");
+        var header = GuiSource.Require(document, "ActivityHeader");
+        Assert.Equal("OnActivityHeaderTapped", GuiSource.AttributeValue(header, "Tapped"));
+        Assert.Equal("OnActivityHeaderPointerEntered", GuiSource.AttributeValue(header, "PointerEntered"));
+        Assert.Equal("OnActivityHeaderPointerExited", GuiSource.AttributeValue(header, "PointerExited"));
+        Assert.Equal("Transparent", GuiSource.AttributeValue(header, "Background"));
+
+        var tapped = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "OnActivityHeaderTapped");
+        Assert.Contains("IsInsideToggle", tapped, StringComparison.Ordinal);
+        Assert.Contains("IsEditPreviewExpanded", tapped, StringComparison.Ordinal);
+        Assert.Contains("IsThinkingExpanded", tapped, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_handler_collapses_and_reveals_the_chevron_rather_than_dimming_it()
     {
         var body = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "SetActivityChevronVisible");

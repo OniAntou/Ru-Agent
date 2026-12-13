@@ -359,10 +359,11 @@ replay and the subagent view alike. While a turn streams the header names the st
 progress with its row's verb and subject (`Reading ChatView.xaml…`, `Searching for "steer"
 in src…`, `Running dotnet test…`, `Waiting for 2 subagents…`, `Thinking…`), subjects cut to
 60 characters; `ChatMessageItem` follows each row's `PropertyChanged`, so a row that settles
-in place moves the header too. A finished turn keeps `Worked for …` and puts a counted recap
-of its three most frequent kinds of work before the step count (`Read 5 files, searched 3
-times and edited 2 files · 12 steps`); files count once however often they were opened.
-Steps are tool actions: thinking, narration, steers, retries, compaction and status rows
+in place moves the header too. A finished turn keeps `Worked for …` and follows it with a counted recap
+of its three most frequent kinds of work (`Read 5 files, searched 3 times and edited 2
+files`), with no step count; files count once however often they were opened. A turn
+where a step failed adds how many (`· 1 failed`), since its header turns red. Only tool
+actions are recapped: thinking, narration, steers, retries, compaction and status rows
 that name no tool are not counted. `ChatMessageItem.ActivityDisplay` keeps the text-only projection,
 using incremental appends for live segments. The disclosure uses a keyboard-operable
 button with an accessible action and expanded/collapsed status; it adds no motion.
@@ -822,7 +823,7 @@ image card on demand (`x:Load`) and keeps the first two once created.
 its header reads the step in progress (see the summary projection above),
 `Worked for 1m 5s`, `Took 1m 5s · failed` or `Worked`, and its body animates between the
 compact answer and the full process. The header uses the compact activity row's visual
-language — kind glyph, activity type size and a `· recap · N steps` meta tail that trims in
+language — kind glyph, activity type size and a `· recap` meta tail that trims in
 a narrow column — with the glyph turning into the chevron
 on hover, focus or while open. A closed turn auto-collapses, a click reopens it,
 and lost content height is re-measured after the binding changes so the fold

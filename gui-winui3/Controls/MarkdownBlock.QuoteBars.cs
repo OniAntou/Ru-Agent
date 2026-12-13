@@ -22,7 +22,8 @@ public sealed partial class MarkdownBlock
     private void QueueQuoteBars()
     {
         if (_quoteBarsQueued) return;
-        if (_quoteBars.Children.Count == 0 && !_renderedBlocks.Any(row => row.Quotes.Count > 0)) return;
+        if (_quoteBars.Children.Count == 0
+            && !_renderedBlocks.Any(row => row.Quotes.Count > 0 || row.CodeRuns.Length > 0)) return;
         _quoteBarsQueued = true;
         _richTextBlock.LayoutUpdated += DrawQuoteBars;
         _richTextBlock.InvalidateArrange();
@@ -35,6 +36,13 @@ public sealed partial class MarkdownBlock
         _richTextBlock.LayoutUpdated -= DrawQuoteBars;
         _quoteBarsQueued = false;
         _quoteBars.Children.Clear();
+        if (Application.Current?.Resources.TryGetValue("RuInlineCodeBrush", out object? chipValue) == true
+            && chipValue is Brush chipBrush)
+        {
+            Application.Current.Resources.TryGetValue("RuInlineCodeEdgeBrush", out object? edgeValue);
+            DrawCodeChips(chipBrush, edgeValue as Brush);
+        }
+
         if (Application.Current?.Resources.TryGetValue("RuLineBrush", out object? value) != true
             || value is not Brush brush)
         {

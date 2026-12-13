@@ -197,7 +197,15 @@
                       ColumnDefinitions="Auto,Auto,*"
                       ColumnSpacing="8"
                       HorizontalAlignment="Stretch"
-                      VerticalAlignment="Center">
+                      VerticalAlignment="Center"
+                      Background="Transparent"
+                      Tapped="OnActivityHeaderTapped"
+                      PointerEntered="OnActivityHeaderPointerEntered"
+                      PointerExited="OnActivityHeaderPointerExited">
+                      <!-- The whole line folds, not only the verb: the subject and the
+                           numbers after it are where the eye lands, so a click there opens
+                           the same detail the toggle does (OnActivityHeaderTapped). The
+                           transparent fill makes the empty end of the line hit-testable. -->
                       <!-- Glyph for the kind of work, then the verb. The verb stays a
                            named TextBlock: the running sweep and settled tone find it by
                            name (ChatView.ActivityLabelElementName). -->

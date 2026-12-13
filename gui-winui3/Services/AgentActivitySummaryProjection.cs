@@ -34,8 +34,6 @@ internal sealed record AgentActivitySummary(
         new(0, 0, 0, string.Empty, string.Empty, string.Empty, false, AgentActivitySummaryTone.Quiet);
 
     internal string Label => Meta.Length == 0 ? Title : $"{Title} · {Meta}";
-
-    internal string StepsText => Count == 1 ? "1 step" : $"{Count} steps";
 }
 
 /// <summary>

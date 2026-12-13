@@ -325,7 +325,7 @@ public sealed class CompactAgentActivityTests
              Activity("s2", AgentActivityKind.Search, AgentActivityState.Completed)], live: false);
 
         Assert.Equal("Read 2 files and searched twice", summary.Recap);
-        Assert.Equal("5 steps", summary.StepsText);
+        Assert.Equal(5, summary.Count);
     }
 
     [Theory]

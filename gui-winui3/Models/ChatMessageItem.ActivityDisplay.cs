@@ -71,8 +71,9 @@ public partial class ChatMessageItem
         RuApp.Services.AgentActivitySummaryProjection.ForSteps(ProcessSteps, IsStreaming);
 
     /// <summary>
-    /// The step count while the turn works; once it ends, the counted recap before it
-    /// ("Read 5 files, searched 3 times and edited 2 files · 12 steps").
+    /// The live reasoning line while the turn works; once it ends, the recap of its work
+    /// ("Read 5 files, searched 3 times and edited 2 files"). No step count: the recap
+    /// already says what was done, and the number only added noise to the line.
     /// </summary>
     public string ProcessMeta
     {
@@ -82,9 +83,12 @@ public partial class ChatMessageItem
             var summary = ProcessSummary;
             // A live thinking step keeps its reasoning line in the header's tail: the
             // collapsed turn then reads "Thinking · <first line>", like the row does.
-            if (IsStreaming && summary.LiveDetail.Length > 0) return summary.LiveDetail;
-            if (summary.Count == 0) return IsStreaming || summary.Recap.Length == 0 ? string.Empty : summary.Recap;
-            return IsStreaming || summary.Recap.Length == 0 ? summary.StepsText : $"{summary.Recap} · {summary.StepsText}";
+            if (IsStreaming) return summary.LiveDetail;
+            // The header turns red when any step failed; the tail says how many, so a turn
+            // that still answered does not read as failed without a reason.
+            if (summary.Failed == 0) return summary.Recap;
+            var failed = $"{summary.Failed} failed";
+            return summary.Recap.Length == 0 ? failed : $"{summary.Recap} · {failed}";
         }
     }
 

@@ -726,8 +726,89 @@ namespace RuApp.Views
         private void OnActivityTogglePointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) =>
             SetActivityChevronVisible(sender, true);
 
-        private void OnActivityTogglePointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) =>
+        private void OnActivityTogglePointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            // Moving from the verb onto the subject stays on the same foldable line.
+            if (sender is FrameworkElement { Parent: FrameworkElement header } && IsPointerWithin(header, e))
+            {
+                return;
+            }
+
             SetActivityChevronVisible(sender, false);
+        }
+
+        /// <summary>
+        /// Folds the row from anywhere on its line. The toggle keeps its own click (and its
+        /// keyboard and automation behaviour); a tap on the subject or the numbers after it
+        /// flips the same state the toggle is bound to.
+        /// </summary>
+        private void OnActivityHeaderTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement { DataContext: AgentActivityItem item } header
+                || e.OriginalSource is not DependencyObject source
+                || IsInsideToggle(source, header))
+            {
+                return;
+            }
+
+            if (item.ShowRowDetailToggle)
+            {
+                item.IsEditPreviewExpanded = !item.IsEditPreviewExpanded;
+            }
+            else if (item.HasThinkingDetail)
+            {
+                item.IsThinkingExpanded = !item.IsThinkingExpanded;
+            }
+            else
+            {
+                return;
+            }
+
+            e.Handled = true;
+        }
+
+        private void OnActivityHeaderPointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) =>
+            SetHeaderChevronVisible(sender, true);
+
+        private void OnActivityHeaderPointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) =>
+            SetHeaderChevronVisible(sender, false);
+
+        private static void SetHeaderChevronVisible(object sender, bool visible)
+        {
+            if (sender is not Panel header)
+            {
+                return;
+            }
+
+            foreach (var toggle in header.Children.OfType<ToggleButton>())
+            {
+                // A focused toggle keeps its chevron: focus counts as hovering.
+                if (toggle.Visibility == Visibility.Visible
+                    && (visible || toggle.FocusState == FocusState.Unfocused))
+                {
+                    SetActivityChevronVisible(toggle, visible);
+                }
+            }
+        }
+
+        private static bool IsInsideToggle(DependencyObject source, DependencyObject header)
+        {
+            for (var node = source; node is not null && !ReferenceEquals(node, header); node = VisualTreeHelper.GetParent(node))
+            {
+                if (node is ToggleButton)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsPointerWithin(FrameworkElement element, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            var point = e.GetCurrentPoint(element).Position;
+            return point.X >= 0 && point.Y >= 0 && point.X < element.ActualWidth && point.Y < element.ActualHeight;
+        }
 
         private void OnActivityToggleGotFocus(object sender, RoutedEventArgs e) =>
             SetActivityChevronVisible(sender, true);

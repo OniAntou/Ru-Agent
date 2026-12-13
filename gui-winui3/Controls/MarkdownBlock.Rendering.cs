@@ -7,7 +7,8 @@ namespace RuApp.Controls;
 public sealed partial class MarkdownBlock
 {
     private sealed record RenderedBlock(MarkdownRenderKey Key, Paragraph[] Paragraphs,
-        List<(FrameworkElement Element, double Inset)> Embedded, bool Settled, List<QuoteSpan> Quotes);
+        List<(FrameworkElement Element, double Inset)> Embedded, bool Settled, List<QuoteSpan> Quotes,
+        Run[] CodeRuns);
 
     private readonly List<RenderedBlock> _renderedBlocks = [];
 
@@ -36,7 +37,7 @@ public sealed partial class MarkdownBlock
                     ? new ReplyWidgets(label => ChoiceSelected?.Invoke(this, new ReplyChoiceEventArgs(label)), () => ChoicesOpen)
                     : null);
             var paragraphs = renderer.BuildBlocks(document[index], 0).ToArray();
-            staged.Add(new(keys[index], paragraphs, embedded, settled, quotes));
+            staged.Add(new(keys[index], paragraphs, embedded, settled, quotes, InlineCodeRuns(paragraphs)));
         }
 
         int paragraphCount = _renderedBlocks.Take(retained).Sum(row => row.Paragraphs.Length);
@@ -51,6 +52,26 @@ public sealed partial class MarkdownBlock
         _embeddedBlocks.Clear();
         foreach (var row in _renderedBlocks) _embeddedBlocks.AddRange(row.Embedded);
         QueueQuoteBars();
+    }
+
+    /// <summary>
+    /// The code spans of a block, in order: every run set in the mono face. Code cards
+    /// live in their own control inside an InlineUIContainer, so they are not walked.
+    /// </summary>
+    private static Run[] InlineCodeRuns(IEnumerable<Paragraph> paragraphs)
+    {
+        var runs = new List<Run>();
+        void Walk(InlineCollection inlines)
+        {
+            foreach (var inline in inlines)
+            {
+                if (inline is Run { FontFamily.Source: var face } run && face == MonoFont.Source) runs.Add(run);
+                else if (inline is Span span) Walk(span.Inlines);
+            }
+        }
+
+        foreach (var paragraph in paragraphs) Walk(paragraph.Inlines);
+        return runs.ToArray();
     }
 
     /// <summary>Pictures take the reader's theme, text color and size.</summary>

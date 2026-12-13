@@ -30,10 +30,11 @@ public sealed class AgentActivityWordingTests
 
         Assert.Contains(nameof(ChatMessageItem.ProcessHeader), raised);
         Assert.Equal("Working…", message.ProcessHeader);
-        Assert.Equal("1 step", message.ProcessMeta);
+        // The header line carries no step count; a running turn shows only its live line.
+        Assert.Equal(string.Empty, message.ProcessMeta);
 
         message.IsStreaming = false;
-        Assert.Equal("Ran 1 command · 1 step", message.ProcessMeta);
+        Assert.Equal("Ran 1 command", message.ProcessMeta);
     }
 
     [Fact]

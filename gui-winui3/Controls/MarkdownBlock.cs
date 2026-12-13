@@ -739,7 +739,7 @@ namespace RuApp.Controls
 
                         break;
                     case CodeInline code:
-                        target.Add(new Run { Text = code.Content, FontSize = InlineCodeSize(size), FontFamily = MonoFont });
+                        AddCodeRun(target, new Run { Text = code.Content, FontSize = InlineCodeSize(size), FontFamily = MonoFont });
                         break;
                     case HtmlEntityInline entity:
                         target.Add(CreateRun(EntityText(entity), size, weight, fontFamily));
@@ -951,7 +951,9 @@ namespace RuApp.Controls
 
                     if (segment.LinkGroup is null)
                     {
-                        target.Add(MakeSegmentRun(segment, size, weight, fontFamily));
+                        var run = MakeSegmentRun(segment, size, weight, fontFamily);
+                        if (segment.Mono) AddCodeRun(target, run);
+                        else target.Add(run);
                         index++;
                         continue;
                     }
@@ -977,6 +979,23 @@ namespace RuApp.Controls
                         target.Add(link);
                     }
                 }
+            }
+
+            /// <summary>
+            /// A code span between the two empty boxes that pad its chip. A table cell is a
+            /// TextBlock, which cannot hold a box (nor draws chips), so there the run is bare.
+            /// </summary>
+            private void AddCodeRun(InlineCollection target, Run run)
+            {
+                if (!_inlinePictures)
+                {
+                    target.Add(run);
+                    return;
+                }
+
+                target.Add(CodeChipSpacer());
+                target.Add(run);
+                target.Add(CodeChipSpacer());
             }
 
             private Run MakeSegmentRun(EmphasisSegment segment, double size, FontWeight? weight, FontFamily fontFamily)

@@ -13,8 +13,8 @@ export interface PanelSpec {
   /** Rows this panel can delete: why one cannot go, and how to delete it. */
   remove?: {
     refuse: (item: PickItem) => string | undefined
-    /** Resolves to the row's new form when it stays, or nothing when it goes. */
-    run: (item: PickItem) => Promise<PickItem | void>
+    /** Resolves to the row's new form when it stays, nothing when it goes, or "close" to close the panel. */
+    run: (item: PickItem) => Promise<PickItem | void | "close">
     /** What ctrl+d does here; a session is deleted by default. */
     words?: { key: [string, string]; confirm: (label: string) => string; busy: string }
   }
@@ -134,13 +134,15 @@ export function panelFor(kind: PanelKind, chat: ChatController, scope?: string):
         },
         pick: (item) => void chat.resumeSession(item.value as SessionSummary),
         remove: {
-          refuse: (item) =>
-            item.key === chat.state.sessionId
-              ? S.panel.cantDeleteOpen
-              : (item.value as SessionSummary).is_agent_running
-                ? S.panel.cantDeleteRunning
-                : undefined,
-          run: (item) => chat.deleteSession(item.key),
+          refuse: (item) => ((item.value as SessionSummary).is_agent_running ? S.panel.cantDeleteRunning : undefined),
+          run: async (item) => {
+            const open = item.key === chat.state.sessionId
+            await chat.deleteSession(item.key)
+            // The open session is gone: back to the start screen, as /new.
+            if (!open) return
+            chat.newSession()
+            return "close"
+          },
         },
       }
   }

@@ -184,10 +184,14 @@ export class ChatController {
     this.set({ preset: this.state.preset === "standard" ? "plan" : "standard" })
   }
 
+  /** Back to the start screen; the next prompt starts a new session. False while a turn or question is open. */
   newSession() {
-    if (this.state.phase === "running") return
+    if (this.state.phase !== "idle") return false
     this.streamByStep.clear()
+    this.activityEntries.clear()
+    this.stepEntries.clear()
     this.set({ sessionId: undefined, sessionTitle: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, context: undefined })
+    return true
   }
 
   supports(method: string) {

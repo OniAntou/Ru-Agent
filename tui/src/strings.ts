@@ -81,7 +81,7 @@ export const S = {
       `Reasoning effort set to ${effort}.${running ? " It applies from the next turn." : ""}`,
     resumed: (title: string, hidden: number) =>
       `Resumed "${title}".${hidden > 0 ? ` ${hidden} tool ${hidden === 1 ? "message is" : "messages are"} not shown.` : ""}`,
-    unknownCommand: (name: string) => `Unknown command ${name}. Try /model, /provider, /reasoning or /sessions.`,
+    unknownCommand: (name: string) => `Unknown command ${name}. Try /model, /provider, /reasoning, /sessions or /new.`,
     providerSet: (provider: string, unchecked: boolean, running: boolean) =>
       `Provider set to ${provider}.${unchecked ? ` ${provider} could not check the key yet; the first request will.` : ""}${running ? " The running turn keeps its provider; the next one uses this." : ""} Choose a model for it.`,
     providerRemoved: (provider: string) => `Removed the saved key for ${provider}.`,
@@ -89,12 +89,14 @@ export const S = {
     runningElsewhere: "A run is still working in this session elsewhere; wait for it before sending.",
     unsupported: (command: string) => `This Ru build has no ${command}. Update Ru, or set RU_CLI to a newer build.`,
     sessionsWhileRunning: "Wait for the turn to finish, or stop it, before switching sessions.",
+    newWhileRunning: "Wait for the turn to finish, or stop it, before starting a new session.",
   },
   commands: [
     ["/model", "Choose the provider and model"],
     ["/provider", "Set up a provider: its key or browser sign-in"],
     ["/reasoning", "Choose the reasoning effort"],
     ["/sessions", "Resume an earlier session"],
+    ["/new", "Start a new session"],
   ] as [string, string][],
   panel: {
     filter: "Type to filter…",
@@ -137,7 +139,6 @@ export const S = {
     removeKey: ["ctrl+d", "remove key"] as [string, string],
     confirmRemoveKey: (provider: string) => `Remove the saved key for ${provider}? ctrl+d again to remove, any other key keeps it.`,
     removingKey: "Removing the key…",
-    cantDeleteOpen: "This session is open here; start another before deleting it.",
     cantDeleteRunning: "Ru is still working in this session; wait or stop it first.",
   },
   slashKeys: [["↑↓", "move"], ["tab", "complete"], ["enter", "open"], ["esc", "clear"]] as [string, string][],

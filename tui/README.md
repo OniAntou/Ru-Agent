@@ -65,6 +65,9 @@ Type `/` to list them; `↑↓` moves, `tab` completes, `enter` opens, `esc` cle
 - `/reasoning` picks the selected model's reasoning effort.
 - `/sessions` resumes an earlier session: its last messages show and the next prompt
   continues it, in the folder it last used.
+  `ctrl+d` twice deletes a session; deleting the open one goes back to the start screen.
+- `/new` goes back to the start screen, like `ctrl+n`; the next prompt starts a new
+  session.
 
 Each opens a filterable panel above the composer. Changes go through the bridge's
 `model.select`, `provider.*` and `reasoning.set` and apply to the next run.

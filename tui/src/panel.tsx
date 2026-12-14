@@ -43,8 +43,8 @@ export function PickerPanel({
   maxRows: number
   remove?: {
     refuse: (item: PickItem) => string | undefined
-    /** Resolves to the row's new form when it stays, or nothing when it goes. */
-    run: (item: PickItem) => Promise<PickItem | void>
+    /** Resolves to the row's new form when it stays, nothing when it goes, or "close" to close the panel. */
+    run: (item: PickItem) => Promise<PickItem | void | "close">
     /** What ctrl+d does here; a session is deleted by default. */
     words?: { key: [string, string]; confirm: (label: string) => string; busy: string }
   }
@@ -119,6 +119,7 @@ export function PickerPanel({
     remove.run(item).then(
       (kept) => {
         setNotice(null)
+        if (kept === "close") return onClose()
         // A row that stays (a provider without its key) comes back changed, at the top
         // of its new section if it moved; others go.
         setData((d) => {

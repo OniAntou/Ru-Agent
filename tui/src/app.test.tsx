@@ -623,3 +623,49 @@ test("/provider groups rows as Signed in, OAuth and Providers", async () => {
   expect(at("ChatGPT plan")).toBeLessThan(at("Providers"))
   expect(at("Providers")).toBeLessThan(at("Mistral"))
 })
+
+// --- /new and deleting the open session -----------------------------------------
+
+test("/new goes back to the start screen and the next prompt starts a new session", async () => {
+  const { rpc, chat, t } = await setup()
+  await openPanel(t, "/sessions", "Fix the parser")
+  t.mockInput.pressEnter()
+  await frameWith(t, "A missing comma.")
+  await t.mockInput.typeText("/new")
+  t.mockInput.pressEnter()
+  const frame = await frameWith(t, "Coding agent for Windows")
+  expect(frame).not.toContain("A missing comma.")
+  expect(chat.state.sessionId).toBeUndefined()
+  await t.mockInput.typeText("fresh start")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  expect(rpc.calls.find((c) => c.method === "run.start")!.params.sessionId ?? null).toBeNull()
+})
+
+test("/new waits while a turn is working", async () => {
+  const { t } = await setup()
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await frameWith(t, "Working")
+  await t.mockInput.typeText("/new")
+  t.mockInput.pressEnter()
+  await frameWith(t, "before starting a new session")
+})
+
+test("deleting the open session closes the panel and goes back to the start screen", async () => {
+  const { rpc, chat, t } = await setup()
+  await openPanel(t, "/sessions", "Fix the parser")
+  t.mockInput.pressEnter()
+  await frameWith(t, "A missing comma.")
+  expect(chat.state.sessionId).toBe("sess_old")
+  // The header names the open session too, so wait for the panel's own day heading.
+  await openPanel(t, "/sessions", "Older")
+  t.mockInput.pressKey("d", { ctrl: true })
+  await frameWith(t, "ctrl+d again to delete")
+  t.mockInput.pressKey("d", { ctrl: true })
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "session.delete"))
+  const frame = await frameWith(t, "Coding agent for Windows")
+  expect(frame).not.toContain("A missing comma.")
+  expect(frame).not.toContain("ctrl+d")
+  expect(chat.state.sessionId).toBeUndefined()
+})

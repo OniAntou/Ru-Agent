@@ -120,6 +120,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
     const needs = { "/model": "model.list", "/provider": "provider.list", "/reasoning": "reasoning.get", "/sessions": "session.get" }[known]
     if (needs && !chat.supports(needs)) return chat.note(S.notes.unsupported(known))
     if (known === "/sessions" && state.phase !== "idle") return chat.note(S.notes.sessionsWhileRunning)
+    if (known === "/new") return void (chat.newSession() || chat.note(S.notes.newWhileRunning))
     setModelScope(undefined)
     setPanel(known.slice(1) as PanelKind)
   }

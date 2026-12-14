@@ -1,48 +1,35 @@
 # Subagents
 
-For work that splits into independent parts, or needs a long investigation, the main agent can hand a
-task to a **subagent** and carry on. You do not start subagents yourself; you ask the main agent, and it
-decides whether delegating helps.
-
-## One general subagent
-
-There is one kind of subagent, and it does whatever the task needs: research, web searches, analysis,
-code review or file changes. It works in a private copy of your project, so its edits reach your project
-only when the main agent applies them through guarded file edits, and applying never commits or pushes.
-Git must be installed; Ru never initializes a repository or commits in your project.
-
-Under the **Plan** preset a subagent is read-only: it reads your project directly and cannot change
-files or run terminal commands.
-
-## Ask for one
-
-Say what you want delegated:
+For a big task, Ru can hand part of the work to a **subagent**: a helper that works on its own and
+reports back. Ru decides when this helps, or you can ask for it:
 
 > Use a subagent to check `parser.cs` for boundary errors, then summarize what it found.
 
-The main agent starts the child, waits for it, reads its result and reports back. Stopping the main run
-stops its children.
+## What a subagent can do
 
-## Watch them and read the results
+It can research, search the web, review code or change files.
 
-- **Terminal UI:** each child gets a line when it starts, finishes, fails or stops, and a strip of chips
-  at the right of the header's folder line shows what is running. `/subagents` lists the children with their model and usage,
-  and `/subagents <agent-id> result` prints a result.
-- **Desktop app:** a **Subagents** panel in the side pane shows the task tree, each child's status and
-  model, and its result. You can page through or export a result.
+- It works on a private copy of your project. Changes reach your project only when the main agent
+  applies them, and nothing is committed or pushed.
+- Git must be installed.
+- In `plan` mode it can only read.
 
-You cannot send messages to a child, stop one or apply its work yourself; ask the main agent to do any of
-those.
+## Follow its progress
 
-## Which model a subagent uses
+- **Desktop:** open the **Subagents** panel on the side.
+- **Terminal:** type `/subagents` to list them, or `/subagents <agent-id> result` to read a result.
 
-A subagent uses the same provider and model as the main agent. To use another one, name it explicitly in
-your own message, for example "use Claude Opus for the subagent". If that model is not available
-from a provider you are signed in to, Ru tells you and does not substitute another.
+To message or stop a subagent, or to use its changes, ask the main agent. Stopping the main task also
+stops its subagents.
+
+## Which model it uses
+
+The same as the main agent. To use another, name it in your message: "use Claude Opus for the
+subagent". If you do not have access to that model, Ru tells you instead of picking another.
 
 ## Limits
 
-Subagents cannot start subagents of their own. There is no limit on how many the main agent
-starts or runs at once; to cap how many run together (for example to stay under your provider's
-rate limit), set the `RU_MAX_RUNNABLE_SUBAGENTS` environment variable to a number. How the delegation, approvals and results work in detail
-is in [Subagents](../operations/subagents.md) under Reference.
+Subagents cannot create more subagents. There is no limit on how many run at once. If you hit your
+provider's rate limit, set the `RU_MAX_RUNNABLE_SUBAGENTS` environment variable to a number.
+
+More in [Subagents in depth](../operations/subagents.md).

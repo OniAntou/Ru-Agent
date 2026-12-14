@@ -10,56 +10,54 @@
 
 # Ru Agent
 
-**A coding agent built for Windows. Choose your model provider, bring your own
-API key, and work from a native desktop app or your terminal.**
+**A coding agent built for Windows. Pick your AI provider, add your API key, and work from a desktop
+app or your terminal.**
 
-Describe a change. Ru reads your project, edits files, runs commands and keeps
-the work visible in the conversation. Your project and conversation storage
-stay on your machine; prompts and tool results go to the provider you select.
+Describe a change. Ru reads your project, edits files, runs commands and shows you each step. Your
+project and chats stay on your PC; your prompts and the results Ru collects go to the provider you
+choose.
 
-> **Early development.** A Windows x64 Preview is available; source builds are also supported.
-> Expect rough edges; reproducible bug reports help shape the next version.
+> **Early development.** Ru is a Preview, so expect rough edges. Bug reports help a lot.
 
 ## Why Ru?
 
 | | What you get |
 | --- | --- |
-| **A native Windows app** | A WinUI 3 chat surface with an activity feed, file changes and an integrated terminal. |
-| **A terminal interface** | A full-screen TUI with session history, model selection, slash commands and a multiline composer. |
-| **Your provider and keys** | Choose the model/provider in Settings. No Ru account; API keys use Windows Credential Manager. |
-| **Work you can follow** | Read/search files, make edits, run builds/tests, inspect tool activity and track background commands. |
-| **Reusable workflows** | Add repository instructions and `SKILL.md` workflows for tasks you repeat. |
+| **A real Windows app** | Chat, file changes and a built-in terminal in one window. |
+| **A terminal version** | Full-screen chat with history and slash commands. |
+| **Your provider and keys** | No Ru account. Windows stores your API keys safely. |
+| **Work you can follow** | See what Ru reads, edits and runs. |
+| **Reusable workflows** | Teach Ru your project's rules once. |
 
-Ru's orchestration runs locally. It also supports web search/fetch, which make
-network requests when used. Local-first does **not** mean offline inference or
-a bundled local model.
+Ru runs on your PC, but the AI model usually does not: you need a provider, or a local model server
+such as Ollama.
 
-## Install and update
+## Install
 
-Separate Windows x64 Desktop and CLI installers are available in
-[0.1.7-preview.1](https://github.com/OniAntou/Ru-Agent/releases/tag/v0.1.7-preview.1). Each includes its
-matching backend; the .NET SDK is only needed when building from source. Desktop
-updates from **Settings → About → Updates**; CLI uses `ru update` and TUI uses
-`/update`. Stable is the default, with Preview available by choice.
+**Desktop app:** download the installer from the
+[Releases page](https://github.com/OniAntou/Ru-Agent/releases/tag/v0.1.7-preview.1).
 
-See [installation, channels and recovery](docs/operations/distribution-and-updates.md)
-for package names, CLI bootstrap instructions and release verification limits.
-Install CLI from Command Prompt:
+**Terminal:** run this in Command Prompt, then open a new terminal and type `ru`:
 
 ```cmd
 powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/OniAntou/Ru-Agent/dev/scripts/install.ps1'))) -Channel Preview"
 ```
 
-Open a new terminal and run `ru`. The script downloads, verifies and installs the
-CLI package without a setup wizard. Preview is opt-in; no Stable release is
-published yet. The packages are unsigned.
+The installers are not signed yet, so Windows may warn you. More in [Install Ru](docs/guide/install.md).
 
 ## Quick start
 
-### 1. Build on Windows
+1. Open Ru and add your provider and API key in **Settings**.
+2. Open your project folder and choose whether to trust it.
+3. Ask for something small:
 
-Install the **[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)**
-and Git, then run in PowerShell:
+    > Find where this project handles configuration. Explain it before changing anything.
+
+See [Run your first task](docs/guide/first-task.md) for the full walkthrough.
+
+### Build from source
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and Git, then run:
 
 ```powershell
 git clone https://github.com/OniAntou/Ru-Agent.git
@@ -68,43 +66,19 @@ cd Ru-Agent
 .\start_dev.bat
 ```
 
-The build creates a self-contained folder with `RuApp.exe`, `RuBackend.exe`
-and `RuAgent.Cli.exe`. The published app includes .NET and the Windows App
-Runtime. See [the contributor guide](CONTRIBUTING.md#development-environment)
-for the complete build requirements and output path.
-
-### 2. Choose a model and open a project
-
-In the desktop app, open **Settings**, configure your provider/API key and pick
-a model. Open your project folder, review the workspace trust prompt, then ask
-Ru to do a small task:
-
-> Find where this project handles configuration. Explain it before changing anything.
-
-Or start a terminal chat from the repository:
-
-```powershell
-.\bin\ru.cmd agent chat
-```
-
-See the [TUI guide](backend-dotnet/RuAgent.Cli/README.md) for commands, keyboard
-shortcuts and session navigation.
+See the [contributor guide](CONTRIBUTING.md#development-environment) for details.
 
 ## You choose the permissions
 
-| Preset | Intended use |
+| Mode | What Ru may do |
 | --- | --- |
-| `plan` | Explore and plan with read-only tools. |
-| `standard` | Work with the workspace under the standard policy; requests beyond it can require approval. |
-| `full_access` | Allow broader tool access; external structured files, arbitrary terminal, and structured protected paths are automatic. |
+| `plan` | Read and plan only. |
+| `standard` | Work in your project; asks before going beyond it. |
+| `full_access` | Do anything without asking. |
 
-Workspace trust and explicit approvals are part of the workflow. Instructions
-and skills guide the agent; they do not grant execution authority.
-
-**Terminal commands run as your Windows user, without an OS filesystem or
-network sandbox.** Standard launch permission does not confine a child process
-to the workspace. Read the [tool policy](docs/operations/agent-tools.md) for
-exact boundaries.
+**Commands Ru runs have the same access as your Windows user. There is no sandbox**, so even in
+`standard` a command can reach outside your project. See
+[Permissions](docs/guide/permissions.md).
 
 ## Help build Ru
 
@@ -123,9 +97,11 @@ Security reports belong in [private advisories](SECURITY.md), not public issues.
 
 | Start here | Go deeper |
 | --- | --- |
-| [Documentation index](docs/README.md) | [Architecture](docs/architecture.md) |
-| [Terminal UI guide](backend-dotnet/RuAgent.Cli/README.md) | [Domain language](CONTEXT.md) |
-| [Tool policy](docs/operations/agent-tools.md) | [Verification evidence](docs/operations/verification.md) |
+| [Install Ru](docs/guide/install.md) | [Documentation index](docs/README.md) |
+| [Your first task](docs/guide/first-task.md) | [Architecture](docs/architecture.md) |
+| [Terminal UI guide](docs/guide/terminal-ui.md) | [Tool policy](docs/operations/agent-tools.md) |
+| [Troubleshooting](docs/guide/troubleshooting.md) | [Domain language](CONTEXT.md) |
+| [Updates and release channels](docs/operations/distribution-and-updates.md) | [Verification evidence](docs/operations/verification.md) |
 | [Contributing](CONTRIBUTING.md) | [Security policy](SECURITY.md) |
 
 ## License

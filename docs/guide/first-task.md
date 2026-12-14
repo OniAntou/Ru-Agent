@@ -1,87 +1,75 @@
 # Connect a provider and run your first task
 
-Ru has no account of its own. You choose a model provider, give it your own API key, open a project
-and ask for a change.
-
-## No API key yet?
-
-Sign in to [OpenRouter](https://openrouter.ai) in your browser and Ru stores a key for you:
-
-- **Desktop:** **Settings → Models & Providers → Sign in with OpenRouter**, then pick a model marked
-  `free` beside the message box.
-- **Terminal:** `/provider openrouter`, then press Enter on the empty key prompt.
-
-Models ending in `:free` cost nothing, with a daily request limit set by OpenRouter. An agent sends
-many requests per task, so the free limit runs out quickly.
-
-## Models on your own PC
-
-Start [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai)'s local server, then open
-**Settings → Models & Providers** (desktop) and choose **Add** under **Local models**. Ru needs a model with tool
-calling.
-
-Both run a short context window by default and silently drop what does not fit. Raise it to 64,000 tokens or more
-if your hardware allows (Ollama: the context length setting or `OLLAMA_CONTEXT_LENGTH`; LM Studio: reload the
-model with a larger length), then choose **Check again** and **Update**.
+Ru has no account of its own. You pick an AI provider, add your API key, open a project and ask for
+a change.
 
 ## Connect a provider
 
-In the **desktop app**, open **Settings → Models & Providers**:
+**Desktop app:** open **Settings → Models & Providers**.
 
 1. Pick the **Active Provider**.
-2. Paste your **API key**. It is stored in Windows Credential Manager and sent only to the provider you
-   chose.
-3. Select **Test connection** to confirm Ru can reach the provider.
-4. Close Settings and pick a model beside the message box.
+2. Paste your **API key**. Windows stores it safely, and Ru sends it only to that provider.
+3. Select **Test connection**.
+4. Close Settings and pick a model next to the message box.
 
-In the **terminal UI**, use slash commands (type `/` to see them):
+**Terminal:** type these commands.
 
 ```text
-/backend          choose the provider
-/key <provider>   enter its API key (masked; never printed or logged)
-/model            choose a model from the live catalog
-/reasoning        set the reasoning effort, if the model offers levels
+/provider         choose a provider and enter your API key (hidden as you type)
+/model            choose a model
+/reasoning        choose how hard the model thinks, if it supports that
 ```
 
-Providers are OpenAI, Anthropic, a Custom OpenAI-compatible server (a keyless endpoint works), and every
-provider in the [models.dev](https://models.dev) catalog, listed as `models.dev:<provider-id>`. Models
-the catalog marks as free carry a `free` tag in the terminal picker.
+You can use OpenAI, Anthropic, any OpenAI-compatible server, or any provider listed on
+[models.dev](https://models.dev).
 
 > [!NOTE]
-> Ru never switches provider, model, key or reasoning effort on its own. If a request fails, the run
-> reports it and keeps the selection you made.
+> Ru never changes your provider or model on its own. If a request fails, it tells you and keeps your
+> choice.
+
+## No API key yet?
+
+Sign in to [OpenRouter](https://openrouter.ai) and Ru gets a key for you:
+
+- **Desktop:** **Settings → Models & Providers → Sign in with OpenRouter**, then pick a model marked
+  `free`.
+- **Terminal:** type `/provider openrouter`, then press Enter on the empty key prompt.
+
+Free models have a daily limit. Ru sends many requests per task, so the limit runs out quickly.
+
+## Or run a model on your own PC
+
+1. Start the local server in [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai).
+2. In the desktop app, open **Settings → Models & Providers** and choose **Add** under
+   **Local models**. The model must support tool calling.
+3. Raise the model's context length to 64,000 or more, if your PC can handle it. The default is too
+   small, and text that does not fit is silently dropped. In Ollama use the context length setting
+   (or `OLLAMA_CONTEXT_LENGTH`); in LM Studio reload the model with a larger length.
+4. Choose **Check again**, then **Update**.
 
 ## Open a project
 
 - **Desktop:** open your project folder from the sidebar.
-- **Terminal:** run `ru` inside the folder, or start a chat for any folder with
-  `ru agent chat --workspace PATH`.
+- **Terminal:** run `ru` inside the folder.
 
-The first time Ru sees a folder it asks you to **trust** it. Nothing runs until you decide. Trust is tied
-to that folder's identity, so a moved or recreated folder asks again.
+The first time, Ru asks if you **trust** the folder. Nothing runs until you answer.
 
-## Ask for something small and read-only
+## Start with a safe question
 
-Start with a task that cannot change anything:
+Try something that changes nothing:
 
 > Find where this project handles configuration. Explain it before changing anything.
 
-For a first run, choose the `plan` permission mode, which allows reading and searching but denies edits
-and terminal commands. In the desktop app, find it under **Settings → General → Permission Preset**; in
-the terminal, start with `ru agent chat --preset plan`. [Permissions](permissions.md) explains all three
-modes.
+For extra safety, use the `plan` mode: Ru can read, but cannot edit or run commands. Set it in
+**Settings → General → Permission Preset**, or start the terminal with `ru agent chat --preset plan`.
+See [Permissions](permissions.md).
 
-## Follow the work
+## Watch what Ru does
 
-Ru shows what it does as it does it.
+- **Desktop:** you see each step, the files it changed, and a built-in terminal.
+- **Terminal:** each step is one line. Press `Ctrl+O` to see the model's reasoning, or `Esc` to stop.
 
-- **Desktop:** an activity feed lists each tool call, a changes view shows edited files, and an
-  integrated terminal runs beside the chat.
-- **Terminal:** each tool call is a row with its target and result inline. Press `Ctrl+O` to
-  expand the model's reasoning. Press `Esc` to interrupt a turn.
-
-When Ru needs your permission it stops and asks. Read the command or path in the request before you
-approve it.
+When Ru asks for permission, read the command or path before you approve.
 
 ## Next
 

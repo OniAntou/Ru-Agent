@@ -1,63 +1,52 @@
 # Troubleshooting
 
-Find the message you see, then follow the fix. Messages in code font are the codes Ru prints.
+Find the message you see, then try the fix.
 
-## A run will not start
+## A task will not start
 
-| You see | What it means | What to do |
-| --- | --- | --- |
-| `workspace_trust_required` | In a script or `--json` run, the folder is not trusted yet | Answer with `ru agent trust <run-id> --approve`, or start the run again with `--trust-workspace` |
-| `full_access_confirmation_required` | `full_access` needs an explicit confirmation | Add `--confirm-full-access`, once you accept that terminal commands run as your Windows user |
-| The folder asks to be trusted again | The folder was moved or recreated | Trust is tied to the folder's identity; trust it again |
-| A message naming another run and `ru agent cancel <run-id>` | Another run is still using this folder | Cancel or finish that run |
+| You see | What to do |
+| --- | --- |
+| The folder asks to be trusted again | It was moved or recreated. Trust it again. |
+| `workspace_trust_required` (in scripts) | Add `--trust-workspace`, or run `ru agent trust <run-id> --approve`. |
+| `full_access_confirmation_required` | Add `--confirm-full-access`, if you accept that commands run with your full access. |
+| A message naming `ru agent cancel <run-id>` | Another task is using this folder. Finish or cancel it. |
 
 ## The model does not answer
 
-| You see | What it means | What to do |
-| --- | --- | --- |
-| `model_not_in_catalog: <id>` | The provider's catalog does not list that model, but the run continues | If it fails with a 404, choose another with `/model` |
-| `provider_quota_exhausted` | The provider reports your quota or credit is used up | Restore credit or limits at the provider, then send your message again |
-| `provider_payment_required` | The provider needs billing or credit | Fix billing with the provider, then send your message again |
-| `no text arrived from the model` | The run finished but no reply reached the terminal | Retry, or switch model with `/model` |
-| The provider list is short or the model picker is empty | The catalog could not be loaded | The picker says why; check your connection and key, then reopen it |
+| You see | What to do |
+| --- | --- |
+| `provider_quota_exhausted` | Your quota or credit is used up. Top up with your provider. |
+| `provider_payment_required` | Fix billing with your provider. |
+| `model_not_in_catalog` | Ru still tries. If it fails, pick another model with `/model`. |
+| `no text arrived from the model` | Try again, or switch with `/model`. |
+| No providers or models listed | Check your connection and API key, then reopen the list. |
 
-A run that stops on a quota or billing problem **ends** with that error; nothing is retried for you.
-After you fix it, send a new message in the same session: the new run carries a summary of what the
-stopped one did, and your provider and model stay as you chose them.
+After fixing a quota or billing problem, send a new message. Ru keeps your chat and model.
 
-## A run ended with an internal error
+## A task ended with an internal error
 
-A failed run ends with a bounded code that names its family. `runtime_drive_failed` is the
-fallback for a fault Ru could not classify, so it points at a defect in Ru rather than at
-your message: send the request again, and if it repeats report it at the
-[bug tracker](https://github.com/OniAntou/Ru-Agent/issues/new?template=bug_report.yml).
-The status line shows the throwing site as `(at Namespace.Type.Method)`, the Activity Log
-records the same code and site, and the run response carries `failure_kind` and
-`failure_site`; include them. Ru never records the exception message or stack text.
+Send your request again. If it keeps happening,
+[report a bug](https://github.com/OniAntou/Ru-Agent/issues/new?template=bug_report.yml) and include
+the error code and the `(at …)` text shown on screen.
 
-## The terminal UI looks wrong
+## The terminal looks wrong
 
-- **Plain text, no full-screen UI:** the terminal is smaller than 80 by 24, output is redirected, or
-  `NO_COLOR` or `TERM=dumb` is set. Use a larger window.
-- **A paste is refused:** a prompt is limited to 1,000,000 characters and 1 MiB of UTF-8 text.
-  Ru refuses a longer paste and leaves your draft unchanged.
+- **Only plain text:** make the window at least 80 × 24. Redirected output, `NO_COLOR` and
+  `TERM=dumb` also turn on plain text.
+- **Cannot paste:** the text is too long (over 1,000,000 characters or 1 MiB). Save it to a file and attach the file.
 
-To see what the terminal UI is doing, set `RU_TUI_DEBUG=1`; it writes a log to `%TEMP%\ru-tui-debug.log`.
+## Updates
 
-## Updating and the background service
-
-- **An update refuses to install:** a run is unfinished or waiting for approval. Finish or cancel it.
-- **`host_version_mismatch`:** two different Ru versions are open. Close the other one.
-- **Ru's background service stopped:** it stops by itself after 10 minutes with nothing running, and the
-  next command starts it again. Set `RU_HOST_IDLE_MINUTES` to change the delay (`0` keeps it running).
+- **Update will not install:** finish or cancel any running task.
+- **`host_version_mismatch`:** two versions of Ru are open. Close one.
 
 ## Logs
 
-Ru writes structured diagnostic logs under `%LOCALAPPDATA%\Ru\logs`. They hold event codes and timings,
-not prompts or file contents. Attach the relevant lines when you
-[report a bug](https://github.com/OniAntou/Ru-Agent/issues/new?template=bug_report.yml).
+Logs are in `%LOCALAPPDATA%\Ru\logs`. They do not contain your prompts or file contents, so you can
+attach the relevant lines to a bug report. For terminal display problems, set `RU_TUI_DEBUG=1` to
+write an extra log to `%TEMP%\ru-tui-debug.log`.
 
-## Known limits
+## More
 
-[TUI known limitations](../operations/tui-known-limitations.md) lists what the terminal UI does not do
-yet, and [Logging and diagnostics](../operations/logging.md) explains the logs in depth.
+- [What the terminal UI cannot do yet](../operations/tui-known-limitations.md)
+- [Logging and diagnostics](../operations/logging.md)

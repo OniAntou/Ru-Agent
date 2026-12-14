@@ -63,8 +63,15 @@ export interface ChatState {
   /** Reasoning effort saved for the selected model. */
   effort?: string
   tokens: { input: number; output: number }
-  /** Output tokens per second of the last model step, from its first output to its usage. */
+  /** Output tokens per second of the last timed model request. */
   speed?: number
+  /**
+   * Dollars this session's requests cost since it was opened here, priced by the bridge at
+   * the catalog's rates. Undefined until one is priced, and for good once one cannot be:
+   * a total that leaves a request out is not the session's cost.
+   */
+  cost?: number
+  costUnknown?: boolean
   approval?: Approval
   hostUrl?: string
   /** Estimated prompt size against the model's window, from agent.usage_estimate. */
@@ -153,6 +160,10 @@ export class ChatController {
   private pendingPreviews = new Map<string, string>()
   /** When the current model step started, and when its first text or thinking arrived. */
   private stepClock?: { startedAt: number; firstAt?: number }
+  /** The session's token totals when the current run started; a run's events count from zero. */
+  private runBase = { input: 0, output: 0 }
+  /** The current run's output tokens as of its last usage event. */
+  private runOutput = 0
   /** Milliseconds; tests replace it. */
   now = () => performance.now()
   private pendingTrustPrompt?: string
@@ -206,7 +217,7 @@ export class ChatController {
     this.activityEntries.clear()
     this.pendingPreviews.clear()
     this.stepEntries.clear()
-    this.set({ sessionId: undefined, sessionTitle: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, speed: undefined, context: undefined })
+    this.set({ sessionId: undefined, sessionTitle: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, speed: undefined, cost: undefined, costUnknown: undefined, context: undefined })
     return true
   }
 
@@ -339,6 +350,8 @@ export class ChatController {
       entries,
       tokens: { input: 0, output: 0 },
       speed: undefined,
+      cost: undefined,
+      costUnknown: undefined,
       // How full the context was after the session's last step; the next run updates it.
       context:
         typeof history.context?.used === "number" && typeof history.context?.max === "number"
@@ -397,6 +410,8 @@ export class ChatController {
     }
     this.set({ runId: started.run_id, sessionId: started.session_id })
     this.lastSequence = 0
+    this.runBase = { ...this.state.tokens }
+    this.runOutput = 0
     await this.attach(started.run_id)
     await this.refreshRun()
   }
@@ -617,12 +632,31 @@ export class ChatController {
     }
   }
 
+  /**
+   * Prices one request through the bridge, and takes its speed from the Host's own
+   * generation time, which beats the client's clock when the request reports it.
+   */
+  private async readUsage(payloadId: string) {
+    const runId = this.state.runId
+    if (!runId || !this.supports("run.usage")) return
+    const usage = await this.rpc.request("run.usage", { runId, payloadId }).catch(() => undefined)
+    if (!usage || runId !== this.state.runId) return
+    const tokens = usage.output_tokens
+    const ms = usage.generation_ms
+    const timed =
+      typeof tokens === "number" && typeof ms === "number" && tokens >= MIN_SPEED_TOKENS && ms >= MIN_SPEED_SECONDS * 1000
+    if (timed) this.set({ speed: Math.round((tokens * 1000) / ms) })
+    if (this.state.costUnknown) return
+    if (typeof usage.cost_usd === "number") this.set({ cost: (this.state.cost ?? 0) + usage.cost_usd })
+    else this.set({ cost: undefined, costUnknown: true })
+  }
+
   /** Tokens per second for the step just recorded; none when it was too short to tell. */
   private stepSpeed(output: unknown) {
     const clock = this.stepClock
     if (!clock || typeof output !== "number" || output <= 0) return undefined
     const seconds = (this.now() - (clock.firstAt ?? clock.startedAt)) / 1000
-    return seconds >= MIN_SPEED_SECONDS ? Math.round(output / seconds) : undefined
+    return seconds >= MIN_SPEED_SECONDS && output >= MIN_SPEED_TOKENS ? Math.round(output / seconds) : undefined
   }
 
   private async onEvent(p: any) {
@@ -631,14 +665,19 @@ export class ChatController {
     // state change repeats the same numbers, so it is not counted again.
     if (p.event_type === "model.step_started") this.stepClock = { startedAt: this.now() }
     if (p.event_type === "model.usage_recorded") {
+      // An event's counts are the run's totals so far, not this request's.
+      const output = typeof p.output_tokens === "number" ? p.output_tokens : this.runOutput
+      const step = Math.max(0, output - this.runOutput)
+      this.runOutput = output
       this.set({
         tokens: {
-          input: p.input_tokens ?? this.state.tokens.input,
-          output: this.state.tokens.output + (p.output_tokens ?? 0),
+          input: this.runBase.input + (typeof p.input_tokens === "number" ? p.input_tokens : 0),
+          output: this.runBase.output + output,
         },
-        speed: this.stepSpeed(p.output_tokens) ?? this.state.speed,
+        speed: this.stepSpeed(step) ?? this.state.speed,
       })
       this.stepClock = undefined
+      if (typeof p.payload_ref === "string") void this.readUsage(p.payload_ref)
     }
     switch (p.event_type) {
       case "approval.requested":
@@ -770,6 +809,8 @@ export function titleFrom(prompt: string) {
 
 /** A step shorter than this gives a speed that is mostly noise, so none is shown. */
 const MIN_SPEED_SECONDS = 0.3
+/** Fewer tokens than this say nothing about speed (as GenerationSpeed in the CLI). */
+const MIN_SPEED_TOKENS = 5
 
 /** Longest command shown on a terminal row; the rest is cut at the end, never the middle. */
 const COMMAND_CHARS = 72

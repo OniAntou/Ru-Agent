@@ -3,6 +3,7 @@
 export function fakeRpc() {
   const calls: { method: string; params: any }[] = []
   const outputs: Record<string, string> = {}
+  const usages: Record<string, object> = {}
   let notify: (m: string, p: any) => void = () => {}
   // Settings the fake Host keeps, so a read after a save sees the save.
   let model = "gpt-b"
@@ -11,6 +12,7 @@ export function fakeRpc() {
     withoutTurns: false,
     calls,
     outputs,
+    usages,
     emit: (m: string, p: any) => notify(m, p),
     onNotification(h: typeof notify) {
       notify = h
@@ -18,7 +20,7 @@ export function fakeRpc() {
     },
     initialize: async () => ({
       protocolVersion: 1,
-      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start", "run.output"],
+      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start", "run.output", "run.usage"],
     }),
     close: async () => {},
     async request(method: string, params: any = {}) {
@@ -30,6 +32,9 @@ export function fakeRpc() {
           return { run_id: "run_" + "a".repeat(32), session_id: "s1", status: "running" }
         case "run.attach":
           return { subscription_id: "sub_1" }
+        case "run.usage":
+          if (!(params.payloadId in usages)) throw new Error("payload_not_found")
+          return usages[params.payloadId]
         case "run.output":
           if (!(params.payloadId in outputs)) throw new Error("payload_not_found")
           return { encoding: "base64", data: Buffer.from(outputs[params.payloadId] ?? "").toString("base64") }

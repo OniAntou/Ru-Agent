@@ -34,6 +34,8 @@ export const S = {
   items: (n: number) => `${n} ${n === 1 ? "item" : "items"}`,
   explored: "Explore",
   speed: (n: number) => `${n} tok/s`,
+  /** Under a cent the cents say nothing, so four places; past that, two. */
+  cost: (usd: number) => "$" + (usd > 0 && usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)),
   moreLines: (n: number) => `+${n} ${n === 1 ? "line" : "lines"}`,
   more: (n: number) => `+${n}`,
   tokensInOut: (input: string, output: string) => `${input} in · ${output} out`,

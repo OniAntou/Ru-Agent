@@ -206,7 +206,8 @@ test("the header shows the last step's output speed, timed from its first output
   // A step too short to time keeps the last speed.
   f.event({ event_type: "model.step_started", model_step_id: "st2" })
   now = 5100
-  f.event({ event_type: "model.usage_recorded", model_step_id: "st2", input_tokens: 120, output_tokens: 5 })
+  // The counts are the run's totals: 89 means 5 more.
+  f.event({ event_type: "model.usage_recorded", model_step_id: "st2", input_tokens: 220, output_tokens: 89 })
   await frameWith(t, "42 tok/s")
   // A new session starts without one.
   f.event({ event_type: "run.state_changed", status: "completed" })
@@ -314,6 +315,52 @@ test("a thinking whose rest cannot be read keeps its start and says so", async (
   await t.mockMouse.click(6, frame.split("\n").findIndex((l) => l.includes("Thought")))
   const opened = await frameWith(t, "the rest could not be read")
   expect(opened).toContain("Begin here.")
+})
+
+test("a usage event's counts are the run's totals, not added again", async () => {
+  const { rpc, t } = await setup(100)
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  f.event({ event_type: "model.usage_recorded", model_step_id: "a", input_tokens: 1000, output_tokens: 100 })
+  f.event({ event_type: "model.usage_recorded", model_step_id: "b", input_tokens: 2500, output_tokens: 300 })
+  await frameWith(t, "2.5k in · 300 out")
+})
+
+test("the header adds up what each request cost and takes speed from the Host's timing", async () => {
+  const { rpc, t } = await setup(100)
+  rpc.usages["pu_1"] = { model: "m", output_tokens: 120, generation_ms: 2000, cost_usd: 0.004 }
+  rpc.usages["pu_2"] = { model: "m", output_tokens: 300, generation_ms: 3000, cost_usd: 0.0123 }
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  f.event({ event_type: "model.usage_recorded", model_step_id: "a", input_tokens: 10, output_tokens: 120, payload_ref: "pu_1" })
+  await frameWith(t, "$0.0040")
+  await frameWith(t, "60 tok/s")
+  f.event({ event_type: "model.usage_recorded", model_step_id: "b", input_tokens: 20, output_tokens: 420, payload_ref: "pu_2" })
+  await frameWith(t, "$0.02")
+  await frameWith(t, "100 tok/s")
+  expect(rpc.calls.find((c) => c.method === "run.usage")!.params).toEqual({ runId: "run_" + "a".repeat(32), payloadId: "pu_1" })
+})
+
+test("once a request cannot be priced the header shows no cost rather than a partial one", async () => {
+  const { rpc, t } = await setup(100)
+  rpc.usages["pu_1"] = { model: "m", output_tokens: 120, generation_ms: 2000, cost_usd: 0.5 }
+  rpc.usages["pu_2"] = { model: "local", output_tokens: 10, generation_ms: 100, cost_usd: null }
+  rpc.usages["pu_3"] = { model: "m", output_tokens: 10, generation_ms: 100, cost_usd: 0.5 }
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  f.event({ event_type: "model.usage_recorded", model_step_id: "a", output_tokens: 120, payload_ref: "pu_1" })
+  await frameWith(t, "$0.50")
+  f.event({ event_type: "model.usage_recorded", model_step_id: "b", output_tokens: 130, payload_ref: "pu_2" })
+  f.event({ event_type: "model.usage_recorded", model_step_id: "c", output_tokens: 140, payload_ref: "pu_3" })
+  await t.waitFor(() => rpc.calls.filter((c) => c.method === "run.usage").length === 3)
+  for (let n = 0; n < 5; n++) await t.renderOnce()
+  expect(t.captureCharFrame()).not.toContain("$")
 })
 
 test("a finished run leaves a summary row", async () => {

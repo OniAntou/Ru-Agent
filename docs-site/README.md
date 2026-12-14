@@ -15,8 +15,8 @@ The cover's interactive parts (permission prompt, mode switch) come from a small
 bundle. Build it first with `npm ci && npm run build` in `docs-site/web` (Node 22); without it the site
 still builds and the cover shows its static fallback.
 
-- The menu is generated: the sections are listed in `build.py`, and the Decisions section reads
-  `docs/adr` so a new ADR needs no edit.
+- The menu is generated from the sections listed in `build.py`. Decision records (`docs/adr`) are left
+  out of the menu; their pages are still built, linkable and listed in `llms.txt`.
 - `docs/blog/` holds the blog, the last section of the menu. Each post needs `date:` and `description:` front
   matter and a line in `docs/blog/README.md`; posts are ordered newest first. A post states only what the
   repository can back up, and keeps the stated scope of any measured number.

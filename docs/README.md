@@ -41,7 +41,6 @@ Task-oriented pages for people using Ru; start here before the reference materia
 - [Workspace project memory](operations/project-memory.md)
 - [Custom Terminal/SWE/Everyday coding benchmark](../tools/coding-benchmark/README.md)
 - [Logging and diagnostics](operations/logging.md)
-- [Python dependency ownership](operations/python-dependency-ownership.md)
 - [Python runtime boundary](operations/python-runtime-boundary.md)
 - [Shared workspace coordination](operations/shared-workspace-coordination.md)
 - [Driving Ru without a provider](operations/scripted-model.md)

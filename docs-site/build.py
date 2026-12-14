@@ -375,7 +375,6 @@ def navigation(staged_root: Path) -> list:
         ("Contributing", [
             page("Contributing", "CONTRIBUTING.md"),
             page("Agent guidance", "AGENTS.md"),
-            page("Python tooling ownership", "docs/operations/python-dependency-ownership.md"),
             page("Python runtime boundary", "docs/operations/python-runtime-boundary.md"),
         ]),
     ]
@@ -385,9 +384,6 @@ def navigation(staged_root: Path) -> list:
         entries = [entry for entry in pages if entry]
         if entries:
             nav.append({title: entries})
-    decisions = adr_navigation(staged_root)
-    if decisions:
-        nav.append({"Decisions": decisions})
     # Last, so that adding the blog leaves the manual's chapter numbers as they were.
     posts = blog_navigation(staged_root)
     if posts:
@@ -637,7 +633,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     if result.returncode != 0:
         return result.returncode
-    count = write_agent_files(staged_root, out, nav)
+    count = write_agent_files(staged_root, out, nav + [{"Decisions": adr_navigation(staged_root)}])
     print(f"wrote llms.txt, llms-full.txt, robots.txt and {count} Markdown mirrors")
     return 0
 

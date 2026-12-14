@@ -1,5 +1,4 @@
-# Base configuration. build.py fills in docs_dir and nav (the nav lists the Decisions pages
-# straight from docs/adr, so a new ADR needs no edit here).
+# Base configuration. build.py fills in docs_dir and nav.
 site_name: Ru Agent
 site_description: Local-first coding agent for Windows with a native desktop app and a terminal UI.
 site_url: https://oniantou.github.io/Ru-Agent/

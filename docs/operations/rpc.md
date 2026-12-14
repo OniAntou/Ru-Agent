@@ -71,7 +71,7 @@ The first request must be `initialize`:
 ```
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"bridge":{"version":"1.0.0.0"},"methods":["initialize","host.status","session.create","session.list","session.rewind","session.get","session.delete","model.list","model.select","reasoning.get","reasoning.set","provider.list","provider.select","provider.remove","provider.signIn.start","provider.signIn.status","provider.signIn.cancel","run.start","run.attach","run.detach","run.trust","run.approve","run.cancel","run.status","run.command","run.output","run.steer","subagent.list","subagent.get","policy.list","policy.import","policy.remove"],"notifications":["run.event","run.transient","run.detached","bridge.shutdown"]}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"bridge":{"version":"1.0.0.0"},"methods":["initialize","host.status","session.create","session.list","session.rewind","session.get","session.delete","model.list","model.select","reasoning.get","reasoning.set","provider.list","provider.select","provider.remove","provider.signIn.start","provider.signIn.status","provider.signIn.cancel","run.start","run.attach","run.detach","run.trust","run.approve","run.cancel","run.status","run.command","run.output","run.usage","run.steer","subagent.list","subagent.get","policy.list","policy.import","policy.remove"],"notifications":["run.event","run.transient","run.detached","bridge.shutdown"]}}
 ```
 
 - `protocolVersion` must be `1`. Any other value is rejected with `-32000` and
@@ -118,6 +118,7 @@ truncating it.
 | `run.status` | `runId` | run record (passthrough) | `GET /agent/v1/runs/{runId}` |
 | `run.command` | `runId`, `command` | command payload (passthrough) | `POST /agent/v1/runs/{runId}/commands` |
 | `run.output` | `runId`, `payloadId` | `{ "encoding": "base64", "data", "byte_length" }` | `GET /agent/v1/runs/{runId}/payloads/{payloadId}` |
+| `run.usage` | `runId`, `payloadId` (a `model.usage_recorded` event's `payload_ref`) | `{ "model", "output_tokens", "generation_ms", "cost_usd" }`; `cost_usd` is null when the model or a billed part has no published rate | `GET /agent/v1/runs/{runId}/payloads/{payloadId}`, `GET /agent/v1/runs/{runId}`, `GET /models?backend=` |
 | `run.steer` | `runId`, `text` (1-1,000,000 chars and at most 1 MiB UTF-8), `steerId`? | `{ "runId", "steerId", "state": "pending" \| "delivered" \| "returned", "deliveredPayloadId" }` | `POST /agent/v1/runs/{runId}/steers` (ADR 0056) |
 | `subagent.list` | `runId` (root) | root-owned snapshot and usage | `GET /agent/v1/runs/{runId}/subagents` |
 | `subagent.get` | `runId`, `agentId`, `resultVersion`?, `offset`?, `limit`? | child detail and optional UTF-8 result page | `GET .../subagents/{agentId}` |

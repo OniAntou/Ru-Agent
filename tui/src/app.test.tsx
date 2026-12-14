@@ -215,6 +215,22 @@ test("the header shows the last step's output speed, timed from its first output
   expect(await frameWith(t, "Coding agent for Windows")).not.toContain("tok/s")
 })
 
+test("a long transcript does not add a resize listener per row", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("many")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const before = t.renderer.listenerCount("resize")
+  const f = frames(rpc)
+  for (let n = 0; n < 20; n++) {
+    f.activity({ activity_id: `w${n}`, kind: "terminal", state: "completed", tool_display: "Terminal", detail: `echo ${n}`, duration_ms: 5, safe_code: "ok" })
+    f.event({ event_type: "model.step_started", model_step_id: `s${n}` })
+    f.delta("thinking out loud")
+  }
+  await frameWith(t, "echo 19")
+  expect(t.renderer.listenerCount("resize")).toBe(before)
+})
+
 test("a finished run leaves a summary row", async () => {
   const { rpc, t } = await setup()
   await t.mockInput.typeText("hi")

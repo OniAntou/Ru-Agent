@@ -2,7 +2,7 @@ import { type MarkdownRenderable, SyntaxStyle, getTreeSitterClient } from "@open
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { basename } from "node:path"
 import type { KeyBinding, ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
 import { groupLooks } from "./activity"
 import { PickerPanel } from "./panel"
@@ -48,6 +48,12 @@ function useTick(active: boolean, ms = 80) {
 }
 
 // --- app ---------------------------------------------------------------------
+
+/**
+ * The terminal's width, read once by App: every row reading it itself adds a resize
+ * listener, and a long transcript passes the renderer's listener limit.
+ */
+const WidthContext = createContext(80)
 
 export function App({ chat, onExit }: { chat: ChatController; onExit: () => void }) {
   const state = useChat(chat)
@@ -270,126 +276,128 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const narrow = width < 80
 
   return (
-    <box flexDirection="column" width="100%" height="100%" backgroundColor={T.bg}>
-      {/* The welcome screen carries its own title; the header appears with the first message. */}
-      {state.entries.length > 0 && <Header state={state} workspace={chat.workspace} narrow={narrow} />}
+    <WidthContext.Provider value={width}>
+      <box flexDirection="column" width="100%" height="100%" backgroundColor={T.bg}>
+        {/* The welcome screen carries its own title; the header appears with the first message. */}
+        {state.entries.length > 0 && <Header state={state} workspace={chat.workspace} narrow={narrow} />}
 
-      <scrollbox ref={transcript} flexGrow={1} stickyScroll stickyStart="bottom" paddingLeft={2} paddingRight={2} paddingTop={1}>
-        {state.entries.length === 0 ? (
-          <Welcome workspace={chat.workspace} />
-        ) : (
-          shown.map((e, i) => (
-            <Row key={e.id} entry={e} prev={shown[i - 1]} syntax={syntax} tick={tick} latestPlan={e.id === latestPlan} />
-          ))
-        )}
-      </scrollbox>
+        <scrollbox ref={transcript} flexGrow={1} stickyScroll stickyStart="bottom" paddingLeft={2} paddingRight={2} paddingTop={1}>
+          {state.entries.length === 0 ? (
+            <Welcome workspace={chat.workspace} />
+          ) : (
+            shown.map((e, i) => (
+              <Row key={e.id} entry={e} prev={shown[i - 1]} syntax={syntax} tick={tick} latestPlan={e.id === latestPlan} />
+            ))
+          )}
+        </scrollbox>
 
-      <box flexDirection="column" flexShrink={0} paddingLeft={2} paddingRight={2} paddingBottom={1}>
-        {state.phase === "running" && <LiveLine state={state} tick={tick} />}
-        {state.phase === "approval" && state.approval && <ApprovalCard state={state} choice={choice} />}
-        {state.phase === "trust" && <TrustCard workspace={chat.workspace} choice={choice} />}
-        {providerStep ? (
-          <ProviderStepPanel
-            step={providerStep}
-            chat={chat}
-            onDone={() => {
-              // A provider's own models: choose one now, as the CLI does.
-              const choice = providerStep.provider.choice
-              setProviderStep(null)
-              openModelsFor(choice)
-            }}
-            onCancel={() => {
-              setProviderStep(null)
-              setPanelLoad((n) => n + 1)
-            }}
-          />
-        ) : panelSpec && (
-          <PickerPanel
-            key={`${panel}:${panelLoad}`}
-            title={panelSpec.title}
-            load={panelSpec.load}
-            remove={panelSpec.remove}
-            maxRows={Math.max(4, Math.min(12, height - 16))}
-            onClose={() => setPanel(null)}
-            onPick={(item) => {
-              if (panel === "provider") {
-                const p = item.value as ProviderItem
-                const mode = stepFor(p)
-                if (mode) return setProviderStep({ provider: p, mode })
-                setPanel(null)
-                void chat.selectProvider(p.choice).then((ok) => ok && openModelsFor(p.choice))
-                return
-              }
-              setPanel(null)
-              panelSpec.pick(item)
-            }}
-          />
-        )}
-        {slashOpen && <SlashBar items={slash} selected={slashPick[0]} />}
-
-        <box
-          border
-          borderStyle="rounded"
-          borderColor={inputFocused ? T.faint : T.line}
-          backgroundColor={T.panel}
-          flexDirection="row"
-          height={composerLines(draft, width) + 2}
-          // The model and reasoning effort the next prompt goes to, on the composer's rim.
-          bottomTitle={modelLabel(state, width)}
-          bottomTitleAlignment="right"
-          flexShrink={0}
-          paddingLeft={1}
-          paddingRight={1}
-        >
-          <text fg={inputFocused ? T.violet : T.faint} width={2}>
-            ›
-          </text>
-          {/* The composer does not clip its placeholder; this box does. */}
-          <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-            <textarea
-              key={inputKey}
-              ref={composer}
-              initialValue={draft}
-              keyBindings={COMPOSER_KEYS}
-              onContentChange={() => {
-                const v = composer.current?.plainText ?? ""
-                // A remount reports its initial text too; only a real edit leaves history.
-                if (v === draftRef.current) return
-                draftRef.current = v
-                setDraft(v)
-                setSlashIndex(0)
-                setHistoryAt(-1)
+        <box flexDirection="column" flexShrink={0} paddingLeft={2} paddingRight={2} paddingBottom={1}>
+          {state.phase === "running" && <LiveLine state={state} tick={tick} />}
+          {state.phase === "approval" && state.approval && <ApprovalCard state={state} choice={choice} />}
+          {state.phase === "trust" && <TrustCard workspace={chat.workspace} choice={choice} />}
+          {providerStep ? (
+            <ProviderStepPanel
+              step={providerStep}
+              chat={chat}
+              onDone={() => {
+                // A provider's own models: choose one now, as the CLI does.
+                const choice = providerStep.provider.choice
+                setProviderStep(null)
+                openModelsFor(choice)
               }}
-              width="100%"
-              height="100%"
-              wrapMode="word"
-              focused={inputFocused}
-              backgroundColor={T.panel}
-              focusedBackgroundColor={T.panel}
-              textColor={T.text}
-              focusedTextColor={T.text}
-              placeholderColor={T.faint}
-              cursorColor={T.violet}
-              placeholder={state.phase === "running" ? S.placeholderRunning : S.placeholderIdle}
-              onSubmit={() => {
-                const v = composer.current?.plainText ?? ""
-                // With the command list open, enter opens the highlighted command, even for a bare "/".
-                const picked = !panel && slashChoice(v)
-                if (picked) return runCommand(picked)
-                // A one-line command never reaches the run, not even as steering.
-                // A path such as /etc/hosts is not a command word, so it is sent as written.
-                if (!v.includes("\n") && /^\/[a-z][a-z-]*(\s|$)/i.test(v.trimStart())) return runCommand(v.trimStart())
-                // A prompt that cannot be taken yet stays in the composer.
-                if (!v.trim() || !chat.canSubmit()) return
-                resetDraft()
-                void chat.submit(v)
+              onCancel={() => {
+                setProviderStep(null)
+                setPanelLoad((n) => n + 1)
               }}
             />
+          ) : panelSpec && (
+            <PickerPanel
+              key={`${panel}:${panelLoad}`}
+              title={panelSpec.title}
+              load={panelSpec.load}
+              remove={panelSpec.remove}
+              maxRows={Math.max(4, Math.min(12, height - 16))}
+              onClose={() => setPanel(null)}
+              onPick={(item) => {
+                if (panel === "provider") {
+                  const p = item.value as ProviderItem
+                  const mode = stepFor(p)
+                  if (mode) return setProviderStep({ provider: p, mode })
+                  setPanel(null)
+                  void chat.selectProvider(p.choice).then((ok) => ok && openModelsFor(p.choice))
+                  return
+                }
+                setPanel(null)
+                panelSpec.pick(item)
+              }}
+            />
+          )}
+          {slashOpen && <SlashBar items={slash} selected={slashPick[0]} />}
+
+          <box
+            border
+            borderStyle="rounded"
+            borderColor={inputFocused ? T.faint : T.line}
+            backgroundColor={T.panel}
+            flexDirection="row"
+            height={composerLines(draft, width) + 2}
+            // The model and reasoning effort the next prompt goes to, on the composer's rim.
+            bottomTitle={modelLabel(state, width)}
+            bottomTitleAlignment="right"
+            flexShrink={0}
+            paddingLeft={1}
+            paddingRight={1}
+          >
+            <text fg={inputFocused ? T.violet : T.faint} width={2}>
+              ›
+            </text>
+            {/* The composer does not clip its placeholder; this box does. */}
+            <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+              <textarea
+                key={inputKey}
+                ref={composer}
+                initialValue={draft}
+                keyBindings={COMPOSER_KEYS}
+                onContentChange={() => {
+                  const v = composer.current?.plainText ?? ""
+                  // A remount reports its initial text too; only a real edit leaves history.
+                  if (v === draftRef.current) return
+                  draftRef.current = v
+                  setDraft(v)
+                  setSlashIndex(0)
+                  setHistoryAt(-1)
+                }}
+                width="100%"
+                height="100%"
+                wrapMode="word"
+                focused={inputFocused}
+                backgroundColor={T.panel}
+                focusedBackgroundColor={T.panel}
+                textColor={T.text}
+                focusedTextColor={T.text}
+                placeholderColor={T.faint}
+                cursorColor={T.violet}
+                placeholder={state.phase === "running" ? S.placeholderRunning : S.placeholderIdle}
+                onSubmit={() => {
+                  const v = composer.current?.plainText ?? ""
+                  // With the command list open, enter opens the highlighted command, even for a bare "/".
+                  const picked = !panel && slashChoice(v)
+                  if (picked) return runCommand(picked)
+                  // A one-line command never reaches the run, not even as steering.
+                  // A path such as /etc/hosts is not a command word, so it is sent as written.
+                  if (!v.includes("\n") && /^\/[a-z][a-z-]*(\s|$)/i.test(v.trimStart())) return runCommand(v.trimStart())
+                  // A prompt that cannot be taken yet stays in the composer.
+                  if (!v.trim() || !chat.canSubmit()) return
+                  resetDraft()
+                  void chat.submit(v)
+                }}
+              />
+            </box>
           </box>
+          <Footer state={state} narrow={narrow} slash={slashOpen} quitArmed={quitArmed} />
         </box>
-        <Footer state={state} narrow={narrow} slash={slashOpen} quitArmed={quitArmed} />
       </box>
-    </box>
+    </WidthContext.Provider>
   )
 }
 
@@ -694,7 +702,7 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
   const lines = output ? output.split(/\r?\n/).slice(-6) : []
   // Cut the target at its end to what the row has room for: the renderer's own cut takes
   // the middle, which drops the part of a command that says what it does.
-  const { width } = useTerminalDimensions()
+  const width = useContext(WidthContext)
   const extras = [
     act.added !== undefined ? `  +${act.added}` : "",
     act.removed !== undefined ? ` −${act.removed}` : "",

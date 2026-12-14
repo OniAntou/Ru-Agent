@@ -40,3 +40,18 @@ test("a single look, edits, commands, failures and other rows break the run", ()
   expect(rows.map((r) => r.act?.steps)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined])
   expect(rows).toContain(failed)
 })
+
+import { shortCommand } from "./chat"
+
+test("a long command is cut at its end, never in the middle", () => {
+  const long = "$dir = Join-Path (Get-Location) 'ExXM-AI-Trader'; $t = Get-ScheduledTask -TaskName RuGoal -ErrorAction SilentlyContinue; if ($t) { 'EXISTS' }"
+  const short = shortCommand(long)
+  expect(short.length).toBe(72)
+  expect(short.endsWith("…")).toBe(true)
+  expect(short.startsWith("$dir = Join-Path (Get-Location)")).toBe(true)
+})
+
+test("a script shows its first line and how many lines are left out", () => {
+  expect(shortCommand("\n  cd src\n  bun   test --watch\n\n  echo done\n")).toBe("cd src  +2 lines")
+  expect(shortCommand("git status")).toBe("git status")
+})

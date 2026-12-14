@@ -8,6 +8,8 @@ export const T = {
   raised: "#1c1c1c",
   line: "#2e2e2e",
   text: "#e8e8e8",
+  /** Emphasis inside text: bold words and minor headings. */
+  bright: "#ffffff",
   muted: "#a6a6a6",
   faint: "#6a6a6a",
   accent: "#00e676",

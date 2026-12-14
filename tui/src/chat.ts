@@ -690,6 +690,20 @@ export function titleFrom(prompt: string) {
   return prompt.replace(/\s+/g, " ").trim().slice(0, 80)
 }
 
+/** Longest command shown on a terminal row; the rest is cut at the end, never the middle. */
+const COMMAND_CHARS = 72
+
+/**
+ * A terminal command as one short line: its first line with runs of spaces folded, cut at
+ * the end, and how many lines were left out. The full command stays with the Host.
+ */
+export function shortCommand(command: string): string {
+  const lines = command.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  const first = (lines[0] ?? "").replace(/\s+/g, " ")
+  const head = first.length > COMMAND_CHARS ? `${first.slice(0, COMMAND_CHARS - 1).trimEnd()}…` : first
+  return lines.length > 1 ? `${head}  ${S.moreLines(lines.length - 1)}` : head
+}
+
 /** The row fields one agent.activity frame carries, live or replayed. */
 function activityPatch(a: any, state: Activity["state"]): Partial<Activity> {
   const todos = Array.isArray(a.todos) ? a.todos : undefined
@@ -701,7 +715,11 @@ function activityPatch(a: any, state: Activity["state"]): Partial<Activity> {
       a.file_name ??
       a.relative_path ??
       (todos ? `${todos.filter((t: any) => t.status === "completed").length}/${todos.length}` : undefined) ??
-      (typeof a.detail === "string" ? a.detail.split("\n")[0] : undefined),
+      (typeof a.detail === "string"
+        ? a.kind === "terminal"
+          ? shortCommand(a.detail)
+          : a.detail.split("\n")[0]
+        : undefined),
     durationMs: a.duration_ms,
     count: a.count,
     added: a.added,

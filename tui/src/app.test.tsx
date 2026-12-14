@@ -148,6 +148,18 @@ test("tool activity shows its label, target, live output and result", async () =
   expect(frame).toContain("1.2s")
 })
 
+test("a long terminal command keeps its start and is cut at the end", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("check")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const command = "$dir = Join-Path (Get-Location) 'trader'; " + "Get-Process | Where-Object { $_.Name -eq 'python' } | ".repeat(4) + "END_MARKER"
+  frames(rpc).activity({ activity_id: "t1", kind: "terminal", state: "completed", tool_display: "Terminal", detail: command, duration_ms: 900, safe_code: "ok" })
+  const frame = await frameWith(t, "$ $dir = Join-Path (Get-Location) 'trader';")
+  expect(frame).not.toContain("END_MARKER")
+  expect(frame).toContain("…")
+})
+
 test("reads in a row draw as one row", async () => {
   const { rpc, t } = await setup()
   await t.mockInput.typeText("look around")
@@ -156,10 +168,24 @@ test("reads in a row draw as one row", async () => {
   const f = frames(rpc)
   for (const [n, file] of ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"].entries())
     f.activity({ activity_id: `r${n}`, kind: "analyze", state: "completed", tool_display: "View", file_name: file, duration_ms: 20, safe_code: "ok" })
-  const frame = await frameWith(t, "4 steps")
-  expect(frame).toContain("View  src/a.ts, src/b.ts, src/c.ts +1")
+  const frame = await frameWith(t, "View  src/a.ts, src/b.ts, src/c.ts +1")
+  expect(frame).not.toContain("steps")
   expect(frame).toContain("80ms")
   expect(frame.split("\n").filter((l) => l.includes("View")).length).toBe(1)
+})
+
+test("a reply keeps a blank line between its paragraphs, lists and code", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("explain")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  frames(rpc).delta("Intro line.\nStill the intro:\n\n- first\n- second\n\nAfter the list.")
+  const lines = (await frameWith(t, "After the list.")).split("\n").map((l) => l.trim())
+  const at = (text: string) => lines.findIndex((l) => l.startsWith(text))
+  expect(at("Still the intro:")).toBe(at("Intro line.") + 1)
+  expect(at("- first")).toBe(at("Still the intro:") + 2)
+  expect(at("- second")).toBe(at("- first") + 1)
+  expect(at("After the list.")).toBe(at("- second") + 2)
 })
 
 test("a finished run leaves a summary row", async () => {
@@ -475,10 +501,12 @@ test("a long command stays on its row, cut short", async () => {
   frames(rpc).activity({ activity_id: "x1", kind: "terminal", state: "completed", tool_display: "Terminal",
     detail: "Invoke-WebRequest -Uri http://127.0.0.1:8000/ -UseBasicParsing; Write-Output TAIL_MARKER", duration_ms: 250, exit_code: 0 })
   const frame = await frameWith(t, "Terminal")
-  // Cut in the middle on its own row; nothing spills onto the next line.
+  // Cut at its end on its own row: the start says what it does; nothing spills below.
   const rows = frame.split("\n").filter((l) => l.includes("Invoke") || l.includes("TAIL_MARKER"))
   expect(rows.length).toBe(1)
-  expect(rows[0]).toContain("...")
+  expect(rows[0]).toContain("$ Invoke-WebRequest")
+  expect(rows[0]).toContain("…")
+  expect(rows[0]).not.toContain("TAIL_MARKER")
   expect(rows[0]).toContain("250ms")
 })
 

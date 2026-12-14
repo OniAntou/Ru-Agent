@@ -1,4 +1,4 @@
-import { SyntaxStyle, getTreeSitterClient } from "@opentui/core"
+import { type MarkdownRenderable, SyntaxStyle, getTreeSitterClient } from "@opentui/core"
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { basename } from "node:path"
 import type { KeyBinding, ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
@@ -147,15 +147,15 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       SyntaxStyle.fromStyles(
         {
           default: { fg: T.text },
-          "markup.heading": { fg: T.violet, bold: true },
-          "markup.heading.1": { fg: T.violet, bold: true },
-          "markup.heading.2": { fg: T.violet, bold: true },
-          "markup.heading.3": { fg: T.text, bold: true },
-          "markup.heading.4": { fg: T.text, bold: true },
+          "markup.heading": { fg: T.accent, bold: true },
+          "markup.heading.1": { fg: T.accent, bold: true, underline: true },
+          "markup.heading.2": { fg: T.accent, bold: true },
+          "markup.heading.3": { fg: T.bright, bold: true },
+          "markup.heading.4": { fg: T.bright, bold: true },
           "markup.raw.block": { fg: T.text },
-          "markup.strong": { fg: T.text, bold: true },
+          "markup.strong": { fg: T.bright, bold: true },
           "markup.italic": { italic: true },
-          "markup.raw": { fg: T.cyan },
+          "markup.raw": { fg: T.cyan, bg: T.raised },
           "markup.link.label": { fg: T.cyan },
           "markup.link.url": { fg: T.cyan, underline: true },
           "markup.list": { fg: T.violet },
@@ -601,6 +601,10 @@ function Row({
             treeSitterClient={treeSitter}
             streaming={entry.streaming}
             conceal
+            // A blank line between paragraphs, lists, code and tables, as the source has; the
+            // element's props do not carry the gap, so it is set on the renderable.
+            ref={blockGap}
+            tableOptions={MD_TABLE}
           />
         </box>
       )
@@ -682,12 +686,25 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
   const terminal = act.kind === "terminal"
   const meta: string[] = []
   // An edit's +/− and a plan's done/total already say how much.
-  if (act.steps !== undefined) meta.push(S.steps(act.steps))
-  else if (act.count !== undefined && act.kind !== "edit" && !act.todos) meta.push(S.items(act.count))
+  if (act.steps === undefined && act.count !== undefined && act.kind !== "edit" && !act.todos) meta.push(S.items(act.count))
   if (act.durationMs !== undefined && act.state !== "started") meta.push(fmtDuration(act.durationMs))
   const failedCode = act.safeCode && !["ok", "succeeded", "in_progress"].includes(act.safeCode)
   const output = act.output?.replace(/\s+$/, "")
   const lines = output ? output.split(/\r?\n/).slice(-6) : []
+  // Cut the target at its end to what the row has room for: the renderer's own cut takes
+  // the middle, which drops the part of a command that says what it does.
+  const { width } = useTerminalDimensions()
+  const extras = [
+    act.added !== undefined ? `  +${act.added}` : "",
+    act.removed !== undefined ? ` −${act.removed}` : "",
+    act.exitCode !== undefined && act.exitCode !== 0 ? `  exit ${act.exitCode}` : "",
+    failedCode ? `  ${humanize(act.safeCode)}` : "",
+  ].join("")
+  const metaText = meta.join("  ·  ")
+  // Row chrome: 4 left (transcript and row padding), 2 for the icon, 2 after the label,
+  // the meta's own left padding, 2 right and the scrollbar.
+  const room = width - 4 - 2 - act.label.length - 2 - (terminal ? 2 : 0) - extras.length - (metaText ? metaText.length + 2 : 0) - 3
+  const target = act.target ? fitEnd(act.target, room) : undefined
   return (
     <box marginTop={gap} flexDirection="column" paddingLeft={2}>
       <box flexDirection="row" justifyContent="space-between" height={1}>
@@ -697,9 +714,7 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
           <span fg={T.text}>
             <strong>{act.label}</strong>
           </span>
-          {act.target ? (
-            <span fg={terminal ? T.cyan : T.muted}>{`  ${terminal ? "$ " : ""}${act.target}`}</span>
-          ) : null}
+          {target ? <span fg={terminal ? T.cyan : T.muted}>{`  ${terminal ? "$ " : ""}${target}`}</span> : null}
           {act.added !== undefined ? <span fg={T.ok}>{`  +${act.added}`}</span> : null}
           {act.removed !== undefined ? <span fg={T.err}>{` −${act.removed}`}</span> : null}
           {act.exitCode !== undefined && act.exitCode !== 0 ? <span fg={T.err}>{`  exit ${act.exitCode}`}</span> : null}
@@ -721,6 +736,19 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
       )}
     </box>
   )
+}
+
+// The renderable takes the gap as a layout property; its type does not list it.
+const blockGap = (r: MarkdownRenderable | null) => {
+  if (r) (r as unknown as { rowGap: number }).rowGap = 1
+}
+
+const MD_TABLE = { borderColor: T.line, cellPaddingX: 1 } as const
+
+/** Text cut at its end to `room` columns, with an ellipsis when anything was cut. */
+function fitEnd(text: string, room: number) {
+  if (text.length <= room) return text
+  return room <= 1 ? "…" : `${text.slice(0, room - 1).trimEnd()}…`
 }
 
 function SummaryRow({ entry }: { entry: Entry }) {

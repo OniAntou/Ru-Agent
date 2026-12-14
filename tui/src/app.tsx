@@ -73,6 +73,18 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   }, [quitArmed])
   const [slashIndex, setSlashIndex] = useState(0)
   const [panel, setPanel] = useState<PanelKind | null>(null)
+  // Thinking rows opened with a click; the rest stay one line.
+  const [openThinking, setOpenThinking] = useState<ReadonlySet<number>>(new Set())
+  const toggleThinking = (id: number) => {
+    const opening = !openThinking.has(id)
+    setOpenThinking((s) => {
+      const next = new Set(s)
+      if (opening) next.add(id)
+      else next.delete(id)
+      return next
+    })
+    if (opening) void chat.loadThinking(id)
+  }
   // After a provider row: its key prompt or browser sign-in, shown in the panel's place.
   const [providerStep, setProviderStep] = useState<ProviderStep | null>(null)
   // A remount reloads the provider list after a step is cancelled.
@@ -286,7 +298,16 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
             <Welcome workspace={chat.workspace} />
           ) : (
             shown.map((e, i) => (
-              <Row key={e.id} entry={e} prev={shown[i - 1]} syntax={syntax} tick={tick} latestPlan={e.id === latestPlan} />
+              <Row
+                key={e.id}
+                entry={e}
+                prev={shown[i - 1]}
+                syntax={syntax}
+                tick={tick}
+                latestPlan={e.id === latestPlan}
+                open={openThinking.has(e.id)}
+                onToggle={toggleThinking}
+              />
             ))
           )}
         </scrollbox>
@@ -584,12 +605,16 @@ function Row({
   syntax,
   tick,
   latestPlan,
+  open,
+  onToggle,
 }: {
   entry: Entry
   prev?: Entry
   syntax: SyntaxStyle
   tick: number
   latestPlan: boolean
+  open: boolean
+  onToggle: (id: number) => void
 }) {
   // Tool rows sit together; everything else gets air above it.
   const tight = entry.role === "activity" && (prev?.role === "activity" || prev?.role === "thinking")
@@ -618,7 +643,7 @@ function Row({
         </box>
       )
     case "thinking":
-      return <ThinkingRow entry={entry} gap={prev ? 1 : 0} tick={tick} />
+      return <ThinkingRow entry={entry} gap={prev ? 1 : 0} tick={tick} open={open} onToggle={onToggle} />
     case "activity":
       return <ActivityRow act={entry.act!} gap={gap} tick={tick} showPlan={latestPlan} />
     case "summary":
@@ -643,16 +668,47 @@ function Row({
   }
 }
 
-function ThinkingRow({ entry, gap, tick }: { entry: Entry; gap: number; tick: number }) {
+function ThinkingRow({
+  entry,
+  gap,
+  tick,
+  open,
+  onToggle,
+}: {
+  entry: Entry
+  gap: number
+  tick: number
+  open: boolean
+  onToggle: (id: number) => void
+}) {
+  const width = useContext(WidthContext)
   const live = entry.status === "started"
   const ms = live && entry.startedAt ? Date.now() - entry.startedAt : entry.durationMs
+  const time = ms !== undefined ? `  ${fmtDuration(Math.floor(ms / 100) * 100)}` : ""
+  const label = live ? S.thinkingLive : S.thinkingDone
+  // While it thinks, the Host's line for what it is thinking about, cut to the row.
+  const room = width - 4 - 2 - label.length - time.length - 3 - 3
+  const preview = live && entry.preview ? fitEnd(entry.preview, room) : ""
+  const cut = entry.reasoning && entry.reasoning.load !== "full"
   return (
-    <box marginTop={gap} paddingLeft={2} height={1}>
-      <text>
-        <span fg={live ? T.violet : T.faint}>✻ </span>
-        {live ? <Shimmer text={S.thinkingLive} tick={tick} base={T.faint} hi={T.muted} /> : <span fg={T.faint}>{S.thinkingDone}</span>}
-        {ms !== undefined ? <span fg={T.faint}>{`  ${fmtDuration(Math.floor(ms / 100) * 100)}`}</span> : null}
+    <box marginTop={gap} paddingLeft={2} flexDirection="column" onMouseDown={() => onToggle(entry.id)}>
+      <text wrapMode="none">
+        <span fg={live ? T.violet : T.faint}>{open ? "▾ " : "✻ "}</span>
+        {live ? <Shimmer text={label} tick={tick} base={T.faint} hi={T.muted} /> : <span fg={T.faint}>{label}</span>}
+        <span fg={T.faint}>{time}</span>
+        {preview ? <span fg={T.muted}>{` · ${preview}`}</span> : null}
       </text>
+      {open ? (
+        <box marginTop={1} marginLeft={1} paddingLeft={2} border={["left"]} borderStyle="single" borderColor={T.line} flexDirection="column">
+          <text fg={T.muted} wrapMode="word">
+            <em>{entry.text || (live ? S.thinkingSoFar : S.thinkingNone)}</em>
+          </text>
+          {entry.reasoning?.load === "loading" ? <text fg={T.faint}>{S.thinkingLoading}</text> : null}
+          {cut && entry.reasoning?.load !== "loading" ? (
+            <text fg={T.faint}>{entry.reasoning?.load === "failed" ? S.thinkingUnread : S.thinkingCut}</text>
+          ) : null}
+        </box>
+      ) : null}
     </box>
   )
 }

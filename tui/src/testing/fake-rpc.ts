@@ -18,7 +18,7 @@ export function fakeRpc() {
     },
     initialize: async () => ({
       protocolVersion: 1,
-      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start"],
+      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start", "run.output"],
     }),
     close: async () => {},
     async request(method: string, params: any = {}) {
@@ -31,6 +31,7 @@ export function fakeRpc() {
         case "run.attach":
           return { subscription_id: "sub_1" }
         case "run.output":
+          if (!(params.payloadId in outputs)) throw new Error("payload_not_found")
           return { encoding: "base64", data: Buffer.from(outputs[params.payloadId] ?? "").toString("base64") }
         case "run.status":
           return { status: "running", provider_model: "test-model" }
@@ -122,6 +123,8 @@ export function frames(rpc: FakeRpc) {
     delta: (text: string, step = "step_" + "b".repeat(32)) => transient("assistant.delta", { text, model_step_id: step }),
     activity: (a: object) => transient("agent.activity", a),
     output: (text: string) => transient("tool.output.delta", { text, model_step_id: null, execution_id: "exec_" + "f".repeat(32) }),
+    preview: (activity_id: string, text: string, reset = false) =>
+      transient("agent.reasoning_preview", { activity_id, text, reset, model_step_id: "step_" + "b".repeat(32) }),
     usage: (used: number, max: number) => transient("agent.usage_estimate", { estimated_input_tokens: used, max_prompt_tokens: max }),
     event: (e: object) => rpc.emit("run.event", { subscription_id: "sub_1", sequence: seq++, ...e }),
   }

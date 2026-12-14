@@ -231,6 +231,91 @@ test("a long transcript does not add a resize listener per row", async () => {
   expect(t.renderer.listenerCount("resize")).toBe(before)
 })
 
+// --- thinking ---------------------------------------------------------------------
+
+test("a thinking row shows the Host's live line while it thinks, and not once settled", async () => {
+  const { rpc, t } = await setup(100)
+  await t.mockInput.typeText("think")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  // A line can arrive before its row.
+  f.preview("th1", "Reading the parser first")
+  f.activity({ activity_id: "th1", kind: "thinking", state: "started" })
+  await frameWith(t, "· Reading the parser first")
+  f.preview("th1", "Then the  tokenizer\nedge cases")
+  await frameWith(t, "· Then the tokenizer edge cases")
+  f.preview("th1", "", true)
+  expect(await frameWith(t, "Thinking")).not.toContain("tokenizer")
+  f.preview("th1", "Settling on a fix")
+  await frameWith(t, "Settling on a fix")
+  f.activity({ activity_id: "th1", kind: "thinking", state: "completed", duration_ms: 2100, detail: "Full excerpt here." })
+  const frame = await frameWith(t, "Thought")
+  expect(frame).not.toContain("Settling on a fix")
+})
+
+test("clicking a Thought row opens its thinking and clicking again closes it", async () => {
+  const { rpc, t } = await setup(100)
+  await t.mockInput.typeText("think")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  f.activity({ activity_id: "th2", kind: "thinking", state: "started" })
+  f.activity({ activity_id: "th2", kind: "thinking", state: "completed", duration_ms: 900, detail: "Compare the two branches before editing." })
+  const frame = await frameWith(t, "Thought")
+  expect(frame).not.toContain("Compare the two branches")
+  const row = frame.split("\n").findIndex((l) => l.includes("Thought"))
+  await t.mockMouse.click(6, row)
+  await frameWith(t, "Compare the two branches before editing.")
+  await t.mockMouse.click(6, row)
+  for (let n = 0; n < 5; n++) await t.renderOnce()
+  expect(t.captureCharFrame()).not.toContain("Compare the two branches")
+})
+
+test("an opened thinking that was cut reads the whole reasoning", async () => {
+  const { rpc, t } = await setup(100)
+  rpc.outputs["payload_" + "c".repeat(32)] = "Step one. Step two. The whole reasoning, end to end."
+  await t.mockInput.typeText("think")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  f.activity({ activity_id: "th3", kind: "thinking", state: "started" })
+  f.activity({ activity_id: "th3", kind: "thinking", state: "completed", duration_ms: 900, detail: "Step one.", reasoning_payload_id: "payload_" + "c".repeat(32) })
+  const frame = await frameWith(t, "Thought")
+  await t.mockMouse.click(6, frame.split("\n").findIndex((l) => l.includes("Thought")))
+  await frameWith(t, "The whole reasoning, end to end.")
+  const call = rpc.calls.find((c) => c.method === "run.output")!
+  expect(call.params).toEqual({ runId: "run_" + "a".repeat(32), payloadId: "payload_" + "c".repeat(32) })
+  expect(t.captureCharFrame()).not.toContain("Only the start")
+})
+
+test("a thinking with no text says so when opened", async () => {
+  const { rpc, t } = await setup(100)
+  await t.mockInput.typeText("think")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  f.activity({ activity_id: "th4", kind: "thinking", state: "started" })
+  f.activity({ activity_id: "th4", kind: "thinking", state: "completed", duration_ms: 900 })
+  const frame = await frameWith(t, "Thought")
+  await t.mockMouse.click(6, frame.split("\n").findIndex((l) => l.includes("Thought")))
+  await frameWith(t, "No thinking text was recorded")
+})
+
+test("a thinking whose rest cannot be read keeps its start and says so", async () => {
+  const { rpc, t } = await setup(100)
+  await t.mockInput.typeText("think")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  f.activity({ activity_id: "th5", kind: "thinking", state: "started" })
+  f.activity({ activity_id: "th5", kind: "thinking", state: "completed", duration_ms: 900, detail: "Begin here.", reasoning_payload_id: "payload_missing" })
+  const frame = await frameWith(t, "Thought")
+  await t.mockMouse.click(6, frame.split("\n").findIndex((l) => l.includes("Thought")))
+  const opened = await frameWith(t, "the rest could not be read")
+  expect(opened).toContain("Begin here.")
+})
+
 test("a finished run leaves a summary row", async () => {
   const { rpc, t } = await setup()
   await t.mockInput.typeText("hi")

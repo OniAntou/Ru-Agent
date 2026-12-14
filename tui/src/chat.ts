@@ -36,6 +36,13 @@ export interface Entry {
   startedAt?: number
   durationMs?: number
   status?: string
+  /** thinking: the line the Host publishes while the model thinks (agent.reasoning_preview). */
+  preview?: string
+  /**
+   * thinking: the stored reasoning when the row's text is a cut excerpt of it, and how
+   * reading it went. The text itself is in `text`.
+   */
+  reasoning?: { runId: string; payloadId: string; load?: "loading" | "failed" | "full" }
 }
 export type Phase = "connecting" | "idle" | "running" | "approval" | "trust" | "closed"
 export interface Approval {
@@ -142,6 +149,8 @@ export class ChatController {
   private subscriptionId?: string
   private lastSequence = 0
   private streamByStep = new Map<string, number>() // model_step_id -> entry id
+  /** Preview lines that arrived before their thinking row, by activity id. */
+  private pendingPreviews = new Map<string, string>()
   /** When the current model step started, and when its first text or thinking arrived. */
   private stepClock?: { startedAt: number; firstAt?: number }
   /** Milliseconds; tests replace it. */
@@ -195,6 +204,7 @@ export class ChatController {
     if (this.state.phase !== "idle") return false
     this.streamByStep.clear()
     this.activityEntries.clear()
+    this.pendingPreviews.clear()
     this.stepEntries.clear()
     this.set({ sessionId: undefined, sessionTitle: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, speed: undefined, context: undefined })
     return true
@@ -314,6 +324,7 @@ export class ChatController {
     if (!history) return
     this.streamByStep.clear()
     this.activityEntries.clear()
+    this.pendingPreviews.clear()
     this.stepEntries.clear()
     // Turns carry the tool rows; a bridge or record without them leaves the plain messages.
     const rows: Omit<Entry, "id">[] = Array.isArray(history.turns)
@@ -489,11 +500,43 @@ export class ChatController {
         return this.onActivity(inner)
       case "tool.output.delta":
         return this.onToolOutput(inner)
+      case "agent.reasoning_preview":
+        return this.onReasoningPreview(inner)
       case "agent.usage_estimate":
         if (typeof inner.estimated_input_tokens === "number" && typeof inner.max_prompt_tokens === "number") {
           this.set({ context: { used: inner.estimated_input_tokens, max: inner.max_prompt_tokens } })
         }
         return
+    }
+  }
+
+  /** The running thinking row's line: absolute, so each frame replaces the last; a reset clears it. */
+  private onReasoningPreview(inner: any) {
+    if (typeof inner?.activity_id !== "string") return
+    const text = inner.reset === true || typeof inner.text !== "string" ? "" : inner.text.replace(/\s+/g, " ").trim()
+    const id = this.activityEntries.get(inner.activity_id)
+    if (id === undefined) {
+      this.pendingPreviews.set(inner.activity_id, text)
+      return
+    }
+    this.updateEntry(id, (e) => (e.status === "started" ? { ...e, preview: text } : e))
+  }
+
+  /** Reads a thinking row's whole reasoning when its text is a cut excerpt. */
+  async loadThinking(entryId: number) {
+    const entry = this.state.entries.find((e) => e.id === entryId)
+    const ref = entry?.reasoning
+    if (!ref || ref.load === "loading" || ref.load === "full" || !this.supports("run.output")) return
+    const mark = (load: "loading" | "failed" | "full", text?: string) =>
+      this.updateEntry(entryId, (e) => ({ ...e, text: text ?? e.text, reasoning: e.reasoning && { ...e.reasoning, load } }))
+    mark("loading")
+    try {
+      const res = await this.rpc.request("run.output", { runId: ref.runId, payloadId: ref.payloadId })
+      const text = typeof res?.data === "string" ? Buffer.from(res.data, "base64").toString("utf8").trim() : ""
+      if (text) mark("full", text)
+      else mark("failed")
+    } catch {
+      mark("failed")
     }
   }
 
@@ -531,9 +574,18 @@ export class ChatController {
         if (state !== "started") return
         const id = this.push("thinking", "")
         this.activityEntries.set(a.activity_id, id)
-        this.updateEntry(id, (e) => ({ ...e, startedAt: Date.now(), status: state }))
+        const preview = this.pendingPreviews.get(a.activity_id)
+        this.pendingPreviews.delete(a.activity_id)
+        this.updateEntry(id, (e) => ({ ...e, startedAt: Date.now(), status: state, preview, ...thinkingText(a, this.state.runId) }))
       } else {
-        this.updateEntry(existing, (e) => ({ ...e, status: state, durationMs: a.duration_ms ?? e.durationMs }))
+        this.updateEntry(existing, (e) => ({
+          ...e,
+          status: state,
+          durationMs: a.duration_ms ?? e.durationMs,
+          // The settled row shows its time, not the line it was thinking.
+          preview: state === "started" ? e.preview : undefined,
+          ...(e.reasoning?.load === "full" ? {} : thinkingText(a, this.state.runId)),
+        }))
       }
       return
     }
@@ -656,6 +708,7 @@ export class ChatController {
       )
     }
     this.activityEntries.clear()
+    this.pendingPreviews.clear()
     const id = this.push("summary", errorCode ?? "")
     const started = this.state.runStartedAt
     this.updateEntry(id, (e) => ({ ...e, status, durationMs: started ? Date.now() - started : undefined }))
@@ -769,6 +822,18 @@ const ACTIVITY_STATES = ["started", "completed", "failed", "waiting"]
  * The rows of a reopened session's turns, in the order the bridge gives them: prompts,
  * narration, tool and thinking rows in their final state, then how each run ended.
  */
+/**
+ * A thinking activity's text: its excerpt, and where the whole reasoning is stored when the
+ * excerpt was cut. Fields a frame does not carry are left out, so they do not clear a row.
+ */
+function thinkingText(a: any, runId: unknown): Partial<Entry> {
+  const out: Partial<Entry> = {}
+  if (typeof a.detail === "string" && a.detail.trim()) out.text = a.detail.trim()
+  if (typeof a.reasoning_payload_id === "string" && typeof runId === "string")
+    out.reasoning = { runId, payloadId: a.reasoning_payload_id }
+  return out
+}
+
 export function replayRows(turns: any[]): Omit<Entry, "id">[] {
   const rows: Omit<Entry, "id">[] = []
   for (const turn of turns) {
@@ -785,7 +850,8 @@ export function replayRows(turns: any[]): Omit<Entry, "id">[] {
           const a = item.activity
           if (typeof a?.activity_id !== "string" || typeof a.kind !== "string" || a.kind === "narration" || a.kind === "steer") break
           const state = (ACTIVITY_STATES.includes(a.state) ? a.state : "completed") as Activity["state"]
-          if (a.kind === "thinking") rows.push({ role: "thinking", text: "", status: state, durationMs: a.duration_ms })
+          if (a.kind === "thinking")
+            rows.push({ role: "thinking", text: "", status: state, durationMs: a.duration_ms, ...thinkingText(a, turn?.run_id) })
           else rows.push({ role: "activity", text: "", act: { activityId: a.activity_id, startedAt: 0, label: a.kind, ...activityPatch(a, state) } as Activity })
           break
         }

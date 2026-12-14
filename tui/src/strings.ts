@@ -28,6 +28,7 @@ export const S = {
   thinkingDone: "Thought",
   items: (n: number) => `${n} ${n === 1 ? "item" : "items"}`,
   explored: "Explore",
+  speed: (n: number) => `${n} tok/s`,
   moreLines: (n: number) => `+${n} ${n === 1 ? "line" : "lines"}`,
   more: (n: number) => `+${n}`,
   tokensInOut: (input: string, output: string) => `${input} in · ${output} out`,

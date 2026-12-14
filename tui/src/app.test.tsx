@@ -188,6 +188,33 @@ test("a reply keeps a blank line between its paragraphs, lists and code", async 
   expect(at("After the list.")).toBe(at("- second") + 2)
 })
 
+test("the header shows the last step's output speed, timed from its first output", async () => {
+  const { rpc, chat, t } = await setup()
+  let now = 0
+  chat.now = () => now
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  f.event({ event_type: "model.step_started", model_step_id: "st1" })
+  // Waiting for the first token does not count against the speed.
+  now = 3000
+  f.delta("Hello")
+  now = 5000
+  f.event({ event_type: "model.usage_recorded", model_step_id: "st1", input_tokens: 100, output_tokens: 84 })
+  await frameWith(t, "42 tok/s")
+  // A step too short to time keeps the last speed.
+  f.event({ event_type: "model.step_started", model_step_id: "st2" })
+  now = 5100
+  f.event({ event_type: "model.usage_recorded", model_step_id: "st2", input_tokens: 120, output_tokens: 5 })
+  await frameWith(t, "42 tok/s")
+  // A new session starts without one.
+  f.event({ event_type: "run.state_changed", status: "completed" })
+  await frameWith(t, "Done")
+  chat.newSession()
+  expect(await frameWith(t, "Coding agent for Windows")).not.toContain("tok/s")
+})
+
 test("a finished run leaves a summary row", async () => {
   const { rpc, t } = await setup()
   await t.mockInput.typeText("hi")

@@ -56,6 +56,8 @@ export interface ChatState {
   /** Reasoning effort saved for the selected model. */
   effort?: string
   tokens: { input: number; output: number }
+  /** Output tokens per second of the last model step, from its first output to its usage. */
+  speed?: number
   approval?: Approval
   hostUrl?: string
   /** Estimated prompt size against the model's window, from agent.usage_estimate. */
@@ -140,6 +142,10 @@ export class ChatController {
   private subscriptionId?: string
   private lastSequence = 0
   private streamByStep = new Map<string, number>() // model_step_id -> entry id
+  /** When the current model step started, and when its first text or thinking arrived. */
+  private stepClock?: { startedAt: number; firstAt?: number }
+  /** Milliseconds; tests replace it. */
+  now = () => performance.now()
   private pendingTrustPrompt?: string
   /** Methods the bridge advertised; an older Ru lacks the settings ones. */
   private methods = new Set<string>()
@@ -190,7 +196,7 @@ export class ChatController {
     this.streamByStep.clear()
     this.activityEntries.clear()
     this.stepEntries.clear()
-    this.set({ sessionId: undefined, sessionTitle: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, context: undefined })
+    this.set({ sessionId: undefined, sessionTitle: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, speed: undefined, context: undefined })
     return true
   }
 
@@ -321,6 +327,7 @@ export class ChatController {
       workspace: session.workspace_path || this.state.workspace,
       entries,
       tokens: { input: 0, output: 0 },
+      speed: undefined,
       // How full the context was after the session's last step; the next run updates it.
       context:
         typeof history.context?.used === "number" && typeof history.context?.max === "number"
@@ -490,9 +497,15 @@ export class ChatController {
     }
   }
 
+  /** Marks the step's first output, where its speed is measured from. */
+  private firstOutput() {
+    if (this.stepClock && this.stepClock.firstAt === undefined) this.stepClock.firstAt = this.now()
+  }
+
   private onDelta(inner: any) {
     const step = inner.model_step_id as string
     if (typeof step !== "string" || typeof inner.text !== "string") return
+    this.firstOutput()
     let id = this.streamByStep.get(step)
     if (id === undefined) {
       if (inner.reset) return
@@ -507,6 +520,7 @@ export class ChatController {
 
   private onActivity(a: any) {
     if (typeof a.activity_id !== "string" || typeof a.kind !== "string") return
+    if (a.kind === "thinking") this.firstOutput()
     // Narration repeats the streamed reply and steer repeats the user's own
     // message; both already have rows.
     if (a.kind === "narration" || a.kind === "steer") return
@@ -551,17 +565,28 @@ export class ChatController {
     }
   }
 
+  /** Tokens per second for the step just recorded; none when it was too short to tell. */
+  private stepSpeed(output: unknown) {
+    const clock = this.stepClock
+    if (!clock || typeof output !== "number" || output <= 0) return undefined
+    const seconds = (this.now() - (clock.firstAt ?? clock.startedAt)) / 1000
+    return seconds >= MIN_SPEED_SECONDS ? Math.round(output / seconds) : undefined
+  }
+
   private async onEvent(p: any) {
     if (typeof p.sequence === "number") this.lastSequence = Math.max(this.lastSequence, p.sequence)
     // Usage arrives once per model step on model.usage_recorded; the terminal
     // state change repeats the same numbers, so it is not counted again.
+    if (p.event_type === "model.step_started") this.stepClock = { startedAt: this.now() }
     if (p.event_type === "model.usage_recorded") {
       this.set({
         tokens: {
           input: p.input_tokens ?? this.state.tokens.input,
           output: this.state.tokens.output + (p.output_tokens ?? 0),
         },
+        speed: this.stepSpeed(p.output_tokens) ?? this.state.speed,
       })
+      this.stepClock = undefined
     }
     switch (p.event_type) {
       case "approval.requested":
@@ -689,6 +714,9 @@ function msg(e: unknown): string {
 export function titleFrom(prompt: string) {
   return prompt.replace(/\s+/g, " ").trim().slice(0, 80)
 }
+
+/** A step shorter than this gives a speed that is mostly noise, so none is shown. */
+const MIN_SPEED_SECONDS = 0.3
 
 /** Longest command shown on a terminal row; the rest is cut at the end, never the middle. */
 const COMMAND_CHARS = 72

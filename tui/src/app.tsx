@@ -422,6 +422,7 @@ function Header({ state, workspace, narrow }: { state: ChatState; workspace: str
         </span>
       </text>
       <text flexShrink={0}>
+        {state.speed !== undefined && !narrow ? <span fg={T.muted}>{`${S.speed(state.speed)}  `}</span> : null}
         {state.context && !narrow ? <ContextMeter used={state.context.used} max={state.context.max} /> : null}
         <span fg={T.ink} bg={plan ? T.warn : T.accent}>
           <strong>{plan ? S.presetPlan : S.presetStandard}</strong>

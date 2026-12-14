@@ -65,6 +65,7 @@ public sealed partial class RpcDispatcher
         "run.status",
         "run.command",
         "run.output",
+        "run.usage",
         "run.steer",
         "subagent.list",
         "subagent.get",
@@ -159,6 +160,7 @@ public sealed partial class RpcDispatcher
                 "run.status" => await RunStatusAsync(request, cancellationToken).ConfigureAwait(false),
                 "run.command" => await RunCommandAsync(request, cancellationToken).ConfigureAwait(false),
                 "run.output" => await RunOutputAsync(request, cancellationToken).ConfigureAwait(false),
+                "run.usage" => await RunUsageAsync(request, cancellationToken).ConfigureAwait(false),
                 "run.steer" => await RunSteerAsync(request, cancellationToken).ConfigureAwait(false),
                 "subagent.list" or "subagent.get"
                     => await DispatchSubagentAsync(request, cancellationToken).ConfigureAwait(false),

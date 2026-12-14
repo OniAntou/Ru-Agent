@@ -20,6 +20,8 @@ export interface Activity {
   safeCode?: string
   /** Tail of a terminal tool's live output. */
   output?: string
+  /** A drawn row standing for this many looking steps in a row (see groupLooks). */
+  steps?: number
   /** The agent's plan after a todo_write; model-authored text. */
   todos?: { content: string; status: string }[]
   startedAt: number

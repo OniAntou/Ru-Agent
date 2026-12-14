@@ -148,6 +148,20 @@ test("tool activity shows its label, target, live output and result", async () =
   expect(frame).toContain("1.2s")
 })
 
+test("reads in a row draw as one row", async () => {
+  const { rpc, t } = await setup()
+  await t.mockInput.typeText("look around")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const f = frames(rpc)
+  for (const [n, file] of ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"].entries())
+    f.activity({ activity_id: `r${n}`, kind: "analyze", state: "completed", tool_display: "View", file_name: file, duration_ms: 20, safe_code: "ok" })
+  const frame = await frameWith(t, "4 steps")
+  expect(frame).toContain("View  src/a.ts, src/b.ts, src/c.ts +1")
+  expect(frame).toContain("80ms")
+  expect(frame.split("\n").filter((l) => l.includes("View")).length).toBe(1)
+})
+
 test("a finished run leaves a summary row", async () => {
   const { rpc, t } = await setup()
   await t.mockInput.typeText("hi")

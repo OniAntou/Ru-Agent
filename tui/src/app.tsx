@@ -4,6 +4,7 @@ import { basename } from "node:path"
 import type { KeyBinding, ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
+import { groupLooks } from "./activity"
 import { PickerPanel } from "./panel"
 import { type PanelKind, panelFor } from "./panels"
 import { type ProviderStep, ProviderStepPanel, stepFor } from "./provider"
@@ -263,6 +264,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
 
   // Only the newest plan shows its items; earlier ones keep their one-line count.
   const latestPlan = [...state.entries].reverse().find((e) => e.act?.todos)?.id
+  const shown = useMemo(() => groupLooks(state.entries), [state.entries])
   const inputFocused = !panel && (state.phase === "idle" || state.phase === "running")
   const narrow = width < 80
 
@@ -275,8 +277,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
         {state.entries.length === 0 ? (
           <Welcome workspace={chat.workspace} />
         ) : (
-          state.entries.map((e, i) => (
-            <Row key={e.id} entry={e} prev={state.entries[i - 1]} syntax={syntax} tick={tick} latestPlan={e.id === latestPlan} />
+          shown.map((e, i) => (
+            <Row key={e.id} entry={e} prev={shown[i - 1]} syntax={syntax} tick={tick} latestPlan={e.id === latestPlan} />
           ))
         )}
       </scrollbox>
@@ -679,7 +681,8 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
   const terminal = act.kind === "terminal"
   const meta: string[] = []
   // An edit's +/− and a plan's done/total already say how much.
-  if (act.count !== undefined && act.kind !== "edit" && !act.todos) meta.push(S.items(act.count))
+  if (act.steps !== undefined) meta.push(S.steps(act.steps))
+  else if (act.count !== undefined && act.kind !== "edit" && !act.todos) meta.push(S.items(act.count))
   if (act.durationMs !== undefined && act.state !== "started") meta.push(fmtDuration(act.durationMs))
   const failedCode = act.safeCode && !["ok", "succeeded", "in_progress"].includes(act.safeCode)
   const output = act.output?.replace(/\s+$/, "")

@@ -153,6 +153,45 @@ public sealed partial class RpcDispatchSurfaceTests
     }
 
     [Fact]
+    public async Task Session_get_restores_the_speed_of_the_newest_timed_request()
+    {
+        var runId = "run_" + new string('a', 32);
+        var timed = "payload_" + new string('b', 32);
+        var untimed = "payload_" + new string('c', 32);
+        var run = JsonSerializer.Serialize(new
+        {
+            run_id = runId, session_id = "sess_1", workspace_id = "ws_1", status = "completed", preset = "standard",
+            policy_snapshot_version = 1, policy_snapshot_sha256 = "sha", version = 1, last_sequence = 9,
+            created_at = "2026-12-12T10:00:00Z", updated_at = "2026-12-12T10:00:09Z", terminal_at = "2026-12-12T10:00:09Z",
+        });
+        var dispatcher = await CreateInitializedAsync(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            return Task.FromResult(path switch
+            {
+                "/agent/v1/sessions/sess_1/runs" => RpcTestHost.Json($"{{\"items\":[{run}]}}"),
+                _ when path == $"/agent/v1/runs/{runId}/events" => RpcTestHost.Json(
+                    $"{{\"event_type\":\"model.usage_recorded\",\"sequence\":4,\"model_step_id\":\"step_a\",\"payload_ref\":\"{timed}\"}}\n"
+                    + $"{{\"event_type\":\"model.usage_recorded\",\"sequence\":7,\"model_step_id\":\"step_b\",\"payload_ref\":\"{untimed}\"}}"),
+                // The newest request was not timed, so the one before it gives the speed.
+                _ when path == $"/agent/v1/runs/{runId}/payloads/{untimed}" => RpcTestHost.Json(JsonSerializer.Serialize(new
+                {
+                    run_id = runId, kind = "modelusage", encoding = "json", content = "{\"input_tokens\":10,\"output_tokens\":408}",
+                })),
+                _ when path == $"/agent/v1/runs/{runId}/payloads/{timed}" => RpcTestHost.Json(JsonSerializer.Serialize(new
+                {
+                    run_id = runId, kind = "modelusage", encoding = "json", content = "{\"input_tokens\":10,\"output_tokens\":3136,\"generation_ms\":24336}",
+                })),
+                _ => RpcTestHost.Json("{\"status\":\"ok\",\"session\":{\"id\":\"sess_1\",\"title\":\"t\",\"messages\":[]}}"),
+            });
+        }, []);
+
+        var result = await dispatcher.DispatchAsync(Req("session.get", "{\"sessionId\":\"sess_1\"}"), CancellationToken.None);
+
+        Assert.Equal(128.9, result!["speed"]!.GetValue<double>(), 1);
+    }
+
+    [Fact]
     public void A_turn_without_a_record_replays_its_reply_text()
     {
         var turn = new ChatReplayTurn(null, ["hi"], ["hello"]);

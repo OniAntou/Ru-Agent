@@ -55,6 +55,7 @@ public sealed partial class RpcDispatcher
         var turns = await SessionTurnsAsync(sessionId, ReplayFrameBudget - result.ToJsonString().Length, ct).ConfigureAwait(false);
         if (turns is not null) result["turns"] = turns;
         if (await SessionContextAsync(sessionId, ct).ConfigureAwait(false) is { } context) result["context"] = context;
+        if (await SessionSpeedAsync(sessionId, ct).ConfigureAwait(false) is { } speed) result["speed"] = Math.Round(speed, 1);
         return result;
     }
 

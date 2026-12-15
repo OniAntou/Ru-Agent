@@ -133,6 +133,7 @@ public sealed partial class TuiTranscript
             case AgentActivityKind.Skill:
             case AgentActivityKind.Program:
             case AgentActivityKind.Advisor:
+            case AgentActivityKind.Deliverable:
                 ApplyToolActivity(activity);
                 return;
 
@@ -346,7 +347,7 @@ public sealed partial class TuiTranscript
         if (activity.Kind == AgentActivityKind.Web && activity.ToolDisplay == "Web search"
             && !string.IsNullOrWhiteSpace(activity.Detail))
             return ChatDisplayText.Sanitize(WebSearchFallbackActivity.OneLine(activity.Detail), 240);
-        if ((activity.ToolDisplay is "Search" or "Fetch"
+        if ((activity.ToolDisplay is "Search" or "Fetch" or "Goal"
                 || activity.Kind is AgentActivityKind.Web or AgentActivityKind.Mcp
                     or AgentActivityKind.Computer or AgentActivityKind.Skill or AgentActivityKind.Advisor)
             && !string.IsNullOrWhiteSpace(activity.Detail))
@@ -354,6 +355,14 @@ public sealed partial class TuiTranscript
         // A finished question shows what was asked and what the user answered.
         if (activity.ToolDisplay == AgentQuestionActivity.ToolDisplay && !string.IsNullOrWhiteSpace(activity.Detail))
             return ChatDisplayText.Sanitize(AgentQuestionActivity.OneLine(activity.Detail), 160);
+        // A presented file (ADR 0070) shows its workspace path, then what the model said it is.
+        if (activity.Kind == AgentActivityKind.Deliverable && (activity.RelativePath ?? activity.FileName) is { Length: > 0 } presented)
+        {
+            var path = TuiText.Truncate(Escape(presented), 120);
+            return string.IsNullOrWhiteSpace(activity.Detail)
+                ? path
+                : $"{path} — {TuiText.Truncate(Escape(ChatDisplayText.Sanitize(activity.Detail, 200)), 120)}";
+        }
         if (activity.Kind == AgentActivityKind.Terminal && !string.IsNullOrWhiteSpace(activity.Detail))
         {
             // The row keeps the start and end of a long target, so the remaining

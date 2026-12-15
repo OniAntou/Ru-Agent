@@ -147,6 +147,7 @@ public static class AgentActivityProjector
             // status line with its metadata deliberately stripped, so the one row that
             // explains the plan said nothing about it.
             ("todo_write", _) => AgentActivityKind.Todo,
+            ("present", _) => AgentActivityKind.Deliverable,
             _ => AgentActivityKind.Status,
         };
 
@@ -184,6 +185,8 @@ public static class AgentActivityProjector
                 ? ExtractSkillTarget(proposal)
             : proposal.ToolId == "goal"
                 ? ExtractGoalTarget(proposal)
+            : kind == AgentActivityKind.Deliverable
+                ? ExtractPresentDescription(proposal)
             : kind == AgentActivityKind.Advisor
                 ? ExtractAdvisorTarget(proposal)
             : proposal.ToolId == "ask_user"
@@ -218,7 +221,7 @@ public static class AgentActivityProjector
             ToolDisplay: toolDisplay,
             Detail: detail,
             ExitCode: kind == AgentActivityKind.Terminal ? ToolActivityMetadataExtractor.ReadExitCode(receipt) : null,
-            RelativePath: kind == AgentActivityKind.Edit
+            RelativePath: kind is AgentActivityKind.Edit or AgentActivityKind.Deliverable
                 ? ToolActivityMetadataExtractor.ReadSafeRelativePath(proposal.Arguments, "path", metadata.FileName)
                 : null,
             ImagePayloadId: imagePayload?.Value);
@@ -282,6 +285,18 @@ public static class AgentActivityProjector
     /// The skill a row loaded, or "search: query" for a catalog search. Names are
     /// bounded slugs; a query is cut rather than allowed to run on.
     /// </summary>
+    /// <summary>A presented file's description (ADR 0070), on one bounded line.</summary>
+    private static string? ExtractPresentDescription(ToolProposal proposal)
+    {
+        if (proposal.Arguments.ValueKind != JsonValueKind.Object
+            || !proposal.Arguments.TryGetProperty("description", out var description)
+            || description.ValueKind != JsonValueKind.String) return null;
+        // Control characters become spaces, then runs of white space collapse to one.
+        var line = string.Join(' ', new string(description.GetString()!.Select(c => char.IsControl(c) ? ' ' : c).ToArray())
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return line.Length == 0 ? null : line.Length <= 200 ? line : line[..200];
+    }
+
     /// <summary>What a goal call does (ADR 0069): the new goal's head, or that it was completed or cleared.</summary>
     private static string? ExtractGoalTarget(ToolProposal proposal)
     {
@@ -864,6 +879,7 @@ public static class AgentActivityProjector
             ("advisor", _) => "Advisor",
             ("browser", _) => "Browser",
             ("goal", _) => "Goal",
+            ("present", _) => "Present",
             // Host-intercepted, but its proposal is durable and replays as a row.
             ("ask_user", _) => AgentQuestionActivity.ToolDisplay,
             _ => null,
@@ -955,7 +971,7 @@ public static class AgentActivityProjector
                 var op = ReadOp(proposal);
                 // Bounded leaf name for file AND folder targets (list/glob show
                 // the listed folder instead of a bare verb). Same safety rules.
-                var fileName = proposal.ToolId is "read" or "write" or "edit" or "glob"
+                var fileName = proposal.ToolId is "read" or "write" or "edit" or "glob" or "present"
                     ? ReadSafeFileName(arguments, "path")
                     : null;
                 var (lineStart, lineEnd) = ReadLineRange(arguments);

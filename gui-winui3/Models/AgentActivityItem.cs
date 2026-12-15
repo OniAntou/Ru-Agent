@@ -335,6 +335,8 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
         "Cancel subagent" => live ? "Cancelling a subagent" : "Cancelled a subagent",
         "Apply subagent" => live ? "Applying subagent changes" : "Applied subagent changes",
         "Question" => live ? "Asking a question" : "Asked a question",
+        // The session goal (ADR 0069); the row's detail says what changed.
+        "Goal" => live ? "Updating the goal" : "Updated the goal",
         _ => null,
     };
 
@@ -434,6 +436,7 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
         AgentActivityKind.Status when NamedStatusVerb(live: true) is { } named => named,
         AgentActivityKind.Status => StatusWaitingText(SafeCode),
         AgentActivityKind.Advisor => "Consulting the advisor",
+        AgentActivityKind.Deliverable => "Presenting a file",
         _ => "Working…",
     };
 
@@ -480,6 +483,7 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
         AgentActivityKind.Status when SafeCode is "ok" or "succeeded" && NamedStatusVerb(live: false) is { } named => named,
         AgentActivityKind.Status => StatusText(SafeCode),
         AgentActivityKind.Advisor => "Consulted the advisor",
+        AgentActivityKind.Deliverable => "Presented a file",
         _ => "Completed",
     };
 

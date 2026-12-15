@@ -77,6 +77,7 @@ public sealed partial class AgentActivityItem
                 AgentActivityKind.Program => live ? "Running a program" : "Ran a program",
                 AgentActivityKind.Advisor => live ? "Consulting the advisor" : "Consulted the advisor",
                 AgentActivityKind.Todo => live ? "Updating the plan" : "Updated the plan",
+                AgentActivityKind.Deliverable => live ? "Presenting" : "Presented",
                 AgentActivityKind.Compaction => live ? "Compacting context" : "Compacted context",
                 _ => DisplayText,
             };
@@ -105,6 +106,8 @@ public sealed partial class AgentActivityItem
             ? $"\"{skill["search: ".Length..]}\"" : Detail?.Trim() ?? string.Empty,
         AgentActivityKind.Todo => Todos is { Count: > 0 } todos ? TodoSubject(todos) : Count is { } planned ? Plural(planned, "task") : string.Empty,
         AgentActivityKind.Compaction => Count is { } compacted ? Plural(compacted, "item") : string.Empty,
+        // The real file name, never the model's description: that follows as secondary text.
+        AgentActivityKind.Deliverable => FileName ?? string.Empty,
         AgentActivityKind.Status when ToolDisplay == AgentQuestionActivity.ToolDisplay => QuestionSubject(Detail),
         // Rows that name no subject of their own still show the short context they carry.
         _ => ShowPlainDetail ? CommandLine(Detail) : string.Empty,
@@ -170,6 +173,8 @@ public sealed partial class AgentActivityItem
             if (Kind is AgentActivityKind.Analyze or AgentActivityKind.Explore
                 && LineStart is { } start && LineEnd is { } end)
                 parts.Add(start == end ? $"L{start}" : $"L{start}–{end}");
+            if (Kind == AgentActivityKind.Deliverable && Detail is { Length: > 0 } description)
+                parts.Add(description);
             if (Kind == AgentActivityKind.Search && Count is { } results)
                 parts.Add(Plural(results, "result"));
             if (Kind == AgentActivityKind.Explore && ToolDisplay == "Glob" && Detail is { Length: > 0 } && Count is > 0 and var found)

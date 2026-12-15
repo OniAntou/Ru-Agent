@@ -17,9 +17,9 @@ declares in `~/.ru/mcp.json` are reached through one `mcp` tool (see
 
 ## Coding profiles
 
-New runs use `coding_v3` (31 definitions): the coding tools plus `apply_patch`
+New runs use `coding_v3` (32 definitions): the coding tools plus `apply_patch`
 and `run_code` ([ADR 0043](../adr/0043-single-default-coding-profile.md)). Runs
-already pinned to `coding_v2` (29) keep it; `patch_v2` and `coding_code_v1` are
+already pinned to `coding_v2` (30) keep it; `patch_v2` and `coding_code_v1` are
 retired. Changing the Host setting does not alter an existing run. Set
 `RU_AGENT_TOOL_PROFILE=coding_v2|coding_v3` in a dedicated Host process to choose
 the profile for new runs. Persisted provider selections must
@@ -127,9 +127,9 @@ Coding tools: `read`, `read_file`, `list`, `help`, `grep`, `glob`,
 `powershell`, `run_process`, `terminal_read`, `terminal_stop`,
 `web_search` and `web_fetch`. Profile and availability filters apply below.
 
-The Protocol catalog contains 31 definitions; the Broker has 29 executable
+The Protocol catalog contains 32 definitions; the Broker has 30 executable
 bindings because `ask_user` and `advisor` are intercepted by the Host. Run-pinned inventories
-contain 31 definitions in `coding_v3` and 29 in `coding_v2`,
+contain 32 definitions in `coding_v3` and 30 in `coding_v2`,
 before availability/role filtering. There is no selectable
 legacy profile. The model-facing file mutation and terminal tools are
 `write_file`, `edit_file`, `file_delete`, `file_restore`, `powershell`,
@@ -1595,6 +1595,17 @@ open: the run ends as it always does ([ADR 0048](../adr/0048-no-continue-gate.md
 The user reads the goal with `/goal` in the terminal UI or the desktop composer. The command
 answers `goal` with `goal`, `status` (`open`, `completed` or `none`) and `set_in_run`, works
 on a finished run, and takes no arguments: the user changes the goal by asking Ru.
+
+## Presented files
+
+The `present` tool shows the user one finished file per call ([ADR 0070](../adr/0070-present-declares-a-workspace-file.md)).
+`path` must be relative to the workspace root (an absolute path fails as `present_path_not_relative`);
+`description` is optional (at most 200 characters). The Broker checks that a regular file exists
+there and returns its workspace path, name and size; it reads no bytes. Failures:
+`present_not_found`, `present_not_a_file`, `present_path_protected`, `present_outside_workspace`.
+It is read-class, root-only and pinned as `_ru_present_v1` for new runs. The transcript shows a
+`Deliverable` row; in the desktop app clicking it opens the file in the read-only preview, and the
+app never launches the file with its default application.
 
 ## Advisor
 

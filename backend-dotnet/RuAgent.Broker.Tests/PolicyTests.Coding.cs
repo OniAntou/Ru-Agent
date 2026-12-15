@@ -81,6 +81,25 @@ public sealed partial class PolicyEvaluationTests
         Assert.Equal("allow", decision.Decision);
     }
 
+    [Fact]
+    public void Present_takes_one_workspace_relative_target_with_read_policy()
+    {
+        var (lease, factory) = Bind(PolicyEvalSnapshots.Empty("plan"));
+        var context = factory.Create("present", "1.0.0", new JsonObject { ["path"] = "out/report.md" });
+        Assert.Equal("read", context.OperationClass);
+        Assert.Equal("allow", new PolicySnapshotEvaluator().Evaluate(lease.Snapshot, context, PolicyRequestInvariants.Valid, DateTimeOffset.UtcNow).Decision);
+
+        // The row opens the path as given, so it must be the workspace-relative one (ADR 0070).
+        var absolute = Assert.Throws<PolicyContextException>(() => factory.Create("present", "1.0.0",
+            new JsonObject { ["path"] = Path.Combine(Path.GetTempPath(), "report.md") }));
+        Assert.Equal("present_path_not_relative", absolute.Code);
+        Assert.Equal("invalid_arguments", Assert.Throws<PolicyContextException>(() => factory.Create("present", "1.0.0",
+            new JsonObject { ["path"] = "../outside.md" })).Code);
+
+        var protectedContext = factory.Create("present", "1.0.0", new JsonObject { ["path"] = ".ru/hooks.json" });
+        Assert.Equal("deny", new PolicySnapshotEvaluator().Evaluate(lease.Snapshot, protectedContext, PolicyRequestInvariants.Valid, DateTimeOffset.UtcNow).Decision);
+    }
+
     [Theory]
     [InlineData("write_file", "write", "write")]
     [InlineData("edit_file", "edit", "edit")]

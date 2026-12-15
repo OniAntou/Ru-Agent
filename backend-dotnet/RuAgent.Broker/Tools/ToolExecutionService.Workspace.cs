@@ -480,6 +480,66 @@ public sealed partial class ToolExecutionService
     /// The session goal (ADR 0069). The Broker only validates and echoes the call: the Host's work
     /// state keeps the goal from this receipt, so it survives restarts, compaction and new runs.
     /// </summary>
+    /// <summary>
+    /// Declares one existing workspace file for the user (ADR 0070). It resolves the final path
+    /// and reads the file's attributes only: no bytes are read, copied or recorded as a read.
+    /// </summary>
+    private ValueTask<ToolExecutionOutcome> ExecutePresentAsync(
+        ToolExecutionContext context,
+        JsonObject arguments,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (TargetPathOf(arguments) is not { } pathInput || Path.IsPathRooted(pathInput))
+            return ValueTask.FromResult(ToolExecutionOutcome.Failed("present_path_not_relative",
+                "present takes the file's path relative to the workspace root."));
+        var description = arguments["description"] is JsonValue descriptionValue && descriptionValue.TryGetValue<string>(out var text)
+            ? string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            : null;
+
+        var tools = ToolsFor(context);
+        ResolvedPath resolved;
+        try
+        {
+            resolved = tools.MutationResolver.Resolve(pathInput);
+        }
+        catch (ArgumentException)
+        {
+            return ValueTask.FromResult(ToolExecutionOutcome.Failed("present_not_found", "No file exists at that path."));
+        }
+
+        if (resolved.Classification == PathClassification.Protected)
+            return ValueTask.FromResult(ToolExecutionOutcome.Failed("present_path_protected",
+                "That path is protected and cannot be shown to the user."));
+        if (resolved.Classification != PathClassification.InsideWorkspace)
+            return ValueTask.FromResult(ToolExecutionOutcome.Failed("present_outside_workspace",
+                "present names a file inside the workspace; copy it there first."));
+        if (Directory.Exists(resolved.CanonicalPath))
+            return ValueTask.FromResult(ToolExecutionOutcome.Failed("present_not_a_file",
+                "That path is a folder; present one file."));
+        FileInfo file;
+        try
+        {
+            file = new FileInfo(resolved.CanonicalPath);
+            if (!file.Exists)
+                return ValueTask.FromResult(ToolExecutionOutcome.Failed("present_not_found", "No file exists at that path."));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return ValueTask.FromResult(ToolExecutionOutcome.Failed("present_not_found", "The file could not be checked."));
+        }
+
+        var relative = Path.GetRelativePath(tools.MutationResolver.CanonicalRoot, resolved.CanonicalPath).Replace('\\', '/');
+        var output = new JsonObject
+        {
+            ["path"] = relative,
+            ["file_name"] = file.Name,
+            ["bytes"] = file.Length,
+        };
+        if (!string.IsNullOrEmpty(description)) output["description"] = description;
+        return ValueTask.FromResult(ToolExecutionOutcome.Succeeded(output, ToolVerificationStates.NotRequired, "File shown to the user."));
+    }
+
     private ValueTask<ToolExecutionOutcome> ExecuteGoalAsync(
         ToolExecutionContext context,
         JsonObject arguments,

@@ -82,6 +82,7 @@ public sealed class AgentRunHandoffModelFacts(
             && ComputerUsePolicy.IsPinned(current) == ComputerUsePolicy.IsPinned(source)
             && BrowserPolicy.IsPinned(current) == BrowserPolicy.IsPinned(source)
             && GoalPolicy.IsPinned(current) == GoalPolicy.IsPinned(source)
+            && PresentPolicy.IsPinned(current) == PresentPolicy.IsPinned(source)
             && BrowserPolicy.IsPersistentProfilePinned(current) == BrowserPolicy.IsPersistentProfilePinned(source)
             && ProviderWebSearchPolicy.IsPinned(current) == ProviderWebSearchPolicy.IsPinned(source);
     }

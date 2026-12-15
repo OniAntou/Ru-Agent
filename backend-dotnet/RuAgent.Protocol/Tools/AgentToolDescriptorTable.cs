@@ -333,6 +333,17 @@ public static class AgentToolDescriptorTable
             InputSchema = AgentToolDefinitionCatalog.GoalSchema,
             ExampleArguments = () => new JsonObject { ["action"] = "set", ["objective"] = "Every service uses the new HTTP client and its tests pass" },
         },
+        new()
+        {
+            // A declaration, not a read: the Broker checks the file exists and returns no content (ADR 0070).
+            Ordinal = 31, Id = "present", Version = Version, Scope = AgentToolScopes.SystemRead, ExtraScopes = [],
+            Risk = AgentToolRisk.Read, RequiresApproval = false, Adapter = AgentToolAdapter.Builtin, WorkspaceRequired = false,
+            Access = AgentToolAccess.ReadOnly, MaxOutputBytes = null,
+            PolicyFamily = null,
+            Description = "Show the user a finished file they asked for, such as a report, spreadsheet, slide deck, image or script: it appears as its own row that opens the file in a preview. Call it once per file after the file is final, for the one or two files that matter, not for every file you touched. path names an existing file inside the workspace; copy a file there first if it lives elsewhere. description (at most 200 characters) says what the file is. The file's contents are not read or copied, so the user sees the file as it is when they open it.",
+            InputSchema = AgentToolDefinitionCatalog.PresentSchema,
+            ExampleArguments = () => new JsonObject { ["path"] = "reports/q3-summary.xlsx", ["description"] = "Q3 sales summary by region" },
+        },
     ];
 
     /// <summary>Every model-visible tool, in model order, including the Host-intercepted ask_user.</summary>

@@ -53,6 +53,7 @@ public sealed class ToolManifestGoldenLockTests
         new("list", "1.0.0", "builtin", RiskClass.Read, "system.read, workspace.read", false, false, 4194304, 30000, "builtin", false),
         new("mcp", "1.0.0", "connector", RiskClass.External, "terminal.execute", true, false, 4194304, 30000, "builtin", false),
         new("powershell", "1.0.0", "terminal", RiskClass.Reversible, "terminal.execute", true, false, 4194304, 30000, "builtin", false),
+        new("present", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
         new("read", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
         new("read_file", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 32768, 30000, "builtin", false),
         new("run_code", "1.0.0", "builtin", RiskClass.Reversible, "system.read", false, false, 4194304, 30000, "builtin", false),
@@ -110,6 +111,7 @@ public sealed class ToolManifestGoldenLockTests
         new("advisor", ""),
         new("browser", "terminal.execute"),
         new("goal", "system.read"),
+        new("present", "system.read"),
         new("future_tool", ""),
     ];
 

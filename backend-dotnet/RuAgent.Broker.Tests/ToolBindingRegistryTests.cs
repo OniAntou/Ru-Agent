@@ -14,9 +14,9 @@ public sealed class ToolBindingRegistryTests
         var ids = CatalogForTests().ModelCapabilities(CapabilityProfile.Chat)
             .Select(binding => binding.Manifest.Id).ToHashSet();
 
-        // list, help, todo_write, goal and skill are read-only, so the Chat profile advertises them too.
+        // list, help, todo_write, goal, present and skill are read-only, so the Chat profile advertises them too.
         Assert.Equal(
-            new HashSet<string> { "read", "read_file", "list", "help", "todo_write", "goal", "skill", "grep", "glob", "web_fetch", "web_search" },
+            new HashSet<string> { "read", "read_file", "list", "help", "todo_write", "goal", "present", "skill", "grep", "glob", "web_fetch", "web_search" },
             ids);
     }
 
@@ -139,7 +139,7 @@ public sealed class ToolBindingRegistryTests
             {
                   "agent_apply", "agent_cancel", "agent_send", "agent_spawn", "agent_wait", "apply_patch",
                 "browser", "computer", "edit_file", "file_delete", "file_restore", "glob", "goal", "grep", "help", "list", "mcp",
-                "powershell", "read", "read_file", "run_code", "run_process", "skill", "terminal_read", "terminal_stop", "todo_write", "web_fetch", "web_search", "write_file",
+                "powershell", "present", "read", "read_file", "run_code", "run_process", "skill", "terminal_read", "terminal_stop", "todo_write", "web_fetch", "web_search", "write_file",
             },
             bound);
         Assert.DoesNotContain("app.open", bound);
@@ -164,6 +164,7 @@ public sealed class ToolBindingRegistryTests
         ["help"] = Succeeded,
         ["todo_write"] = Succeeded,
         ["goal"] = Succeeded,
+        ["present"] = Succeeded,
         ["grep"] = Succeeded,
         ["glob"] = Succeeded,
         ["web_search"] = Succeeded,

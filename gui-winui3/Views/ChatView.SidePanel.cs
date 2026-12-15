@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using RuApp.Services;
 
@@ -85,6 +87,35 @@ public sealed partial class ChatView
         catch (Exception error)
         {
             GuiDiagnosticWriter.AppendTraceLine($"[ChatView] Markdown link preview failed: {error.GetType().Name}");
+            ShowAgentInlineStatus("Could not open that file in the preview.");
+        }
+    }
+
+    /// <summary>
+    /// Opens a file the agent presented (ADR 0070) in the read-only preview, which repeats the
+    /// bounds, hidden-path and reparse checks; a file moved or deleted since is reported missing.
+    /// </summary>
+    public async Task OpenPresentedFileAsync(string relativePath)
+    {
+        try
+        {
+            if (MarkdownLinkResolver.ResolveWorkspaceRelative(_agentWorkspace, relativePath) is not { } path)
+            {
+                ShowAgentInlineStatus("That file is not in this chat's workspace.");
+                return;
+            }
+
+            if (!File.Exists(path))
+            {
+                ShowAgentInlineStatus($"{Path.GetFileName(path)} is no longer there; it may have been moved or deleted.");
+                return;
+            }
+
+            await SidePanel.OpenPreviewAsync(_agentWorkspace, path);
+        }
+        catch (Exception error)
+        {
+            GuiDiagnosticWriter.AppendTraceLine($"[ChatView] Presented file preview failed: {error.GetType().Name}");
             ShowAgentInlineStatus("Could not open that file in the preview.");
         }
     }

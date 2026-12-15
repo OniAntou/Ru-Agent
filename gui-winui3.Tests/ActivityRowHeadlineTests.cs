@@ -26,6 +26,9 @@ public sealed class ActivityRowHeadlineTests
     [InlineData(AgentActivityKind.Program, "Program", AgentActivityState.Completed, "Ran a program")]
     [InlineData(AgentActivityKind.Advisor, "Advisor", AgentActivityState.Started, "Consulting the advisor")]
     [InlineData(AgentActivityKind.Advisor, "Advisor", AgentActivityState.Completed, "Consulted the advisor")]
+    [InlineData(AgentActivityKind.Deliverable, "Present", AgentActivityState.Started, "Presenting")]
+    [InlineData(AgentActivityKind.Deliverable, "Present", AgentActivityState.Completed, "Presented")]
+    [InlineData(AgentActivityKind.Status, "Goal", AgentActivityState.Completed, "Updated the goal")]
     public void The_verb_follows_the_kind_tool_and_tense(AgentActivityKind kind, string tool, AgentActivityState state, string verb)
     {
         Assert.Equal(verb, Item(kind, state, toolDisplay: tool).RowVerb);
@@ -44,6 +47,13 @@ public sealed class ActivityRowHeadlineTests
             toolDisplay: "Question", detail: "Which branch?\nAnswer: main").RowSubject);
         Assert.Equal("Which branch?", Item(AgentActivityKind.Status, AgentActivityState.Failed,
             toolDisplay: "Question", detail: "Which branch?").RowSubject);
+        // A presented file is named by its real file name; the model's description is secondary.
+        var presented = Item(AgentActivityKind.Deliverable, AgentActivityState.Completed, toolDisplay: "Present",
+            fileName: "report.xlsx", detail: "Q3 sales by region");
+        Assert.Equal("report.xlsx", presented.RowSubject);
+        Assert.Contains("Q3 sales by region", presented.RowMeta, StringComparison.Ordinal);
+        Assert.Equal("set: Ship it", Item(AgentActivityKind.Status, AgentActivityState.Completed,
+            toolDisplay: "Goal", detail: "set: Ship it").RowSubject);
         var search = Item(AgentActivityKind.Skill, AgentActivityState.Completed, detail: "search: pdf");
         Assert.Equal("\"pdf\"", search.RowSubject);
         Assert.Equal("Searched skills", search.RowVerb);

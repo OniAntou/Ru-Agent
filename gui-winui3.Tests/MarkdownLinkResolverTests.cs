@@ -69,4 +69,24 @@ public sealed class MarkdownLinkResolverTests
         Assert.False(MarkdownLinkResolver.MayBeLocalFile("mailto:user@example.com"));
         Assert.False(MarkdownLinkResolver.MayBeLocalFile("#L12"));
     }
+
+    [Fact]
+    public void A_presented_path_is_taken_literally_and_kept_inside_the_workspace()
+    {
+        var workspace = Workspace();
+        try
+        {
+            Assert.Equal(Path.Combine(workspace, "out", "a #1%20.md"),
+                MarkdownLinkResolver.ResolveWorkspaceRelative(workspace, "out/a #1%20.md"));
+            Assert.Null(MarkdownLinkResolver.ResolveWorkspaceRelative(workspace, "../outside.md"));
+            Assert.Null(MarkdownLinkResolver.ResolveWorkspaceRelative(workspace, "/etc/hosts"));
+            Assert.Null(MarkdownLinkResolver.ResolveWorkspaceRelative(workspace, Path.Combine(workspace, "a.md")));
+            Assert.Null(MarkdownLinkResolver.ResolveWorkspaceRelative(workspace, "\\\\server\\share\\a.md"));
+            Assert.Null(MarkdownLinkResolver.ResolveWorkspaceRelative(null, "a.md"));
+        }
+        finally
+        {
+            Directory.Delete(workspace, recursive: true);
+        }
+    }
 }

@@ -17,7 +17,8 @@ public sealed record AgentRunModelMetadata(
     bool Advisor = false,
     bool AdvisorSelected = false,
     bool Browser = false,
-    bool Goal = false);
+    bool Goal = false,
+    bool Present = false);
 
 public interface IAgentRunModelMetadataResolver
 {
@@ -56,7 +57,8 @@ public sealed class AgentRunModelMetadataResolver(
                 // Only a resolved selection is recommended; an unavailable one would just fail.
                 advisor?.Selection is not null,
                 BrowserPolicy.IsPinned(selection),
-                GoalPolicy.IsPinned(selection));
+                GoalPolicy.IsPinned(selection),
+                PresentPolicy.IsPinned(selection));
         }
         catch (HarnessStoreException error)
         {

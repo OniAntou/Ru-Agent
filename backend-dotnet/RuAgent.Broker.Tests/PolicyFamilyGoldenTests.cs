@@ -28,7 +28,7 @@ public sealed class PolicyFamilyGoldenTests
         "read", "list", "help", "todo_write", "grep", "glob", "web_search", "web_fetch", "skill", "ask_user",
         "mcp", "computer", "agent_spawn", "agent_send", "agent_wait", "agent_cancel", "agent_apply",
         "run_code", "apply_patch", "read_file", "write_file", "edit_file", "file_delete",
-        "file_restore", "powershell", "run_process", "terminal_read", "terminal_stop", "advisor", "browser", "goal",
+        "file_restore", "powershell", "run_process", "terminal_read", "terminal_stop", "advisor", "browser", "goal", "present",
     ];
 
     // Adapter-family names that are also used as rule and call ids, plus one id no row declares.
@@ -185,6 +185,7 @@ A terminal_stop bash
 A advisor -
 A browser -
 A goal -
+A present -
 A bash -
 A write -
 A edit -
@@ -221,6 +222,7 @@ M terminal_stop terminal_stop *
 M advisor advisor *
 M browser browser *
 M goal goal *
+M present present *
 M bash powershell *
 M bash run_process *
 M bash terminal_read *

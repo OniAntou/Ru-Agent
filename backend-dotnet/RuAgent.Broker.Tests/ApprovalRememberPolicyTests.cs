@@ -37,6 +37,7 @@ public sealed class ApprovalRememberPolicyTests
     [InlineData("help")]
     [InlineData("todo_write")]
     [InlineData("goal")]
+    [InlineData("present")]
     [InlineData("web_search")]
     [InlineData("web_fetch")]
     [InlineData("skill")]

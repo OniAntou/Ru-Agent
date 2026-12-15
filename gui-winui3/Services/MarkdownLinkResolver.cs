@@ -42,6 +42,30 @@ internal static class MarkdownLinkResolver
     /// (<c>src/a.cs</c>), workspace-rooted (<c>/src/a.cs</c>), a Windows path or
     /// a <c>file:</c> URI; a <c>#L12</c> fragment and query string are ignored.
     /// </summary>
+    /// <summary>
+    /// A workspace-relative path taken literally, as a presented file's row carries it (ADR 0070):
+    /// no link syntax is read, so '#', '?' and '%' stay part of the name. Null outside the workspace.
+    /// </summary>
+    internal static string? ResolveWorkspaceRelative(string? workspace, string? relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(relativePath)
+            || Path.IsPathRooted(relativePath) || relativePath.StartsWith('/') || relativePath.StartsWith('\\'))
+        {
+            return null;
+        }
+
+        try
+        {
+            string root = Path.GetFullPath(workspace).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string full = Path.GetFullPath(Path.Combine(root, relativePath));
+            return full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? full : null;
+        }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
     internal static string? ResolveLocalFile(string? workspace, string? target)
     {
         if (string.IsNullOrWhiteSpace(workspace) || string.IsNullOrWhiteSpace(target))

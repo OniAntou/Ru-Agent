@@ -26,6 +26,8 @@ public enum AgentActivityKind
     Advisor,
     // A message the user sent into the working run (ADR 0056).
     Steer,
+    // A file the model declared for the user with the present tool (ADR 0070).
+    Deliverable,
 }
 
 public enum AgentActivityState

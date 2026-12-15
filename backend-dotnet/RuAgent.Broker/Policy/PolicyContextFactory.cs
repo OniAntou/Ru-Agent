@@ -257,6 +257,11 @@ public sealed partial class PolicyContextFactory
                 case "read":
                     op = null;
                     break;
+                case "present":
+                    // A declaration of one workspace file (ADR 0070): its single path goes
+                    // through the same target rules as read.
+                    op = null;
+                    break;
                 case "list":
                     op = "list";
                     break;
@@ -503,6 +508,15 @@ public sealed partial class PolicyContextFactory
                         hint: "this call requires path (a workspace-relative path or an exact absolute path supplied by the user). Use \".\" for the workspace root.");
                 }
 
+                // The row the user opens names the path as given, so it must be the
+                // workspace-relative one; a relative path cannot leave the workspace below.
+                if (string.Equals(toolId, "present", StringComparison.Ordinal) && Path.IsPathRooted(pathInput))
+                {
+                    throw new PolicyContextException(
+                        "present_path_not_relative",
+                        hint: "present takes the file's path relative to the workspace root; copy a file from elsewhere into the workspace first.");
+                }
+
                 try
                 {
                     target = ResolveNonTerminalTarget(pathInput);
@@ -632,7 +646,7 @@ public sealed partial class PolicyContextFactory
 
     private static string OperationClassFor(string toolId, JsonObject arguments) => toolId switch
     {
-        "read" => PolicyOperationClasses.Read,
+        "read" or "present" => PolicyOperationClasses.Read,
         "list" => PolicyOperationClasses.List,
         "help" or "run_code" => PolicyOperationClasses.Read,
         "todo_write" or "goal" => PolicyOperationClasses.Read,

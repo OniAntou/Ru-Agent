@@ -554,6 +554,8 @@ public static class ActivityRowGlyphs
         AgentActivityKind.Program => "\uE943",
         // Segoe Fluent "People": a second model's view on the work.
         AgentActivityKind.Advisor => "\uE716",
+        // Segoe Fluent "OpenFile": a file Ru handed to the user (ADR 0070).
+        AgentActivityKind.Deliverable => "\uE8E5",
         AgentActivityKind.Todo => "\uE9D5",
         AgentActivityKind.Compaction => "\uE73F",
         AgentActivityKind.Retry => "\uE72C",

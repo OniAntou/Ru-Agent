@@ -283,6 +283,7 @@ public sealed class AgentProviderSnapshotFactory(
         BrowserPolicy.PinNew(options, current);
         // The goal tool is advertised to every new root run (ADR 0069).
         GoalPolicy.PinNew(options);
+        PresentPolicy.PinNew(options);
         if (await ImageInputPolicy.AcceptsAsync(catalog, selected, ct).ConfigureAwait(false))
         {
             options[ImageInputPolicy.PinField] = true;
@@ -335,6 +336,7 @@ public sealed class AgentProviderSnapshotFactory(
         _ = ComputerUsePolicy.TakePinnedCapability(options);
         _ = BrowserPolicy.TakePinnedCapability(options);
         _ = GoalPolicy.TakePinnedCapability(options);
+        _ = PresentPolicy.TakePinnedCapability(options);
         _ = ProviderWebSearchPolicy.TakePinnedCapability(options);
         _ = AdvisorPolicy.TakePinnedCapability(options);
         _ = ModelFallbackPolicy.TakePinnedCapability(options);

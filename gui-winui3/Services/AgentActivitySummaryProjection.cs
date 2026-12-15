@@ -175,6 +175,7 @@ internal static class AgentActivitySummaryProjection
         AgentActivityKind.Program => ("program", "program", null),
         AgentActivityKind.Advisor => ("advisor", "consulted the advisor", null),
         AgentActivityKind.Todo => ("todo", "updated the plan", null),
+        AgentActivityKind.Deliverable => ("present", "file", item.FileName ?? item.ActivityId),
         AgentActivityKind.Status when item.ToolDisplay == "Spawn subagent" => ("subagent", "subagent", null),
         AgentActivityKind.Status when item.ToolDisplay == "Question" => ("question", "question", null),
         _ => null,
@@ -191,6 +192,7 @@ internal static class AgentActivitySummaryProjection
         "program" => Counted("ran", count, phrase),
         "subagent" => Counted("started", count, phrase),
         "question" => Counted("asked", count, phrase),
+        "present" => Counted("presented", count, phrase),
         "todo" => phrase,
         _ => count == 1 ? phrase : count == 2 ? phrase + " twice" : $"{phrase} {count} times",
     };

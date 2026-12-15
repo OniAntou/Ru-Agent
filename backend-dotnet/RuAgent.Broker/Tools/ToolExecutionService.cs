@@ -188,6 +188,7 @@ public sealed partial class ToolExecutionService : IDisposable, IAsyncDisposable
             ["help"] = ExecuteHelpAsync,
             ["todo_write"] = ExecuteTodoWriteAsync,
             ["goal"] = ExecuteGoalAsync,
+            ["present"] = ExecutePresentAsync,
             ["skill"] = ExecuteSkillBodyAsync,
             ["grep"] = async (context, arguments, token) => ToolExecutionOutcome.Succeeded(
                 await ResolveTools(context, TargetPathOf(arguments)).Search.ExecuteAsync(

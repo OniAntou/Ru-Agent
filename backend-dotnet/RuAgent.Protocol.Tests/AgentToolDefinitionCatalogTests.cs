@@ -39,6 +39,7 @@ public sealed class AgentToolDefinitionCatalogTests
         "advisor",
         "browser",
         "goal",
+        "present",
     ];
 
     private static readonly string[] RetiredIds =
@@ -84,7 +85,7 @@ public sealed class AgentToolDefinitionCatalogTests
         var definitions = AgentToolDefinitionCatalog.Get();
 
         Assert.Equal(ExpectedOrder, definitions.Select(item => item.ToolId));
-        Assert.Equal(31, definitions.Count);
+        Assert.Equal(32, definitions.Count);
         Assert.All(RetiredIds, id => Assert.Null(
             AgentToolDefinitionCatalog.Find(id, AgentToolDefinitionCatalog.CurrentVersion)));
     }

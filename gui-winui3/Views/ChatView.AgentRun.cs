@@ -760,6 +760,12 @@ namespace RuApp.Views
             {
                 item.IsThinkingExpanded = !item.IsThinkingExpanded;
             }
+            else if (item.Kind == AgentActivityKind.Deliverable && item.RelativePath is { Length: > 0 } presented)
+            {
+                // A presented file opens in the read-only preview, the path a workspace link takes;
+                // it is never launched with its default application (ADR 0070).
+                _ = OpenPresentedFileAsync(presented);
+            }
             else
             {
                 return;

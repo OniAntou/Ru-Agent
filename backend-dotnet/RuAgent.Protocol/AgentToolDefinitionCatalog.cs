@@ -171,6 +171,11 @@ public static partial class AgentToolDefinitionCatalog
     /// <summary>The longest session goal, in characters; matches the work state's cap (ADR 0069).</summary>
     public const int MaximumGoalLength = 500;
 
+    internal static JsonObject PresentSchema() => ObjectSchema(["path"],
+        [("path", StringSchema()), ("description", StringSchema(minLength: 1, maxLength: MaximumPresentDescriptionLength))]);
+
+    public const int MaximumPresentDescriptionLength = 200;
+
     internal static JsonObject TodoWriteSchema() => ObjectSchema(["todos"], [("todos", TodoListSchema())]);
 
     /// <summary>

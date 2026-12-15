@@ -21,6 +21,7 @@ public sealed partial class TuiTranscript
             AgentActivityKind.Web => "browsed",
             AgentActivityKind.Skill => "loaded",
             AgentActivityKind.Advisor => "consulted",
+            AgentActivityKind.Deliverable => "presented",
             AgentActivityKind.Todo => "plan updated",
             _ => "completed",
         },

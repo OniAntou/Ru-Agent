@@ -13,7 +13,8 @@ public readonly record struct AgentToolRuntimeAvailability(
     bool ProviderWebSearch = false,
     bool AdvisorEnabled = false,
     bool BrowserEnabled = false,
-    bool GoalEnabled = false);
+    bool GoalEnabled = false,
+    bool PresentEnabled = false);
 
 public static class AgentToolRuntimeProjection
 {
@@ -40,6 +41,8 @@ public static class AgentToolRuntimeProjection
                 "advisor" => availability.AdvisorEnabled && availability.ChildRole is null,
                 // Advertised only for a root run that pinned the goal marker (ADR 0069).
                 "goal" => availability.GoalEnabled && availability.ChildRole is null,
+                // A deliverable is the root run's to declare (ADR 0070).
+                "present" => availability.PresentEnabled && availability.ChildRole is null,
                 _ => true,
             })
             .ToArray();

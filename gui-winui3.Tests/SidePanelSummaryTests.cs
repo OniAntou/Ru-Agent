@@ -41,4 +41,23 @@ public sealed class SidePanelSummaryTests
         Assert.True(row.CanStop);
         Assert.False(new AgentTaskRow("done", "exited", 0).CanStop);
     }
+
+    [Theory]
+    [InlineData("running", null, true, false, false, false)]
+    [InlineData("exited", 0, false, true, false, false)]
+    [InlineData("exited", null, false, true, false, false)]
+    [InlineData("exited", 2, false, false, true, false)]
+    [InlineData("exited", -1, false, false, true, false)]
+    [InlineData("failed", null, false, false, true, false)]
+    [InlineData("killed", null, false, false, false, true)]
+    [InlineData("expired", null, false, false, false, true)]
+    [InlineData("unknown", null, false, false, false, false)]
+    public void Task_icon_flags_follow_the_task_state(string state, int? exitCode, bool running, bool succeeded, bool failed, bool stopped)
+    {
+        var row = new AgentTaskRow("task", state, exitCode);
+        Assert.Equal(running, row.IsRunning);
+        Assert.Equal(succeeded, row.ShowSucceeded);
+        Assert.Equal(failed, row.ShowFailed);
+        Assert.Equal(stopped, row.ShowStopped);
+    }
 }

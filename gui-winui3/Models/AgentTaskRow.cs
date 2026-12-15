@@ -44,6 +44,14 @@ public sealed record AgentTaskRow : INotifyPropertyChanged
     }
     public bool CanStop => State == "running" && !IsStopping;
     public string StopText => IsStopping ? "Stopping…" : "Stop";
+
+    // State-icon flags for the card row: a spinner while running, then a
+    // settled glyph. "exited" with no reported code reads as success; a
+    // non-zero exit is a failure the user should notice.
+    public bool IsRunning => State == "running";
+    public bool ShowSucceeded => State == "exited" && (ExitCode is null or 0);
+    public bool ShowFailed => State == "failed" || (State == "exited" && ExitCode is < 0 or > 0);
+    public bool ShowStopped => State is "killed" or "expired";
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public string Label => string.IsNullOrWhiteSpace(Command) ? ShortId(ExecutionId) + " · " + State : Command;

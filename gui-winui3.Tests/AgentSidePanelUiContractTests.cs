@@ -53,6 +53,13 @@ public sealed class AgentSidePanelUiContractTests
         Assert.Contains(
             panelList.Descendants(),
             element => GuiSource.AttributeValue(element, "Click") == "OnTaskStopClick");
+
+        // No counter line under the card title: each task row carries its own
+        // state icon (a spinner while running, a tick when done) instead.
+        Assert.False(named.ContainsKey("CardTasksStatusText"));
+        Assert.Contains(
+            cardList.Descendants(),
+            element => element.Name.LocalName == "ProgressRing");
     }
 
     [Fact]

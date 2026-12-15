@@ -310,30 +310,39 @@
                                            Foreground="{StaticResource RuInkBrush}"
                                            VerticalAlignment="Center" />
                             </Grid>
-                            <TextBlock x:Name="CardTasksStatusText"
-                                       Visibility="Collapsed"
-                                       Margin="18,0,0,0"
-                                       FontFamily="{StaticResource RuUiFontFamily}"
-                                       FontSize="{StaticResource RuFontSize11}"
-                                       Foreground="{StaticResource RuMutedBrush}"
-                                       TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
 
                         <ItemsControl x:Name="CardTasksList" ItemsSource="{x:Bind CardTasks, Mode=OneWay}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:AgentTaskRow">
-                                    <StackPanel Margin="26,2,8,6" Spacing="3" ToolTipService.ToolTip="{x:Bind Label}">
-                                        <TextBlock Text="{x:Bind Label}"
+                                    <Grid Margin="8,2,8,6" ColumnDefinitions="16,*" ColumnSpacing="6"
+                                          ToolTipService.ToolTip="{x:Bind Label}">
+                                        <Grid VerticalAlignment="Top" Margin="0,1,0,0">
+                                            <ProgressRing Width="10" Height="10"
+                                                          Foreground="{StaticResource RuMutedBrush}"
+                                                          HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                          IsActive="{x:Bind IsRunning, Mode=OneWay}" />
+                                            <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource RuFontSize11}"
+                                                      Foreground="{StaticResource RuSuccessBrush}"
+                                                      HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                      Visibility="{x:Bind ShowSucceeded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <FontIcon Glyph="&#xEA39;" FontSize="{StaticResource RuFontSize11}"
+                                                      Foreground="{StaticResource RuDangerBrush}"
+                                                      HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                      Visibility="{x:Bind ShowFailed, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <FontIcon Glyph="&#xE823;" FontSize="{StaticResource RuFontSize11}"
+                                                      Foreground="{StaticResource RuMutedBrush}"
+                                                      HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                      Visibility="{x:Bind ShowStopped, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        </Grid>
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Label}"
                                                    FontFamily="{StaticResource RuMonoFontFamily}"
                                                    FontSize="{StaticResource RuFontSize11_5}"
                                                    Foreground="{StaticResource RuInkBrush}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{x:Bind DetailText}"
-                                                   FontFamily="{StaticResource RuUiFontFamily}"
-                                                   FontSize="{StaticResource RuFontSize11}"
-                                                   Foreground="{StaticResource RuMutedBrush}" />
-                                    </StackPanel>
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

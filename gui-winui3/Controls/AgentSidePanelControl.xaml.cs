@@ -86,17 +86,12 @@ namespace RuApp.Controls
 
         public void SetTasksStatus(string status)
         {
-            CardTasksStatusText.Text = status;
-            CardTasksStatusText.Visibility = Visibility.Visible;
             PanelTasksStatusText.Text = status;
         }
 
         public void RenderTasks(IReadOnlyList<AgentTaskRow> rows, string status)
         {
             SetTasksStatus(status);
-            // The card row states a status only when there are tasks to state
-            // it about; the panel tab keeps the explanatory text either way.
-            CardTasksStatusText.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (Tasks.Count == rows.Count && Tasks.Zip(rows).All(pair => pair.First.HasSameObservation(pair.Second))) return;
             Tasks.Clear();
             foreach (var row in rows)

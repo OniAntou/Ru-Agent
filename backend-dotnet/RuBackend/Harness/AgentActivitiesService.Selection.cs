@@ -135,9 +135,12 @@ public sealed partial class AgentActivitiesService
         ReplayedActivityRow? tool = null;
         if (needsActivity)
         {
+            // The run time the execution recorded; a run from before it did falls back to
+            // request-to-completion, which counts a batch's earlier executions too.
             requestedAt.TryGetValue(completed.ExecutionId.Value, out var requested);
-            int? duration = requested == default ? null
-                : (int?)Math.Max(0, (completed.CompletedAt - requested).TotalMilliseconds);
+            int? duration = completed.RanMs
+                ?? (requested == default ? null
+                    : (int?)Math.Max(0, (completed.CompletedAt - requested).TotalMilliseconds));
             var state = receipt.Outcome == ToolExecutionOutcome.Succeeded
                 ? AgentActivityState.Completed : AgentActivityState.Failed;
             // The receipt bytes are not re-read; the row names the image only when the store

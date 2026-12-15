@@ -247,6 +247,62 @@ public sealed class AgentRunActivitiesTests
     }
 
     /// <summary>
+    /// A replayed tool row shows how long that execution ran, not how long its whole batch
+    /// took: a batch's completions are written together, so their event times cannot tell.
+    /// </summary>
+    [Fact]
+    public async Task Replayed_tool_rows_show_each_executions_own_run_time()
+    {
+        var steps = new Queue<AssistantStep>();
+        steps.Enqueue(new AssistantStep(
+            null,
+            new[]
+            {
+                new ModelToolCall("provider_call_a", "read", "1.0.0", JsonDocument.Parse("{\"path\":\"a.txt\"}").RootElement),
+                new ModelToolCall("provider_call_b", "read", "1.0.0", JsonDocument.Parse("{\"path\":\"b.txt\"}").RootElement),
+            },
+            AssistantFinishReason.ToolCalls,
+            0));
+        steps.Enqueue(new AssistantStep("read both", Array.Empty<ModelToolCall>(), AssistantFinishReason.Stop, 0));
+
+        using var tmp = TempWorkspace.Create();
+        Directory.CreateDirectory(tmp.Path);
+        File.WriteAllText(System.IO.Path.Combine(tmp.Path, "a.txt"), "alpha");
+        File.WriteAllText(System.IO.Path.Combine(tmp.Path, "b.txt"), "beta");
+        using var factory = new BackendWebApplicationFactory(
+            dataPaths: tmp.DataPaths,
+            modelStepRunner: new ScriptedStepRunner(steps));
+        using var client = factory.CreateAuthenticatedClient();
+
+        var session = await CreateSessionAsync(client);
+        var runId = await CreateRunAsync(client, session, tmp.Path, "read both", "dur-act-key-" + Guid.NewGuid().ToString("N"));
+        await TrustAsync(client, runId);
+        await WaitForTerminalAsync(client, runId);
+
+        // Each completion records its execution's run time.
+        var store = factory.Services.GetRequiredService<IHarnessEventStore>();
+        var ran = new Dictionary<string, int>(StringComparer.Ordinal);
+        await foreach (var envelope in store.ReadEventsAsync(new RunId(runId), 0, CancellationToken.None))
+        {
+            var evt = envelope.Event;
+            if (evt.Kind != "tool.execution_completed") continue;
+            Assert.NotNull(evt.SafeCount);
+            ran[evt.ProviderCallId!] = evt.SafeCount!.Value;
+        }
+        Assert.Equal(2, ran.Count);
+
+        using var resp = await client.GetAsync($"/agent/v1/runs/{runId}/activities");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        var reads = json.GetProperty("activities").EnumerateArray()
+            .Where(a => a.GetProperty("kind").GetString() is not ("thinking" or "todo" or "narration"))
+            .Select(a => a.GetProperty("duration_ms").GetInt32())
+            .ToArray();
+        Assert.Equal(2, reads.Length);
+        Assert.Equal(ran.Values.Order().ToArray(), reads.Order().ToArray());
+    }
+
+    /// <summary>
     /// A reopened session must still show what the model was thinking: the
     /// reasoning rides a durable payload the replay joins back onto the
     /// thinking row, instead of living only in the transient live feed.

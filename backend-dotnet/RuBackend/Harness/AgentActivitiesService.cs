@@ -146,6 +146,7 @@ public sealed partial class AgentActivitiesService
                         evt.ToolOutcome,
                         evt.SideEffectsPossible,
                         evt.OccurredAt,
+                        evt.SafeCount,
                         evt.Sequence));
                     break;
                 case "model.step_started"
@@ -592,6 +593,7 @@ public sealed partial class AgentActivitiesService
         ToolExecutionOutcome? ToolOutcome,
         bool? SideEffectsPossible,
         DateTimeOffset CompletedAt,
+        int? RanMs,
         long Sequence);
 
     private sealed record ThinkingReplayRow(ModelStepId ModelStepId, int? DurationMs, long Sequence);

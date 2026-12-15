@@ -9,7 +9,7 @@ import { decodeEditPreview, lineDiff } from "./diff"
 import { type PickItem, PickerPanel } from "./panel"
 import { type PanelKind, panelFor } from "./panels"
 import { type ProviderStep, ProviderStepPanel, stepFor } from "./provider"
-import { expandPastes, foldRows, isLargePaste, pasteLabel } from "./paste"
+import { expandPastes, foldRows, imageLabel, imagePathOf, imagesIn, isLargePaste, pasteLabel } from "./paste"
 import { type SettingsKind, type SettingsNext, type SettingsStep, SettingsInput } from "./settings"
 import type { ProviderItem } from "./chat"
 import { S } from "./strings"
@@ -93,6 +93,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const [settingsStep, setSettingsStep] = useState<SettingsStep | null>(null)
   // Large pastes the composer shows as labels, by label number, until the prompt is sent.
   const pastes = useRef(new Map<number, string>())
+  /** Image label number to the file it stands for. */
+  const images = useRef(new Map<number, string>())
   // A remount reloads the provider list after a step is cancelled.
   const [panelLoad, setPanelLoad] = useState(0)
   // The backend /provider just chose: the model panel then lists its models alone.
@@ -127,13 +129,22 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   }
 
   const resetDraft = (text = "", fromHistory = -1) => {
-    if (!text) pastes.current.clear()
+    if (!text) {
+      pastes.current.clear()
+      images.current.clear()
+    }
     draftRef.current = text
     setDraft(text)
     setSlashIndex(0)
     slashIndexRef.current = 0
     setHistoryAt(fromHistory)
     setInputKey((k) => k + 1)
+  }
+
+  const attachImage = (path: string, name: string) => {
+    const id = images.current.size + 1
+    images.current.set(id, path)
+    composer.current?.insertText(imageLabel(id, name))
   }
 
   const runCommand = (line: string) => {
@@ -284,6 +295,13 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       else if (key.name === "n" || key.name === "escape") void chat.decideTrust(false)
       return
     }
+    // ctrl+v reaches here only when the terminal sends it as a key; Windows Terminal pastes
+    // text itself and sends nothing for an image, so alt+v reads the clipboard image.
+    if (key.name === "v" && (key.meta || key.ctrl) && (state.phase === "idle" || state.phase === "running")) {
+      key.preventDefault()
+      void chat.image().then((found) => found && attachImage(found.path, found.name))
+      return
+    }
     const consume = () => key.preventDefault()
     if (slashOpen && ["up", "down", "tab", "escape"].includes(key.name)) consume()
     if (slashOpen) {
@@ -431,6 +449,16 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                 keyBindings={COMPOSER_KEYS}
                 onPaste={(event) => {
                   const text = new TextDecoder().decode(event.bytes).replace(/\r\n?/g, "\n")
+                  // A dropped or pasted image file becomes a label once the bridge has read it as
+                  // an image; any other path, or one it refuses, goes in as written.
+                  const imagePath = imagePathOf(text)
+                  if (imagePath) {
+                    event.preventDefault()
+                    void chat.image(imagePath).then((found) =>
+                      found ? attachImage(found.path, found.name) : composer.current?.insertText(text),
+                    )
+                    return
+                  }
                   if (!isLargePaste(text)) return
                   event.preventDefault()
                   const id = pastes.current.size + 1
@@ -467,9 +495,10 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                   if (!v.includes("\n") && /^\/[a-z][a-z-]*(\s|$)/i.test(v.trimStart())) return runCommand(v.trimStart())
                   // A prompt that cannot be taken yet stays in the composer.
                   if (!v.trim() || !chat.canSubmit()) return
+                  const attached = imagesIn(v, images.current)
                   const prompt = expandPastes(v, pastes.current)
                   resetDraft()
-                  void chat.submit(prompt)
+                  void chat.submit(prompt, attached)
                 }}
               />
             </box>

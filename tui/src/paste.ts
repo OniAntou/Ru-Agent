@@ -40,3 +40,33 @@ export function foldRows(text: string, cols: number, max: number): { shown: stri
   }
   return { shown: out.join("\n"), hidden: total - used }
 }
+
+// Images: a pasted or dropped image path, or a clipboard screenshot, stands in the composer as
+// a label. The label stays in the prompt so the turn reads the same live and reopened; the
+// image itself travels beside it, by path, for each label still in the text.
+
+const IMAGE_FILE = /\.(png|jpe?g|webp|bmp)$/i
+const IMAGE_LABEL = /\[image #(\d+)(?: · [^\]\n]*)?\]/g
+
+/** The image file a paste names: one line, optionally quoted, with an image extension. */
+export function imagePathOf(text: string) {
+  let path = text.trim()
+  if (!path || path.includes("\n") || path.length > 1024) return undefined
+  const quoted = /^(["'])(.*)\1$/.exec(path)
+  if (quoted) path = quoted[2]!
+  return IMAGE_FILE.test(path) ? path : undefined
+}
+
+/** A clipboard screenshot has no name worth showing; a file keeps its own. */
+export const imageLabel = (id: number, name: string) =>
+  name.startsWith("ru-img-") ? `[image #${id}]` : `[image #${id} · ${name}]`
+
+/** The paths of the labels still in the prompt, in the order they appear, each once. */
+export function imagesIn(draft: string, images: ReadonlyMap<number, string>) {
+  const paths: string[] = []
+  for (const [, id] of draft.matchAll(IMAGE_LABEL)) {
+    const path = images.get(Number(id))
+    if (path && !paths.includes(path)) paths.push(path)
+  }
+  return paths
+}

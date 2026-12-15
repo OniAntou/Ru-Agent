@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { expandPastes, foldRows, isLargePaste, pasteLabel } from "./paste"
+import { expandPastes, foldRows, imageLabel, imagePathOf, imagesIn, isLargePaste, pasteLabel } from "./paste"
 
 test("a paste becomes a label from 20 lines or 4000 characters", () => {
   expect(isLargePaste("a\n".repeat(18))).toBe(false)
@@ -27,4 +27,18 @@ test("a long prompt folds to its first rows; a short one is left whole", () => {
   const wrapped = foldRows("x".repeat(400), 40, 6)
   expect(wrapped.shown).toHaveLength(240)
   expect(wrapped.hidden).toBe(4)
+})
+
+test("an image path is one line with an image extension, quotes allowed", () => {
+  expect(imagePathOf('"C:\\a b\\shot.PNG"')).toBe("C:\\a b\\shot.PNG")
+  expect(imagePathOf("photo.jpeg\n")).toBe("photo.jpeg")
+  expect(imagePathOf("notes.txt")).toBeUndefined()
+  expect(imagePathOf("a.png\nb.png")).toBeUndefined()
+})
+
+test("only the labels left in the prompt send their images, each once", () => {
+  const images = new Map([[1, "a.png"], [2, "b.png"], [3, "c.png"]])
+  const draft = `${imageLabel(2, "b.png")} and ${imageLabel(1, "ru-img-9.png")} again ${imageLabel(2, "b.png")}`
+  expect(imageLabel(1, "ru-img-9.png")).toBe("[image #1]")
+  expect(imagesIn(draft, images)).toEqual(["b.png", "a.png"])
 })

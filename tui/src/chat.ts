@@ -181,10 +181,10 @@ export class ChatController {
   private runOutput = 0
   /** Milliseconds; tests replace it. */
   now = () => performance.now()
-  private pendingTrustPrompt?: string
+  private pendingTrustPrompt?: { prompt: string; images: string[] }
   /** Methods the bridge advertised; an older Ru lacks the settings ones. */
   private methods = new Set<string>()
-  private queued?: string
+  private queued?: { prompt: string; images: string[] }
   state: ChatState
 
   constructor(workspace: string, rpc = new RpcClient(), preset: "plan" | "standard" = "standard") {
@@ -211,7 +211,7 @@ export class ChatController {
       void this.refreshSettings()
       const queued = this.queued
       this.queued = undefined
-      if (queued) void this.start(queued, false)
+      if (queued) void this.start(queued.prompt, false, queued.images)
     } catch (e) {
       this.push("error", S.errors.hostUnreachable(msg(e)))
       this.set({ phase: "closed" })
@@ -264,6 +264,19 @@ export class ChatController {
   }
 
   /** A local notice in the transcript. */
+  /** A clipboard image saved by the bridge, or a file it checked; a refusal is shown and gives nothing. */
+  async image(path?: string): Promise<{ path: string; name: string } | undefined> {
+    try {
+      const found = path === undefined
+        ? await this.rpc.request("image.paste")
+        : await this.rpc.request("image.check", { path, workspace: this.state.workspace })
+      return { path: String(found.path), name: String(found.name) }
+    } catch (e) {
+      if (path === undefined) this.push("error", msg(e))
+      return undefined
+    }
+  }
+
   note(text: string) {
     this.push("note", text)
   }
@@ -428,12 +441,15 @@ export class ChatController {
     return phase === "idle" || phase === "connecting" || (phase === "running" && !!runId)
   }
 
-  async submit(text: string) {
+  /** Sends a prompt, with the image files its labels stand for (whatever the model can view). */
+  async submit(text: string, images: string[] = []) {
     const prompt = text.trim()
     if (!prompt || !this.canSubmit()) return
     if (this.state.phase === "running") {
       this.push("user", prompt)
-      await this.call(() => this.rpc.request("run.steer", { runId: this.state.runId, text: prompt }))
+      await this.call(() =>
+        this.rpc.request("run.steer", { runId: this.state.runId, text: prompt, images: images.length ? images : undefined }),
+      )
       return
     }
     this.push("user", prompt)
@@ -441,13 +457,13 @@ export class ChatController {
     if (!this.state.sessionTitle) this.set({ sessionTitle: titleFrom(prompt) })
     // Typed before the bridge answered: it starts once connected.
     if (this.state.phase === "connecting") {
-      this.queued = prompt
+      this.queued = { prompt, images }
       return
     }
-    await this.start(prompt, false)
+    await this.start(prompt, false, images)
   }
 
-  private async start(prompt: string, trustWorkspace: boolean) {
+  private async start(prompt: string, trustWorkspace: boolean, images: string[]) {
     this.set({ phase: "running", runStartedAt: Date.now() })
     let started: any
     try {
@@ -457,12 +473,13 @@ export class ChatController {
         preset: this.state.preset,
         sessionId: this.state.sessionId ?? null,
         trustWorkspace,
+        images: images.length ? images : undefined,
       })
     } catch (e) {
       if (e instanceof RpcError && e.ruCode === "workspace_trust_required" && !trustWorkspace) {
         // First-seen workspace: ask once, then resend the same prompt with the
         // explicit trust flag the bridge requires.
-        this.pendingTrustPrompt = prompt
+        this.pendingTrustPrompt = { prompt, images }
         return this.set({ phase: "trust" })
       }
       this.push("error", msg(e))
@@ -498,7 +515,7 @@ export class ChatController {
     const pending = this.pendingTrustPrompt
     this.pendingTrustPrompt = undefined
     if (pending !== undefined) {
-      if (approve) return this.start(pending, true)
+      if (approve) return this.start(pending.prompt, true, pending.images)
       this.push("note", S.notes.trustDeclined)
       return this.set({ phase: "idle" })
     }

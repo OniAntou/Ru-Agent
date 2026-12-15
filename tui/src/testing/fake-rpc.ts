@@ -16,6 +16,8 @@ export function fakeRpc() {
   // Settings the fake Host keeps, so a read after a save sees the save.
   let model = "gpt-b"
   const rpc = {
+    /** What image.paste finds on the clipboard; null when it holds no image. */
+    clipboardImage: null as string | null,
     /** Answer session.get without turns, as a bridge before them did. */
     withoutTurns: false,
     calls,
@@ -28,7 +30,7 @@ export function fakeRpc() {
     },
     initialize: async () => ({
       protocolVersion: 1,
-      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start", "run.output", "run.usage", "settings.get", "settings.fallback.set", "settings.compaction.set", "settings.webSearch.set", "advisor.set"],
+      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start", "run.output", "run.usage", "settings.get", "settings.fallback.set", "settings.compaction.set", "settings.webSearch.set", "advisor.set", "image.paste", "image.check"],
     }),
     close: async () => {},
     async request(method: string, params: any = {}) {
@@ -38,6 +40,14 @@ export function fakeRpc() {
           return { ready: true, base_url: "http://127.0.0.1:1/" }
         case "run.start":
           return { run_id: "run_" + "a".repeat(32), session_id: "s1", status: "running" }
+        case "image.paste":
+          if (!rpc.clipboardImage) throw new Error("clipboard_has_no_image: copy a screenshot or an image file first.")
+          return { path: rpc.clipboardImage, name: rpc.clipboardImage.split(/[\\/]/).pop() }
+        case "image.check": {
+          const name = String(params.path).split(/[\\/]/).pop()!
+          if (name.startsWith("missing")) throw new Error("image_not_found: no such file.")
+          return { path: "C:/work/" + name, name }
+        }
         case "run.attach":
           return { subscription_id: "sub_1" }
         case "run.usage":

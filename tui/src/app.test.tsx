@@ -487,6 +487,45 @@ test("a large paste shows as a label and is sent as written", async () => {
   expect(rpc.calls.find((c) => c.method === "run.start")?.params.prompt).toBe(`explain ${pasted}`)
 })
 
+test("a dropped image file shows as a label and is sent beside the prompt", async () => {
+  const { t, rpc } = await setup(100, 30)
+  await t.mockInput.typeText("what is this ")
+  await t.mockInput.pasteBracketedText('"D:\\shots\\my shot.png"')
+  await frameWith(t, "[image #1 · my shot.png]")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  const start = rpc.calls.find((c) => c.method === "run.start")!.params
+  expect(start.prompt).toBe("what is this [image #1 · my shot.png]")
+  expect(start.images).toEqual(["C:/work/my shot.png"])
+})
+
+test("an image path the bridge refuses goes in as written", async () => {
+  const { t, rpc } = await setup(100, 30)
+  await t.mockInput.pasteBracketedText("missing.png")
+  await frameWith(t, "missing.png")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  expect(rpc.calls.find((c) => c.method === "run.start")!.params.images).toBeUndefined()
+})
+
+test("alt+v attaches the clipboard image, and a removed label sends none", async () => {
+  const { t, rpc } = await setup(100, 30)
+  rpc.clipboardImage = "C:/Temp/ru-img-1.png"
+  t.mockInput.pressKey("v", { meta: true })
+  await frameWith(t, "[image #1]")
+  t.mockInput.pressBackspace()
+  await t.mockInput.typeText("plain")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  expect(rpc.calls.find((c) => c.method === "run.start")!.params.images).toBeUndefined()
+})
+
+test("alt+v with no clipboard image says so", async () => {
+  const { t } = await setup(100, 30)
+  t.mockInput.pressKey("v", { meta: true })
+  await frameWith(t, "clipboard_has_no_image")
+})
+
 test("a small paste goes into the composer as text", async () => {
   const { t } = await setup(100, 30)
   await t.mockInput.pasteBracketedText("just a line")

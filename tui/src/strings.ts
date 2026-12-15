@@ -47,7 +47,7 @@ export const S = {
     running: [["enter", "steer"], ["esc", "stop"], ["ctrl+c", "quit"]] as [string, string][],
     // The home screen keeps only the keys a first look would not guess.
     home: [["tab", "mode"], ["/", "commands"]] as [string, string][],
-    idle: [["enter", "send"], ["↑↓", "history"], ["tab", "mode"], ["/", "commands"], ["ctrl+c", "quit"]] as [string, string][],
+    idle: [["enter", "send"], ["↑↓", "history"], ["tab", "mode"], ["/", "commands"], ["alt+v", "image"], ["ctrl+c", "quit"]] as [string, string][],
   },
   summary: {
     completed: "Done",

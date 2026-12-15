@@ -32,10 +32,13 @@ continuation is a separate, opt-in package.
      state carries it forward: a new run, every receipt, a `run_code` trace, compaction and
      handoff.
    - Its source must be a successful `tool.execution_completed` event, as for a model task.
-     Rewind treats it like a task from the same event.
+     Session rewind (ADR 0059) restores files and leaves the work state alone, so it
+     leaves the goal alone too, as it does the task list.
 2. **A new root-only `goal` tool sets it.**
    - `action` is `set` (with `objective`), `complete` or `clear`. `set` replaces the
-     current objective; `complete` marks it done; `clear` removes it.
+     current objective; `complete` marks it done; `clear` removes it. The Broker cannot see
+     the session's state, so `complete` with no goal set still succeeds and changes
+     nothing; `/goal` then still says there is none.
    - The description tells the model to set a goal only when the user states one or asks
      for it, to keep it to one outcome, and to mark it complete only after checking it.
    - Like `todo_write`, the Broker only validates and echoes the call; the receipt reducer

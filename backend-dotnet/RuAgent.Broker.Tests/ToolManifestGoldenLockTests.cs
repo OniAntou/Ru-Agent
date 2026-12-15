@@ -109,6 +109,7 @@ public sealed class ToolManifestGoldenLockTests
         new("terminal_stop", "terminal.execute"),
         new("advisor", ""),
         new("browser", "terminal.execute"),
+        new("goal", "system.read"),
         new("future_tool", ""),
     ];
 

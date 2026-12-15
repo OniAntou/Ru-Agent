@@ -318,7 +318,7 @@ The separate headless session history/fork/rewind operations remain available.
 - `cancel`/`status` are thin HTTP wrappers. `agent continue` was removed and answers `continue_removed`.
 - `run` and `attach` return exit 2 at a durable park an older build recorded (`waiting_user` or `reconciliation_required`); startup recovery fails such a run, and `ru agent cancel <run-id>` releases it. Historical park events from a resumed run do not detach the follower. Under `--json`, stdout remains NDJSON and human recovery guidance goes to stderr.
 - `command` forwards `/compact normal|aggressive`, `/help`, `/skills`,
-  `/skill <name>`, or `/tasks [kill <execution_id>]` through
+  `/skill <name>`, `/tasks [kill <execution_id>]`, or `/goal` through
   `AgentApiClient.DispatchCommandAsync`.
   Slash parsing is shared with the Public Host; malformed or unknown commands
   return stable `command_invalid`/`command_unknown` codes and are never sent as

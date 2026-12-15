@@ -69,6 +69,19 @@ public sealed partial class PolicyEvaluationTests
     }
 
     [Theory]
+    [InlineData("todo_write", "{\"todos\":[]}")]
+    [InlineData("goal", "{\"action\":\"set\",\"objective\":\"Ship it\"}")]
+    public void Plan_allows_the_session_task_list_and_goal_without_a_prompt(string id, string arguments)
+    {
+        var (lease, factory) = Bind(PolicyEvalSnapshots.Empty("plan"));
+        var context = factory.Create(id, "1.0.0", (JsonObject)JsonNode.Parse(arguments)!);
+
+        Assert.Equal("read", context.OperationClass);
+        var decision = new PolicySnapshotEvaluator().Evaluate(lease.Snapshot, context, PolicyRequestInvariants.Valid, DateTimeOffset.UtcNow);
+        Assert.Equal("allow", decision.Decision);
+    }
+
+    [Theory]
     [InlineData("write_file", "write", "write")]
     [InlineData("edit_file", "edit", "edit")]
     [InlineData("powershell", "bash", "terminal")]

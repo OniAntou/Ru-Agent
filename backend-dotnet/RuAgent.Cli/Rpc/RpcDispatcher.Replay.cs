@@ -99,6 +99,49 @@ public sealed partial class RpcDispatcher
         return null;
     }
 
+    /// <summary>Usage reports read back, newest first, when looking for a timed one.</summary>
+    private const int SpeedReportScan = 8;
+
+    /// <summary>
+    /// Output tokens per second of the session's newest timed model request, with the
+    /// thresholds <see cref="GenerationSpeed"/> uses, so a reopened session shows the speed
+    /// it last ran at. Null when no recent request was timed.
+    /// </summary>
+    private async Task<double?> SessionSpeedAsync(string sessionId, CancellationToken ct)
+    {
+        try
+        {
+            var runs = await _agentClient.ListSessionRunsAsync(sessionId, ct).ConfigureAwait(false);
+            var read = 0;
+            for (int index = runs.Count - 1, scanned = 0; index >= 0 && scanned < ContextRunScan; index--, scanned++)
+            {
+                var run = runs[index];
+                if (run.SessionId != sessionId) continue;
+                var lines = await _agentClient.ListRunEventLinesAsync(run.RunId, ct).ConfigureAwait(false);
+                var reports = SessionUsageReplayPolicy.FindUsageReports(lines);
+                for (var r = reports.Count - 1; r >= 0 && read < SpeedReportScan; r--, read++)
+                {
+                    var payload = await _agentClient.GetPayloadContentAsync(run.RunId, reports[r].PayloadRef, ct).ConfigureAwait(false);
+                    if (payload.Kind != "modelusage" || payload.Encoding != "json") continue;
+                    if (!GenerationSpeed.TryRead(payload.Content, out var tokens, out var ms)) continue;
+                    if (tokens < GenerationSpeed.MinTokens || ms < GenerationSpeed.MinMilliseconds) continue;
+                    return tokens * 1000d / ms;
+                }
+                if (read >= SpeedReportScan) break;
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // The speed is optional; the history still answers.
+        }
+
+        return null;
+    }
+
     internal static JsonObject ReplayTurnNode(ChatReplayTurn turn)
     {
         var items = new JsonArray();

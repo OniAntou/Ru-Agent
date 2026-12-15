@@ -424,6 +424,14 @@ test("a row with nothing more to show does not open", async () => {
   expect(t.captureCharFrame()).not.toContain("▾")
 })
 
+test("a resumed session shows the speed it last ran at", async () => {
+  const { t } = await setup()
+  await openPanel(t, "/sessions", "Fix the parser")
+  t.mockInput.pressEnter()
+  await frameWith(t, "A missing comma.")
+  await frameWith(t, "129 tok/s")
+})
+
 test("a finished run leaves a summary row", async () => {
   const { rpc, t } = await setup()
   await t.mockInput.typeText("hi")

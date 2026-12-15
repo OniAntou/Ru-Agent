@@ -351,7 +351,8 @@ export class ChatController {
       workspace: session.workspace_path || this.state.workspace,
       entries,
       tokens: { input: 0, output: 0 },
-      speed: undefined,
+      // The speed the session last ran at; the next timed request replaces it.
+      speed: typeof history.speed === "number" && history.speed > 0 ? Math.round(history.speed) : undefined,
       cost: undefined,
       costUnknown: undefined,
       // How full the context was after the session's last step; the next run updates it.

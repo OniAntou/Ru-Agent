@@ -94,6 +94,7 @@ export function fakeRpc() {
             hidden: 1,
             shortened: 0,
             context: { used: 16_669, max: 1_048_576 },
+            speed: 128.9,
             turns: rpc.withoutTurns
               ? undefined
               : [

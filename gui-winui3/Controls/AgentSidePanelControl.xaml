@@ -281,15 +281,15 @@
                                            Foreground="{StaticResource RuInkBrush}"
                                            VerticalAlignment="Center" />
                             </Grid>
-                            <!-- Always states its status, like the tasks row below, so the three
-                                 card rows read the same way: a label, then where it stands. -->
+                            <!-- The detail line states the status only when there is
+                                 something to state; while empty the row is just its label. -->
                             <Grid x:Name="CardSubagentsDetail"
                                   ColumnDefinitions="Auto,*" Margin="18,0,0,0">
-                                <!-- Collapsed while empty, so the status text starts where the tasks row's does. -->
                                 <StackPanel x:Name="CardSubagentGlyphs" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0"
                                             Visibility="Collapsed" />
                                 <TextBlock x:Name="CardSubagentsSummary" Grid.Column="1" Text="No subagents yet" FontSize="{StaticResource RuFontSize11}"
-                                           VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource RuMutedBrush}" />
+                                           VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource RuMutedBrush}"
+                                           Visibility="Collapsed" />
                             </Grid>
                         </StackPanel>
                     </Button>
@@ -311,6 +311,7 @@
                                            VerticalAlignment="Center" />
                             </Grid>
                             <TextBlock x:Name="CardTasksStatusText"
+                                       Visibility="Collapsed"
                                        Margin="18,0,0,0"
                                        FontFamily="{StaticResource RuUiFontFamily}"
                                        FontSize="{StaticResource RuFontSize11}"

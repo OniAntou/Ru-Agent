@@ -36,6 +36,7 @@ public sealed partial class AgentSidePanelControl
         var rows = agents?.Select(agent => SubagentPresentation.Row(agent)).ToArray() ?? [];
         SubagentSummary = SubagentPresentation.ObserverSummary(SubagentBrowser.Snapshot, SubagentBrowser.RefreshFailed);
         CardSubagentsSummary.Text = SubagentSummary;
+        CardSubagentsSummary.Visibility = HasSubagents ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(CardSubagentsRow, "View subagents, " + SubagentSummary);
         CardSubagentGlyphs.Children.Clear();
         CardSubagentGlyphs.Visibility = rows.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

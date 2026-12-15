@@ -24,11 +24,11 @@ async function frameWith(t: Setup, needle: string): Promise<string> {
   throw new Error(`frame never showed ${JSON.stringify(needle)}:\n${frame}`)
 }
 
-async function setup(width = 90) {
+async function setup(width = 90, height = 24) {
   const rpc = fakeRpc()
   const chat = new ChatController("D:/work", rpc as any)
   await chat.connect()
-  const t = await testRender(<App chat={chat} onExit={() => {}} />, { width, height: 24 })
+  const t = await testRender(<App chat={chat} onExit={() => {}} />, { width, height })
   teardown = () => t.renderer.destroy() as any
   await t.renderOnce()
   return { rpc, chat, t }
@@ -54,7 +54,33 @@ test("tab switches the preset shown in the header", async () => {
   const { chat, t } = await setup()
   t.mockInput.pressTab()
   await t.waitFor(() => chat.state.preset === "plan")
-  await frameWith(t, "plan")
+  // The badge, not any text that happens to contain the word.
+  const frame = await frameWith(t, " PLAN ")
+  expect(frame).not.toContain(" STANDARD ")
+})
+
+test("the home screen puts the composer under the title, with no key table", async () => {
+  const { t } = await setup(100, 40)
+  const frame = await frameWith(t, "Coding agent for Windows")
+  const lines = frame.split("\n")
+  const tagline = lines.findIndex((l) => l.includes("Coding agent for Windows"))
+  const composer = lines.findIndex((l) => l.includes("Ask Ru"))
+  expect(composer).toBeGreaterThan(tagline)
+  expect(composer - tagline).toBeLessThan(6)
+  // The composer sits near the middle, not on the last rows.
+  expect(composer).toBeLessThan(lines.length - 10)
+  expect(frame).not.toContain("earlier prompts")
+})
+
+test("the first prompt moves the composer to the bottom", async () => {
+  const { t, rpc } = await setup(100, 40)
+  await t.mockInput.typeText("hi")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  for (let n = 0; n < 5; n++) await t.renderOnce()
+  const lines = t.captureCharFrame().split("\n")
+  const composer = lines.findIndex((l) => l.includes("Ask Ru") || l.includes("Steer the running"))
+  expect(composer).toBeGreaterThan(lines.length - 8)
 })
 
 test("streamed deltas render as assistant text", async () => {

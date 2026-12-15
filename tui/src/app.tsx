@@ -287,6 +287,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const shown = useMemo(() => groupLooks(hideBarePlans(state.entries)), [state.entries])
   const inputFocused = !panel && (state.phase === "idle" || state.phase === "running")
   const narrow = width < 80
+  // Before the first message the composer sits in the middle, under the title.
+  const home = state.entries.length === 0
 
   return (
     <WidthContext.Provider value={width}>
@@ -294,11 +296,11 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
         {/* The welcome screen carries its own title; the header appears with the first message. */}
         {state.entries.length > 0 && <Header state={state} workspace={chat.workspace} narrow={narrow} />}
 
-        <scrollbox ref={transcript} flexGrow={1} stickyScroll stickyStart="bottom" paddingLeft={2} paddingRight={2} paddingTop={1}>
-          {state.entries.length === 0 ? (
-            <Welcome workspace={chat.workspace} />
-          ) : (
-            shown.map((e, i) => (
+        {home ? (
+          <Welcome workspace={chat.workspace} />
+        ) : (
+          <scrollbox ref={transcript} flexGrow={1} stickyScroll stickyStart="bottom" paddingLeft={2} paddingRight={2} paddingTop={1}>
+            {shown.map((e, i) => (
               <Row
                 key={e.id}
                 entry={e}
@@ -309,11 +311,20 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                 open={openRows.has(e.id)}
                 onToggle={toggleRow}
               />
-            ))
-          )}
-        </scrollbox>
+            ))}
+          </scrollbox>
+        )}
 
-        <box flexDirection="column" flexShrink={0} paddingLeft={2} paddingRight={2} paddingBottom={1}>
+        {/* One composer in one place in the tree, so moving it off the home screen keeps it. */}
+        <box
+          flexDirection="column"
+          flexShrink={0}
+          paddingLeft={2}
+          paddingRight={2}
+          paddingBottom={1}
+          width={home ? Math.min(width, HOME_WIDTH) : "100%"}
+          alignSelf="center"
+        >
           {state.phase === "running" && <LiveLine state={state} tick={tick} />}
           {state.phase === "approval" && state.approval && <ApprovalCard state={state} choice={choice} />}
           {state.phase === "trust" && <TrustCard workspace={chat.workspace} choice={choice} />}
@@ -418,6 +429,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           </box>
           <Footer state={state} narrow={narrow} slash={slashOpen} quitArmed={quitArmed} />
         </box>
+        {home && <box flexGrow={1} />}
       </box>
     </WidthContext.Provider>
   )
@@ -573,31 +585,19 @@ function LiveLine({ state, tick }: { state: ChatState; tick: number }) {
 
 // --- transcript --------------------------------------------------------------
 
+/** The home screen's composer width at most, so it reads as one line on a wide terminal. */
+const HOME_WIDTH = 88
+
+/** The title over the home screen's composer; with the space under the composer it centres it. */
 function Welcome({ workspace }: { workspace: string }) {
   return (
-    <box flexDirection="column" alignItems="center" paddingTop={2}>
+    <box flexDirection="column" alignItems="center" justifyContent="flex-end" flexGrow={1} paddingBottom={1}>
       <ascii-font text="ru" font="block" color={[T.accent, T.accent]} />
       <text fg={T.muted} marginTop={1}>
         {S.tagline}
       </text>
       <text fg={T.faint}>{workspace}</text>
-      <box flexDirection="column" marginTop={2} border borderStyle="rounded" borderColor={T.line} paddingLeft={2} paddingRight={2}>
-        {S.tips.map(([k, text]) => (
-          <Tip key={k} k={k} text={text} width={tipWidth} />
-        ))}
-      </box>
     </box>
-  )
-}
-
-const tipWidth = Math.max(...S.tips.map(([k]) => k.length)) + 3
-
-function Tip({ k, text, width }: { k: string; text: string; width: number }) {
-  return (
-    <text>
-      <span fg={T.violet}>{k.padEnd(width)}</span>
-      <span fg={T.muted}>{text}</span>
-    </text>
   )
 }
 

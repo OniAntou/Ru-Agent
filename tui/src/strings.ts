@@ -41,15 +41,6 @@ export const S = {
   tokensInOut: (input: string, output: string) => `${input} in · ${output} out`,
   disconnected: "disconnected",
   quitAgain: "Press ctrl+c again to quit",
-  tips: [
-    ["enter", "send; while Ru works, send more to steer it"],
-    ["ctrl+j", "new line"],
-    ["↑ ↓", "earlier prompts"],
-    ["tab", "switch standard / plan (read-only planning)"],
-    ["esc", "stop the running turn"],
-    ["pgup pgdn", "scroll the conversation"],
-    ["/", "model, provider, reasoning effort, sessions"],
-  ] as [string, string][],
   keys: {
     approval: [["←→", "choose"], ["enter", "confirm"], ["1/2/3", "pick"], ["esc", "deny"]] as [string, string][],
     trust: [["←→", "choose"], ["enter", "confirm"], ["y/n", "pick"]] as [string, string][],

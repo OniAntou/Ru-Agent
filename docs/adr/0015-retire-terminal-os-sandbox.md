@@ -35,7 +35,7 @@ terminal receipts and streaming output. This is output redaction, not a boundary
 against an arbitrary current-user command that can read files or use the
 network.
 
-The Public Contract remains the 42 HTTP routes, with no WebSocket route.
+The Public Contract remains HTTP/SSE routes only, with no WebSocket route.
 
 ## Consequences
 

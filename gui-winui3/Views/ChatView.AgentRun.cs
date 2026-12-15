@@ -146,7 +146,19 @@ namespace RuApp.Views
         /// <summary>Approval arrives via SSE while the user may be scrolled up; put the keyboard on it once.</summary>
         private void OnRunPanelApprovalArrived() => ApprovalPanel.FocusDecision();
 
-        private void OnRunPanelQuestionArrived() => QuestionPanel.FocusAnswer();
+        private void OnRunPanelQuestionArrived()
+        {
+            // FocusAnswer only when the composer is not holding a steer being
+            // typed: taking the keyboard here would route the next keystrokes
+            // into the answer box. Otherwise the card appears and its polite
+            // live region announces the question where the keyboard already is.
+            bool composerFocused = ChatInputTextBox is not null
+                && ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), ChatInputTextBox);
+            if (QuestionFocusPolicy.ShouldFocusAnswer(composerFocused, ChatInputTextBox?.Text))
+            {
+                QuestionPanel.FocusAnswer();
+            }
+        }
 
         private void OnRunPanelTrustPromptRequested() => ShowWorkspaceTrustCardAsync();
 

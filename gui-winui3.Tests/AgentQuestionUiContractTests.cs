@@ -305,10 +305,25 @@ public sealed class AgentQuestionUiContractTests
     public void The_question_panel_takes_the_keyboard_once_per_new_question()
     {
         // The once-per-question rule is AgentRunPanelViewModel.QuestionArrived
-        // (AgentRunPanelViewModelTests); the view focuses only from that event.
+        // (AgentRunPanelViewModelTests); the view focuses only from that event,
+        // and only when the composer is not holding a steer being typed.
         string handler = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "OnRunPanelQuestionArrived");
         Assert.Contains("FocusAnswer", handler, StringComparison.Ordinal);
+        Assert.Contains("QuestionFocusPolicy.ShouldFocusAnswer", handler, StringComparison.Ordinal);
         Assert.DoesNotContain("FocusAnswer", GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "UpdateAgentInlineState"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, "while running, do X next", false)]
+    [InlineData(true, "/", false)]
+    [InlineData(true, "", true)]
+    [InlineData(true, "   ", true)]
+    [InlineData(true, null, true)]
+    [InlineData(false, "a saved draft", true)]
+    [InlineData(false, "", true)]
+    public void The_question_card_never_steals_focus_from_a_steer_being_typed(bool composerFocused, string? composerText, bool expected)
+    {
+        Assert.Equal(expected, QuestionFocusPolicy.ShouldFocusAnswer(composerFocused, composerText));
     }
 
     [Fact]

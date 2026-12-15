@@ -392,6 +392,10 @@ internal sealed partial class AgentToolExecutionPipeline
                     providerCallId: receipt.ProviderCallId,
                     executionId: receipt.ExecutionId,
                     payloadId: receipt.ResultPayloadId,
+                    // A completed execution's count is how long it ran, in milliseconds. The
+                    // batch's completions are written together once every execution is done,
+                    // so the event's own time cannot tell a replay how long this one took.
+                    safeCount: toolDurations.TryGetValue(call.ExecutionId.Value, out var ranMs) ? ranMs : null,
                     safeCode: receipt.Code,
                     toolOutcome: receipt.Outcome,
                     sideEffectsPossible: receipt.SideEffectsPossible),

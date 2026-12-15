@@ -448,10 +448,10 @@ test("clicking an edit row shows what it replaced and what it wrote", async () =
 
 test("an opened diff fills added and removed rows, past their text, and keeps the text colour", async () => {
   const { t, f } = await running()
-  f.activity({ activity_id: "e2", kind: "edit", state: "completed", tool_display: "Edit", file_name: "parse.ts", added: 1, removed: 1,
+  f.activity({ activity_id: "e2", kind: "edit", state: "completed", tool_display: "Edit", file_name: "notes.txt", added: 1, removed: 1,
     detail: '@@json ["const a = 1","const a = 2"]', duration_ms: 12 })
-  const frame = await frameWith(t, "parse.ts")
-  await t.mockMouse.click(6, rowOf(frame, "parse.ts"))
+  const frame = await frameWith(t, "notes.txt")
+  await t.mockMouse.click(6, rowOf(frame, "notes.txt"))
   const opened = await frameWith(t, "+ const a = 2")
   const hex = (c: { toInts(): number[] }) => "#" + c.toInts().slice(0, 3).map((n) => n.toString(16).padStart(2, "0")).join("")
   const lines = t.captureSpans().lines
@@ -465,6 +465,37 @@ test("an opened diff fills added and removed rows, past their text, and keeps th
     const after = spans[spans.indexOf(text) + 1]
     expect(after && hex(after.bg)).toBe(fill)
   }
+})
+
+const hexOf = (c: { toInts(): number[] }) => "#" + c.toInts().slice(0, 3).map((n) => n.toString(16).padStart(2, "0")).join("")
+
+/** The colour of the first span reading `word` on the frame row containing `needle`. */
+async function wordColour(t: Awaited<ReturnType<typeof setup>>["t"], needle: string, word: string) {
+  const frame = await frameWith(t, needle)
+  const spans = t.captureSpans().lines[frame.split("\n").findIndex((l) => l.includes(needle))]!.spans
+  const span = spans.find((s) => s.text.includes(word))
+  return span && { fg: hexOf(span.fg), whole: span.text.trim() === word }
+}
+
+test("an opened diff colours the syntax of a language OpenTUI has no parser for", async () => {
+  const { t, f } = await running(100)
+  f.activity({ activity_id: "e3", kind: "edit", state: "completed", tool_display: "Edit", file_name: "Program.cs", added: 1, removed: 0,
+    detail: '@@json ["","public int Count = 42;"]', duration_ms: 12 })
+  const frame = await frameWith(t, "Program.cs")
+  await t.mockMouse.click(6, rowOf(frame, "Program.cs"))
+  expect(await wordColour(t, "+ public int", "public")).toEqual({ fg: T.violet, whole: true })
+  expect((await wordColour(t, "+ public int", "42"))?.fg).toBe(T.warn)
+})
+
+test("an opened TypeScript diff takes tree-sitter's colours", async () => {
+  const { t, f } = await running(100)
+  f.activity({ activity_id: "e4", kind: "edit", state: "completed", tool_display: "Edit", file_name: "parse.ts", added: 1, removed: 0,
+    detail: '@@json ["","// note\\nexport const n: number = 1"]', duration_ms: 12 })
+  const frame = await frameWith(t, "parse.ts")
+  await t.mockMouse.click(6, rowOf(frame, "parse.ts"))
+  expect((await wordColour(t, "+ // note", "// note"))?.fg).toBe(T.faint)
+  // The scanner leaves a built-in type name plain; tree-sitter's answer, which comes later, colours it.
+  await t.waitFor(async () => (await wordColour(t, "+ export const", "number"))?.fg === T.cyan)
 })
 
 test("clicking a terminal row shows the whole command", async () => {

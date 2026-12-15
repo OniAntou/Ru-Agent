@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
 import { groupLooks, hideBarePlans } from "./activity"
 import { decodeEditPreview, lineDiff } from "./diff"
+import { highlightLines, type Kind, simpleLines, treeSitterType } from "./highlight"
 import { type PickItem, PickerPanel } from "./panel"
 import { type PanelKind, panelFor } from "./panels"
 import { type ProviderStep, ProviderStepPanel, stepFor } from "./provider"
@@ -920,7 +921,7 @@ function ActivityRow({
         </text>
       </box>
       {showPlan && act.todos && act.todos.length > 0 && <Plan todos={act.todos} />}
-      {open && preview ? <Diff before={preview.before} after={preview.after} /> : null}
+      {open && preview ? <Diff before={preview.before} after={preview.after} fileName={act.target ?? ""} /> : null}
       {open && !preview && act.detail ? (
         <box border={["left"]} borderStyle="single" borderColor={T.line} marginLeft={1} paddingLeft={2}>
           <text fg={terminal ? T.cyan : T.muted} wrapMode="word">
@@ -941,21 +942,64 @@ function ActivityRow({
   )
 }
 
+/** Each side's lines as coloured spans: the simple scanner at once, tree-sitter's when it answers. */
+function useHighlighted(text: string, fileName: string) {
+  const [lines, setLines] = useState(() => simpleLines(text, fileName))
+  useEffect(() => {
+    setLines(simpleLines(text, fileName))
+    const filetype = treeSitterType(fileName)
+    if (!filetype || !text) return
+    let live = true
+    treeSitter
+      .highlightOnce(text, filetype)
+      .then((r) => {
+        if (live && r.highlights?.length) setLines(highlightLines(text, r.highlights))
+      })
+      .catch(() => {}) // the scanner's colours stay
+    return () => {
+      live = false
+    }
+  }, [text, fileName])
+  return lines
+}
+
 /**
- * An opened edit: removed and added lines on a red and a green fill across the row, their text
- * in the normal colour; unchanged lines faint. At most OPEN_LINES.
+ * An opened edit: removed and added lines on a red and a green fill across the row, unchanged
+ * ones plain, every line in its language's syntax colours. At most OPEN_LINES.
  */
-function Diff({ before, after }: { before: string; after: string }) {
+function Diff({ before, after, fileName }: { before: string; after: string; fileName: string }) {
   const diff = useMemo(() => lineDiff(before, after), [before, after])
+  const old = useHighlighted(before, fileName)
+  const now = useHighlighted(after, fileName)
+  // Each diff line's spans, from the side it came from.
+  const spans = useMemo(() => {
+    let a = 0
+    let b = 0
+    return diff.map((l) => {
+      if (l.sign === "-") return old[a++]
+      if (l.sign === "+") return now[b++]
+      a++
+      return now[b++]
+    })
+  }, [diff, old, now])
   const shown = diff.slice(0, OPEN_LINES)
   const fill = { " ": undefined, "-": T.delBg, "+": T.addBg } as const
   const sign = { " ": T.faint, "-": T.err, "+": T.ok } as const
+  const colour: Record<Kind, string> = {
+    plain: T.text, keyword: T.violet, string: T.string, comment: T.faint, number: T.warn,
+    type: T.cyan, function: T.cyan, tag: T.cyan, attr: T.param,
+  }
   return (
     <box border={["left"]} borderStyle="single" borderColor={T.line} marginLeft={1} paddingLeft={1} flexDirection="column">
       {shown.map((l, i) => (
         <box key={i} backgroundColor={fill[l.sign]} paddingLeft={1} flexShrink={0}>
-          <text fg={l.sign === " " ? T.faint : T.text} wrapMode="none" truncate>
-            <span fg={sign[l.sign]}>{l.sign}</span> {l.text}
+          <text fg={T.text} wrapMode="none" truncate>
+            <span fg={sign[l.sign]}>{l.sign}</span>{" "}
+            {(spans[i] ?? [{ text: l.text, kind: "plain" as const }]).map((s, k) => (
+              <span key={k} fg={colour[s.kind]}>
+                {s.text}
+              </span>
+            ))}
           </text>
         </box>
       ))}

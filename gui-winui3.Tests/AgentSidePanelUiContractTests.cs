@@ -63,6 +63,45 @@ public sealed class AgentSidePanelUiContractTests
     }
 
     [Fact]
+    public void The_tasks_panel_rows_carry_the_same_state_icon_as_the_card()
+    {
+        var document = GuiSource.Xml("Controls", "AgentSidePanelControl.xaml");
+        var named = GuiSource.NamedElements(document);
+
+        var panelList = named["AgentTasksList"];
+        Assert.Contains(
+            panelList.Descendants(),
+            element => element.Name.LocalName == "ProgressRing");
+        Assert.Contains(
+            panelList.Descendants(),
+            element => GuiSource.AttributeValue(element, "Glyph") == "\uE73E");
+
+        // No detail line and no Log button: clicking the row expands the
+        // retained output inline instead.
+        Assert.DoesNotContain(
+            panelList.Descendants(),
+            element => (GuiSource.AttributeValue(element, "Text") ?? "").Contains("DetailText"));
+        Assert.Contains(
+            panelList.Descendants(),
+            element => (GuiSource.AttributeValue(element, "Text") ?? "").Contains("OutputDisplayText"));
+    }
+
+    [Fact]
+    public void Task_rows_paint_hover_on_their_own_surface_not_the_container()
+    {
+        // The default ListViewItem hover rectangle would halo around the
+        // rounded row surface inside it. The container template paints no
+        // hover of its own; the surface inside does, at realize time.
+        var xaml = GuiSource.Text("Controls", "AgentSidePanelControl.xaml");
+        Assert.Contains("TaskRowContainerStyle", xaml, StringComparison.Ordinal);
+        Assert.Contains("TaskRowSurface", xaml, StringComparison.Ordinal);
+        Assert.Contains("ContainerContentChanging=\"OnTaskContainerContentChanging\"", xaml, StringComparison.Ordinal);
+
+        var code = GuiSource.Text("Controls", "AgentSidePanelControl.xaml.cs");
+        Assert.Contains("ListViewItemBackgroundPointerOver", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_details_panel_closes_tabs_and_collapses_back_to_the_card()
     {
         var code = GuiSource.ViewText("ChatView");

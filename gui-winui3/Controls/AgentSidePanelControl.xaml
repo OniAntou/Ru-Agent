@@ -110,6 +110,33 @@
             <Setter Property="Background" Value="Transparent" />
         </Style>
 
+        <Style x:Key="TaskRowContainerStyle" TargetType="ListViewItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <!-- No PointerOver paint of its own: the row surface inside paints
+                 the card, so a container hover rectangle would halo around
+                 its rounded corners. Hover goes on that surface instead
+                 (OnTaskRowPointerEntered). -->
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="{TemplateBinding CornerRadius}">
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              Padding="{TemplateBinding Padding}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="ChangesRowToggleStyle" TargetType="Button">
             <!-- The Changes row paints one hover surface for the whole line, so the
                  toggle inside it has no hover layer or press scale of its own:
@@ -961,19 +988,46 @@
                                    Foreground="{StaticResource RuMutedBrush}"
                                    TextWrapping="Wrap" />
 
-                        <ScrollViewer Grid.Row="2"
-                                      HorizontalScrollBarVisibility="Disabled"
-                                      VerticalScrollBarVisibility="Auto">
-                            <ItemsControl x:Name="AgentTasksList" ItemsSource="{x:Bind Tasks, Mode=OneWay}">
-                                <ItemsControl.ItemTemplate>
+                        <ListView x:Name="AgentTasksList" Grid.Row="2"
+                                  Margin="6,0,6,0"
+                                  SelectionMode="None"
+                                  IsItemClickEnabled="True"
+                                  ItemClick="OnTaskRowClick"
+                                  ItemContainerStyle="{StaticResource TaskRowContainerStyle}"
+                                  ContainerContentChanging="OnTaskContainerContentChanging"
+                                  ItemsSource="{x:Bind Tasks, Mode=OneWay}"
+                                  AutomationProperties.Name="Background tasks">
+                                <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="models:AgentTaskRow">
-                                        <Grid ColumnSpacing="8" Margin="6,0,0,14">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" Spacing="5">
+                                        <Border x:Name="TaskRowSurface" Margin="6,0,6,8" Padding="10,8"
+                                                CornerRadius="{StaticResource AppControlCornerRadius}"
+                                                Background="{StaticResource RuBackdropBubbleBrush}">
+                                            <StackPanel Spacing="6">
+                                                <Grid ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid VerticalAlignment="Top" Margin="0,2,0,0">
+                                                    <ProgressRing Width="10" Height="10"
+                                                                  Foreground="{StaticResource RuMutedBrush}"
+                                                                  HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                                  IsActive="{x:Bind IsRunning, Mode=OneWay}" />
+                                                    <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource RuFontSize11}"
+                                                              Foreground="{StaticResource RuSuccessBrush}"
+                                                              HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                              Visibility="{x:Bind ShowSucceeded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                    <FontIcon Glyph="&#xEA39;" FontSize="{StaticResource RuFontSize11}"
+                                                          Foreground="{StaticResource RuDangerBrush}"
+                                                          HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                          Visibility="{x:Bind ShowFailed, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                    <FontIcon Glyph="&#xE823;" FontSize="{StaticResource RuFontSize11}"
+                                                          Foreground="{StaticResource RuMutedBrush}"
+                                                          HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                          Visibility="{x:Bind ShowStopped, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                </Grid>
+                                                <StackPanel Grid.Column="1" Spacing="3">
                                                 <TextBlock Text="{x:Bind Label}"
                                                            FontFamily="{StaticResource RuMonoFontFamily}"
                                                            FontSize="{StaticResource RuFontSize12}"
@@ -981,33 +1035,32 @@
                                                            TextWrapping="Wrap" MaxLines="2"
                                                            ToolTipService.ToolTip="{x:Bind Label}"
                                                            TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{x:Bind DetailText}"
-                                                           FontFamily="{StaticResource RuUiFontFamily}"
-                                                           FontSize="{StaticResource RuFontSize11}"
-                                                           Foreground="{StaticResource RuMutedBrush}" />
                                             </StackPanel>
-                                            <Button Grid.Column="1"
-                                                    Content="Log"
-                                                    Tag="{x:Bind ExecutionId}"
-                                                    Click="OnTaskLogClick"
-                                                    Padding="8,2" CornerRadius="{StaticResource AppControlCornerRadius}"
-                                                    VerticalAlignment="Center"
-                                                    ToolTipService.ToolTip="Read this task's retained output"
-                                                    AutomationProperties.Name="View background task output" />
-                                            <Button Grid.Column="2"
-                                                    Content="{x:Bind StopText, Mode=OneWay}"
-                                                    IsEnabled="{x:Bind CanStop, Mode=OneWay}"
-                                                    Tag="{x:Bind ExecutionId}"
-                                                    Click="OnTaskStopClick"
-                                                    Padding="8,2" CornerRadius="{StaticResource AppControlCornerRadius}"
-                                                    Visibility="{x:Bind StopVisibility}"
-                                                    VerticalAlignment="Center"
-                                                    AutomationProperties.Name="Stop background task" />
-                                        </Grid>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
+                                                        VerticalAlignment="Top" Margin="0,1,0,0">
+                                                <Button Content="{x:Bind StopText, Mode=OneWay}"
+                                                        IsEnabled="{x:Bind CanStop, Mode=OneWay}"
+                                                        Tag="{x:Bind ExecutionId}"
+                                                        Click="OnTaskStopClick"
+                                                        Padding="8,2" CornerRadius="{StaticResource AppControlCornerRadius}"
+                                                        Visibility="{x:Bind StopVisibility}"
+                                                        AutomationProperties.Name="Stop background task" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <ScrollViewer MaxHeight="180" Margin="24,0,0,2"
+                                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                          Visibility="{x:Bind IsExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="{x:Bind OutputDisplayText, Mode=OneWay}"
+                                                           FontFamily="{StaticResource RuMonoFontFamily}"
+                                                           FontSize="{StaticResource RuFontSize11}"
+                                                           Foreground="{StaticResource RuInkBrush}"
+                                                           TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                            </ScrollViewer>
+                                        </StackPanel>
+                                    </Border>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
+                                </ListView.ItemTemplate>
+                        </ListView>
                     </Grid>
 
                     <Grid x:Name="FilesBody" Visibility="Collapsed" RowDefinitions="Auto,Auto,*">

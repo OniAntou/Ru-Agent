@@ -60,4 +60,21 @@ public sealed class SidePanelSummaryTests
         Assert.Equal(failed, row.ShowFailed);
         Assert.Equal(stopped, row.ShowStopped);
     }
+
+    [Fact]
+    public void Task_output_display_falls_back_to_loading_until_output_arrives()
+    {
+        var row = new AgentTaskRow("task", "exited", 0);
+        Assert.False(row.IsExpanded);
+        Assert.Null(row.OutputText);
+        Assert.Equal("Loading output…", row.OutputDisplayText);
+
+        var updates = new List<string?>();
+        row.PropertyChanged += (_, e) => updates.Add(e.PropertyName);
+        row.IsExpanded = true;
+        row.OutputText = "hello";
+        Assert.Equal("hello", row.OutputDisplayText);
+        Assert.Contains(nameof(AgentTaskRow.IsExpanded), updates);
+        Assert.Contains(nameof(AgentTaskRow.OutputDisplayText), updates);
+    }
 }

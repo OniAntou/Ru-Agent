@@ -5,6 +5,8 @@ using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using RuApp.Models;
 using RuApp.Services;
 
@@ -38,7 +40,7 @@ namespace RuApp.Controls
         public event EventHandler<SidePanelTabMove>? TabMoved;
 
         public event EventHandler<string>? TaskStopRequested;
-        public event EventHandler<string>? TaskLogRequested;
+        public event EventHandler<string>? TaskOutputRequested;
         public event EventHandler? TasksRefreshRequested;
 
         public event EventHandler<double>? WidthChanged;
@@ -93,10 +95,24 @@ namespace RuApp.Controls
         {
             SetTasksStatus(status);
             if (Tasks.Count == rows.Count && Tasks.Zip(rows).All(pair => pair.First.HasSameObservation(pair.Second))) return;
+            // A rebuild replaces every row object; carry the inline expansion
+            // (and its already-fetched output) across by execution id.
+            var expanded = new Dictionary<string, AgentTaskRow>();
+            foreach (var existing in Tasks)
+            {
+                if (existing.IsExpanded) expanded[existing.ExecutionId] = existing;
+            }
+
             Tasks.Clear();
             foreach (var row in rows)
             {
                 row.IsStopping = _stoppingTaskIds.Contains(row.ExecutionId);
+                if (expanded.TryGetValue(row.ExecutionId, out var previous))
+                {
+                    row.IsExpanded = true;
+                    row.OutputText = previous.OutputText;
+                }
+
                 Tasks.Add(row);
             }
             CardTasks.Clear();
@@ -269,11 +285,53 @@ namespace RuApp.Controls
             }
         }
 
-        private void OnTaskLogClick(object sender, RoutedEventArgs e)
+        private void OnTaskRowClick(object sender, ItemClickEventArgs e)
         {
-            if (sender is FrameworkElement { Tag: string executionId })
+            if (e.ClickedItem is not AgentTaskRow row) return;
+            row.IsExpanded = !row.IsExpanded;
+            if (row.IsExpanded && (row.OutputText is null || row.IsRunning))
             {
-                TaskLogRequested?.Invoke(this, executionId);
+                TaskOutputRequested?.Invoke(this, row.ExecutionId);
+            }
+        }
+
+        private void OnTaskContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+        {
+            if (args.InRecycleQueue || args.ItemContainer?.ContentTemplateRoot is not FrameworkElement root) return;
+            if (root.FindName("TaskRowSurface") is Border surface)
+            {
+                surface.PointerEntered -= OnTaskRowPointerEntered;
+                surface.PointerEntered += OnTaskRowPointerEntered;
+                surface.PointerExited -= OnTaskRowPointerExited;
+                surface.PointerExited += OnTaskRowPointerExited;
+            }
+        }
+
+        private void OnTaskRowPointerEntered(object sender, PointerRoutedEventArgs e)
+        {
+            if (sender is Border surface && TaskRowBrush("ListViewItemBackgroundPointerOver") is { } hover)
+            {
+                surface.Background = hover;
+            }
+        }
+
+        private void OnTaskRowPointerExited(object sender, PointerRoutedEventArgs e)
+        {
+            if (sender is Border surface && TaskRowBrush("RuBackdropBubbleBrush") is { } normal)
+            {
+                surface.Background = normal;
+            }
+        }
+
+        private static Brush? TaskRowBrush(string key) =>
+            Application.Current?.Resources.TryGetValue(key, out var value) == true ? value as Brush : null;
+
+        /// <summary>Delivers one row's fetched output to its inline expansion.</summary>
+        public void SetTaskOutput(string executionId, string text)
+        {
+            foreach (var row in Tasks)
+            {
+                if (row.ExecutionId == executionId) row.OutputText = text;
             }
         }
 

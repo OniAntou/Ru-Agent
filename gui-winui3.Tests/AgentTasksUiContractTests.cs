@@ -21,7 +21,8 @@ public sealed class AgentTasksUiContractTests
         var document = GuiSource.Xml("Controls", "AgentSidePanelControl.xaml");
         GuiSource.Require(document, "AgentTasksList");
         Assert.DoesNotContain("AgentTasksButton", GuiSource.XamlNames(document));
-        Assert.Contains("OnTaskLogClick", document.ToString(), StringComparison.Ordinal);
+        Assert.Contains("OnTaskRowClick", document.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Content=\"Log\"", document.ToString(), StringComparison.Ordinal);
 
         var code = GuiSource.ViewText("ChatView");
         Assert.Contains("\"/tasks\"", code, StringComparison.Ordinal);

@@ -52,6 +52,35 @@ public sealed record AgentTaskRow : INotifyPropertyChanged
     public bool ShowSucceeded => State == "exited" && (ExitCode is null or 0);
     public bool ShowFailed => State == "failed" || (State == "exited" && ExitCode is < 0 or > 0);
     public bool ShowStopped => State is "killed" or "expired";
+
+    private bool _isExpanded;
+    /// <summary>Whether the retained output is shown inline under this row.</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value) return;
+            _isExpanded = value;
+            PropertyChanged?.Invoke(this, new(nameof(IsExpanded)));
+        }
+    }
+
+    private string? _outputText;
+    /// <summary>The fetched tail page of retained output; null until loaded.</summary>
+    public string? OutputText
+    {
+        get => _outputText;
+        set
+        {
+            if (_outputText == value) return;
+            _outputText = value;
+            PropertyChanged?.Invoke(this, new(nameof(OutputText)));
+            PropertyChanged?.Invoke(this, new(nameof(OutputDisplayText)));
+        }
+    }
+
+    public string OutputDisplayText => _outputText ?? "Loading output…";
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public string Label => string.IsNullOrWhiteSpace(Command) ? ShortId(ExecutionId) + " · " + State : Command;

@@ -97,6 +97,28 @@ public sealed partial class RpcDispatchSurfaceTests
     }
 
     [Fact]
+    public void A_replayed_edit_keeps_its_whole_before_and_after_preview()
+    {
+        var preview = RuAgent.Protocol.Harness.AgentEditPreviewCodec.Encode(new string('a', 900), new string('b', 900))!;
+        var edit = new RuAgent.Client.AgentActivityModel("act_e", RuAgent.Protocol.Harness.AgentActivityKind.Edit,
+            RuAgent.Protocol.Harness.AgentActivityState.Completed, "x.ts", null, null, null, null, 1, 1,
+            20, "succeeded", "Edit", 1, null, preview);
+        var replay = new RuAgent.Client.AgentRunActivityReplay(
+            [edit], [new RuAgent.Client.AgentRunTranscriptEntry(1, "activity", null, "act_e")]);
+        var run = new RuAgent.Protocol.Harness.GetAgentRunResponse(
+            "run_1", "sess_1", "ws_1", "completed", null, "standard", 1, "sha", 1, 9,
+            "2026-12-12T18:40:29Z", "2026-12-12T18:41:17Z", "2026-12-12T18:41:17Z", null);
+
+        var items = RpcDispatcher.ReplayTurnNode(new ChatReplayTurn("run_1", ["fix"], [], run, replay))["items"]!.AsArray();
+
+        var detail = items.Single(i => i!["type"]!.GetValue<string>() == "activity")!["activity"]!["detail"]!.GetValue<string>();
+        Assert.Equal(preview, detail);
+        Assert.True(RuAgent.Protocol.Harness.AgentEditPreviewCodec.TryDecode(detail, out var before, out var after));
+        Assert.Equal(900, before.Length);
+        Assert.Equal(900, after.Length);
+    }
+
+    [Fact]
     public async Task Session_get_restores_the_context_of_the_last_model_step()
     {
         var runId = "run_" + new string('a', 32);

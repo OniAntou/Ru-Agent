@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(rpc)**: `session.get` keeps an edit row's before/after preview whole. It cut every replayed detail to 400 characters, which left an edit preview that no client could decode.
 - **feat(rpc)**: `run.usage` reads one model request's usage report and prices it at the catalog's current rates for the model it names, through the same `UsageCost` rules the desktop app and the terminal use; the cost is null when a rate is unpublished, never zero.
 - **feat(rpc)**: `run.event` notifications from `agent rpc` now carry `approval_id` and `model_step_id` (both `null` when the event has none). An RPC client can answer an `approval.requested` event with `run.approve` without reading the run elsewhere, and tie a durable model step to its `assistant.delta` frames.
 - **fix(cli)**: `/model` and the `model.list` bridge method no longer list the Custom endpoint while it still has the Host's default address (`http://localhost:8000/v1`), no key and is not the selected provider. Asking that unused port took about four seconds on Windows every time the picker opened. A Custom endpoint with its own address, a key, or selected keeps its group.

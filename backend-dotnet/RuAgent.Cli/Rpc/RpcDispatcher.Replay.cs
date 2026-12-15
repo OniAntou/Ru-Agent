@@ -184,13 +184,24 @@ public sealed partial class RpcDispatcher
         var wire = new AgentActivityWire(
             a.ActivityId, a.Kind, a.State, a.FileName, a.LineStart, a.LineEnd, a.Symbol, a.Count, a.Added, a.Removed,
             a.DurationMs, a.SafeCode, a.ToolDisplay,
-            Detail: a.Detail is null ? null : Cut(a.Detail, ReplayDetailChars),
+            Detail: ReplayDetail(a),
             Todos: a.Todos, DurableSequence: a.DurableSequence, ExitCode: a.ExitCode, RelativePath: a.RelativePath,
             ReasoningPayloadId: a.ReasoningPayloadId, ImagePayloadId: a.ImagePayloadId, DeliveredAt: a.DeliveredAt);
         return new JsonObject { ["type"] = "activity", ["activity"] = JsonNode.Parse(AgentActivityWireCodec.Serialize(wire)) };
     }
 
     private static JsonObject Item(string type, string text) => new() { ["type"] = type, ["text"] = text };
+
+    /// <summary>
+    /// A row's detail as replayed: a command or query cut to <see cref="ReplayDetailChars"/>,
+    /// but an edit's before/after preview kept whole. That preview is encoded and already
+    /// bounded by <see cref="AgentEditPreviewCodec.MaximumLength"/>; a cut would leave
+    /// something no client can decode.
+    /// </summary>
+    private static string? ReplayDetail(AgentActivityModel a) =>
+        a.Detail is not { } detail ? null
+        : a.Kind == AgentActivityKind.Edit && AgentEditPreviewCodec.TryDecode(detail, out _, out _) ? detail
+        : Cut(detail, ReplayDetailChars);
 
     private static string Cut(string text, int chars) =>
         text.Length <= chars ? text : Tui.TuiText.SafeCut(text, chars).TrimEnd() + " …";

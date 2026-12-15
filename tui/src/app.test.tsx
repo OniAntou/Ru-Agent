@@ -446,6 +446,27 @@ test("clicking an edit row shows what it replaced and what it wrote", async () =
   expect(t.captureCharFrame()).not.toContain("const a = 1")
 })
 
+test("an opened diff fills added and removed rows, past their text, and keeps the text colour", async () => {
+  const { t, f } = await running()
+  f.activity({ activity_id: "e2", kind: "edit", state: "completed", tool_display: "Edit", file_name: "parse.ts", added: 1, removed: 1,
+    detail: '@@json ["const a = 1","const a = 2"]', duration_ms: 12 })
+  const frame = await frameWith(t, "parse.ts")
+  await t.mockMouse.click(6, rowOf(frame, "parse.ts"))
+  const opened = await frameWith(t, "+ const a = 2")
+  const hex = (c: { toInts(): number[] }) => "#" + c.toInts().slice(0, 3).map((n) => n.toString(16).padStart(2, "0")).join("")
+  const lines = t.captureSpans().lines
+  const rowSpans = (needle: string) => lines[opened.split("\n").findIndex((l) => l.includes(needle))]!.spans
+  for (const [needle, fill] of [["+ const a = 2", T.addBg], ["- const a = 1", T.delBg]] as const) {
+    const spans = rowSpans(needle)
+    const text = spans.find((s) => s.text.includes("const a"))!
+    expect(hex(text.bg)).toBe(fill)
+    expect(hex(text.fg)).toBe(T.text)
+    // The fill runs on after the text, to the row's end.
+    const after = spans[spans.indexOf(text) + 1]
+    expect(after && hex(after.bg)).toBe(fill)
+  }
+})
+
 test("clicking a terminal row shows the whole command", async () => {
   const { t, f } = await running(70)
   const command = "python app.py --backtest-real --symbol AUDUSD --timeframe M5 --bars 1500 --report END_OF_COMMAND"

@@ -941,17 +941,23 @@ function ActivityRow({
   )
 }
 
-/** An opened edit: removed lines red, added green, unchanged ones faint, at most OPEN_LINES. */
+/**
+ * An opened edit: removed and added lines on a red and a green fill across the row, their text
+ * in the normal colour; unchanged lines faint. At most OPEN_LINES.
+ */
 function Diff({ before, after }: { before: string; after: string }) {
   const diff = useMemo(() => lineDiff(before, after), [before, after])
   const shown = diff.slice(0, OPEN_LINES)
-  const fg = { " ": T.faint, "-": T.err, "+": T.ok } as const
+  const fill = { " ": undefined, "-": T.delBg, "+": T.addBg } as const
+  const sign = { " ": T.faint, "-": T.err, "+": T.ok } as const
   return (
-    <box border={["left"]} borderStyle="single" borderColor={T.line} marginLeft={1} paddingLeft={2} flexDirection="column">
+    <box border={["left"]} borderStyle="single" borderColor={T.line} marginLeft={1} paddingLeft={1} flexDirection="column">
       {shown.map((l, i) => (
-        <text key={i} fg={fg[l.sign]} wrapMode="none" truncate>
-          {`${l.sign} ${l.text}`}
-        </text>
+        <box key={i} backgroundColor={fill[l.sign]} paddingLeft={1} flexShrink={0}>
+          <text fg={l.sign === " " ? T.faint : T.text} wrapMode="none" truncate>
+            <span fg={sign[l.sign]}>{l.sign}</span> {l.text}
+          </text>
+        </box>
       ))}
       {diff.length > shown.length ? <text fg={T.faint}>{S.moreLines(diff.length - shown.length)}</text> : null}
     </box>

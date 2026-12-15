@@ -119,6 +119,26 @@ public sealed partial class RpcDispatchSurfaceTests
     }
 
     [Fact]
+    public void A_replayed_thinking_row_keeps_the_hosts_whole_excerpt()
+    {
+        // Under the Host's own bound, so the Host names no stored reasoning: the excerpt is all there is.
+        var thinking = new string('t', 3000);
+        var row = new RuAgent.Client.AgentActivityModel("act_t", RuAgent.Protocol.Harness.AgentActivityKind.Thinking,
+            RuAgent.Protocol.Harness.AgentActivityState.Completed, null, null, null, null, null, null, null,
+            4000, "succeeded", null, 1, null, thinking);
+        var replay = new RuAgent.Client.AgentRunActivityReplay(
+            [row], [new RuAgent.Client.AgentRunTranscriptEntry(1, "activity", null, "act_t")]);
+        var run = new RuAgent.Protocol.Harness.GetAgentRunResponse(
+            "run_1", "sess_1", "ws_1", "completed", null, "standard", 1, "sha", 1, 9,
+            "2026-12-12T18:40:29Z", "2026-12-12T18:41:17Z", "2026-12-12T18:41:17Z", null);
+
+        var items = RpcDispatcher.ReplayTurnNode(new ChatReplayTurn("run_1", ["why"], [], run, replay))["items"]!.AsArray();
+
+        var detail = items.Single(i => i!["type"]!.GetValue<string>() == "activity")!["activity"]!["detail"]!.GetValue<string>();
+        Assert.Equal(thinking, detail);
+    }
+
+    [Fact]
     public async Task Session_get_restores_the_context_of_the_last_model_step()
     {
         var runId = "run_" + new string('a', 32);

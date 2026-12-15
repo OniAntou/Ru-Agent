@@ -237,12 +237,15 @@ public sealed partial class RpcDispatcher
 
     /// <summary>
     /// A row's detail as replayed: a command or query cut to <see cref="ReplayDetailChars"/>,
-    /// but an edit's before/after preview kept whole. That preview is encoded and already
-    /// bounded by <see cref="AgentEditPreviewCodec.MaximumLength"/>; a cut would leave
-    /// something no client can decode.
+    /// but an edit's before/after preview and a thinking excerpt kept whole. That preview is
+    /// encoded and already bounded by <see cref="AgentEditPreviewCodec.MaximumLength"/>; a cut
+    /// would leave something no client can decode. The excerpt is bounded by the Host, which
+    /// names the stored reasoning only when it cut the excerpt itself; a cut here would leave
+    /// a client neither the whole text nor a way to read it.
     /// </summary>
     private static string? ReplayDetail(AgentActivityModel a) =>
         a.Detail is not { } detail ? null
+        : a.Kind == AgentActivityKind.Thinking ? detail
         : a.Kind == AgentActivityKind.Edit && AgentEditPreviewCodec.TryDecode(detail, out _, out _) ? detail
         : Cut(detail, ReplayDetailChars);
 

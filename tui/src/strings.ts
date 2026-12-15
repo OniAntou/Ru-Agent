@@ -75,6 +75,7 @@ export const S = {
     runFailed: "The run failed.",
   },
   notes: {
+    tooManyImages: (n: number) => `A prompt carries at most ${n} images; this one is not attached.`,
     trustDeclined: "Workspace trust declined.",
     modelSet: (model: string, provider: string, running: boolean) =>
       `Model set to ${model} (${provider}).${running ? " The running turn keeps its model; the next one uses this." : ""}`,

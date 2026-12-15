@@ -9,7 +9,7 @@ import { decodeEditPreview, lineDiff } from "./diff"
 import { type PickItem, PickerPanel } from "./panel"
 import { type PanelKind, panelFor } from "./panels"
 import { type ProviderStep, ProviderStepPanel, stepFor } from "./provider"
-import { expandPastes, foldRows, imageLabel, imagePathOf, imagesIn, isLargePaste, pasteLabel } from "./paste"
+import { expandPastes, foldRows, imageLabel, imagePathOf, imagesIn, isLargePaste, MAX_IMAGES, pasteLabel } from "./paste"
 import { type SettingsKind, type SettingsNext, type SettingsStep, SettingsInput } from "./settings"
 import type { ProviderItem } from "./chat"
 import { S } from "./strings"
@@ -93,8 +93,12 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const [settingsStep, setSettingsStep] = useState<SettingsStep | null>(null)
   // Large pastes the composer shows as labels, by label number, until the prompt is sent.
   const pastes = useRef(new Map<number, string>())
-  /** Image label number to the file it stands for. */
+  /**
+   * Image label number to the file it stands for. Numbers never repeat in a run of the app,
+   * so a prompt recalled from history cannot point its old label at a newer image.
+   */
   const images = useRef(new Map<number, string>())
+  const imageSeq = useRef(0)
   // A remount reloads the provider list after a step is cancelled.
   const [panelLoad, setPanelLoad] = useState(0)
   // The backend /provider just chose: the model panel then lists its models alone.
@@ -142,7 +146,9 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   }
 
   const attachImage = (path: string, name: string) => {
-    const id = images.current.size + 1
+    // Refused here, not at send, where the prompt would already have left the composer.
+    if (imagesIn(draftRef.current, images.current).length >= MAX_IMAGES) return chat.note(S.notes.tooManyImages(MAX_IMAGES))
+    const id = ++imageSeq.current
     images.current.set(id, path)
     composer.current?.insertText(imageLabel(id, name))
   }

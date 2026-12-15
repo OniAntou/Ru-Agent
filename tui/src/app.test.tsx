@@ -520,6 +520,19 @@ test("alt+v attaches the clipboard image, and a removed label sends none", async
   expect(rpc.calls.find((c) => c.method === "run.start")!.params.images).toBeUndefined()
 })
 
+test("a prompt recalled from history does not send a newer image", async () => {
+  const { t, rpc } = await setup(100, 30)
+  await t.mockInput.pasteBracketedText("a.png")
+  await frameWith(t, "[image #1 · a.png]")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  rpc.emit("run.event", { run_id: "run_" + "a".repeat(32), sequence: 1, type: "run.completed", payload: {} })
+  await t.waitFor(() => rpc.calls.filter((c) => c.method === "run.status").length > 0)
+  await t.mockInput.pasteBracketedText("b.png")
+  await frameWith(t, "[image #2 · b.png]")
+  expect(t.captureCharFrame()).not.toContain("[image #1 · b.png]")
+})
+
 test("alt+v with no clipboard image says so", async () => {
   const { t } = await setup(100, 30)
   t.mockInput.pressKey("v", { meta: true })

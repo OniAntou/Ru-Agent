@@ -45,6 +45,9 @@ export function foldRows(text: string, cols: number, max: number): { shown: stri
 // a label. The label stays in the prompt so the turn reads the same live and reopened; the
 // image itself travels beside it, by path, for each label still in the text.
 
+/** The most images one prompt carries, as the Host allows. */
+export const MAX_IMAGES = 10
+
 const IMAGE_FILE = /\.(png|jpe?g|webp|bmp)$/i
 const IMAGE_LABEL = /\[image #(\d+)(?: · [^\]\n]*)?\]/g
 

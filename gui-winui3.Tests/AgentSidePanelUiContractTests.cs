@@ -102,6 +102,21 @@ public sealed class AgentSidePanelUiContractTests
     }
 
     [Fact]
+    public void The_card_tasks_section_shows_only_while_a_task_is_running()
+    {
+        // The floating card is a live summary: with nothing running it drops
+        // the whole tasks section (finished history stays in the panel tab).
+        var document = GuiSource.Xml("Controls", "AgentSidePanelControl.xaml");
+        Assert.Equal("Collapsed", GuiSource.AttributeValue(GuiSource.Require(document, "CardTasksRow"), "Visibility"));
+        Assert.Equal("Collapsed", GuiSource.AttributeValue(GuiSource.Require(document, "CardTasksList"), "Visibility"));
+
+        string render = GuiSource.MethodBody(
+            GuiSource.Text("Controls", "AgentSidePanelControl.xaml.cs"), "RenderTasks");
+        Assert.Contains("CardTasksRow.Visibility", render, StringComparison.Ordinal);
+        Assert.Contains("IsRunning", render, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_details_panel_closes_tabs_and_collapses_back_to_the_card()
     {
         var code = GuiSource.ViewText("ChatView");

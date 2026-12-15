@@ -321,6 +321,7 @@
                         </StackPanel>
                     </Button>
                     <Button x:Name="CardTasksRow"
+                            Visibility="Collapsed"
                             Click="OnCardTasksRowClick"
                             Style="{StaticResource SidePanelCardRowStyle}"
                             AutomationProperties.Name="Open tasks panel">
@@ -340,7 +341,7 @@
                         </StackPanel>
                     </Button>
 
-                        <ItemsControl x:Name="CardTasksList" ItemsSource="{x:Bind CardTasks, Mode=OneWay}">
+                        <ItemsControl x:Name="CardTasksList" Visibility="Collapsed" ItemsSource="{x:Bind CardTasks, Mode=OneWay}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:AgentTaskRow">
                                     <Grid Margin="8,2,8,6" ColumnDefinitions="16,*" ColumnSpacing="6"

@@ -94,6 +94,16 @@ namespace RuApp.Controls
         public void RenderTasks(IReadOnlyList<AgentTaskRow> rows, string status)
         {
             SetTasksStatus(status);
+            // The card's tasks section exists only while something is running;
+            // finished history lives in the panel tab, not the floating card.
+            var sectionVisibility = rows.Any(row => row.IsRunning) ? Visibility.Visible : Visibility.Collapsed;
+            CardTasksRow.Visibility = sectionVisibility;
+            CardTasksList.Visibility = sectionVisibility;
+            if (sectionVisibility == Visibility.Collapsed)
+            {
+                CardMoreTasksButton.Visibility = Visibility.Collapsed;
+            }
+
             if (Tasks.Count == rows.Count && Tasks.Zip(rows).All(pair => pair.First.HasSameObservation(pair.Second))) return;
             // A rebuild replaces every row object; carry the inline expansion
             // (and its already-fetched output) across by execution id.

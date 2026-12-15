@@ -70,6 +70,10 @@ test("the home screen puts the composer under the title, with no key table", asy
   // The composer sits near the middle, not on the last rows.
   expect(composer).toBeLessThan(lines.length - 10)
   expect(frame).not.toContain("earlier prompts")
+  // Under the composer, only the keys a first look would not guess.
+  expect(frame).toContain("/ commands")
+  expect(frame).not.toContain("ctrl+c quit")
+  expect(frame).not.toContain("history")
 })
 
 test("the first prompt moves the composer to the bottom", async () => {
@@ -81,6 +85,7 @@ test("the first prompt moves the composer to the bottom", async () => {
   const lines = t.captureCharFrame().split("\n")
   const composer = lines.findIndex((l) => l.includes("Ask Ru") || l.includes("Steer the running"))
   expect(composer).toBeGreaterThan(lines.length - 8)
+  expect(lines.join("\n")).toContain("esc stop")
 })
 
 test("streamed deltas render as assistant text", async () => {

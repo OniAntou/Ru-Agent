@@ -45,6 +45,8 @@ export const S = {
     approval: [["←→", "choose"], ["enter", "confirm"], ["1/2/3", "pick"], ["esc", "deny"]] as [string, string][],
     trust: [["←→", "choose"], ["enter", "confirm"], ["y/n", "pick"]] as [string, string][],
     running: [["enter", "steer"], ["esc", "stop"], ["ctrl+c", "quit"]] as [string, string][],
+    // The home screen keeps only the keys a first look would not guess.
+    home: [["tab", "mode"], ["/", "commands"]] as [string, string][],
     idle: [["enter", "send"], ["↑↓", "history"], ["tab", "mode"], ["/", "commands"], ["ctrl+c", "quit"]] as [string, string][],
   },
   summary: {

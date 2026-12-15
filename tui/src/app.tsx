@@ -511,7 +511,9 @@ function Footer({ state, narrow, slash, quitArmed }: { state: ChatState; narrow:
         ? S.keys.trust
         : state.phase === "running"
           ? S.keys.running
-          : S.keys.idle
+          : state.entries.length === 0
+            ? S.keys.home
+            : S.keys.idle
   const tokens = state.tokens.input > 0 ? S.tokensInOut(fmtTokens(state.tokens.input), fmtTokens(state.tokens.output)) : ""
   return (
     <box flexDirection="row" height={1} paddingLeft={1} paddingRight={1} justifyContent="space-between">

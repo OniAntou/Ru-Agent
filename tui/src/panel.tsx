@@ -167,7 +167,6 @@ export function PickerPanel({
       border
       borderStyle="rounded"
       borderColor={T.line}
-      backgroundColor={T.panel}
       title={data?.title ?? title}
       titleColor={T.text}
       flexDirection="column"
@@ -184,8 +183,8 @@ export function PickerPanel({
           <input
             width="100%"
             focused
-            backgroundColor={T.panel}
-            focusedBackgroundColor={T.panel}
+            backgroundColor={T.bg}
+            focusedBackgroundColor={T.bg}
             textColor={T.text}
             focusedTextColor={T.text}
             placeholderColor={T.faint}
@@ -237,7 +236,7 @@ function ItemRow({ item, active }: { item: PickItem; active: boolean }) {
     <box flexDirection="row" height={1} backgroundColor={active ? T.raised : undefined} justifyContent="space-between">
       {/* A caret marks the highlighted row; a dot marks the one in use. */}
       <text fg={fg} wrapMode="none" truncate flexShrink={1} minWidth={0}>
-        <span fg={active ? T.accent : T.panel}>{active ? "› " : "  "}</span>
+        <span fg={active ? T.accent : T.bg}>{active ? "› " : "  "}</span>
         {item.current ? <span fg={T.ok}>{"● "}</span> : <span>{"  "}</span>}
         {active ? <strong>{item.label}</strong> : item.label}
       </text>

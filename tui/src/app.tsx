@@ -434,7 +434,6 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
             border
             borderStyle="rounded"
             borderColor={inputFocused ? T.faint : T.line}
-            backgroundColor={T.panel}
             flexDirection="row"
             height={composerLines(draft, home ? Math.min(width, HOME_WIDTH) : width) + 2}
             // The model and reasoning effort the next prompt goes to, on the composer's rim.
@@ -485,8 +484,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                 height="100%"
                 wrapMode="word"
                 focused={inputFocused}
-                backgroundColor={T.panel}
-                focusedBackgroundColor={T.panel}
+                backgroundColor={T.bg}
+                focusedBackgroundColor={T.bg}
                 textColor={T.text}
                 focusedTextColor={T.text}
                 placeholderColor={T.faint}
@@ -625,13 +624,13 @@ function Footer({ state, narrow, slash, quitArmed }: { state: ChatState; narrow:
 
 function SlashBar({ items, selected }: { items: [string, string][]; selected: string }) {
   return (
-    <box flexDirection="column" flexShrink={0} backgroundColor={T.panel} paddingLeft={1} paddingRight={1} marginBottom={1}>
+    <box flexDirection="column" flexShrink={0} paddingLeft={1} paddingRight={1} marginBottom={1}>
       {items.map(([name, label]) => {
         const active = name === selected
         return (
           <box key={name} flexDirection="row" height={1} backgroundColor={active ? T.raised : undefined}>
             <text>
-              <span fg={active ? T.violet : T.panel}>{active ? "› " : "  "}</span>
+              <span fg={active ? T.violet : T.bg}>{active ? "› " : "  "}</span>
               <span fg={active ? T.text : T.muted}>{active ? <strong>{name.padEnd(12)}</strong> : name.padEnd(12)}</span>
               <span fg={T.faint}>{label}</span>
             </text>
@@ -1070,7 +1069,6 @@ function ApprovalCard({ state, choice }: { state: ChatState; choice: number }) {
       border
       borderStyle="rounded"
       borderColor={T.warn}
-      backgroundColor={T.panel}
       title={S.approval.title}
       flexShrink={0}
       titleColor={T.warn}
@@ -1107,7 +1105,6 @@ function TrustCard({ workspace, choice }: { workspace: string; choice: number })
       border
       borderStyle="rounded"
       borderColor={T.warn}
-      backgroundColor={T.panel}
       title={S.trust.title}
       flexShrink={0}
       titleColor={T.warn}

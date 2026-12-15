@@ -178,7 +178,6 @@ export function Card({ title, keys, children }: { title: string; keys: [string, 
       border
       borderStyle="rounded"
       borderColor={T.line}
-      backgroundColor={T.panel}
       title={title}
       titleColor={T.text}
       flexDirection="column"

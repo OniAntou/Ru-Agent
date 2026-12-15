@@ -1237,3 +1237,20 @@ test("a panel names its sections and caret in the accent and its items in the te
   expect((await wordColour(t, "gpt-c", "gpt-c"))?.fg).toBe(T.text)
   expect((await wordColour(t, "› ", "›"))?.fg).toBe(T.accent)
 })
+
+test("the composer and a panel paint no fill of their own, not even behind their corners", async () => {
+  const { t } = await setup(100, 30)
+  await openPanel(t, "/model", "gpt-c")
+  const frame = t.captureCharFrame().split("\n")
+  const lines = t.captureSpans().lines
+  const corners = frame.flatMap((l, row) => (l.includes("╭") ? [row] : []))
+  expect(corners.length).toBeGreaterThanOrEqual(2)
+  for (const row of corners) {
+    const corner = lines[row]!.spans.find((s) => s.text.includes("╭"))!
+    expect(hexOf(corner.bg)).toBe(T.bg)
+  }
+  // The filter field paints its own cells; they match the screen too.
+  const spans = lines[frame.findIndex((l) => l.includes("⌕"))]!.spans
+  const field = spans[spans.findIndex((s) => s.text.includes("⌕")) + 1]!
+  expect(hexOf(field.bg)).toBe(T.bg)
+})

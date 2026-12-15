@@ -2,7 +2,7 @@ import { type MarkdownRenderable, SyntaxStyle, getTreeSitterClient } from "@open
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { basename } from "node:path"
 import type { KeyBinding, ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
 import { groupLooks, hideBarePlans } from "./activity"
 import { decodeEditPreview, lineDiff } from "./diff"
@@ -12,7 +12,7 @@ import { type ProviderStep, ProviderStepPanel, stepFor } from "./provider"
 import { type SettingsKind, type SettingsNext, type SettingsStep, SettingsInput } from "./settings"
 import type { ProviderItem } from "./chat"
 import { S } from "./strings"
-import { BAR, SPINNER, T, fmtDuration, fmtTokens, humanize } from "./theme"
+import { BAR, SPINNER, T, fmtDuration, fmtTokens, humanize, subscribeTheme, themeName } from "./theme"
 
 const treeSitter = getTreeSitterClient()
 
@@ -189,6 +189,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const live = state.phase === "running" || state.phase === "connecting" || hasLiveRow(state)
   const tick = useTick(live)
 
+  // A theme change rewrites T; this re-renders everything that reads it.
+  const theme = useSyncExternalStore(subscribeTheme, themeName)
   const syntax = useMemo(
     () =>
       SyntaxStyle.fromStyles(
@@ -208,7 +210,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           "markup.list": { fg: T.violet },
           "markup.quote": { fg: T.muted, italic: true },
           keyword: { fg: T.violet },
-          string: { fg: "#c9b98a" },
+          string: { fg: T.string },
           comment: { fg: T.faint, italic: true },
           function: { fg: T.cyan },
           type: { fg: T.cyan },
@@ -223,7 +225,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           "function.builtin": { fg: T.cyan },
           "type.builtin": { fg: T.cyan },
           constant: { fg: T.warn },
-          "variable.parameter": { fg: "#e8b4d8" },
+          "variable.parameter": { fg: T.param },
           "variable.member": { fg: T.text },
           "punctuation.bracket": { fg: T.muted },
           "punctuation.delimiter": { fg: T.muted },
@@ -232,7 +234,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
         },
         renderer.nativeScene,
       ),
-    [renderer],
+    [renderer, theme],
   )
 
   useKeyboard((key) => {

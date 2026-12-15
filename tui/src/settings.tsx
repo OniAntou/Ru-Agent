@@ -8,7 +8,7 @@ import type { PickData, PickItem } from "./panel"
 import type { PanelSpec } from "./panels"
 import { Card, useLineInput } from "./provider"
 import { S } from "./strings"
-import { T } from "./theme"
+import { T, THEMES, type ThemeName, setTheme, themeName } from "./theme"
 
 export type SettingsKind =
   | "settings"
@@ -18,6 +18,7 @@ export type SettingsKind =
   | "settings:compactRun"
   | "settings:compactSub"
   | "settings:search"
+  | "settings:theme"
 
 /** A value the settings panel asks for as typed text. */
 export type SettingsStep = { mode: "tokens"; agent: "run" | "subagent" } | { mode: "searchKey"; provider: string }
@@ -95,6 +96,22 @@ export function settingsPanel(kind: SettingsKind, chat: ChatController): PanelSp
         },
       }
     }
+    case "settings:theme":
+      return {
+        title: S2.themeTitle,
+        load: async () => ({
+          items: (Object.keys(THEMES) as ThemeName[]).map((name) => ({
+            key: name,
+            label: S2.themeNames[name],
+            detail: S2.themeDetails[name],
+            current: name === themeName(),
+          })),
+        }),
+        pick: (item) => {
+          // Kept for the next start; a file that cannot be written still changes this run.
+          if (!setTheme(item.key as ThemeName, true)) chat.note(S2.themeNotSaved)
+        },
+      }
     case "settings:search": {
       let settings: PanelSettings | undefined
       return {
@@ -132,6 +149,8 @@ function rows(settings: PanelSettings, chat: ChatController): PickData {
   const advisorOpen = "advisor" in settings
   return {
     items: [
+      // Local to this terminal, so it reads without the Host.
+      { section: S2.appearanceSection, key: "theme", label: S2.theme, detail: S2.themeNames[themeName()] },
       { section: S2.fallbackSection, key: "fallback1", label: S2.fallbackFirst, detail: first ? modelName(first) : S2.none },
       { section: S2.fallbackSection, key: "fallback2", label: S2.fallbackSecond, detail: second ? modelName(second) : S2.none },
       { section: S2.compactSection, key: "compactRun", label: S2.compactRun, detail: tokensDetail(settings.compaction.run) },

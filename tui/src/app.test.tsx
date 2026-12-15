@@ -3,11 +3,21 @@ import { afterEach, expect, test } from "bun:test"
 import { App } from "./app"
 import { ChatController } from "./chat"
 import { fakeRpc, frames } from "./testing/fake-rpc"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { existsSync, readFileSync, rmSync } from "node:fs"
+import { T, THEMES, setTheme } from "./theme"
+
+// A theme saved by a test goes to a scratch file, never the user's own.
+const PREFS = join(tmpdir(), `ru-tui-prefs-${process.pid}.json`)
+process.env.RU_TUI_PREFS = PREFS
 
 let teardown: (() => Promise<void>) | undefined
 afterEach(async () => {
   await teardown?.()
   teardown = undefined
+  setTheme("ru")
+  rmSync(PREFS, { force: true })
 })
 
 type Setup = Awaited<ReturnType<typeof testRender>>
@@ -564,6 +574,24 @@ test("a search provider without a key asks for one, masked, and never shows it",
   expect(rpc.calls.find((c) => c.method === "settings.webSearch.set")?.params).toEqual({ provider: "tavily", key: "tvly-SECRET-123" })
   expect(JSON.stringify(chat.state.entries)).not.toContain("tvly-SECRET-123")
   expect(t.captureCharFrame()).not.toContain("tvly-SECRET-123")
+})
+
+test("a theme applies at once and is kept for the next start", async () => {
+  const { t } = await setup(110, 40)
+  const frame = await openPanel(t, "/settings", "Theme")
+  expect(frame).toContain("Ru")
+  await pickRow(t, "Theme", "violet night sky")
+  await pickRow(t, "Nebula", "First fallback")
+  expect(T.bg).toBe(THEMES.nebula.bg)
+  expect(JSON.parse(readFileSync(PREFS, "utf8"))).toEqual({ theme: "nebula" })
+  // The settings list now names it.
+  expect(t.captureCharFrame()).toContain("Nebula")
+})
+
+test("the settings list reads without saving anything", async () => {
+  const { t } = await setup(110, 40)
+  await openPanel(t, "/settings", "Theme")
+  expect(existsSync(PREFS)).toBe(false)
 })
 
 test("esc in a setting's own list goes back to the settings list", async () => {

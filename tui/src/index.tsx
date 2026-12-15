@@ -4,6 +4,7 @@ import { App } from "./app"
 import { parseArgs } from "./args"
 import { ChatController } from "./chat"
 import { RpcClient } from "./rpc"
+import { loadTheme } from "./theme"
 
 // Flags are read before the renderer takes the screen, so help and errors print plainly.
 const parsed = parseArgs(process.argv.slice(2), process.cwd())
@@ -12,6 +13,7 @@ if (!parsed.ok) {
   process.exit(parsed.exitCode)
 }
 const { options } = parsed
+loadTheme()
 const chat = new ChatController(options.workspace, new RpcClient(), options.preset)
 const renderer = await createCliRenderer({ exitOnCtrlC: false })
 

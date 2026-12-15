@@ -109,6 +109,18 @@ export const S = {
   ] as [string, string][],
   settings: {
     title: " Settings ",
+    appearanceSection: "Appearance · this terminal only",
+    theme: "Theme",
+    themeTitle: " Theme ",
+    themeNames: { ru: "Ru", nebula: "Nebula", meteor: "Meteor", paper: "Paper", mono: "Mono" } as Record<string, string>,
+    themeDetails: {
+      ru: "black with Ru green",
+      nebula: "violet night sky",
+      meteor: "deep navy with amber",
+      paper: "light, for a light terminal",
+      mono: "grays only",
+    } as Record<string, string>,
+    themeNotSaved: "Theme changed for this run, but it could not be saved for the next one.",
     fallbackSection: "Model fallback · when a model runs out of quota or stays rate limited",
     fallbackFirst: "First fallback",
     fallbackSecond: "Second fallback",

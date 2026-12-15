@@ -166,7 +166,7 @@ export function PickerPanel({
     <box
       border
       borderStyle="rounded"
-      borderColor={T.faint}
+      borderColor={T.line}
       backgroundColor={T.panel}
       title={data?.title ?? title}
       titleColor={T.text}
@@ -177,7 +177,7 @@ export function PickerPanel({
       marginBottom={1}
     >
       <box flexDirection="row" height={1}>
-        <text fg={T.violet} width={2}>
+        <text fg={T.muted} width={2}>
           ⌕
         </text>
         <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden" height={1}>
@@ -208,8 +208,8 @@ export function PickerPanel({
         ) : (
           shown.map((row, i) =>
             row.kind === "header" ? (
-              <text key={`h${start + i}`} fg={T.violet}>
-                <strong>{row.text}</strong>
+              <text key={`h${start + i}`} fg={T.accent}>
+                {row.text}
               </text>
             ) : (
               <ItemRow key={row.item.key} item={row.item} active={row.index === selected} />
@@ -231,16 +231,17 @@ export function PickerPanel({
 }
 
 function ItemRow({ item, active }: { item: PickItem; active: boolean }) {
-  const fg = item.disabled ? T.faint : active ? T.text : T.muted
+  // Names read in the text colour; only a section, the caret and the in-use dot take the accent.
+  const fg = item.disabled ? T.faint : active ? T.bright : T.text
   return (
     <box flexDirection="row" height={1} backgroundColor={active ? T.raised : undefined} justifyContent="space-between">
       {/* A caret marks the highlighted row; a dot marks the one in use. */}
       <text fg={fg} wrapMode="none" truncate flexShrink={1} minWidth={0}>
-        <span fg={active ? T.text : T.panel}>{active ? "› " : "  "}</span>
+        <span fg={active ? T.accent : T.panel}>{active ? "› " : "  "}</span>
         {item.current ? <span fg={T.ok}>{"● "}</span> : <span>{"  "}</span>}
         {active ? <strong>{item.label}</strong> : item.label}
       </text>
-      <text fg={T.faint} flexShrink={0} paddingLeft={2}>
+      <text fg={item.disabled ? T.faint : T.muted} flexShrink={0} paddingLeft={2}>
         {item.detail ?? ""}
       </text>
     </box>

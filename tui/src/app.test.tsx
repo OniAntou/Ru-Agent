@@ -1229,3 +1229,11 @@ test("deleting the open session closes the panel and goes back to the start scre
   expect(frame).not.toContain("ctrl+d")
   expect(chat.state.sessionId).toBeUndefined()
 })
+
+test("a panel names its sections and caret in the accent and its items in the text colour", async () => {
+  const { t } = await setup(100, 30)
+  await openPanel(t, "/model", "gpt-c")
+  expect(await wordColour(t, "Mistral", "Mistral")).toEqual({ fg: T.accent, whole: true })
+  expect((await wordColour(t, "gpt-c", "gpt-c"))?.fg).toBe(T.text)
+  expect((await wordColour(t, "› ", "›"))?.fg).toBe(T.accent)
+})

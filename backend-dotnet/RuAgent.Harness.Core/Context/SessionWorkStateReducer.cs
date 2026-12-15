@@ -40,7 +40,8 @@ public static class SessionWorkStateReducer
                     previous?.ObservedFiles ?? Array.Empty<SessionObservedFile>(),
                     previous?.Verifications ?? Array.Empty<SessionVerificationRecord>(),
                     previous?.Blocker,
-                    previous?.NextAction);
+                    previous?.NextAction,
+                    previous?.Objective);
             }
             catch (ArgumentException error) when (IsAggregateCap(error) && earlierIntent.Length > 1)
             {

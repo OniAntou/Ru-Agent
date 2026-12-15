@@ -52,7 +52,8 @@ public sealed record SessionWorkState
         IReadOnlyList<SessionObservedFile> observedFiles,
         IReadOnlyList<SessionVerificationRecord> verifications,
         SessionWorkFact? blocker,
-        SessionWorkFact? nextAction)
+        SessionWorkFact? nextAction,
+        SessionWorkItem? objective)
     {
         _ = sessionId.Value;
         _ = workspaceId.Value;
@@ -75,6 +76,7 @@ public sealed record SessionWorkState
         Verifications = CopyVerifications(verifications);
         Blocker = blocker is null ? null : CopyFact(blocker, nameof(blocker));
         NextAction = nextAction is null ? null : CopyFact(nextAction, nameof(nextAction));
+        Objective = objective is null ? null : CopyObjective(objective);
         _ = SessionWorkStateCodec.Serialize(this);
     }
 
@@ -94,6 +96,15 @@ public sealed record SessionWorkState
     public IReadOnlyList<SessionVerificationRecord> Verifications { get; }
     public SessionWorkFact? Blocker { get; }
     public SessionWorkFact? NextAction { get; }
+
+    /// <summary>
+    /// The session goal the model set with the goal tool (ADR 0069), or null. It is kept across
+    /// runs, receipts, compaction and handoff, and never shed to fit the cap.
+    /// </summary>
+    public SessionWorkItem? Objective { get; }
+
+    /// <summary>The longest goal text, in characters; small enough that the cap never sheds it.</summary>
+    public const int MaximumObjectiveCharacters = 500;
 
     /// <summary>
     /// Builds a state that fits the serialized cap by dropping the oldest verification
@@ -123,7 +134,8 @@ public sealed record SessionWorkState
         IReadOnlyList<SessionObservedFile> observedFiles,
         IReadOnlyList<SessionVerificationRecord> verifications,
         SessionWorkFact? blocker,
-        SessionWorkFact? nextAction)
+        SessionWorkFact? nextAction,
+        SessionWorkItem? objective)
     {
         var files = observedFiles;
         var checks = verifications;
@@ -134,7 +146,7 @@ public sealed record SessionWorkState
             {
                 return new SessionWorkState(sessionId, workspaceId, workspaceIdentitySha256, sourceRunId, version,
                     sourceEventId, userGoal, userConstraints, earlierUserIntent, earlierUserIntentOmitted,
-                    unrepresented, tasks, files, checks, blocker, nextAction);
+                    unrepresented, tasks, files, checks, blocker, nextAction, objective);
             }
             catch (ArgumentException error) when (IsAggregateCap(error) && checks.Count > 0)
             {
@@ -159,7 +171,7 @@ public sealed record SessionWorkState
         ? this
         : new SessionWorkState(SessionId, WorkspaceId, WorkspaceIdentitySha256, SourceRunId, Version,
             SourceEventId, UserGoal, UserConstraints, EarlierUserIntent, EarlierUserIntentOmitted,
-            true, Tasks, ObservedFiles, Verifications, Blocker, NextAction);
+            true, Tasks, ObservedFiles, Verifications, Blocker, NextAction, Objective);
 
     private static SessionWorkFact CopyFact(SessionWorkFact fact, string parameterName)
     {
@@ -184,6 +196,15 @@ public sealed record SessionWorkState
             _ = new EventId(item.SourceEventId);
             return item;
         });
+
+    private static SessionWorkItem CopyObjective(SessionWorkItem objective)
+    {
+        if (objective.Text is null || objective.Text.Length > MaximumObjectiveCharacters)
+            throw new ArgumentException("The session goal exceeds its cap.", nameof(objective));
+        if (objective.Status is not (SessionWorkItemStatus.Open or SessionWorkItemStatus.Completed))
+            throw new ArgumentException("The session goal status is invalid.", nameof(objective));
+        return CopyTasks([objective])[0];
+    }
 
     private static IReadOnlyList<SessionObservedFile> CopyObservedFiles(IReadOnlyList<SessionObservedFile> values) =>
         CopyList(values, nameof(values), (item, name) =>

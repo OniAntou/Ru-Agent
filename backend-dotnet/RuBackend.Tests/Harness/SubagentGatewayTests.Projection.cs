@@ -28,7 +28,7 @@ public sealed partial class SubagentGatewayTests
         foreach (var tool in codingTools)
             Assert.Equal(role == SubagentRole.Coding, tools.Contains(tool));
         Assert.Equal(AgentToolDefinitionCatalog.Get().Where(t => AgentToolProfiles.Includes(AgentToolProfiles.Current, t.ToolId)).Select(t => t.ToolId),
-            AgentToolRuntimeProjection.Select(new(true, true, McpEnabled: true, ComputerUseEnabled: true, AdvisorEnabled: true, BrowserEnabled: true)).Select(t => t.ToolId));
+            AgentToolRuntimeProjection.Select(new(true, true, McpEnabled: true, ComputerUseEnabled: true, AdvisorEnabled: true, BrowserEnabled: true, GoalEnabled: true)).Select(t => t.ToolId));
         // MCP is advertised only while the user declares a server, and never to a child.
         Assert.DoesNotContain("mcp", AgentToolRuntimeProjection.Select(new(true, true)).Select(t => t.ToolId));
         Assert.DoesNotContain("mcp", AgentToolRuntimeProjection.Select(new(true, true, role, McpEnabled: true)).Select(t => t.ToolId));
@@ -40,6 +40,10 @@ public sealed partial class SubagentGatewayTests
         Assert.DoesNotContain("browser", AgentToolRuntimeProjection.Select(new(true, true, role, BrowserEnabled: true)).Select(t => t.ToolId));
         // The advisor needs the run's marker and never reaches a child (ADR 0047).
         Assert.DoesNotContain("advisor", AgentToolRuntimeProjection.Select(new(true, true, role, AdvisorEnabled: true)).Select(t => t.ToolId));
+        // The session goal needs the run's marker and stays with the root run (ADR 0069).
+        Assert.DoesNotContain("goal", AgentToolRuntimeProjection.Select(new(true, true)).Select(t => t.ToolId));
+        Assert.Contains("goal", AgentToolRuntimeProjection.Select(new(true, true, GoalEnabled: true)).Select(t => t.ToolId));
+        Assert.DoesNotContain("goal", AgentToolRuntimeProjection.Select(new(true, true, role, GoalEnabled: true)).Select(t => t.ToolId));
         Assert.False(SubagentRoleTools.Includes(role, "agent_spawn"));
         Assert.False(SubagentRoleTools.Includes(role, "future_unknown_tool"));
     }

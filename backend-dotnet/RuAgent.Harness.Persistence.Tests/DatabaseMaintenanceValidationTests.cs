@@ -118,7 +118,7 @@ public sealed class DatabaseMaintenanceValidationTests
             var fact = new SessionWorkFact("preserve goal", runId.Value, eventId.Value);
             var state = new SessionWorkState(sessionId, workspace.WorkspaceId,
                 workspace.DisplayIdentityHash, runId, 1, eventId.Value, fact, [], [], false, false,
-                [], [], [], null, null);
+                [], [], [], null, null, null);
             var crypto = new SessionWorkStateCryptography(new FixedTestKeyStore(correctKey));
             var encrypted = await crypto.ProtectAsync(state, CancellationToken.None);
             await using (var connection = fixture.CreateRawConnection())

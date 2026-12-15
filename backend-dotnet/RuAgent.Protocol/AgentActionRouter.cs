@@ -11,6 +11,7 @@ public enum AgentCommandKind
     Skills,
     Skill,
     Tasks,
+    Goal,
 }
 
 public sealed record AgentCommand(
@@ -75,6 +76,8 @@ public static class AgentActionRouter
             "skills" => NoArguments(AgentCommandKind.Skills, remainder, "Skills lists the skills granted to this session."),
             "skill" => ParseSkill(remainder),
             "tasks" => ParseTasks(remainder),
+            // Read-only (ADR 0069): the user changes the goal by asking Ru.
+            "goal" => NoArguments(AgentCommandKind.Goal, remainder, "Goal shows the session goal."),
             _ => new AgentCommandParseResult(null, "command_unknown", "Unknown Agent command."),
         };
     }

@@ -28,6 +28,9 @@ public static class SessionWorkStateRenderer
         var hiddenIntent = visibleGoal is null
             || visibleConstraints.Length != state.UserConstraints.Count
             || visibleEarlierIntent.Length != state.EarlierUserIntent.Count;
+        // The goal the model set (ADR 0069) is its own line, never the user's request.
+        if (state.Objective is { } objective)
+            builder.AppendLine($"Session goal [{(objective.Status == SessionWorkItemStatus.Completed ? "completed" : "open")}; set by the model with the goal tool; run:{objective.SourceRunId}; event:{objective.SourceEventId}]: {objective.Text}");
         AppendFact(builder, "User goal", visibleGoal);
         AppendFacts(builder, "User constraints", visibleConstraints);
         AppendFacts(builder, "Earlier user intent (may be superseded)", visibleEarlierIntent);

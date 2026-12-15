@@ -104,6 +104,7 @@ Task-oriented pages for people using Ru; start here before the reference materia
 - [Built-in browser tool through the Broker](adr/0055-built-in-browser-tool-through-the-broker.md)
 - [Computer use in the background, yielding to the user](adr/0067-computer-use-yields-to-the-user-and-acts-on-elements.md)
 - [Computer use notices the user in its window and names element actions](adr/0068-computer-use-notices-the-user-in-its-window-and-names-element-actions.md)
+- [A durable session goal](adr/0069-a-durable-session-goal.md)
 
 Git history is the recovery source for removed dated plans, specifications,
 reviews and verification records.

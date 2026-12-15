@@ -47,6 +47,7 @@ public sealed class ToolManifestGoldenLockTests
         new("file_delete", "1.0.0", "desktop", RiskClass.Reversible, "workspace.write", true, true, 4194304, 30000, "builtin", false),
         new("file_restore", "1.0.0", "desktop", RiskClass.Reversible, "workspace.write", true, true, 4194304, 30000, "builtin", false),
         new("glob", "1.0.0", "builtin", RiskClass.Read, "system.read, workspace.read", false, false, 4194304, 30000, "builtin", false),
+        new("goal", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
         new("grep", "1.0.0", "builtin", RiskClass.Read, "system.read, workspace.read", false, false, 4194304, 30000, "builtin", false),
         new("help", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
         new("list", "1.0.0", "builtin", RiskClass.Read, "system.read, workspace.read", false, false, 4194304, 30000, "builtin", false),

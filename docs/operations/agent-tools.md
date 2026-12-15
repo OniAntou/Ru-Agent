@@ -17,9 +17,9 @@ declares in `~/.ru/mcp.json` are reached through one `mcp` tool (see
 
 ## Coding profiles
 
-New runs use `coding_v3` (30 definitions): the coding tools plus `apply_patch`
+New runs use `coding_v3` (31 definitions): the coding tools plus `apply_patch`
 and `run_code` ([ADR 0043](../adr/0043-single-default-coding-profile.md)). Runs
-already pinned to `coding_v2` (28) keep it; `patch_v2` and `coding_code_v1` are
+already pinned to `coding_v2` (29) keep it; `patch_v2` and `coding_code_v1` are
 retired. Changing the Host setting does not alter an existing run. Set
 `RU_AGENT_TOOL_PROFILE=coding_v2|coding_v3` in a dedicated Host process to choose
 the profile for new runs. Persisted provider selections must
@@ -127,9 +127,9 @@ Coding tools: `read`, `read_file`, `list`, `help`, `grep`, `glob`,
 `powershell`, `run_process`, `terminal_read`, `terminal_stop`,
 `web_search` and `web_fetch`. Profile and availability filters apply below.
 
-The Protocol catalog contains 30 definitions; the Broker has 28 executable
+The Protocol catalog contains 31 definitions; the Broker has 29 executable
 bindings because `ask_user` and `advisor` are intercepted by the Host. Run-pinned inventories
-contain 30 definitions in `coding_v3` and 28 in `coding_v2`,
+contain 31 definitions in `coding_v3` and 29 in `coding_v2`,
 before availability/role filtering. There is no selectable
 legacy profile. The model-facing file mutation and terminal tools are
 `write_file`, `edit_file`, `file_delete`, `file_restore`, `powershell`,
@@ -811,14 +811,14 @@ metadata and skill-body budgets. These files also grant no execution authority.
 ## Typed command channel
 
 `POST /agent/v1/runs/{runId}/commands` accepts only the bounded commands
-`/compact normal|aggressive`, `/help`, `/skills`, `/skill <id> [arguments]`, and
-`/tasks [kill <execution_id> | read <execution_id> [offset] [limit]]`.
+`/compact normal|aggressive`, `/help`, `/skills`, `/skill <id> [arguments]`,
+`/tasks [kill <execution_id> | read <execution_id> [offset] [limit]]`, and `/goal`.
 The shared `AgentActionRouter` rejects unknown or malformed slash commands with
 stable `command_unknown`/`command_invalid` codes, without creating a prompt,
 history entry, or outbox message. `/compact` reuses the durable compaction
 contract; `/help` is static; `/skills` and `/skill` are session-scoped; `/tasks`
 lists the session's background tasks, stops one, or pages one task's retained
-output. A read answers the command code `task_output` with
+output; `/goal` reads the session goal (see [Session goal](#session-goal)). A read answers the command code `task_output` with
 `execution_id`, `state`, `exit_code`, `offset`, `limit`, `total_chars`, `page`,
 `has_before` and `truncated`; an omitted offset asks for the tail page (8,000
 characters) and the limit stays inside `TerminalLimits.MaxSpoolPageChars`. The
@@ -1572,6 +1572,29 @@ JavaScript, so treat a snapshot or a page's content as untrusted; the `standard`
 presets are the boundary. Ru does not confine what
 a visited page does. The MCP recipe below still exists for Playwright's full API, Chrome
 performance traces and Lighthouse audits.
+
+## Session goal
+
+The `goal` tool keeps one session goal: the outcome the user wants from the whole session,
+in at most 500 characters ([ADR 0069](../adr/0069-a-durable-session-goal.md)). It is
+different from the latest request, which the work state shows as `User goal` and replaces on
+every message. `action` is `set` (with `objective`), `complete` or `clear`. The Broker
+validates the call and echoes it, touching neither disk nor network; the Host's work-state
+reducer stores the goal from the successful receipt, with the run and event that set it. A
+failed or unreadable call leaves the goal as it was. The goal is carried into every later run
+of the session, through compaction, handoff and a Host restart, and rendered on its own
+`Session goal [open|completed; …]` line above `User goal`.
+
+The tool is advertised only to root runs whose provider selection carries `_ru_goal_v1`,
+which every new run pins; runs pinned earlier and subagents never see it. It is read-class,
+needs no approval and cannot be remembered as an approval rule. The description tells the
+model to set a goal only when the user states or asks for one, to complete it only after
+checking, and to clear it when the user drops it. Nothing continues a run because a goal is
+open: the run ends as it always does ([ADR 0048](../adr/0048-no-continue-gate.md)).
+
+The user reads the goal with `/goal` in the terminal UI or the desktop composer. The command
+answers `goal` with `goal`, `status` (`open`, `completed` or `none`) and `set_in_run`, works
+on a finished run, and takes no arguments: the user changes the goal by asking Ru.
 
 ## Advisor
 

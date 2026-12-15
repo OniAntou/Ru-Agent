@@ -13,7 +13,7 @@ internal static class SessionWorkStateReceiptReducer
         SessionWorkState.Fit(state.SessionId, state.WorkspaceId, state.WorkspaceIdentitySha256,
             runId, state.Version + 1, eventId.Value, state.UserGoal, state.UserConstraints,
             state.EarlierUserIntent, state.EarlierUserIntentOmitted, true,
-            state.Tasks, state.ObservedFiles, state.Verifications, state.Blocker, state.NextAction);
+            state.Tasks, state.ObservedFiles, state.Verifications, state.Blocker, state.NextAction, state.Objective);
 
     public static SessionWorkState? Apply(
         SessionWorkState state,
@@ -35,16 +35,18 @@ internal static class SessionWorkStateReceiptReducer
             return SessionWorkState.Fit(projected.SessionId, projected.WorkspaceId, projected.WorkspaceIdentitySha256,
                 runId, state.Version + 1, eventId.Value, projected.UserGoal, projected.UserConstraints,
                 projected.EarlierUserIntent, projected.EarlierUserIntentOmitted, projected.HasUnrepresentedReceipts,
-                projected.Tasks, projected.ObservedFiles, projected.Verifications, projected.Blocker, projected.NextAction);
+                projected.Tasks, projected.ObservedFiles, projected.Verifications, projected.Blocker, projected.NextAction,
+                projected.Objective);
         }
         var tasks = succeeded && call.ToolId == "todo_write"
             ? ReadTodos(call.Arguments, runId, eventId)
             : null;
+        var goal = succeeded && call.ToolId == GoalToolId ? ReadGoal(call.Arguments, state.Objective, runId, eventId) : null;
         var files = succeeded ? ReadObservedFiles(call, output, runId, eventId, recordedAt) : null;
         var verification = call.ToolId is "bash" or "powershell" or "run_process"
             ? ReadVerification(call.Arguments, output, runId, eventId, recordedAt)
             : null;
-        var isRepresented = tasks is not null || files is not null || verification is not null;
+        var isRepresented = tasks is not null || goal is not null || files is not null || verification is not null;
         // Fit, not the constructor: a receipt that pushes the state over its cap must
         // shed old evidence rather than fail the commit that carries it.
         return SessionWorkState.Fit(state.SessionId, state.WorkspaceId, state.WorkspaceIdentitySha256,
@@ -54,7 +56,40 @@ internal static class SessionWorkStateReceiptReducer
             tasks ?? state.Tasks,
             files is null ? state.ObservedFiles : state.ObservedFiles.Concat(files).TakeLast(SessionWorkState.MaximumItems).ToArray(),
             verification is null ? state.Verifications : state.Verifications.Append(verification).TakeLast(SessionWorkState.MaximumItems).ToArray(),
-            state.Blocker, state.NextAction);
+            state.Blocker, state.NextAction,
+            goal is null ? state.Objective : goal.Objective);
+    }
+
+    internal const string GoalToolId = "goal";
+
+    private sealed record GoalUpdate(SessionWorkItem? Objective);
+
+    /// <summary>
+    /// The session goal after a successful goal call (ADR 0069): set replaces it, complete marks
+    /// it done, clear removes it. Null when the call cannot be read, so the receipt is marked
+    /// unrepresented. The update wraps the goal, since a cleared goal is itself null.
+    /// </summary>
+    private static GoalUpdate? ReadGoal(JsonElement arguments, SessionWorkItem? current, RunId runId, EventId eventId)
+    {
+        if (arguments.ValueKind != JsonValueKind.Object
+            || !arguments.TryGetProperty("action", out var action) || action.ValueKind != JsonValueKind.String) return null;
+        switch (action.GetString())
+        {
+            case "set":
+                if (!arguments.TryGetProperty("objective", out var objective) || objective.ValueKind != JsonValueKind.String
+                    || string.IsNullOrWhiteSpace(objective.GetString())
+                    || objective.GetString()!.Trim().Length > SessionWorkState.MaximumObjectiveCharacters) return null;
+                return new GoalUpdate(new SessionWorkItem(objective.GetString()!.Trim(), SessionWorkItemStatus.Open,
+                    SessionWorkItemSource.Model, runId.Value, eventId.Value));
+            case "complete":
+                // With no goal set there is nothing to complete; the state stays without one.
+                return current is null ? new GoalUpdate(null)
+                    : new GoalUpdate(current with { Status = SessionWorkItemStatus.Completed, SourceRunId = runId.Value, SourceEventId = eventId.Value });
+            case "clear":
+                return new GoalUpdate(null);
+            default:
+                return null;
+        }
     }
 
     private static IReadOnlyList<SessionWorkItem>? ReadTodos(JsonElement arguments, RunId runId, EventId eventId)

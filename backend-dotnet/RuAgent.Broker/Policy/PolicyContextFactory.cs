@@ -272,6 +272,10 @@ public sealed partial class PolicyContextFactory
                     // through, so its "op" is its own tool id and it is target-free.
                     op = "todo_write";
                     break;
+                case "goal":
+                    // The session goal is work-state only, like the task list (ADR 0069).
+                    op = "goal";
+                    break;
                 case "skill":
                     // Skill metadata and bodies come from the run lease's workspace
                     // roots, keyed by name or query. The call names no user-provided
@@ -631,7 +635,7 @@ public sealed partial class PolicyContextFactory
         "read" => PolicyOperationClasses.Read,
         "list" => PolicyOperationClasses.List,
         "help" or "run_code" => PolicyOperationClasses.Read,
-        "todo_write" => PolicyOperationClasses.Read,
+        "todo_write" or "goal" => PolicyOperationClasses.Read,
         // Reading skill metadata and a SKILL.md body is a read of workspace/user
         // skill roots; allowed-tools inside the body grants nothing.
         "skill" => PolicyOperationClasses.Read,
@@ -803,7 +807,7 @@ public sealed partial class PolicyContextFactory
 
     private static bool IsTargetFreeOp(string toolId, string op) =>
         toolId is "help" or "run_code"
-        || toolId is "todo_write" or "skill"
+        || toolId is "todo_write" or "goal" or "skill"
         || toolId is "web_search" or "web_fetch" or "mcp" or "computer" or "browser"
         || SubagentContractValidator.IsControlTool(toolId)
         // A spool read names a session-scoped output id, not a path; a task

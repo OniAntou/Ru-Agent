@@ -25,7 +25,7 @@ public sealed class SessionWorkStateTests
             "run_33333333333333333333333333333333", "evt_44444444444444444444444444444444",
             DateTimeOffset.Parse("2026-10-04T12:01:00Z"))],
         new SessionWorkFact("ParserTests still fail", "run_33333333333333333333333333333333", "evt_44444444444444444444444444444444"),
-        new SessionWorkFact("Inspect the failing assertion", "run_33333333333333333333333333333333", "evt_44444444444444444444444444444444"));
+        new SessionWorkFact("Inspect the failing assertion", "run_33333333333333333333333333333333", "evt_44444444444444444444444444444444"), null);
 
     [Fact]
     public void Codec_roundtrips_provenance_and_marks_model_tasks_untrusted()
@@ -50,7 +50,7 @@ public sealed class SessionWorkStateTests
             [],
             Enumerable.Repeat(new SessionWorkFact("constraint", Sample.SourceRunId.Value, Sample.SourceEventId), 17).ToArray(),
             false, false,
-            [], [], [], null, null));
+            [], [], [], null, null, null));
 
         Assert.Contains("list exceeds", error.Message, StringComparison.Ordinal);
     }
@@ -178,7 +178,7 @@ public sealed class SessionWorkStateTests
             .ToArray();
         var previous = SessionWorkState.Fit(Sample.SessionId, Sample.WorkspaceId, Sample.WorkspaceIdentitySha256,
             Sample.SourceRunId, 1, Sample.SourceEventId, Sample.UserGoal, [], [], false, false,
-            [], [], full, null, null);
+            [], [], full, null, null, null);
         Assert.True(previous.Verifications.Count < full.Length, "the cap should already have shed evidence");
         Assert.True(previous.HasUnrepresentedReceipts);
         Assert.Equal("check-15", previous.Verifications[^1].Command.Split(' ')[0]);

@@ -73,7 +73,7 @@ internal sealed class AgentV1ServiceTestBuilder(BackendHarnessTestFixture fixtur
             Path.Combine(fixture.RootPath, "sessions"),
             Path.Combine(fixture.RootPath, "activity.log")));
         var commands = new AgentCommandsService(fixture.EventStore, ids, time, roots,
-            gateway, guard);
+            gateway, guard, fixture.WorkStates);
         var workspaceAdmission = new AgentRunWorkspaceAdmissionService(
             resolver, trust, workspaces, workspaceCoordinator, policySnapshotService, ids, time);
         var creation = new AgentRunCreationService(fixture.EventStore, sessions, permissionStore,

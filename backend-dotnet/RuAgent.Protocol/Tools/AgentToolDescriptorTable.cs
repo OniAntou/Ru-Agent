@@ -322,6 +322,17 @@ public static class AgentToolDescriptorTable
             InputSchema = AgentToolDefinitionCatalog.BrowserSchema,
             ExampleArguments = () => new JsonObject { ["action"] = "open", ["url"] = "https://example.com" },
         },
+        new()
+        {
+            // State only, like todo_write: the Broker validates and echoes, the work state keeps it (ADR 0069).
+            Ordinal = 30, Id = "goal", Version = Version, Scope = AgentToolScopes.SystemRead, ExtraScopes = [],
+            Risk = AgentToolRisk.Read, RequiresApproval = false, Adapter = AgentToolAdapter.Builtin, WorkspaceRequired = false,
+            Access = AgentToolAccess.Mutation, MaxOutputBytes = null,
+            PolicyFamily = null,
+            Description = "Keep the session goal: one outcome that long work spanning several runs is for. It stays in your session work state across new runs and compaction. action=set with objective (at most 500 characters) replaces the goal; use it only when the user states a goal or asks you to keep one, in their words. action=complete marks it done; call it only after you have checked the outcome. action=clear removes it when the user drops it. The goal records state only: it never continues work by itself, and the user sees it with /goal.",
+            InputSchema = AgentToolDefinitionCatalog.GoalSchema,
+            ExampleArguments = () => new JsonObject { ["action"] = "set", ["objective"] = "Every service uses the new HTTP client and its tests pass" },
+        },
     ];
 
     /// <summary>Every model-visible tool, in model order, including the Host-intercepted ask_user.</summary>

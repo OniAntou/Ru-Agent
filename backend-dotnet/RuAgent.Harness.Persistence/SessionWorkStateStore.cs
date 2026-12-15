@@ -270,6 +270,7 @@ public sealed class SessionWorkStateStore(
             yield return (verification.SourceRunId, verification.SourceEventId);
         if (state.Blocker is not null) yield return (state.Blocker.SourceRunId, state.Blocker.SourceEventId);
         if (state.NextAction is not null) yield return (state.NextAction.SourceRunId, state.NextAction.SourceEventId);
+        if (state.Objective is not null) yield return (state.Objective.SourceRunId, state.Objective.SourceEventId);
     }
 
     private static async Task ValidateSourceKindsAsync(
@@ -289,8 +290,10 @@ public sealed class SessionWorkStateStore(
             await RequireSourceKindAsync(connection, transaction, state, item.SourceRunId,
                 item.SourceEventId, predicate, cancellationToken).ConfigureAwait(false);
         }
+        // The session goal comes from a successful goal call, like a model task (ADR 0069).
         foreach (var source in state.ObservedFiles.Select(item => (item.SourceRunId, item.SourceEventId))
-                     .Concat(state.Verifications.Select(item => (item.SourceRunId, item.SourceEventId))))
+                     .Concat(state.Verifications.Select(item => (item.SourceRunId, item.SourceEventId)))
+                     .Concat(state.Objective is { } goal ? [(goal.SourceRunId, goal.SourceEventId)] : []))
             await RequireSourceKindAsync(connection, transaction, state, source.SourceRunId,
                 source.SourceEventId, "e.kind = 'tool.execution_completed' AND e.tool_outcome = 0",
                 cancellationToken).ConfigureAwait(false);

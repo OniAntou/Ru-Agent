@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using RuAgent.Client;
 
@@ -67,12 +68,13 @@ public static partial class ComposerSlashCommands
     public const int MaxSuggestions = 8;
 
     /// <summary>Names the app or Host already handles; a template can never replace them.</summary>
-    private static readonly string[] Reserved = ["skill", "skills", "advisor"];
+    private static readonly string[] Reserved = ["skill", "skills", "advisor", "goal"];
 
     // Alphabetical, the order the menu lists them in.
     private static readonly ComposerSlashSuggestion[] BuiltIns =
     [
         new("advisor", "Choose the model the agent consults in new runs; /advisor off turns it off", ComposerSlashSource.BuiltIn),
+        new("goal", "Show the session goal; ask Ru to set or clear it", ComposerSlashSource.BuiltIn),
         new("skills", "Open Customize to browse and enable skills", ComposerSlashSource.BuiltIn),
     ];
 
@@ -91,6 +93,18 @@ public static partial class ComposerSlashCommands
             2 when parts[1].Equals("off", StringComparison.OrdinalIgnoreCase) => ComposerAdvisorCommand.Off,
             _ => ComposerAdvisorCommand.Usage,
         };
+    }
+
+    /// <summary>The status line for a <c>/goal</c> result (ADR 0069).</summary>
+    public static string DescribeGoal(string status, object? data)
+    {
+        if (!string.Equals(status, "succeeded", StringComparison.Ordinal)
+            || data is not JsonElement { ValueKind: JsonValueKind.Object } goal)
+            return "The session goal could not be read.";
+        if (!goal.TryGetProperty("goal", out var text) || text.ValueKind != JsonValueKind.String)
+            return "No session goal yet. Ask Ru to keep one.";
+        var state = goal.TryGetProperty("status", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : "open";
+        return $"Goal ({state}): {text.GetString()}";
     }
 
     // A draft that is still only the command token; the menu closes at the first space.

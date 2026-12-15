@@ -477,6 +477,49 @@ public sealed partial class ToolExecutionService
     }
 
     /// <summary>
+    /// The session goal (ADR 0069). The Broker only validates and echoes the call: the Host's work
+    /// state keeps the goal from this receipt, so it survives restarts, compaction and new runs.
+    /// </summary>
+    private ValueTask<ToolExecutionOutcome> ExecuteGoalAsync(
+        ToolExecutionContext context,
+        JsonObject arguments,
+        CancellationToken cancellationToken)
+    {
+        _ = cancellationToken;
+        if (string.IsNullOrWhiteSpace(context.SessionId))
+            return ValueTask.FromResult(ToolExecutionOutcome.Failed("goal_session_required",
+                "The goal belongs to a session and this call carried none."));
+        var action = arguments["action"] is JsonValue actionValue && actionValue.TryGetValue<string>(out var text) ? text : null;
+        var objective = arguments["objective"] is JsonValue objectiveValue && objectiveValue.TryGetValue<string>(out var goalText)
+            ? goalText.Trim()
+            : null;
+        if (arguments.ContainsKey("objective") && objective is null)
+            return ValueTask.FromResult(ToolExecutionOutcome.Failed("goal_invalid", "objective must be a string."));
+        switch (action)
+        {
+            case "set" when string.IsNullOrEmpty(objective):
+                return ValueTask.FromResult(ToolExecutionOutcome.Failed("goal_invalid", "action=set needs objective, the outcome in one sentence."));
+            case "set" when objective!.Length > RuAgent.Protocol.AgentToolDefinitionCatalog.MaximumGoalLength:
+                return ValueTask.FromResult(ToolExecutionOutcome.Failed("goal_invalid",
+                    $"objective holds at most {RuAgent.Protocol.AgentToolDefinitionCatalog.MaximumGoalLength} characters; state the outcome, not the plan."));
+            case "set":
+                return ValueTask.FromResult(ToolExecutionOutcome.Succeeded(
+                    new JsonObject { ["goal"] = objective, ["goal_status"] = "open" },
+                    ToolVerificationStates.NotRequired, "Session goal set."));
+            case "complete" or "clear" when objective is not null:
+                return ValueTask.FromResult(ToolExecutionOutcome.Failed("goal_invalid", $"action={action} takes no objective."));
+            case "complete":
+                return ValueTask.FromResult(ToolExecutionOutcome.Succeeded(
+                    new JsonObject { ["goal_status"] = "completed" }, ToolVerificationStates.NotRequired, "Session goal marked complete."));
+            case "clear":
+                return ValueTask.FromResult(ToolExecutionOutcome.Succeeded(
+                    new JsonObject { ["goal_status"] = "cleared" }, ToolVerificationStates.NotRequired, "Session goal cleared."));
+            default:
+                return ValueTask.FromResult(ToolExecutionOutcome.Failed("goal_invalid", "action must be set, complete or clear."));
+        }
+    }
+
+    /// <summary>
     /// What the model is told when its list is rejected.
     /// </summary>
     /// <remarks>

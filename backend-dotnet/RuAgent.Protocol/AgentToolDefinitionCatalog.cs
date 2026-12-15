@@ -164,6 +164,13 @@ public static partial class AgentToolDefinitionCatalog
     private const int MaximumTodoItems = 64;
     private const int MaximumTodoContentLength = 200;
 
+    /// <summary>The goal tool's arguments (ADR 0069): set takes objective; complete and clear take nothing.</summary>
+    internal static JsonObject GoalSchema() => ObjectSchema(["action"],
+        [("action", EnumSchema(["set", "complete", "clear"])), ("objective", StringSchema(minLength: 1, maxLength: MaximumGoalLength))]);
+
+    /// <summary>The longest session goal, in characters; matches the work state's cap (ADR 0069).</summary>
+    public const int MaximumGoalLength = 500;
+
     internal static JsonObject TodoWriteSchema() => ObjectSchema(["todos"], [("todos", TodoListSchema())]);
 
     /// <summary>

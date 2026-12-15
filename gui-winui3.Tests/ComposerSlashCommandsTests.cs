@@ -44,9 +44,11 @@ public sealed class ComposerSlashCommandsTests : IDisposable
         Write(_workspace, "skills", "hijacked");
         Write(_workspace, "skill", "hijacked");
         Write(_workspace, "advisor", "hijacked");
+        Write(_workspace, "goal", "hijacked");
 
         Assert.Null(ComposerSlashCommands.Expand("/skills", _workspace, _home));
         Assert.Null(ComposerSlashCommands.Expand("/advisor off", _workspace, _home));
+        Assert.Null(ComposerSlashCommands.Expand("/goal", _workspace, _home));
         Assert.Null(ComposerSlashCommands.Expand("/skill reviewer check this", _workspace, _home));
         var skills = Assert.Single(ComposerSlashCommands.Suggest("/sk", _workspace, _home));
         Assert.True(skills.IsBuiltIn);
@@ -61,7 +63,7 @@ public sealed class ComposerSlashCommandsTests : IDisposable
         Write(_home, "explain", "body");
 
         var all = ComposerSlashCommands.Suggest("/", _workspace, _home);
-        Assert.Equal(["/review", "/explain", "/refactor", "/advisor", "/skills"], all.Select(row => row.Command));
+        Assert.Equal(["/review", "/explain", "/refactor", "/advisor", "/goal", "/skills"], all.Select(row => row.Command));
         Assert.Equal(["/review", "/refactor"], ComposerSlashCommands.Suggest("/re", _workspace, _home).Select(row => row.Command));
         Assert.Empty(ComposerSlashCommands.Suggest("/review ", _workspace, _home));
         Assert.Empty(ComposerSlashCommands.Suggest("review", _workspace, _home));
@@ -111,9 +113,20 @@ public sealed class ComposerSlashCommandsTests : IDisposable
 
         var groups = ComposerSlashCommands.Group(ComposerSlashCommands.Suggest("/", _workspace, _home));
         Assert.Equal(["Workspace", "Personal", "Ru"], groups.Select(group => group.Label));
-        Assert.Equal(["/review", "/explain", "/advisor", "/skills"], groups.SelectMany(group => group).Select(row => row.Command));
+        Assert.Equal(["/review", "/explain", "/advisor", "/goal", "/skills"], groups.SelectMany(group => group).Select(row => row.Command));
 
         Assert.Single(ComposerSlashCommands.Group(ComposerSlashCommands.Suggest("/sk", _workspace, _home)));
+    }
+
+    [Fact]
+    public void The_goal_line_states_the_goal_its_status_or_that_there_is_none()
+    {
+        static System.Text.Json.JsonElement Data(string json) => System.Text.Json.JsonDocument.Parse(json).RootElement.Clone();
+
+        Assert.Equal("Goal (open): Ship it", ComposerSlashCommands.DescribeGoal("succeeded", Data("""{"goal":"Ship it","status":"open"}""")));
+        Assert.Equal("Goal (completed): Ship it", ComposerSlashCommands.DescribeGoal("succeeded", Data("""{"goal":"Ship it","status":"completed"}""")));
+        Assert.StartsWith("No session goal", ComposerSlashCommands.DescribeGoal("succeeded", Data("""{"goal":null,"status":"none"}""")), StringComparison.Ordinal);
+        Assert.Equal("The session goal could not be read.", ComposerSlashCommands.DescribeGoal("failed", null));
     }
 
     private static void Write(string root, string name, string content)

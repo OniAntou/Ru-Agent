@@ -596,6 +596,7 @@ namespace RuApp.Views
                 }
 
                 if (TryHandleAdvisorCommand(text, attachments.Count)) return;
+                if (TryHandleGoalCommand(text, attachments.Count)) return;
 
                 // The limit is checked before the composer enters its sending face:
                 // bailing out after UpdateSendButtonMode(true) leaves the button showing

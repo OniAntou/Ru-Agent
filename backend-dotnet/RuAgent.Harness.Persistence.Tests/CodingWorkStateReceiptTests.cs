@@ -16,7 +16,7 @@ public sealed class CodingWorkStateReceiptTests
         var source = new EventId("evt_" + new string('b', 32));
         var state = new SessionWorkState(new SessionId(new string('c', 32)), new WorkspaceId("ws_" + new string('d', 32)),
             new string('e', 64), run, 1, source.Value, new SessionWorkFact("Build the project", run.Value, source.Value),
-            [], [], false, false, [], [], [], null, null);
+            [], [], false, false, [], [], [], null, null, null);
         using var args = JsonDocument.Parse(arguments);
         using var output = JsonDocument.Parse("{\"exit_code\":0}");
         var call = new ModelToolCall("verify", tool, "1.0.0", args.RootElement);
@@ -36,7 +36,7 @@ public sealed class CodingWorkStateReceiptTests
         var source = new EventId("evt_" + new string('b', 32));
         var state = new SessionWorkState(new SessionId(new string('c', 32)), new WorkspaceId("ws_" + new string('d', 32)),
             new string('e', 64), run, 1, source.Value, new SessionWorkFact("Build the project", run.Value, source.Value),
-            [], [], false, false, [], [], [], null, null);
+            [], [], false, false, [], [], [], null, null, null);
         using var output = JsonDocument.Parse("{\"exit_code\":0}");
         for (var index = 0; index < 40; index++)
         {

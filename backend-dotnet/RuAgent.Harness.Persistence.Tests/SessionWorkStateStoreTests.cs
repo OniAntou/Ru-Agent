@@ -142,7 +142,7 @@ public sealed class SessionWorkStateStoreTests
         var state = new SessionWorkState(valid.SessionId, valid.WorkspaceId, valid.WorkspaceIdentitySha256,
             valid.SourceRunId, valid.Version, valid.SourceEventId, foreignFact, valid.UserConstraints,
             valid.EarlierUserIntent, valid.EarlierUserIntentOmitted, valid.HasUnrepresentedReceipts, valid.Tasks, valid.ObservedFiles,
-            valid.Verifications, valid.Blocker, valid.NextAction);
+            valid.Verifications, valid.Blocker, valid.NextAction, null);
 
         var error = await Assert.ThrowsAsync<HarnessStoreException>(() => store.SaveAsync(state, 1,
             HarnessStoreTestFixture.Timestamp, CancellationToken.None));
@@ -446,7 +446,7 @@ public sealed class SessionWorkStateStoreTests
             stateAfterFiles.UserConstraints, stateAfterFiles.EarlierUserIntent, stateAfterFiles.EarlierUserIntentOmitted,
             stateAfterFiles.HasUnrepresentedReceipts,
             stateAfterFiles.Tasks, stateAfterFiles.ObservedFiles, stateAfterFiles.Verifications,
-            stateAfterFiles.Blocker, stateAfterFiles.NextAction);
+            stateAfterFiles.Blocker, stateAfterFiles.NextAction, null);
         var mismatch = await Assert.ThrowsAsync<HarnessStoreException>(() =>
             fixture.CreateWorkStateStore().SaveAsync(forgedGoal, stateAfterFiles.Version,
                 HarnessStoreTestFixture.Timestamp.AddMinutes(1), CancellationToken.None));
@@ -555,5 +555,5 @@ public sealed class SessionWorkStateStoreTests
         Event.Value,
         new SessionWorkFact("explicitly bounded user goal", Run.Value, Event.Value),
         [new SessionWorkFact("Do not execute external actions", Run.Value, Event.Value)],
-        [], false, false, [], [], [], null, null);
+        [], false, false, [], [], [], null, null, null);
 }

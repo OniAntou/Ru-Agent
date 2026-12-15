@@ -182,6 +182,8 @@ public static class AgentActivityProjector
                 ? ExtractComputerTarget(proposal)
             : proposal.ToolId == "skill"
                 ? ExtractSkillTarget(proposal)
+            : proposal.ToolId == "goal"
+                ? ExtractGoalTarget(proposal)
             : kind == AgentActivityKind.Advisor
                 ? ExtractAdvisorTarget(proposal)
             : proposal.ToolId == "ask_user"
@@ -280,6 +282,21 @@ public static class AgentActivityProjector
     /// The skill a row loaded, or "search: query" for a catalog search. Names are
     /// bounded slugs; a query is cut rather than allowed to run on.
     /// </summary>
+    /// <summary>What a goal call does (ADR 0069): the new goal's head, or that it was completed or cleared.</summary>
+    private static string? ExtractGoalTarget(ToolProposal proposal)
+    {
+        if (proposal.Arguments.ValueKind != JsonValueKind.Object
+            || !proposal.Arguments.TryGetProperty("action", out var action) || action.ValueKind != JsonValueKind.String) return null;
+        return action.GetString() switch
+        {
+            "set" when proposal.Arguments.TryGetProperty("objective", out var objective) && objective.ValueKind == JsonValueKind.String
+                => "set: " + new string(objective.GetString()!.Where(c => !char.IsControl(c)).Take(120).ToArray()).Trim(),
+            "complete" => "completed",
+            "clear" => "cleared",
+            _ => null,
+        };
+    }
+
     private static string? ExtractSkillTarget(ToolProposal proposal)
     {
         if (proposal.Arguments.ValueKind != JsonValueKind.Object) return null;
@@ -846,6 +863,7 @@ public static class AgentActivityProjector
             ("run_code", _) => "Program",
             ("advisor", _) => "Advisor",
             ("browser", _) => "Browser",
+            ("goal", _) => "Goal",
             // Host-intercepted, but its proposal is durable and replays as a row.
             ("ask_user", _) => AgentQuestionActivity.ToolDisplay,
             _ => null,

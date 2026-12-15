@@ -52,6 +52,7 @@ Type `/` to see them.
 | `/new` | Start a new chat |
 | `/sessions [query\|id:<session-id>]` | Find and reopen old chats |
 | `/subagents [run-id]` | See helper tasks and their results |
+| `/goal` | See the goal Ru keeps for this chat; ask Ru to set, complete or clear it |
 | `/tasks [run-id]` / `/tasks kill <execution-id>` | See and stop background commands |
 | `/update [--yes] [--channel stable\|preview]` | Check for or install an update |
 | `/help`, `/exit` | Help, quit |

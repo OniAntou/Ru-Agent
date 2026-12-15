@@ -35,13 +35,15 @@ public sealed partial class AgentCommandsService
     private readonly IAgentRuntimeRootRegistry _runtimeRoots;
     private readonly Broker.IToolGatewayFactory _brokerGateways;
     private readonly AgentV1SubagentGuard _subagentGuard;
+    private readonly SessionWorkStateStore _workStates;
 
     public Func<bool> PythonAvailable { get; set; } = static () => PythonAvailability.IsAvailable;
 
     public AgentCommandsService(IHarnessEventStore store, IIdGenerator ids, ITimeProvider time,
         IAgentRuntimeRootRegistry runtimeRoots, Broker.IToolGatewayFactory brokerGateways,
-        AgentV1SubagentGuard subagentGuard)
+        AgentV1SubagentGuard subagentGuard, SessionWorkStateStore workStates)
     {
+        _workStates = workStates ?? throw new ArgumentNullException(nameof(workStates));
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _ids = ids ?? throw new ArgumentNullException(nameof(ids));
         _time = time ?? throw new ArgumentNullException(nameof(time));
@@ -207,6 +209,7 @@ public sealed partial class AgentCommandsService
                             new { name = "/skills", arguments = "", description = "List workspace skills (name + description)." },
                             new { name = "/skill", arguments = "<id> [arguments]", description = "Activate a skill workflow in this run." },
                             new { name = "/tasks", arguments = "kill <execution_id> | read <execution_id> [offset] [limit]", description = "List this session's background tasks, stop one, or read one task's output." },
+                            new { name = "/goal", arguments = "", description = "Show the session goal; ask Ru to set, complete or clear it." },
                         },
                     },
                     run.Version);
@@ -236,6 +239,19 @@ public sealed partial class AgentCommandsService
 
             case AgentCommandKind.Tasks:
                 return await DispatchTasksAsync(runIdRaw, run, command, cancellationToken).ConfigureAwait(false);
+
+            case AgentCommandKind.Goal:
+            {
+                // The goal lives in the session's work state (ADR 0069); a finished run still names its session.
+                var state = await _workStates.GetAsync(run.SessionId, run.WorkspaceId, cancellationToken).ConfigureAwait(false);
+                var goal = state?.Objective;
+                return CommandSucceeded(runIdRaw, "goal", new
+                {
+                    goal = goal?.Text,
+                    status = goal is null ? "none" : goal.Status == SessionWorkItemStatus.Completed ? "completed" : "open",
+                    set_in_run = goal?.SourceRunId,
+                }, run.Version);
+            }
 
             default:
                 return BoundedError(400, "command_invalid", "Unsupported Agent command.");

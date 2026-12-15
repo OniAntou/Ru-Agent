@@ -172,7 +172,7 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
             availability = availability with
             {
                 ToolProfile = metadata.ToolProfile, ComputerUseEnabled = metadata.ComputerUse, AdvisorEnabled = metadata.Advisor,
-                BrowserEnabled = metadata.Browser,
+                BrowserEnabled = metadata.Browser, GoalEnabled = metadata.Goal,
             };
             providerWebSearchPinned = metadata.ProviderWebSearch;
             advisorSelected = metadata.AdvisorSelected;

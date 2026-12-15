@@ -24,14 +24,16 @@ internal sealed class BackendHarnessTestFixture : IAsyncDisposable
             Options,
             new HarnessPayloadCryptography(_keyStore),
             KnownSecretRedactor.Empty);
-        EventStore = new SqliteHarnessEventStore(Options, PayloadStore,
-            new SessionWorkStateStore(Options, new SessionWorkStateCryptography(_keyStore)));
+        WorkStates = new SessionWorkStateStore(Options, new SessionWorkStateCryptography(_keyStore));
+        EventStore = new SqliteHarnessEventStore(Options, PayloadStore, WorkStates);
     }
 
     public static readonly DateTimeOffset Timestamp =
         new(2026, 8, 24, 1, 2, 3, TimeSpan.Zero);
 
     public string RootPath { get; }
+
+    public SessionWorkStateStore WorkStates { get; }
 
     public HarnessSqliteOptions Options { get; }
 

@@ -23,7 +23,7 @@ public static class SessionWorkStateCodec
             state.UserConstraints, state.EarlierUserIntent, state.EarlierUserIntentOmitted,
             state.HasUnrepresentedReceipts,
             state.Tasks, state.ObservedFiles, state.Verifications,
-            state.Blocker, state.NextAction);
+            state.Blocker, state.NextAction, state.Objective);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
         if (bytes.Length > SessionWorkState.MaximumUtf8Bytes)
             throw new ArgumentException(SessionWorkState.AggregateCapMessage, nameof(state));
@@ -39,7 +39,10 @@ public static class SessionWorkStateCodec
         {
             using var parsed = JsonDocument.Parse(bytes.ToArray());
             ValidateUniqueProperties(parsed.RootElement);
-            ValidateFields(parsed.RootElement, RootFields);
+            ValidateFields(parsed.RootElement,
+                parsed.RootElement.ValueKind == JsonValueKind.Object && parsed.RootElement.TryGetProperty("objective", out _)
+                    ? RootFieldsWithObjective
+                    : RootFields);
             var document = JsonSerializer.Deserialize<WorkStateDocument>(bytes, JsonOptions)
                 ?? throw new InvalidDataException("Work state is empty.");
             if (document.FormatVersion != FormatVersion)
@@ -51,7 +54,7 @@ public static class SessionWorkStateCodec
                 document.EarlierUserIntent, document.EarlierUserIntentOmitted,
                 document.HasUnrepresentedReceipts, document.Tasks,
                 document.ObservedFiles,
-                document.Verifications, document.Blocker, document.NextAction);
+                document.Verifications, document.Blocker, document.NextAction, document.Objective);
         }
         catch (InvalidDataException) { throw; }
         catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException or NullReferenceException)
@@ -81,6 +84,10 @@ public static class SessionWorkStateCodec
         "sourceEventId", "userGoal", "userConstraints", "earlierUserIntent", "earlierUserIntentOmitted", "hasUnrepresentedReceipts",
         "tasks", "observedFiles", "verifications", "blocker", "nextAction",
     ];
+
+    // The session goal (ADR 0069) is written only when set, so documents stored before it,
+    // and states without one, keep the exact field set above.
+    private static readonly string[] RootFieldsWithObjective = [.. RootFields, "objective"];
 
     private static void ValidateFields(JsonElement root, IReadOnlyCollection<string> required)
     {
@@ -124,5 +131,6 @@ public static class SessionWorkStateCodec
         IReadOnlyList<SessionWorkItem> Tasks,
         IReadOnlyList<SessionObservedFile> ObservedFiles,
         IReadOnlyList<SessionVerificationRecord> Verifications,
-        SessionWorkFact? Blocker, SessionWorkFact? NextAction);
+        SessionWorkFact? Blocker, SessionWorkFact? NextAction,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SessionWorkItem? Objective);
 }

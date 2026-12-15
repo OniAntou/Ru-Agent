@@ -467,6 +467,12 @@ public sealed partial class AgentCommands
             }
             if (slashCmd is "/subagents" && !await RequireSavedSessionAsync().ConfigureAwait(false)) return true;
 
+            if (slashCmd == "/goal")
+            {
+                await ShowGoalAsync(cancellationToken).ConfigureAwait(false);
+                return true;
+            }
+
             if (slashCmd == "/tasks")
             {
                 await ShowTasksAsync(arg, cancellationToken).ConfigureAwait(false);

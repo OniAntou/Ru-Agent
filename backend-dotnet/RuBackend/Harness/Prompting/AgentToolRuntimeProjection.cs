@@ -12,7 +12,8 @@ public readonly record struct AgentToolRuntimeAvailability(
     bool ComputerUseEnabled = false,
     bool ProviderWebSearch = false,
     bool AdvisorEnabled = false,
-    bool BrowserEnabled = false);
+    bool BrowserEnabled = false,
+    bool GoalEnabled = false);
 
 public static class AgentToolRuntimeProjection
 {
@@ -37,6 +38,8 @@ public static class AgentToolRuntimeProjection
                 "browser" => availability.BrowserEnabled && availability.ChildRole is null,
                 // Advertised only for a root run that pinned the advisor marker (ADR 0047).
                 "advisor" => availability.AdvisorEnabled && availability.ChildRole is null,
+                // Advertised only for a root run that pinned the goal marker (ADR 0069).
+                "goal" => availability.GoalEnabled && availability.ChildRole is null,
                 _ => true,
             })
             .ToArray();

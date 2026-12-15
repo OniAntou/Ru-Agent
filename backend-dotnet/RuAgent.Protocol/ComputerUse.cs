@@ -45,10 +45,10 @@ public static class ComputerActions
     /// <summary>
     /// Actions whose optional or required <c>app</c> names the window they act on. A foreground
     /// screenshot or pointer action that names <c>app</c> uses that app's window frame (ADR 0067
-    /// decision 4).
+    /// decision 4). A wait that names <c>app</c> reports whether the user acted in it.
     /// </summary>
     public static bool NamesApp(string? action) =>
-        action is Focus or Inspect or Type or Key or SetValue or Perform or Screenshot or Click or Move or Drag or Scroll;
+        action is Focus or Inspect or Type or Key or SetValue or Perform or Screenshot or Click or Move or Drag or Scroll or Wait;
 
     /// <summary>Actions that require <c>app</c> in every mode.</summary>
     public static bool RequiresApp(string? action) => action is Focus or Inspect or SetValue or Perform;

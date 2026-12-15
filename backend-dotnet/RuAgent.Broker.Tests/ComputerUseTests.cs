@@ -1362,6 +1362,27 @@ public sealed class ComputerUseTests
     }
 
     [Fact]
+    public async Task Wait_with_app_reports_whether_the_user_acted_there_without_clearing_the_check()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var activity = new FakeActivity();
+        var service = Service(desktop, activity: activity);
+        await Grant(service, "notepad.exe");
+        JsonObject Wait() => Args("wait", new JsonObject { ["app"] = "notepad.exe", ["ms"] = 100 });
+        await service.ExecuteAsync(Run, Session, false, true, Args("screenshot", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+
+        Assert.False((await service.ExecuteAsync(Run, Session, false, true, Wait(), CancellationToken.None)).Output["user_acted"]!.GetValue<bool>());
+        activity.UserActsIn(notepad.ProcessId);
+        var waited = await service.ExecuteAsync(Run, Session, false, true, Wait(), CancellationToken.None);
+        Assert.Equal(("notepad.exe", true), (waited.Output["app"]!.GetValue<string>(), waited.Output["user_acted"]!.GetValue<bool>()));
+        Assert.Equal("computer_user_in_window", (await service.ExecuteAsync(Run, Session, false, true,
+            Args("type", new JsonObject { ["app"] = "notepad.exe", ["text"] = "a" }), CancellationToken.None)).ErrorCode);
+        Assert.Equal("computer_app_not_granted", (await service.ExecuteAsync(Run, Session, false, true,
+            Args("wait", new JsonObject { ["app"] = "mspaint.exe", ["ms"] = 100 }), CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
     public async Task An_app_the_run_never_looked_at_counts_from_the_run_start()
     {
         var notepad = Window("notepad.exe", Primary);
@@ -1428,14 +1449,17 @@ public sealed class ComputerUseTests
                 new ElementActions(["toggle"], Toggled: true)),
             new DesktopElement("Slider", "Zoom", new PixelRect(10, 90, 310, 120), false, true, "1.3",
                 new ElementActions(["set_range"], Minimum: 10, Maximum: 500, Value: 100)),
-            new DesktopElement("Pane", "", new PixelRect(400, 400, 500, 500), false, true, "1.4", new ElementActions(["invoke"])),
+            new DesktopElement("ListItem", "Shown", new PixelRect(400, 400, 500, 500), false, true, "1.4", new ElementActions(["scroll_into_view"])),
+            new DesktopElement("ListItem", "Clipped", new PixelRect(10, 680, 110, 740), false, true, "1.5", new ElementActions(["select", "scroll_into_view"])),
         ]);
         var service = Service(desktop);
         await Grant(service, "notepad.exe");
 
         var inspect = await service.ExecuteAsync(Run, Session, false, false, Args("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
         var listed = inspect.Output["elements"]!.AsArray();
-        Assert.Equal("[\"select\",\"expand\",\"scroll_into_view\"]", listed[0]!["actions"]!.ToJsonString());
+        // scroll_into_view is listed only for an element partly out of view; perform still accepts it.
+        Assert.Equal("[\"select\",\"expand\"]", listed[0]!["actions"]!.ToJsonString());
+        Assert.False(listed[3]!.AsObject().ContainsKey("actions"));
         Assert.False(listed[0]!["expanded"]!.GetValue<bool>());
         Assert.True(listed[1]!["toggled"]!.GetValue<bool>());
         Assert.Equal((10d, 500d, 100d), (listed[2]!["min"]!.GetValue<double>(), listed[2]!["max"]!.GetValue<double>(), listed[2]!["value"]!.GetValue<double>()));
@@ -1455,6 +1479,8 @@ public sealed class ComputerUseTests
         Assert.Null((await service.ExecuteAsync(Run, Session, false, false, Perform("e1", "add_to_selection"), CancellationToken.None)).ErrorCode);
         Assert.Null((await service.ExecuteAsync(Run, Session, false, false, Perform("e3", "set_range", 250), CancellationToken.None)).ErrorCode);
         Assert.Equal("perform:1.3:set_range:250", desktop.BackgroundCalls[^1]);
+        Assert.Equal("[\"select\",\"scroll_into_view\"]", listed[4]!["actions"]!.ToJsonString());
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, false, Perform("e1", "scroll_into_view"), CancellationToken.None)).ErrorCode);
 
         var calls = desktop.BackgroundCalls.Count;
         Assert.Equal("computer_operation_unsupported", (await service.ExecuteAsync(Run, Session, false, false, Perform("e2", "invoke"), CancellationToken.None)).ErrorCode);

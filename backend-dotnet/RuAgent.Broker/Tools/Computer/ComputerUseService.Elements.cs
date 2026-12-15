@@ -57,6 +57,11 @@ public sealed partial class ComputerUseService
     private static bool ChangesOnly(JsonObject arguments) =>
         arguments["changes"] is JsonValue value && value.TryGetValue<bool>(out var changes) && changes;
 
+    /// <summary>Whether all four corners of <paramref name="bounds"/> are visible.</summary>
+    private static bool FullyVisible(PixelRect bounds, Func<int, int, bool> visible) =>
+        visible(bounds.Left, bounds.Top) && visible(bounds.Right - 1, bounds.Top)
+        && visible(bounds.Left, bounds.Bottom - 1) && visible(bounds.Right - 1, bounds.Bottom - 1);
+
     /// <summary>
     /// Lists the visible elements worth listing with their IDs into <paramref name="output"/>, in
     /// the given frame. With <paramref name="changesOnly"/>, returns the elements added, changed or
@@ -105,7 +110,10 @@ public sealed partial class ComputerUseService
             if (!element.Enabled) entry["enabled"] = false;
             if (element.Actions is { } actions)
             {
-                entry["actions"] = new JsonArray(actions.Operations.Select(operation => (JsonNode)operation).ToArray());
+                // scroll_into_view is listed only where it can help: part of the element is out of view.
+                var operations = actions.Operations.Where(operation =>
+                    operation != ComputerOperations.ScrollIntoView || !FullyVisible(element.Bounds, visible)).ToArray();
+                if (operations.Length > 0) entry["actions"] = new JsonArray(operations.Select(operation => (JsonNode)operation).ToArray());
                 if (actions.Toggled is { } toggled) entry["toggled"] = toggled;
                 if (actions.Expanded is { } expanded) entry["expanded"] = expanded;
                 if (actions.Minimum is { } minimum && actions.Maximum is { } maximum)

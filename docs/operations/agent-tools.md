@@ -1288,8 +1288,10 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
     `collapse` that applies.
   - **Read cost.** Actions are read only for the elements an inspect may list, at most 300.
     Each takes about 3 ms, so up to about one second.
-  - **`scroll_into_view`.** It helps an item that is only partly visible. Items scrolled fully
-    out of view are offscreen, so `inspect` does not list them.
+  - **`scroll_into_view`.** It helps an item that is only partly visible, so `inspect` lists it
+    only when a corner of the element is out of view. `perform` still accepts it on any element
+    that supports it. Items scrolled fully out of view are offscreen, so `inspect` does not list
+    them.
   - **`perform`.** It takes `app`, `element` and `operation`, plus `value` for `set_range`, and
     runs that operation through UI Automation on the element, found again by its runtime id. It
     always runs in the background (`mode=foreground` is refused), so a covered window works.
@@ -1335,7 +1337,10 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
   - **Minimized windows.** When an app Ru acted in turns up minimized,
     `computer_window_minimized` says the user may have minimized it to stop Ru there.
 - `wait` pauses for `ms` (100 to 10,000, default 1,000) and reports the focused app, with its
-  title only when the app has access. The stop hotkey ends a wait at once.
+  title only when the app has access. The stop hotkey ends a wait at once. With `app`, a granted
+  app, it also reports `user_acted`: whether the user typed or clicked in that app since Ru last
+  observed it. This does not count as observing, so input still needs a new screenshot or
+  inspect after the user acted.
 - `zoom` takes `x`, `y`, `w`, `h` (at least 8 px each) in pixels of a monitor's latest
   screenshot and returns that region at up to full physical resolution, to read small text on
   a high-resolution monitor. It needs a screenshot first and

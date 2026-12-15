@@ -736,7 +736,7 @@ public sealed partial class PolicyContextFactory
         if (!ComputerActions.NamesApp(op) && !background)
         {
             throw new PolicyContextException("malformed_call",
-                hint: "app is only valid with focus, inspect, screenshot, click, move, drag, scroll, type, key, set_value and perform.");
+                hint: "app is only valid with focus, inspect, screenshot, click, move, drag, scroll, type, key, set_value, perform and wait.");
         }
 
         return ComputerProtectedApps.Normalize(OptionalText(arguments, "app"))

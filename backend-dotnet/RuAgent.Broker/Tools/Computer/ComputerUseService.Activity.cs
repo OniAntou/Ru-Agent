@@ -70,16 +70,27 @@ public sealed partial class ComputerUseService
     {
         lock (_gate)
         {
-            if (!EnsureWatch()) throw ActivityUnavailable();
-            var baseline = _observedAt.TryGetValue(target.ProcessId, out var seen) ? seen : _runMark;
-            var acted = baseline is { } since ? _activity.ActedSince((uint)target.ProcessId, since) : null;
-            if (acted is null) throw ActivityUnavailable();
-            if (acted.Value)
+            var acted = UserActedSinceLook(target) ?? throw ActivityUnavailable();
+            if (acted)
                 throw new ComputerUseException("computer_user_in_window",
                     $"The user typed or clicked in {target.AppName} since you last looked at it, so nothing was sent. Take a new " +
                     $"screenshot or inspect of {target.AppName} and continue from what they left: do not redo what they changed, " +
                     "closed or undid, and ask the user before changing what they are working on.");
             _actedApps.Add(target.AppName);
+        }
+    }
+
+    /// <summary>
+    /// Whether the user typed or clicked in the target's app since Ru last observed it, or since the
+    /// run started when it never did; null when the watch cannot tell. Moves no baseline.
+    /// </summary>
+    private bool? UserActedSinceLook(DesktopWindow target)
+    {
+        lock (_gate)
+        {
+            if (!EnsureWatch()) return null;
+            var baseline = _observedAt.TryGetValue(target.ProcessId, out var seen) ? seen : _runMark;
+            return baseline is { } since ? _activity.ActedSince((uint)target.ProcessId, since) : null;
         }
     }
 

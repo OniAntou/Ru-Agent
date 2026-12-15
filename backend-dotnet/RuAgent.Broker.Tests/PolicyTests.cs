@@ -1374,6 +1374,7 @@ public sealed partial class PolicyEvaluationTests
         {
             ["action"] = "perform", ["app"] = "RuApp", ["element"] = "e1", ["operation"] = "invoke",
         }).ReasonCode);
+        Assert.Equal("computer_app_protected", Evaluate(new JsonObject { ["action"] = "wait", ["app"] = "RuApp" }).ReasonCode);
         Assert.Equal(new[] { "notepad.exe" }, factory.Create("computer", "1.0.0", new JsonObject
         {
             ["action"] = "set_value", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1, ["text"] = "hi",

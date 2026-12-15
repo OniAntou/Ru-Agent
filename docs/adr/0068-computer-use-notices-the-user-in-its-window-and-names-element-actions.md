@@ -165,7 +165,9 @@ These are guidance, not enforcement. The model can still undo its own typing.
   events). ADR 0067's re-read-and-compare is correct. Revisit only if `changes: true` is
   measured to be slow.
 - **`scroll_into_view` for items outside the view.** The reader skips offscreen elements, so
-  the operation helps only items that are partly visible.
+  the operation helps only items that are partly visible. After the live test on 2026-12-15
+  showed it on nearly every element, `inspect` lists it only when a corner of the element is out
+  of view.
 - **Pointer-free `foregroundChanged`.** Background actions already report `focus_taken` and
   `focus_restored`.
 

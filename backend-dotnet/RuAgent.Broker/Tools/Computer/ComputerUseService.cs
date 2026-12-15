@@ -956,9 +956,18 @@ public sealed partial class ComputerUseService
             throw new ComputerUseException("computer_arguments_invalid",
                 $"ms must be between {ComputerLimits.MinWaitMilliseconds} and {ComputerLimits.MaxWaitMilliseconds}.");
         // The stop hotkey cancels this token, so a wait never outlives the user's stop.
+        // A named app is checked before the wait, so a wrong name fails at once.
+        var app = Text(arguments, "app") is null ? null : RequiredApp(arguments, ComputerActions.Wait);
+        var watched = app is null ? null : GrantedTopWindow(sessionId, fullAccess, app);
         cancellationToken.WaitHandle.WaitOne(milliseconds);
         cancellationToken.ThrowIfCancellationRequested();
         var output = new JsonObject { ["action"] = ComputerActions.Wait, ["waited_ms"] = milliseconds };
+        if (watched is not null)
+        {
+            // Reports without moving the baseline: input still needs a new look after the user acted.
+            output["app"] = watched.AppName;
+            if (UserActedSinceLook(watched) is { } acted) output["user_acted"] = acted;
+        }
         if (_desktop.ForegroundWindow() is { } foreground)
         {
             output["focused_app"] = foreground.AppName;

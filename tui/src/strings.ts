@@ -74,6 +74,17 @@ export const S = {
     bridgeClosed: (detail: string) => `The bridge closed: ${detail}`,
     runFailed: "The run failed.",
   },
+  subagent: {
+    label: "Subagent",
+    background: "background",
+    count: (n: number) => `${n} subagent${n === 1 ? "" : "s"}`,
+    waiting: "waiting",
+    phase: { running: "working", waiting: "waiting", done: "done", failed: "failed", stopped: "stopped" } as Record<string, string>,
+    working: "Still working; its result shows here when it is done.",
+    loading: "Reading the result…",
+    unread: "The result could not be read.",
+    none: "No result to show.",
+  },
   notes: {
     tooManyImages: (n: number) => `A prompt carries at most ${n} images; this one is not attached.`,
     trustDeclined: "Workspace trust declined.",

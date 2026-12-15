@@ -1254,3 +1254,73 @@ test("the composer and a panel paint no fill of their own, not even behind their
   const field = spans[spans.findIndex((s) => s.text.includes("⌕")) + 1]!
   expect(hexOf(field.bg)).toBe(T.bg)
 })
+
+// --- subagents ---------------------------------------------------------------------
+
+/** A subagent.list child: one attempt that started `ago` ms back, ended when it has a result. */
+function child(id: string, role: string, task: string, status: string, ago: number, opts: { detached?: boolean; result?: boolean } = {}) {
+  const at = (ms: number) => new Date(Date.now() - ms).toISOString()
+  return {
+    agent_id: id, role, task, canceled: false, detached: opts.detached ?? false, profile: null,
+    attempts: [{ run_id: `run_${id}`, attempt_number: 1, status, version: 1, provider_id: "openai", model: "gpt-c", protocol: "responses",
+      deadline_at: null, created_at: at(ago), admitted_at: at(ago), ended_at: opts.result ? at(0) : null,
+      usage: { model_steps: 3, reported_steps: 3, input_tokens: 15_000, output_tokens: 3_400, total_tokens: 18_400, is_complete: true } }],
+    results: opts.result ? [{ result_version: 1, run_id: `run_${id}`, status: "completed", code: null, apply_status: null, applied_files: null, acknowledged: false, user_action: null }] : [],
+  }
+}
+
+test("a spawned subagent takes its spawn row's place, and the strip counts it while it works", async () => {
+  const { t, f, rpc } = await running(110)
+  rpc.subagents.push(child("agent_a1", "coding", "Fix the failing parser tests", "running", 5_000))
+  f.activity({ activity_id: "sp1", kind: "status", state: "started", tool_display: "Spawn subagent" })
+  f.activity({ activity_id: "sp1", kind: "status", state: "completed", tool_display: "Spawn subagent", duration_ms: 20 })
+  const frame = await frameWith(t, "coding · Fix the failing parser tests")
+  expect(frame).not.toContain("Spawn subagent")
+  expect(frame).toContain("1 subagent")
+  expect(frame).toContain("working")
+
+  rpc.subagents[0] = child("agent_a1", "coding", "Fix the failing parser tests", "completed", 9_000, { result: true })
+  rpc.subagentResults.agent_a1 = "Fixed the off-by-one in parseArgs; the three tests pass."
+  f.subagentChanged()
+  // The hint is read after a short settle.
+  let done = ""
+  for (let n = 0; n < 100 && (!done || done.includes("1 subagent")); n++) {
+    await Bun.sleep(20)
+    await t.renderOnce()
+    done = t.captureCharFrame()
+  }
+  expect(done).not.toContain("1 subagent")
+  expect(done).toContain("18k tok")
+  await t.mockMouse.click(6, rowOf(done, "Fix the failing parser tests"))
+  const opened = await frameWith(t, "Fixed the off-by-one in parseArgs")
+  expect(opened).toContain("gpt-c")
+})
+
+test("a child that waits for approval shows so in its row and the strip", async () => {
+  const { t, f, rpc } = await running(110)
+  rpc.subagents.push(child("agent_b1", "review", "Check the RPC docs", "waiting_approval", 2_000, { detached: true }))
+  f.activity({ activity_id: "sp2", kind: "status", state: "completed", tool_display: "Spawn subagent", duration_ms: 20 })
+  const frame = await frameWith(t, "review · Check the RPC docs")
+  expect(frame).toContain("background")
+  expect(frame.split("\n").filter((l) => l.includes("waiting")).length).toBeGreaterThanOrEqual(2)
+})
+
+test("a reopened session's spawn rows show the children they spawned", async () => {
+  const { t, rpc } = await setup(110, 30)
+  rpc.subagents.push(child("agent_c1", "coding", "Survey the theme code", "completed", 60_000, { result: true }))
+  rpc.turns = [{
+    run_id: "run_old",
+    items: [
+      { type: "user", text: "survey it" },
+      { type: "activity", activity: { activity_id: "act_s", kind: "status", state: "completed", tool_display: "Spawn subagent", duration_ms: 30 } },
+      { type: "end", status: "completed", error_code: null, started_at: "2026-12-12T10:00:00Z", ended_at: "2026-12-12T10:01:00Z" },
+    ],
+  }]
+  await openPanel(t, "/sessions", "Fix the parser")
+  t.mockInput.pressEnter()
+  const frame = await frameWith(t, "coding · Survey the theme code")
+  expect(frame).not.toContain("Spawn subagent")
+  expect(rpc.calls.find((c) => c.method === "subagent.list")?.params.runId).toBe("run_old")
+  // A reopened session follows no live root: no strip.
+  expect(frame).not.toContain("⑂")
+})

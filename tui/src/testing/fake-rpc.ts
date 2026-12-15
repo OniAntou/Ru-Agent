@@ -16,6 +16,11 @@ export function fakeRpc() {
   // Settings the fake Host keeps, so a read after a save sees the save.
   let model = "gpt-b"
   const rpc = {
+    /** What subagent.list answers for any root, and subagent.get's result text by agent id. */
+    subagents: [] as any[],
+    subagentResults: {} as Record<string, string>,
+    /** Replayed turns that replace the default one. */
+    turns: undefined as any[] | undefined,
     /** What image.paste finds on the clipboard; null when it holds no image. */
     clipboardImage: null as string | null,
     /** Answer session.get without turns, as a bridge before them did. */
@@ -30,7 +35,7 @@ export function fakeRpc() {
     },
     initialize: async () => ({
       protocolVersion: 1,
-      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start", "run.output", "run.usage", "settings.get", "settings.fallback.set", "settings.compaction.set", "settings.webSearch.set", "advisor.set", "image.paste", "image.check"],
+      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start", "run.output", "run.usage", "settings.get", "settings.fallback.set", "settings.compaction.set", "settings.webSearch.set", "advisor.set", "image.paste", "image.check", "subagent.list", "subagent.get"],
     }),
     close: async () => {},
     async request(method: string, params: any = {}) {
@@ -40,6 +45,10 @@ export function fakeRpc() {
           return { ready: true, base_url: "http://127.0.0.1:1/" }
         case "run.start":
           return { run_id: "run_" + "a".repeat(32), session_id: "s1", status: "running" }
+        case "subagent.list":
+          return { root_run_id: params.runId, root_status: "running", snapshot_id: "s", agents: rpc.subagents, preparations: [], unavailable_attempts: 0 }
+        case "subagent.get":
+          return { root_run_id: params.runId, agent: {}, result: { result_version: 1, text: rpc.subagentResults[params.agentId] ?? "", offset: 0, total_bytes: 1, next_offset: null } }
         case "image.paste":
           if (!rpc.clipboardImage) throw new Error("clipboard_has_no_image: copy a screenshot or an image file first.")
           return { path: rpc.clipboardImage, name: rpc.clipboardImage.split(/[\\/]/).pop() }
@@ -137,7 +146,7 @@ export function fakeRpc() {
             speed: 128.9,
             turns: rpc.withoutTurns
               ? undefined
-              : [
+              : rpc.turns ?? [
                   {
                     run_id: "run_old",
                     items: [
@@ -171,6 +180,7 @@ export function frames(rpc: FakeRpc) {
     output: (text: string) => transient("tool.output.delta", { text, model_step_id: null, execution_id: "exec_" + "f".repeat(32) }),
     preview: (activity_id: string, text: string, reset = false) =>
       transient("agent.reasoning_preview", { activity_id, text, reset, model_step_id: "step_" + "b".repeat(32) }),
+    subagentChanged: () => transient("subagent.changed", { root_run_id: "run_" + "a".repeat(32), agents: [] }),
     usage: (used: number, max: number) => transient("agent.usage_estimate", { estimated_input_tokens: used, max_prompt_tokens: max }),
     event: (e: object) => rpc.emit("run.event", { subscription_id: "sub_1", sequence: seq++, ...e }),
   }

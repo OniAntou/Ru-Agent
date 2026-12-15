@@ -3,7 +3,7 @@ import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { basename } from "node:path"
 import type { KeyBinding, ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
-import type { Activity, ChatController, ChatState, Entry } from "./chat"
+import type { Activity, ChatController, ChatState, Entry, Subagent } from "./chat"
 import { groupLooks, hideBarePlans } from "./activity"
 import { decodeEditPreview, lineDiff } from "./diff"
 import { highlightLines, type Kind, simpleLines, treeSitterType } from "./highlight"
@@ -87,7 +87,11 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       else next.delete(id)
       return next
     })
-    if (opening) void chat.loadThinking(id)
+    if (opening) {
+      void chat.loadThinking(id)
+      const agentId = chat.state.entries.find((e) => e.id === id)?.agentId
+      if (agentId) void chat.loadSubagentResult(agentId)
+    }
   }
   // After a provider row: its key prompt or browser sign-in, shown in the panel's place.
   const [providerStep, setProviderStep] = useState<ProviderStep | null>(null)
@@ -208,7 +212,11 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
     // A stray enter must not grant anything: the cards start on deny / don't trust.
     setChoice(state.phase === "approval" ? 2 : 1)
   }, [state.phase])
-  const live = state.phase === "running" || state.phase === "connecting" || hasLiveRow(state)
+  // The followed root's children that still work: the strip over the composer names them.
+  const working = Object.values(state.subagents ?? {}).filter(
+    (s) => s.rootRunId === state.subagentRoot && (s.phase === "running" || s.phase === "waiting"),
+  )
+  const live = state.phase === "running" || state.phase === "connecting" || hasLiveRow(state) || working.length > 0
   const tick = useTick(live)
 
   // A theme change rewrites T; this re-renders everything that reads it.
@@ -369,6 +377,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                 latestPlan={e.id === latestPlan}
                 open={openRows.has(e.id)}
                 onToggle={toggleRow}
+                subagent={e.agentId ? state.subagents?.[e.agentId] : undefined}
               />
             ))}
           </scrollbox>
@@ -385,6 +394,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
           alignSelf="center"
         >
           {state.phase === "running" && <LiveLine state={state} tick={tick} />}
+          {working.length > 0 && <SubagentStrip working={working} tick={tick} width={home ? Math.min(width, HOME_WIDTH) : width} />}
           {state.phase === "approval" && state.approval && <ApprovalCard state={state} choice={choice} />}
           {state.phase === "trust" && <TrustCard workspace={chat.workspace} choice={choice} />}
           {providerStep ? (
@@ -668,6 +678,102 @@ function LiveLine({ state, tick }: { state: ChatState; tick: number }) {
   )
 }
 
+/** A child's time so far, or its whole time once it ended. */
+const subElapsed = (s: Subagent) =>
+  s.startedAt === undefined ? undefined : Math.max(0, (s.endedAt ?? Date.now()) - s.startedAt)
+
+const SUB_MARK: Record<Subagent["phase"], () => string> = {
+  running: () => T.cyan,
+  waiting: () => T.warn,
+  done: () => T.ok,
+  failed: () => T.err,
+  stopped: () => T.faint,
+}
+
+/** Over the composer while children work: how many, and each one's role, task and time or wait. */
+function SubagentStrip({ working, tick, width }: { working: Subagent[]; tick: number; width: number }) {
+  const head = `⑂ ${S.subagent.count(working.length)}`
+  // Children past the row's width are counted, not cut mid-name.
+  let room = width - 6 - head.length
+  const parts: { s: Subagent; task: string; tail: string }[] = []
+  for (const s of working) {
+    const ms = subElapsed(s)
+    const tail = s.phase === "waiting" ? S.subagent.waiting : ms !== undefined ? fmtDuration(Math.floor(ms / 1000) * 1000) : ""
+    const fixed = 5 + s.role.length + 1 + tail.length + 2
+    const task = fitEnd(s.task, Math.min(28, room - fixed))
+    if (room - fixed - task.length < 0 || task.length < 4) break
+    room -= fixed + task.length
+    parts.push({ s, task, tail })
+  }
+  const more = working.length - parts.length
+  return (
+    <box height={1} paddingLeft={1}>
+      <text wrapMode="none" truncate>
+        <span fg={T.muted}>{head}</span>
+        {parts.map(({ s, task, tail }) => (
+          <span key={s.agentId}>
+            <span fg={SUB_MARK[s.phase]()}>{`   ${s.phase === "running" ? SPINNER[tick % SPINNER.length] : "●"} `}</span>
+            <span fg={T.muted}>{s.role}</span>
+            <span fg={T.faint}>{` ${task}  `}</span>
+            <span fg={s.phase === "waiting" ? T.warn : T.faint}>{tail}</span>
+          </span>
+        ))}
+        {more > 0 ? <span fg={T.faint}>{`   +${more}`}</span> : null}
+      </text>
+    </box>
+  )
+}
+
+/**
+ * A delegated child in the transcript, where its spawn row was: role and task, how it stands, and
+ * opened, its model and its result. Read-only, as the Host allows a user.
+ */
+function SubagentRow({ sub, gap, tick, open, onToggle }: { sub: Subagent; gap: number; tick: number; open: boolean; onToggle: () => void }) {
+  const width = useContext(WidthContext)
+  const ms = subElapsed(sub)
+  const meta = [
+    sub.phase === "done" ? "" : S.subagent.phase[sub.phase],
+    ms !== undefined ? fmtDuration(Math.floor(ms / 1000) * 1000) : "",
+    sub.tokens ? `${fmtTokens(sub.tokens)} tok` : "",
+  ].filter(Boolean).join("  ·  ")
+  const label = S.subagent.label
+  const tag = sub.detached ? `  ${S.subagent.background}` : ""
+  const room = width - 4 - 2 - label.length - 2 - sub.role.length - 3 - tag.length - (meta ? meta.length + 2 : 0) - 3
+  const mark = sub.phase === "running" ? SPINNER[tick % SPINNER.length]! : "●"
+  const result = sub.result
+  const body =
+    sub.phase === "running" || sub.phase === "waiting" ? S.subagent.working
+    : result?.load === "loading" ? S.subagent.loading
+    : result?.load === "failed" ? S.subagent.unread
+    : result?.text ?? (sub.resultVersion === undefined ? S.subagent.none : S.subagent.loading)
+  return (
+    <box marginTop={gap} flexDirection="column" paddingLeft={2} onMouseDown={onToggle}>
+      <box flexDirection="row" justifyContent="space-between" height={1}>
+        <text wrapMode="none" truncate flexShrink={1} minWidth={0}>
+          <span fg={SUB_MARK[sub.phase]()}>{open ? "▾ " : `${mark} `}</span>
+          <span fg={T.text}>
+            <strong>{label}</strong>
+          </span>
+          <span fg={T.muted}>{`  ${sub.role} · `}</span>
+          <span fg={T.muted}>{fitEnd(sub.task, Math.max(8, room))}</span>
+          {tag ? <span fg={T.faint}>{tag}</span> : null}
+        </text>
+        <text fg={sub.phase === "failed" ? T.err : sub.phase === "waiting" ? T.warn : T.faint} flexShrink={0} paddingLeft={2}>
+          {meta}
+        </text>
+      </box>
+      {open ? (
+        <box marginLeft={1} paddingLeft={2} border={["left"]} borderStyle="single" borderColor={T.line} flexDirection="column">
+          <text fg={T.faint}>{[sub.model, sub.tokens ? `${fmtTokens(sub.tokens)} tokens` : ""].filter(Boolean).join("  ·  ") || " "}</text>
+          <text fg={result?.text ? T.text : T.faint} wrapMode="word">
+            {body}
+          </text>
+        </box>
+      ) : null}
+    </box>
+  )
+}
+
 // --- transcript --------------------------------------------------------------
 
 /** The home screen's composer width at most, so it reads as one line on a wide terminal. */
@@ -719,7 +825,9 @@ function Row({
   latestPlan,
   open,
   onToggle,
+  subagent,
 }: {
+  subagent?: Subagent
   entry: Entry
   prev?: Entry
   syntax: SyntaxStyle
@@ -753,6 +861,8 @@ function Row({
     case "thinking":
       return <ThinkingRow entry={entry} gap={prev ? 1 : 0} tick={tick} open={open} onToggle={onToggle} />
     case "activity":
+      // A spawn row the list has named stands for its child.
+      if (subagent) return <SubagentRow sub={subagent} gap={gap} tick={tick} open={open} onToggle={() => onToggle(entry.id)} />
       return (
         <ActivityRow act={entry.act!} gap={gap} tick={tick} showPlan={latestPlan} open={open} onToggle={() => onToggle(entry.id)} />
       )

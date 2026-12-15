@@ -45,6 +45,31 @@ export interface Entry {
    * reading it went. The text itself is in `text`.
    */
   reasoning?: { runId: string; payloadId: string; load?: "loading" | "failed" | "full" }
+  /** A spawn row: the root run that spawned it, and the child it became once the list names it. */
+  spawnRun?: string
+  agentId?: string
+}
+
+/** The tool display of an agent_spawn row; its row stands for the child it spawned. */
+export const SPAWN_LABEL = "Spawn subagent"
+
+export type SubPhase = "running" | "waiting" | "done" | "failed" | "stopped"
+/** One delegated child as subagent.list reports it. Read-only: the main agent alone controls it. */
+export interface Subagent {
+  agentId: string
+  rootRunId: string
+  role: string
+  task: string
+  phase: SubPhase
+  detached: boolean
+  /** The latest attempt's pinned model, its total tokens, and when it was admitted and ended (ms). */
+  model?: string
+  tokens?: number
+  startedAt?: number
+  endedAt?: number
+  resultVersion?: number
+  /** The result text, read on demand. */
+  result?: { load: "loading" | "failed" | "full"; text?: string }
 }
 export type Phase = "connecting" | "idle" | "running" | "approval" | "trust" | "closed"
 export interface Approval {
@@ -79,6 +104,10 @@ export interface ChatState {
   /** Estimated prompt size against the model's window, from agent.usage_estimate. */
   context?: { used: number; max: number }
   runStartedAt?: number
+  /** Every child seen in this session, by agent id. */
+  subagents?: Record<string, Subagent>
+  /** The root run whose children the status strip follows. */
+  subagentRoot?: string
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -185,6 +214,8 @@ export class ChatController {
   /** Methods the bridge advertised; an older Ru lacks the settings ones. */
   private methods = new Set<string>()
   private queued?: { prompt: string; images: string[] }
+  private subagentTimer?: ReturnType<typeof setTimeout>
+  private subagentPoll?: ReturnType<typeof setInterval>
   state: ChatState
 
   constructor(workspace: string, rpc = new RpcClient(), preset: "plan" | "standard" = "standard") {
@@ -232,7 +263,8 @@ export class ChatController {
     this.activityEntries.clear()
     this.pendingPreviews.clear()
     this.stepEntries.clear()
-    this.set({ sessionId: undefined, sessionTitle: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, speed: undefined, cost: undefined, costUnknown: undefined, context: undefined })
+    clearInterval(this.subagentPoll)
+    this.set({ sessionId: undefined, sessionTitle: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, speed: undefined, cost: undefined, costUnknown: undefined, context: undefined, subagents: undefined, subagentRoot: undefined })
     return true
   }
 
@@ -409,6 +441,7 @@ export class ChatController {
     this.activityEntries.clear()
     this.pendingPreviews.clear()
     this.stepEntries.clear()
+    clearInterval(this.subagentPoll)
     // Turns carry the tool rows; a bridge or record without them leaves the plain messages.
     const rows: Omit<Entry, "id">[] = Array.isArray(history.turns)
       ? replayRows(history.turns)
@@ -420,6 +453,8 @@ export class ChatController {
       runId: undefined,
       workspace: session.workspace_path || this.state.workspace,
       entries,
+      subagents: undefined,
+      subagentRoot: undefined,
       tokens: { input: 0, output: 0 },
       // The speed the session last ran at; the next timed request replaces it.
       speed: typeof history.speed === "number" && history.speed > 0 ? Math.round(history.speed) : undefined,
@@ -433,6 +468,11 @@ export class ChatController {
     })
     this.push("note", S.notes.resumed(history.title || session.title || session.id, history.hidden ?? 0))
     if (session.is_agent_running) this.push("note", S.notes.runningElsewhere)
+    // The children each replayed run spawned, for its spawn rows; the newest runs first.
+    if (this.supports("subagent.list")) {
+      const roots = [...new Set(entries.flatMap((e) => (e.spawnRun ? [e.spawnRun] : [])))].slice(-8)
+      for (const root of roots) await this.refreshSubagents(root, false)
+    }
   }
 
   /** Whether a prompt typed now would be taken: sent, steered or queued. */
@@ -594,6 +634,9 @@ export class ChatController {
         return this.onToolOutput(inner)
       case "agent.reasoning_preview":
         return this.onReasoningPreview(inner)
+      case "subagent.changed":
+        // A hint only: the list is what counts, and it is read once the hints settle.
+        return this.scheduleSubagents()
       case "agent.usage_estimate":
         if (typeof inner.estimated_input_tokens === "number" && typeof inner.max_prompt_tokens === "number") {
           this.set({ context: { used: inner.estimated_input_tokens, max: inner.max_prompt_tokens } })
@@ -682,16 +725,20 @@ export class ChatController {
       return
     }
     const patch = activityPatch(a, state)
+    const spawn = patch.label === SPAWN_LABEL ? { spawnRun: this.state.runId } : {}
     if (existing === undefined) {
       const id = this.push("activity", "")
       this.activityEntries.set(a.activity_id, id)
       this.updateEntry(id, (e) => ({
         ...e,
+        ...spawn,
         act: { activityId: a.activity_id, startedAt: Date.now(), label: a.kind, ...patch } as Activity,
       }))
     } else {
       this.updateEntry(existing, (e) => ({ ...e, act: { ...e.act!, ...patch } }))
     }
+    // A child that was just spawned is in the list now, hint or not.
+    if (patch.label === SPAWN_LABEL && state === "completed") this.scheduleSubagents()
   }
 
   private onToolOutput(inner: any) {
@@ -831,6 +878,85 @@ export class ChatController {
     if (this.subscriptionId) void this.rpc.request("run.detach", { subscriptionId: this.subscriptionId }).catch(() => {})
     this.subscriptionId = undefined
     this.set({ phase: "idle", approval: undefined, runStartedAt: undefined })
+    // The children's final states; a background child goes on after its root, and is followed.
+    if (this.state.subagentRoot) void this.refreshSubagents(this.state.subagentRoot).then(() => this.followDetached())
+  }
+
+  private scheduleSubagents() {
+    const root = this.state.runId
+    if (!root || !this.supports("subagent.list")) return
+    clearTimeout(this.subagentTimer)
+    this.subagentTimer = setTimeout(() => void this.refreshSubagents(root), 250)
+  }
+
+  /** While a background child of the last root still works, its row and the strip are kept current. */
+  private followDetached() {
+    clearInterval(this.subagentPoll)
+    const root = this.state.subagentRoot
+    if (!root || this.state.phase !== "idle" || !this.activeSubagents().length) return
+    this.subagentPoll = setInterval(() => {
+      if (this.state.phase !== "idle" || this.state.subagentRoot !== root || !this.activeSubagents().length) {
+        clearInterval(this.subagentPoll)
+        return
+      }
+      void this.refreshSubagents(root)
+    }, 3000)
+  }
+
+  /** The children of the followed root that still work or wait. */
+  activeSubagents(): Subagent[] {
+    const all = this.state.subagents ?? {}
+    return Object.values(all).filter((s) => s.rootRunId === this.state.subagentRoot && (s.phase === "running" || s.phase === "waiting"))
+  }
+
+  /**
+   * Reads a root's children and gives each spawn row of that root its child, in spawn order.
+   * A child of the followed root whose row was missed gets a row of its own, so none goes unseen.
+   */
+  async refreshSubagents(root: string, follow = true) {
+    let res: any
+    try {
+      res = await this.rpc.request("subagent.list", { runId: root })
+    } catch {
+      return
+    }
+    const listed = (Array.isArray(res?.agents) ? res.agents : []).map((a: any) => toSubagent(a, root)).filter(Boolean) as Subagent[]
+    listed.sort((a, b) => (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity))
+    const prior = this.state.subagents ?? {}
+    const subagents = { ...prior }
+    // A result already read stays while the child's state stands; a new state reads it again.
+    for (const s of listed) subagents[s.agentId] = { ...s, result: s.phase === prior[s.agentId]?.phase ? prior[s.agentId]?.result : undefined }
+    let entries = this.state.entries
+    const placed = new Set(entries.flatMap((e) => (e.agentId ? [e.agentId] : [])))
+    const open = entries.filter((e) => e.spawnRun === root && !e.agentId && e.act?.state === "completed")
+    const unplaced = listed.filter((s) => !placed.has(s.agentId))
+    const matches = new Map(open.slice(0, unplaced.length).map((e, i) => [e.id, unplaced[i]!.agentId]))
+    entries = entries.map((e) => (matches.has(e.id) ? { ...e, agentId: matches.get(e.id) } : e))
+    if (follow) {
+      for (const s of unplaced.slice(open.length)) {
+        entries = [...entries, {
+          id: this.nextEntry++, role: "activity", text: "", spawnRun: root, agentId: s.agentId,
+          act: { activityId: `spawn:${s.agentId}`, kind: "status", state: "completed", label: SPAWN_LABEL, startedAt: 0 },
+        }]
+      }
+    }
+    this.set({ subagents, entries, ...(follow ? { subagentRoot: root } : {}) })
+  }
+
+  /** Reads a finished child's result text for its opened row. */
+  async loadSubagentResult(agentId: string) {
+    const s = this.state.subagents?.[agentId]
+    if (!s || s.resultVersion === undefined || s.result?.load === "loading" || s.result?.load === "full") return
+    const mark = (result: Subagent["result"]) =>
+      this.set({ subagents: { ...this.state.subagents, [agentId]: { ...this.state.subagents![agentId]!, result } } })
+    mark({ load: "loading" })
+    try {
+      const res = await this.rpc.request("subagent.get", { runId: s.rootRunId, agentId, resultVersion: s.resultVersion, limit: 32768 })
+      const text = typeof res?.result?.text === "string" ? res.result.text.trim() : ""
+      mark(text ? { load: "full", text } : { load: "failed" })
+    } catch {
+      mark({ load: "failed" })
+    }
   }
 
   private async call<T>(fn: () => Promise<T>): Promise<T | undefined> {
@@ -971,7 +1097,14 @@ export function replayRows(turns: any[]): Omit<Entry, "id">[] {
           const state = (ACTIVITY_STATES.includes(a.state) ? a.state : "completed") as Activity["state"]
           if (a.kind === "thinking")
             rows.push({ role: "thinking", text: "", status: state, durationMs: a.duration_ms, ...thinkingText(a, turn?.run_id) })
-          else rows.push({ role: "activity", text: "", act: { activityId: a.activity_id, startedAt: 0, label: a.kind, ...activityPatch(a, state) } as Activity })
+          else {
+            const patch = activityPatch(a, state)
+            rows.push({
+              role: "activity", text: "",
+              ...(patch.label === SPAWN_LABEL && typeof turn?.run_id === "string" ? { spawnRun: turn.run_id } : {}),
+              act: { activityId: a.activity_id, startedAt: 0, label: a.kind, ...patch } as Activity,
+            })
+          }
           break
         }
         case "end": {
@@ -983,4 +1116,38 @@ export function replayRows(turns: any[]): Omit<Entry, "id">[] {
     }
   }
   return rows
+}
+
+const PHASES: Record<string, SubPhase> = {
+  completed: "done", failed: "failed", interrupted: "failed", cancelled: "stopped", canceled: "stopped",
+  waiting_approval: "waiting", waiting_user: "waiting", waiting_input: "waiting",
+}
+
+/** One subagent.list child as a row and the strip show it; a child without an id is skipped. */
+export function toSubagent(a: any, root: string): Subagent | undefined {
+  if (typeof a?.agent_id !== "string") return undefined
+  const attempts = Array.isArray(a.attempts) ? a.attempts : []
+  const last = attempts[attempts.length - 1]
+  const results = Array.isArray(a.results) ? a.results : []
+  const result = results[results.length - 1]
+  const at = (v: unknown) => (typeof v === "string" && Number.isFinite(Date.parse(v)) ? Date.parse(v) : undefined)
+  const usage = last?.usage
+  const tokens = typeof usage?.total_tokens === "number"
+    ? usage.total_tokens
+    : typeof usage?.input_tokens === "number" || typeof usage?.output_tokens === "number"
+      ? (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0)
+      : undefined
+  return {
+    agentId: a.agent_id,
+    rootRunId: root,
+    role: typeof a.role === "string" ? a.role : "subagent",
+    task: typeof a.task === "string" && a.task.trim() ? a.task.trim().split("\n")[0]! : a.agent_id,
+    phase: a.canceled ? "stopped" : (PHASES[String(last?.status ?? "").toLowerCase()] ?? "running"),
+    detached: a.detached === true,
+    model: typeof last?.model === "string" ? last.model : undefined,
+    tokens,
+    startedAt: at(last?.admitted_at) ?? at(last?.created_at),
+    endedAt: at(last?.ended_at),
+    resultVersion: typeof result?.result_version === "number" ? result.result_version : undefined,
+  }
 }

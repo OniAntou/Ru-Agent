@@ -4,7 +4,8 @@ import { basename } from "node:path"
 import type { KeyBinding, ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
-import { groupLooks } from "./activity"
+import { groupLooks, hideBarePlans } from "./activity"
+import { decodeEditPreview, lineDiff } from "./diff"
 import { PickerPanel } from "./panel"
 import { type PanelKind, panelFor } from "./panels"
 import { type ProviderStep, ProviderStepPanel, stepFor } from "./provider"
@@ -73,11 +74,11 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   }, [quitArmed])
   const [slashIndex, setSlashIndex] = useState(0)
   const [panel, setPanel] = useState<PanelKind | null>(null)
-  // Thinking rows opened with a click; the rest stay one line.
-  const [openThinking, setOpenThinking] = useState<ReadonlySet<number>>(new Set())
-  const toggleThinking = (id: number) => {
-    const opening = !openThinking.has(id)
-    setOpenThinking((s) => {
+  // Thinking and tool rows opened with a click; the rest stay one line.
+  const [openRows, setOpenRows] = useState<ReadonlySet<number>>(new Set())
+  const toggleRow = (id: number) => {
+    const opening = !openRows.has(id)
+    setOpenRows((s) => {
       const next = new Set(s)
       if (opening) next.add(id)
       else next.delete(id)
@@ -283,7 +284,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
 
   // Only the newest plan shows its items; earlier ones keep their one-line count.
   const latestPlan = [...state.entries].reverse().find((e) => e.act?.todos)?.id
-  const shown = useMemo(() => groupLooks(state.entries), [state.entries])
+  const shown = useMemo(() => groupLooks(hideBarePlans(state.entries)), [state.entries])
   const inputFocused = !panel && (state.phase === "idle" || state.phase === "running")
   const narrow = width < 80
 
@@ -305,8 +306,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                 syntax={syntax}
                 tick={tick}
                 latestPlan={e.id === latestPlan}
-                open={openThinking.has(e.id)}
-                onToggle={toggleThinking}
+                open={openRows.has(e.id)}
+                onToggle={toggleRow}
               />
             ))
           )}
@@ -646,7 +647,9 @@ function Row({
     case "thinking":
       return <ThinkingRow entry={entry} gap={prev ? 1 : 0} tick={tick} open={open} onToggle={onToggle} />
     case "activity":
-      return <ActivityRow act={entry.act!} gap={gap} tick={tick} showPlan={latestPlan} />
+      return (
+        <ActivityRow act={entry.act!} gap={gap} tick={tick} showPlan={latestPlan} open={open} onToggle={() => onToggle(entry.id)} />
+      )
     case "summary":
       return <SummaryRow entry={entry} />
     case "note":
@@ -739,7 +742,24 @@ function Plan({ todos }: { todos: { content: string; status: string }[] }) {
   )
 }
 
-function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number; tick: number; showPlan: boolean }) {
+/** Lines an opened row shows before it says how many more there are. */
+const OPEN_LINES = 30
+
+function ActivityRow({
+  act,
+  gap,
+  tick,
+  showPlan,
+  open,
+  onToggle,
+}: {
+  act: Activity
+  gap: number
+  tick: number
+  showPlan: boolean
+  open: boolean
+  onToggle: () => void
+}) {
   const bad = act.state === "failed" || act.safeCode === "approval_denied" || (act.exitCode ?? 0) !== 0
   const icon =
     act.state === "started"
@@ -756,7 +776,10 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
   if (act.durationMs !== undefined && act.state !== "started") meta.push(fmtDuration(act.durationMs))
   const failedCode = act.safeCode && !["ok", "succeeded", "in_progress"].includes(act.safeCode)
   const output = act.output?.replace(/\s+$/, "")
-  const lines = output ? output.split(/\r?\n/).slice(-6) : []
+  const lines = output ? output.split(/\r?\n/).slice(open ? -OPEN_LINES : -6) : []
+  const preview = act.kind === "edit" ? decodeEditPreview(act.detail) : undefined
+  // A row opens when it has more than its line shows: a diff, a whole command, its output.
+  const openable = !!preview || !!output || (!!act.detail && act.detail !== act.target)
   // Cut the target at its end to what the row has room for: the renderer's own cut takes
   // the middle, which drops the part of a command that says what it does.
   const width = useContext(WidthContext)
@@ -772,11 +795,11 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
   const room = width - 4 - 2 - act.label.length - 2 - (terminal ? 2 : 0) - extras.length - (metaText ? metaText.length + 2 : 0) - 3
   const target = act.target ? fitEnd(act.target, room) : undefined
   return (
-    <box marginTop={gap} flexDirection="column" paddingLeft={2}>
+    <box marginTop={gap} flexDirection="column" paddingLeft={2} onMouseDown={openable ? onToggle : undefined}>
       <box flexDirection="row" justifyContent="space-between" height={1}>
         {/* One row: a long command is cut with an ellipsis instead of spilling below. */}
         <text wrapMode="none" truncate flexShrink={1} minWidth={0}>
-          <span fg={icon.fg}>{icon.ch} </span>
+          <span fg={icon.fg}>{open && act.state !== "started" ? "▾" : icon.ch} </span>
           <span fg={T.text}>
             <strong>{act.label}</strong>
           </span>
@@ -791,6 +814,14 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
         </text>
       </box>
       {showPlan && act.todos && act.todos.length > 0 && <Plan todos={act.todos} />}
+      {open && preview ? <Diff before={preview.before} after={preview.after} /> : null}
+      {open && !preview && act.detail ? (
+        <box border={["left"]} borderStyle="single" borderColor={T.line} marginLeft={1} paddingLeft={2}>
+          <text fg={terminal ? T.cyan : T.muted} wrapMode="word">
+            {terminal ? `$ ${act.detail}` : act.detail}
+          </text>
+        </box>
+      ) : null}
       {lines.length > 0 && (
         <box border={["left"]} borderStyle="single" borderColor={T.line} marginLeft={1} paddingLeft={2} flexDirection="column">
           {lines.map((l, i) => (
@@ -800,6 +831,23 @@ function ActivityRow({ act, gap, tick, showPlan }: { act: Activity; gap: number;
           ))}
         </box>
       )}
+    </box>
+  )
+}
+
+/** An opened edit: removed lines red, added green, unchanged ones faint, at most OPEN_LINES. */
+function Diff({ before, after }: { before: string; after: string }) {
+  const diff = useMemo(() => lineDiff(before, after), [before, after])
+  const shown = diff.slice(0, OPEN_LINES)
+  const fg = { " ": T.faint, "-": T.err, "+": T.ok } as const
+  return (
+    <box border={["left"]} borderStyle="single" borderColor={T.line} marginLeft={1} paddingLeft={2} flexDirection="column">
+      {shown.map((l, i) => (
+        <text key={i} fg={fg[l.sign]} wrapMode="none" truncate>
+          {`${l.sign} ${l.text}`}
+        </text>
+      ))}
+      {diff.length > shown.length ? <text fg={T.faint}>{S.moreLines(diff.length - shown.length)}</text> : null}
     </box>
   )
 }

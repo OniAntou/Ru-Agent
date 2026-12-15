@@ -17,6 +17,15 @@ const groupable = (e: Entry) =>
   !e.act.todos
 
 /**
+ * A plan update arrives as two rows: the tool's own ("Plan", no list) and the plan it wrote.
+ * The bare one says nothing the other does not, so it is not drawn, unless it failed: then
+ * no plan follows it.
+ */
+export function hideBarePlans(entries: Entry[]): Entry[] {
+  return entries.filter((e) => !(e.act?.kind === "todo" && !e.act.todos && e.act.state !== "failed"))
+}
+
+/**
  * The transcript as drawn: two or more looking steps in a row become one entry, keyed by the
  * first so the row keeps its place while the run grows. A failed or waiting step is not
  * grouped, so it stays visible on its own row.

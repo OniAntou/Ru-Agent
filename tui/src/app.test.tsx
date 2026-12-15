@@ -363,6 +363,67 @@ test("once a request cannot be priced the header shows no cost rather than a par
   expect(t.captureCharFrame()).not.toContain("$")
 })
 
+// --- opened tool rows ------------------------------------------------------------
+
+async function running(width = 100) {
+  const ctx = await setup(width)
+  await ctx.t.mockInput.typeText("go")
+  ctx.t.mockInput.pressEnter()
+  await ctx.t.waitFor(() => ctx.rpc.calls.some((c) => c.method === "run.attach"))
+  return { ...ctx, f: frames(ctx.rpc) }
+}
+
+const rowOf = (frame: string, text: string) => frame.split("\n").findIndex((l) => l.includes(text))
+
+test("a plan update draws one row, not the tool's bare row beside it", async () => {
+  const { t, f } = await running()
+  f.activity({ activity_id: "p1", kind: "todo", state: "completed", tool_display: "Plan", duration_ms: 3 })
+  f.activity({ activity_id: "p1_list", kind: "todo", state: "completed", count: 2,
+    todos: [{ content: "Read the parser", status: "completed" }, { content: "Fix it", status: "pending" }] })
+  const frame = await frameWith(t, "Plan  1/2")
+  expect(frame.split("\n").filter((l) => l.includes("Plan")).length).toBe(1)
+})
+
+test("a failed plan update keeps its row", async () => {
+  const { t, f } = await running()
+  f.activity({ activity_id: "p2", kind: "todo", state: "failed", tool_display: "Plan", safe_code: "invalid_arguments" })
+  await frameWith(t, "Plan")
+})
+
+test("clicking an edit row shows what it replaced and what it wrote", async () => {
+  const { t, f } = await running()
+  f.activity({ activity_id: "e1", kind: "edit", state: "completed", tool_display: "Edit", file_name: "parse.ts", added: 1, removed: 1,
+    detail: '@@json ["const a = 1\\nreturn a","const a = 2\\nreturn a"]', duration_ms: 12 })
+  const frame = await frameWith(t, "parse.ts")
+  expect(frame).not.toContain("const a = 1")
+  await t.mockMouse.click(6, rowOf(frame, "parse.ts"))
+  const opened = await frameWith(t, "- const a = 1")
+  expect(opened).toContain("+ const a = 2")
+  expect(opened).toContain("  return a")
+  await t.mockMouse.click(6, rowOf(opened, "parse.ts"))
+  for (let n = 0; n < 5; n++) await t.renderOnce()
+  expect(t.captureCharFrame()).not.toContain("const a = 1")
+})
+
+test("clicking a terminal row shows the whole command", async () => {
+  const { t, f } = await running(70)
+  const command = "python app.py --backtest-real --symbol AUDUSD --timeframe M5 --bars 1500 --report END_OF_COMMAND"
+  f.activity({ activity_id: "c1", kind: "terminal", state: "completed", tool_display: "Terminal", detail: command, exit_code: 0, duration_ms: 900 })
+  const frame = await frameWith(t, "$ python app.py")
+  expect(frame).not.toContain("END_OF_COMMAND")
+  await t.mockMouse.click(6, rowOf(frame, "$ python app.py"))
+  await frameWith(t, "END_OF_COMMAND")
+})
+
+test("a row with nothing more to show does not open", async () => {
+  const { t, f } = await running()
+  f.activity({ activity_id: "s1", kind: "search", state: "completed", tool_display: "Search", detail: "parseArgs", duration_ms: 9 })
+  const frame = await frameWith(t, "Search  parseArgs")
+  await t.mockMouse.click(6, rowOf(frame, "Search"))
+  for (let n = 0; n < 5; n++) await t.renderOnce()
+  expect(t.captureCharFrame()).not.toContain("▾")
+})
+
 test("a finished run leaves a summary row", async () => {
   const { rpc, t } = await setup()
   await t.mockInput.typeText("hi")

@@ -20,6 +20,8 @@ export interface Activity {
   safeCode?: string
   /** Tail of a terminal tool's live output. */
   output?: string
+  /** The Host's detail: a whole command or query, or an edit's encoded before and after. */
+  detail?: string
   /** A drawn row standing for this many looking steps in a row (see groupLooks). */
   steps?: number
   /** The agent's plan after a todo_write; model-authored text. */
@@ -837,11 +839,12 @@ function activityPatch(a: any, state: Activity["state"]): Partial<Activity> {
       a.file_name ??
       a.relative_path ??
       (todos ? `${todos.filter((t: any) => t.status === "completed").length}/${todos.length}` : undefined) ??
-      (typeof a.detail === "string"
+      (typeof a.detail === "string" && !a.detail.startsWith("@@")
         ? a.kind === "terminal"
           ? shortCommand(a.detail)
           : a.detail.split("\n")[0]
         : undefined),
+    detail: typeof a.detail === "string" && a.detail.trim() ? a.detail : undefined,
     durationMs: a.duration_ms,
     count: a.count,
     added: a.added,

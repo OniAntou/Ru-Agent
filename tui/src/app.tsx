@@ -6,9 +6,10 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import type { Activity, ChatController, ChatState, Entry } from "./chat"
 import { groupLooks, hideBarePlans } from "./activity"
 import { decodeEditPreview, lineDiff } from "./diff"
-import { PickerPanel } from "./panel"
+import { type PickItem, PickerPanel } from "./panel"
 import { type PanelKind, panelFor } from "./panels"
 import { type ProviderStep, ProviderStepPanel, stepFor } from "./provider"
+import { type SettingsKind, type SettingsNext, type SettingsStep, SettingsInput } from "./settings"
 import type { ProviderItem } from "./chat"
 import { S } from "./strings"
 import { BAR, SPINNER, T, fmtDuration, fmtTokens, humanize } from "./theme"
@@ -88,6 +89,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   }
   // After a provider row: its key prompt or browser sign-in, shown in the panel's place.
   const [providerStep, setProviderStep] = useState<ProviderStep | null>(null)
+  const [settingsStep, setSettingsStep] = useState<SettingsStep | null>(null)
   // A remount reloads the provider list after a step is cancelled.
   const [panelLoad, setPanelLoad] = useState(0)
   // The backend /provider just chose: the model panel then lists its models alone.
@@ -136,12 +138,37 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
     // An unknown command keeps its text, so a typo can be fixed.
     if (!known) return chat.note(S.notes.unknownCommand(name))
     resetDraft()
-    const needs = { "/model": "model.list", "/provider": "provider.list", "/reasoning": "reasoning.get", "/sessions": "session.get" }[known]
+    const needs = { "/model": "model.list", "/provider": "provider.list", "/reasoning": "reasoning.get", "/sessions": "session.get", "/settings": "settings.get" }[known]
     if (needs && !chat.supports(needs)) return chat.note(S.notes.unsupported(known))
     if (known === "/sessions" && state.phase !== "idle") return chat.note(S.notes.sessionsWhileRunning)
     if (known === "/new") return void (chat.newSession() || chat.note(S.notes.newWhileRunning))
     setModelScope(undefined)
     setPanel(known.slice(1) as PanelKind)
+  }
+
+  /** Reopens the settings list, read afresh, so it shows what was just saved. */
+  const backToSettings = () => {
+    setSettingsStep(null)
+    setPanel("settings")
+    setPanelLoad((n) => n + 1)
+  }
+  /** A settings pick opens the setting's list, a card to type into, or saves and goes back. */
+  const pickSetting = (item: PickItem) => {
+    if (!panelSpec) return
+    const next = Promise.resolve(panelSpec.pick(item) as SettingsNext | Promise<SettingsNext>)
+    // The list closes while a save is on its way, so a second enter cannot send it twice.
+    setPanel(null)
+    void next.then(
+      (to) => {
+        if (phaseRef.current !== "idle" && phaseRef.current !== "running") return
+        if (typeof to === "string") {
+          setPanel(to as SettingsKind)
+          setPanelLoad((n) => n + 1)
+        } else if (to) setSettingsStep(to)
+        else backToSettings()
+      },
+      () => backToSettings(),
+    )
   }
 
   // A remounted composer starts with its cursor after the text it was given.
@@ -154,6 +181,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
     if (state.phase === "approval" || state.phase === "trust" || state.phase === "closed") {
       setPanel(null)
       setProviderStep(null)
+      setSettingsStep(null)
     }
     // A stray enter must not grant anything: the cards start on deny / don't trust.
     setChoice(state.phase === "approval" ? 2 : 1)
@@ -343,6 +371,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                 setPanelLoad((n) => n + 1)
               }}
             />
+          ) : settingsStep ? (
+            <SettingsInput step={settingsStep} chat={chat} onDone={backToSettings} onCancel={backToSettings} />
           ) : panelSpec && (
             <PickerPanel
               key={`${panel}:${panelLoad}`}
@@ -350,8 +380,10 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
               load={panelSpec.load}
               remove={panelSpec.remove}
               maxRows={Math.max(4, Math.min(12, height - 16))}
-              onClose={() => setPanel(null)}
+              // A setting's own list goes back to the settings list.
+              onClose={() => (panel?.startsWith("settings:") ? backToSettings() : setPanel(null))}
               onPick={(item) => {
+                if (panel === "settings" || panel?.startsWith("settings:")) return pickSetting(item)
                 if (panel === "provider") {
                   const p = item.value as ProviderItem
                   const mode = stepFor(p)

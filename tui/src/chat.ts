@@ -133,6 +133,19 @@ export interface ModelCatalog {
   model: string | null
   groups: ModelGroup[]
 }
+/** One model of the fallback chain; its effort is kept as read so a save never drops it. */
+export interface FallbackEntry {
+  backend: string
+  model: string
+  reasoning_effort?: string
+}
+/** settings.get: what the settings panel shows. `advisor` is there only for an open session. */
+export interface PanelSettings {
+  fallback: FallbackEntry[]
+  compaction: { run: number | null; subagent: number | null }
+  web_search: { provider: string | null; keys: string[]; providers: string[] }
+  advisor?: { backend: string; model: string } | null
+}
 /** reasoning.get: identity is echoed back so the Host can reject a stale pick. */
 export interface ReasoningSnapshot {
   identity: string
@@ -318,6 +331,50 @@ export class ChatController {
     if (ok === undefined) return
     this.push("note", S.notes.reasoningSet(effort, this.state.phase !== "idle"))
     this.set({ effort })
+  }
+
+  async getSettings(): Promise<PanelSettings> {
+    const res = await this.rpc.request("settings.get", this.state.sessionId ? { sessionId: this.state.sessionId } : {})
+    return {
+      fallback: Array.isArray(res?.fallback) ? res.fallback : [],
+      compaction: { run: res?.compaction?.run ?? null, subagent: res?.compaction?.subagent ?? null },
+      web_search: {
+        provider: res?.web_search?.provider ?? null,
+        keys: Array.isArray(res?.web_search?.keys) ? res.web_search.keys : [],
+        providers: Array.isArray(res?.web_search?.providers) ? res.web_search.providers : [],
+      },
+      ...(res && "advisor" in res ? { advisor: res.advisor ?? null } : {}),
+    }
+  }
+
+  /** Each settings save says what it changed, or why the Host refused it; true when saved. */
+  async setFallback(chain: FallbackEntry[]) {
+    const ok = await this.call(() => this.rpc.request("settings.fallback.set", { chain }))
+    if (ok !== undefined) this.push("note", S.notes.fallbackSet(chain.map((e) => e.model)))
+    return ok !== undefined
+  }
+
+  async setCompaction(agent: "run" | "subagent", tokens: number | null) {
+    const ok = await this.call(() => this.rpc.request("settings.compaction.set", { agent, tokens }))
+    if (ok !== undefined) this.push("note", S.notes.compactionSet(agent, tokens))
+    return ok !== undefined
+  }
+
+  /** A key goes to the bridge in this call only; it is never kept here. */
+  async setWebSearch(provider: string | null, key?: string) {
+    const ok = await this.call(() => this.rpc.request("settings.webSearch.set", key ? { provider, key } : { provider }))
+    if (ok !== undefined) this.push("note", S.notes.webSearchSet(provider))
+    return ok !== undefined
+  }
+
+  async setAdvisor(advisor: { backend: string; model: string } | null) {
+    const sessionId = this.state.sessionId
+    if (!sessionId) return false
+    const ok = await this.call(() =>
+      this.rpc.request("advisor.set", { sessionId, backend: advisor?.backend ?? null, model: advisor?.model ?? null }),
+    )
+    if (ok !== undefined) this.push("note", S.notes.advisorSet(advisor?.model ?? null))
+    return ok !== undefined
   }
 
   async listSessions(): Promise<SessionSummary[]> {

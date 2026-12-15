@@ -492,6 +492,88 @@ const escape = async (t: Setup) => {
   await Bun.sleep(200) // a lone ESC is recognized after a short wait
 }
 
+// --- /settings ------------------------------------------------------------------------
+
+/** Filters the open list to one row and picks it, then waits for what follows. */
+async function pickRow(t: Setup, filter: string, next: string) {
+  await t.mockInput.typeText(filter)
+  await frameWith(t, filter)
+  t.mockInput.pressEnter()
+  return frameWith(t, next)
+}
+
+test("/settings lists each setting with its current value", async () => {
+  const { t } = await setup(110, 40)
+  const frame = await openPanel(t, "/settings", "First fallback")
+  expect(frame).toContain("gpt-c · openai")
+  expect(frame).toContain("Second fallback")
+  expect(frame).toContain("200k tokens")
+  expect(frame).toContain("Free engines")
+  // On the start screen there is no session for an advisor yet.
+  expect(frame).toContain("open or start a session first")
+})
+
+test("an auto-compact choice saves only that trigger and returns to the list", async () => {
+  const { t, rpc } = await setup(110, 40)
+  await openPanel(t, "/settings", "Main agent")
+  await pickRow(t, "Main agent", "1M tokens")
+  const back = await pickRow(t, "400k", "First fallback")
+  expect(rpc.calls.find((c) => c.method === "settings.compaction.set")?.params).toEqual({ agent: "run", tokens: 400_000 })
+  expect(back).toContain("400k tokens")
+})
+
+test("a custom trigger is typed, checked, and saved", async () => {
+  const { t, rpc } = await setup(110, 40)
+  await openPanel(t, "/settings", "Subagents")
+  await pickRow(t, "Subagents", "Custom")
+  await pickRow(t, "Custom", "a token count")
+  await t.mockInput.typeText("lots")
+  t.mockInput.pressEnter()
+  await frameWith(t, "Type a whole number")
+  for (let i = 0; i < 4; i++) t.mockInput.pressBackspace()
+  await t.mockInput.typeText("250k")
+  t.mockInput.pressEnter()
+  await frameWith(t, "250k tokens")
+  expect(rpc.calls.find((c) => c.method === "settings.compaction.set")?.params).toEqual({ agent: "subagent", tokens: 250_000 })
+})
+
+test("changing one fallback keeps the other's reasoning effort", async () => {
+  const { t, rpc } = await setup(110, 40)
+  await openPanel(t, "/settings", "Second fallback")
+  await pickRow(t, "Second", "gpt-b")
+  await pickRow(t, "gpt-b", "First fallback")
+  expect(rpc.calls.find((c) => c.method === "settings.fallback.set")?.params).toEqual({
+    chain: [
+      { backend: "openai", model: "gpt-c", reasoning_effort: "high" },
+      { backend: "OpenAI", model: "gpt-b" },
+    ],
+  })
+})
+
+test("a search provider without a key asks for one, masked, and never shows it", async () => {
+  const { t, rpc, chat } = await setup(110, 40)
+  await openPanel(t, "/settings", "Search provider")
+  await pickRow(t, "Search", "Tavily")
+  const card = await pickRow(t, "Tavily", "paste the API key")
+  expect(card).toContain("API key · Tavily")
+  await t.mockInput.typeText("tvly-SECRET-123")
+  const typed = await frameWith(t, "•••")
+  expect(typed).not.toContain("tvly-SECRET-123")
+  t.mockInput.pressEnter()
+  await frameWith(t, "First fallback")
+  expect(rpc.calls.find((c) => c.method === "settings.webSearch.set")?.params).toEqual({ provider: "tavily", key: "tvly-SECRET-123" })
+  expect(JSON.stringify(chat.state.entries)).not.toContain("tvly-SECRET-123")
+  expect(t.captureCharFrame()).not.toContain("tvly-SECRET-123")
+})
+
+test("esc in a setting's own list goes back to the settings list", async () => {
+  const { t } = await setup(110, 40)
+  await openPanel(t, "/settings", "Search provider")
+  await pickRow(t, "Search", "Free engines")
+  await escape(t)
+  await frameWith(t, "First fallback")
+})
+
 test("a slash draft lists the commands and enter opens the panel, never a run", async () => {
   const { rpc, t } = await setup()
   await t.mockInput.typeText("/")

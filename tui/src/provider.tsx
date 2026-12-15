@@ -34,45 +34,73 @@ export function ProviderStepPanel({
   )
 }
 
-function KeyPrompt({ provider, chat, onDone, onCancel }: { provider: ProviderItem; chat: ChatController; onDone: () => void; onCancel: () => void }) {
-  const secret = useRef("")
-  // Only the length is state, for the bullets.
+/**
+ * One line typed into a card. A masked line lives in a ref only: it never reaches React
+ * state, the transcript, prompt history or a log; only its length is state, for the bullets.
+ * `onSubmit` gets the line and a way to clear it.
+ */
+export function useLineInput({
+  active,
+  masked,
+  onSubmit,
+  onCancel,
+}: {
+  active: () => boolean
+  masked: boolean
+  onSubmit: (value: string, clear: () => void) => void
+  onCancel: () => void
+}) {
+  const value = useRef("")
   const [length, setLength] = useState(0)
+  const [shown, setShown] = useState("")
+  const set = (v: string) => {
+    value.current = v
+    setLength(v.length)
+    if (!masked) setShown(v)
+  }
+  // Leaving the card any way drops what was typed.
+  useEffect(() => () => void (value.current = ""), [])
+
+  useKeyboard((key) => {
+    if (!active()) return
+    key.preventDefault()
+    if (key.name === "escape") return void (set(""), onCancel())
+    if (key.name === "return" || key.name === "kpenter") return onSubmit(value.current, () => set(""))
+    if (key.name === "backspace") return set(value.current.slice(0, -1))
+    if (key.ctrl && key.name === "u") return set("")
+    const ch = key.sequence
+    if (!key.ctrl && !key.meta && ch && ch.length === 1 && ch >= " " && ch !== "\x7f") set(value.current + ch)
+  })
+  usePaste((event) => {
+    if (!active()) return
+    event.preventDefault()
+    // One line: a trailing newline from the clipboard is not part of it.
+    set(value.current + new TextDecoder().decode(event.bytes).replace(/[\r\n]+/g, ""))
+  })
+  return { length, shown }
+}
+
+function KeyPrompt({ provider, chat, onDone, onCancel }: { provider: ProviderItem; chat: ChatController; onDone: () => void; onCancel: () => void }) {
   const [busy, setBusy] = useState(false)
   const [signIn, setSignIn] = useState(false)
-  const set = (v: string) => {
-    secret.current = v
-    setLength(v.length)
-  }
-  // Leaving the prompt any way drops what was typed.
-  useEffect(() => () => void (secret.current = ""), [])
+  const gate = useRef({ busy, signIn })
+  gate.current = { busy, signIn }
 
-  const submit = async () => {
-    const key = secret.current.trim()
+  const submit = async (typed: string, clear: () => void) => {
+    const key = typed.trim()
     if (!key && provider.can_sign_in && !provider.has_key) return setSignIn(true)
     if (!key && !provider.has_key && !provider.key_optional) return
     setBusy(true)
-    set("")
+    clear()
     const ok = await chat.selectProvider(provider.choice, key || undefined)
     setBusy(false)
     if (ok) onDone()
   }
-
-  useKeyboard((key) => {
-    if (signIn || busy) return
-    key.preventDefault()
-    if (key.name === "escape") return void (set(""), onCancel())
-    if (key.name === "return" || key.name === "kpenter") return void submit()
-    if (key.name === "backspace") return set(secret.current.slice(0, -1))
-    if (key.ctrl && key.name === "u") return set("")
-    const ch = key.sequence
-    if (!key.ctrl && !key.meta && ch && ch.length === 1 && ch >= " " && ch !== "\x7f") set(secret.current + ch)
-  })
-  usePaste((event) => {
-    if (signIn || busy) return
-    event.preventDefault()
-    // Keys are one line; a trailing newline from the clipboard is not part of it.
-    set(secret.current + new TextDecoder().decode(event.bytes).replace(/[\r\n]+/g, ""))
+  const { length } = useLineInput({
+    active: () => !gate.current.signIn && !gate.current.busy,
+    masked: true,
+    onSubmit: (typed, clear) => void submit(typed, clear),
+    onCancel,
   })
 
   if (signIn) return <SignIn provider={provider} chat={chat} onDone={onDone} onCancel={onCancel} />
@@ -144,7 +172,7 @@ function SignIn({ provider, chat, onDone, onCancel }: { provider: ProviderItem; 
   )
 }
 
-function Card({ title, keys, children }: { title: string; keys: [string, string][]; children: React.ReactNode }) {
+export function Card({ title, keys, children }: { title: string; keys: [string, string][]; children: React.ReactNode }) {
   return (
     <box
       border

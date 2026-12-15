@@ -2,14 +2,16 @@
 // each pick is one controller call.
 import type { ChatController, ModelGroup, ProviderItem, ReasoningSnapshot, SessionSummary } from "./chat"
 import type { PickData, PickItem } from "./panel"
+import { type SettingsKind, settingsPanel } from "./settings"
 import { S } from "./strings"
 
-export type PanelKind = "model" | "provider" | "reasoning" | "sessions"
+export type PanelKind = "model" | "provider" | "reasoning" | "sessions" | SettingsKind
 
-export interface PanelSpec {
+export interface PanelSpec<Next = void> {
   title: string
   load: () => Promise<PickData>
-  pick: (item: PickItem) => void
+  /** Settings picks resolve to what comes next; the other panels close on a pick. */
+  pick: (item: PickItem) => Next | Promise<Next>
   /** Rows this panel can delete: why one cannot go, and how to delete it. */
   remove?: {
     refuse: (item: PickItem) => string | undefined
@@ -21,7 +23,8 @@ export interface PanelSpec {
 }
 
 /** `scope`: a backend whose models alone the model panel lists, after /provider chose it. */
-export function panelFor(kind: PanelKind, chat: ChatController, scope?: string): PanelSpec {
+export function panelFor(kind: PanelKind, chat: ChatController, scope?: string): PanelSpec<unknown> {
+  if (kind === "settings" || kind.startsWith("settings:")) return settingsPanel(kind as SettingsKind, chat)
   switch (kind) {
     case "model":
       return {
@@ -146,6 +149,7 @@ export function panelFor(kind: PanelKind, chat: ChatController, scope?: string):
         },
       }
   }
+  throw new Error(`unknown panel: ${kind}`)
 }
 
 /** Only when it was last used; the folder and size stay out of the list. */

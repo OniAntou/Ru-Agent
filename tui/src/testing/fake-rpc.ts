@@ -1,6 +1,14 @@
 // A bridge stand-in for tests and the preview: records requests and lets the
 // caller push notifications in the shapes `agent rpc` sends.
 export function fakeRpc() {
+  // What settings.get answers; the setters change it, as the Host would.
+  const settings = {
+    fallback: [{ backend: "openai", model: "gpt-c", reasoning_effort: "high" }] as { backend: string; model: string; reasoning_effort?: string }[],
+    compaction: { run: null as number | null, subagent: 200_000 as number | null },
+    search: null as string | null,
+    searchKeys: ["brave"],
+    advisor: null as { backend: string; model: string } | null,
+  }
   const calls: { method: string; params: any }[] = []
   const outputs: Record<string, string> = {}
   const usages: Record<string, object> = {}
@@ -20,7 +28,7 @@ export function fakeRpc() {
     },
     initialize: async () => ({
       protocolVersion: 1,
-      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start", "run.output", "run.usage"],
+      methods: ["host.status", "session.list", "session.get", "session.delete", "model.list", "model.select", "reasoning.get", "reasoning.set", "provider.list", "provider.select", "provider.remove", "provider.signIn.start", "provider.signIn.status", "provider.signIn.cancel", "run.start", "run.output", "run.usage", "settings.get", "settings.fallback.set", "settings.compaction.set", "settings.webSearch.set", "advisor.set"],
     }),
     close: async () => {},
     async request(method: string, params: any = {}) {
@@ -52,6 +60,28 @@ export function fakeRpc() {
                 models: [{ id: "mistral-large", supported: true }] },
             ],
           }
+        case "settings.get":
+          return {
+            fallback: settings.fallback,
+            compaction: { ...settings.compaction },
+            web_search: { provider: settings.search, keys: [...settings.searchKeys], providers: ["brave", "tavily", "exa"] },
+            ...(params.sessionId ? { advisor: settings.advisor } : {}),
+          }
+        case "settings.fallback.set":
+          settings.fallback = params.chain
+          return { fallback: params.chain }
+        case "settings.compaction.set":
+          settings.compaction[params.agent as "run" | "subagent"] = params.tokens
+          return { agent: params.agent, tokens: params.tokens }
+        case "settings.webSearch.set":
+          if (params.provider && !params.key && !settings.searchKeys.includes(params.provider))
+            throw Object.assign(new Error("web_search_key_required: enter this provider's API key."), { code: -32000 })
+          settings.search = params.provider
+          if (params.key) settings.searchKeys.push(params.provider)
+          return { provider: params.provider }
+        case "advisor.set":
+          settings.advisor = params.backend ? { backend: params.backend, model: params.model } : null
+          return { advisor: settings.advisor }
         case "reasoning.get":
           return { identity: "id-1", model, effort: "default", state: "supported", options: ["low", "high"] }
         case "model.select":

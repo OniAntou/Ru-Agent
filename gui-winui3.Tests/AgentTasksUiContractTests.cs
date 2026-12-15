@@ -81,9 +81,15 @@ public sealed class AgentTasksUiContractTests
         string reserve = GuiSource.MethodBody(code, "ReserveFor");
         Assert.Contains("EffectiveSidePanelReserve", reserve, StringComparison.Ordinal);
 
+        // The reserve math lives in ApplyComposerWidth, which ApplyInputWidth
+        // delegates the column-following widths to.
+        Assert.Contains(
+            "ApplyComposerWidth",
+            GuiSource.MethodBody(code, "ApplyInputWidth"),
+            StringComparison.Ordinal);
         Assert.Contains(
             "_sidePanelReserveWidth",
-            GuiSource.MethodBody(code, "ApplyInputWidth"),
+            GuiSource.MethodBody(code, "ApplyComposerWidth"),
             StringComparison.Ordinal);
     }
 

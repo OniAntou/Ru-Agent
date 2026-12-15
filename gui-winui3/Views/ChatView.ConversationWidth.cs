@@ -16,6 +16,9 @@ public sealed partial class ChatView
     private bool _conversationWidthMoved;
     private double _conversationWidthDragOrigin;
     private double _conversationWidthDragStart;
+    private bool _conversationWidthPreviewPending;
+    private double _conversationWidthPreviewTarget;
+    private double _conversationWidthAppliedPreviewTarget = double.NaN;
 
     private void InitializeConversationWidth()
     {
@@ -29,6 +32,12 @@ public sealed partial class ChatView
     private void OnConversationWidthChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not nameof(ConversationWidthState.ContentWidth)) return;
+        if (_conversationWidthDragging)
+        {
+            ApplyConversationWidthPreview();
+            return;
+        }
+
         ApplyConversationWidth(Messages);
     }
 
@@ -42,6 +51,40 @@ public sealed partial class ChatView
         }
 
         if (RootGrid is not null && RootGrid.ActualWidth > 0) ApplyInputWidth();
+    }
+
+    /// <summary>
+    /// The drag path. Pointer reports arrive far faster than frames, so the
+    /// moved handler only records the latest target and queues PreviewWidth
+    /// (QueueConversationWidthPreview); this applies that width to what is on
+    /// screen — grab layer, realized rows, composer, rail — instead of
+    /// fanning the width out to every message in history on every report.
+    /// Rows realized later sync from the singleton in LayoutMessageColumn,
+    /// and PointerReleased applies the full width once at drag end.
+    /// </summary>
+    private void ApplyConversationWidthPreview()
+    {
+        var width = _conversationWidth?.ContentWidth ?? ConversationWidthState.DefaultWidth;
+        UpdateConversationWidthLayerBounds(width);
+        LayoutRealizedMessageColumns();
+        ApplyComposerWidth();
+        UpdateMessageRailVisibility();
+    }
+
+    private void QueueConversationWidthPreview()
+    {
+        if (_conversationWidthPreviewPending) return;
+        _conversationWidthPreviewPending = true;
+        if (!DispatcherQueue.TryEnqueue(() =>
+            {
+                _conversationWidthPreviewPending = false;
+                if (!_conversationWidthDragging || _conversationWidth is not { } width) return;
+                _conversationWidthAppliedPreviewTarget = _conversationWidthPreviewTarget;
+                width.PreviewWidth(_conversationWidthPreviewTarget);
+            }))
+        {
+            _conversationWidthPreviewPending = false;
+        }
     }
 
     /// <summary>
@@ -97,6 +140,9 @@ public sealed partial class ChatView
         _conversationWidthDragOrigin = point.Position.X;
         _conversationWidthDragStart = _conversationWidth.ContentWidth;
         _conversationWidthMoved = false;
+        _conversationWidthPreviewPending = false;
+        _conversationWidthPreviewTarget = _conversationWidthDragStart;
+        _conversationWidthAppliedPreviewTarget = double.NaN;
         SetConversationWidthGripVisible(sender, true);
         handle.CapturePointer(e.Pointer);
         e.Handled = true;
@@ -120,7 +166,7 @@ public sealed partial class ChatView
 
     private void OnConversationWidthHandlePointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!_conversationWidthDragging || _conversationWidth is not { } width
+        if (!_conversationWidthDragging || _conversationWidth is null
             || sender is not UIElement)
         {
             return;
@@ -130,7 +176,8 @@ public sealed partial class ChatView
         var delta = x - _conversationWidthDragOrigin;
         if (Math.Abs(delta) > 1) _conversationWidthMoved = true;
         var outward = _conversationWidthDragRight ? delta : -delta;
-        width.PreviewWidth(_conversationWidthDragStart + outward * 2);
+        _conversationWidthPreviewTarget = _conversationWidthDragStart + outward * 2;
+        QueueConversationWidthPreview();
         e.Handled = true;
     }
 
@@ -138,9 +185,24 @@ public sealed partial class ChatView
     {
         if (!_conversationWidthDragging) return;
         _conversationWidthDragging = false;
+        _conversationWidthPreviewPending = false;
         if (_conversationWidth is not null && !_conversationWidthMoved)
         {
             _conversationWidth.CancelDrag();
+        }
+        else if (_conversationWidth is not null)
+        {
+            // Flush the last coalesced target, then apply the full width once:
+            // previews only touched realized rows, so unrealized rows still
+            // carry the pre-drag width until this pass (or realization).
+            if (_conversationWidthAppliedPreviewTarget != _conversationWidthPreviewTarget)
+            {
+                _conversationWidth.PreviewWidth(_conversationWidthPreviewTarget);
+            }
+            else
+            {
+                ApplyConversationWidth(Messages);
+            }
         }
 
         if (sender is UIElement handle) handle.ReleasePointerCapture(e.Pointer);
@@ -158,6 +220,7 @@ public sealed partial class ChatView
     {
         if (!_conversationWidthDragging) return;
         _conversationWidthDragging = false;
+        _conversationWidthPreviewPending = false;
         _conversationWidth?.CancelDrag();
         if (sender is UIElement handle) handle.ReleasePointerCapture(e.Pointer);
         if (sender is UIElement released) SetConversationWidthGripVisible(released, false);

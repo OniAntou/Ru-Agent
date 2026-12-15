@@ -14,8 +14,8 @@ public sealed class ConversationWidthState : INotifyPropertyChanged
     public static ConversationWidthState Instance { get; } = new();
 
     public const double MinimumWidth = 640;
-    public const double MaximumWidth = 920;
-    public const double DefaultWidth = 720;
+    public const double MaximumWidth = 1120;
+    public const double DefaultWidth = 840;
     /// <summary>Room left for the two transparent grab strips and their margin.</summary>
     public const double EdgeBudget = 80;
     /// <summary>Width of the transparent grab strip outside each content edge.</summary>

@@ -9,20 +9,20 @@ public sealed class ConversationColumnBoundsTests
     public void Handles_sit_on_the_column_edges_beside_the_side_panel_reserve()
     {
         // The live layout that exposed the bug: a 1164px list, 20px padding, a 212px
-        // side-panel reserve and the default 720px column. The column is centered in the
-        // 912px slot left of the reserve, so its left edge is 20 + (912 - 720) / 2.
+        // side-panel reserve and the default 840px column. The column is centered in the
+        // 912px slot left of the reserve, so its left edge is 20 + (912 - 840) / 2.
         var bounds = ConversationColumnBounds.For(
-            hostWidth: 1164, hostLeft: 0, paddingLeft: 20, paddingRight: 20, sidePanelReserve: 212, contentWidth: 720);
+            hostWidth: 1164, hostLeft: 0, paddingLeft: 20, paddingRight: 20, sidePanelReserve: 212, contentWidth: 840);
 
-        Assert.Equal(116, bounds.Left);
-        Assert.Equal(720, bounds.Width);
+        Assert.Equal(56, bounds.Left);
+        Assert.Equal(840, bounds.Width);
     }
 
     [Fact]
     public void A_narrow_list_caps_the_column_to_its_slot()
     {
         var bounds = ConversationColumnBounds.For(
-            hostWidth: 700, hostLeft: 10, paddingLeft: 20, paddingRight: 20, sidePanelReserve: 0, contentWidth: 920);
+            hostWidth: 700, hostLeft: 10, paddingLeft: 20, paddingRight: 20, sidePanelReserve: 0, contentWidth: 1120);
 
         Assert.Equal(660, bounds.Width);
         Assert.Equal(30, bounds.Left);

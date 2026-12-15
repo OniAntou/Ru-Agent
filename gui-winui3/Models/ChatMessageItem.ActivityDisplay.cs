@@ -10,7 +10,7 @@ public partial class ChatMessageItem
     private bool _compactAgentActivity;
     private bool _autoCollapseCompleted;
     private bool _isActivityDetailsExpanded;
-    private double _contentWidth = 720;
+    private double _contentWidth = RuApp.Services.ConversationWidthState.DefaultWidth;
     private ObservableCollection<AssistantSegment> _compactTextSegments = new();
 
     /// <summary>Reading-column width applied to this row; cheap to update on every drag.</summary>

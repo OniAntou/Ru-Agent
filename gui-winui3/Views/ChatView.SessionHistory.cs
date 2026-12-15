@@ -960,6 +960,23 @@ namespace RuApp.Views
 
             UpdateSidePanelLayout();
 
+            ApplyComposerWidth();
+
+            // The transcript scroll host stays full-width so its scrollbar docks
+            // at the window edge; each message root centers its own reading column.
+            LayoutRealizedMessageColumns();
+            UpdateConversationWidthLayerBounds(ConversationWidthState.Instance.ContentWidth);
+            UpdateMessageRailVisibility();
+        }
+
+        /// <summary>
+        /// Widths that follow the conversation column: hero, input container and
+        /// border. Split out so a width drag preview can apply only these
+        /// instead of the whole input layout on every pointer report.
+        /// </summary>
+        private void ApplyComposerWidth()
+        {
+            if (RootGrid is null) return;
             double horizontalInset = HorizontalInsetFor(RootGrid.ActualWidth);
             double availableWidth = Math.Max(
                 MinAvailableInputWidth,
@@ -981,12 +998,6 @@ namespace RuApp.Views
             {
                 InputBorder.Width = targetWidth;
             }
-
-            // The transcript scroll host stays full-width so its scrollbar docks
-            // at the window edge; each message root centers its own reading column.
-            LayoutRealizedMessageColumns();
-            UpdateConversationWidthLayerBounds(ConversationWidthState.Instance.ContentWidth);
-            UpdateMessageRailVisibility();
         }
 
         private void OnMessageColumnLoaded(object sender, RoutedEventArgs e)
@@ -1052,6 +1063,13 @@ namespace RuApp.Views
 
         private void LayoutMessageColumn(FrameworkElement column)
         {
+            // Rows realized after a drag preview skipped them sync here, so the
+            // template bindings (bubble and activity MaxWidth) start current.
+            if (column.DataContext is ChatMessageItem message)
+            {
+                message.ContentWidth = ConversationWidthState.Instance.ContentWidth;
+            }
+
             if (ChatListView is null || ChatListView.ActualWidth <= 0)
             {
                 return;

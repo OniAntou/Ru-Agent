@@ -807,10 +807,10 @@ reasoning stretches across the available reading column instead of a fixed
 left-aligned width.
 `ConversationWidthState` owns the centered reading-column width: two transparent
 grab strips sit 32 px outside its edges, showing only a short grip on hover or
-drag. The width is session-local: 720 px by default, a 640 px floor and a
-920 px hard cap. Shrinking the window clamps the rendered width; growing it
+drag. The width is session-local: 840 px by default, a 640 px floor and a
+1120 px hard cap. Shrinking the window clamps the rendered width; growing it
 restores the reader's preferred width up to the cap. Restarting the app returns
-to 720 px. The user bubble, attachments and assistant column all bind to the
+to 840 px. The user bubble, attachments and assistant column all bind to the
 same width; the composer, the prompt cards above it and the welcome hero follow it with a
 16 px gutter on each side.
 Opening a process of more than 28 segments from its header shows the first 20

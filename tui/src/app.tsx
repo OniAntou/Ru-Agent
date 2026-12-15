@@ -9,6 +9,7 @@ import { decodeEditPreview, lineDiff } from "./diff"
 import { type PickItem, PickerPanel } from "./panel"
 import { type PanelKind, panelFor } from "./panels"
 import { type ProviderStep, ProviderStepPanel, stepFor } from "./provider"
+import { expandPastes, foldRows, isLargePaste, pasteLabel } from "./paste"
 import { type SettingsKind, type SettingsNext, type SettingsStep, SettingsInput } from "./settings"
 import type { ProviderItem } from "./chat"
 import { S } from "./strings"
@@ -90,6 +91,8 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   // After a provider row: its key prompt or browser sign-in, shown in the panel's place.
   const [providerStep, setProviderStep] = useState<ProviderStep | null>(null)
   const [settingsStep, setSettingsStep] = useState<SettingsStep | null>(null)
+  // Large pastes the composer shows as labels, by label number, until the prompt is sent.
+  const pastes = useRef(new Map<number, string>())
   // A remount reloads the provider list after a step is cancelled.
   const [panelLoad, setPanelLoad] = useState(0)
   // The backend /provider just chose: the model panel then lists its models alone.
@@ -124,6 +127,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   }
 
   const resetDraft = (text = "", fromHistory = -1) => {
+    if (!text) pastes.current.clear()
     draftRef.current = text
     setDraft(text)
     setSlashIndex(0)
@@ -407,7 +411,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
             borderColor={inputFocused ? T.faint : T.line}
             backgroundColor={T.panel}
             flexDirection="row"
-            height={composerLines(draft, width) + 2}
+            height={composerLines(draft, home ? Math.min(width, HOME_WIDTH) : width) + 2}
             // The model and reasoning effort the next prompt goes to, on the composer's rim.
             bottomTitle={modelLabel(state, width)}
             bottomTitleAlignment="right"
@@ -425,6 +429,14 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                 ref={composer}
                 initialValue={draft}
                 keyBindings={COMPOSER_KEYS}
+                onPaste={(event) => {
+                  const text = new TextDecoder().decode(event.bytes).replace(/\r\n?/g, "\n")
+                  if (!isLargePaste(text)) return
+                  event.preventDefault()
+                  const id = pastes.current.size + 1
+                  pastes.current.set(id, text)
+                  composer.current?.insertText(pasteLabel(id, text))
+                }}
                 onContentChange={() => {
                   const v = composer.current?.plainText ?? ""
                   // A remount reports its initial text too; only a real edit leaves history.
@@ -455,8 +467,9 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                   if (!v.includes("\n") && /^\/[a-z][a-z-]*(\s|$)/i.test(v.trimStart())) return runCommand(v.trimStart())
                   // A prompt that cannot be taken yet stays in the composer.
                   if (!v.trim() || !chat.canSubmit()) return
+                  const prompt = expandPastes(v, pastes.current)
                   resetDraft()
-                  void chat.submit(v)
+                  void chat.submit(prompt)
                 }}
               />
             </box>
@@ -470,6 +483,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
 }
 
 /** Rows the composer needs for its draft, wrapped to the terminal, up to a cap. */
+/** Rows the draft needs in a composer `width` columns wide, outer padding included. */
 function composerLines(draft: string, width: number) {
   const inner = Math.max(10, width - 10) // margins, border, padding and the prompt
   const rows = draft.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / inner)), 0)
@@ -637,6 +651,31 @@ function Welcome({ workspace }: { workspace: string }) {
   )
 }
 
+/** Prompt rows shown before a long prompt folds; a click shows the rest. */
+const USER_ROWS = 6
+
+function UserRow({ entry, gap, open, onToggle }: { entry: Entry; gap: number; open: boolean; onToggle: (id: number) => void }) {
+  const width = useContext(WidthContext)
+  // Scroll padding, the bar and the row's own padding.
+  const { shown, hidden } = foldRows(entry.text, width - 8, USER_ROWS)
+  return (
+    <box
+      marginTop={gap}
+      border={["left"]}
+      customBorderChars={BAR}
+      borderColor={T.violet}
+      backgroundColor={T.raised}
+      paddingLeft={1}
+      paddingRight={1}
+      flexDirection="column"
+      onMouseDown={hidden > 0 ? () => onToggle(entry.id) : undefined}
+    >
+      <text fg={T.text}>{open || hidden === 0 ? entry.text : shown}</text>
+      {hidden > 0 && <text fg={T.faint}>{open ? S.foldPrompt : S.unfoldPrompt(hidden)}</text>}
+    </box>
+  )
+}
+
 function Row({
   entry,
   prev,
@@ -659,11 +698,7 @@ function Row({
   const gap = prev && !tight ? 1 : 0
   switch (entry.role) {
     case "user":
-      return (
-        <box marginTop={gap} border={["left"]} customBorderChars={BAR} borderColor={T.violet} backgroundColor={T.raised} paddingLeft={1} paddingRight={1}>
-          <text fg={T.text}>{entry.text}</text>
-        </box>
-      )
+      return <UserRow entry={entry} gap={gap} open={open} onToggle={onToggle} />
     case "assistant":
       return (
         <box marginTop={gap} paddingLeft={2}>

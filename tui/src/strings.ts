@@ -99,6 +99,8 @@ export const S = {
       provider ? `Web search uses ${({ brave: "Brave", tavily: "Tavily", exa: "Exa" } as Record<string, string>)[provider] ?? provider}.` : "Web search uses the free engines.",
     advisorSet: (model: string | null) => (model ? `This session's advisor: ${model}; applies from its next run.` : "This session has no advisor now."),
   },
+  unfoldPrompt: (rows: number) => `+${rows} more lines · click to show all`,
+  foldPrompt: "click to fold",
   commands: [
     ["/model", "Choose the provider and model"],
     ["/provider", "Set up a provider: its key or browser sign-in"],

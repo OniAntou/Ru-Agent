@@ -473,6 +473,49 @@ test("a resumed session shows the speed it last ran at", async () => {
   await frameWith(t, "129 tok/s")
 })
 
+// --- long prompts ------------------------------------------------------------------
+
+test("a large paste shows as a label and is sent as written", async () => {
+  const { t, rpc } = await setup(100, 30)
+  const pasted = Array.from({ length: 30 }, (_, i) => `log line ${i + 1}`).join("\n")
+  await t.mockInput.typeText("explain ")
+  await t.mockInput.pasteBracketedText(pasted)
+  const frame = await frameWith(t, "[pasted #1 · 30 lines]")
+  expect(frame).not.toContain("log line 30")
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.start"))
+  expect(rpc.calls.find((c) => c.method === "run.start")?.params.prompt).toBe(`explain ${pasted}`)
+})
+
+test("a small paste goes into the composer as text", async () => {
+  const { t } = await setup(100, 30)
+  await t.mockInput.pasteBracketedText("just a line")
+  await frameWith(t, "just a line")
+})
+
+test("a long prompt folds in the transcript and a click shows it all", async () => {
+  const { t, rpc } = await setup(100, 40)
+  const prompt = Array.from({ length: 60 }, (_, i) => `Step ${i + 1}: do the thing.`).join(" ")
+  await t.mockInput.typeText(prompt)
+  t.mockInput.pressEnter()
+  await t.waitFor(() => rpc.calls.some((c) => c.method === "run.attach"))
+  const frame = await frameWith(t, "more lines · click to show all")
+  expect(frame).not.toContain("Step 60:")
+  const row = frame.split("\n").findIndex((l) => l.includes("▌ Step 1:"))
+  await t.mockMouse.click(6, row)
+  const open = await frameWith(t, "Step 60:")
+  expect(open).toContain("click to fold")
+})
+
+test("the home composer grows by its own width, not the terminal's", async () => {
+  const { t } = await setup(200, 40)
+  // About 150 characters: one row at 200 columns, two in the 88-column home composer.
+  await t.mockInput.typeText("word ".repeat(30).trim())
+  const frame = await frameWith(t, "word word")
+  const rows = frame.split("\n").filter((l) => l.includes("│") && l.includes("word")).length
+  expect(rows).toBe(2)
+})
+
 test("a finished run leaves a summary row", async () => {
   const { rpc, t } = await setup()
   await t.mockInput.typeText("hi")

@@ -1324,3 +1324,32 @@ test("a reopened session's spawn rows show the children they spawned", async () 
   // A reopened session follows no live root: no strip.
   expect(frame).not.toContain("⑂")
 })
+
+test("a hint before the spawn row settles does not draw the child twice", async () => {
+  const { t, f, rpc } = await running(110)
+  rpc.subagents.push(child("agent_d1", "coding", "Rename the helpers", "running", 1_000))
+  f.activity({ activity_id: "sp3", kind: "status", state: "started", tool_display: "Spawn subagent" })
+  f.subagentChanged()
+  await Bun.sleep(400)
+  f.activity({ activity_id: "sp3", kind: "status", state: "completed", tool_display: "Spawn subagent", duration_ms: 20 })
+  const frame = await frameWith(t, "coding · Rename the helpers")
+  await Bun.sleep(400)
+  await t.renderOnce()
+  const after = t.captureCharFrame()
+  expect(after.split("\n").filter((l) => l.includes("Rename the helpers") && l.includes("Subagent")).length).toBe(1)
+  expect(after).not.toContain("Spawn subagent")
+  void frame
+})
+
+test("an open row shows the result once its child finishes", async () => {
+  const { t, f, rpc } = await running(110)
+  rpc.subagents.push(child("agent_e1", "review", "Read the docs", "running", 1_000))
+  f.activity({ activity_id: "sp4", kind: "status", state: "completed", tool_display: "Spawn subagent", duration_ms: 20 })
+  const frame = await frameWith(t, "review · Read the docs")
+  await t.mockMouse.click(6, rowOf(frame, "review · Read the docs"))
+  await frameWith(t, "Still working")
+  rpc.subagents[0] = child("agent_e1", "review", "Read the docs", "completed", 3_000, { result: true })
+  rpc.subagentResults.agent_e1 = "The docs match the code."
+  f.subagentChanged()
+  await frameWith(t, "The docs match the code.")
+})

@@ -79,6 +79,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
   const [panel, setPanel] = useState<PanelKind | null>(null)
   // Thinking and tool rows opened with a click; the rest stay one line.
   const [openRows, setOpenRows] = useState<ReadonlySet<number>>(new Set())
+  const loadSubagent = (agentId: string) => void chat.loadSubagentResult(agentId)
   const toggleRow = (id: number) => {
     const opening = !openRows.has(id)
     setOpenRows((s) => {
@@ -87,11 +88,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
       else next.delete(id)
       return next
     })
-    if (opening) {
-      void chat.loadThinking(id)
-      const agentId = chat.state.entries.find((e) => e.id === id)?.agentId
-      if (agentId) void chat.loadSubagentResult(agentId)
-    }
+    if (opening) void chat.loadThinking(id)
   }
   // After a provider row: its key prompt or browser sign-in, shown in the panel's place.
   const [providerStep, setProviderStep] = useState<ProviderStep | null>(null)
@@ -378,6 +375,7 @@ export function App({ chat, onExit }: { chat: ChatController; onExit: () => void
                 open={openRows.has(e.id)}
                 onToggle={toggleRow}
                 subagent={e.agentId ? state.subagents?.[e.agentId] : undefined}
+                loadSubagent={loadSubagent}
               />
             ))}
           </scrollbox>
@@ -728,8 +726,26 @@ function SubagentStrip({ working, tick, width }: { working: Subagent[]; tick: nu
  * A delegated child in the transcript, where its spawn row was: role and task, how it stands, and
  * opened, its model and its result. Read-only, as the Host allows a user.
  */
-function SubagentRow({ sub, gap, tick, open, onToggle }: { sub: Subagent; gap: number; tick: number; open: boolean; onToggle: () => void }) {
+function SubagentRow({
+  sub,
+  gap,
+  tick,
+  open,
+  onToggle,
+  load,
+}: {
+  sub: Subagent
+  gap: number
+  tick: number
+  open: boolean
+  onToggle: () => void
+  load?: (agentId: string) => void
+}) {
   const width = useContext(WidthContext)
+  // An open row reads its result when there is one to read, also when the child finishes while it is open.
+  useEffect(() => {
+    if (open && sub.resultVersion !== undefined && !sub.result) load?.(sub.agentId)
+  }, [open, sub.resultVersion, sub.result, sub.agentId])
   const ms = subElapsed(sub)
   const meta = [
     sub.phase === "done" ? "" : S.subagent.phase[sub.phase],
@@ -826,8 +842,10 @@ function Row({
   open,
   onToggle,
   subagent,
+  loadSubagent,
 }: {
   subagent?: Subagent
+  loadSubagent?: (agentId: string) => void
   entry: Entry
   prev?: Entry
   syntax: SyntaxStyle
@@ -862,7 +880,8 @@ function Row({
       return <ThinkingRow entry={entry} gap={prev ? 1 : 0} tick={tick} open={open} onToggle={onToggle} />
     case "activity":
       // A spawn row the list has named stands for its child.
-      if (subagent) return <SubagentRow sub={subagent} gap={gap} tick={tick} open={open} onToggle={() => onToggle(entry.id)} />
+      if (subagent)
+        return <SubagentRow sub={subagent} gap={gap} tick={tick} open={open} onToggle={() => onToggle(entry.id)} load={loadSubagent} />
       return (
         <ActivityRow act={entry.act!} gap={gap} tick={tick} showPlan={latestPlan} open={open} onToggle={() => onToggle(entry.id)} />
       )

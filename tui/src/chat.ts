@@ -67,6 +67,8 @@ export interface Subagent {
   tokens?: number
   startedAt?: number
   endedAt?: number
+  /** When its first attempt was made: the order children were spawned in. */
+  createdAt?: number
   resultVersion?: number
   /** The result text, read on demand. */
   result?: { load: "loading" | "failed" | "full"; text?: string }
@@ -216,6 +218,9 @@ export class ChatController {
   private queued?: { prompt: string; images: string[] }
   private subagentTimer?: ReturnType<typeof setTimeout>
   private subagentPoll?: ReturnType<typeof setInterval>
+  /** Bumped when the transcript is replaced, so a list answer for the old one is dropped. */
+  private sessionGen = 0
+  private listFailures = 0
   state: ChatState
 
   constructor(workspace: string, rpc = new RpcClient(), preset: "plan" | "standard" = "standard") {
@@ -263,7 +268,7 @@ export class ChatController {
     this.activityEntries.clear()
     this.pendingPreviews.clear()
     this.stepEntries.clear()
-    clearInterval(this.subagentPoll)
+    this.stopSubagents()
     this.set({ sessionId: undefined, sessionTitle: undefined, runId: undefined, entries: [], tokens: { input: 0, output: 0 }, speed: undefined, cost: undefined, costUnknown: undefined, context: undefined, subagents: undefined, subagentRoot: undefined })
     return true
   }
@@ -441,7 +446,7 @@ export class ChatController {
     this.activityEntries.clear()
     this.pendingPreviews.clear()
     this.stepEntries.clear()
-    clearInterval(this.subagentPoll)
+    this.stopSubagents()
     // Turns carry the tool rows; a bridge or record without them leaves the plain messages.
     const rows: Omit<Entry, "id">[] = Array.isArray(history.turns)
       ? replayRows(history.turns)
@@ -565,7 +570,16 @@ export class ChatController {
   }
 
   async dispose() {
+    this.stopSubagents()
     await this.rpc.close()
+  }
+
+  /** Stops following children, and drops any list answer still on its way. */
+  private stopSubagents() {
+    this.sessionGen++
+    clearTimeout(this.subagentTimer)
+    clearInterval(this.subagentPoll)
+    this.subagentPoll = undefined
   }
 
   // --- internals -----------------------------------------------------------
@@ -889,14 +903,21 @@ export class ChatController {
     this.subagentTimer = setTimeout(() => void this.refreshSubagents(root), 250)
   }
 
-  /** While a background child of the last root still works, its row and the strip are kept current. */
+  /**
+   * While a background child of the last root still works, its row and the strip are kept
+   * current, through the next run too, until another root's children take the strip. A list
+   * that keeps failing (the Host gone) stops it.
+   */
   private followDetached() {
     clearInterval(this.subagentPoll)
+    this.subagentPoll = undefined
     const root = this.state.subagentRoot
-    if (!root || this.state.phase !== "idle" || !this.activeSubagents().length) return
+    if (!root || !this.activeSubagents().length) return
+    this.listFailures = 0
     this.subagentPoll = setInterval(() => {
-      if (this.state.phase !== "idle" || this.state.subagentRoot !== root || !this.activeSubagents().length) {
+      if (this.state.subagentRoot !== root || !this.activeSubagents().length || this.listFailures >= 5) {
         clearInterval(this.subagentPoll)
+        this.subagentPoll = undefined
         return
       }
       void this.refreshSubagents(root)
@@ -914,25 +935,36 @@ export class ChatController {
    * A child of the followed root whose row was missed gets a row of its own, so none goes unseen.
    */
   async refreshSubagents(root: string, follow = true) {
+    const gen = this.sessionGen
     let res: any
     try {
       res = await this.rpc.request("subagent.list", { runId: root })
+      this.listFailures = 0
     } catch {
+      this.listFailures++
       return
     }
+    // The transcript was replaced meanwhile: this answer belongs to the old one.
+    if (gen !== this.sessionGen) return
     const listed = (Array.isArray(res?.agents) ? res.agents : []).map((a: any) => toSubagent(a, root)).filter(Boolean) as Subagent[]
-    listed.sort((a, b) => (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity))
+    // Spawn order: a child's first attempt, which a later attempt or a queue does not move.
+    listed.sort((a, b) => (a.createdAt ?? Infinity) - (b.createdAt ?? Infinity))
     const prior = this.state.subagents ?? {}
     const subagents = { ...prior }
-    // A result already read stays while the child's state stands; a new state reads it again.
-    for (const s of listed) subagents[s.agentId] = { ...s, result: s.phase === prior[s.agentId]?.phase ? prior[s.agentId]?.result : undefined }
+    // A result already read stays while it is the same result version.
+    for (const s of listed) {
+      const was = prior[s.agentId]
+      subagents[s.agentId] = { ...s, result: was && was.resultVersion === s.resultVersion ? was.result : undefined }
+    }
     let entries = this.state.entries
     const placed = new Set(entries.flatMap((e) => (e.agentId ? [e.agentId] : [])))
     const open = entries.filter((e) => e.spawnRun === root && !e.agentId && e.act?.state === "completed")
     const unplaced = listed.filter((s) => !placed.has(s.agentId))
     const matches = new Map(open.slice(0, unplaced.length).map((e, i) => [e.id, unplaced[i]!.agentId]))
     entries = entries.map((e) => (matches.has(e.id) ? { ...e, agentId: matches.get(e.id) } : e))
-    if (follow) {
+    // A spawn row still settling will take the next child; a row of its own would show it twice.
+    const settling = entries.some((e) => e.spawnRun === root && !e.agentId && (e.act?.state === "started" || e.act?.state === "waiting"))
+    if (follow && !settling) {
       for (const s of unplaced.slice(open.length)) {
         entries = [...entries, {
           id: this.nextEntry++, role: "activity", text: "", spawnRun: root, agentId: s.agentId,
@@ -1147,6 +1179,7 @@ export function toSubagent(a: any, root: string): Subagent | undefined {
     model: typeof last?.model === "string" ? last.model : undefined,
     tokens,
     startedAt: at(last?.admitted_at) ?? at(last?.created_at),
+    createdAt: at(attempts[0]?.created_at),
     endedAt: at(last?.ended_at),
     resultVersion: typeof result?.result_version === "number" ? result.result_version : undefined,
   }

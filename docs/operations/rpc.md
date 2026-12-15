@@ -71,7 +71,7 @@ The first request must be `initialize`:
 ```
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"bridge":{"version":"1.0.0.0"},"methods":["initialize","host.status","session.create","session.list","session.rewind","session.get","session.delete","model.list","model.select","reasoning.get","reasoning.set","settings.get","settings.fallback.set","settings.compaction.set","settings.webSearch.set","advisor.set","provider.list","provider.select","provider.remove","provider.signIn.start","provider.signIn.status","provider.signIn.cancel","run.start","run.attach","run.detach","run.trust","run.approve","run.cancel","run.status","run.command","run.output","run.usage","run.steer","subagent.list","subagent.get","policy.list","policy.import","policy.remove"],"notifications":["run.event","run.transient","run.detached","bridge.shutdown"]}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"bridge":{"version":"1.0.0.0"},"methods":["initialize","host.status","session.create","session.list","session.rewind","session.get","session.delete","model.list","model.select","reasoning.get","reasoning.set","settings.get","settings.fallback.set","settings.compaction.set","settings.webSearch.set","advisor.set","image.paste","image.check","provider.list","provider.select","provider.remove","provider.signIn.start","provider.signIn.status","provider.signIn.cancel","run.start","run.attach","run.detach","run.trust","run.approve","run.cancel","run.status","run.command","run.output","run.usage","run.steer","subagent.list","subagent.get","policy.list","policy.import","policy.remove"],"notifications":["run.event","run.transient","run.detached","bridge.shutdown"]}}
 ```
 
 - `protocolVersion` must be `1`. Any other value is rejected with `-32000` and
@@ -114,7 +114,9 @@ truncating it.
 | `settings.compaction.set` | `agent` (`run` or `subagent`), `tokens` (null: automatic; the Host checks the range) | `{ "agent", "tokens" }` | `POST /settings` (exactly `compaction_trigger_tokens` or `subagent_compaction_trigger_tokens`) |
 | `settings.webSearch.set` | `provider` (`brave`, `tavily`, `exa` or null), `key`? (at most 4096 characters, only with a provider; none keeps the stored key) | `{ "provider" }`. A failure answers with a fixed code and text (`web_search_key_required`, `provider_key_malformed`, `web_search_save_failed`, `invalid_search_provider`, `web_search_key_needs_provider`): never the Host's message | `POST /settings` (exactly `web_search_provider` and `web_search_api_key`) |
 | `advisor.set` | `sessionId`, `backend` and `model` together, both null to turn it off (ADR 0047: a session's own, applies to its next run) | `{ "advisor": { "backend", "model" } \| null }` | `PUT /agent/v1/sessions/{sessionId}/advisor` |
-| `run.start` | `workspace`, `prompt`, `preset`?, `sessionId`?, `trustWorkspace`?, `confirmFullAccess`?; `prompt` is bounded to 1,000,000 characters and 1 MiB of UTF-8 text (`AgentRunLimits.MaxPromptChars` / `MaxPromptBytes`; one RPC frame is 1 MiB, so over RPC the frame bound applies first) | `{ "run_id", "session_id", "status", "workspace_id" }` | `POST /agent/v1/runs` |
+| `image.paste` | none: saves the Windows clipboard's image (a copied image file, or a screenshot written to a temp `ru-img-*.png`) | `{ "path", "name", "width", "height", "bytes" }`; no image is `clipboard_has_no_image` | none (bridge-local) |
+| `image.check` | `path`, `workspace`? (a relative path resolves against it) | `{ "path", "name", "width", "height", "bytes" }`, or the loader's code when the file is not a readable image | none (bridge-local) |
+| `run.start` | `workspace`, `prompt`, `preset`?, `sessionId`?, `trustWorkspace`?, `confirmFullAccess`?, `images`? (up to 10 image file paths; `prompt` may then be empty); `prompt` is bounded to 1,000,000 characters and 1 MiB of UTF-8 text (`AgentRunLimits.MaxPromptChars` / `MaxPromptBytes`; one RPC frame is 1 MiB, so over RPC the frame bound applies first) | `{ "run_id", "session_id", "status", "workspace_id" }` | `POST /agent/v1/runs` |
 | `run.attach` | `runId`, `afterSequence`?, `includeTransient`? | `{ "subscription_id", "run_id", "include_transient" }` | `GET /agent/v1/runs/{runId}/events` (SSE) |
 | `run.detach` | `subscriptionId` (or `runId` for cleanup) | `{ "detached": "<subscriptionId>" }` or `{ "detached": <count>, "run_id": "<runId>" }` | internal |
 | `run.trust` | `runId`, `approve`? | `{ "run_id", "status" }` | `POST /agent/v1/runs/{runId}/trust` |
@@ -124,7 +126,7 @@ truncating it.
 | `run.command` | `runId`, `command` | command payload (passthrough) | `POST /agent/v1/runs/{runId}/commands` |
 | `run.output` | `runId`, `payloadId` | `{ "encoding": "base64", "data", "byte_length" }` | `GET /agent/v1/runs/{runId}/payloads/{payloadId}` |
 | `run.usage` | `runId`, `payloadId` (a `model.usage_recorded` event's `payload_ref`) | `{ "model", "output_tokens", "generation_ms", "cost_usd" }`; `cost_usd` is null when the model or a billed part has no published rate | `GET /agent/v1/runs/{runId}/payloads/{payloadId}`, `GET /agent/v1/runs/{runId}`, `GET /models?backend=` |
-| `run.steer` | `runId`, `text` (1-1,000,000 chars and at most 1 MiB UTF-8), `steerId`? | `{ "runId", "steerId", "state": "pending" \| "delivered" \| "returned", "deliveredPayloadId" }` | `POST /agent/v1/runs/{runId}/steers` (ADR 0056) |
+| `run.steer` | `runId`, `text` (1-1,000,000 chars and at most 1 MiB UTF-8; may be empty with `images`), `steerId`?, `images`? (up to 10 image file paths) | `{ "runId", "steerId", "state": "pending" \| "delivered" \| "returned", "deliveredPayloadId" }` | `POST /agent/v1/runs/{runId}/steers` (ADR 0056) |
 | `subagent.list` | `runId` (root) | root-owned snapshot and usage | `GET /agent/v1/runs/{runId}/subagents` |
 | `subagent.get` | `runId`, `agentId`, `resultVersion`?, `offset`?, `limit`? | child detail and optional UTF-8 result page | `GET .../subagents/{agentId}` |
 | `policy.list` | `scope`? | array of policy rules | `GET /agent/v1/policies` |
@@ -150,9 +152,15 @@ Details that are easy to get wrong:
 - `run.approve` — `decision` is one of `allow_once`, `allow_session_directory`,
   `allow_always`, `deny`.
 - `run.command` — `command` text is bounded to 8192 characters.
+- `images` on `run.start` and `run.steer` — file paths, never bytes, since one frame is
+  1 MiB. The bridge reads each file when the request is sent, checks its type from its
+  content, shrinks it to the Host's image bounds and sends data URLs; a path that does not
+  load fails the request before anything reaches the Host. Whether the model can view
+  images is the Host's to decide: a run on a text-only model still starts, and the model is
+  told it cannot see them. A clipboard screenshot from `image.paste` is deleted once a run
+  or steer carrying it is sent, and at bridge shutdown.
 - `run.steer` — `text` is 1 to 1,000,000 characters and at most 1 MiB of UTF-8 text (the run
-  prompt bounds; one RPC frame is 1 MiB); images are sent
-  through the HTTP route only; `steerId` is optional (`steer_` and 32
+  prompt bounds; one RPC frame is 1 MiB); `steerId` is optional (`steer_` and 32
   lowercase hex) and makes a retry safe. An absent or JSON `null` `steerId` is generated; a
   present value that is not a string is `invalid_params` rather than silently replaced, so a
   malformed retry cannot append the message twice. A run that is not working fails with

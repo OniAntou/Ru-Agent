@@ -433,6 +433,8 @@ public sealed partial class RpcDispatchSurfaceTests
                 "settings.compaction.set",
                 "settings.webSearch.set",
                 "advisor.set",
+                "image.paste",
+                "image.check",
                 "provider.list",
                 "provider.select",
                 "provider.remove",

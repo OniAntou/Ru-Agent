@@ -55,6 +55,8 @@ public sealed partial class RpcDispatcher
         "settings.compaction.set",
         "settings.webSearch.set",
         "advisor.set",
+        "image.paste",
+        "image.check",
         "provider.list",
         "provider.select",
         "provider.remove",
@@ -161,6 +163,8 @@ public sealed partial class RpcDispatcher
                 "settings.compaction.set" => await SettingsCompactionSetAsync(request, cancellationToken).ConfigureAwait(false),
                 "settings.webSearch.set" => await SettingsWebSearchSetAsync(request, cancellationToken).ConfigureAwait(false),
                 "advisor.set" => await AdvisorSetAsync(request, cancellationToken).ConfigureAwait(false),
+                "image.paste" => await ImagePasteAsync(cancellationToken).ConfigureAwait(false),
+                "image.check" => await ImageCheckAsync(request, cancellationToken).ConfigureAwait(false),
                 "run.start" => await RunStartAsync(request, cancellationToken).ConfigureAwait(false),
                 "run.attach" => await RunAttachAsync(request, cancellationToken).ConfigureAwait(false),
                 "run.detach" => RunDetach(request),
@@ -253,7 +257,11 @@ public sealed partial class RpcDispatcher
     private async Task<JsonNode> RunStartAsync(RpcRequest request, CancellationToken ct)
     {
         var workspace = RequireString(request, "workspace", AgentCliParser.MaxWorkspacePathLength);
-        var prompt = RequireString(request, "prompt", AgentCliParser.MaxPromptLength);
+        // A prompt may be empty when images carry it, as the Host allows.
+        var images = await LoadImagesAsync(request, workspace, ct).ConfigureAwait(false);
+        var prompt = images is null
+            ? RequireString(request, "prompt", AgentCliParser.MaxPromptLength)
+            : OptionalString(request, "prompt", AgentCliParser.MaxPromptLength) ?? string.Empty;
         var preset = OptionalString(request, "preset", 16) ?? "standard";
         if (!RuAgent.Protocol.Harness.AgentPolicyProfileCatalog.IsKnownPreset(preset))
         {
@@ -284,9 +292,13 @@ public sealed partial class RpcDispatcher
                     OptionalString(request, "sessionId", 64),
                     OptionalBool(request, "trustWorkspace") ?? false,
                     confirmFullAccess,
-                    Json: true),
+                    Json: true,
+                    ImageAttachments: images),
                 onSessionCreated: null,
                 ct).ConfigureAwait(false);
+            // Sent: a clipboard screenshot is no longer needed. A refused start keeps it, so the
+            // same prompt can be sent again (after a trust answer, say); shutdown clears the rest.
+            ForgetSentImages(request);
             return new JsonObject
             {
                 ["run_id"] = outcome.RunId,
@@ -447,7 +459,10 @@ public sealed partial class RpcDispatcher
     private async Task<JsonNode> RunSteerAsync(RpcRequest request, CancellationToken ct)
     {
         var runId = RequireRunId(request);
-        var text = RequireString(request, "text", RuAgent.Protocol.Harness.AgentSteerLimits.MaxCharacters);
+        var images = await LoadImagesAsync(request, Directory.GetCurrentDirectory(), ct).ConfigureAwait(false);
+        var text = images is null
+            ? RequireString(request, "text", RuAgent.Protocol.Harness.AgentSteerLimits.MaxCharacters)
+            : OptionalString(request, "text", RuAgent.Protocol.Harness.AgentSteerLimits.MaxCharacters) ?? string.Empty;
         string steerId;
         if (!request.Params.TryGetProperty("steerId", out var idElement) || idElement.ValueKind == JsonValueKind.Null)
         {
@@ -464,7 +479,8 @@ public sealed partial class RpcDispatcher
 
         if (!RuAgent.Protocol.Harness.AgentSteerLimits.IsValidSteerId(steerId))
             throw new RpcDispatchException(RpcProtocol.InvalidParams, "invalid_params: steerId must be 'steer_' and 32 lowercase hex characters.");
-        var result = await _agentClient.SteerAsync(runId, steerId, text, ct).ConfigureAwait(false);
+        var result = await _agentClient.SteerAsync(runId, steerId, text, images, ct).ConfigureAwait(false);
+        ForgetSentImages(request);
         return new JsonObject
         {
             ["runId"] = result.RunId,

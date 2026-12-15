@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using RuAgent.Protocol;
 
 namespace RuAgent.Broker.Tools.Computer;
 
@@ -24,6 +25,8 @@ public sealed partial class WindowsDesktopController
     private const int ExpandCollapsePatternId = 10005;
     private const int SelectionItemPatternId = 10010;
     private const int TogglePatternId = 10015;
+    private const int RangeValuePatternId = 10003;
+    private const int ScrollItemPatternId = 10017;
     private const int MaxCandidatesRead = 4000;
 
     // Input windows that ignore posted pointer and key messages, so posting would report input
@@ -187,6 +190,70 @@ public sealed partial class WindowsDesktopController
         Post(window, target, 0x0100, chord.Key, data);
         Post(window, target, 0x0101, chord.Key, data | unchecked((nint)0xC0000000u));
         return "window_message";
+    }
+
+    public string Perform(nint window, DesktopElement element, string operation, double? value, CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows()) throw BackgroundInput.Unsupported("run UI Automation operations");
+        var x = element.Bounds.Left + element.Bounds.Width / 2;
+        var y = element.Bounds.Top + element.Bounds.Height / 2;
+        return PerformAt(window, x, y, element, operation, value, cancellationToken)
+            ?? throw new ComputerUseException("computer_element_stale",
+                "The element is gone from the window; inspect the app again and use an id from that list.");
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static string? PerformAt(nint window, int x, int y, DesktopElement element, string operation, double? value,
+        CancellationToken cancellationToken) =>
+        AtPoint(window, x, y, candidate => Same(candidate, element) ? Operate(candidate, operation, value) : null, cancellationToken);
+
+    /// <summary>Whether a live element is the one read earlier: by runtime id, or by role, name and bounds.</summary>
+    [SupportedOSPlatform("windows")]
+    private static bool Same(IUIAutomationElement candidate, DesktopElement element)
+    {
+        try
+        {
+            if (element.RuntimeId is { } id)
+                return candidate.GetCurrentPropertyValue(RuntimeIdPropertyId) is int[] { Length: > 0 } ids && string.Join('.', ids) == id;
+            return Bounds(candidate) == element.Bounds && (candidate.GetCurrentPropertyValue(NamePropertyId) as string ?? "") == element.Name;
+        }
+        catch (COMException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Runs one named operation (ADR 0068 decision 2); the element is the one the caller named.</summary>
+    [SupportedOSPlatform("windows")]
+    private static string Operate(IUIAutomationElement element, string operation, double? value)
+    {
+        var via = "ui_automation:" + operation;
+        switch (operation)
+        {
+            case ComputerOperations.Invoke when Pattern<IUIAutomationInvokePattern>(element, InvokePatternId) is { } invoke:
+                return Use(invoke, () => invoke.Invoke(), via);
+            case ComputerOperations.Toggle when Pattern<IUIAutomationTogglePattern>(element, TogglePatternId) is { } toggle:
+                return Use(toggle, () => toggle.Toggle(), via);
+            case ComputerOperations.Select or ComputerOperations.AddToSelection or ComputerOperations.RemoveFromSelection
+                when Pattern<IUIAutomationSelectionItemPattern>(element, SelectionItemPatternId) is { } item:
+                return Use(item, () =>
+                {
+                    if (operation == ComputerOperations.Select) item.Select();
+                    else if (operation == ComputerOperations.AddToSelection) item.AddToSelection();
+                    else item.RemoveFromSelection();
+                }, via);
+            case ComputerOperations.Expand or ComputerOperations.Collapse
+                when Pattern<IUIAutomationExpandCollapsePattern>(element, ExpandCollapsePatternId) is { } expand:
+                return Use(expand, () => { if (operation == ComputerOperations.Expand) expand.Expand(); else expand.Collapse(); }, via);
+            case ComputerOperations.ScrollIntoView when Pattern<IUIAutomationScrollItemPattern>(element, ScrollItemPatternId) is { } scroll:
+                return Use(scroll, () => scroll.ScrollIntoView(), via);
+            case ComputerOperations.SetRange when value is { } number
+                && Pattern<IUIAutomationRangeValuePattern>(element, RangeValuePatternId) is { } range:
+                return Use(range, () => range.SetValue(number), via);
+            default:
+                throw new ComputerUseException("computer_operation_unsupported",
+                    $"The element no longer offers {operation}; inspect the app again to see what it offers now.");
+        }
     }
 
     [SupportedOSPlatform("windows")]
@@ -516,6 +583,21 @@ public sealed partial class WindowsDesktopController
     private interface IUIAutomationSelectionItemPattern
     {
         void Select();
+        void AddToSelection();
+        void RemoveFromSelection();
+    }
+
+    [ComImport, Guid("b488300f-d015-4f19-9c29-bb595e3645ef"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IUIAutomationScrollItemPattern
+    {
+        void ScrollIntoView();
+    }
+
+    /// <summary>IUIAutomationRangeValuePattern, slot 3.</summary>
+    [ComImport, Guid("59213f4f-7346-49e5-b120-80555987a148"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IUIAutomationRangeValuePattern
+    {
+        void SetValue(double value);
     }
 
     /// <summary>IUIAutomationExpandCollapsePattern, slots 3 to 5.</summary>

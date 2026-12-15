@@ -334,6 +334,7 @@ public static class AgentActivityProjector
             "focus" => "focus " + Text("app"),
             "type" => $"type ({Text("text")?.Length ?? 0} characters)",
             "set_value" => $"set_value ({Text("text")?.Length ?? 0} characters)",
+            "perform" => $"perform {Text("operation")} on {Text("element")}",
             _ => action,
         };
         return detail is { Length: > 160 } ? detail[..160] : detail;

@@ -220,6 +220,8 @@ public static partial class AgentToolDefinitionCatalog
         ("modifiers", StringSchema(maxLength: ComputerLimits.MaxModifierChars, minLength: 1)),
         ("launch", BooleanSchema()),
         ("element", StringSchema(maxLength: ComputerLimits.MaxElementIdChars, minLength: 1)),
+        ("operation", EnumSchema(ComputerOperations.All.ToArray())),
+        ("value", NumberSchema()),
         ("changes", BooleanSchema()),
         ("steps", new JsonObject
         {
@@ -247,7 +249,9 @@ public static partial class AgentToolDefinitionCatalog
         ("app", StringSchema(maxLength: ComputerLimits.MaxAppNameChars, minLength: 1)),
         ("ms", IntegerSchema(ComputerLimits.MinWaitMilliseconds, ComputerLimits.MaxWaitMilliseconds)),
         ("modifiers", StringSchema(maxLength: ComputerLimits.MaxModifierChars, minLength: 1)),
-        ("element", StringSchema(maxLength: ComputerLimits.MaxElementIdChars, minLength: 1)));
+        ("element", StringSchema(maxLength: ComputerLimits.MaxElementIdChars, minLength: 1)),
+        ("operation", EnumSchema(ComputerOperations.All.ToArray())),
+        ("value", NumberSchema()));
     // Bounds mirror BrowserLimits in RuAgent.Protocol; the Broker adapter is the authority.
     internal static JsonObject BrowserSchema() => ObjectSchema(
         ["action"],
@@ -330,6 +334,7 @@ public static partial class AgentToolDefinitionCatalog
     private static JsonObject EnumSchema(params string[] choices) => new() { ["type"] = "string", ["enum"] = new JsonArray(choices.Select(item => (JsonNode?)item).ToArray()) };
     private static (string Name, JsonObject Schema)[] TerminalWriteSetProperties() => [("read_only", BooleanSchema()), ("write_set", ArraySchema(256, TerminalLimits.MaxWorkingDirectoryChars))];
     private static JsonObject BooleanSchema() => new() { ["type"] = "boolean" };
+    private static JsonObject NumberSchema() => new() { ["type"] = "number" };
     private static JsonObject IntegerSchema(int? minimum = null, int? maximum = null)
     {
         var schema = new JsonObject { ["type"] = "integer" };

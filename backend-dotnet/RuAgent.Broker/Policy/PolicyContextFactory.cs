@@ -711,12 +711,12 @@ public sealed partial class PolicyContextFactory
         if (mode == ComputerModes.Background && !ComputerActions.RunsInBackground(op))
         {
             throw new PolicyContextException("malformed_call",
-                hint: "mode=background works with screenshot, inspect, click, scroll, type, key and set_value.");
+                hint: "mode=background works with screenshot, inspect, click, scroll, type, key, set_value and perform.");
         }
 
-        if (op == ComputerActions.SetValue && mode == ComputerModes.Foreground)
+        if (ComputerActions.IsBackgroundOnly(op) && mode == ComputerModes.Foreground)
         {
-            throw new PolicyContextException("malformed_call", hint: "set_value always runs in the background.");
+            throw new PolicyContextException("malformed_call", hint: op + " always runs in the background.");
         }
 
         var namesApp = arguments.ContainsKey("app");
@@ -736,7 +736,7 @@ public sealed partial class PolicyContextFactory
         if (!ComputerActions.NamesApp(op) && !background)
         {
             throw new PolicyContextException("malformed_call",
-                hint: "app is only valid with focus, inspect, screenshot, click, move, drag, scroll, type, key and set_value.");
+                hint: "app is only valid with focus, inspect, screenshot, click, move, drag, scroll, type, key, set_value and perform.");
         }
 
         return ComputerProtectedApps.Normalize(OptionalText(arguments, "app"))

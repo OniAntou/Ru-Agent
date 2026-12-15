@@ -4,14 +4,90 @@ using RuAgent.Protocol;
 namespace RuAgent.Broker.Tools.Computer;
 
 /// <summary>
-/// Foreground input waits for the user to stop (ADR 0067 decision 1). The activity watch runs
-/// only while a run controls the desktop: it starts on that run's first gated action and stops
-/// when control is released or after <see cref="OwnerIdleTimeout"/> without an action.
+/// Ru yields to the user. Foreground input waits for the user to stop (ADR 0067 decision 1), and
+/// input to an app fails when the user acted in that app since Ru last observed it (ADR 0068
+/// decision 1). The activity watch runs while a run controls the desktop: it starts with the run's
+/// first action and stops when control is released or after <see cref="OwnerIdleTimeout"/>
+/// without an action.
 /// </summary>
 public sealed partial class ComputerUseService
 {
     private bool _activityRunning;
     private ITimer? _idleTimer;
+
+    // Where the watch stood when this run first started it, and for each process when Ru last
+    // observed one of its windows. After an idle restart both belong to an older generation, so
+    // every app counts as touched until it is observed again.
+    private ActivityMark? _runMark;
+    private readonly Dictionary<int, ActivityMark> _observedAt = [];
+
+    // Apps that received input during this run, so a later minimized window can be read as the
+    // user asking Ru to stop there (ADR 0068 decision 3).
+    private readonly HashSet<string> _actedApps = new(StringComparer.Ordinal);
+
+    /// <summary>Starts the watch when it is not running; the caller holds <c>_gate</c>.</summary>
+    private bool EnsureWatch()
+    {
+        if (!_activityRunning) _activityRunning = _activity.Start();
+        if (_activityRunning && _runMark is null) _runMark = _activity.Mark();
+        return _activityRunning;
+    }
+
+    /// <summary>The watch's position before an observation reads the screen, or null when it is not reporting.</summary>
+    private ActivityMark? ObservationMark()
+    {
+        lock (_gate) return EnsureWatch() ? _activity.Mark() : null;
+    }
+
+    /// <summary>
+    /// Records that Ru observed these processes' windows as they were at <paramref name="mark"/>.
+    /// Returns whether the user acted in any of them since the previous observation, for the
+    /// result's <c>user_acted</c>.
+    /// </summary>
+    private bool Observed(ActivityMark? mark, IEnumerable<int> processes)
+    {
+        if (mark is not { } now) return false;
+        var acted = false;
+        lock (_gate)
+        {
+            foreach (var process in processes.Distinct())
+            {
+                var baseline = _observedAt.TryGetValue(process, out var seen) ? seen : _runMark;
+                if (baseline is { } since && _activity.ActedSince((uint)process, since) == true) acted = true;
+                _observedAt[process] = now;
+            }
+        }
+
+        return acted;
+    }
+
+    /// <summary>
+    /// Fails before any input when the user acted in the target's app since Ru last observed it, or
+    /// when the watch cannot tell (ADR 0068 decision 1). A new screenshot or inspect of the app
+    /// clears the check, because the model then works from what the user left.
+    /// </summary>
+    private void RequireUserAway(DesktopWindow target)
+    {
+        lock (_gate)
+        {
+            if (!EnsureWatch()) throw ActivityUnavailable();
+            var baseline = _observedAt.TryGetValue(target.ProcessId, out var seen) ? seen : _runMark;
+            var acted = baseline is { } since ? _activity.ActedSince((uint)target.ProcessId, since) : null;
+            if (acted is null) throw ActivityUnavailable();
+            if (acted.Value)
+                throw new ComputerUseException("computer_user_in_window",
+                    $"The user typed or clicked in {target.AppName} since you last looked at it, so nothing was sent. Take a new " +
+                    $"screenshot or inspect of {target.AppName} and continue from what they left: do not redo what they changed, " +
+                    "closed or undid, and ask the user before changing what they are working on.");
+            _actedApps.Add(target.AppName);
+        }
+    }
+
+    /// <summary>Whether the run sent input to the app, for the minimized-window hint.</summary>
+    private bool ActedIn(string app)
+    {
+        lock (_gate) return _actedApps.Contains(app);
+    }
 
     /// <summary>
     /// Waits until the user has not used the keyboard or mouse for
@@ -23,11 +99,7 @@ public sealed partial class ComputerUseService
     {
         lock (_gate)
         {
-            if (!_activityRunning)
-            {
-                if (!_activity.Start()) throw ActivityUnavailable();
-                _activityRunning = true;
-            }
+            if (!EnsureWatch()) throw ActivityUnavailable();
         }
 
         var waited = Stopwatch.StartNew();
@@ -46,8 +118,8 @@ public sealed partial class ComputerUseService
     }
 
     private static ComputerUseException ActivityUnavailable() => new("computer_activity_unavailable",
-        "Ru cannot tell whether the user is using the mouse or keyboard, so foreground input stays off. " +
-        "Use mode=background with app, or set_value.");
+        "Ru cannot tell whether the user is using the mouse or keyboard, so no input was sent. Observation still works; " +
+        "ask the user to do the step, or try again later.");
 
     /// <summary>Stops the activity watch; the caller holds <c>_gate</c>.</summary>
     private void StopActivity()
@@ -55,6 +127,15 @@ public sealed partial class ComputerUseService
         if (!_activityRunning) return;
         _activityRunning = false;
         _activity.Stop();
+    }
+
+    /// <summary>Forgets the run's watch marks when it releases the desktop; the caller holds <c>_gate</c>.</summary>
+    private void ForgetActivity()
+    {
+        StopActivity();
+        _runMark = null;
+        _observedAt.Clear();
+        _actedApps.Clear();
     }
 
     /// <summary>Re-arms the idle check after an action; the caller holds <c>_gate</c>.</summary>

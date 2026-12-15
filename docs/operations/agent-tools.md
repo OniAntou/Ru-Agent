@@ -335,7 +335,7 @@ they do not make a retired public identity executable.
 | `ask_user` | always advertised (`user.input`) | Host-intercepted: the Broker never receives the call. Parks the run in `WaitingUser` with a durable `input.requested` event; the client answers through `POST /agent/v1/runs/{runId}/inputs/{inputId}`, a replayed or foreign id fails as `input_stale`, and the answer completes the parked call durably before the run resumes |
 | `advisor` (optional `model`, `effort`) | advertised only to a root run pinned with the advisor marker; never to subagents | Host-intercepted: the Broker never receives the call. One tool-less request to the pinned advisor model with the run quoted as a transcript; the advice is an ordinary read-only receipt, and every failure is a named `advisor_*` result the run continues past. See [Advisor](#advisor) |
 | `mcp` (`op=list_servers`, `list_tools`, `call`) | advertised while `~/.ru/mcp.json` declares an enabled server; never to subagents | `list_servers` reads the user's file and is automatic; `list_tools` and `call` start or call a server and take the `ExternalTerminal` decision: `plan` deny, `standard` ask (`mcp_call_requires_approval`), `full_access` automatic; "Always allow" remembers one server and op/tool (`call` with its tool name, or `list_tools`), never a whole server or another op; the card names the server and tool. See [MCP servers](#mcp-servers) |
-| `computer` (`action=list`, `request_access`, `focus`, `screenshot`, `zoom`, `inspect`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value`, `wait`, `batch`, `clipboard_read`, `clipboard_write`; `mode=foreground` or `background`) | advertised only to a root run that pinned computer use, which needs image input; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `request_access` takes the `ExternalTerminal` decision: `standard` ask (`computer_access_requires_approval`), `full_access` automatic; other actions are allowed by policy and checked against the session's app grants when they run; `clipboard_read` asks (`computer_clipboard_read_requires_approval`) until an "Always allow" rule names it; screenshots show the whole monitor in every preset. Protected apps are refused in every preset (`computer_app_protected`). See [Computer use](#computer-use) |
+| `computer` (`action=list`, `request_access`, `focus`, `screenshot`, `zoom`, `inspect`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value`, `perform`, `wait`, `batch`, `clipboard_read`, `clipboard_write`; `mode=foreground` or `background`) | advertised only to a root run that pinned computer use, which needs image input; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `request_access` takes the `ExternalTerminal` decision: `standard` ask (`computer_access_requires_approval`), `full_access` automatic; other actions are allowed by policy and checked against the session's app grants when they run; `clipboard_read` asks (`computer_clipboard_read_requires_approval`) until an "Always allow" rule names it; screenshots show the whole monitor in every preset. Protected apps are refused in every preset (`computer_app_protected`). See [Computer use](#computer-use) |
 | `browser` (`action=open`, `navigate`, `back`, `forward`, `reload`, `snapshot`, `find`, `screenshot`, `click`, `hover`, `type`, `fill`, `select`, `press`, `scroll`, `dialog`, `eval`, `wait`, `console`, `network`, `tabs`, `new_tab`, `switch_tab`, `close_tab`, `upload`, `close`, `batch`) | advertised to a root run that pinned the built-in browser marker; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `open` and later actions take the `WorkspaceTerminal` decision (`standard` and `full_access` allow); actions other than `open` fail closed with `browser_not_open` until this session opened a page; `upload` asks on every call (`browser_upload_requires_approval`). Chromium family over CDP, Firefox over WebDriver BiDi; `RU_BROWSER_EXE` pins one. See [Browser](#browser) |
 | connector libraries | not advertised | experimental/unwired |
 
@@ -1271,13 +1271,34 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
   the Broker resolves the target window again.
 - **Element ids** (ADR 0067 decision 2). Each element `inspect` lists has an id such as `e12`,
   kept per app window while UI Automation reports the same runtime id for it, so it survives
-  scrolling, moving and later inspects. `click`, `scroll` and `set_value` (and those batch steps)
+  scrolling, moving and later inspects. `click`, `scroll`, `set_value` and `perform` (and those batch steps)
   accept `element` with `app` instead of `x`, `y`; the Broker reads the element again and acts on
   its current centre, and the result echoes `element`. An id that no longer resolves, or whose
   element is offscreen, disabled, outside the window or (in foreground mode) covered, fails with
   `computer_element_stale` and nothing is sent; ids are dropped when the window is replaced or
   the run releases the desktop. Apps that report no runtime id get an id tied to the element's
   name and bounds, which changes when it moves.
+- **Element actions** (ADR 0068 decision 2).
+  - **What `inspect` lists.** Each listed element that offers a UI Automation operation has
+    `actions`, drawn from `invoke`, `toggle`, `select`, `expand`, `collapse`,
+    `scroll_into_view` and `set_range`. It also shows the state those act on: `toggled`,
+    `expanded`, and `min`, `max` and `value`.
+  - **Shortened names.** `select` also stands for `add_to_selection` and
+    `remove_from_selection`. An expandable element lists only the one of `expand` and
+    `collapse` that applies.
+  - **Read cost.** Actions are read only for the elements an inspect may list, at most 300.
+    Each takes about 3 ms, so up to about one second.
+  - **`scroll_into_view`.** It helps an item that is only partly visible. Items scrolled fully
+    out of view are offscreen, so `inspect` does not list them.
+  - **`perform`.** It takes `app`, `element` and `operation`, plus `value` for `set_range`, and
+    runs that operation through UI Automation on the element, found again by its runtime id. It
+    always runs in the background (`mode=foreground` is refused), so a covered window works.
+  - **Failures.** An operation the element no longer offers fails with
+    `computer_operation_unsupported`. A `value` outside `min` to `max` fails with
+    `computer_arguments_invalid`. Nothing is sent in either case.
+  - **Result.** It reports `via: ui_automation:<operation>`, and `focus_taken` and
+    `focus_restored` as background `click` does. `click` is unchanged: it still uses the first
+    operation an element supports.
 - **Changes only** (ADR 0067 decision 3). `inspect` with `changes: true` returns `changes`
   (`added` and `changed` elements in full, `removed` ids) and `full: false` when it can compare
   with that window's previous inspect in the same frame; otherwise, or when the change list would
@@ -1290,6 +1311,29 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
   apart by a tag in `dwExtraInfo`. If that watch cannot start or stops reporting, foreground input
   fails with `computer_activity_unavailable`. Background input, observation, `set_value`, `wait`
   and clipboard actions do not wait.
+- **The user in the app** (ADR 0068 decision 1).
+  - **When the watch runs.** From the run's first computer action until it releases the
+    desktop or goes idle.
+  - **What it records.** For each key, the process of the focused top-level window. For each
+    button press or wheel turn, the process of the window under the pointer or holding mouse
+    capture; wheel turns follow the system's routing. Pointer movement alone is not recorded,
+    and neither are keys or positions.
+  - **When input fails.** Input to an app fails with `computer_user_in_window` before anything
+    is sent if the user acted in any of that app's windows since Ru last observed it. Input here
+    means `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value` and `perform`, in either
+    mode and in a batch.
+  - **What counts as observing.** A `screenshot` or `inspect` of the app, or a monitor
+    screenshot that shows one of its windows. An app the run never observed counts from the
+    run's start. After the watch restarts from idle, every app waits for a new observation.
+  - **Reporting.** A `screenshot` or `inspect` of an app reports `user_acted: true` when the user
+    acted in it since the previous observation. A monitor screenshot moves the baseline without
+    reporting it.
+  - **False positives.** A click on the taskbar or the desktop counts as input in
+    `explorer.exe`.
+  - **No watch.** If the watch cannot report, every input action fails with
+    `computer_activity_unavailable`. Observation still works.
+  - **Minimized windows.** When an app Ru acted in turns up minimized,
+    `computer_window_minimized` says the user may have minimized it to stop Ru there.
 - `wait` pauses for `ms` (100 to 10,000, default 1,000) and reports the focused app, with its
   title only when the app has access. The stop hotkey ends a wait at once.
 - `zoom` takes `x`, `y`, `w`, `h` (at least 8 px each) in pixels of a monitor's latest
@@ -1407,7 +1451,8 @@ ends or is idle for two minutes), `computer_desktop_unavailable` (locked or secu
 while disabled), `computer_background_timeout` (the app did not answer UI Automation in eight
 seconds; the action may still have happened), `computer_window_minimized`,
 `computer_capture_failed`, `computer_user_active`, `computer_activity_unavailable`,
-`computer_element_stale`, `computer_foreground_required`,
+`computer_element_stale`, `computer_foreground_required`, `computer_user_in_window`,
+`computer_operation_unsupported`,
 `computer_clipboard_unavailable` (another program held the clipboard) and
 `image_unsupported_by_model` (its detail points a text-only model at `inspect`).
 

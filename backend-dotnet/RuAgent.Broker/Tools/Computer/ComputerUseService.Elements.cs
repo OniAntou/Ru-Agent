@@ -38,6 +38,22 @@ public sealed partial class ComputerUseService
     private static string ElementKey(DesktopElement element) =>
         element.RuntimeId ?? $"{element.Role}|{element.Name}|{element.Bounds.Left},{element.Bounds.Top},{element.Bounds.Right},{element.Bounds.Bottom}";
 
+    /// <summary>
+    /// The elements an inspect may list, so their actions are read and no others (ADR 0068 decision
+    /// 2). It mirrors <see cref="ListElements"/>'s filter and stops after twice the listing limit,
+    /// because duplicates are dropped only when the list is built.
+    /// </summary>
+    private static Func<DesktopElement, bool> ListingCandidates(Func<int, int, bool> visible)
+    {
+        var count = 0;
+        return element =>
+        {
+            if (element.Offscreen || element.Bounds.IsEmpty || !IsWorthListing(element)) return false;
+            if (!visible(element.Bounds.Left + element.Bounds.Width / 2, element.Bounds.Top + element.Bounds.Height / 2)) return false;
+            return ++count <= ComputerLimits.MaxInspectElements * 2;
+        };
+    }
+
     private static bool ChangesOnly(JsonObject arguments) =>
         arguments["changes"] is JsonValue value && value.TryGetValue<bool>(out var changes) && changes;
 
@@ -87,6 +103,19 @@ public sealed partial class ComputerUseService
                 ["h"] = Math.Max(1, (int)Math.Round((double)element.Bounds.Height * frameHeight / frameBounds.Height)),
             };
             if (!element.Enabled) entry["enabled"] = false;
+            if (element.Actions is { } actions)
+            {
+                entry["actions"] = new JsonArray(actions.Operations.Select(operation => (JsonNode)operation).ToArray());
+                if (actions.Toggled is { } toggled) entry["toggled"] = toggled;
+                if (actions.Expanded is { } expanded) entry["expanded"] = expanded;
+                if (actions.Minimum is { } minimum && actions.Maximum is { } maximum)
+                {
+                    entry["min"] = minimum;
+                    entry["max"] = maximum;
+                    if (actions.Value is { } value) entry["value"] = value;
+                }
+            }
+
             listed.Add((id, entry));
         }
 
@@ -136,7 +165,7 @@ public sealed partial class ComputerUseService
     /// nothing, when the element is gone, offscreen or disabled, or in foreground mode no longer
     /// visible. A covered element is allowed in background mode.
     /// </summary>
-    private (DesktopWindow Target, int X, int Y) ElementPoint(
+    private (DesktopWindow Target, int X, int Y, DesktopElement Element) ElementPoint(
         string sessionId, bool fullAccess, JsonObject arguments, string action, bool background, CancellationToken cancellationToken)
     {
         if (!ComputerActions.TakesElement(action))
@@ -157,7 +186,8 @@ public sealed partial class ComputerUseService
         }
 
         if (key is null) throw Stale(app, id);
-        var element = _desktop.Elements(target.Handle, cancellationToken).FirstOrDefault(candidate => ElementKey(candidate) == key);
+        var element = _desktop.Elements(target.Handle, cancellationToken, candidate => ElementKey(candidate) == key)
+            .FirstOrDefault(candidate => ElementKey(candidate) == key);
         cancellationToken.ThrowIfCancellationRequested();
         if (element is null || element.Offscreen || !element.Enabled || element.Bounds.IsEmpty) throw Stale(app, id);
         var x = element.Bounds.Left + element.Bounds.Width / 2;
@@ -165,7 +195,7 @@ public sealed partial class ComputerUseService
         if (background)
         {
             if (!target.Bounds.Contains(x, y)) throw Stale(app, id);
-            return (target, x, y);
+            return (target, x, y, element);
         }
 
         var monitor = _desktop.Monitors().FirstOrDefault(candidate => candidate.Bounds.Contains(x, y)) ?? throw Stale(app, id);
@@ -173,7 +203,7 @@ public sealed partial class ComputerUseService
         if (!visible.Any(region => region.Contains(x, y)))
             throw new ComputerUseException("computer_element_stale",
                 $"Element {id} of {app} is covered, so foreground input would reach another window; use mode=background, or inspect {app} again.");
-        return (target, x, y);
+        return (target, x, y, element);
     }
 
     private static ComputerUseException Stale(string app, string id) => new("computer_element_stale",

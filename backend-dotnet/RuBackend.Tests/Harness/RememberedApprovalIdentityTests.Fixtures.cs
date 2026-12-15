@@ -505,7 +505,8 @@ public sealed partial class RememberedApprovalIdentityTests
 
         public IReadOnlyList<Broker::RuAgent.Broker.Tools.Computer.DesktopElement> Elements(
 
-            nint window, CancellationToken cancellationToken) =>
+            nint window, CancellationToken cancellationToken,
+            Func<Broker::RuAgent.Broker.Tools.Computer.DesktopElement, bool>? readActions = null) =>
 
             Array.Empty<Broker::RuAgent.Broker.Tools.Computer.DesktopElement>();
 

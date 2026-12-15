@@ -25,8 +25,11 @@ public static class ComputerActions
     // ADR 0031 amendment 2026-12-01: background mode.
     public const string SetValue = "set_value";
 
+    // ADR 0068 decision 2.
+    public const string Perform = "perform";
+
     public static IReadOnlyList<string> All { get; } =
-        [List, RequestAccess, Focus, Screenshot, Zoom, Inspect, Click, Move, Drag, Scroll, Type, Key, SetValue, Wait, Batch, ClipboardRead, ClipboardWrite];
+        [List, RequestAccess, Focus, Screenshot, Zoom, Inspect, Click, Move, Drag, Scroll, Type, Key, SetValue, Perform, Wait, Batch, ClipboardRead, ClipboardWrite];
 
     /// <summary>
     /// Actions a <c>batch</c> step may name. request_access and clipboard_read carry their own
@@ -34,7 +37,7 @@ public static class ComputerActions
     /// amendment 2026-12-01): its image is the batch's one image.
     /// </summary>
     public static IReadOnlyList<string> Batchable { get; } =
-        [Focus, Click, Move, Drag, Scroll, Type, Key, SetValue, Wait, ClipboardWrite, Screenshot];
+        [Focus, Click, Move, Drag, Scroll, Type, Key, SetValue, Perform, Wait, ClipboardWrite, Screenshot];
 
     /// <summary>Actions that only observe; they never send input.</summary>
     public static bool IsObservation(string? action) => action is List or Screenshot or Zoom or Inspect or Wait or ClipboardRead;
@@ -45,23 +48,32 @@ public static class ComputerActions
     /// decision 4).
     /// </summary>
     public static bool NamesApp(string? action) =>
-        action is Focus or Inspect or Type or Key or SetValue or Screenshot or Click or Move or Drag or Scroll;
+        action is Focus or Inspect or Type or Key or SetValue or Perform or Screenshot or Click or Move or Drag or Scroll;
 
     /// <summary>Actions that require <c>app</c> in every mode.</summary>
-    public static bool RequiresApp(string? action) => action is Focus or Inspect or SetValue;
+    public static bool RequiresApp(string? action) => action is Focus or Inspect or SetValue or Perform;
+
+    /// <summary>
+    /// Actions that send input to an app (ADR 0068 decision 1): each fails with
+    /// <c>computer_user_in_window</c> when the user acted in its app since Ru last observed it.
+    /// </summary>
+    public static bool IsInput(string? action) => action is Click or Move or Drag or Scroll or Type or Key or SetValue or Perform;
 
     /// <summary>
     /// Actions that run in background mode (ADR 0031 amendment 2026-12-01). They act on one granted
     /// app's top window, named by the required <c>app</c>, through window capture, UI Automation or
     /// posted window messages, so the user's pointer, keyboard and foreground window stay theirs.
     /// </summary>
-    public static bool RunsInBackground(string? action) => action is Screenshot or Inspect or Click or Scroll or Type or Key or SetValue;
+    public static bool RunsInBackground(string? action) => action is Screenshot or Inspect or Click or Scroll or Type or Key or SetValue or Perform;
+
+    /// <summary>Actions that run only in the background: <c>mode=foreground</c> is refused.</summary>
+    public static bool IsBackgroundOnly(string? action) => action is SetValue or Perform;
 
     /// <summary>Actions whose x and y name a point in a monitor's latest screenshot or inspect frame.</summary>
     public static bool IsPointer(string? action) => action is Click or Move or Drag or Scroll;
 
     /// <summary>Actions that may name an inspected element by <c>element</c> instead of x and y (ADR 0067 decision 2).</summary>
-    public static bool TakesElement(string? action) => action is Click or Scroll or SetValue;
+    public static bool TakesElement(string? action) => action is Click or Scroll or SetValue or Perform;
 
     /// <summary>Actions that exist only in foreground mode: they run only with an explicit <c>mode=foreground</c> (ADR 0067 decision 5).</summary>
     public static bool IsForegroundOnly(string? action) => action is Move or Drag or Focus;
@@ -75,9 +87,29 @@ public static class ComputerActions
     public static string? DefaultMode(string? action, bool namesApp) => action switch
     {
         Screenshot => namesApp ? ComputerModes.Background : ComputerModes.Foreground,
-        Inspect or Click or Scroll or Type or Key or SetValue => ComputerModes.Background,
+        Inspect or Click or Scroll or Type or Key or SetValue or Perform => ComputerModes.Background,
         _ => null,
     };
+}
+
+/// <summary>
+/// The UI Automation operations <c>inspect</c> lists for an element and <c>perform</c> runs by name
+/// (ADR 0068 decision 2). Writable text uses <c>set_value</c>, which predates them.
+/// </summary>
+public static class ComputerOperations
+{
+    public const string Invoke = "invoke";
+    public const string Toggle = "toggle";
+    public const string Select = "select";
+    public const string AddToSelection = "add_to_selection";
+    public const string RemoveFromSelection = "remove_from_selection";
+    public const string Expand = "expand";
+    public const string Collapse = "collapse";
+    public const string ScrollIntoView = "scroll_into_view";
+    public const string SetRange = "set_range";
+
+    public static IReadOnlyList<string> All { get; } =
+        [Invoke, Toggle, Select, AddToSelection, RemoveFromSelection, Expand, Collapse, ScrollIntoView, SetRange];
 }
 
 /// <summary>

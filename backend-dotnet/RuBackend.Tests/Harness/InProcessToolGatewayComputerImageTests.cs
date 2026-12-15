@@ -120,7 +120,7 @@ public sealed class InProcessToolGatewayComputerImageTests
         public void Scroll(int x, int y, int deltaX, int deltaY, Func<int, int, nint> authorizeTargetAt) { }
         public void TypeText(string text, nint expectedRoot, CancellationToken cancellationToken) { }
         public void PressChord(KeyChord chord, nint expectedRoot) { }
-        public IReadOnlyList<DesktopElement> Elements(nint window, CancellationToken cancellationToken) => [];
+        public IReadOnlyList<DesktopElement> Elements(nint window, CancellationToken cancellationToken, Func<DesktopElement, bool>? readActions = null) => [];
         public IReadOnlySet<int> RuHostProcessIds() => new HashSet<int>();
     }
 

@@ -1256,6 +1256,8 @@ public sealed partial class PolicyEvaluationTests
     [InlineData("plan", "set_value", "deny", "plan_preset_read_only")]
     [InlineData("standard", "set_value", "allow", "computer_action_grant_checked")]
     [InlineData("full_access", "set_value", "allow", "full_access_allow")]
+    [InlineData("plan", "perform", "deny", "plan_preset_read_only")]
+    [InlineData("standard", "perform", "allow", "computer_action_grant_checked")]
     [InlineData("plan", "background_click", "deny", "plan_preset_read_only")]
     [InlineData("standard", "background_click", "allow", "computer_action_grant_checked")]
     public void New_computer_actions_follow_the_preset(string preset, string action, string decision, string reason)
@@ -1263,6 +1265,7 @@ public sealed partial class PolicyEvaluationTests
         var (lease, factory) = Bind(PolicyEvalSnapshots.Empty(preset));
         var arguments = new JsonObject { ["action"] = action };
         if (action == "set_value") { arguments["app"] = "notepad.exe"; arguments["x"] = 1; arguments["y"] = 1; arguments["text"] = "hi"; }
+        if (action == "perform") { arguments["app"] = "notepad.exe"; arguments["element"] = "e1"; arguments["operation"] = "toggle"; }
         if (action == "background_click")
         {
             arguments["action"] = "click";
@@ -1366,6 +1369,10 @@ public sealed partial class PolicyEvaluationTests
         Assert.Equal("computer_app_protected", Evaluate(new JsonObject
         {
             ["action"] = "click", ["mode"] = "foreground", ["app"] = "RuApp", ["x"] = 1, ["y"] = 1,
+        }).ReasonCode);
+        Assert.Equal("computer_app_protected", Evaluate(new JsonObject
+        {
+            ["action"] = "perform", ["app"] = "RuApp", ["element"] = "e1", ["operation"] = "invoke",
         }).ReasonCode);
         Assert.Equal(new[] { "notepad.exe" }, factory.Create("computer", "1.0.0", new JsonObject
         {
@@ -1577,6 +1584,9 @@ public sealed partial class PolicyEvaluationTests
     [InlineData("{\"action\":\"inspect\"}")]
     // An omitted mode means background, which needs app (ADR 0067 decision 5); zoom never takes app.
     [InlineData("{\"action\":\"click\",\"x\":1,\"y\":1}")]
+    // perform runs only in the background, on a named app (ADR 0068 decision 2).
+    [InlineData("{\"action\":\"perform\",\"element\":\"e1\",\"operation\":\"toggle\"}")]
+    [InlineData("{\"action\":\"perform\",\"mode\":\"foreground\",\"app\":\"notepad.exe\",\"element\":\"e1\",\"operation\":\"toggle\"}")]
     [InlineData("{\"action\":\"zoom\",\"x\":0,\"y\":0,\"w\":10,\"h\":10,\"app\":\"notepad.exe\"}")]
     [InlineData("{\"action\":\"type\",\"text\":\"a\",\"app\":\"bad/name?\"}")]
     [InlineData("{\"action\":\"focus\"}")]

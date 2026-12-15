@@ -7,7 +7,7 @@ date: 2026-12-15
 
 ## Status
 
-Accepted by the owner on 2026-12-15, not yet implemented. The owner accepted decisions 1 to
+Accepted by the owner on 2026-12-15 and implemented the same day. The owner accepted decisions 1 to
 4 as proposed, with the proposed defaults (500 ms quiet, 2 s wait) and Raw Input for
 decision 1. The owner also asked to make background mode the default, as DSH does, which
 became decision 5. The order of implementation is 1, 2, 3, 4, 5.

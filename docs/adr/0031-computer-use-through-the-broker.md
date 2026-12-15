@@ -263,6 +263,15 @@ typing or moving the mouse, and fails with `computer_user_active` rather than ra
 `computer_foreground_required`. Ru never falls back from one mode to the other. ADR 0067 also
 adds element ids, changes-only inspect and a foreground screenshot of one app's window.
 
+Amendment 2026-12-15, later (owner accepted [ADR 0068](0068-computer-use-notices-the-user-in-its-window-and-names-element-actions.md)):
+- The activity watch now runs while a run controls the desktop.
+- Input to an app fails with `computer_user_in_window` when the user typed or clicked in that
+  app since Ru last observed it.
+- Background input also fails with `computer_activity_unavailable` when the watch cannot
+  report.
+- `inspect` lists each element's UI Automation actions, and a new `perform` action runs one of
+  them by name.
+
 ## Alternatives and consequences
 
 - Asking on every click is safe but unusable for multi-step tasks; the owner

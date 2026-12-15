@@ -3,8 +3,15 @@ using System.Runtime.InteropServices;
 namespace RuAgent.Broker.Tools.Computer;
 
 /// <summary>
-/// The user's own keyboard and mouse activity on the desktop (ADR 0067 decision 1). Foreground
-/// input waits for a quiet interval, so Ru's synthetic input never interleaves with the user's.
+/// A position in the watch's stream of the user's attributed input (ADR 0068 decision 1). A mark
+/// from an earlier <see cref="IUserActivity.Start"/> belongs to another generation.
+/// </summary>
+public readonly record struct ActivityMark(long Generation, long Sequence);
+
+/// <summary>
+/// The user's own keyboard and mouse activity on the desktop. Foreground input waits for a quiet
+/// interval (ADR 0067 decision 1), and input to an app fails when the user acted in that app since
+/// Ru last observed it (ADR 0068 decision 1), so Ru's input never interleaves with the user's.
 /// This is a courtesy, not a security boundary: grants and the stop hotkey remain the boundary.
 /// </summary>
 public interface IUserActivity
@@ -20,6 +27,16 @@ public interface IUserActivity
     /// running or can no longer tell the user's input from Ru's own.
     /// </summary>
     long? QuietMilliseconds();
+
+    /// <summary>The current position in the user's attributed input, or null when the watch is not reporting.</summary>
+    ActivityMark? Mark();
+
+    /// <summary>
+    /// Whether the user's key, button or wheel input reached a top-level window of
+    /// <paramref name="processId"/> after <paramref name="mark"/>. True for a mark from an earlier
+    /// start, because input during the gap is unknown; null when the watch is not reporting.
+    /// </summary>
+    bool? ActedSince(uint processId, ActivityMark mark);
 }
 
 /// <summary>An activity source that never works, so foreground input fails closed.</summary>
@@ -30,6 +47,8 @@ public sealed class UnavailableUserActivity : IUserActivity
     public bool Start() => false;
     public void Stop() { }
     public long? QuietMilliseconds() => null;
+    public ActivityMark? Mark() => null;
+    public bool? ActedSince(uint processId, ActivityMark mark) => null;
 }
 
 /// <summary>
@@ -52,8 +71,11 @@ public static class RuInputTag
 /// <summary>
 /// Watches the desktop through Raw Input with <c>RIDEV_INPUTSINK</c> on a message-only window and
 /// its own thread. Raw Input is not a hook: it adds no input latency. An event counts as the
-/// user's when a device sent it or it lacks Ru's tag. Only the time of the latest such event is
-/// kept; keys, positions and text are never stored or logged.
+/// user's when a device sent it or it lacks Ru's tag. A key is attributed to the process of the
+/// focused top-level window, a button press or wheel turn to the window that holds the mouse
+/// capture or lies under the pointer (wheel turns follow the system's routing); pointer movement
+/// alone is not attributed. Only times and process ids are kept; keys, positions and text are
+/// never stored or logged.
 /// </summary>
 public sealed class WindowsUserActivity : IUserActivity, IDisposable
 {
@@ -70,6 +92,13 @@ public sealed class WindowsUserActivity : IUserActivity, IDisposable
     private const uint TypeMouse = 0;
     private const uint TypeKeyboard = 1;
     private static readonly nint MessageOnlyParent = -3;
+    private const ushort ButtonPresses = 0x0001 | 0x0004 | 0x0010 | 0x0040 | 0x0100;
+    private const ushort WheelTurns = 0x0400 | 0x0800;
+    private const uint SpiGetMouseWheelRouting = 0x201C;
+    private const uint WheelRoutingFocus = 0;
+    private const uint WheelRoutingHybrid = 1;
+    private const uint WheelRoutingPointer = 2;
+    private const uint GaRoot = 2;
 
     private readonly object _gate = new();
     private Thread? _thread;
@@ -79,6 +108,11 @@ public sealed class WindowsUserActivity : IUserActivity, IDisposable
     private long _lastUser;
     private long _lastTagged;
     private volatile bool _unreadable;
+    private long _generation;
+    private long _sequence;
+    private readonly Dictionary<uint, long> _lastByProcess = [];
+    // The watch thread records input under its own lock: Stop holds _gate while it joins that thread.
+    private readonly object _inputGate = new();
 
     public bool Start()
     {
@@ -90,6 +124,12 @@ public sealed class WindowsUserActivity : IUserActivity, IDisposable
             var registered = false;
             _unreadable = false;
             _started = Environment.TickCount64;
+            lock (_inputGate)
+            {
+                _generation++;
+                _sequence = 0;
+                _lastByProcess.Clear();
+            }
             Interlocked.Exchange(ref _lastTagged, 0);
             Interlocked.Exchange(ref _lastUser, SeedLastUserInput());
             _thread = new Thread(() =>
@@ -144,18 +184,39 @@ public sealed class WindowsUserActivity : IUserActivity, IDisposable
         }
     }
 
-    public long? QuietMilliseconds()
+    public long? QuietMilliseconds() =>
+        Reporting() ? Math.Max(0, Environment.TickCount64 - Interlocked.Read(ref _lastUser)) : null;
+
+    public ActivityMark? Mark()
+    {
+        if (!Reporting()) return null;
+        lock (_inputGate) return new ActivityMark(_generation, _sequence);
+    }
+
+    public bool? ActedSince(uint processId, ActivityMark mark)
+    {
+        if (!Reporting()) return null;
+        lock (_inputGate)
+        {
+            if (mark.Generation != _generation) return true;
+            return _lastByProcess.TryGetValue(processId, out var last) && last > mark.Sequence;
+        }
+    }
+
+    /// <summary>
+    /// Whether the watch runs and can still tell the user's input from Ru's: Ru's own tagged input
+    /// must show up in it, or it cannot be trusted to see the user's.
+    /// </summary>
+    private bool Reporting()
     {
         lock (_gate)
         {
-            if (!_running || _unreadable) return null;
+            if (!_running || _unreadable) return false;
         }
 
-        var now = Environment.TickCount64;
         var injected = RuInputTag.LastInjected;
-        if (injected > _started && injected > Interlocked.Read(ref _lastTagged) && now - injected > MissingTagMilliseconds)
-            return null;
-        return Math.Max(0, now - Interlocked.Read(ref _lastUser));
+        return !(injected > _started && injected > Interlocked.Read(ref _lastTagged)
+            && Environment.TickCount64 - injected > MissingTagMilliseconds);
     }
 
     public void Dispose() => Stop();
@@ -192,8 +253,62 @@ public sealed class WindowsUserActivity : IUserActivity, IDisposable
         else if (header.dwType == TypeKeyboard) extra = (uint)Marshal.ReadInt32(buffer, (int)headerSize + 12);
         else return;
         var now = Environment.TickCount64;
-        if (header.hDevice == 0 && extra == RuInputTag.Value) Interlocked.Exchange(ref _lastTagged, now);
-        else Interlocked.Exchange(ref _lastUser, now);
+        if (header.hDevice == 0 && extra == RuInputTag.Value)
+        {
+            Interlocked.Exchange(ref _lastTagged, now);
+            return;
+        }
+
+        Interlocked.Exchange(ref _lastUser, now);
+        if (header.dwType == TypeKeyboard)
+        {
+            Attribute(FocusedWindow());
+        }
+        else
+        {
+            // RAWMOUSE's button flags sit at byte 4; movement alone sets none of them.
+            var buttons = (ushort)Marshal.ReadInt16(buffer, (int)headerSize + 4);
+            if ((buttons & ButtonPresses) != 0) Attribute(PointerWindow());
+            if ((buttons & WheelTurns) == 0) return;
+            if (!SystemParametersInfo(SpiGetMouseWheelRouting, 0, out var routing, 0)) routing = WheelRoutingHybrid;
+            // Hybrid routing sends the wheel to the focus or the pointer depending on the app, so both count.
+            if (routing != WheelRoutingPointer) Attribute(FocusedWindow());
+            if (routing != WheelRoutingFocus) Attribute(PointerWindow());
+        }
+    }
+
+    /// <summary>
+    /// Records input for the process of the window itself and of its top-level root. A UWP app's
+    /// root belongs to ApplicationFrameHost while its content window, and the app Ru resolves,
+    /// belongs to the app's own process, so both must count.
+    /// </summary>
+    private void Attribute(nint window)
+    {
+        if (window == 0) return;
+        var root = GetAncestor(window, GaRoot);
+        var own = GetWindowThreadProcessId(window, out var process) != 0 ? process : 0;
+        var top = root != 0 && GetWindowThreadProcessId(root, out var rootProcess) != 0 ? rootProcess : 0;
+        lock (_inputGate)
+        {
+            var sequence = ++_sequence;
+            if (own != 0) _lastByProcess[own] = sequence;
+            if (top != 0) _lastByProcess[top] = sequence;
+        }
+    }
+
+    private static nint FocusedWindow()
+    {
+        var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+        if (!GetGUIThreadInfo(0, ref info)) return GetForegroundWindow();
+        return info.hwndFocus != 0 ? info.hwndFocus : info.hwndActive;
+    }
+
+    private static nint PointerWindow()
+    {
+        var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+        if (GetGUIThreadInfo(0, ref info) && info.hwndCapture != 0) return info.hwndCapture;
+        var position = GetMessagePos();
+        return WindowFromPoint(new POINT { x = (short)(position & 0xFFFF), y = (short)(position >> 16) });
     }
 
     private static bool Register(uint flags, nint target)
@@ -232,6 +347,36 @@ public sealed class WindowsUserActivity : IUserActivity, IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int x;
+        public int y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int left;
+        public int top;
+        public int right;
+        public int bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GUITHREADINFO
+    {
+        public int cbSize;
+        public uint flags;
+        public nint hwndActive;
+        public nint hwndFocus;
+        public nint hwndCapture;
+        public nint hwndMenuOwner;
+        public nint hwndMoveSize;
+        public nint hwndCaret;
+        public RECT rcCaret;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct MSG
     {
         public nint hwnd;
@@ -254,4 +399,11 @@ public sealed class WindowsUserActivity : IUserActivity, IDisposable
     [DllImport("user32.dll")] private static extern nint DispatchMessage(ref MSG message);
     [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint threadId, uint message, nint wParam, nint lParam);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(POINT point);
+    [DllImport("user32.dll")] private static extern uint GetMessagePos();
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint processId);
+    [DllImport("user32.dll")] private static extern bool SystemParametersInfo(uint action, uint parameter, out uint value, uint winIni);
 }

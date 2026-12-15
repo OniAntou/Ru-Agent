@@ -1313,6 +1313,184 @@ public sealed class ComputerUseTests
             Fg("screenshot", new JsonObject { ["app"] = "mail.exe" }), CancellationToken.None)).ErrorCode);
     }
 
+    [Fact]
+    public async Task Input_stops_when_the_user_acted_in_the_app_since_ru_last_looked()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var discord = Window("discord.exe", new PixelRect(2000, 0, 2600, 400));
+        var desktop = new FakeDesktop(notepad, discord) { WindowAtPoint = notepad, Foreground = notepad };
+        var activity = new FakeActivity();
+        var service = Service(desktop, activity: activity);
+        await Grant(service, "notepad.exe");
+        JsonObject Click() => Args("click", new JsonObject { ["app"] = "notepad.exe", ["x"] = 5, ["y"] = 5 });
+        var shot = await service.ExecuteAsync(Run, Session, false, true, Args("screenshot", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.False(shot.Output.ContainsKey("user_acted"));
+
+        // Input elsewhere does not count; input in the app does, in both modes and in a batch.
+        activity.UserActsIn(discord.ProcessId);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None)).ErrorCode);
+        activity.UserActsIn(notepad.ProcessId);
+        var calls = desktop.BackgroundCalls.Count;
+        var refused = await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None);
+        Assert.Equal("computer_user_in_window", refused.ErrorCode);
+        Assert.Contains("notepad.exe", refused.SafeSummary, StringComparison.Ordinal);
+        Assert.Equal("computer_user_in_window", (await service.ExecuteAsync(Run, Session, false, true,
+            Fg("type", new JsonObject { ["app"] = "notepad.exe", ["text"] = "hi" }), CancellationToken.None)).ErrorCode);
+        Assert.Equal("computer_user_in_window", (await service.ExecuteAsync(Run, Session, false, true,
+            Fg("key", new JsonObject { ["keys"] = "enter" }), CancellationToken.None)).ErrorCode);
+        var batch = await service.ExecuteAsync(Run, Session, false, true, Args("batch", new JsonObject
+        {
+            ["steps"] = new JsonArray(new JsonObject { ["action"] = "key", ["app"] = "notepad.exe", ["keys"] = "enter" }),
+        }), CancellationToken.None);
+        Assert.Equal("computer_user_in_window", batch.ErrorCode);
+        Assert.Equal(calls, desktop.BackgroundCalls.Count);
+        Assert.Equal("", desktop.Typed);
+
+        // Looking again clears the check and reports that the user acted.
+        var again = await service.ExecuteAsync(Run, Session, false, false, Args("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.True(again.Output["user_acted"]!.GetValue<bool>());
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None)).ErrorCode);
+
+        // A monitor screenshot observes every app on it, so foreground input works after it.
+        activity.UserActsIn(notepad.ProcessId);
+        await service.ExecuteAsync(Run, Session, false, true, Args("screenshot"), CancellationToken.None);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true, Fg("click", new JsonObject { ["x"] = 10, ["y"] = 10 }), CancellationToken.None)).ErrorCode);
+
+        // After the watch restarts, input during the gap is unknown, so every app waits for a new look.
+        activity.Restart();
+        Assert.Equal("computer_user_in_window", (await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task An_app_the_run_never_looked_at_counts_from_the_run_start()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var activity = new FakeActivity();
+        var service = Service(desktop, activity: activity);
+        await Grant(service, "notepad.exe");
+
+        // Input the user made before the run began is theirs to keep, but not after.
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
+            Args("type", new JsonObject { ["app"] = "notepad.exe", ["text"] = "a" }), CancellationToken.None)).ErrorCode);
+        activity.UserActsIn(notepad.ProcessId);
+        Assert.Equal("computer_user_in_window", (await service.ExecuteAsync(Run, Session, false, true,
+            Args("type", new JsonObject { ["app"] = "notepad.exe", ["text"] = "b" }), CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Without_an_activity_watch_background_input_fails_but_observation_works()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var service = Service(desktop, activity: new FakeActivity { Starts = false });
+        await Grant(service, "notepad.exe");
+
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
+            Args("screenshot", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None)).ErrorCode);
+        Assert.Equal("computer_activity_unavailable", (await service.ExecuteAsync(Run, Session, false, true,
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["x"] = 5, ["y"] = 5 }), CancellationToken.None)).ErrorCode);
+        Assert.Empty(desktop.BackgroundCalls);
+    }
+
+    [Fact]
+    public async Task A_window_minimized_after_ru_acted_in_it_reads_as_a_request_to_stop()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+        var untouched = Window("mspaint.exe", new PixelRect(0, 0, 100, 100));
+        desktop.Minimized.Add(untouched);
+        await Grant(service, "mspaint.exe");
+        Assert.DoesNotContain("stop you", (await service.ExecuteAsync(Run, Session, false, true,
+            Args("screenshot", new JsonObject { ["app"] = "mspaint.exe" }), CancellationToken.None)).SafeSummary, StringComparison.Ordinal);
+
+        await service.ExecuteAsync(Run, Session, false, true, Args("screenshot", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        await service.ExecuteAsync(Run, Session, false, true, Args("click", new JsonObject { ["app"] = "notepad.exe", ["x"] = 5, ["y"] = 5 }), CancellationToken.None);
+        desktop.Minimized.Add(notepad);
+        var minimized = await service.ExecuteAsync(Run, Session, false, true,
+            Args("screenshot", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.Equal("computer_window_minimized", minimized.ErrorCode);
+        Assert.Contains("the user may have minimized it to stop you there", minimized.SafeSummary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Inspect_lists_element_actions_and_perform_runs_one_by_name()
+    {
+        var notepad = Window("notepad.exe", new PixelRect(0, 0, 1280, 720));
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        desktop.UiElements.AddRange(
+        [
+            new DesktopElement("TreeItem", "Docs", new PixelRect(10, 10, 110, 40), false, true, "1.1",
+                new ElementActions(["select", "expand", "scroll_into_view"], Expanded: false)),
+            new DesktopElement("CheckBox", "Wrap", new PixelRect(10, 50, 110, 80), false, true, "1.2",
+                new ElementActions(["toggle"], Toggled: true)),
+            new DesktopElement("Slider", "Zoom", new PixelRect(10, 90, 310, 120), false, true, "1.3",
+                new ElementActions(["set_range"], Minimum: 10, Maximum: 500, Value: 100)),
+            new DesktopElement("Pane", "", new PixelRect(400, 400, 500, 500), false, true, "1.4", new ElementActions(["invoke"])),
+        ]);
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+
+        var inspect = await service.ExecuteAsync(Run, Session, false, false, Args("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        var listed = inspect.Output["elements"]!.AsArray();
+        Assert.Equal("[\"select\",\"expand\",\"scroll_into_view\"]", listed[0]!["actions"]!.ToJsonString());
+        Assert.False(listed[0]!["expanded"]!.GetValue<bool>());
+        Assert.True(listed[1]!["toggled"]!.GetValue<bool>());
+        Assert.Equal((10d, 500d, 100d), (listed[2]!["min"]!.GetValue<double>(), listed[2]!["max"]!.GetValue<double>(), listed[2]!["value"]!.GetValue<double>()));
+        // Actions are read only for elements the inspect lists.
+        Assert.DoesNotContain("", desktop.ActionReads);
+        JsonObject Perform(string id, string operation, double? value = null)
+        {
+            var args = Args("perform", new JsonObject { ["app"] = "notepad.exe", ["element"] = id, ["operation"] = operation });
+            if (value is { } number) args["value"] = number;
+            return args;
+        }
+
+        var expanded = await service.ExecuteAsync(Run, Session, false, false, Perform("e1", "expand"), CancellationToken.None);
+        Assert.Null(expanded.ErrorCode);
+        Assert.Equal(("perform:1.1:expand:", "ui_automation:expand", "e1"),
+            (desktop.BackgroundCalls[^1], expanded.Output["via"]!.GetValue<string>(), expanded.Output["element"]!.GetValue<string>()));
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, false, Perform("e1", "add_to_selection"), CancellationToken.None)).ErrorCode);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, false, Perform("e3", "set_range", 250), CancellationToken.None)).ErrorCode);
+        Assert.Equal("perform:1.3:set_range:250", desktop.BackgroundCalls[^1]);
+
+        var calls = desktop.BackgroundCalls.Count;
+        Assert.Equal("computer_operation_unsupported", (await service.ExecuteAsync(Run, Session, false, false, Perform("e2", "invoke"), CancellationToken.None)).ErrorCode);
+        foreach (var invalid in new[]
+        {
+            Perform("e3", "set_range", 900),
+            Perform("e3", "set_range"),
+            Perform("e2", "toggle", 1),
+            Perform("e2", "fly"),
+            Args("perform", new JsonObject { ["app"] = "notepad.exe", ["operation"] = "toggle" }),
+            Fg("perform", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e2", ["operation"] = "toggle" }),
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e2", ["operation"] = "toggle" }),
+        })
+        {
+            Assert.Equal("computer_arguments_invalid", (await service.ExecuteAsync(Run, Session, false, false, invalid, CancellationToken.None)).ErrorCode);
+        }
+
+        Assert.Equal(calls, desktop.BackgroundCalls.Count);
+
+        // A changed state is a change, and perform runs as a batch step.
+        desktop.UiElements[1] = desktop.UiElements[1] with { Actions = new ElementActions(["toggle"], Toggled: false) };
+        var changes = await service.ExecuteAsync(Run, Session, false, false,
+            Args("inspect", new JsonObject { ["app"] = "notepad.exe", ["changes"] = true }), CancellationToken.None);
+        Assert.Equal("e2", changes.Output["changes"]!["changed"]![0]!["id"]!.GetValue<string>());
+        Assert.False(changes.Output["changes"]!["changed"]![0]!["toggled"]!.GetValue<bool>());
+        var batch = await service.ExecuteAsync(Run, Session, false, false, Args("batch", new JsonObject
+        {
+            ["steps"] = new JsonArray(new JsonObject { ["action"] = "perform", ["app"] = "notepad.exe", ["element"] = "e2", ["operation"] = "toggle" }),
+        }), CancellationToken.None);
+        Assert.Null(batch.ErrorCode);
+        Assert.Equal("perform:1.2:toggle:", desktop.BackgroundCalls[^1]);
+
+        desktop.UiElements.RemoveAt(1);
+        Assert.Equal("computer_element_stale", (await service.ExecuteAsync(Run, Session, false, false, Perform("e2", "toggle"), CancellationToken.None)).ErrorCode);
+    }
+
     private static async Task Grant(ComputerUseService service, string app) =>
         Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
             Args("request_access", new JsonObject { ["apps"] = new JsonArray(app) }), CancellationToken.None)).ErrorCode);
@@ -1425,7 +1603,19 @@ public sealed class ComputerUseTests
 
         public List<DesktopElement> UiElements { get; } = [];
 
-        public IReadOnlyList<DesktopElement> Elements(nint window, CancellationToken cancellationToken) => UiElements;
+        public List<string> ActionReads { get; } = [];
+
+        // Actions are reported only for the elements the caller asked about, as the real reader does.
+        public IReadOnlyList<DesktopElement> Elements(nint window, CancellationToken cancellationToken, Func<DesktopElement, bool>? readActions = null) =>
+            UiElements.Select(element =>
+            {
+                if (readActions is null || !readActions(element with { Actions = null })) return element with { Actions = null };
+                ActionReads.Add(element.Name);
+                return element;
+            }).ToList();
+
+        public string Perform(nint window, DesktopElement element, string operation, double? value, CancellationToken cancellationToken) =>
+            Background($"perform:{element.RuntimeId}:{operation}:{value}", "ui_automation:" + operation);
 
         public HashSet<int> RuHosts { get; } = [];
 
@@ -1523,6 +1713,25 @@ public sealed class ComputerUseTests
         }
 
         public long? QuietMilliseconds() => _running ? Quiet : null;
+
+        private long _generation;
+        private long _sequence;
+        private readonly Dictionary<uint, long> _last = [];
+
+        /// <summary>The user presses a key or button in a window of this process.</summary>
+        public void UserActsIn(int processId) => _last[(uint)processId] = ++_sequence;
+
+        public ActivityMark? Mark() => _running ? new ActivityMark(_generation, _sequence) : null;
+
+        public bool? ActedSince(uint processId, ActivityMark mark) =>
+            !_running ? null : mark.Generation != _generation || _last.TryGetValue(processId, out var last) && last > mark.Sequence;
+
+        /// <summary>The watch starts again, as after going idle: input during the gap is unknown.</summary>
+        public void Restart()
+        {
+            _generation++;
+            _last.Clear();
+        }
     }
 
     private sealed class FakeHotkey : IComputerStopHotkey

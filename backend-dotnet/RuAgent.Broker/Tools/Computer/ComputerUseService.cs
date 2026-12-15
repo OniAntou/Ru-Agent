@@ -171,7 +171,7 @@ public sealed partial class ComputerUseService
         _windowShots.Clear();
         _foregroundShots.Clear();
         _elementMaps.Clear();
-        StopActivity();
+        ForgetActivity();
     }
 
     private bool IsStopped(string runId)
@@ -201,6 +201,8 @@ public sealed partial class ComputerUseService
         if (!_desktop.IsInputDesktopAvailable())
             throw new ComputerUseException("computer_desktop_unavailable", "The desktop is locked or a secure prompt is showing.");
         var action = Text(arguments, "action");
+        // The watch starts when the run takes the desktop, before its first observation (ADR 0068).
+        lock (_gate) EnsureWatch();
         CheckElementArguments(action, arguments);
         var background = IsBackground(action, arguments);
         return action switch
@@ -225,7 +227,9 @@ public sealed partial class ComputerUseService
     private static bool CheckElementArguments(string? action, JsonObject arguments)
     {
         if (arguments.ContainsKey("element") && !ComputerActions.TakesElement(action))
-            throw new ComputerUseException("computer_arguments_invalid", "element works with click, scroll and set_value.");
+            throw new ComputerUseException("computer_arguments_invalid", "element works with click, scroll, set_value and perform.");
+        if ((arguments.ContainsKey("operation") || arguments.ContainsKey("value")) && action != ComputerActions.Perform)
+            throw new ComputerUseException("computer_arguments_invalid", "operation and value work only with perform.");
         if (arguments.ContainsKey("changes") && action != ComputerActions.Inspect)
             throw new ComputerUseException("computer_arguments_invalid", "changes works only with inspect.");
         return true;
@@ -512,12 +516,11 @@ public sealed partial class ComputerUseService
     {
         var app = RequiredApp(arguments, ComputerActions.Screenshot);
         var target = GrantedTopWindow(sessionId, fullAccess, app);
-        if (_desktop.IsMinimized(target.Handle))
-            throw new ComputerUseException("computer_window_minimized",
-                $"{app} is minimized, so its window shows nothing; ask the user to restore it.");
+        if (_desktop.IsMinimized(target.Handle)) throw Minimized(app, $"{app} is minimized, so its window shows nothing; ask the user to restore it.");
         var region = OnScreen(target.Bounds);
         if (region.IsEmpty)
             throw new ComputerUseException("computer_window_not_visible", $"{app}'s window is not on a monitor.");
+        var mark = ObservationMark();
         var (png, width, height) = Encode(_desktop.Capture(region), region);
         lock (_gate) _foregroundShots[app] = new WindowShot(target.Handle, target.ProcessId, region, width, height);
         var output = new JsonObject
@@ -529,6 +532,7 @@ public sealed partial class ComputerUseService
             ["height"] = height,
             ["media_type"] = "image/png",
         };
+        if (Observed(mark, [target.ProcessId])) output["user_acted"] = true;
         return new ToolExecutionOutcome(ToolResultStatuses.Succeeded, output, null,
             $"Screenshot of {app}'s window captured; pointer actions that name app={app} use pixels of this image.",
             ToolVerificationStates.NotRequired, Image: new ToolOutputImage("image/png", png));
@@ -553,7 +557,11 @@ public sealed partial class ComputerUseService
     private ToolExecutionOutcome Screenshot(JsonObject arguments)
     {
         var monitor = FindMonitor(arguments);
+        var mark = ObservationMark();
         var (png, width, height) = Encode(_desktop.Capture(monitor.Bounds), monitor.Bounds);
+        // A monitor screenshot observes every app with a window on it (ADR 0068 decision 1).
+        Observed(mark, _desktop.Windows().Where(window => !window.Bounds.Intersect(monitor.Bounds).IsEmpty)
+            .Select(window => window.ProcessId).ToList());
         lock (_gate)
         {
             _shots[monitor.Index] = new Shot(monitor.Bounds, width, height);
@@ -735,7 +743,7 @@ public sealed partial class ComputerUseService
         int x, y;
         if (arguments.ContainsKey("element"))
         {
-            (_, x, y) = ElementPoint(sessionId, fullAccess, arguments, action, background: false, cancellationToken);
+            (_, x, y, _) = ElementPoint(sessionId, fullAccess, arguments, action, background: false, cancellationToken);
         }
         else
         {
@@ -765,9 +773,11 @@ public sealed partial class ComputerUseService
         else if (action == ComputerActions.Drag)
         {
             destination = toPhysical!(Int(arguments, "to_x"), Int(arguments, "to_y"));
-            RequireTarget(_desktop.RootWindowAt(destination.X, destination.Y), grants, fullAccess);
+            var end = RequireTarget(_desktop.RootWindowAt(destination.X, destination.Y), grants, fullAccess);
+            if (end.ProcessId != target.ProcessId) RequireUserAway(end);
         }
 
+        RequireUserAway(target);
         AwaitUserQuiet(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         _cursor.Show(x, y, target.AppName, background: false, press: action == ComputerActions.Click);
@@ -819,7 +829,14 @@ public sealed partial class ComputerUseService
             chord = KeyChord.Parse(Text(arguments, "keys"));
         }
 
-        if (app is not null) GrantedTopWindow(sessionId, fullAccess, app);
+        // The app the keys will reach: the named app, or the window that has the focus now.
+        var intended = app is not null ? GrantedTopWindow(sessionId, fullAccess, app) : _desktop.ForegroundWindow();
+        if (intended is not null && !IsProtectedWindow(intended))
+        {
+            // Without app the focused window must be granted before it is checked or counted.
+            if (app is null) RequireTarget(intended, grants, fullAccess);
+            RequireUserAway(intended);
+        }
         AwaitUserQuiet(cancellationToken);
         if (app is not null)
         {
@@ -885,7 +902,9 @@ public sealed partial class ComputerUseService
             throw new ComputerUseException("computer_window_not_visible",
                 $"{window.AppName} is covered or minimized. Inspect it in the background (omit mode), which reads a covered window without " +
                 "taking the user's screen; focus with mode=foreground only when the user can spare it.");
-        var elements = _desktop.Elements(window.Handle, cancellationToken);
+        var mark = ObservationMark();
+        var elements = _desktop.Elements(window.Handle, cancellationToken,
+            ListingCandidates((x, y) => before.Any(region => region.Contains(x, y))));
         cancellationToken.ThrowIfCancellationRequested();
         var after = ComputerGeometry.VisibleAllowedRegions(_desktop.Windows(), OwnWindow, monitor.Bounds);
 
@@ -917,6 +936,7 @@ public sealed partial class ComputerUseService
         ListElements(output, window.AppName, window.Handle, elements,
             (x, y) => before.Any(region => region.Contains(x, y)) && after.Any(region => region.Contains(x, y)),
             shot.Monitor, shot.Width, shot.Height, ChangesOnly(arguments));
+        if (Observed(mark, [window.ProcessId])) output["user_acted"] = true;
         return ToolExecutionOutcome.Succeeded(output, ToolVerificationStates.NotRequired,
             $"Listed visible elements of {window.AppName}.");
     }

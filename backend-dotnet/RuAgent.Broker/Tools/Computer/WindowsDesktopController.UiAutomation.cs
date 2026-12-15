@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using RuAgent.Protocol;
 
 namespace RuAgent.Broker.Tools.Computer;
 
@@ -23,6 +24,18 @@ public sealed partial class WindowsDesktopController
     private const int NamePropertyId = 30005;
     private const int IsEnabledPropertyId = 30010;
     private const int IsOffscreenPropertyId = 30022;
+    private const int IsExpandCollapsePatternAvailablePropertyId = 30028;
+    private const int IsInvokePatternAvailablePropertyId = 30031;
+    private const int IsRangeValuePatternAvailablePropertyId = 30033;
+    private const int IsScrollItemPatternAvailablePropertyId = 30035;
+    private const int IsSelectionItemPatternAvailablePropertyId = 30036;
+    private const int IsTogglePatternAvailablePropertyId = 30041;
+    private const int RangeValueValuePropertyId = 30047;
+    private const int RangeValueIsReadOnlyPropertyId = 30048;
+    private const int RangeValueMinimumPropertyId = 30049;
+    private const int RangeValueMaximumPropertyId = 30050;
+    private const int ExpandCollapseStatePropertyId = 30070;
+    private const int ToggleStatePropertyId = 30086;
     private const int FirstControlTypeId = 50000;
 
     private static readonly string[] ControlTypeNames =
@@ -34,15 +47,16 @@ public sealed partial class WindowsDesktopController
         "Separator", "SemanticZoom", "AppBar",
     ];
 
-    public IReadOnlyList<DesktopElement> Elements(nint window, CancellationToken cancellationToken) =>
+    public IReadOnlyList<DesktopElement> Elements(nint window, CancellationToken cancellationToken, Func<DesktopElement, bool>? readActions = null) =>
         OperatingSystem.IsWindows()
-            ? ElementsOnReaderThread(window, cancellationToken)
+            ? ElementsOnReaderThread(window, readActions, cancellationToken)
             : throw new ComputerUseException("computer_inspect_failed", "UI Automation needs Windows.");
 
     [SupportedOSPlatform("windows")]
-    private static IReadOnlyList<DesktopElement> ElementsOnReaderThread(nint window, CancellationToken cancellationToken) =>
+    private static IReadOnlyList<DesktopElement> ElementsOnReaderThread(
+        nint window, Func<DesktopElement, bool>? readActions, CancellationToken cancellationToken) =>
         OnAutomationThread<IReadOnlyList<DesktopElement>>(
-            () => ReadElements(window, cancellationToken),
+            () => ReadElements(window, readActions, cancellationToken),
             new ComputerUseException("computer_inspect_timeout", "The app did not answer UI Automation in time; take a screenshot or try again."),
             new ComputerUseException("computer_inspect_failed", "UI Automation could not read the window."),
             cancellationToken) ?? [];
@@ -89,7 +103,7 @@ public sealed partial class WindowsDesktopController
     }
 
     [SupportedOSPlatform("windows")]
-    private static List<DesktopElement> ReadElements(nint window, CancellationToken cancellationToken)
+    private static List<DesktopElement> ReadElements(nint window, Func<DesktopElement, bool>? readActions, CancellationToken cancellationToken)
     {
         var automation = (IUIAutomation)new CUIAutomation();
         var found = new List<DesktopElement>();
@@ -99,7 +113,7 @@ public sealed partial class WindowsDesktopController
             var root = automation.ElementFromHandle(window);
             try
             {
-                Walk(root, condition, depth: 0, found, cancellationToken);
+                Walk(root, condition, depth: 0, found, readActions, cancellationToken);
             }
             finally
             {
@@ -126,7 +140,7 @@ public sealed partial class WindowsDesktopController
     /// </summary>
     [SupportedOSPlatform("windows")]
     private static void Walk(IUIAutomationElement parent, nint condition, int depth, List<DesktopElement> found,
-        CancellationToken cancellationToken)
+        Func<DesktopElement, bool>? readActions, CancellationToken cancellationToken)
     {
         if (depth >= MaxWalkDepth || found.Count >= MaxElementsRead) return;
         var children = parent.FindAll(TreeScopeChildren, condition);
@@ -150,8 +164,9 @@ public sealed partial class WindowsDesktopController
                 {
                     var read = Read(child);
                     if (read is { Offscreen: true }) continue;
-                    if (read is not null) found.Add(read);
-                    Walk(child, condition, depth + 1, found, cancellationToken);
+                    if (read is not null)
+                        found.Add(readActions is not null && readActions(read) ? read with { Actions = ReadActions(child) } : read);
+                    Walk(child, condition, depth + 1, found, readActions, cancellationToken);
                 }
                 catch (COMException)
                 {
@@ -193,6 +208,55 @@ public sealed partial class WindowsDesktopController
                 ? string.Join('.', ids)
                 : null;
             return new DesktopElement(role, name, bounds, Offscreen: false, enabled, runtimeId);
+        }
+        catch (COMException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The operations an element offers now, read from its pattern-availability properties, which
+    /// cost one cross-process call each and create no pattern objects (ADR 0068 decision 2).
+    /// </summary>
+    private static ElementActions? ReadActions(IUIAutomationElement element)
+    {
+        try
+        {
+            var operations = new List<string>();
+            bool? toggled = null, expanded = null;
+            double? minimum = null, maximum = null, value = null;
+            if (element.GetCurrentPropertyValue(IsInvokePatternAvailablePropertyId) is true) operations.Add(ComputerOperations.Invoke);
+            if (element.GetCurrentPropertyValue(IsTogglePatternAvailablePropertyId) is true)
+            {
+                operations.Add(ComputerOperations.Toggle);
+                // 0 is off, 1 on, 2 indeterminate.
+                toggled = element.GetCurrentPropertyValue(ToggleStatePropertyId) is int state && state != 2 ? state == 1 : null;
+            }
+
+            if (element.GetCurrentPropertyValue(IsSelectionItemPatternAvailablePropertyId) is true) operations.Add(ComputerOperations.Select);
+            if (element.GetCurrentPropertyValue(IsExpandCollapsePatternAvailablePropertyId) is true
+                && element.GetCurrentPropertyValue(ExpandCollapseStatePropertyId) is int expansion and not 3)
+            {
+                // 0 is collapsed, 1 expanded, 2 partially expanded, 3 a leaf that cannot expand.
+                expanded = expansion != 0;
+                if (expansion != 1) operations.Add(ComputerOperations.Expand);
+                if (expansion != 0) operations.Add(ComputerOperations.Collapse);
+            }
+
+            if (element.GetCurrentPropertyValue(IsScrollItemPatternAvailablePropertyId) is true) operations.Add(ComputerOperations.ScrollIntoView);
+            if (element.GetCurrentPropertyValue(IsRangeValuePatternAvailablePropertyId) is true
+                && element.GetCurrentPropertyValue(RangeValueIsReadOnlyPropertyId) is false
+                && element.GetCurrentPropertyValue(RangeValueMinimumPropertyId) is double low
+                && element.GetCurrentPropertyValue(RangeValueMaximumPropertyId) is double high
+                && double.IsFinite(low) && double.IsFinite(high) && low <= high)
+            {
+                operations.Add(ComputerOperations.SetRange);
+                (minimum, maximum) = (low, high);
+                value = element.GetCurrentPropertyValue(RangeValueValuePropertyId) is double current && double.IsFinite(current) ? current : null;
+            }
+
+            return operations.Count == 0 ? null : new ElementActions(operations, toggled, expanded, minimum, maximum, value);
         }
         catch (COMException)
         {

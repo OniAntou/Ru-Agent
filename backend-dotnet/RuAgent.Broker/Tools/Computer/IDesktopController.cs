@@ -10,9 +10,21 @@ public enum PointerButton
 /// <summary>
 /// One UI Automation element as the controller read it (ADR 0031, amended 2026-11-05).
 /// <paramref name="RuntimeId"/> identifies it across reads of the same window while it exists
-/// (ADR 0067 decision 2); null when the app did not report one.
+/// (ADR 0067 decision 2); null when the app did not report one. <paramref name="Actions"/> is
+/// read only when the caller asked for it (ADR 0068 decision 2).
 /// </summary>
-public sealed record DesktopElement(string Role, string Name, PixelRect Bounds, bool Offscreen, bool Enabled, string? RuntimeId = null);
+public sealed record DesktopElement(
+    string Role, string Name, PixelRect Bounds, bool Offscreen, bool Enabled, string? RuntimeId = null, ElementActions? Actions = null);
+
+/// <summary>
+/// The UI Automation operations an element offers now, in <see cref="RuAgent.Protocol.ComputerOperations"/>
+/// names, and the state they act on. Selection items list <c>select</c>, which stands for
+/// add_to_selection and remove_from_selection too; an expandable element lists only the one of
+/// expand and collapse that applies.
+/// </summary>
+public sealed record ElementActions(
+    IReadOnlyList<string> Operations, bool? Toggled = null, bool? Expanded = null,
+    double? Minimum = null, double? Maximum = null, double? Value = null);
 
 /// <summary>
 /// The operating-system seam for computer use. Coordinates are physical
@@ -70,7 +82,11 @@ public interface IDesktopController
     /// The UI Automation elements of one top-level window in its control view, unfiltered:
     /// the caller decides which are visible and allowed. Bounds are physical pixels.
     /// </summary>
-    IReadOnlyList<DesktopElement> Elements(nint window, CancellationToken cancellationToken);
+    /// <param name="readActions">
+    /// Elements for which <see cref="DesktopElement.Actions"/> is read; null reads none. It runs on
+    /// the reader's thread, so it must only read what it captured.
+    /// </param>
+    IReadOnlyList<DesktopElement> Elements(nint window, CancellationToken cancellationToken, Func<DesktopElement, bool>? readActions = null);
 
     /// <summary>
     /// Processes whose windows host Ru's terminal UI: every ancestor of a running Ru CLI,
@@ -133,6 +149,14 @@ public interface IDesktopController
     /// <summary>Presses one key without modifiers in the control at a point, or in the window's focused control.</summary>
     string BackgroundKey(nint window, (int X, int Y)? point, KeyChord chord, CancellationToken cancellationToken) =>
         throw BackgroundInput.Unsupported("press keys in the background");
+
+    /// <summary>
+    /// Runs one UI Automation operation on <paramref name="element"/>, found again in the window by
+    /// its runtime id (or its role, name and bounds). Fails with <c>computer_element_stale</c> when
+    /// it is gone and <c>computer_operation_unsupported</c> when it no longer offers the operation.
+    /// </summary>
+    string Perform(nint window, DesktopElement element, string operation, double? value, CancellationToken cancellationToken) =>
+        throw BackgroundInput.Unsupported("run UI Automation operations");
 }
 
 /// <summary>Named failures shared by background-mode implementations (ADR 0031 amendment 2026-12-01).</summary>

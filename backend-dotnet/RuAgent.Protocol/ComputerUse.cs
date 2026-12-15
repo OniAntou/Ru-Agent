@@ -39,8 +39,13 @@ public static class ComputerActions
     /// <summary>Actions that only observe; they never send input.</summary>
     public static bool IsObservation(string? action) => action is List or Screenshot or Zoom or Inspect or Wait or ClipboardRead;
 
-    /// <summary>Actions whose optional or required <c>app</c> names the window they act on.</summary>
-    public static bool NamesApp(string? action) => action is Focus or Inspect or Type or Key or SetValue;
+    /// <summary>
+    /// Actions whose optional or required <c>app</c> names the window they act on. A foreground
+    /// screenshot or pointer action that names <c>app</c> uses that app's window frame (ADR 0067
+    /// decision 4).
+    /// </summary>
+    public static bool NamesApp(string? action) =>
+        action is Focus or Inspect or Type or Key or SetValue or Screenshot or Click or Move or Drag or Scroll;
 
     /// <summary>Actions that require <c>app</c> in every mode.</summary>
     public static bool RequiresApp(string? action) => action is Focus or Inspect or SetValue;
@@ -54,6 +59,25 @@ public static class ComputerActions
 
     /// <summary>Actions whose x and y name a point in a monitor's latest screenshot or inspect frame.</summary>
     public static bool IsPointer(string? action) => action is Click or Move or Drag or Scroll;
+
+    /// <summary>Actions that may name an inspected element by <c>element</c> instead of x and y (ADR 0067 decision 2).</summary>
+    public static bool TakesElement(string? action) => action is Click or Scroll or SetValue;
+
+    /// <summary>Actions that exist only in foreground mode: they run only with an explicit <c>mode=foreground</c> (ADR 0067 decision 5).</summary>
+    public static bool IsForegroundOnly(string? action) => action is Move or Drag or Focus;
+
+    /// <summary>
+    /// The mode an action runs in when <c>mode</c> is omitted (ADR 0067 decision 5): background for
+    /// every action that has a background form, except a screenshot without <c>app</c>, which stays
+    /// the whole monitor. Null for actions that take no mode, and for foreground-only actions, which
+    /// need an explicit <c>mode=foreground</c>.
+    /// </summary>
+    public static string? DefaultMode(string? action, bool namesApp) => action switch
+    {
+        Screenshot => namesApp ? ComputerModes.Background : ComputerModes.Foreground,
+        Inspect or Click or Scroll or Type or Key or SetValue => ComputerModes.Background,
+        _ => null,
+    };
 }
 
 /// <summary>
@@ -88,6 +112,13 @@ public static class ComputerLimits
     public const int MaxClipboardChars = 10_000;
     public const int MaxModifierChars = 32;
     public const int LaunchWaitMilliseconds = 10_000;
+    public const int MaxElementIdChars = 12;
+
+    /// <summary>Foreground input waits for this long without user input (ADR 0067 decision 1).</summary>
+    public const int UserQuietMilliseconds = 500;
+
+    /// <summary>The longest foreground input waits for the user to stop (ADR 0067 decision 1).</summary>
+    public const int UserQuietWaitMilliseconds = 2_000;
 }
 
 /// <summary>

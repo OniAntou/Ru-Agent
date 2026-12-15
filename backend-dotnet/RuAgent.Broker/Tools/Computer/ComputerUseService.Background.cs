@@ -16,6 +16,11 @@ public sealed partial class ComputerUseService
 {
     private sealed record WindowShot(nint Handle, int ProcessId, PixelRect Bounds, int Width, int Height);
 
+    /// <summary>
+    /// Whether an action runs in background mode. An omitted <c>mode</c> means background for every
+    /// action that has a background form (ADR 0067 decision 5); what exists only in foreground mode
+    /// needs an explicit <c>mode=foreground</c>, so taking the user's pointer is always a choice.
+    /// </summary>
     private static bool IsBackground(string? action, JsonObject arguments)
     {
         var mode = Text(arguments, "mode");
@@ -28,12 +33,25 @@ public sealed partial class ComputerUseService
             return true;
         }
 
-        if (mode != ComputerModes.Background) return false;
-        if (!ComputerActions.RunsInBackground(action))
-            throw new ComputerUseException("computer_arguments_invalid",
-                "mode=background works with screenshot, inspect, click, scroll, type, key and set_value.");
-        return true;
+        if (mode == ComputerModes.Background)
+        {
+            if (!ComputerActions.RunsInBackground(action))
+                throw new ComputerUseException("computer_arguments_invalid",
+                    "mode=background works with screenshot, inspect, click, scroll, type, key and set_value.");
+            return true;
+        }
+
+        if (mode == ComputerModes.Foreground) return false;
+        if (ComputerActions.IsForegroundOnly(action))
+            throw ForegroundRequired($"{action} exists only in foreground mode");
+        if (action is ComputerActions.Click or ComputerActions.Scroll && arguments.ContainsKey("modifiers"))
+            throw ForegroundRequired("modifiers exist only in foreground mode");
+        return ComputerActions.DefaultMode(action, arguments.ContainsKey("app")) == ComputerModes.Background;
     }
+
+    private static ComputerUseException ForegroundRequired(string what) => new("computer_foreground_required",
+        $"{what}, which takes over the user's pointer and keyboard; nothing was sent. Prefer background input " +
+        "(click, scroll, type, key or set_value with app); pass mode=foreground only when that cannot do the step.");
 
     /// <summary>The granted app's top window, which must be restored: a minimized window draws nothing.</summary>
     private DesktopWindow BackgroundTarget(string sessionId, bool fullAccess, string app)
@@ -56,13 +74,7 @@ public sealed partial class ComputerUseService
         var pixels = _desktop.CaptureWindow(target.Handle, target.Bounds);
         if (_desktop.WindowByHandle(target.Handle) is not { } after || after.Bounds != target.Bounds || after.ProcessId != target.ProcessId)
             throw new ComputerUseException("computer_target_changed", $"{app}'s window moved or closed during the capture; take a new screenshot.");
-        var (width, height) = ComputerGeometry.ScreenshotSize(target.Bounds, ComputerLimits.MaxScreenshotEdge);
-        var png = ScreenshotEncoder.EncodePng(pixels, target.Bounds.Width, target.Bounds.Height, width, height);
-        while (png.Length > ToolOutputImage.MaximumBytes && width > 320)
-        {
-            (width, height) = (width * 3 / 4, Math.Max(1, height * 3 / 4));
-            png = ScreenshotEncoder.EncodePng(pixels, target.Bounds.Width, target.Bounds.Height, width, height);
-        }
+        var (png, width, height) = Encode(pixels, target.Bounds);
 
         lock (_gate) _windowShots[app] = new WindowShot(target.Handle, target.ProcessId, target.Bounds, width, height);
         var output = new JsonObject
@@ -101,33 +113,6 @@ public sealed partial class ComputerUseService
             }
         }
 
-        var listed = new JsonArray();
-        var seen = new HashSet<(string, PixelRect)>();
-        var visibleCount = 0;
-        foreach (var element in elements)
-        {
-            if (element.Offscreen || element.Bounds.IsEmpty || !IsWorthListing(element)) continue;
-            var x = element.Bounds.Left + element.Bounds.Width / 2;
-            var y = element.Bounds.Top + element.Bounds.Height / 2;
-            if (!target.Bounds.Contains(x, y)) continue;
-            var name = Bound(element.Name.Trim(), ComputerLimits.MaxElementNameChars);
-            if (!seen.Add((name, element.Bounds))) continue;
-            visibleCount++;
-            if (listed.Count >= ComputerLimits.MaxInspectElements) continue;
-            var (shotX, shotY) = ComputerGeometry.ToShot(frame.Bounds, frame.Width, frame.Height, x, y);
-            var entry = new JsonObject
-            {
-                ["role"] = element.Role,
-                ["name"] = name,
-                ["x"] = shotX,
-                ["y"] = shotY,
-                ["w"] = Math.Max(1, (int)Math.Round((double)element.Bounds.Width * frame.Width / frame.Bounds.Width)),
-                ["h"] = Math.Max(1, (int)Math.Round((double)element.Bounds.Height * frame.Height / frame.Bounds.Height)),
-            };
-            if (!element.Enabled) entry["enabled"] = false;
-            listed.Add(entry);
-        }
-
         var output = new JsonObject
         {
             ["action"] = ComputerActions.Inspect,
@@ -136,17 +121,22 @@ public sealed partial class ComputerUseService
             ["title"] = Bound(target.Title, 120),
             ["width"] = frame.Width,
             ["height"] = frame.Height,
-            ["elements"] = listed,
         };
-        if (visibleCount > listed.Count) output["truncated_from"] = visibleCount;
+        ListElements(output, app, target.Handle, elements, target.Bounds.Contains, frame.Bounds, frame.Width, frame.Height,
+            ChangesOnly(arguments));
         return ToolExecutionOutcome.Succeeded(output, ToolVerificationStates.NotRequired,
-            $"Listed {listed.Count} elements of {app}'s window in the background.");
+            $"Listed elements of {app}'s window in the background.");
     }
 
     private ToolExecutionOutcome BackgroundInput(
         string action, string sessionId, bool fullAccess, JsonObject arguments, CancellationToken cancellationToken)
     {
-        var app = RequiredApp(arguments, action);
+        var defaulted = !arguments.ContainsKey("mode");
+        var app = defaulted && Text(arguments, "app") is null
+            ? throw new ComputerUseException("computer_arguments_invalid",
+                $"{action} runs in the background by default and needs app, an executable name such as notepad.exe. " +
+                "mode=foreground takes over the user's pointer and keyboard instead.")
+            : RequiredApp(arguments, action);
         if (arguments.ContainsKey("modifiers"))
             throw new ComputerUseException("computer_background_unsupported",
                 "modifiers need foreground mode: background input cannot hold keys without pressing them on the user's keyboard.");
@@ -159,8 +149,10 @@ public sealed partial class ComputerUseService
         var chord = action == ComputerActions.Key ? KeyChord.Parse(Text(arguments, "keys")) : null;
         // A posted key cannot hold ctrl, shift or alt: the app would read the user's real modifier state.
         if (chord is not null && (chord.Modifiers.Count > 0 || chord.UsesWindowsKey))
-            throw new ComputerUseException("computer_background_unsupported",
-                "Key combinations with ctrl, shift, alt or the Windows key need foreground mode; background mode presses single keys.");
+            throw defaulted
+                ? ForegroundRequired("Key combinations with ctrl, shift, alt or the Windows key exist only in foreground mode")
+                : new ComputerUseException("computer_background_unsupported",
+                    "Key combinations with ctrl, shift, alt or the Windows key need foreground mode; background mode presses single keys.");
         var scroll = action == ComputerActions.Scroll ? ScrollSteps(arguments) : default;
         var button = action == ComputerActions.Click ? Button(arguments) : PointerButton.Left;
         var count = OptionalInt(arguments, "count") ?? 1;
@@ -172,7 +164,14 @@ public sealed partial class ComputerUseService
         // type and key may name their field by a point; the other actions need one.
         var pointed = action is ComputerActions.Click or ComputerActions.Scroll or ComputerActions.SetValue
             || arguments.ContainsKey("x") || arguments.ContainsKey("y");
-        if (pointed)
+        var element = Text(arguments, "element");
+        if (arguments.ContainsKey("element"))
+        {
+            // An inspected element names its own point, covered or not (ADR 0067 decision 2).
+            (_, point.X, point.Y) = ElementPoint(sessionId, fullAccess, arguments, action, background: true, cancellationToken);
+            _cursor.Show(point.X, point.Y, app, background: true, press: action is ComputerActions.Click or ComputerActions.SetValue);
+        }
+        else if (pointed)
         {
             WindowShot? frame;
             lock (_gate) _windowShots.TryGetValue(app, out frame);
@@ -222,6 +221,7 @@ public sealed partial class ComputerUseService
             ["app"] = app,
             ["via"] = via,
         };
+        if (element is not null) output["element"] = element;
         if (restored is { } handedBack)
         {
             output["focus_taken"] = true;

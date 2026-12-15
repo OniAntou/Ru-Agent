@@ -376,6 +376,14 @@ public sealed partial class WindowsDesktopController : IDesktopController
 
     private static void Send(INPUT[] inputs)
     {
+        // Ru's tag lets the activity watch tell this input from the user's (ADR 0067 decision 1).
+        for (var index = 0; index < inputs.Length; index++)
+        {
+            if (inputs[index].type == 0) inputs[index].U.mi.dwExtraInfo = (nint)RuInputTag.Value;
+            else inputs[index].U.ki.dwExtraInfo = (nint)RuInputTag.Value;
+        }
+
+        RuInputTag.RecordInjection();
         if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) != inputs.Length)
             throw new ComputerUseException("computer_input_blocked", "Windows did not accept the input.");
     }

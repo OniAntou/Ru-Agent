@@ -7,8 +7,12 @@ public enum PointerButton
     Middle,
 }
 
-/// <summary>One UI Automation element as the controller read it (ADR 0031, amended 2026-11-05).</summary>
-public sealed record DesktopElement(string Role, string Name, PixelRect Bounds, bool Offscreen, bool Enabled);
+/// <summary>
+/// One UI Automation element as the controller read it (ADR 0031, amended 2026-11-05).
+/// <paramref name="RuntimeId"/> identifies it across reads of the same window while it exists
+/// (ADR 0067 decision 2); null when the app did not report one.
+/// </summary>
+public sealed record DesktopElement(string Role, string Name, PixelRect Bounds, bool Offscreen, bool Enabled, string? RuntimeId = null);
 
 /// <summary>
 /// The operating-system seam for computer use. Coordinates are physical

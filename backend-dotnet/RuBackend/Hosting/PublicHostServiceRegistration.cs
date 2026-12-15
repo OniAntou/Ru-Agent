@@ -321,10 +321,13 @@ internal static class PublicHostServiceRegistration
         services.AddSingleton(_ => new RuAgent.Broker.Tools.Computer.ComputerStopHotkey());
         // Ru's own on-screen cursor shows where computer use acts (amendment 2026-12-01).
         services.AddSingleton(_ => new RuAgent.Broker.Tools.Computer.WindowsAgentCursor());
+        // Foreground input waits for the user to stop typing or moving the mouse (ADR 0067).
+        services.AddSingleton(_ => new RuAgent.Broker.Tools.Computer.WindowsUserActivity());
         services.AddSingleton(services => new RuAgent.Broker.Tools.Computer.ComputerUseService(
             new RuAgent.Broker.Tools.Computer.WindowsDesktopController(),
             services.GetRequiredService<RuAgent.Broker.Tools.Computer.ComputerStopHotkey>(),
-            cursor: services.GetRequiredService<RuAgent.Broker.Tools.Computer.WindowsAgentCursor>()));
+            cursor: services.GetRequiredService<RuAgent.Broker.Tools.Computer.WindowsAgentCursor>(),
+            activity: services.GetRequiredService<RuAgent.Broker.Tools.Computer.WindowsUserActivity>()));
         services.AddHostedService<RuBackend.Harness.ComputerUseStopService>();
         // Built-in browser tool (ADR 0055): one isolated browser process per Host; the first
         // approved action=open starts it and Host disposal closes it with its ephemeral profile.

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using RuAgent.Protocol;
 
@@ -17,12 +18,15 @@ public sealed partial class ComputerUseService
     private readonly IDesktopController _desktop;
     private readonly IComputerStopHotkey _hotkey;
     private readonly IAgentCursor _cursor;
+    private readonly IUserActivity _activity;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _actionGate = new(1, 1);
     private readonly object _gate = new();
     private readonly Dictionary<string, HashSet<string>> _grants = new(StringComparer.Ordinal);
     private readonly Dictionary<int, Shot> _shots = [];
     private readonly Dictionary<string, WindowShot> _windowShots = new(StringComparer.Ordinal);
+    // Foreground window frames: a screenshot with mode=foreground and app (ADR 0067 decision 4).
+    private readonly Dictionary<string, WindowShot> _foregroundShots = new(StringComparer.Ordinal);
     private string? _ownerRunId;
     private DateTimeOffset _ownerLastUse;
     private string? _stoppedRunId;
@@ -30,12 +34,19 @@ public sealed partial class ComputerUseService
 
     private sealed record Shot(PixelRect Monitor, int Width, int Height);
 
-    public ComputerUseService(IDesktopController desktop, IComputerStopHotkey hotkey, TimeProvider? time = null, IAgentCursor? cursor = null)
+    /// <param name="activity">
+    /// The user's keyboard and mouse activity (ADR 0067 decision 1). Without one, foreground input
+    /// fails with <c>computer_activity_unavailable</c>.
+    /// </param>
+    public ComputerUseService(
+        IDesktopController desktop, IComputerStopHotkey hotkey, TimeProvider? time = null, IAgentCursor? cursor = null,
+        IUserActivity? activity = null)
     {
         _desktop = desktop ?? throw new ArgumentNullException(nameof(desktop));
         _hotkey = hotkey ?? throw new ArgumentNullException(nameof(hotkey));
         _time = time ?? TimeProvider.System;
         _cursor = cursor ?? AgentCursor.None;
+        _activity = activity ?? UnavailableUserActivity.Instance;
         _hotkey.Pressed += OnStopPressed;
     }
 
@@ -110,7 +121,11 @@ public sealed partial class ComputerUseService
                 lock (_gate)
                 {
                     if (_inFlight == inFlight) _inFlight = null;
-                    if (_ownerRunId == runId) _ownerLastUse = _time.GetUtcNow();
+                    if (_ownerRunId == runId)
+                    {
+                        _ownerLastUse = _time.GetUtcNow();
+                        ArmIdleTimer();
+                    }
                 }
             }
         }
@@ -154,6 +169,9 @@ public sealed partial class ComputerUseService
         _ownerRunId = null;
         _shots.Clear();
         _windowShots.Clear();
+        _foregroundShots.Clear();
+        _elementMaps.Clear();
+        StopActivity();
     }
 
     private bool IsStopped(string runId)
@@ -183,13 +201,14 @@ public sealed partial class ComputerUseService
         if (!_desktop.IsInputDesktopAvailable())
             throw new ComputerUseException("computer_desktop_unavailable", "The desktop is locked or a secure prompt is showing.");
         var action = Text(arguments, "action");
+        CheckElementArguments(action, arguments);
         var background = IsBackground(action, arguments);
         return action switch
         {
             ComputerActions.List => List(sessionId, fullAccess),
             ComputerActions.RequestAccess => RequestAccess(sessionId, arguments, cancellationToken),
             ComputerActions.Screenshot when background => BackgroundScreenshot(sessionId, fullAccess, imageInputAccepted, arguments),
-            ComputerActions.Screenshot => Screenshot(imageInputAccepted, arguments),
+            ComputerActions.Screenshot => ForegroundScreenshot(sessionId, fullAccess, imageInputAccepted, arguments),
             ComputerActions.Zoom => Zoom(imageInputAccepted, arguments),
             ComputerActions.Inspect when background => BackgroundInspect(sessionId, fullAccess, arguments, cancellationToken),
             ComputerActions.Inspect => Inspect(sessionId, fullAccess, arguments, cancellationToken),
@@ -199,12 +218,26 @@ public sealed partial class ComputerUseService
         };
     }
 
+    /// <summary>
+    /// Refuses <c>element</c> on an action that does not act on one and <c>changes</c> outside
+    /// inspect, so neither is silently ignored (ADR 0067 decisions 2 and 3). Returns true to sit in a switch guard.
+    /// </summary>
+    private static bool CheckElementArguments(string? action, JsonObject arguments)
+    {
+        if (arguments.ContainsKey("element") && !ComputerActions.TakesElement(action))
+            throw new ComputerUseException("computer_arguments_invalid", "element works with click, scroll and set_value.");
+        if (arguments.ContainsKey("changes") && action != ComputerActions.Inspect)
+            throw new ComputerUseException("computer_arguments_invalid", "changes works only with inspect.");
+        return true;
+    }
+
     /// <summary>The actions a <c>batch</c> may run; each checks its target as a single call would.</summary>
     private ToolExecutionOutcome ExecuteStep(
         string? action, string sessionId, bool fullAccess, JsonObject arguments, CancellationToken cancellationToken) => action switch
     {
+        _ when !CheckElementArguments(action, arguments) => throw new UnreachableException(),
         _ when IsBackground(action, arguments) => BackgroundInput(action!, sessionId, fullAccess, arguments, cancellationToken),
-        ComputerActions.Focus => Focus(sessionId, fullAccess, arguments),
+        ComputerActions.Focus => Focus(sessionId, fullAccess, arguments, cancellationToken),
         ComputerActions.Wait => Wait(sessionId, fullAccess, arguments, cancellationToken),
         ComputerActions.Click or ComputerActions.Move or ComputerActions.Scroll or ComputerActions.Drag =>
             Pointer(action, sessionId, fullAccess, arguments, cancellationToken),
@@ -254,7 +287,7 @@ public sealed partial class ComputerUseService
                 step = stepAction == ComputerActions.Screenshot
                     ? IsBackground(stepAction, stepArguments)
                         ? BackgroundScreenshot(sessionId, fullAccess, imageInputAccepted, stepArguments)
-                        : Screenshot(imageInputAccepted, stepArguments)
+                        : ForegroundScreenshot(sessionId, fullAccess, imageInputAccepted, stepArguments)
                     : ExecuteStep(stepAction, sessionId, fullAccess, stepArguments, cancellationToken);
             }
             catch (ComputerUseException error)
@@ -372,6 +405,8 @@ public sealed partial class ComputerUseService
         var output = new JsonObject { ["granted"] = new JsonArray(requested.Select(app => (JsonNode)app!).ToArray()) };
         if (launch && missing.Count > 0)
         {
+            // A started app can take the foreground, so it waits for the user like foreground input.
+            AwaitUserQuiet(cancellationToken);
             var launched = new JsonArray();
             var failed = new JsonArray();
             foreach (var app in missing.ToArray())
@@ -405,9 +440,11 @@ public sealed partial class ComputerUseService
             launch ? "Computer access granted and apps started for this session." : "Computer access granted for this session.");
     }
 
-    private ToolExecutionOutcome Focus(string sessionId, bool fullAccess, JsonObject arguments)
+    private ToolExecutionOutcome Focus(string sessionId, bool fullAccess, JsonObject arguments, CancellationToken cancellationToken)
     {
         var app = RequiredApp(arguments, ComputerActions.Focus);
+        GrantedTopWindow(sessionId, fullAccess, app);
+        AwaitUserQuiet(cancellationToken);
         var target = BringAppToFront(sessionId, fullAccess, app);
         Thread.Sleep(SettleDelay);
         return ToolExecutionOutcome.Succeeded(
@@ -441,25 +478,89 @@ public sealed partial class ComputerUseService
         ?? throw new ComputerUseException("computer_arguments_invalid", $"{action} needs app, an executable name such as notepad.exe.");
 
     /// <summary>
-    /// Captures one whole monitor in every preset (amendment 2026-12-02, owner's choice: standard
-    /// no longer blacks out apps without access). Grants still decide which windows input reaches.
+    /// A foreground screenshot: the whole monitor, or with <c>app</c> the bounds of that granted
+    /// app's top window (ADR 0067 decision 4).
     /// </summary>
-    private ToolExecutionOutcome Screenshot(bool imageInputAccepted, JsonObject arguments)
+    private ToolExecutionOutcome ForegroundScreenshot(string sessionId, bool fullAccess, bool imageInputAccepted, JsonObject arguments)
     {
         if (!imageInputAccepted)
             throw new ComputerUseException("image_unsupported_by_model",
-                "The pinned model does not accept images. Use action=inspect with a granted app to read its visible UI elements and clickable coordinates; list, focus, type, key and wait also work without images.");
-        var monitor = FindMonitor(arguments);
-        var pixels = _desktop.Capture(monitor.Bounds);
-        var (width, height) = ComputerGeometry.ScreenshotSize(monitor.Bounds, ComputerLimits.MaxScreenshotEdge);
-        var png = ScreenshotEncoder.EncodePng(pixels, monitor.Bounds.Width, monitor.Bounds.Height, width, height);
+                "The pinned model does not accept images. Use action=inspect with a granted app to read its UI elements and their ids; list, type, key, set_value and wait also work without images.");
+        return Text(arguments, "app") is null ? Screenshot(arguments) : WindowScreenshot(sessionId, fullAccess, arguments);
+    }
+
+    /// <summary>A PNG of BGRA pixels at most <see cref="ComputerLimits.MaxScreenshotEdge"/> on its long edge and within the image byte limit.</summary>
+    private static (byte[] Png, int Width, int Height) Encode(byte[] pixels, PixelRect source)
+    {
+        var (width, height) = ComputerGeometry.ScreenshotSize(source, ComputerLimits.MaxScreenshotEdge);
+        var png = ScreenshotEncoder.EncodePng(pixels, source.Width, source.Height, width, height);
         while (png.Length > ToolOutputImage.MaximumBytes && width > 320)
         {
             (width, height) = (width * 3 / 4, Math.Max(1, height * 3 / 4));
-            png = ScreenshotEncoder.EncodePng(pixels, monitor.Bounds.Width, monitor.Bounds.Height, width, height);
+            png = ScreenshotEncoder.EncodePng(pixels, source.Width, source.Height, width, height);
         }
 
-        lock (_gate) _shots[monitor.Index] = new Shot(monitor.Bounds, width, height);
+        return (png, width, height);
+    }
+
+    /// <summary>
+    /// Captures the bounds of a granted app's top window from the screen, not masked: a window
+    /// that covers it shows, as in a monitor screenshot (ADR 0067 decision 4). The image becomes
+    /// that app's foreground frame for pointer actions that name it.
+    /// </summary>
+    private ToolExecutionOutcome WindowScreenshot(string sessionId, bool fullAccess, JsonObject arguments)
+    {
+        var app = RequiredApp(arguments, ComputerActions.Screenshot);
+        var target = GrantedTopWindow(sessionId, fullAccess, app);
+        if (_desktop.IsMinimized(target.Handle))
+            throw new ComputerUseException("computer_window_minimized",
+                $"{app} is minimized, so its window shows nothing; ask the user to restore it.");
+        var region = OnScreen(target.Bounds);
+        if (region.IsEmpty)
+            throw new ComputerUseException("computer_window_not_visible", $"{app}'s window is not on a monitor.");
+        var (png, width, height) = Encode(_desktop.Capture(region), region);
+        lock (_gate) _foregroundShots[app] = new WindowShot(target.Handle, target.ProcessId, region, width, height);
+        var output = new JsonObject
+        {
+            ["mode"] = ComputerModes.Foreground,
+            ["app"] = app,
+            ["title"] = Bound(target.Title, 120),
+            ["width"] = width,
+            ["height"] = height,
+            ["media_type"] = "image/png",
+        };
+        return new ToolExecutionOutcome(ToolResultStatuses.Succeeded, output, null,
+            $"Screenshot of {app}'s window captured; pointer actions that name app={app} use pixels of this image.",
+            ToolVerificationStates.NotRequired, Image: new ToolOutputImage("image/png", png));
+    }
+
+    /// <summary>The part of a window that lies within the monitors' bounding box.</summary>
+    private PixelRect OnScreen(PixelRect bounds)
+    {
+        var monitors = _desktop.Monitors();
+        if (monitors.Count == 0) return default;
+        var desktop = new PixelRect(
+            monitors.Min(monitor => monitor.Bounds.Left), monitors.Min(monitor => monitor.Bounds.Top),
+            monitors.Max(monitor => monitor.Bounds.Right), monitors.Max(monitor => monitor.Bounds.Bottom));
+        var region = bounds.Intersect(desktop);
+        return region.IsEmpty ? default : region;
+    }
+
+    /// <summary>
+    /// Captures one whole monitor in every preset (amendment 2026-12-02, owner's choice: standard
+    /// no longer blacks out apps without access). Grants still decide which windows input reaches.
+    /// </summary>
+    private ToolExecutionOutcome Screenshot(JsonObject arguments)
+    {
+        var monitor = FindMonitor(arguments);
+        var (png, width, height) = Encode(_desktop.Capture(monitor.Bounds), monitor.Bounds);
+        lock (_gate)
+        {
+            _shots[monitor.Index] = new Shot(monitor.Bounds, width, height);
+            // The latest image sets the frame: pointer coordinates now belong to this monitor shot,
+            // so a window frame from before it can no longer be used by mistake.
+            _foregroundShots.Clear();
+        }
         var output = new JsonObject
         {
             ["monitor"] = monitor.Index,
@@ -515,14 +616,7 @@ public sealed partial class ComputerUseService
                 region.Width * 4);
         }
 
-        var (width, height) = ComputerGeometry.ScreenshotSize(region, ComputerLimits.MaxScreenshotEdge);
-        var png = ScreenshotEncoder.EncodePng(cropped, region.Width, region.Height, width, height);
-        while (png.Length > ToolOutputImage.MaximumBytes && width > 320)
-        {
-            (width, height) = (width * 3 / 4, Math.Max(1, height * 3 / 4));
-            png = ScreenshotEncoder.EncodePng(cropped, region.Width, region.Height, width, height);
-        }
-
+        var (png, width, height) = Encode(cropped, region);
         var output = new JsonObject
         {
             ["action"] = ComputerActions.Zoom,
@@ -594,10 +688,29 @@ public sealed partial class ComputerUseService
         return keys;
     }
 
-    private ToolExecutionOutcome PointerCore(
-        string action, string sessionId, bool fullAccess, JsonObject arguments, IReadOnlyList<ushort> modifiers,
-        CancellationToken cancellationToken)
+    /// <summary>
+    /// Maps foreground pointer coordinates to physical pixels: with <c>app</c>, in that app's
+    /// foreground window frame (ADR 0067 decision 4); otherwise in the monitor's latest screenshot
+    /// or inspect frame. The frame must still match the screen.
+    /// </summary>
+    private Func<int, int, (int X, int Y)> ForegroundFrame(JsonObject arguments)
     {
+        if (Text(arguments, "app") is not null)
+        {
+            var app = RequiredApp(arguments, Text(arguments, "action") ?? "pointer");
+            WindowShot? frame;
+            lock (_gate) _foregroundShots.TryGetValue(app, out frame);
+            if (frame is null)
+                throw new ComputerUseException("computer_screenshot_required",
+                    $"With app, foreground coordinates are pixels of a screenshot taken with mode=foreground and app={app}, " +
+                    "and none is current. For coordinates from a monitor screenshot or inspect, omit app or pass element.");
+            var now = _desktop.TopWindowOf(app);
+            if (now is null || now.Handle != frame.Handle || now.ProcessId != frame.ProcessId || OnScreen(now.Bounds) != frame.Bounds)
+                throw new ComputerUseException("computer_display_changed",
+                    $"{app}'s window moved, resized or was replaced; take a new screenshot with mode=foreground and app={app}.");
+            return (x, y) => ComputerGeometry.ToPhysical(frame.Bounds, frame.Width, frame.Height, x, y);
+        }
+
         var monitor = FindMonitor(arguments);
         Shot shot;
         lock (_gate)
@@ -609,7 +722,27 @@ public sealed partial class ComputerUseService
 
         if (shot.Monitor != monitor.Bounds)
             throw new ComputerUseException("computer_display_changed", "The monitor layout changed; take a new screenshot.");
-        var (x, y) = ComputerGeometry.ToPhysical(shot.Monitor, shot.Width, shot.Height, Int(arguments, "x"), Int(arguments, "y"));
+        return (x, y) => ComputerGeometry.ToPhysical(shot.Monitor, shot.Width, shot.Height, x, y);
+    }
+
+    private ToolExecutionOutcome PointerCore(
+        string action, string sessionId, bool fullAccess, JsonObject arguments, IReadOnlyList<ushort> modifiers,
+        CancellationToken cancellationToken)
+    {
+        // An element names its own point; coordinates need a frame (ADR 0067 decision 2).
+        var element = Text(arguments, "element");
+        Func<int, int, (int X, int Y)>? toPhysical = null;
+        int x, y;
+        if (arguments.ContainsKey("element"))
+        {
+            (_, x, y) = ElementPoint(sessionId, fullAccess, arguments, action, background: false, cancellationToken);
+        }
+        else
+        {
+            toPhysical = ForegroundFrame(arguments);
+            (x, y) = toPhysical(Int(arguments, "x"), Int(arguments, "y"));
+        }
+
         var grants = Grants(sessionId);
         nint AuthorizeTargetAt(int targetX, int targetY) =>
             RequireTarget(_desktop.RootWindowAt(targetX, targetY), grants, fullAccess).Handle;
@@ -631,11 +764,11 @@ public sealed partial class ComputerUseService
         }
         else if (action == ComputerActions.Drag)
         {
-            destination = ComputerGeometry.ToPhysical(shot.Monitor, shot.Width, shot.Height,
-                Int(arguments, "to_x"), Int(arguments, "to_y"));
+            destination = toPhysical!(Int(arguments, "to_x"), Int(arguments, "to_y"));
             RequireTarget(_desktop.RootWindowAt(destination.X, destination.Y), grants, fullAccess);
         }
 
+        AwaitUserQuiet(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         _cursor.Show(x, y, target.AppName, background: false, press: action == ComputerActions.Click);
         var holding = modifiers.Count > 0;
@@ -664,7 +797,7 @@ public sealed partial class ComputerUseService
             if (holding) _desktop.SetModifiers(modifiers, down: false);
         }
 
-        return Done(action, target);
+        return Done(action, target, element);
     }
 
     private ToolExecutionOutcome Keyboard(
@@ -672,6 +805,22 @@ public sealed partial class ComputerUseService
     {
         var grants = Grants(sessionId);
         var app = Text(arguments, "app") is null ? null : RequiredApp(arguments, action);
+        // Every argument is checked before the wait and before the app is brought forward.
+        string? text = null;
+        KeyChord? chord = null;
+        if (action == ComputerActions.Type)
+        {
+            text = Text(arguments, "text");
+            if (string.IsNullOrEmpty(text) || text.Length > ComputerLimits.MaxTypeChars)
+                throw new ComputerUseException("computer_arguments_invalid", $"type needs text of 1 to {ComputerLimits.MaxTypeChars} characters.");
+        }
+        else
+        {
+            chord = KeyChord.Parse(Text(arguments, "keys"));
+        }
+
+        if (app is not null) GrantedTopWindow(sessionId, fullAccess, app);
+        AwaitUserQuiet(cancellationToken);
         if (app is not null)
         {
             BringAppToFront(sessionId, fullAccess, app);
@@ -685,23 +834,19 @@ public sealed partial class ComputerUseService
         if (app is not null && foreground?.AppName != app)
             throw new ComputerUseException("computer_focus_refused", $"{app} did not keep the keyboard focus; ask the user to switch to it.");
         var target = RequireTarget(foreground, grants, fullAccess);
-        if (action == ComputerActions.Type)
+        if (text is not null)
         {
-            var text = Text(arguments, "text");
-            if (string.IsNullOrEmpty(text) || text.Length > ComputerLimits.MaxTypeChars)
-                throw new ComputerUseException("computer_arguments_invalid", $"type needs text of 1 to {ComputerLimits.MaxTypeChars} characters.");
             _desktop.TypeText(text, target.Handle, cancellationToken);
         }
         else
         {
-            var chord = KeyChord.Parse(Text(arguments, "keys"));
             // The Windows key opens the shell, which belongs to Explorer.
-            if (chord.UsesWindowsKey && !fullAccess && !grants.Contains("explorer.exe"))
+            if (chord!.UsesWindowsKey && !fullAccess && !grants.Contains("explorer.exe"))
                 throw new ComputerUseException("computer_key_not_allowed", "The Windows key needs access to explorer.exe.");
             _desktop.PressChord(chord, target.Handle);
         }
 
-        return Done(action, target);
+        return Done(action, target, element: null);
     }
 
     private DesktopWindow RequireTarget(DesktopWindow? window, IReadOnlySet<string> grants, bool fullAccess)
@@ -738,8 +883,8 @@ public sealed partial class ComputerUseService
         var before = ComputerGeometry.VisibleAllowedRegions(_desktop.Windows(), OwnWindow, monitor.Bounds);
         if (before.Count == 0)
             throw new ComputerUseException("computer_window_not_visible",
-                $"{window.AppName} is covered or minimized. Inspect it with mode=background, which reads a covered window without " +
-                "taking the user's screen; call focus only when the user can spare it, and restore a minimized window that way.");
+                $"{window.AppName} is covered or minimized. Inspect it in the background (omit mode), which reads a covered window without " +
+                "taking the user's screen; focus with mode=foreground only when the user can spare it.");
         var elements = _desktop.Elements(window.Handle, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var after = ComputerGeometry.VisibleAllowedRegions(_desktop.Windows(), OwnWindow, monitor.Bounds);
@@ -754,48 +899,26 @@ public sealed partial class ComputerUseService
                 shot = new Shot(monitor.Bounds, width, height);
                 _shots[monitor.Index] = shot;
             }
-        }
 
-        var listed = new JsonArray();
-        var seen = new HashSet<(string, PixelRect)>();
-        var visibleCount = 0;
-        foreach (var element in elements)
-        {
-            if (element.Offscreen || element.Bounds.IsEmpty || !IsWorthListing(element)) continue;
-            var x = element.Bounds.Left + element.Bounds.Width / 2;
-            var y = element.Bounds.Top + element.Bounds.Height / 2;
-            if (!before.Any(region => region.Contains(x, y)) || !after.Any(region => region.Contains(x, y))) continue;
-            var name = Bound(element.Name.Trim(), ComputerLimits.MaxElementNameChars);
-            if (!seen.Add((name, element.Bounds))) continue;
-            visibleCount++;
-            if (listed.Count >= ComputerLimits.MaxInspectElements) continue;
-            var (shotX, shotY) = ComputerGeometry.ToShot(shot.Monitor, shot.Width, shot.Height, x, y);
-            var entry = new JsonObject
-            {
-                ["role"] = element.Role,
-                ["name"] = name,
-                ["x"] = shotX,
-                ["y"] = shotY,
-                ["w"] = Math.Max(1, (int)Math.Round((double)element.Bounds.Width * shot.Width / shot.Monitor.Width)),
-                ["h"] = Math.Max(1, (int)Math.Round((double)element.Bounds.Height * shot.Height / shot.Monitor.Height)),
-            };
-            if (!element.Enabled) entry["enabled"] = false;
-            listed.Add(entry);
+            // Inspect reports monitor-frame coordinates, so the app's window frame is dropped.
+            _foregroundShots.Remove(window.AppName);
         }
 
         var output = new JsonObject
         {
             ["action"] = ComputerActions.Inspect,
+            ["mode"] = ComputerModes.Foreground,
             ["app"] = window.AppName,
             ["title"] = Bound(window.Title, 120),
             ["monitor"] = monitor.Index,
             ["width"] = shot.Width,
             ["height"] = shot.Height,
-            ["elements"] = listed,
         };
-        if (visibleCount > listed.Count) output["truncated_from"] = visibleCount;
+        ListElements(output, window.AppName, window.Handle, elements,
+            (x, y) => before.Any(region => region.Contains(x, y)) && after.Any(region => region.Contains(x, y)),
+            shot.Monitor, shot.Width, shot.Height, ChangesOnly(arguments));
         return ToolExecutionOutcome.Succeeded(output, ToolVerificationStates.NotRequired,
-            $"Listed {listed.Count} visible elements of {window.AppName}.");
+            $"Listed visible elements of {window.AppName}.");
     }
 
     // Named elements carry meaning; unnamed ones matter only when they take input.
@@ -827,13 +950,12 @@ public sealed partial class ComputerUseService
         return ToolExecutionOutcome.Succeeded(output, ToolVerificationStates.NotRequired, $"Waited {milliseconds} ms.");
     }
 
-    private static ToolExecutionOutcome Done(string action, DesktopWindow target)
+    private static ToolExecutionOutcome Done(string action, DesktopWindow target, string? element)
     {
         Thread.Sleep(SettleDelay);
-        return ToolExecutionOutcome.Succeeded(
-            new JsonObject { ["action"] = action, ["app"] = target.AppName },
-            ToolVerificationStates.NotRequired,
-            $"Computer {action} sent to {target.AppName}.");
+        var output = new JsonObject { ["action"] = action, ["mode"] = ComputerModes.Foreground, ["app"] = target.AppName };
+        if (element is not null) output["element"] = element;
+        return ToolExecutionOutcome.Succeeded(output, ToolVerificationStates.NotRequired, $"Computer {action} sent to {target.AppName}.");
     }
 
     private DesktopMonitor FindMonitor(JsonObject arguments)

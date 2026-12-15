@@ -696,7 +696,9 @@ public sealed partial class PolicyContextFactory
     /// The normalized <c>app</c> one computer action or batch step names, or null when it names
     /// none. Focus, inspect and set_value always need it; background mode (ADR 0031 amendment
     /// 2026-12-01) needs it for every action, because a background action reaches exactly that
-    /// app's window and never the window under the pointer or in the foreground.
+    /// app's window and never the window under the pointer or in the foreground. An omitted
+    /// <c>mode</c> means background for every action that has a background form (ADR 0067
+    /// decision 5), so those actions need <c>app</c> unless they pass <c>mode=foreground</c>.
     /// </summary>
     private static string? ReadComputerApp(JsonObject arguments, string op)
     {
@@ -717,12 +719,15 @@ public sealed partial class PolicyContextFactory
             throw new PolicyContextException("malformed_call", hint: "set_value always runs in the background.");
         }
 
-        var background = mode == ComputerModes.Background;
-        if (!arguments.ContainsKey("app"))
+        var namesApp = arguments.ContainsKey("app");
+        var background = (mode ?? ComputerActions.DefaultMode(op, namesApp)) == ComputerModes.Background;
+        if (!namesApp)
         {
             if (ComputerActions.RequiresApp(op) || background)
             {
-                throw new PolicyContextException("malformed_call", hint: op + (background ? " in background mode" : "") + " needs app, an executable name such as notepad.exe.");
+                throw new PolicyContextException("malformed_call", hint: mode is null && background
+                    ? op + " runs in the background by default and needs app, an executable name such as notepad.exe; mode=foreground takes over the user's pointer and keyboard instead."
+                    : op + (background ? " in background mode" : "") + " needs app, an executable name such as notepad.exe.");
             }
 
             return null;
@@ -731,7 +736,7 @@ public sealed partial class PolicyContextFactory
         if (!ComputerActions.NamesApp(op) && !background)
         {
             throw new PolicyContextException("malformed_call",
-                hint: "app is only valid with focus, inspect, type, key and set_value, or with mode=background.");
+                hint: "app is only valid with focus, inspect, screenshot, click, move, drag, scroll, type, key and set_value.");
         }
 
         return ComputerProtectedApps.Normalize(OptionalText(arguments, "app"))

@@ -17,6 +17,7 @@ public sealed partial class WindowsDesktopController
     private const int MaxElementsRead = 4000;
     private const int TreeScopeChildren = 0x2;
     private const int MaxWalkDepth = 64;
+    private const int RuntimeIdPropertyId = 30000;
     private const int BoundingRectanglePropertyId = 30001;
     private const int ControlTypePropertyId = 30003;
     private const int NamePropertyId = 30005;
@@ -187,7 +188,11 @@ public sealed partial class WindowsDesktopController
                 : "Unknown";
             var name = element.GetCurrentPropertyValue(NamePropertyId) as string ?? "";
             var enabled = element.GetCurrentPropertyValue(IsEnabledPropertyId) is not false;
-            return new DesktopElement(role, name, bounds, Offscreen: false, enabled);
+            // The runtime id identifies the element across reads while it exists (ADR 0067 decision 2).
+            var runtimeId = element.GetCurrentPropertyValue(RuntimeIdPropertyId) is int[] { Length: > 0 } ids
+                ? string.Join('.', ids)
+                : null;
+            return new DesktopElement(role, name, bounds, Offscreen: false, enabled, runtimeId);
         }
         catch (COMException)
         {

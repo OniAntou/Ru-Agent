@@ -255,6 +255,14 @@ Amendment 2026-12-02 (owner asked to remove part of the security layers and chos
   hosts the TUI, so input reaching them would let model output approve its own requests, which
   AGENTS.md forbids ("model output never grants execution authority"). The stop hotkey stays too.
 
+Amendment 2026-12-15 (owner accepted [ADR 0067](0067-computer-use-yields-to-the-user-and-acts-on-elements.md)):
+background mode is now the default when `mode` is omitted, which replaces the 2026-12-01 default
+of foreground. Foreground input is explicit (`mode: "foreground"`), waits for the user to stop
+typing or moving the mouse, and fails with `computer_user_active` rather than racing them;
+`move`, `drag`, `focus`, modifiers and key combinations without a mode fail with
+`computer_foreground_required`. Ru never falls back from one mode to the other. ADR 0067 also
+adds element ids, changes-only inspect and a foreground screenshot of one app's window.
+
 ## Alternatives and consequences
 
 - Asking on every click is safe but unusable for multi-step tasks; the owner

@@ -1208,7 +1208,7 @@ public sealed partial class PolicyEvaluationTests
         var (lease, factory) = Bind(PolicyEvalSnapshots.Empty(preset));
         var arguments = new JsonObject { ["action"] = action };
         if (action == "request_access") arguments["apps"] = new JsonArray("notepad.exe");
-        if (action == "click") { arguments["x"] = 1; arguments["y"] = 1; }
+        if (action == "click") { arguments["x"] = 1; arguments["y"] = 1; arguments["mode"] = "foreground"; }
         if (action is "focus" or "inspect") arguments["app"] = "notepad.exe";
 
         var evaluation = new PolicySnapshotEvaluator().Evaluate(
@@ -1306,7 +1306,7 @@ public sealed partial class PolicyEvaluationTests
         {
             ["action"] = "batch",
             ["steps"] = new JsonArray(
-                new JsonObject { ["action"] = "click", ["x"] = 1, ["y"] = 1 },
+                new JsonObject { ["action"] = "click", ["mode"] = "foreground", ["x"] = 1, ["y"] = 1 },
                 new JsonObject { ["action"] = "key", ["keys"] = "enter", ["app"] = "WindowsTerminal.exe" }),
         });
         Assert.Equal(new[] { "windowsterminal.exe" }, context.Argv);
@@ -1330,7 +1330,7 @@ public sealed partial class PolicyEvaluationTests
         {
             ["action"] = "batch",
             ["steps"] = new JsonArray(
-                new JsonObject { ["action"] = "click", ["x"] = 1, ["y"] = 1 },
+                new JsonObject { ["action"] = "click", ["mode"] = "foreground", ["x"] = 1, ["y"] = 1 },
                 new JsonObject { ["action"] = "screenshot", ["mode"] = "background", ["app"] = "RuApp" }),
         });
         Assert.Equal(new[] { "ruapp.exe" }, context.Argv);
@@ -1342,7 +1342,7 @@ public sealed partial class PolicyEvaluationTests
             ["action"] = "batch",
             ["steps"] = new JsonArray(
                 new JsonObject { ["action"] = "screenshot" },
-                new JsonObject { ["action"] = "click", ["x"] = 1, ["y"] = 1 }),
+                new JsonObject { ["action"] = "click", ["mode"] = "foreground", ["x"] = 1, ["y"] = 1 }),
         }));
     }
 
@@ -1358,6 +1358,15 @@ public sealed partial class PolicyEvaluationTests
             ["action"] = "click", ["mode"] = "background", ["app"] = "Notepad", ["x"] = 1, ["y"] = 1,
         });
         Assert.Equal(new[] { "notepad.exe" }, click.Argv);
+        // An omitted mode is background (ADR 0067 decision 5), and a foreground pointer action may name its app's frame.
+        Assert.Equal(new[] { "notepad.exe" }, factory.Create("computer", "1.0.0", new JsonObject
+        {
+            ["action"] = "click", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1,
+        }).Argv);
+        Assert.Equal("computer_app_protected", Evaluate(new JsonObject
+        {
+            ["action"] = "click", ["mode"] = "foreground", ["app"] = "RuApp", ["x"] = 1, ["y"] = 1,
+        }).ReasonCode);
         Assert.Equal(new[] { "notepad.exe" }, factory.Create("computer", "1.0.0", new JsonObject
         {
             ["action"] = "set_value", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1, ["text"] = "hi",
@@ -1379,7 +1388,8 @@ public sealed partial class PolicyEvaluationTests
             new JsonObject { ["action"] = "set_value", ["mode"] = "foreground", ["app"] = "notepad.exe", ["text"] = "hi" },
             new JsonObject { ["action"] = "set_value", ["text"] = "hi" },
             new JsonObject { ["action"] = "click", ["mode"] = "sideways", ["app"] = "notepad.exe" },
-            new JsonObject { ["action"] = "click", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1 },
+            new JsonObject { ["action"] = "click", ["x"] = 1, ["y"] = 1 },
+            new JsonObject { ["action"] = "zoom", ["app"] = "notepad.exe", ["x"] = 0, ["y"] = 0, ["w"] = 10, ["h"] = 10 },
             new JsonObject { ["action"] = "batch", ["mode"] = "background", ["steps"] = new JsonArray(new JsonObject { ["action"] = "wait" }) },
         })
         {
@@ -1565,7 +1575,9 @@ public sealed partial class PolicyEvaluationTests
 
     [Theory]
     [InlineData("{\"action\":\"inspect\"}")]
-    [InlineData("{\"action\":\"click\",\"x\":1,\"y\":1,\"app\":\"notepad.exe\"}")]
+    // An omitted mode means background, which needs app (ADR 0067 decision 5); zoom never takes app.
+    [InlineData("{\"action\":\"click\",\"x\":1,\"y\":1}")]
+    [InlineData("{\"action\":\"zoom\",\"x\":0,\"y\":0,\"w\":10,\"h\":10,\"app\":\"notepad.exe\"}")]
     [InlineData("{\"action\":\"type\",\"text\":\"a\",\"app\":\"bad/name?\"}")]
     [InlineData("{\"action\":\"focus\"}")]
     [InlineData("{\"action\":\"fly\"}")]

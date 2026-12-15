@@ -1228,19 +1228,33 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
 - `request_access` takes 1 to 8 executable names (`notepad.exe`; a bare name gains `.exe`)
   in canonical order. In `standard` it asks once; approving records an **app grant** for the
   rest of the Agent session. "Always allow" saves a project rule for exactly that app list, so a later request that names other apps is not covered by it.
-- `focus` takes one `app` and brings its topmost window to the front, restoring it when
+- Actions run in the [background](#background-mode) unless they pass `mode: "foreground"`
+  (ADR 0067 decision 5, 2026-12-15). Foreground mode takes over the user's pointer and keyboard;
+  `move`, `drag`, `focus`, `modifiers` and key combinations exist only there, and without a mode
+  they fail with `computer_foreground_required` before anything is sent. Ru never switches
+  modes by itself. Input without `app` and without a mode is refused with a hint that
+  `mode=foreground` takes the pointer; `screenshot` without `app` is still the whole monitor.
+- `focus` (foreground only) takes one `app` and brings its topmost window to the front, restoring it when
   minimized. In `standard` the app needs a grant. Ru activates the window without sending
   any input to the window it replaces. Use it when another window covers the app.
 - `screenshot` returns a PNG of one monitor, at most 1,280 px on the long edge, through the
   [image read](#image-reads) path, so only a model that accepts images receives it and only
   the newest four images reach a request. It shows the whole monitor in every preset: since
   2026-12-02 `standard` no longer blacks out apps without access (the owner's choice), so a
-  screenshot can show any window on screen. The Host passes the run's pinned image-input decision to
+  screenshot can show any window on screen. With `mode: "foreground"` and a granted `app` it is a
+  crop of that app's window as it shows on screen, not masked, and becomes the app's foreground
+  frame: later foreground pointer actions that name the same `app` use its pixels, while the
+  window's handle, process and on-screen bounds still match (`computer_display_changed`
+  otherwise; `computer_screenshot_required` before the first one). The latest image sets the
+  frame: a later monitor screenshot drops every app's window frame and a foreground `inspect`
+  drops its app's, because both report monitor-frame coordinates, so a pointer action with `app`
+  then fails with `computer_screenshot_required` instead of landing elsewhere. The Host passes the run's pinned image-input decision to
   both `read` and `computer`; before 2026-11-05 only `read` received it, so every screenshot
   failed with `image_unsupported_by_model`.
 - `inspect` takes one granted `app` and lists the UI Automation elements of its top window
-  (`role`, `name`, `x`, `y`, `w`, `h`, and `enabled: false` when disabled), at most 150, with
-  `truncated_from` when more were visible. It does not need image input itself, but the tool is
+  (`id`, `role`, `name`, `x`, `y`, `w`, `h`, and `enabled: false` when disabled), at most 150, with
+  `truncated_from` when more were visible. Without a mode it reads in the background; the rules
+  below for covered parts apply with `mode: "foreground"`. It does not need image input itself, but the tool is
   still advertised only to runs whose model accepts images. The Broker reads the tree one level
   at a time and never reads below an offscreen element, so a background browser tab's subtree
   is not read; an element is then listed only when its centre lies in the window's own visible
@@ -1249,11 +1263,33 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
   `height` in the result): the latest screenshot's frame when one exists, otherwise `inspect`
   establishes it, so pointer actions work after `inspect` alone. A target that does not answer
   UI Automation within eight seconds fails with `computer_inspect_timeout`.
-- `click`, `move`, `drag` and `scroll` take `x` and `y` in pixels of that monitor's latest
-  screenshot or `inspect` frame. `type` sends up to 2,000 characters and `key` a chord such as
+- In foreground mode `click`, `move`, `drag` and `scroll` take `x` and `y` in pixels of that
+  monitor's latest screenshot or `inspect` frame, or with `app` of that app's foreground
+  screenshot. `type` sends up to 2,000 characters and `key` a chord such as
   `ctrl+s` to the foreground window; with `app` they first bring that granted app to the front
   and fail with `computer_focus_refused` if it does not keep the focus. Before each input event
   the Broker resolves the target window again.
+- **Element ids** (ADR 0067 decision 2). Each element `inspect` lists has an id such as `e12`,
+  kept per app window while UI Automation reports the same runtime id for it, so it survives
+  scrolling, moving and later inspects. `click`, `scroll` and `set_value` (and those batch steps)
+  accept `element` with `app` instead of `x`, `y`; the Broker reads the element again and acts on
+  its current centre, and the result echoes `element`. An id that no longer resolves, or whose
+  element is offscreen, disabled, outside the window or (in foreground mode) covered, fails with
+  `computer_element_stale` and nothing is sent; ids are dropped when the window is replaced or
+  the run releases the desktop. Apps that report no runtime id get an id tied to the element's
+  name and bounds, which changes when it moves.
+- **Changes only** (ADR 0067 decision 3). `inspect` with `changes: true` returns `changes`
+  (`added` and `changed` elements in full, `removed` ids) and `full: false` when it can compare
+  with that window's previous inspect in the same frame; otherwise, or when the change list would
+  be longer than half the full list, it returns the full `elements` list and `full: true`.
+- **Waiting for the user** (ADR 0067 decision 1). Before the first event of foreground input
+  (pointer actions, `type`, `key`, `focus`, and `request_access` with `launch`), the Broker waits
+  until the user has not typed or moved the mouse for 500 ms, at most 2 s, and otherwise fails
+  with `computer_user_active` before sending anything. Ru reads the user's input through Raw Input
+  on a message-only window while a run controls the desktop, and tells its own injected input
+  apart by a tag in `dwExtraInfo`. If that watch cannot start or stops reporting, foreground input
+  fails with `computer_activity_unavailable`. Background input, observation, `set_value`, `wait`
+  and clipboard actions do not wait.
 - `wait` pauses for `ms` (100 to 10,000, default 1,000) and reports the focused app, with its
   title only when the app has access. The stop hotkey ends a wait at once.
 - `zoom` takes `x`, `y`, `w`, `h` (at least 8 px each) in pixels of a monitor's latest
@@ -1286,11 +1322,11 @@ bare `npx.cmd` command failed under Ru's launcher in a plugin (untested for `~/.
 
 ### Background mode
 
-`mode: "background"` with a granted `app` works on that app's top window while other windows
+Background mode, with a granted `app`, works on that app's top window while other windows
 cover it, without moving the user's pointer, pressing keys on their keyboard or keeping their
 focus (ADR 0031, amendment 2026-12-01). It applies to `screenshot`, `inspect`, `click`, `scroll`,
-`type`, `key` and `set_value`; `set_value` always runs in the background. The default
-`foreground` mode is unchanged.
+`type`, `key` and `set_value`; `set_value` always runs in the background. Since ADR 0067
+(2026-12-15) it is the default whenever `mode` is omitted; `mode: "background"` still names it.
 
 - `screenshot` captures only that window as it draws itself (`PrintWindow` with full content),
   covered or not, so it needs no masking. A minimized window draws nothing and fails with
@@ -1320,7 +1356,7 @@ focus (ADR 0031, amendment 2026-12-01). It applies to `screenshot`, `inspect`, `
   Automation, not the page, so websites belong to the [browser](#browser) tool, which never touches
   the user's pointer. Modifiers, chords, `move`, `drag` and `zoom` need foreground mode.
 - Failures name the pointer-free route first: `computer_window_not_visible` points at
-  `mode=background`, and a Chromium refusal points at the browser tool and `set_value`. The model
+  background inspect, and a Chromium refusal points at the browser tool and `set_value`. The model
   follows these hints, so they never suggest foreground mode as the first step.
 
 `via: window_message` means the messages were posted, not that the app acted on them; the next
@@ -1370,7 +1406,8 @@ ends or is idle for two minutes), `computer_desktop_unavailable` (locked or secu
 `computer_background_unsupported`, `computer_background_failed` (the control refused, for example
 while disabled), `computer_background_timeout` (the app did not answer UI Automation in eight
 seconds; the action may still have happened), `computer_window_minimized`,
-`computer_capture_failed`,
+`computer_capture_failed`, `computer_user_active`, `computer_activity_unavailable`,
+`computer_element_stale`, `computer_foreground_required`,
 `computer_clipboard_unavailable` (another program held the clipboard) and
 `image_unsupported_by_model` (its detail points a text-only model at `inspect`).
 

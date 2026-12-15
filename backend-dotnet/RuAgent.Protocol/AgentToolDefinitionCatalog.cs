@@ -219,6 +219,8 @@ public static partial class AgentToolDefinitionCatalog
         ("h", IntegerSchema(ComputerLimits.MinZoomEdge, ComputerLimits.MaxScreenshotEdge)),
         ("modifiers", StringSchema(maxLength: ComputerLimits.MaxModifierChars, minLength: 1)),
         ("launch", BooleanSchema()),
+        ("element", StringSchema(maxLength: ComputerLimits.MaxElementIdChars, minLength: 1)),
+        ("changes", BooleanSchema()),
         ("steps", new JsonObject
         {
             ["type"] = "array",
@@ -244,7 +246,8 @@ public static partial class AgentToolDefinitionCatalog
         ("keys", StringSchema(maxLength: ComputerLimits.MaxKeyChordChars, minLength: 1)),
         ("app", StringSchema(maxLength: ComputerLimits.MaxAppNameChars, minLength: 1)),
         ("ms", IntegerSchema(ComputerLimits.MinWaitMilliseconds, ComputerLimits.MaxWaitMilliseconds)),
-        ("modifiers", StringSchema(maxLength: ComputerLimits.MaxModifierChars, minLength: 1)));
+        ("modifiers", StringSchema(maxLength: ComputerLimits.MaxModifierChars, minLength: 1)),
+        ("element", StringSchema(maxLength: ComputerLimits.MaxElementIdChars, minLength: 1)));
     // Bounds mirror BrowserLimits in RuAgent.Protocol; the Broker adapter is the authority.
     internal static JsonObject BrowserSchema() => ObjectSchema(
         ["action"],

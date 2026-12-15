@@ -125,7 +125,7 @@ public sealed class ComputerUseTests
         };
 
         var result = await service.ExecuteAsync(Run, Session, false, true,
-            Args("drag", new JsonObject { ["x"] = 640, ["y"] = 360, ["to_x"] = 900, ["to_y"] = 360 }),
+            Fg("drag", new JsonObject { ["x"] = 640, ["y"] = 360, ["to_x"] = 900, ["to_y"] = 360 }),
             CancellationToken.None);
 
         Assert.Equal("computer_app_not_granted", result.ErrorCode);
@@ -147,7 +147,7 @@ public sealed class ComputerUseTests
         await service.ExecuteAsync(Run, Session, true, true, Args("screenshot"), CancellationToken.None);
 
         var result = await service.ExecuteAsync(Run, Session, false, true,
-            Args("drag", new JsonObject { ["x"] = 640, ["y"] = 360, ["to_x"] = 900, ["to_y"] = 360 }),
+            Fg("drag", new JsonObject { ["x"] = 640, ["y"] = 360, ["to_x"] = 900, ["to_y"] = 360 }),
             CancellationToken.None);
 
         Assert.Null(result.ErrorCode);
@@ -172,7 +172,7 @@ public sealed class ComputerUseTests
         };
 
         var result = await service.ExecuteAsync(Run, Session, false, true,
-            Args("scroll", new JsonObject { ["x"] = 640, ["y"] = 360, ["direction"] = "down", ["amount"] = 2 }),
+            Fg("scroll", new JsonObject { ["x"] = 640, ["y"] = 360, ["direction"] = "down", ["amount"] = 2 }),
             CancellationToken.None);
 
         Assert.Equal("computer_app_not_granted", result.ErrorCode);
@@ -297,7 +297,7 @@ public sealed class ComputerUseTests
     {
         var desktop = new FakeDesktop(Window("notepad.exe", Primary)) { WindowAtPoint = Window("notepad.exe", Primary) };
         var service = Service(desktop);
-        var click = Args("click", new JsonObject { ["x"] = 640, ["y"] = 360 });
+        var click = Fg("click", new JsonObject { ["x"] = 640, ["y"] = 360 });
 
         Assert.Equal("computer_screenshot_required", (await service.ExecuteAsync(Run, Session, false, true, click, CancellationToken.None)).ErrorCode);
         await service.ExecuteAsync(Run, Session, false, true, Args("screenshot"), CancellationToken.None);
@@ -325,7 +325,7 @@ public sealed class ComputerUseTests
         var typed = 0;
         desktop.OnType = () => { if (++typed == 3) desktop.Foreground = Window("ruapp.exe", Primary); };
 
-        var result = await service.ExecuteAsync(Run, Session, false, true, Args("type", new JsonObject { ["text"] = "hello\n" }), CancellationToken.None);
+        var result = await service.ExecuteAsync(Run, Session, false, true, Fg("type", new JsonObject { ["text"] = "hello\n" }), CancellationToken.None);
 
         Assert.Equal("computer_target_changed", result.ErrorCode);
         Assert.Equal("he", desktop.Typed);
@@ -339,7 +339,7 @@ public sealed class ComputerUseTests
         desktop.RuHosts.Add(host.ProcessId);
         var service = Service(desktop);
 
-        var result = await service.ExecuteAsync(Run, Session, true, true, Args("key", new JsonObject { ["keys"] = "enter" }), CancellationToken.None);
+        var result = await service.ExecuteAsync(Run, Session, true, true, Fg("key", new JsonObject { ["keys"] = "enter" }), CancellationToken.None);
         Assert.Equal("computer_app_protected", result.ErrorCode);
         var listed = await service.ExecuteAsync(Run, Session, true, true, Args("list"), CancellationToken.None);
         Assert.Contains("\"protected\"", listed.Output["apps"]!.ToJsonString());
@@ -351,11 +351,11 @@ public sealed class ComputerUseTests
         var desktop = new FakeDesktop(Window("claude.exe", Primary)) { Foreground = Window("claude.exe", Primary) };
         desktop.Minimized.Add(Window("notepad.exe", new PixelRect(100, 100, 600, 500), "Notes"));
         var service = Service(desktop);
-        var focus = Args("focus", new JsonObject { ["app"] = "Notepad" });
+        var focus = Fg("focus", new JsonObject { ["app"] = "Notepad" });
 
         Assert.Equal("computer_app_not_granted", (await service.ExecuteAsync(Run, Session, false, true, focus, CancellationToken.None)).ErrorCode);
         await Grant(service, "notepad.exe");
-        var result = await service.ExecuteAsync(Run, Session, false, true, Args("focus", new JsonObject { ["app"] = "Notepad" }), CancellationToken.None);
+        var result = await service.ExecuteAsync(Run, Session, false, true, Fg("focus", new JsonObject { ["app"] = "Notepad" }), CancellationToken.None);
 
         Assert.Null(result.ErrorCode);
         Assert.Equal("notepad.exe", desktop.Foreground!.AppName);
@@ -375,7 +375,7 @@ public sealed class ComputerUseTests
             Shielded = !notShielded,
         };
         var result = await Service(desktop).ExecuteAsync(Run, Session, true, true,
-            Args("focus", new JsonObject { ["app"] = app }), CancellationToken.None);
+            Fg("focus", new JsonObject { ["app"] = app }), CancellationToken.None);
         Assert.Equal(code, result.ErrorCode);
     }
 
@@ -387,7 +387,7 @@ public sealed class ComputerUseTests
         await service.ExecuteAsync(Run, Session, true, true, Args("screenshot"), CancellationToken.None);
         desktop.MonitorBounds = new PixelRect(0, 0, 1920, 1080);
 
-        var result = await service.ExecuteAsync(Run, Session, true, true, Args("move", new JsonObject { ["x"] = 1, ["y"] = 1 }), CancellationToken.None);
+        var result = await service.ExecuteAsync(Run, Session, true, true, Fg("move", new JsonObject { ["x"] = 1, ["y"] = 1 }), CancellationToken.None);
         Assert.Equal("computer_display_changed", result.ErrorCode);
     }
 
@@ -398,18 +398,18 @@ public sealed class ComputerUseTests
         var service = Service(desktop);
         await Grant(service, "notepad.exe");
 
-        Assert.Null((await service.ExecuteAsync(Run, Session, false, true, Args("type", new JsonObject { ["text"] = "hi" }), CancellationToken.None)).ErrorCode);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true, Fg("type", new JsonObject { ["text"] = "hi" }), CancellationToken.None)).ErrorCode);
         Assert.Equal("hi", desktop.Typed);
         Assert.Equal("computer_key_not_allowed",
-            (await service.ExecuteAsync(Run, Session, false, true, Args("key", new JsonObject { ["keys"] = "win+r" }), CancellationToken.None)).ErrorCode);
-        Assert.Null((await service.ExecuteAsync(Run, Session, true, true, Args("key", new JsonObject { ["keys"] = "win+r" }), CancellationToken.None)).ErrorCode);
+            (await service.ExecuteAsync(Run, Session, false, true, Fg("key", new JsonObject { ["keys"] = "win+r" }), CancellationToken.None)).ErrorCode);
+        Assert.Null((await service.ExecuteAsync(Run, Session, true, true, Fg("key", new JsonObject { ["keys"] = "win+r" }), CancellationToken.None)).ErrorCode);
     }
 
     [Fact]
     public async Task One_run_controls_the_desktop_until_it_is_released_or_idle()
     {
         var time = new ManualTime();
-        var service = new ComputerUseService(new FakeDesktop(), new FakeHotkey(), time);
+        var service = new ComputerUseService(new FakeDesktop(), new FakeHotkey(), time, activity: new FakeActivity());
         await service.ExecuteAsync(Run, Session, true, true, Args("list"), CancellationToken.None);
 
         Assert.Equal("computer_busy", (await service.ExecuteAsync(OtherRun, Session, true, true, Args("list"), CancellationToken.None)).ErrorCode);
@@ -429,7 +429,7 @@ public sealed class ComputerUseTests
         service.StopRequested += run => stopped = run;
         desktop.OnType = () => hotkey.Press();
 
-        var typed = await service.ExecuteAsync(Run, Session, true, true, Args("type", new JsonObject { ["text"] = "abc" }), CancellationToken.None);
+        var typed = await service.ExecuteAsync(Run, Session, true, true, Fg("type", new JsonObject { ["text"] = "abc" }), CancellationToken.None);
 
         Assert.Equal("computer_stopped_by_user", typed.ErrorCode);
         Assert.Equal(Run, stopped);
@@ -460,12 +460,12 @@ public sealed class ComputerUseTests
         var notepad = Window("notepad.exe", Primary);
         var desktop = new FakeDesktop(notepad) { Foreground = Window("ruapp.exe", Primary) };
         var service = Service(desktop);
-        var typeIntoNotepad = Args("type", new JsonObject { ["text"] = "hi", ["app"] = "notepad.exe" });
+        var typeIntoNotepad = Fg("type", new JsonObject { ["text"] = "hi", ["app"] = "notepad.exe" });
 
         Assert.Equal("computer_app_not_granted", (await service.ExecuteAsync(Run, Session, false, true, typeIntoNotepad, CancellationToken.None)).ErrorCode);
         await Grant(service, "notepad.exe");
         var typed = await service.ExecuteAsync(Run, Session, false, true,
-            Args("type", new JsonObject { ["text"] = "hi", ["app"] = "notepad.exe" }), CancellationToken.None);
+            Fg("type", new JsonObject { ["text"] = "hi", ["app"] = "notepad.exe" }), CancellationToken.None);
 
         Assert.Null(typed.ErrorCode);
         Assert.Equal("hi", desktop.Typed);
@@ -479,7 +479,7 @@ public sealed class ComputerUseTests
         var service = Service(desktop);
         await Grant(service, "notepad.exe");
 
-        var result = await service.ExecuteAsync(Run, Session, false, true, Args("key", new JsonObject { ["keys"] = "ctrl+l" }), CancellationToken.None);
+        var result = await service.ExecuteAsync(Run, Session, false, true, Fg("key", new JsonObject { ["keys"] = "ctrl+l" }), CancellationToken.None);
 
         Assert.Equal("computer_app_protected", result.ErrorCode);
         Assert.Contains("pass app", result.SafeSummary, StringComparison.Ordinal);
@@ -494,7 +494,7 @@ public sealed class ComputerUseTests
         desktop.AfterFocus = () => desktop.Foreground = Window("discord.exe", Primary);
 
         var result = await service.ExecuteAsync(Run, Session, false, true,
-            Args("key", new JsonObject { ["keys"] = "ctrl+l", ["app"] = "notepad.exe" }), CancellationToken.None);
+            Fg("key", new JsonObject { ["keys"] = "ctrl+l", ["app"] = "notepad.exe" }), CancellationToken.None);
 
         Assert.Equal("computer_focus_refused", result.ErrorCode);
     }
@@ -546,11 +546,11 @@ public sealed class ComputerUseTests
             new DesktopElement("Button", "Disabled", new PixelRect(400, 400, 500, 440), false, false),
         ]);
         var service = Service(desktop);
-        var inspect = Args("inspect", new JsonObject { ["app"] = "firefox.exe" });
+        var inspect = Args("inspect", new JsonObject { ["mode"] = "foreground", ["app"] = "firefox.exe" });
 
         Assert.Equal("computer_app_not_granted", (await service.ExecuteAsync(Run, Session, false, true, inspect, CancellationToken.None)).ErrorCode);
         await Grant(service, "firefox.exe");
-        var result = await service.ExecuteAsync(Run, Session, false, false, Args("inspect", new JsonObject { ["app"] = "firefox.exe" }), CancellationToken.None);
+        var result = await service.ExecuteAsync(Run, Session, false, false, Args("inspect", new JsonObject { ["mode"] = "foreground", ["app"] = "firefox.exe" }), CancellationToken.None);
 
         Assert.Null(result.ErrorCode);
         Assert.Equal(1280, result.Output["width"]!.GetValue<int>());
@@ -571,10 +571,10 @@ public sealed class ComputerUseTests
         var service = Service(desktop);
         await Grant(service, "firefox.exe");
 
-        var inspected = await service.ExecuteAsync(Run, Session, false, false, Args("inspect", new JsonObject { ["app"] = "firefox.exe" }), CancellationToken.None);
+        var inspected = await service.ExecuteAsync(Run, Session, false, false, Args("inspect", new JsonObject { ["mode"] = "foreground", ["app"] = "firefox.exe" }), CancellationToken.None);
         var product = inspected.Output["elements"]!.AsArray()[0]!;
         var click = await service.ExecuteAsync(Run, Session, false, false,
-            Args("click", new JsonObject { ["x"] = product["x"]!.GetValue<int>(), ["y"] = product["y"]!.GetValue<int>() }), CancellationToken.None);
+            Fg("click", new JsonObject { ["x"] = product["x"]!.GetValue<int>(), ["y"] = product["y"]!.GetValue<int>() }), CancellationToken.None);
 
         Assert.Null(click.ErrorCode);
         var (x, y, _, _) = desktop.LastClick!.Value;
@@ -629,7 +629,7 @@ public sealed class ComputerUseTests
 
         // The screenshot frame is unchanged: a click at the screenshot's centre lands at the monitor's centre.
         Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
-            Args("click", new JsonObject { ["x"] = 640, ["y"] = 360 }), CancellationToken.None)).ErrorCode);
+            Fg("click", new JsonObject { ["x"] = 640, ["y"] = 360 }), CancellationToken.None)).ErrorCode);
         Assert.Equal((1281, 721), (desktop.LastClick!.Value.X, desktop.LastClick.Value.Y));
     }
 
@@ -643,7 +643,7 @@ public sealed class ComputerUseTests
         await service.ExecuteAsync(Run, Session, true, true, Args("screenshot"), CancellationToken.None);
 
         var click = await service.ExecuteAsync(Run, Session, false, true,
-            Args("click", new JsonObject { ["x"] = 10, ["y"] = 10, ["modifiers"] = "ctrl+shift" }), CancellationToken.None);
+            Fg("click", new JsonObject { ["x"] = 10, ["y"] = 10, ["modifiers"] = "ctrl+shift" }), CancellationToken.None);
         Assert.Null(click.ErrorCode);
         Assert.Equal(
             new[] { (KeyChord.Control, true), (KeyChord.Shift, true), (KeyChord.Control, false), (KeyChord.Shift, false) },
@@ -652,7 +652,7 @@ public sealed class ComputerUseTests
         desktop.ModifierEvents.Clear();
         desktop.WindowAtPoint = Window("mail.exe", Primary);
         var denied = await service.ExecuteAsync(Run, Session, false, true,
-            Args("click", new JsonObject { ["x"] = 10, ["y"] = 10, ["modifiers"] = "shift" }), CancellationToken.None);
+            Fg("click", new JsonObject { ["x"] = 10, ["y"] = 10, ["modifiers"] = "shift" }), CancellationToken.None);
         Assert.Equal("computer_app_not_granted", denied.ErrorCode);
         Assert.Empty(desktop.ModifierEvents);
 
@@ -661,13 +661,13 @@ public sealed class ComputerUseTests
         desktop.Foreground = Window("mail.exe", Primary);
         desktop.FocusSucceeds = false;
         var unfocused = await service.ExecuteAsync(Run, Session, false, true,
-            Args("click", new JsonObject { ["x"] = 10, ["y"] = 10, ["modifiers"] = "shift" }), CancellationToken.None);
+            Fg("click", new JsonObject { ["x"] = 10, ["y"] = 10, ["modifiers"] = "shift" }), CancellationToken.None);
         Assert.Equal("computer_focus_refused", unfocused.ErrorCode);
         Assert.Empty(desktop.ModifierEvents);
         desktop.FocusSucceeds = true;
 
         var windowsKey = await service.ExecuteAsync(Run, Session, false, true,
-            Args("click", new JsonObject { ["x"] = 10, ["y"] = 10, ["modifiers"] = "win" }), CancellationToken.None);
+            Fg("click", new JsonObject { ["x"] = 10, ["y"] = 10, ["modifiers"] = "win" }), CancellationToken.None);
         Assert.Equal("computer_arguments_invalid", windowsKey.ErrorCode);
     }
 
@@ -683,8 +683,8 @@ public sealed class ComputerUseTests
         var batch = await service.ExecuteAsync(Run, Session, false, true, Args("batch", new JsonObject
         {
             ["steps"] = new JsonArray(
-                new JsonObject { ["action"] = "click", ["x"] = 10, ["y"] = 10 },
-                new JsonObject { ["action"] = "type", ["text"] = "Ada" },
+                new JsonObject { ["action"] = "click", ["mode"] = "foreground", ["x"] = 10, ["y"] = 10 },
+                new JsonObject { ["action"] = "type", ["mode"] = "foreground", ["text"] = "Ada" },
                 new JsonObject { ["action"] = "clipboard_write", ["text"] = "Grace" }),
         }), CancellationToken.None);
         Assert.Null(batch.ErrorCode);
@@ -696,8 +696,8 @@ public sealed class ComputerUseTests
         var failed = await service.ExecuteAsync(Run, Session, false, true, Args("batch", new JsonObject
         {
             ["steps"] = new JsonArray(
-                new JsonObject { ["action"] = "type", ["text"] = "x" },
-                new JsonObject { ["action"] = "click", ["x"] = 10, ["y"] = 10 }),
+                new JsonObject { ["action"] = "type", ["mode"] = "foreground", ["text"] = "x" },
+                new JsonObject { ["action"] = "click", ["mode"] = "foreground", ["x"] = 10, ["y"] = 10 }),
         }), CancellationToken.None);
         Assert.Equal("computer_app_not_granted", failed.ErrorCode);
         Assert.StartsWith("Step 2 (click)", failed.SafeSummary, StringComparison.Ordinal);
@@ -777,7 +777,7 @@ public sealed class ComputerUseTests
         var cover = Window("discord.exe", Primary);
         var desktop = new FakeDesktop(cover, notepad) { WindowAtPoint = cover, Foreground = cover };
         var cursor = new FakeCursor();
-        var service = new ComputerUseService(desktop, new FakeHotkey(), cursor: cursor);
+        var service = new ComputerUseService(desktop, new FakeHotkey(), cursor: cursor, activity: new FakeActivity());
         await Grant(service, "notepad.exe");
 
         var shot = await service.ExecuteAsync(Run, Session, false, true,
@@ -788,7 +788,7 @@ public sealed class ComputerUseTests
         Assert.Equal(480, shot.Output["height"]!.GetValue<int>());
 
         var click = await service.ExecuteAsync(Run, Session, false, true,
-            Args("click", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 10, ["y"] = 20 }), CancellationToken.None);
+            Fg("click", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 10, ["y"] = 20 }), CancellationToken.None);
         Assert.Null(click.ErrorCode);
         Assert.Equal("ui_automation:invoke", click.Output["via"]!.GetValue<string>());
         Assert.Equal("click:110,120:Left:1", Assert.Single(desktop.BackgroundCalls));
@@ -797,13 +797,13 @@ public sealed class ComputerUseTests
         Assert.Equal(cover, desktop.Foreground);
 
         Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
-            Args("type", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["text"] = "hi" }), CancellationToken.None)).ErrorCode);
+            Fg("type", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["text"] = "hi" }), CancellationToken.None)).ErrorCode);
         Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
-            Args("key", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["keys"] = "enter", ["x"] = 2, ["y"] = 3 }), CancellationToken.None)).ErrorCode);
+            Fg("key", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["keys"] = "enter", ["x"] = 2, ["y"] = 3 }), CancellationToken.None)).ErrorCode);
         Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
             Args("set_value", new JsonObject { ["app"] = "notepad.exe", ["x"] = 0, ["y"] = 0, ["text"] = "" }), CancellationToken.None)).ErrorCode);
         Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
-            Args("scroll", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1, ["direction"] = "down", ["amount"] = 2 }),
+            Fg("scroll", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1, ["direction"] = "down", ["amount"] = 2 }),
             CancellationToken.None)).ErrorCode);
         Assert.Equal(new[] { "type::hi", "key:(102, 103):13", "set_value:100,100:", "scroll:101,101:0,2" }, desktop.BackgroundCalls.Skip(1));
         Assert.Equal("", desktop.Typed);
@@ -818,7 +818,7 @@ public sealed class ComputerUseTests
         var notepad = Window("notepad.exe", new PixelRect(0, 0, 640, 480));
         var desktop = new FakeDesktop(notepad);
         var service = Service(desktop);
-        static JsonObject Click(int x = 1) => Args("click", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = x, ["y"] = 1 });
+        static JsonObject Click(int x = 1) => Fg("click", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = x, ["y"] = 1 });
         static JsonObject Screenshot() => Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" });
 
         Assert.Equal("computer_app_not_granted", (await service.ExecuteAsync(Run, Session, false, true, Screenshot(), CancellationToken.None)).ErrorCode);
@@ -860,9 +860,9 @@ public sealed class ComputerUseTests
             Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" }), CancellationToken.None);
 
         var click = await service.ExecuteAsync(Run, Session, false, true,
-            Args("click", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1 }), CancellationToken.None);
+            Fg("click", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1 }), CancellationToken.None);
         var type = await service.ExecuteAsync(Run, Session, false, true,
-            Args("type", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["text"] = "hi" }), CancellationToken.None);
+            Fg("type", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe", ["text"] = "hi" }), CancellationToken.None);
 
         Assert.Equal("computer_background_unsupported", click.ErrorCode);
         Assert.Equal("computer_background_unsupported", type.ErrorCode);
@@ -911,7 +911,7 @@ public sealed class ComputerUseTests
             Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "calculatorapp.exe" }), CancellationToken.None);
 
         var click = await service.ExecuteAsync(Run, Session, true, true,
-            Args("click", new JsonObject { ["mode"] = "background", ["app"] = "calculatorapp.exe", ["x"] = 5, ["y"] = 5 }), CancellationToken.None);
+            Fg("click", new JsonObject { ["mode"] = "background", ["app"] = "calculatorapp.exe", ["x"] = 5, ["y"] = 5 }), CancellationToken.None);
 
         Assert.Null(click.ErrorCode);
         Assert.True(click.Output["focus_taken"]!.GetValue<bool>());
@@ -934,10 +934,10 @@ public sealed class ComputerUseTests
         await Grant(service, "notepad.exe");
 
         var foreground = await service.ExecuteAsync(Run, Session, false, false,
-            Args("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+            Args("inspect", new JsonObject { ["mode"] = "foreground", ["app"] = "notepad.exe" }), CancellationToken.None);
         Assert.Equal("computer_window_not_visible", foreground.ErrorCode);
         // The hint names the pointer-free route first, so the model does not pull the window over the user's.
-        Assert.StartsWith("notepad.exe is covered or minimized. Inspect it with mode=background", foreground.SafeSummary, StringComparison.Ordinal);
+        Assert.StartsWith("notepad.exe is covered or minimized. Inspect it in the background", foreground.SafeSummary, StringComparison.Ordinal);
         var result = await service.ExecuteAsync(Run, Session, false, false,
             Args("inspect", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" }), CancellationToken.None);
 
@@ -956,11 +956,11 @@ public sealed class ComputerUseTests
         var desktop = new FakeDesktop(granted) { WindowAtPoint = granted };
         var cursor = new FakeCursor();
         var hotkey = new FakeHotkey();
-        var service = new ComputerUseService(desktop, hotkey, cursor: cursor);
+        var service = new ComputerUseService(desktop, hotkey, cursor: cursor, activity: new FakeActivity());
         await service.ExecuteAsync(Run, Session, true, true, Args("screenshot"), CancellationToken.None);
 
-        await service.ExecuteAsync(Run, Session, true, true, Args("click", new JsonObject { ["x"] = 640, ["y"] = 360 }), CancellationToken.None);
-        await service.ExecuteAsync(Run, Session, true, true, Args("move", new JsonObject { ["x"] = 0, ["y"] = 0 }), CancellationToken.None);
+        await service.ExecuteAsync(Run, Session, true, true, Fg("click", new JsonObject { ["x"] = 640, ["y"] = 360 }), CancellationToken.None);
+        await service.ExecuteAsync(Run, Session, true, true, Fg("move", new JsonObject { ["x"] = 0, ["y"] = 0 }), CancellationToken.None);
         hotkey.Press();
 
         Assert.Equal(new[] { "show:1281,721:notepad.exe:foreground:press", "show:1,1:notepad.exe:foreground", "hide" }, cursor.Events);
@@ -999,7 +999,7 @@ public sealed class ComputerUseTests
         var foreground = await service.ExecuteAsync(Run, Session, false, true, Args("batch", new JsonObject
         {
             ["steps"] = new JsonArray(
-                new JsonObject { ["action"] = "click", ["x"] = 10, ["y"] = 10 },
+                new JsonObject { ["action"] = "click", ["mode"] = "foreground", ["x"] = 10, ["y"] = 10 },
                 new JsonObject { ["action"] = "wait", ["ms"] = 100 },
                 new JsonObject { ["action"] = "screenshot" }),
         }), CancellationToken.None);
@@ -1033,27 +1033,305 @@ public sealed class ComputerUseTests
 
         var middle = await service.ExecuteAsync(Run, Session, true, true, Batch(
             new JsonObject { ["action"] = "screenshot" },
-            new JsonObject { ["action"] = "click", ["x"] = 10, ["y"] = 10 }), CancellationToken.None);
+            new JsonObject { ["action"] = "click", ["mode"] = "foreground", ["x"] = 10, ["y"] = 10 }), CancellationToken.None);
         Assert.Equal("computer_arguments_invalid", middle.ErrorCode);
 
         var textOnly = await service.ExecuteAsync(Run, Session, true, false, Batch(
-            new JsonObject { ["action"] = "click", ["x"] = 10, ["y"] = 10 },
+            new JsonObject { ["action"] = "click", ["mode"] = "foreground", ["x"] = 10, ["y"] = 10 },
             new JsonObject { ["action"] = "screenshot" }), CancellationToken.None);
         Assert.Equal("image_unsupported_by_model", textOnly.ErrorCode);
         Assert.Null(desktop.LastClick);
+    }
+
+    [Fact]
+    public async Task Foreground_input_waits_for_the_user_and_fails_before_any_event_while_they_keep_going()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var activity = new FakeActivity { Quiet = 0 };
+        var service = Service(desktop, activity: activity);
+        await Grant(service, "notepad.exe");
+        await service.ExecuteAsync(Run, Session, false, true, Args("screenshot"), CancellationToken.None);
+
+        var click = await service.ExecuteAsync(Run, Session, false, true, Fg("click", new JsonObject { ["x"] = 10, ["y"] = 10 }), CancellationToken.None);
+        Assert.Equal("computer_user_active", click.ErrorCode);
+        Assert.Null(desktop.LastClick);
+        var focus = await service.ExecuteAsync(Run, Session, false, true, Fg("focus", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.Equal("computer_user_active", focus.ErrorCode);
+
+        // Background input and observation do not take the user's pointer, so they do not wait.
+        await service.ExecuteAsync(Run, Session, false, true, Args("screenshot", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1 }), CancellationToken.None)).ErrorCode);
+
+        activity.Quiet = ComputerLimits.UserQuietMilliseconds;
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true, Fg("click", new JsonObject { ["x"] = 10, ["y"] = 10 }), CancellationToken.None)).ErrorCode);
+        Assert.Equal(1, activity.StartCount);
+
+        // The watch runs only while a run controls the desktop.
+        service.ReleaseRun(Run);
+        Assert.Equal(1, activity.StopCount);
+    }
+
+    [Fact]
+    public async Task Without_an_activity_watch_foreground_input_fails_closed()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var service = Service(desktop, activity: new FakeActivity { Starts = false });
+        await Grant(service, "notepad.exe");
+
+        var typed = await service.ExecuteAsync(Run, Session, false, true, Fg("type", new JsonObject { ["text"] = "hi" }), CancellationToken.None);
+        Assert.Equal("computer_activity_unavailable", typed.ErrorCode);
+        Assert.Equal("", desktop.Typed);
+
+        var launch = await service.ExecuteAsync(Run, Session, false, true, Args("request_access", new JsonObject
+        {
+            ["apps"] = new JsonArray("paint.exe"),
+            ["launch"] = true,
+        }), CancellationToken.None);
+        Assert.Equal("computer_activity_unavailable", launch.ErrorCode);
+        Assert.Empty(desktop.Launched);
+
+        var unwatched = new ComputerUseService(desktop, new FakeHotkey());
+        Assert.Equal("computer_activity_unavailable", (await unwatched.ExecuteAsync(OtherRun, Session, true, true,
+            Fg("key", new JsonObject { ["keys"] = "enter" }), CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Without_a_mode_actions_run_in_the_background_and_foreground_is_only_explicit()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+
+        var shot = await service.ExecuteAsync(Run, Session, false, true, Args("screenshot", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.Equal("background", shot.Output["mode"]!.GetValue<string>());
+        var click = await service.ExecuteAsync(Run, Session, false, true,
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["x"] = 5, ["y"] = 5 }), CancellationToken.None);
+        Assert.Null(click.ErrorCode);
+        Assert.Equal("background", click.Output["mode"]!.GetValue<string>());
+        Assert.Null(desktop.LastClick);
+
+        var noApp = await service.ExecuteAsync(Run, Session, false, true, Args("type", new JsonObject { ["text"] = "hi" }), CancellationToken.None);
+        Assert.Equal("computer_arguments_invalid", noApp.ErrorCode);
+        Assert.Contains("mode=foreground", noApp.SafeSummary, StringComparison.Ordinal);
+
+        foreach (var foregroundOnly in new[]
+        {
+            Args("move", new JsonObject { ["x"] = 1, ["y"] = 1 }),
+            Args("drag", new JsonObject { ["x"] = 1, ["y"] = 1, ["to_x"] = 2, ["to_y"] = 2 }),
+            Args("focus", new JsonObject { ["app"] = "notepad.exe" }),
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["x"] = 1, ["y"] = 1, ["modifiers"] = "ctrl" }),
+            Args("key", new JsonObject { ["app"] = "notepad.exe", ["keys"] = "ctrl+s" }),
+        })
+        {
+            Assert.Equal("computer_foreground_required", (await service.ExecuteAsync(Run, Session, false, true, foregroundOnly, CancellationToken.None)).ErrorCode);
+        }
+
+        Assert.Single(desktop.BackgroundCalls);
+        Assert.Empty(desktop.ModifierEvents);
+        // A screenshot without app is still the whole monitor.
+        Assert.Equal(1280, (await service.ExecuteAsync(Run, Session, false, true, Args("screenshot"), CancellationToken.None)).Output["width"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Inspected_elements_keep_their_ids_and_actions_target_their_current_centre()
+    {
+        var notepad = Window("notepad.exe", new PixelRect(0, 0, 1280, 720));
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        desktop.UiElements.AddRange(
+        [
+            new DesktopElement("Button", "Save", new PixelRect(100, 100, 200, 140), false, true, "42.1"),
+            new DesktopElement("Edit", "Name", new PixelRect(300, 100, 500, 140), false, true, "42.2"),
+        ]);
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+
+        var first = await service.ExecuteAsync(Run, Session, false, false, Args("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        var ids = first.Output["elements"]!.AsArray().Select(element => element!["id"]!.GetValue<string>()).ToArray();
+        Assert.Equal(new[] { "e1", "e2" }, ids);
+
+        // The button moved; the same runtime id keeps its id, and the click lands on its new centre.
+        desktop.UiElements[0] = desktop.UiElements[0] with { Bounds = new PixelRect(110, 200, 210, 240) };
+        var second = await service.ExecuteAsync(Run, Session, false, false, Args("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.Equal("e1", second.Output["elements"]![0]!["id"]!.GetValue<string>());
+        var click = await service.ExecuteAsync(Run, Session, false, false,
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e1" }), CancellationToken.None);
+        Assert.Null(click.ErrorCode);
+        Assert.Equal("e1", click.Output["element"]!.GetValue<string>());
+        Assert.Equal("click:160,220:Left:1", desktop.BackgroundCalls[^1]);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, false,
+            Args("set_value", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e2", ["text"] = "Ada" }), CancellationToken.None)).ErrorCode);
+        Assert.Equal("set_value:400,120:Ada", desktop.BackgroundCalls[^1]);
+
+        // Foreground mode reaches the same element through the pointer.
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, false,
+            Fg("click", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e1" }), CancellationToken.None)).ErrorCode);
+        Assert.Equal((160, 220), (desktop.LastClick!.Value.X, desktop.LastClick.Value.Y));
+
+        var calls = desktop.BackgroundCalls.Count;
+        desktop.UiElements[1] = desktop.UiElements[1] with { Enabled = false };
+        Assert.Equal("computer_element_stale", (await service.ExecuteAsync(Run, Session, false, false,
+            Args("set_value", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e2", ["text"] = "x" }), CancellationToken.None)).ErrorCode);
+        desktop.UiElements.RemoveAt(0);
+        Assert.Equal("computer_element_stale", (await service.ExecuteAsync(Run, Session, false, false,
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e1" }), CancellationToken.None)).ErrorCode);
+        Assert.Equal("computer_element_stale", (await service.ExecuteAsync(Run, Session, false, false,
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e9" }), CancellationToken.None)).ErrorCode);
+        Assert.Equal("computer_arguments_invalid", (await service.ExecuteAsync(Run, Session, false, false,
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e2", ["x"] = 1, ["y"] = 1 }), CancellationToken.None)).ErrorCode);
+        // element and changes are refused where they would be ignored, in both modes and in a batch.
+        foreach (var misplaced in new[]
+        {
+            Args("type", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e2", ["text"] = "x" }),
+            Fg("type", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e2", ["text"] = "x" }),
+            Fg("key", new JsonObject { ["element"] = "e2", ["keys"] = "enter" }),
+            Fg("move", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e2" }),
+            Args("screenshot", new JsonObject { ["app"] = "notepad.exe", ["changes"] = true }),
+            Args("batch", new JsonObject { ["steps"] = new JsonArray(
+                new JsonObject { ["action"] = "type", ["app"] = "notepad.exe", ["element"] = "e2", ["text"] = "x" }) }),
+        })
+        {
+            Assert.Equal("computer_arguments_invalid", (await service.ExecuteAsync(Run, Session, false, true, misplaced, CancellationToken.None)).ErrorCode);
+        }
+
+        Assert.Equal("", desktop.Typed);
+        Assert.Equal(calls, desktop.BackgroundCalls.Count);
+    }
+
+    [Fact]
+    public async Task A_covered_element_is_stale_for_foreground_input_but_reachable_in_the_background()
+    {
+        var notepad = Window("notepad.exe", new PixelRect(0, 0, 1280, 720));
+        var cover = Window("discord.exe", new PixelRect(0, 0, 640, 720));
+        var desktop = new FakeDesktop(cover, notepad) { WindowAtPoint = cover, Foreground = cover };
+        desktop.UiElements.Add(new DesktopElement("Button", "Covered", new PixelRect(100, 100, 200, 140), false, true, "7"));
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+        await service.ExecuteAsync(Run, Session, false, false, Args("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+
+        var foreground = await service.ExecuteAsync(Run, Session, false, false,
+            Fg("click", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e1" }), CancellationToken.None);
+        Assert.Equal("computer_element_stale", foreground.ErrorCode);
+        Assert.Null(desktop.LastClick);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, false,
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e1" }), CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task A_batch_runs_default_mode_steps_in_the_background()
+    {
+        var notepad = Window("notepad.exe", new PixelRect(0, 0, 1280, 720));
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        desktop.UiElements.Add(new DesktopElement("Button", "Save", new PixelRect(100, 100, 200, 140), false, true, "42.1"));
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+        await service.ExecuteAsync(Run, Session, false, true, Args("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+
+        var batch = await service.ExecuteAsync(Run, Session, false, true, Args("batch", new JsonObject
+        {
+            ["steps"] = new JsonArray(
+                new JsonObject { ["action"] = "click", ["app"] = "notepad.exe", ["element"] = "e1" },
+                new JsonObject { ["action"] = "screenshot", ["app"] = "notepad.exe" }),
+        }), CancellationToken.None);
+
+        Assert.Null(batch.ErrorCode);
+        Assert.Equal("click:150,120:Left:1", desktop.BackgroundCalls.Single());
+        Assert.Null(desktop.LastClick);
+        Assert.NotNull(batch.Image);
+    }
+
+    [Fact]
+    public async Task A_changes_only_inspect_returns_what_changed_and_falls_back_to_the_full_list()
+    {
+        var notepad = Window("notepad.exe", new PixelRect(0, 0, 1280, 720));
+        var desktop = new FakeDesktop(notepad);
+        for (var index = 0; index < 6; index++)
+            desktop.UiElements.Add(new DesktopElement("Button", $"B{index}", new PixelRect(10, 10 + 50 * index, 90, 50 + 50 * index), false, true, $"1.{index}"));
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+        JsonObject Changes() => Args("inspect", new JsonObject { ["app"] = "notepad.exe", ["changes"] = true });
+
+        var first = await service.ExecuteAsync(Run, Session, false, false, Changes(), CancellationToken.None);
+        Assert.True(first.Output["full"]!.GetValue<bool>());
+        Assert.Equal(6, first.Output["elements"]!.AsArray().Count);
+
+        desktop.UiElements[1] = desktop.UiElements[1] with { Name = "Renamed" };
+        desktop.UiElements.RemoveAt(5);
+        desktop.UiElements.Add(new DesktopElement("Button", "New", new PixelRect(200, 10, 290, 50), false, true, "1.9"));
+        var second = await service.ExecuteAsync(Run, Session, false, false, Changes(), CancellationToken.None);
+        Assert.False(second.Output["full"]!.GetValue<bool>());
+        var changes = second.Output["changes"]!;
+        Assert.Equal("e2", changes["changed"]![0]!["id"]!.GetValue<string>());
+        Assert.Equal("Renamed", changes["changed"]![0]!["name"]!.GetValue<string>());
+        Assert.Equal("e6", changes["removed"]![0]!.GetValue<string>());
+        Assert.Equal("e7", changes["added"]![0]!["id"]!.GetValue<string>());
+        // An unchanged element keeps its id, so it can still be acted on.
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, false,
+            Args("click", new JsonObject { ["app"] = "notepad.exe", ["element"] = "e1" }), CancellationToken.None)).ErrorCode);
+
+        desktop.UiElements.Clear();
+        desktop.UiElements.Add(new DesktopElement("Button", "Only", new PixelRect(10, 10, 90, 50), false, true, "2.1"));
+        var large = await service.ExecuteAsync(Run, Session, false, false, Changes(), CancellationToken.None);
+        Assert.True(large.Output["full"]!.GetValue<bool>());
+        Assert.Single(large.Output["elements"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task A_foreground_screenshot_of_an_app_is_its_window_and_frames_pointer_actions_that_name_it()
+    {
+        var notepad = Window("notepad.exe", new PixelRect(200, 100, 840, 580), "Notes");
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var service = Service(desktop);
+        await Grant(service, "notepad.exe");
+        JsonObject Click() => Fg("click", new JsonObject { ["app"] = "notepad.exe", ["x"] = 10, ["y"] = 20 });
+
+        Assert.Equal("computer_screenshot_required", (await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None)).ErrorCode);
+        var shot = await service.ExecuteAsync(Run, Session, false, true,
+            Fg("screenshot", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.Null(shot.ErrorCode);
+        Assert.Equal("foreground", shot.Output["mode"]!.GetValue<string>());
+        Assert.Equal((640, 480), (shot.Output["width"]!.GetValue<int>(), shot.Output["height"]!.GetValue<int>()));
+        Assert.Equal(640 * 480 * 4, desktop.LastCapture!.Length);
+
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None)).ErrorCode);
+        Assert.Equal((210, 120), (desktop.LastClick!.Value.X, desktop.LastClick.Value.Y));
+
+        // A later monitor screenshot or inspect owns the coordinates, so the window frame is dropped.
+        await service.ExecuteAsync(Run, Session, false, true, Fg("inspect", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        Assert.Equal("computer_screenshot_required", (await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None)).ErrorCode);
+        await service.ExecuteAsync(Run, Session, false, true, Fg("screenshot", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+        await service.ExecuteAsync(Run, Session, false, true, Args("screenshot"), CancellationToken.None);
+        Assert.Equal("computer_screenshot_required", (await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None)).ErrorCode);
+        await service.ExecuteAsync(Run, Session, false, true, Fg("screenshot", new JsonObject { ["app"] = "notepad.exe" }), CancellationToken.None);
+
+        desktop.TopWindowLookup = _ => notepad with { Bounds = new PixelRect(300, 100, 940, 580) };
+        Assert.Equal("computer_display_changed", (await service.ExecuteAsync(Run, Session, false, true, Click(), CancellationToken.None)).ErrorCode);
+        Assert.Equal("computer_app_not_granted", (await service.ExecuteAsync(Run, Session, false, true,
+            Fg("screenshot", new JsonObject { ["app"] = "mail.exe" }), CancellationToken.None)).ErrorCode);
     }
 
     private static async Task Grant(ComputerUseService service, string app) =>
         Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
             Args("request_access", new JsonObject { ["apps"] = new JsonArray(app) }), CancellationToken.None)).ErrorCode);
 
-    private static ComputerUseService Service(FakeDesktop desktop, FakeHotkey? hotkey = null) =>
-        new(desktop, hotkey ?? new FakeHotkey());
+    private static ComputerUseService Service(FakeDesktop desktop, FakeHotkey? hotkey = null, FakeActivity? activity = null) =>
+        new(desktop, hotkey ?? new FakeHotkey(), activity: activity ?? new FakeActivity());
 
     private static JsonObject Args(string action, JsonObject? extra = null)
     {
         var args = extra ?? new JsonObject();
         args["action"] = action;
+        return args;
+    }
+
+    /// <summary>An action in foreground mode, unless the arguments name a mode (ADR 0067 decision 5).</summary>
+    private static JsonObject Fg(string action, JsonObject? extra = null)
+    {
+        var args = Args(action, extra);
+        if (!args.ContainsKey("mode")) args["mode"] = "foreground";
         return args;
     }
 
@@ -1220,6 +1498,31 @@ public sealed class ComputerUseTests
             Events.Add($"show:{x},{y}:{app}:{(background ? "background" : "foreground")}{(press ? ":press" : "")}");
 
         public void Hide() => Events.Add("hide");
+    }
+
+    private sealed class FakeActivity : IUserActivity
+    {
+        private bool _running;
+
+        public bool Starts { get; init; } = true;
+        public long Quiet { get; set; } = long.MaxValue;
+        public int StartCount { get; private set; }
+        public int StopCount { get; private set; }
+
+        public bool Start()
+        {
+            StartCount++;
+            _running = Starts;
+            return Starts;
+        }
+
+        public void Stop()
+        {
+            StopCount++;
+            _running = false;
+        }
+
+        public long? QuietMilliseconds() => _running ? Quiet : null;
     }
 
     private sealed class FakeHotkey : IComputerStopHotkey

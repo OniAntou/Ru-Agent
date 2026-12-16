@@ -53,8 +53,9 @@ public static class AgentCursorArt
     // The arrow's outline with rounded corners, in its own units, tip at the origin.
     private static readonly (double X, double Y)[] Arrow = Outline();
 
-    private const double ArrowUnit = 0.9;
-    private const double RingPadding = 22;
+    // About the size of the system pointer at 96 DPI, so it marks the spot without covering it.
+    private const double ArrowUnit = 0.62;
+    private const double RingPadding = 17;
 
     public static (byte R, byte G, byte B) Accent(bool background) => background ? Background : Foreground;
 
@@ -64,9 +65,9 @@ public static class AgentCursorArt
         scale = Math.Clamp(scale, 0.5, 4);
         var unit = ArrowUnit * scale;
         var pad = (int)Math.Ceiling(RingPadding * scale);
-        var rim = 1.8 * scale;
-        var blur = 3.5 * scale;
-        var (shadowX, shadowY) = (0.8 * scale, 1.8 * scale);
+        var rim = 1.4 * scale;
+        var blur = 2.8 * scale;
+        var (shadowX, shadowY) = (0.6 * scale, 1.4 * scale);
         var arrowRight = 23 * unit + rim;
         var arrowBottom = 33 * unit + rim;
 
@@ -76,8 +77,8 @@ public static class AgentCursorArt
         {
             tagLeft = 21.5 * unit;
             tagTop = 25 * unit;
-            tagHeight = label.Height + 5 * scale;
-            tagWidth = label.Width + 16 * scale;
+            tagHeight = label.Height + 4 * scale;
+            tagWidth = label.Width + 12 * scale;
         }
 
         var width = pad + (int)Math.Ceiling(Math.Max(arrowRight, tagLeft + tagWidth + rim) + blur + shadowX) + pad / 2;
@@ -139,8 +140,8 @@ public static class AgentCursorArt
         var result = (byte[])image.Bgra.Clone();
         phase = Math.Clamp(phase, 0, 1);
         var eased = 1 - Math.Pow(1 - phase, 3);
-        var radius = (5 + 15 * eased) * scale;
-        var half = 1.4 * scale;
+        var radius = (4 + 11 * eased) * scale;
+        var half = 1.2 * scale;
         var strength = 0.85 * (1 - phase);
         if (strength <= 0) return result;
         var accent = Accent(background);

@@ -18,6 +18,7 @@ public sealed partial class ComputerUseService
     private readonly IDesktopController _desktop;
     private readonly IComputerStopHotkey _hotkey;
     private readonly IAgentCursor _cursor;
+    private readonly IAgentBorder _border;
     private readonly IUserActivity _activity;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _actionGate = new(1, 1);
@@ -31,6 +32,10 @@ public sealed partial class ComputerUseService
     private DateTimeOffset _ownerLastUse;
     private string? _stoppedRunId;
     private CancellationTokenSource? _inFlight;
+    // Ends control when the owning run's lease is revoked, so the border and cursor go with the run (ADR 0073).
+    private CancellationTokenRegistration _ownerEnded;
+    // The mode of the action or batch step in progress, which colours the border (ADR 0073).
+    private bool _actingInBackground;
 
     private sealed record Shot(PixelRect Monitor, int Width, int Height);
 
@@ -38,14 +43,16 @@ public sealed partial class ComputerUseService
     /// The user's keyboard and mouse activity (ADR 0067 decision 1). Without one, foreground input
     /// fails with <c>computer_activity_unavailable</c>.
     /// </param>
+    /// <param name="border">The glowing border around the window Ru works in (ADR 0073).</param>
     public ComputerUseService(
         IDesktopController desktop, IComputerStopHotkey hotkey, TimeProvider? time = null, IAgentCursor? cursor = null,
-        IUserActivity? activity = null)
+        IUserActivity? activity = null, IAgentBorder? border = null)
     {
         _desktop = desktop ?? throw new ArgumentNullException(nameof(desktop));
         _hotkey = hotkey ?? throw new ArgumentNullException(nameof(hotkey));
         _time = time ?? TimeProvider.System;
         _cursor = cursor ?? AgentCursor.None;
+        _border = border ?? AgentBorder.None;
         _activity = activity ?? UnavailableUserActivity.Instance;
         _hotkey.Pressed += OnStopPressed;
     }
@@ -84,13 +91,18 @@ public sealed partial class ComputerUseService
         }
     }
 
+    /// <param name="runEnded">
+    /// Cancelled when the run's lease ends. Control ends with it, so the border and cursor do not
+    /// outlive the run (ADR 0073).
+    /// </param>
     public async ValueTask<ToolExecutionOutcome> ExecuteAsync(
         string runId,
         string sessionId,
         bool fullAccess,
         bool imageInputAccepted,
         JsonObject arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CancellationToken runEnded = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(runId);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
@@ -100,6 +112,7 @@ public sealed partial class ComputerUseService
         {
             using var inFlight = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             Acquire(runId, inFlight);
+            WatchRunEnd(runId, runEnded);
             try
             {
                 // One action stays on one thread: the controller sets a per-thread DPI context.
@@ -156,6 +169,7 @@ public sealed partial class ComputerUseService
             {
                 ClearOwner();
                 _ownerRunId = runId;
+                _border.Prepare();
             }
 
             _ownerLastUse = now;
@@ -163,9 +177,35 @@ public sealed partial class ComputerUseService
         }
     }
 
+    /// <summary>Ends the owner's control when its run ends; registered once per owner.</summary>
+    private void WatchRunEnd(string runId, CancellationToken runEnded)
+    {
+        if (!runEnded.CanBeCanceled) return;
+        lock (_gate)
+        {
+            if (_ownerRunId != runId || _ownerEnded.Token.CanBeCanceled) return;
+            // A token that already ended runs the callback here, which takes the reentrant gate.
+            _ownerEnded = runEnded.Register(() =>
+            {
+                lock (_gate)
+                {
+                    if (_ownerRunId == runId) ClearOwner();
+                }
+            });
+        }
+    }
+
     private void ClearOwner()
     {
-        if (_ownerRunId is not null) _cursor.Hide();
+        if (_ownerRunId is not null)
+        {
+            _cursor.Hide();
+            _border.Hide();
+        }
+
+        // Unregister never waits for a callback that is running, which would deadlock on the gate.
+        _ownerEnded.Unregister();
+        _ownerEnded = default;
         _ownerRunId = null;
         _shots.Clear();
         _windowShots.Clear();
@@ -191,6 +231,7 @@ public sealed partial class ComputerUseService
         }
 
         _cursor.Hide();
+        _border.Hide();
 
         StopRequested?.Invoke(owner);
     }
@@ -205,6 +246,7 @@ public sealed partial class ComputerUseService
         lock (_gate) EnsureWatch();
         CheckElementArguments(action, arguments);
         var background = IsBackground(action, arguments);
+        _actingInBackground = background;
         return action switch
         {
             ComputerActions.List => List(sessionId, fullAccess),
@@ -288,6 +330,7 @@ public sealed partial class ComputerUseService
             ToolExecutionOutcome step;
             try
             {
+                _actingInBackground = IsBackground(stepAction, stepArguments);
                 step = stepAction == ComputerActions.Screenshot
                     ? IsBackground(stepAction, stepArguments)
                         ? BackgroundScreenshot(sessionId, fullAccess, imageInputAccepted, stepArguments)
@@ -878,6 +921,8 @@ public sealed partial class ComputerUseService
         if (_desktop.IsShieldedFromInput(window.ProcessId))
             throw new ComputerUseException("computer_target_elevated",
                 $"{window.AppName} runs with higher rights than Ru, so Windows would ignore the input.");
+        // Every action and observation of a window passes here: the border marks it (ADR 0073).
+        _border.Show(window.Handle, _actingInBackground);
         return window;
     }
 

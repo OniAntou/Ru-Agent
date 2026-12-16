@@ -761,7 +761,8 @@ public sealed partial class ToolExecutionService
             computer.ReleaseRun(owner);
         // Grants and masking depend on the run's preset; a lease without one fails closed as standard.
         var fullAccess = string.Equals(lease.Snapshot.Preset, BrokerPolicyContracts.FullAccessPresetWireValue, StringComparison.Ordinal);
-        return computer.ExecuteAsync(context.RunId, context.SessionId, fullAccess, context.ImageInputAccepted, arguments, cancellationToken);
+        return computer.ExecuteAsync(context.RunId, context.SessionId, fullAccess, context.ImageInputAccepted, arguments, cancellationToken,
+            runEnded: lease.Lifetime.RevocationToken);
     }
 
     private static HttpClient CreateWebHttpClient() =>

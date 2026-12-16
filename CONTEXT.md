@@ -209,6 +209,10 @@ Implementation: [agent tools](docs/operations/agent-tools.md#computer-use), [ADR
 The `computer` tool's `mode: "background"`: input and capture that reach one granted app's window through window capture, UI Automation or posted window messages, covered or not, without the user's pointer, keyboard or focus. An app that accepts neither fails with `computer_background_unsupported`; Ru never falls back to foreground input.
 Implementation: [agent tools](docs/operations/agent-tools.md#background-mode), [ADR 0031](docs/adr/0031-computer-use-through-the-broker.md).
 
+**Agent Border**:
+The glowing border the Broker draws around the window computer use works in, in the agent cursor's mode colour. Like the cursor it is shown only: never hit-tested, never captured, never given input.
+Implementation: [agent tools](docs/operations/agent-tools.md#agent-border), [ADR 0073](docs/adr/0073-a-glowing-border-marks-the-window-computer-use-works-in.md).
+
 **Agent Cursor**:
 Ru's own on-screen pointer, drawn by the Broker where computer use acts. It is shown only: never hit-tested, never captured, never given input.
 Implementation: [agent tools](docs/operations/agent-tools.md#agent-cursor), [ADR 0031](docs/adr/0031-computer-use-through-the-broker.md).

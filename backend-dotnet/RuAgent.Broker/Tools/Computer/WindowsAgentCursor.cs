@@ -292,7 +292,7 @@ public sealed class WindowsAgentCursor : IAgentCursor, IDisposable
         var screen = GetDC(0);
         var memory = CreateCompatibleDC(screen);
         // ANTIALIASED_QUALITY gives grey coverage rather than ClearType's coloured fringes.
-        var font = CreateFont(-(int)Math.Round(11 * scale), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI");
+        var font = CreateFont(-(int)Math.Round(10 * scale), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI");
         var oldFont = SelectObject(memory, font);
         try
         {

@@ -988,6 +988,69 @@ public sealed class ComputerUseTests
     }
 
     [Fact]
+    public async Task The_agent_border_marks_the_window_Ru_works_in_in_its_mode_colour_until_control_ends()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad, Foreground = notepad };
+        var border = new FakeBorder();
+        var hotkey = new FakeHotkey();
+        var service = new ComputerUseService(desktop, hotkey, activity: new FakeActivity(), border: border);
+        await Grant(service, "notepad.exe");
+        Assert.Empty(border.Events);
+
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
+            Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "notepad.exe" }), CancellationToken.None)).ErrorCode);
+        Assert.Null((await service.ExecuteAsync(Run, Session, false, true,
+            Fg("type", new JsonObject { ["text"] = "hi", ["app"] = "notepad.exe" }), CancellationToken.None)).ErrorCode);
+        // An app Ru may not touch is never marked.
+        Assert.Equal("computer_app_not_granted", (await service.ExecuteAsync(Run, Session, false, true,
+            Args("screenshot", new JsonObject { ["mode"] = "background", ["app"] = "calc.exe" }), CancellationToken.None)).ErrorCode);
+        hotkey.Press();
+
+        Assert.Equal(new[] { $"show:{notepad.Handle}:background", $"show:{notepad.Handle}:foreground", "hide" }, border.Changes());
+    }
+
+    [Fact]
+    public async Task The_border_and_cursor_go_when_the_controlling_run_ends()
+    {
+        var notepad = Window("notepad.exe", Primary);
+        var desktop = new FakeDesktop(notepad) { WindowAtPoint = notepad };
+        var border = new FakeBorder();
+        var cursor = new FakeCursor();
+        var service = new ComputerUseService(desktop, new FakeHotkey(), cursor: cursor, activity: new FakeActivity(), border: border);
+        using var lease = new CancellationTokenSource();
+
+        Assert.Null((await service.ExecuteAsync(Run, Session, true, true, Args("screenshot"), CancellationToken.None, lease.Token)).ErrorCode);
+        Assert.Null((await service.ExecuteAsync(Run, Session, true, true,
+            Fg("click", new JsonObject { ["x"] = 640, ["y"] = 360 }), CancellationToken.None, lease.Token)).ErrorCode);
+        Assert.Equal(Run, service.OwnerRunId);
+        lease.Cancel();
+
+        Assert.Null(service.OwnerRunId);
+        Assert.Equal(new[] { $"show:{notepad.Handle}:foreground", "hide" }, border.Changes());
+        Assert.Equal("hide", cursor.Events[^1]);
+        // Another run takes the desktop at once, without waiting out the idle timeout.
+        Assert.Null((await service.ExecuteAsync(OtherRun, Session, true, true, Args("screenshot"), CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
+    public void The_agent_border_draws_bands_around_an_empty_middle_in_the_cursor_colours()
+    {
+        Assert.Equal(
+            new AgentBorder.Strip[] { new(0, 0, 800, 96), new(0, 504, 800, 96), new(0, 96, 96, 408), new(704, 96, 96, 408) },
+            AgentBorder.Strips(800, 600, 96));
+        Assert.Equal(new AgentBorder.Strip[] { new(0, 0, 800, 96), new(0, 96, 800, 96) }, AgentBorder.Strips(800, 192, 96));
+        // Too narrow for an empty middle: the whole window is drawn.
+        Assert.Equal(new AgentBorder.Strip[] { new(0, 0, 150, 600) }, AgentBorder.Strips(150, 600, 96));
+        Assert.Empty(AgentBorder.Strips(0, 600, 96));
+        foreach (var background in new[] { false, true })
+        {
+            var accent = AgentCursorArt.Accent(background);
+            Assert.Equal(new AgentBorder.Rgb(accent.R, accent.G, accent.B), AgentBorder.Palette(background).Mid);
+        }
+    }
+
+    [Fact]
     public async Task A_batch_may_end_with_a_screenshot_so_acting_and_looking_cost_one_call()
     {
         var notepad = Window("notepad.exe", new PixelRect(0, 0, 640, 480));
@@ -1714,6 +1777,18 @@ public sealed class ComputerUseTests
             Events.Add($"show:{x},{y}:{app}:{(background ? "background" : "foreground")}{(press ? ":press" : "")}");
 
         public void Hide() => Events.Add("hide");
+    }
+
+    private sealed class FakeBorder : IAgentBorder
+    {
+        public List<string> Events { get; } = [];
+
+        public void Show(nint window, bool background) => Events.Add($"show:{window}:{(background ? "background" : "foreground")}");
+
+        public void Hide() => Events.Add("hide");
+
+        /// <summary>The events without immediate repeats: one action may light its window more than once.</summary>
+        public string[] Changes() => Events.Where((item, index) => index == 0 || Events[index - 1] != item).ToArray();
     }
 
     private sealed class FakeActivity : IUserActivity

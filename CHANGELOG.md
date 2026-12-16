@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(computer)**: A glowing border marks the window computer use works in (ADR 0073), after DeepSeek Harness's: every action or observation of a granted window lights it, violet in foreground mode and teal in background mode. It enters in two seconds, follows the window, sits under any window in front of it, stays out of screenshots and hit testing, and fades when the run releases the desktop or ends, on the stop hotkey, or 60 seconds after the last action. Control of the desktop, the agent cursor and the border now end with the controlling run instead of after the idle timeout. The agent cursor is smaller, about the size of the system pointer.
 - **feat(cli)**: Terminal UI polish. The `ask_user` question uses the same card as the other panels, the status row no longer repeats an open approval card, a cancelled turn is a plain note instead of a red failure, a failure without a cataloged cause drops its filler sentence, the header shows the context share as `24%`, and the turn duration prints only from five seconds.
 - **feat(cli)**: A provider's model picker lists its models under the provider's name instead of printing the `models.dev:` id in a footer.
 - **feat(cli)**: `/sessions` lists saved sessions newest first under Today, Yesterday, Last 7 days, Last 30 days and Older.

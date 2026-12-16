@@ -1426,14 +1426,28 @@ measured.
 
 ### Agent cursor
 
-While a run uses computer use, Ru draws its own cursor where it acts: a round-cornered arrow with a white rim and soft shadow, and a
+While a run uses computer use, Ru draws its own cursor where it acts: a round-cornered arrow about the size of the system pointer, with a white rim and soft shadow, and a
 pill-shaped tag with the app's name in the same colour; violet in foreground mode and teal in background mode, gliding to each new point and ringing
 on a click. It is a click-through, no-activate, topmost layered window owned by the Broker (its own
 thread, like the stop hotkey), excluded from screen capture (`WDA_EXCLUDEFROMCAPTURE`) and from
 hit testing, so it never receives input, never covers a target for `WindowFromPoint` and never
-appears in a screenshot. It hides when the run releases the desktop, when the user presses the stop
+appears in a screenshot. It hides when the run releases the desktop or ends, when the user presses the stop
 hotkey, and after 20 seconds without actions. A desktop that refuses the window leaves computer use
 working without it.
+
+### Agent border
+
+Ru also lights a glowing border around the window it works in ([ADR 0073](../adr/0073-a-glowing-border-marks-the-window-computer-use-works-in.md)),
+after DeepSeek Harness's computer-use border: every action or observation of a granted window lights it, in
+the cursor's colour for the mode (violet in foreground, teal in background). A dark border enters in two
+seconds, the outline drawing from the side midpoints to the top and bottom centres before the glow spreads;
+a lit border moves to the next window or changes colour without replaying that. It sits directly above the
+target in z-order, so windows in front of the target cover it too, and it follows the window as it moves,
+resizes, minimizes or closes. It fades over a second when the run releases the desktop or ends, when the user
+presses the stop hotkey, and 60 seconds after the last action that lit it; with Windows' animations off it
+neither enters nor fades. Like the cursor it is click-through, no-activate and excluded from capture and hit
+testing, and a desktop or GPU that refuses it, or refuses capture exclusion, leaves computer use working
+without it. The first border of a Host process can take about a second to appear while its shaders compile.
 
 UWP apps such as Calculator are named by their own executable, not by
 `ApplicationFrameHost.exe`, which can never be granted. The Windows 11 Start menu belongs to

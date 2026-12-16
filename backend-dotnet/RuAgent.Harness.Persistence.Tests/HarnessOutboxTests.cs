@@ -126,11 +126,10 @@ public sealed class HarnessOutboxTests
             now.AddSeconds(1),
             CancellationToken.None);
 
-        var transitions = await store.ReadPendingRunTransitionsAsync(
-            10,
-            CancellationToken.None);
+        var work = await store.ReadNextWorkAsync(now.AddSeconds(2), CancellationToken.None);
 
-        var transition = Assert.Single(transitions);
+        var transition = Assert.IsType<OutboxWork.Transition>(work).Value;
+        Assert.Equal(intentId, transition.IntentId);
         Assert.Equal(OutboxRunTransitionKind.AcknowledgeHistory, transition.Kind);
         Assert.Equal(HarnessStoreTestFixture.Run(1), transition.RunId);
         Assert.Equal(HistoryWaitKind.UserBeforeFirstStep, transition.HistoryWaitKind);
@@ -152,11 +151,11 @@ public sealed class HarnessOutboxTests
             now.AddSeconds(1),
             CancellationToken.None);
 
-        var transitions = await store.ReadPendingRunTransitionsAsync(
-            10,
-            CancellationToken.None);
+        var work = await store.ReadNextWorkAsync(now.AddSeconds(2), CancellationToken.None);
 
-        var transition = Assert.Single(transitions);
+        var transition = Assert.IsType<OutboxWork.Transition>(work).Value;
+        Assert.Equal(intentId, transition.IntentId);
+        Assert.Equal(HarnessStoreTestFixture.Run(1), transition.RunId);
         Assert.Equal(OutboxRunTransitionKind.FailRun, transition.Kind);
         Assert.Equal("session_not_found", transition.ErrorCode);
     }

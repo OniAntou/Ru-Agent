@@ -32,15 +32,22 @@ public sealed partial class ChatView
     private void OnConversationWidthChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not nameof(ConversationWidthState.ContentWidth)) return;
-        if (_conversationWidthDragging)
+        // A side-panel drag narrows the window's room for the column too.
+        if (_conversationWidthDragging || _sidePanelWidthDragging)
         {
             ApplyConversationWidthPreview();
             return;
         }
 
-        ApplyConversationWidth(Messages);
+        // Realized rows only (through ApplyInputWidth); the rest of the history takes the
+        // width when it is realized.
+        ApplyConversationWidth(null);
     }
 
+    /// <summary>
+    /// Applies the column width to what is on screen; <paramref name="messages"/> are rows
+    /// just added (or a reloaded history) that take it before they are realized.
+    /// </summary>
     private void ApplyConversationWidth(System.Collections.Generic.IEnumerable<Models.ChatMessageItem>? messages)
     {
         var width = _conversationWidth?.ContentWidth ?? ConversationWidthState.DefaultWidth;
@@ -54,19 +61,19 @@ public sealed partial class ChatView
     }
 
     /// <summary>
-    /// The drag path. Pointer reports arrive far faster than frames, so the
-    /// moved handler only records the latest target and queues PreviewWidth
-    /// (QueueConversationWidthPreview); this applies that width to what is on
-    /// screen — grab layer, realized rows, composer, rail — instead of
+    /// The drag path, for the column handles and the side panel's grip. Pointer
+    /// reports arrive far faster than frames, so the moved handlers only record the
+    /// latest target and queue one pass; this applies that width to what is on
+    /// screen — grab layer, rows in the viewport, composer, rail — instead of
     /// fanning the width out to every message in history on every report.
-    /// Rows realized later sync from the singleton in LayoutMessageColumn,
-    /// and PointerReleased applies the full width once at drag end.
+    /// Rows realized later sync from the singleton in LayoutMessageColumn, and
+    /// the drag's end lays out every realized row once.
     /// </summary>
     private void ApplyConversationWidthPreview()
     {
         var width = _conversationWidth?.ContentWidth ?? ConversationWidthState.DefaultWidth;
         UpdateConversationWidthLayerBounds(width);
-        LayoutRealizedMessageColumns();
+        LayoutRealizedMessageColumns(onScreenOnly: true);
         ApplyComposerWidth();
         UpdateMessageRailVisibility();
     }
@@ -192,17 +199,18 @@ public sealed partial class ChatView
         }
         else if (_conversationWidth is not null)
         {
-            // Flush the last coalesced target, then apply the full width once:
-            // previews only touched realized rows, so unrealized rows still
-            // carry the pre-drag width until this pass (or realization).
+            // Flush the last coalesced target without a pass of its own, then lay out
+            // once: previews only touched the rows on screen, so the realized rows
+            // above and below still carry an earlier width until this pass, and
+            // unrealized rows until they are realized.
             if (_conversationWidthAppliedPreviewTarget != _conversationWidthPreviewTarget)
             {
+                _conversationWidthDragging = true;
                 _conversationWidth.PreviewWidth(_conversationWidthPreviewTarget);
+                _conversationWidthDragging = false;
             }
-            else
-            {
-                ApplyConversationWidth(Messages);
-            }
+
+            ApplyConversationWidth(null);
         }
 
         if (sender is UIElement handle) handle.ReleasePointerCapture(e.Pointer);

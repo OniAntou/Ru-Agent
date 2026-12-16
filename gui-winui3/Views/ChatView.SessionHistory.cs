@@ -1082,21 +1082,42 @@ namespace RuApp.Views
             column.Margin = new Thickness(0, 0, _sidePanelReserveWidth, 0);
         }
 
-        private void LayoutRealizedMessageColumns()
+        /// <summary>
+        /// Sizes the rows the list has realized, never the whole history: a row realized
+        /// later takes the current width in <see cref="LayoutMessageColumn"/>. While a width
+        /// drag is live (<paramref name="onScreenOnly"/>) only the rows in the viewport are
+        /// laid out; the realized rows above and below follow once, when the drag ends, so a
+        /// long session neither reflows off-screen text every frame nor jumps the scroll bar.
+        /// </summary>
+        private void LayoutRealizedMessageColumns(bool onScreenOnly = false)
         {
-            if (ChatListView is null || Messages.Count == 0)
+            if (ChatListView?.ItemsPanelRoot is not ItemsStackPanel panel || Messages.Count == 0)
             {
                 return;
             }
 
-            for (var i = 0; i < Messages.Count; i++)
+            if (onScreenOnly && panel.FirstVisibleIndex >= 0 && panel.LastVisibleIndex >= panel.FirstVisibleIndex)
             {
-                if (ChatListView.ContainerFromIndex(i) is ListViewItem container
-                    && container.ContentTemplateRoot is FrameworkElement root
-                    && root.FindName("MessageColumn") is FrameworkElement column)
+                for (var i = panel.FirstVisibleIndex; i <= panel.LastVisibleIndex; i++)
                 {
-                    LayoutMessageColumn(column);
+                    if (ChatListView.ContainerFromIndex(i) is ListViewItem container) LayoutContainerColumn(container);
                 }
+
+                return;
+            }
+
+            foreach (var child in panel.Children)
+            {
+                if (child is ListViewItem container) LayoutContainerColumn(container);
+            }
+        }
+
+        private void LayoutContainerColumn(ListViewItem container)
+        {
+            if (container.ContentTemplateRoot is FrameworkElement root
+                && root.FindName("MessageColumn") is FrameworkElement column)
+            {
+                LayoutMessageColumn(column);
             }
         }
         private void OnCopyMessageContentClick(object sender, RoutedEventArgs e) => TryCopyMessage(sender);

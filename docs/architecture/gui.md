@@ -813,6 +813,10 @@ restores the reader's preferred width up to the cap. Restarting the app returns
 to 840 px. The user bubble, attachments and assistant column all bind to the
 same width; the composer, the prompt cards above it and the welcome hero follow it with a
 16 px gutter on each side.
+A drag of these handles or of the side panel's grip does one pass per frame over the
+rows in the viewport; the other realized rows follow when the drag ends, and rows
+realized later take the width then, so resize work follows the screen, not the
+session's length.
 Opening a process of more than 28 segments from its header shows the first 20
 with the closing answer, then adds 8 per timer tick (`ChatMessageItem.Reveal`,
 `ChatView.ProcessReveal`) into the same collection, so built rows are kept; rows a

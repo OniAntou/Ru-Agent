@@ -69,6 +69,35 @@ public sealed class ConversationWidthStateTests
     }
 
     [Fact]
+    public void A_long_session_resizes_in_work_that_follows_the_screen_not_the_history()
+    {
+        string chat = GuiSource.ViewText("ChatView");
+
+        // Rows are found through the panel's realized children (or the visible range),
+        // never by asking for a container at every index of the history.
+        string realized = GuiSource.MethodBody(chat, "LayoutRealizedMessageColumns");
+        Assert.DoesNotContain("Messages.Count;", realized, StringComparison.Ordinal);
+        Assert.Contains("panel.Children", realized, StringComparison.Ordinal);
+        Assert.Contains("panel.FirstVisibleIndex", realized, StringComparison.Ordinal);
+        // A drag preview lays out only the rows on screen.
+        Assert.Contains("LayoutRealizedMessageColumns(onScreenOnly: true)",
+            GuiSource.MethodBody(chat, "ApplyConversationWidthPreview"), StringComparison.Ordinal);
+
+        // A width change outside a drag reaches realized rows only; the history syncs on realization.
+        string changed = GuiSource.MethodBody(chat, "OnConversationWidthChanged");
+        Assert.Contains("ApplyConversationWidth(null)", changed, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyConversationWidth(Messages)", changed, StringComparison.Ordinal);
+        Assert.Contains("message.ContentWidth = ", GuiSource.MethodBody(chat, "LayoutMessageColumn"), StringComparison.Ordinal);
+
+        // The side panel's grip queues one pass per frame and leaves the full layout to the commit.
+        string panelMoved = GuiSource.MethodBody(chat, "OnSidePanelWidthChanged");
+        Assert.Contains("DispatcherQueue.TryEnqueue(ApplySidePanelWidthPreview)", panelMoved, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyInputWidth", panelMoved, StringComparison.Ordinal);
+        Assert.Contains("ApplyConversationWidthPreview", GuiSource.MethodBody(chat, "ApplySidePanelWidthPreview"), StringComparison.Ordinal);
+        Assert.Contains("ApplyInputWidth", GuiSource.MethodBody(chat, "OnSidePanelWidthCommitted"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Minimum_is_640()
     {
         var state = new ConversationWidthState();

@@ -396,15 +396,49 @@ public sealed partial class ChatView
         await RefreshAgentTasksAsync();
     }
 
+    private bool _sidePanelWidthDragging;
+    private bool _sidePanelWidthPreviewPending;
+
+    /// <summary>
+    /// The grip reports every pointer move, far faster than frames, so a move only
+    /// records the width and queues one pass (<see cref="ApplySidePanelWidthPreview"/>).
+    /// The panel's whole layout (tabs, quota card, toggle, timers) waits for the commit
+    /// that ends the drag or a keyboard step.
+    /// </summary>
     private void OnSidePanelWidthChanged(object? sender, double width)
     {
         _sidePanelWidth = width;
-        ApplySidePanelState();
+        _sidePanelWidthDragging = true;
+        if (_sidePanelWidthPreviewPending) return;
+        _sidePanelWidthPreviewPending = true;
+        if (!DispatcherQueue.TryEnqueue(ApplySidePanelWidthPreview))
+        {
+            _sidePanelWidthPreviewPending = false;
+            ApplySidePanelState();
+        }
+    }
+
+    /// <summary>Moves the chat column for the panel's new width: only what depends on the reserve.</summary>
+    private void ApplySidePanelWidthPreview()
+    {
+        _sidePanelWidthPreviewPending = false;
+        if (!_sidePanelWidthDragging || SidePanel?.Visibility != Visibility.Visible) return;
+        double reserve = ReserveFor(_sidePanelPolicy.GetMode(_activeSessionId));
+        if (Math.Abs(reserve - _sidePanelReserveWidth) < 0.5) return;
+        _sidePanelReserveWidth = reserve;
+        // The column's room changed: a clamped width already previews through
+        // OnConversationWidthChanged, so only an unchanged width needs the pass here.
+        double before = WidthState.ContentWidth;
+        UpdateConversationWidthViewport();
+        if (Math.Abs(WidthState.ContentWidth - before) < 0.5) ApplyConversationWidthPreview();
     }
 
     private void OnSidePanelWidthCommitted(object? sender, double width)
     {
         _sidePanelWidth = width;
+        _sidePanelWidthDragging = false;
         _sidePanelWidthStore.TrySave(width);
+        // The full layout once: the panel's state, and every realized row, not only those on screen.
+        ApplyInputWidth();
     }
 }

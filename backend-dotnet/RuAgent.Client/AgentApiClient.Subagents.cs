@@ -28,6 +28,19 @@ public sealed partial class AgentApiClient
             FormattableString.Invariant($"/changes?result_version={resultVersion}"), HttpMethod.Get, null, ct);
     }
 
+    /// <summary>
+    /// Pins the model and effort the child's next attempt starts with (ADR 0022 amendment);
+    /// the running attempt keeps its own. Returns the child's row with the pending choice.
+    /// </summary>
+    public Task<SubagentDetailResponse> SetSubagentModelAsync(string rootRunId, string agentId,
+        string backend, string model, string? reasoningEffort = null, CancellationToken ct = default) =>
+        SendSubagentRequestAsync<SubagentDetailResponse>(rootRunId, agentId, "/model", HttpMethod.Put,
+            new SubagentModelRequest(backend, model, reasoningEffort), ct);
+
+    /// <summary>Drops the pending choice: the next attempt keeps the last attempt's pin.</summary>
+    public Task<SubagentDetailResponse> ClearSubagentModelAsync(string rootRunId, string agentId, CancellationToken ct = default) =>
+        SendSubagentRequestAsync<SubagentDetailResponse>(rootRunId, agentId, "/model", HttpMethod.Delete, null, ct);
+
     private async Task<T> SendSubagentRequestAsync<T>(string rootRunId, string? agentId, string suffix,
         HttpMethod method, object? body, CancellationToken ct)
     {

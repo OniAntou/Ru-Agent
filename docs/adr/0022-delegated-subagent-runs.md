@@ -221,3 +221,35 @@ no run cap unless one is set (schema v37; formerly 32). What pushes back is each
 provider's rate limits and the machine's own resources. Each coding child still owns a
 snapshot/worktree, so disk use grows with the family. Depth (one), attempts per child (three), deadlines, budgets and every
 authority boundary above are unchanged; this removes a resource bound, not a permission.
+
+## Amendment (2026-12-16): the user chooses a child's next model
+
+At the owner's request the user may choose the model and reasoning effort a child's
+**next** attempt is pinned with. `PUT /agent/v1/runs/{runId}/subagents/{agentId}/model`
+(`backend`, `model`, optional `reasoning_effort`) resolves the choice as a run pin would be
+resolved, against the catalog of a provider with a stored sign-in (as a spawn-time
+`agent_spawn.model` requires) with that effort, and stores it (schema
+v46, `agent_subagent_model_overrides`); `DELETE` drops it. A continuation copies the stored
+pin into the new attempt instead of the previous attempt's, in the transaction that creates
+the attempt, and consumes it. Each attempt is still a separately pinned run: a running
+attempt's pin never changes, and later attempts copy the pin of the attempt before them.
+The child's row reports the choice as `pending_model`, and each attempt reports its pinned
+`backend` and `reasoning_effort`. Every new run pin records the effort's name beside its
+request options (schema v47, `agent_run_reasoning_efforts`; "default" for a model that
+publishes no levels), and a continuation copies it with the pin; an attempt pinned before
+v47 reports none. A new model receives the child's inherited history as provider-neutral context:
+provider-native continuation items are replayed only to the provider, protocol and model
+that produced them.
+
+This is not a child control. The choice sends the child nothing and never starts an
+attempt: it is used only if the parent sends the child a follow-up with `agent_send`. It
+grants no execution authority and changes no tool, workspace, budget or permission. A
+choice a child cannot use is refused with a named code and nothing is stored:
+`subagent_canceled`, `subagent_attempt_limit` (three attempts), `subagent_root_inactive`
+(the root ended and the child is not detached, or the root was cancelled),
+`subagent_model_unavailable_signed_in` (no stored sign-in for the provider), and the
+catalog's own codes such as `model_unavailable` or `reasoning_unsupported`. The desktop
+app shows a read-only composer in the child's detail with the model and reasoning pickers;
+only the main agent messages a subagent. The 2026-10-19 revision's other rules stand: the
+root-prompt evidence still governs `agent_spawn.model`, and messaging, cancelling and
+applying stay the parent's.

@@ -18,7 +18,7 @@ public sealed class PanelResizerControl : Control
         get => _panelWidth;
         set
         {
-            value = AgentSidePanelPolicy.ClampWidth(value);
+            value = AgentSidePanelPolicy.ClampWidth(value, MaximumWidth);
             double previous = _panelWidth;
             if (previous == value) return;
             _panelWidth = value;
@@ -26,6 +26,8 @@ public sealed class PanelResizerControl : Control
                 RangeValuePatternIdentifiers.ValueProperty, previous, value);
         }
     }
+    /// <summary>The window-relative ceiling the owner sets; End and assistive technology stop here.</summary>
+    public double MaximumWidth { get; set; } = AgentSidePanelPolicy.BaseMaximumWidth;
     public event EventHandler<double>? WidthRequested;
 
     public PanelResizerControl() => ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast);
@@ -37,14 +39,14 @@ public sealed class PanelResizerControl : Control
             VirtualKey.Left or VirtualKey.Up => PanelWidth + 16,
             VirtualKey.Right or VirtualKey.Down => PanelWidth - 16,
             VirtualKey.Home => AgentSidePanelPolicy.MinimumWidth,
-            VirtualKey.End => AgentSidePanelPolicy.MaximumWidth,
+            VirtualKey.End => MaximumWidth,
             _ => null,
         };
         if (width is { } value) { RequestWidth(value); e.Handled = true; }
         else base.OnKeyDown(e);
     }
 
-    private void RequestWidth(double value) => WidthRequested?.Invoke(this, AgentSidePanelPolicy.ClampWidth(value));
+    private void RequestWidth(double value) => WidthRequested?.Invoke(this, AgentSidePanelPolicy.ClampWidth(value, MaximumWidth));
     protected override AutomationPeer OnCreateAutomationPeer() => new ResizePeer(this);
 
     private sealed class ResizePeer(PanelResizerControl owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider
@@ -56,7 +58,7 @@ public sealed class PanelResizerControl : Control
         public bool IsReadOnly => !owner.IsEnabled;
         public double LargeChange => 64;
         public double SmallChange => 16;
-        public double Maximum => AgentSidePanelPolicy.MaximumWidth;
+        public double Maximum => owner.MaximumWidth;
         public double Minimum => AgentSidePanelPolicy.MinimumWidth;
         public double Value => owner.PanelWidth;
         public void SetValue(double value)

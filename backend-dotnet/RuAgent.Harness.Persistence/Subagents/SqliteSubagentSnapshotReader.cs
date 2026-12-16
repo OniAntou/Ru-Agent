@@ -38,8 +38,11 @@ public sealed partial class SqliteSubagentSnapshotReader(HarnessSqliteOptions op
         {
             var attempts = await ReadAttemptsAsync(connection, transaction, identity, ct).ConfigureAwait(false);
             var spawn = await ReadSpawnAsync(connection, transaction, identity, invocation, ct).ConfigureAwait(false);
+            var pending = await SqliteSubagentStore.ReadModelOverrideAsync(connection, transaction, identity.AgentId, ct).ConfigureAwait(false);
             agents.Add(new(identity, spawn.Task,
-                attempts, await ReadResultsAsync(connection, transaction, identity, ct).ConfigureAwait(false), spawn.Profile));
+                attempts, await ReadResultsAsync(connection, transaction, identity, ct).ConfigureAwait(false), spawn.Profile,
+                pending is null ? null : new(pending.Selection.Backend, pending.Selection.Alias, pending.Selection.Model,
+                    pending.Selection.Protocol, pending.ReasoningEffort, pending.RequestedAt)));
         }
         command.CommandText = "SELECT agent_id,stage FROM agent_subagent_workspace_allocations WHERE root_run_id=$root ORDER BY agent_id";
         var preparations = new List<SubagentPreparationSnapshot>();

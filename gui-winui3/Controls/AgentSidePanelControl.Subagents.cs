@@ -28,6 +28,8 @@ public sealed partial class AgentSidePanelControl
     public void SetSubagentTranscriptTemplates(Microsoft.UI.Xaml.Controls.DataTemplateSelector selector) =>
         SubagentBrowser.TranscriptTemplateSelector = selector;
     public void NotifySubagentsChanged(string rootRunId) => SubagentBrowser.NotifyChanged(rootRunId);
+    /// <summary>The chat's provider catalogs, for the subagent composer's model and reasoning pickers.</summary>
+    public void SetSubagentModelCatalog(ISubagentModelCatalog catalog) => SubagentBrowser.ModelCatalog = catalog;
     public void SetSubagentOverlay(bool overlay) => FullscreenButton.Visibility = overlay ? Visibility.Collapsed : Visibility.Visible;
 
     private void OnSubagentSnapshotChanged(object? sender, EventArgs e)

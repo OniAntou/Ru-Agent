@@ -185,6 +185,7 @@ namespace RuApp.Views
                 }
             });
             ModelSelection.PickerProjectionReady += OnModelSelectionPickerReady;
+            _subagentModels = new SubagentModelCatalog(ModelSelection);
             ModelSelection.SelectionChanged += OnModelSelectionChanged;
             Composer = new ChatComposerViewModel(RunPanel);
             Presets = new SessionPresetViewModel(new HostSessionPresetBackend(() => _apiService, () => _agentController));

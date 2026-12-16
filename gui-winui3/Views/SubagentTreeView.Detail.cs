@@ -98,6 +98,7 @@ public sealed partial class SubagentTreeView
         RenderDetailStatus();
         SelectedModel.Text = attempt is null ? "Model unavailable" : $"{attempt.ProviderId ?? "Provider unavailable"} · {attempt.Model ?? "Model unavailable"}";
         ToolTipService.SetToolTip(SelectedModel, SelectedModel.Text);
+        RenderComposer();
         var choices = agent.Results.Select(r => new ResultChoice(r.ResultVersion)).ToArray();
         _changingVersions = true;
         try
@@ -110,9 +111,6 @@ public sealed partial class SubagentTreeView
         }
         finally { _changingVersions = false; }
         ExportButton.IsEnabled = result is not null && !_exporting;
-        // Offered where the result is read, and only when there is a coding result to review.
-        ReviewChangesButton.IsEnabled = !_reviewing;
-        ReviewChangesButton.Visibility = result is not null && agent.Role == "coding" ? Visibility.Visible : Visibility.Collapsed;
         RenderPendingResult();
         UpdateResultTextVisibility();
         ResultStatus.Text = result is null ? "" : result.ApplyStatus switch

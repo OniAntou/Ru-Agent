@@ -35,10 +35,15 @@ public sealed class ReasoningPanelTests
     [Fact]
     public void The_reasoning_panel_glides_a_pill_and_the_picker_fades_its_cursor()
     {
-        string chat = GuiSource.ViewText("ChatView");
-        string cursor = GuiSource.MethodBody(chat, "OnReasoningCursorChanged");
-        Assert.Contains("MoveReasoningPill", cursor, StringComparison.Ordinal);
-        Assert.Contains("UiMotion.SlideX", GuiSource.MethodBody(chat, "MoveReasoningPill"), StringComparison.Ordinal);
+        // The chat and subagent composers build the same panel.
+        string panel = GuiSource.Text("Controls", "ReasoningEffortPanel.cs");
+        string cursor = GuiSource.MethodBody(panel, "OnCursorChanged");
+        Assert.Contains("MovePill", cursor, StringComparison.Ordinal);
+        Assert.Contains("UiMotion.SlideX", GuiSource.MethodBody(panel, "MovePill"), StringComparison.Ordinal);
+        Assert.Contains("_reasoningPanel.Build(", GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "OnChatReasoningFlyoutOpened"),
+            StringComparison.Ordinal);
+        Assert.Contains("_reasoningPanel.Build(", GuiSource.MethodBody(GuiSource.ViewText("SubagentTreeView"), "OnSubagentReasoningFlyoutOpened"),
+            StringComparison.Ordinal);
 
         string picker = GuiSource.Text("Views", "ProviderModelPicker.xaml.cs");
         // Hover is instant: the marked row is painted directly, with no fade.

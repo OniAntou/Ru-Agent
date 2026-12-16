@@ -466,7 +466,7 @@
                                             Width="10" MinWidth="0" Padding="0" BorderThickness="0"
                                             Canvas.ZIndex="20" IsTabStop="True" UseSystemFocusVisuals="True"
                                             AutomationProperties.Name="Resize details panel"
-                                            AutomationProperties.HelpText="Left or Up widens; Right or Down narrows; Home and End set width limits."
+                                            AutomationProperties.HelpText="Left or Up widens; Right or Down narrows; Home sets the narrowest width and End the widest this window allows."
                                             Margin="-4,0,0,0"
                                             HorizontalAlignment="Left"
                                             VerticalAlignment="Stretch" Height="Auto"

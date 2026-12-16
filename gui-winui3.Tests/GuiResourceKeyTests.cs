@@ -86,9 +86,10 @@ public sealed class GuiResourceKeyTests
             StringComparison.Ordinal);
 
         // Both users read it from the application dictionary, and neither keeps a private
-        // copy that could drift.
+        // copy that could drift. The reasoning list is the panel the chat and subagent
+        // composers share.
         Assert.Contains("resources[\"RuOptionRowStyle\"]", GuiSource.Text("Views", "ProviderModelPicker.xaml.cs"), StringComparison.Ordinal);
-        Assert.Contains("resources[\"RuOptionRowStyle\"]", GuiSource.Text("Views", "ChatView.Models.cs"), StringComparison.Ordinal);
+        Assert.Contains("resources[\"RuOptionRowStyle\"]", GuiSource.Text("Controls", "ReasoningEffortPanel.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain(
             "PickerItemButtonStyle",
             GuiSource.Text("Views", "ProviderModelPicker.xaml.cs"),

@@ -9,9 +9,23 @@ public sealed partial class AgentSidePanelControl
     private uint? _resizePointerId;
     private double _resizeStartWidth;
     private double _resizeStartX;
+    private bool _gripHovered;
 
-    private void OnGripPointerEntered(object sender, PointerRoutedEventArgs e) => PanelDivider.Opacity = 0.9;
-    private void OnGripPointerExited(object sender, PointerRoutedEventArgs e) => PanelDivider.Opacity = 0.6;
+    private void OnGripPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        _gripHovered = true;
+        UpdateGripAffordance();
+    }
+
+    private void OnGripPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        _gripHovered = false;
+        UpdateGripAffordance();
+    }
+
+    /// <summary>The divider brightens while the grip is hovered or dragged; no handle is drawn on it.</summary>
+    private void UpdateGripAffordance() =>
+        PanelDivider.Opacity = _gripHovered || _resizePointerId is not null ? 0.9 : 0.6;
 
     private void OnGripPointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -21,6 +35,7 @@ public sealed partial class AgentSidePanelControl
         _resizePointerId = e.Pointer.PointerId;
         _resizeStartWidth = PanelHost.Width;
         _resizeStartX = e.GetCurrentPoint(this).Position.X;
+        UpdateGripAffordance();
         e.Handled = true;
     }
 
@@ -47,12 +62,13 @@ public sealed partial class AgentSidePanelControl
         if (_resizePointerId is null) return;
         _resizePointerId = null;
         PanelResizeGrip.ReleasePointerCaptures();
+        UpdateGripAffordance();
         WidthCommitted?.Invoke(this, PanelResizeGrip.PanelWidth);
     }
 
     private void SetPanelWidth(double width)
     {
-        width = AgentSidePanelPolicy.ClampWidth(width);
+        width = AgentSidePanelPolicy.ClampWidth(width, PanelResizeGrip.MaximumWidth);
         PanelHost.Width = width;
         PanelResizeGrip.PanelWidth = width;
         WidthChanged?.Invoke(this, width);
@@ -61,6 +77,6 @@ public sealed partial class AgentSidePanelControl
     private void OnPanelWidthRequested(object? sender, double width)
     {
         SetPanelWidth(width);
-        WidthCommitted?.Invoke(this, width);
+        WidthCommitted?.Invoke(this, PanelResizeGrip.PanelWidth);
     }
 }

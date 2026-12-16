@@ -247,10 +247,14 @@ public sealed class SubagentPublicService(SqliteSubagentSnapshotReader snapshots
                 ? new(reported.ModelSteps, reported.ReportedSteps, reported.InputTokens, reported.OutputTokens, reported.TotalTokens, reported.IsComplete)
                 : new(0, 0, null, null, null, false),
             a.Attempt.CreatedAt, a.Attempt.AdmittedAt,
-            a.Attempt.Run.State.IsTerminal() ? a.Attempt.Run.TerminalAt ?? a.Attempt.Run.UpdatedAt : null)).ToArray(),
+            a.Attempt.Run.State.IsTerminal() ? a.Attempt.Run.TerminalAt ?? a.Attempt.Run.UpdatedAt : null,
+            a.Model?.Backend, a.Model?.ReasoningEffort)).ToArray(),
         Results: entry.Results.Select(r => new SubagentResultSummary(r.Result.Version, r.Result.RunId.Value,
             AgentV1Shared.MapRunState(new(r.Result.State)), r.Result.Code, r.Apply?.Status.ToString().ToLowerInvariant(),
             r.Apply?.AppliedFiles, r.Acknowledged,
             actions.SingleOrDefault(a => a.AgentId == entry.Agent.AgentId && a.Version == r.Result.Version) is { } action ? MapAction(action) : null)).ToArray(),
-        Detached: entry.Agent.Detached);
+        Detached: entry.Agent.Detached,
+        PendingModel: entry.PendingModel is { } pending
+            ? new(pending.Backend, pending.ProviderId, pending.Model, pending.Protocol, pending.ReasoningEffort, pending.RequestedAt)
+            : null);
 }

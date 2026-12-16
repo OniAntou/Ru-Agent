@@ -13,7 +13,29 @@ public static partial class AgentV1Endpoints
         app.MapGet("/agent/v1/runs/{runId}/subagents", ListSubagentsAsync);
         app.MapGet("/agent/v1/runs/{runId}/subagents/{agentId}", GetSubagentAsync);
         app.MapGet("/agent/v1/runs/{runId}/subagents/{agentId}/changes", GetSubagentChangesAsync);
+        app.MapPut("/agent/v1/runs/{runId}/subagents/{agentId}/model", PutSubagentModelAsync);
+        app.MapDelete("/agent/v1/runs/{runId}/subagents/{agentId}/model", DeleteSubagentModelAsync);
     }
+
+    /// <summary>
+    /// The user's model and effort for the child's next attempt (ADR 0022 amendment). The
+    /// answer is the child's row, with the pending choice the next attempt will use.
+    /// </summary>
+    private static Task<IResult> PutSubagentModelAsync(string runId, string agentId, HttpContext context,
+        SubagentModelOverrideService overrides, SubagentPublicService service, CancellationToken ct) => SubagentResponseAsync(async () =>
+        {
+            var text = await ReadBoundedBodyTextAsync(context.Request, ct).ConfigureAwait(false) ?? throw new FormatException();
+            var request = JsonSerializer.Deserialize<SubagentModelRequest>(text) ?? throw new FormatException();
+            await overrides.SetAsync(new(runId), agentId, request, ct).ConfigureAwait(false);
+            return await service.DetailAsync(new(runId), agentId, null, 0, 32768, ct).ConfigureAwait(false);
+        }, 200);
+
+    private static Task<IResult> DeleteSubagentModelAsync(string runId, string agentId,
+        SubagentModelOverrideService overrides, SubagentPublicService service, CancellationToken ct) => SubagentResponseAsync(async () =>
+        {
+            await overrides.ClearAsync(new(runId), agentId, ct).ConfigureAwait(false);
+            return await service.DetailAsync(new(runId), agentId, null, 0, 32768, ct).ConfigureAwait(false);
+        }, 200);
 
     private static Task<IResult> ListSubagentsAsync(string runId, SubagentPublicService service, CancellationToken ct) =>
         SubagentResponseAsync(async () => await service.ListAsync(new(runId), ct), 200);
@@ -46,6 +68,7 @@ public static partial class AgentV1Endpoints
         catch (HarnessStoreException e)
         {
             var status = e.Code is "subagent_root_not_found" or "subagent_not_found" or "subagent_result_not_found" or "subagent_changes_not_found" ? 404
+                : e.Code is "provider_selection_invalid" ? 400
                 : e.Code is "invalid_subagent_arguments" or "subagent_page_invalid" ? 400 : 409;
             return Results.Json(new { error_code = e.Code }, statusCode: status);
         }

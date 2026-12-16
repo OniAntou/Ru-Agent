@@ -37,6 +37,7 @@ public sealed partial class ChatView
         SidePanel.BackgroundResultReady += OnSidePanelBackgroundResultReady;
         // A subagent's conversation is drawn with this transcript's own message templates.
         SidePanel.SetSubagentTranscriptTemplates((Microsoft.UI.Xaml.Controls.DataTemplateSelector)Resources["ChatTemplateSelector"]);
+        SidePanel.SetSubagentModelCatalog(_subagentModels);
         SidePanel.ExpandRequested += OnSidePanelExpandRequested;
         SidePanel.TabOpenRequested += OnSidePanelTabOpenRequested;
         SidePanel.CollapseRequested += OnSidePanelCollapseRequested;
@@ -194,7 +195,8 @@ public sealed partial class ChatView
                 _sidePanelPolicy.GetOpenTabs(_activeSessionId),
                 _sidePanelPolicy.GetActiveTab(_activeSessionId),
                 _sidePanelPolicy.IsFullscreen(_activeSessionId) || overlay,
-                _sidePanelWidth);
+                _sidePanelWidth,
+                SidePanelMaximumWidth());
             SidePanel.SetSubagentOverlay(overlay);
             if (!wasVisible)
             {
@@ -239,12 +241,16 @@ public sealed partial class ChatView
 
     private void OnSidePanelToggleClick(object sender, RoutedEventArgs e) => ToggleSidePanel();
 
+    /// <summary>How wide the docked panel may grow in this window; the one source for the panel and the reserve.</summary>
+    private double SidePanelMaximumWidth() => AgentSidePanelPolicy.MaximumWidthFor(RootGrid?.ActualWidth ?? 0);
+
     private double ReserveFor(AgentSidePanelMode mode) =>
         mode switch
         {
             AgentSidePanelMode.Card => EffectiveSidePanelReserve(SidePanelCardWidth),
             AgentSidePanelMode.Panel when _sidePanelPolicy.IsFullscreen(_activeSessionId) || IsSidePanelOverlay() => 0,
-            AgentSidePanelMode.Panel => EffectiveSidePanelReserve(_sidePanelWidth),
+            AgentSidePanelMode.Panel => EffectiveSidePanelReserve(
+                AgentSidePanelPolicy.ClampWidth(_sidePanelWidth, SidePanelMaximumWidth())),
             _ => 0,
         };
 

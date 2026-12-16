@@ -2,8 +2,8 @@
 
 The canonical public surface is
 [`backend-dotnet/public-route-contract.json`](../backend-dotnet/public-route-contract.json):
-66 HTTP method/path pairs and no WebSocket route. ASP.NET Core is the only
-public owner, and every entry is `aspnet-direct`. The 36 Agent v1 routes under
+68 HTTP method/path pairs and no WebSocket route. ASP.NET Core is the only
+public owner, and every entry is `aspnet-direct`. The 38 Agent v1 routes under
 `/agent/v1/*` (including the run-independent skills catalog/preferences and the user plugin list, settings and pinned GitHub install)
 and the `POST /host/shutdown` route are active alongside the
 settings, session rewind, activity, status, and model routes. They cover
@@ -61,19 +61,23 @@ or alternate host mode. Unknown public paths are never sent to Python.
 
 ## Reserved routes
 
-23 entries intentionally have empty `winui_callers`: the message search route
+24 entries intentionally have empty `winui_callers`: the message search route
 `GET /sessions/search` driven by the CLI; the TUI conversation branch route
 (`POST /sessions/{sessionId}/fork`); 16 additive `/agent/v1/*` routes —
 the 13 run routes (legacy and selected creation, run read, event stream, payload read, approvals,
 inputs, steers read and send, trust, cancel, compact, and commands) and the three policy
 routes (`GET`/`POST /agent/v1/policies` and `DELETE /agent/v1/policies/{ruleId}`)
 — which are driven through the Agent harness flow rather than direct WinUI
-callers; and the five workspace coordination routes, which external clients
-drive over HTTP. The remaining `/agent/v1/*` routes (run activities, session
+callers; the read-only subagent change review
+(`GET /agent/v1/runs/{runId}/subagents/{agentId}/changes`), which the desktop app no
+longer offers and HTTP clients may still read; and the five workspace coordination
+routes, which external clients drive over HTTP. The remaining `/agent/v1/*` routes (run activities, session
 run listing, and the session preset read) do have direct `ApiService` callers.
-The three subagent routes have `AgentRunClientAdapter` callers through the typed
-Client library and drive the chat's read-only Subagents panel, including the
-bounded change review for a coding result.
+Four subagent routes have `AgentRunClientAdapter` callers through the typed
+Client library and drive the chat's Subagents panel: the list and detail reads and
+`PUT`/`DELETE .../model`, the
+user's model and reasoning effort for a child's next attempt (ADR 0022
+amendment), which sends the child nothing and grants no execution authority.
 The three skill catalog/preferences/package routes have `CustomizeView` callers
 through `SkillsApiClient`, before a run exists. Package installation is an
 explicit user action, not an advertised model tool.

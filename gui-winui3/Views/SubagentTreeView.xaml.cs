@@ -262,6 +262,7 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         _timer.Stop();
         _timer.Tick -= OnTick;
         _client = null;
+        ModelCatalog = null;
         _detailRead?.Cancel();
         _detailRead?.Dispose();
         _lifetime.Cancel();

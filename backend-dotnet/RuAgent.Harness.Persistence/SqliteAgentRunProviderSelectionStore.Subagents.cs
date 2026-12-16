@@ -25,5 +25,11 @@ public sealed partial class SqliteAgentRunProviderSelectionStore
         command.Parameters.AddWithValue("$target", target.Value);
         if (await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != 1)
             throw new HarnessStoreException("subagent_model_pin_conflict");
+        // The effort name travels with the pin (schema v47).
+        command.CommandText = """
+            INSERT INTO agent_run_reasoning_efforts(run_id,reasoning_effort)
+            SELECT $target,reasoning_effort FROM agent_run_reasoning_efforts WHERE run_id=$source
+            """;
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 }

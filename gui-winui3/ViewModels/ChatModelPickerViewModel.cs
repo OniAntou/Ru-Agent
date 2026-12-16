@@ -291,7 +291,27 @@ public sealed partial class ChatModelPickerViewModel : ObservableObject, IDispos
         IsPickerOpen = false;
         // The advisor pick lasts one opening; the toolbar button always picks the main model.
         IsPickingAdvisor = false;
+        _externalMark = null;
     }
+
+    /// <summary>
+    /// The model a picker outside the composer marks as chosen (a subagent's next attempt);
+    /// it lasts until that picker closes. Nothing is saved to the chat's own selection.
+    /// </summary>
+    private (string Backend, string Model)? _externalMark;
+
+    internal void BeginExternalPick(string? backend, string? model) =>
+        _externalMark = (backend ?? string.Empty, model ?? string.Empty);
+
+    internal void EndExternalPick() => _externalMark = null;
+
+    /// <summary>The efforts <paramref name="model"/> offers on <paramref name="backend"/>; just "default" until its catalog arrives.</summary>
+    /// <remarks>A subagent's pin names the Host's normalized backend ("Anthropic"), so it is matched to the listed choice.</remarks>
+    internal IReadOnlyList<ProviderReasoningOption> ReasoningOptionsFor(string backend, string model) =>
+        _grouped?.State.Catalogs is { } catalogs
+            && catalogs.TryGetValue(ListedBackend(catalogs.Keys, backend), out var catalog) && catalog is not null
+            ? ProviderReasoningOptions.For(catalog, model)
+            : [new ProviderReasoningOption("default", "default")];
 
     private async Task RefreshGroupedAsync()
     {

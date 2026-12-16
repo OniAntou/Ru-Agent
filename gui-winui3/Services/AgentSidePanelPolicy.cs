@@ -39,8 +39,13 @@ public sealed class AgentSidePanelPolicy
 {
     public const int MaxRetainedSessions = 8;
     public const double MinimumWidth = 280;
-    public const double MaximumWidth = 560;
     public const double DefaultWidth = 360;
+    /// <summary>The widest any window allows, however narrow; the old fixed ceiling.</summary>
+    public const double BaseMaximumWidth = 560;
+    /// <summary>What the chat keeps beside a docked panel before the panel stops growing.</summary>
+    public const double MinimumChatWidth = 560;
+    /// <summary>Bound for a stored or dragged width before the window clamps it.</summary>
+    public const double MaximumWidth = 3840;
 
     private sealed class SessionState
     {
@@ -55,9 +60,22 @@ public sealed class AgentSidePanelPolicy
     private readonly Dictionary<string, SessionState> _bySession = new(StringComparer.Ordinal);
     private long _touchCounter;
 
-    /// <summary>Clamps a stored or dragged width; a non-finite value reads as the default.</summary>
-    public static double ClampWidth(double width) =>
-        double.IsFinite(width) ? Math.Clamp(width, MinimumWidth, MaximumWidth) : DefaultWidth;
+    /// <summary>
+    /// Clamps a stored or dragged width to <paramref name="maximum"/> (by default the
+    /// stored-width bound); a non-finite value reads as the default.
+    /// </summary>
+    public static double ClampWidth(double width, double maximum = MaximumWidth) =>
+        double.IsFinite(width) ? Math.Clamp(width, MinimumWidth, Math.Max(MinimumWidth, maximum)) : DefaultWidth;
+
+    /// <summary>
+    /// How wide the docked panel may grow in a surface <paramref name="hostWidth"/> wide:
+    /// the chat keeps <see cref="MinimumChatWidth"/>, and no window allows less than
+    /// <see cref="BaseMaximumWidth"/>.
+    /// </summary>
+    public static double MaximumWidthFor(double hostWidth) =>
+        double.IsFinite(hostWidth) && hostWidth > 0
+            ? Math.Clamp(hostWidth - MinimumChatWidth, BaseMaximumWidth, MaximumWidth)
+            : BaseMaximumWidth;
 
     public AgentSidePanelMode GetMode(string? sessionId) =>
         Find(sessionId)?.Mode ?? AgentSidePanelMode.Card;

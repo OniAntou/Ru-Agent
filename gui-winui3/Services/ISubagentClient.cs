@@ -6,8 +6,14 @@ public interface ISubagentClient
 {
     Task<SubagentListResponse> ListSubagentsAsync(string root, CancellationToken ct);
     Task<SubagentDetailResponse> GetSubagentAsync(string root, string agent, long? version, int offset, CancellationToken ct);
-    /// <summary>Read-only proposed files for one coding result; applying remains a parent-agent action.</summary>
-    Task<SubagentChangesResponse> GetSubagentChangesAsync(string root, string agent, long version, CancellationToken ct);
     /// <summary>A child attempt's activity rows and narration, read like any run's replay; observation only.</summary>
     Task<RuAgent.Client.AgentRunActivityReplay> ListChildActivityAsync(string runId, CancellationToken ct);
+    /// <summary>
+    /// The model and effort the child's next attempt starts with (ADR 0022 amendment); the
+    /// running attempt keeps its pin and the child is sent nothing.
+    /// </summary>
+    Task<SubagentDetailResponse> SetSubagentModelAsync(string root, string agent, string backend, string model,
+        string reasoningEffort, CancellationToken ct);
+    /// <summary>Drops the pending choice, so the next attempt keeps the last pin.</summary>
+    Task<SubagentDetailResponse> ClearSubagentModelAsync(string root, string agent, CancellationToken ct);
 }

@@ -22,7 +22,7 @@ public sealed partial class SqliteAgentRunProviderSelectionStore
         await using var command = connection.CreateCommand();
         var parameters = ids.Select((_, index) => $"$run_{index}").ToArray();
         command.CommandText = $"""
-            SELECT {SelectionColumns}, run_id
+            SELECT {SelectionColumns}, {EffortColumn}, run_id
             FROM agent_run_provider_selections
             WHERE run_id IN ({string.Join(", ", parameters)})
                 AND (backend IS NOT NULL OR (

@@ -29,15 +29,11 @@ namespace RuApp.Views
 {
     public sealed partial class ChatView
     {
-        private readonly List<Button> _reasoningRows = new();
-        private readonly List<TextBlock> _reasoningLabels = new();
-        private readonly List<string> _reasoningEfforts = new();
-        private OptionListKeyboard _reasoningKeyboard = new(0, _ => { }, () => { });
-        private Border? _reasoningPill;
-        private Grid? _reasoningSegments;
-        private bool _reasoningPillPlaced;
+        private ReasoningEffortPanel? _reasoningPanel;
         /// <summary>The composer's provider/model and reasoning-effort state.</summary>
         public ChatModelPickerViewModel ModelSelection { get; }
+        /// <summary>The same catalogs, lent to the subagent composer's pickers.</summary>
+        private readonly SubagentModelCatalog _subagentModels;
 
         public async Task LoadChatModelsAsync()
         {
@@ -63,7 +59,12 @@ namespace RuApp.Views
                 new GroupedCatalogSession(_groupedCatalogs));
         }
 
-        private void OnModelSelectionPickerReady(ProviderModelPickerProjection projection) => ModelPicker.Apply(projection);
+        private void OnModelSelectionPickerReady(ProviderModelPickerProjection projection)
+        {
+            // One picker is open at a time: the composer's, or a subagent composer's.
+            if (_subagentModels.IsPickerOpen) _subagentModels.Publish(projection);
+            else ModelPicker.Apply(projection);
+        }
 
         private void OnModelSelectionChanged() => UpdateContextUsage();
 
@@ -71,6 +72,9 @@ namespace RuApp.Views
         {
             AttachChatFlyoutEscape(ChatModelFlyout);
             ModelPicker.FocusSearch();
+            // A subagent's picker shares the catalog filter; start from this picker's own text.
+            ModelSelection.SetSearchText(ModelPicker.SearchText);
+            _subagentModels.YieldToChat();
             ModelSelection.OnPickerOpened();
         }
 
@@ -100,166 +104,18 @@ namespace RuApp.Views
         private void OnModelPickerDismissRequested(object? sender, EventArgs e) =>
             ChatModelFlyout.Hide();
 
-        /// <summary>
-        /// Builds the reasoning panel: one segmented choice.
-        /// </summary>
-        /// <remarks>
-        /// A pill marks the segment the pointer or the keys are on and glides between
-        /// segments. Clicking or pressing Enter commits the marked effort and closes the
-        /// panel, and leaving without a commit changes nothing. Each segment carries its
-        /// <see cref="ReasoningEffortDescriptions"/> sentence for screen readers only. A model
-        /// that offers only its default shows a single dimmed segment and says so.
-        ///
-        /// The container takes the focus and the segments are not tab stops, so Tab leaves
-        /// the flyout rather than walking the buttons to get out of it.
-        /// </remarks>
+        /// <summary>Builds the reasoning panel (<see cref="ReasoningEffortPanel"/>) for the chat's model.</summary>
         private void OnChatReasoningFlyoutOpened(object sender, object e)
         {
             AttachChatFlyoutEscape(ChatReasoningFlyout);
-            ReasoningOptionsContainer.Children.Clear();
-            _reasoningRows.Clear();
-            _reasoningLabels.Clear();
-            _reasoningEfforts.Clear();
-            _reasoningPillPlaced = false;
-            var options = ModelSelection.ReasoningOptions();
-            bool adjustable = options.Count > 1;
-
-            var resources = Application.Current.Resources;
-            var font = (FontFamily)resources["RuUiFontFamily"];
-            var muted = (Brush)resources["RuMutedBrush"];
-            var rowStyle = (Style)resources["RuOptionRowStyle"];
-
-            ReasoningOptionsContainer.Children.Add(new TextBlock
-            {
-                Text = $"Reasoning effort · {ModelSelection.ModelLabel}",
-                FontFamily = font,
-                FontSize = AppearanceResources.ScaleFont(12),
-                Foreground = muted,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(4, 2, 4, 8),
-            });
-
-            var segments = new Grid();
-            var pill = new Border
-            {
-                Background = (Brush)resources["RuAccentSoftBrush"],
-                CornerRadius = Services.UiCornerRadius.Control,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                IsHitTestVisible = false,
-            };
-            Grid.SetColumnSpan(pill, Math.Max(1, options.Count));
-            segments.Children.Add(pill);
-            _reasoningPill = pill;
-            _reasoningSegments = segments;
-
-            int selectedIndex = 0;
-            foreach (var option in options)
-            {
-                bool isSelected = string.Equals(option.Value, ModelSelection.SelectedEffort, StringComparison.OrdinalIgnoreCase);
-                string label = option.Label ?? option.Value;
-                int index = _reasoningRows.Count;
-                if (isSelected) selectedIndex = index;
-
-                segments.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                var text = new TextBlock
-                {
-                    Text = CapitalizeEffort(label),
-                    FontFamily = font,
-                    FontSize = AppearanceResources.ScaleFont(12.5),
-                    Foreground = muted,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                };
-                var btn = new Button
-                {
-                    Style = rowStyle,
-                    Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                    Padding = new Thickness(0),
-                    MinHeight = 30,
-                    HorizontalContentAlignment = HorizontalAlignment.Center,
-                    Content = text,
-                    Tag = index,
-                };
-                AutomationProperties.SetName(btn, $"Reasoning effort: {label}");
-                AutomationProperties.SetHelpText(btn, ReasoningEffortDescriptions.For(option.Value));
-                btn.PointerEntered += OnReasoningRowPointerEntered;
-                btn.Click += OnReasoningOptionClicked;
-                Grid.SetColumn(btn, index);
-                segments.Children.Add(btn);
-                _reasoningRows.Add(btn);
-                _reasoningLabels.Add(text);
-                _reasoningEfforts.Add(option.Value);
-            }
-
-            ReasoningOptionsContainer.Width = ReasoningContentWidth(_reasoningLabels);
-            segments.SizeChanged += OnReasoningSegmentsSizeChanged;
-            ReasoningOptionsContainer.Children.Add(new Border
-            {
-                Background = (Brush)resources["RuCanvasBrush"],
-                CornerRadius = Services.UiCornerRadius.Inset,
-                Padding = new Thickness(3),
-                Opacity = adjustable ? 1 : 0.55,
-                Child = segments,
-            });
-
-            // A model with one fixed level says why the track is dimmed.
-            if (!adjustable)
-            {
-                ReasoningOptionsContainer.Children.Add(new TextBlock
-                {
-                    Text = ReasoningEffortDescriptions.NotAdjustable,
-                    FontFamily = font,
-                    FontSize = AppearanceResources.ScaleFont(12),
-                    Foreground = muted,
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(4, 8, 4, 2),
-                });
-            }
-
-            _reasoningKeyboard = new OptionListKeyboard(
-                _reasoningRows.Count,
-                ActivateReasoningRow,
-                () => ChatReasoningFlyout.Hide());
-            _reasoningKeyboard.CursorChanged += OnReasoningCursorChanged;
-            _reasoningKeyboard.MoveCursor(selectedIndex);
-
-            ReasoningOptionsContainer.Focus(FocusState.Programmatic);
+            _reasoningPanel ??= new ReasoningEffortPanel(ReasoningOptionsContainer);
+            _reasoningPanel.Build(ModelSelection.ReasoningOptions(), ModelSelection.SelectedEffort, ModelSelection.ModelLabel,
+                effort => _ = CommitReasoningEffortAsync(effort), () => ChatReasoningFlyout.Hide());
         }
-
-        // The flyout's content width at its 300px minimum (12px padding each side), the track's padding, and the room each label keeps from
-        // the edges of the pill.
-        private const double ReasoningMinimumContentWidth = 276;
-        private const double ReasoningTrackChrome = 6;
-        private const double ReasoningSegmentInset = 12;
-
-        /// <summary>
-        /// The segments share the width equally (the pill is one segment wide), so every
-        /// segment must fit the widest label at the SemiBold weight the cursor gives it.
-        /// The label is measured rather than assumed because the user picks the UI font.
-        /// The width is fixed so the header wraps instead of widening the flyout.
-        /// </summary>
-        private static double ReasoningContentWidth(IReadOnlyList<TextBlock> labels)
-        {
-            double widest = 0;
-            foreach (var label in labels)
-            {
-                var weight = label.FontWeight;
-                label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-                label.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-                widest = Math.Max(widest, label.DesiredSize.Width);
-                label.FontWeight = weight;
-            }
-
-            double segments = labels.Count * (Math.Ceiling(widest) + ReasoningSegmentInset) + ReasoningTrackChrome;
-            return Math.Max(ReasoningMinimumContentWidth, segments);
-        }
-
-        private static string CapitalizeEffort(string label) =>
-            string.IsNullOrEmpty(label) ? label : char.ToUpperInvariant(label[0]) + label[1..];
 
         private void OnChatReasoningFlyoutClosed(object sender, object e)
         {
-            if (_reasoningSegments is not null) _reasoningSegments.SizeChanged -= OnReasoningSegmentsSizeChanged;
+            _reasoningPanel?.Detach();
             OnChatOwnedFlyoutClosed(ChatReasoningFlyout);
         }
 
@@ -269,91 +125,13 @@ namespace RuApp.Views
         private void OnContextWindowFlyoutClosed(object sender, object e) =>
             OnChatOwnedFlyoutClosed(ContextWindowFlyout);
 
-        /// <summary>
-        /// The pointer is the cursor, exactly as in the model picker: one marked segment,
-        /// so "what will Enter pick" has a single answer whichever device the user reached
-        /// for.
-        /// </summary>
-        private void OnReasoningRowPointerEntered(object sender, PointerRoutedEventArgs e)
-        {
-            if (sender is Button { Tag: int index })
-            {
-                _reasoningKeyboard.MoveCursor(index, show: false);
-            }
-        }
+        private void OnReasoningContainerKeyDown(object sender, KeyRoutedEventArgs e) => _reasoningPanel?.HandleKeyDown(e);
 
-        // The pill is as wide as one segment; it is sized, and put under the cursor, once
-        // the segments have a width.
-        private void OnReasoningSegmentsSizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            if (_reasoningPill is null || _reasoningRows.Count == 0 || e.NewSize.Width <= 0) return;
-            _reasoningPill.Width = e.NewSize.Width / _reasoningRows.Count;
-            _reasoningPill.Height = e.NewSize.Height;
-            MoveReasoningPill(Math.Max(0, _reasoningKeyboard.Cursor), animate: false);
-            _reasoningPillPlaced = true;
-        }
-
-        private void MoveReasoningPill(int index, bool animate)
-        {
-            if (_reasoningPill is null || _reasoningSegments is null || _reasoningRows.Count == 0) return;
-            double width = _reasoningSegments.ActualWidth / _reasoningRows.Count;
-            UiMotion.SlideX(_reasoningPill, index * width, animate);
-        }
-
-        private void OnReasoningCursorChanged(int index)
-        {
-            var resources = Application.Current.Resources;
-            var ink = (Brush)resources["RuInkBrush"];
-            var muted = (Brush)resources["RuMutedBrush"];
-            for (int i = 0; i < _reasoningLabels.Count; i++)
-            {
-                _reasoningLabels[i].Foreground = i == index ? ink : muted;
-                _reasoningLabels[i].FontWeight = i == index
-                    ? Microsoft.UI.Text.FontWeights.SemiBold
-                    : Microsoft.UI.Text.FontWeights.Normal;
-            }
-
-            MoveReasoningPill(index, animate: _reasoningPillPlaced);
-        }
-
-        private void OnReasoningContainerKeyDown(object sender, KeyRoutedEventArgs e)
-        {
-            // The segments run left to right, so Left and Right walk them like Up and Down.
-            if (e.Key is Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Right)
-            {
-                _reasoningKeyboard.MoveCursorBy(e.Key == Windows.System.VirtualKey.Left ? -1 : 1);
-                e.Handled = true;
-                return;
-            }
-
-            // No text field holds the focus here, so Space is free to commit.
-            if (_reasoningKeyboard.HandleKey(e.Key, spaceActivates: true))
-            {
-                e.Handled = true;
-            }
-        }
-
-        private void ActivateReasoningRow(int index) => _ = CommitReasoningEffortAsync(index);
-
-        private async void OnReasoningOptionClicked(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button { Tag: int index })
-            {
-                await CommitReasoningEffortAsync(index);
-            }
-        }
-
-        private async Task CommitReasoningEffortAsync(int index)
+        private async Task CommitReasoningEffortAsync(string effort)
         {
             try
             {
-                if (index < 0 || index >= _reasoningEfforts.Count)
-                {
-                    return;
-                }
-
-                ChatReasoningFlyout.Hide();
-                await ModelSelection.ApplyEffortAsync(_reasoningEfforts[index]);
+                await ModelSelection.ApplyEffortAsync(effort);
             }
             catch (Exception ex)
             {

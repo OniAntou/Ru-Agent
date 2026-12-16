@@ -4,9 +4,12 @@ namespace RuApp.Tests;
 public sealed partial class AgentRunClientAdapterTests
 {
     [Fact]
-    public void Subagent_client_only_exposes_observation()
+    public void Subagent_client_observes_and_only_chooses_the_next_attempt_model()
     {
-        Assert.Equal(new[] { "GetSubagentAsync", "GetSubagentChangesAsync", "ListChildActivityAsync", "ListSubagentsAsync" },
+        // ADR 0022 amendment: the user may choose a child's next model and effort; messaging,
+        // cancelling and applying stay the main agent's.
+        Assert.Equal(new[] { "ClearSubagentModelAsync", "GetSubagentAsync", "ListChildActivityAsync",
+                "ListSubagentsAsync", "SetSubagentModelAsync" },
             typeof(ISubagentClient).GetMethods().Select(m => m.Name).OrderBy(x => x).ToArray());
     }
 }

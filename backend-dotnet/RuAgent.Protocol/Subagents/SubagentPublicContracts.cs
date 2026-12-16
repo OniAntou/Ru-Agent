@@ -25,7 +25,29 @@ public sealed record SubagentSummary(
     [property: JsonPropertyName("results")] IReadOnlyList<SubagentResultSummary> Results,
     [property: JsonPropertyName("profile")] string? Profile = null,
     // ADR 0045: keeps running after the creating root ends normally.
-    [property: JsonPropertyName("detached")] bool Detached = false);
+    [property: JsonPropertyName("detached")] bool Detached = false,
+    // The user's model and effort for the next attempt; null when the next attempt keeps the last pin.
+    [property: JsonPropertyName("pending_model")] SubagentPendingModelSummary? PendingModel = null);
+
+/// <summary>
+/// The model the next attempt of a child will be pinned with (ADR 0022 amendment). It is
+/// not a pin yet: the running attempt keeps its own, and the choice is used only if the
+/// parent sends the child a follow-up.
+/// </summary>
+public sealed record SubagentPendingModelSummary(
+    [property: JsonPropertyName("backend")] string Backend,
+    [property: JsonPropertyName("provider_id")] string ProviderId,
+    [property: JsonPropertyName("model")] string Model,
+    [property: JsonPropertyName("protocol")] string Protocol,
+    [property: JsonPropertyName("reasoning_effort")] string ReasoningEffort,
+    [property: JsonPropertyName("requested_at")] DateTimeOffset RequestedAt);
+
+/// <summary>Body of <c>PUT /agent/v1/runs/{runId}/subagents/{agentId}/model</c>.</summary>
+public sealed record SubagentModelRequest(
+    [property: JsonPropertyName("backend")] string? Backend,
+    [property: JsonPropertyName("model")] string? Model,
+    // "default" or absent: the provider's own effort.
+    [property: JsonPropertyName("reasoning_effort")] string? ReasoningEffort = null);
 
 public sealed record SubagentAttemptSummary(
     [property: JsonPropertyName("run_id")] string RunId,
@@ -41,7 +63,11 @@ public sealed record SubagentAttemptSummary(
     // Fixed instants only (no ticking value), so an idle snapshot keeps its fingerprint.
     [property: JsonPropertyName("created_at")] DateTimeOffset? CreatedAt = null,
     [property: JsonPropertyName("admitted_at")] DateTimeOffset? AdmittedAt = null,
-    [property: JsonPropertyName("ended_at")] DateTimeOffset? EndedAt = null);
+    [property: JsonPropertyName("ended_at")] DateTimeOffset? EndedAt = null,
+    // The pinned provider's backend name, the value a model choice for the next attempt names.
+    [property: JsonPropertyName("backend")] string? Backend = null,
+    // The reasoning effort's name the attempt was pinned with; null for a pin made before it was recorded.
+    [property: JsonPropertyName("reasoning_effort")] string? ReasoningEffort = null);
 
 public sealed record SubagentApprovalSummary(
     [property: JsonPropertyName("approval_id")] string ApprovalId,

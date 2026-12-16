@@ -192,6 +192,8 @@ public sealed partial class AgentProviderSnapshotTests : IDisposable
         Assert.Equal("provider_catalog", firstMetadata.ContextWindowSource);
         Assert.Equal(8_192, firstMetadata.OutputTokenReserve);
         Assert.Equal("high", first.RequestOptions?["reasoning_effort"]?.GetValue<string>());
+        // The pin records the effort's name too, for readers (schema v47).
+        Assert.Equal("high", (await selections.GetAsync(run.Run.RunId, default))!.Selection!.ReasoningEffort);
         Assert.Equal(RuAgent.Protocol.AgentToolProfiles.Current, firstMetadata.ToolProfile);
         Assert.False(first.RequestOptions?.ContainsKey(RuAgent.Protocol.AgentToolProfiles.PinField) ?? false);
         Assert.Equal("key-one", first.Credential);

@@ -63,7 +63,9 @@ public sealed partial class SqliteSubagentStore
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         await HarnessSqliteWriteSet.InsertRunAsync(connection, transaction, next, ct).ConfigureAwait(false);
         await MarkInternalRunAsync(connection, transaction, next.Run.RunId, rootId, ct).ConfigureAwait(false);
-        await SqliteAgentRunProviderSelectionStore.CopyPinnedAsync(connection, transaction, previous.Run.RunId, next.Run.RunId, ct).ConfigureAwait(false);
+        // The user's pending choice pins the new attempt (and is consumed); otherwise it keeps the previous pin.
+        if (!await ApplyModelOverrideAsync(connection, transaction, agentId, next.Run.RunId, ct).ConfigureAwait(false))
+            await SqliteAgentRunProviderSelectionStore.CopyPinnedAsync(connection, transaction, previous.Run.RunId, next.Run.RunId, ct).ConfigureAwait(false);
         await Payloads.InsertAsync(connection, transaction, next.Run.RunId, next.Payloads, next.Events, 1, next.Run.CreatedAt, ct).ConfigureAwait(false);
         await HarnessSqliteWriteSet.InsertEventsAsync(connection, transaction, next.Run.RunId, 1, next.Events, next.Run.CreatedAt, ct).ConfigureAwait(false);
         command.Parameters.AddWithValue("$run", next.Run.RunId.Value);

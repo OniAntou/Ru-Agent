@@ -18,9 +18,12 @@ public sealed record AgentRunProviderSelection(
     long? ContextWindowTokens = null,
     string ContextWindowSource = "unknown",
     string ContextWindowVersion = "unknown-v1",
-    int OutputTokenReserve = AgentRunProviderSelection.DefaultOutputTokenReserve)
+    int OutputTokenReserve = AgentRunProviderSelection.DefaultOutputTokenReserve,
+    string? ReasoningEffort = null)
 {
     public const int DefaultOutputTokenReserve = 8192;
+    /// <summary>The longest effort name a pin records (schema v47); the wire options stay in the request options.</summary>
+    public const int MaxReasoningEffortLength = 32;
 }
 
 public sealed record AgentRunProviderSelectionState(
@@ -30,11 +33,20 @@ public sealed record AgentRunProviderSelectionState(
 public sealed partial class SqliteAgentRunProviderSelectionStore(HarnessSqliteOptions options)
 {
     private const string NativeCallingMode = "native";
-    private const string SelectionColumns = """
+    internal const string SelectionColumns = """
         backend, alias, protocol, base_uri, model, account,
         request_options_json, maximum_output_tokens, model_label,
         calling_mode, context_window_tokens, context_window_source,
         context_window_version, output_token_reserve
+        """;
+
+    /// <summary>
+    /// The pin's recorded effort name (schema v47), read as the column after
+    /// <see cref="SelectionColumns"/> from <c>agent_run_provider_selections</c>.
+    /// </summary>
+    internal const string EffortColumn = """
+        (SELECT reasoning_effort FROM agent_run_reasoning_efforts
+         WHERE agent_run_reasoning_efforts.run_id = agent_run_provider_selections.run_id) AS reasoning_effort
         """;
 
     public async Task<AgentRunProviderSelectionState?> GetAsync(
@@ -61,13 +73,7 @@ public sealed partial class SqliteAgentRunProviderSelectionStore(HarnessSqliteOp
         CancellationToken cancellationToken)
     {
         _ = runId.Value;
-        selection = Normalize(selection);
-        Validate(selection);
-        // New pins only ever use native tool calling (the legacy text-selection mode is retired).
-        if (selection.CallingMode != NativeCallingMode)
-        {
-            throw new HarnessStoreException("provider_selection_invalid");
-        }
+        selection = ValidateNewPin(selection);
         await using var connection = await options.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = connection.BeginTransaction(deferred: false);
         var current = await ReadAsync(connection, transaction, runId, cancellationToken).ConfigureAwait(false);
@@ -127,8 +133,30 @@ public sealed partial class SqliteAgentRunProviderSelectionStore(HarnessSqliteOp
             throw new HarnessStoreException("provider_selection_unavailable");
         }
 
+        if (selection.ReasoningEffort is { } effort)
+        {
+            command.CommandText = """
+                INSERT INTO agent_run_reasoning_efforts(run_id, reasoning_effort) VALUES($run_id, $reasoning_effort)
+                """;
+            command.Parameters.AddWithValue("$reasoning_effort", effort);
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return new AgentRunProviderSelectionState(true, selection);
+    }
+
+    /// <summary>Normalizes and validates a selection about to become a pin; throws <c>provider_selection_invalid</c>.</summary>
+    internal static AgentRunProviderSelection ValidateNewPin(AgentRunProviderSelection selection)
+    {
+        selection = Normalize(selection);
+        Validate(selection);
+        // New pins only ever use native tool calling (the legacy text-selection mode is retired).
+        if (selection.CallingMode != NativeCallingMode)
+        {
+            throw new HarnessStoreException("provider_selection_invalid");
+        }
+        return selection;
     }
 
     private static async Task<AgentRunProviderSelectionState?> ReadAsync(
@@ -140,7 +168,7 @@ public sealed partial class SqliteAgentRunProviderSelectionStore(HarnessSqliteOp
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"""
-            SELECT {SelectionColumns}
+            SELECT {SelectionColumns}, {EffortColumn}
             FROM agent_run_provider_selections
             WHERE run_id = $run_id
             """;
@@ -154,7 +182,8 @@ public sealed partial class SqliteAgentRunProviderSelectionStore(HarnessSqliteOp
         return ReadSelectionState(reader);
     }
 
-    private static AgentRunProviderSelectionState ReadSelectionState(SqliteDataReader reader)
+    /// <summary>Reads <see cref="SelectionColumns"/> and, at the next column, the effort name (null when none was recorded).</summary>
+    internal static AgentRunProviderSelectionState ReadSelectionState(SqliteDataReader reader)
     {
         if (reader.IsDBNull(0))
         {
@@ -186,7 +215,9 @@ public sealed partial class SqliteAgentRunProviderSelectionStore(HarnessSqliteOp
             reader.IsDBNull(10) ? null : reader.GetInt64(10),
             reader.GetString(11),
             reader.GetString(12),
-            reader.GetInt32(13));
+            reader.GetInt32(13),
+            // A pin made before schema v47 recorded no effort name.
+            reader.IsDBNull(14) ? null : reader.GetString(14));
         Validate(selection);
         return new AgentRunProviderSelectionState(true, selection);
     }
@@ -214,7 +245,9 @@ public sealed partial class SqliteAgentRunProviderSelectionStore(HarnessSqliteOp
             || selection.OutputTokenReserve is < 1 or > 128_000
             || (selection.Account is not null && !IsCredentialAccount(selection.Account))
             || selection.RequestOptionsJson is not { Length: >= 2 and <= 8192 }
-            || selection.MaximumOutputTokens is < 1 or > 8192)
+            || selection.MaximumOutputTokens is < 1 or > 8192
+            || (selection.ReasoningEffort is not null
+                && !IsBounded(selection.ReasoningEffort, AgentRunProviderSelection.MaxReasoningEffortLength)))
         {
             throw new HarnessStoreException("provider_selection_invalid");
         }

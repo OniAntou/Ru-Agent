@@ -109,9 +109,9 @@ def validate_route_contract(repo_root: Path) -> tuple[int, int]:
     websocket_count = sum(
         transport == "websocket" for _, _, transport in identities
     )
-    if (http_count, websocket_count) != (66, 0):
+    if (http_count, websocket_count) != (68, 0):
         raise ValueError(
-            "expected 66 HTTP routes and no WebSocket route, "
+            "expected 68 HTTP routes and no WebSocket route, "
             f"found {http_count} and {websocket_count}"
         )
     return http_count, websocket_count

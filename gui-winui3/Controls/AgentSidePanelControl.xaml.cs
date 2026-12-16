@@ -137,7 +137,8 @@ namespace RuApp.Controls
             IReadOnlyList<SidePanelTabKind> openTabs,
             SidePanelTabKind activeTab,
             bool fullscreen,
-            double panelWidth)
+            double panelWidth,
+            double maximumWidth)
         {
             CancelVisibilityExit();
             var previous = _mode;
@@ -208,7 +209,10 @@ namespace RuApp.Controls
             PanelHost.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[push ? "RuBackdropCanvasBrush" : "RuCanvasBrush"];
             if (push)
             {
-                PanelHost.Width = AgentSidePanelPolicy.ClampWidth(panelWidth);
+                // The stored width is the user's choice; a narrower window only clamps
+                // what shows, so the panel regains that width when the window grows.
+                PanelResizeGrip.MaximumWidth = maximumWidth;
+                PanelHost.Width = AgentSidePanelPolicy.ClampWidth(panelWidth, PanelResizeGrip.MaximumWidth);
                 PanelResizeGrip.PanelWidth = PanelHost.Width;
             }
             else

@@ -233,11 +233,14 @@ public sealed class AgentProviderSnapshotFactory(
         var key = await ReadCredentialAsync(selected, ct).ConfigureAwait(false);
         var models = await catalog.GetAsync(selected, current, false, ct).ConfigureAwait(false);
         ValidateCredentialRevision(key, models);
-        var options = ProviderReasoningPreferences.ResolveSaved(
-            models,
-            selected.Model,
-            ProviderReasoningPreferences.EffortOverride() ?? reasoningEffort
-                ?? ProviderReasoningPreferences.Read(current, selected));
+        var effort = ProviderReasoningPreferences.EffortOverride() ?? reasoningEffort
+            ?? ProviderReasoningPreferences.Read(current, selected);
+        var options = ProviderReasoningPreferences.ResolveSaved(models, selected.Model, effort);
+        // The name a reader shows (schema v47): a model that publishes no levels runs at its
+        // default. A name the pin cannot hold is not recorded rather than failing the pin.
+        var effortName = options.Count == 0 ? "default" : effort;
+        if (effortName.Length > AgentRunProviderSelection.MaxReasoningEffortLength || effortName.Any(char.IsControl))
+            effortName = null;
         RequireRegisteredFixedModel(selected);
         // New pins leave maximum_output_tokens unset: the column keeps its released
         // 8,192 bound, and the output cap travels in output_token_reserve.
@@ -307,7 +310,8 @@ public sealed class AgentProviderSnapshotFactory(
             contextWindowTokens,
             contextWindowSource,
             contextWindowVersion,
-            outputTokenReserve);
+            outputTokenReserve,
+            ReasoningEffort: effortName);
         if (requireCatalogModel && modelMetadata is null)
             throw new ProviderCatalogException("provider_model_unavailable");
         return proposed;

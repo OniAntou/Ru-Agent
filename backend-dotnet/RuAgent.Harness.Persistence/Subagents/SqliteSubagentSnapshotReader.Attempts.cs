@@ -32,13 +32,17 @@ public sealed partial class SqliteSubagentSnapshotReader
             var run = await HarnessSqliteQueries.GetRunAsync(connection, transaction, row.Id, ct).ConfigureAwait(false)
                 ?? throw new HarnessStoreException("subagent_attempt_missing");
             if (run.SessionId != agent.InternalSessionId || run.RunId == agent.RootRunId) Invalid();
-            command.CommandText = "SELECT alias,model,protocol FROM agent_run_provider_selections WHERE run_id=$run";
+            command.CommandText = $"""
+                SELECT alias,model,protocol,backend,{SqliteAgentRunProviderSelectionStore.EffortColumn}
+                FROM agent_run_provider_selections WHERE run_id=$run
+                """;
             command.Parameters.AddWithValue("$run", row.Id.Value);
             SubagentPinnedModel? model = null;
             using (var pin = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
             {
                 if (await pin.ReadAsync(ct).ConfigureAwait(false) && !pin.IsDBNull(0) && !pin.IsDBNull(1) && !pin.IsDBNull(2))
-                    model = new(pin.GetString(0), pin.GetString(1), pin.GetString(2));
+                    model = new(pin.GetString(0), pin.GetString(1), pin.GetString(2), pin.IsDBNull(3) ? null : pin.GetString(3),
+                        pin.IsDBNull(4) ? null : pin.GetString(4));
             }
             command.Parameters.RemoveAt("$run");
             result.Add(new(new(agent, run, row.Number, row.Created, row.Admitted, row.Deadline), model,

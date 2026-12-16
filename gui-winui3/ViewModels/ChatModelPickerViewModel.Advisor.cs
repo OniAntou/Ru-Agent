@@ -96,8 +96,12 @@ public sealed partial class ChatModelPickerViewModel
     {
         if (_advisorBackend is not { Length: > 0 } stored || _advisorModel is not { Length: > 0 } model)
             return (string.Empty, string.Empty);
-        return (listedBackends.FirstOrDefault(choice => SameBackend(choice, stored)) ?? stored, model);
+        return (ListedBackend(listedBackends, stored), model);
     }
+
+    /// <summary>The listed picker choice for a backend the Host stores normalized, or the value itself.</summary>
+    private static string ListedBackend(IEnumerable<string> listedBackends, string stored) =>
+        listedBackends.FirstOrDefault(choice => SameBackend(choice, stored)) ?? stored;
 
     internal string ProviderDisplayName(string backend) =>
         (_grouped?.CurrentDefinitions ?? ProviderGroupDefinitions.All)

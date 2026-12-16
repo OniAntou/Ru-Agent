@@ -2,11 +2,9 @@
 
 The main agent can delegate coding and research/review tasks. Users observe the task tree,
 attempts, pinned model/provider/protocol, reported usage and versioned results. The GUI can
-page or export results, and for a coding result it can open a read-only change review showing
-the proposed files, base-vs-workspace status and a bounded unified diff. Review never applies
-anything: the main agent remains the only actor allowed to call `agent_apply`. A review may
-also copy a bounded unified patch for the user's own Git/PR flow; Ru never pushes, commits or
-opens a pull request automatically. Send, Stop-child,
+page or export results; the main agent remains the only actor allowed to call `agent_apply`,
+and Ru never pushes, commits or opens a pull request automatically. The Host's read-only
+change review (below) has no desktop control. Send, Stop-child,
 Apply and child approval controls are not exposed to users. Ask the main agent to change a child
 task. Stopping the parent still stops its family, including detached children.
 
@@ -38,13 +36,13 @@ approvals govern a write. Errors:
 - `subagent_detached_interrupted`: the Host exited while the child was running after its
   parent had finished. Detached children do not survive a Host exit.
 - `subagent_apply_denied`: after a Host restart a later turn can still read a detached result
-  but can no longer apply it; the review and **Copy patch** remain available.
+  but can no longer apply it; the Host's read-only change review remains available.
 
 Asking the main agent to cancel a detached child, cancelling the parent run (the cancel
 endpoint also accepts a parent that already finished), deleting the chat, or exiting the Host
 stops it. A detached child gets no extra permission: it keeps the policy it was
 spawned with and fails closed on anything needing approval. A coding result's read-only
-change review and bounded patch export work the same way for detached children.
+change review works the same way for detached children.
 
 A detached child is labelled `background` in `/subagents` and the GUI task list, and the live
 `subagent.changed` hint carries `detached`. A later turn's `run_state` names the child's result
@@ -112,8 +110,27 @@ a model absent from all signed-in catalogs:
 
 The parent must explain these failures to the user and must not retry with a substitute.
 Selection refusal creates no workspace or child and does not require write reconciliation.
-Continuations preserve the original attempt selection even if settings or credentials change;
-a missing credential fails the pinned run instead of switching providers.
+Continuations preserve the previous attempt's selection even if settings or credentials change,
+unless the user chose the next attempt's model (below); a missing credential fails the pinned
+run instead of switching providers.
+
+### The next attempt's model
+
+The desktop app's subagent detail has a read-only composer drawn as the chat's: its message
+box never takes input and attaching, the context meter and sending stay disabled, since only the main agent messages a subagent, but its model and reasoning pickers
+choose what the child's **next** attempt is pinned with (ADR 0022 amendment,
+`PUT`/`DELETE /agent/v1/runs/{runId}/subagents/{agentId}/model`). The Host resolves the
+choice against the catalog of a provider with a stored sign-in when it is made, as a
+spawn-time model override is, so an unavailable model or effort is refused then
+(`subagent_model_unavailable_signed_in`, `model_unavailable`, `reasoning_unsupported`).
+Inherited history reaches the new model as provider-neutral context; provider-native
+continuation items replay only to the provider, protocol and model that produced them. The running attempt
+keeps its pin; the choice applies only if the main agent sends the child a follow-up, and
+picking the latest attempt's own model again drops it. A cancelled child (`subagent_canceled`), one with no attempt left
+(`subagent_attempt_limit`) or one whose root has ended without detaching it
+(`subagent_root_inactive`) cannot take a choice. The row shows it as `pending_model`, and
+each attempt reports the `reasoning_effort` it was pinned with (none for an attempt pinned
+before the Host recorded effort names), which the reasoning picker shows when nothing is pending.
 
 ## Execution and permissions
 
@@ -216,14 +233,9 @@ reported tokens, and the profile id. The detail reader keeps task/model/status i
 header and prioritizes Markdown. A single published result is a quiet version label;
 the picker appears only when multiple versions exist. The header's `…` menu contains
 the original task brief, run details (including start/end times) and Export result.
-A coding result shows **Review changes** next to its status. The review lists each file
-with its status and `+added −removed` counts and draws hunks with three context lines;
-a change too large to diff shows the proposed content and says so. **Copy patch** is offered
-only when both sides are complete text and the workspace still matches the captured base
-(never for binary, truncated, already-applied or diverged files). The patch preserves the
-file's line endings and a missing final newline, and a deletion targets `/dev/null`, so it
-applies with `git apply` when saved byte-for-byte. A patch for a CRLF file has mixed line
-endings by design; an editor that normalizes them on paste breaks it. The activity timeline follows the attempt that produced the
+A result shows its integration status under the conversation; the desktop app has no
+change-review control, since what a child proposed is the main agent's to integrate. The
+activity timeline follows the attempt that produced the
 selected result and is not re-read once that attempt has ended.
 
 Narrow windows expose a compact Subagents button beside the composer; opening it
@@ -241,8 +253,9 @@ stops once the root and every attempt are terminal (Refresh still works).
 ## Read-only interfaces and recovery
 
 HTTP exposes only `GET /agent/v1/runs/{runId}/subagents`,
-`GET /agent/v1/runs/{runId}/subagents/{agentId}` (optional `result_version`, `offset`, `limit`)
-and the read-only `GET /agent/v1/runs/{runId}/subagents/{agentId}/changes?result_version=N`.
+`GET /agent/v1/runs/{runId}/subagents/{agentId}` (optional `result_version`, `offset`, `limit`),
+the read-only `GET /agent/v1/runs/{runId}/subagents/{agentId}/changes?result_version=N` (no
+desktop caller) and the next attempt's model choice, `PUT`/`DELETE .../{agentId}/model`.
 Each child reports `detached`. Each attempt carries `created_at`, `admitted_at` and, once terminal, `ended_at`; these are
 fixed instants, so an idle snapshot keeps its `snapshot_id`. A list snapshot carries at most a
 4,096-character task preview; the full brief remains in the creating turn. In a change review a deleted

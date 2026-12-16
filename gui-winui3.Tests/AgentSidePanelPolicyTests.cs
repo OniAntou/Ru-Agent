@@ -130,10 +130,24 @@ public sealed class AgentSidePanelPolicyTests
     public void Width_clamp_handles_bounds_and_non_finite_values()
     {
         Assert.Equal(280, AgentSidePanelPolicy.ClampWidth(10));
-        Assert.Equal(560, AgentSidePanelPolicy.ClampWidth(9_999));
+        Assert.Equal(AgentSidePanelPolicy.MaximumWidth, AgentSidePanelPolicy.ClampWidth(99_999));
         Assert.Equal(420, AgentSidePanelPolicy.ClampWidth(420));
+        Assert.Equal(560, AgentSidePanelPolicy.ClampWidth(9_999, 560));
+        Assert.Equal(280, AgentSidePanelPolicy.ClampWidth(400, 100));
         Assert.Equal(AgentSidePanelPolicy.DefaultWidth, AgentSidePanelPolicy.ClampWidth(double.NaN));
         Assert.Equal(AgentSidePanelPolicy.DefaultWidth, AgentSidePanelPolicy.ClampWidth(double.PositiveInfinity));
+    }
+
+    [Fact]
+    public void Maximum_width_follows_the_window_and_keeps_room_for_the_chat()
+    {
+        // A wide window lets the panel grow until the chat keeps its minimum.
+        Assert.Equal(1920 - AgentSidePanelPolicy.MinimumChatWidth, AgentSidePanelPolicy.MaximumWidthFor(1920));
+        // No window allows less than the old fixed ceiling.
+        Assert.Equal(AgentSidePanelPolicy.BaseMaximumWidth, AgentSidePanelPolicy.MaximumWidthFor(1120));
+        Assert.Equal(AgentSidePanelPolicy.BaseMaximumWidth, AgentSidePanelPolicy.MaximumWidthFor(0));
+        Assert.Equal(AgentSidePanelPolicy.BaseMaximumWidth, AgentSidePanelPolicy.MaximumWidthFor(double.NaN));
+        Assert.Equal(AgentSidePanelPolicy.MaximumWidth, AgentSidePanelPolicy.MaximumWidthFor(100_000));
     }
 
     [Fact]

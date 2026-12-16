@@ -16,6 +16,8 @@ internal static class HarnessSqliteSchemaValidator
             ["agent_internal_runs"] = ["run_id", "root_run_id"],
             ["agent_subagent_families"] = ["root_run_id", "canceled"],
             ["agent_subagent_detached"] = ["agent_id"],
+            ["agent_run_reasoning_efforts"] = ["run_id", "reasoning_effort"],
+            ["agent_subagent_model_overrides"] = ["agent_id", "backend", "alias", "protocol", "base_uri", "model", "account", "request_options_json", "maximum_output_tokens", "model_label", "calling_mode", "context_window_tokens", "context_window_source", "context_window_version", "output_token_reserve", "reasoning_effort", "requested_at_utc"],
             ["agent_file_checkpoints"] = ["run_id", "path_key", "normalized_path", "first_order", "last_order", "before_sha256", "after_sha256", "content_state", "chain_broken", "content_length", "protection_version", "nonce", "ciphertext", "authentication_tag"],
             ["agent_file_checkpoint_gaps"] = ["run_id", "reason"],
             ["agent_subagent_scopes"] = ["run_id", "protection_version", "nonce", "ciphertext", "authentication_tag"],

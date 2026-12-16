@@ -62,9 +62,12 @@ public sealed partial class HeadlessCodingLoopTests
             var request = provider.Requests[0];
             Assert.Equal("read", request["tools"]![0]!["name"]!.GetValue<string>());
             Assert.Equal(System.Text.Json.JsonValueKind.Object, request["tools"]![0]!["input_schema"]!.GetValueKind());
-            // A new root run pins the session goal tool (ADR 0069); the pin itself never reaches the provider.
+            // A new root run pins the session goal (ADR 0069) and present (ADR 0070) tools; the pins
+            // themselves never reach the provider.
             Assert.True(pinned.Goal);
+            Assert.True(pinned.Present);
             Assert.Contains(request["tools"]!.AsArray(), tool => tool?["name"]?.GetValue<string>() == "goal");
+            Assert.Contains(request["tools"]!.AsArray(), tool => tool?["name"]?.GetValue<string>() == "present");
             Assert.DoesNotContain("_ru_", request.ToJsonString(), StringComparison.Ordinal);
             AssertNativeResults(provider.Requests[1], new HashSet<string>(StringComparer.Ordinal) { "toolu-read-b" }, "toolu-read-a", "toolu-read-b");
             AssertNativeResults(provider.Requests[2], new HashSet<string>(StringComparer.Ordinal), "toolu-write-a", "toolu-write-b", "toolu-write-c");

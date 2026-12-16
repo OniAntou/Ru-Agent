@@ -91,6 +91,49 @@ public sealed class GoalEndToEndTests
         Assert.False(refused.IsSuccessStatusCode);
     }
 
+    [Fact]
+    public void The_present_marker_is_removed_before_provider_options_and_read_back_from_the_pin()
+    {
+        var options = new JsonObject();
+        PresentPolicy.PinNew(options);
+        Assert.True(PresentPolicy.TakePinnedCapability(options));
+        Assert.False(options.ContainsKey(PresentPolicy.PinField));
+        Assert.True(PresentPolicy.IsPinned(Selection("{\"_ru_present_v1\":true}")));
+        Assert.False(PresentPolicy.IsPinned(Selection("{\"_ru_goal_v1\":true}")));
+    }
+
+    [Fact]
+    public async Task A_presented_workspace_file_becomes_a_deliverable_row_without_its_content()
+    {
+        var steps = new Queue<AssistantStep>();
+        steps.Enqueue(Call("present", """{"path":"out/summary.md","description":"The summary you asked for"}"""));
+        steps.Enqueue(Reply("presented"));
+
+        using var tmp = TempWorkspace.Create();
+        Directory.CreateDirectory(System.IO.Path.Combine(tmp.Path, "out"));
+        File.WriteAllText(System.IO.Path.Combine(tmp.Path, "out", "summary.md"), "secret-body-text");
+        using var factory = new BackendWebApplicationFactory(
+            dataPaths: tmp.DataPaths,
+            modelStepRunner: new ScriptedStepRunner(steps),
+            configureServices: services =>
+            {
+                services.RemoveAll<IAgentRunModelMetadataResolver>();
+                services.AddSingleton<IAgentRunModelMetadataResolver>(new GoalPinnedMetadata());
+            });
+        using var client = factory.CreateAuthenticatedClient();
+        var runId = await RunToCompletionAsync(client, await CreateSessionAsync(client), tmp.Path, "show me the summary");
+
+        var body = await client.GetStringAsync($"/agent/v1/runs/{runId}/activities");
+        using var document = JsonDocument.Parse(body);
+        var row = document.RootElement.GetProperty("activities").EnumerateArray()
+            .Single(activity => activity.GetProperty("kind").GetString() == "deliverable");
+        Assert.Equal("completed", row.GetProperty("state").GetString());
+        Assert.Equal("summary.md", row.GetProperty("file_name").GetString());
+        Assert.Equal("out/summary.md", row.GetProperty("relative_path").GetString());
+        Assert.Equal("The summary you asked for", row.GetProperty("detail").GetString());
+        Assert.DoesNotContain("secret-body-text", await client.GetStringAsync($"/agent/v1/runs/{runId}/events"), StringComparison.Ordinal);
+    }
+
     private static AssistantStep Call(string tool, string arguments) => new(
         null,
         [new ModelToolCall("provider_call_" + Guid.NewGuid().ToString("N")[..8], tool, "1.0.0", JsonDocument.Parse(arguments).RootElement)],
@@ -169,7 +212,7 @@ public sealed class GoalEndToEndTests
     private sealed class GoalPinnedMetadata : IAgentRunModelMetadataResolver
     {
         public Task<AgentRunModelMetadata> ResolveAsync(RunId runId, CancellationToken cancellationToken) =>
-            Task.FromResult(new AgentRunModelMetadata("scripted", "openai_responses", 128_000, "test", "1", 8_192, Goal: true));
+            Task.FromResult(new AgentRunModelMetadata("scripted", "openai_responses", 128_000, "test", "1", 8_192, Goal: true, Present: true));
     }
 
     private sealed class ScriptedStepRunner(Queue<AssistantStep> steps) : IModelStepRunner

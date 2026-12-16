@@ -13,6 +13,35 @@ public static partial class AgentCliParser
         return Success(new RpcCommand());
     }
 
+    private static AgentCliParseResult ParseAcp(string[] args)
+    {
+        var preset = "standard";
+        var trust = false;
+        var confirm = false;
+        for (var index = 2; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--preset" when index + 1 < args.Length:
+                    if (!RuAgent.Protocol.Harness.AgentPolicyProfileCatalog.TryNormalizePresetInput(args[++index], out preset))
+                        return Fail("invalid_preset", "preset must be plan, standard, or full_access.");
+                    break;
+                case "--trust-workspace":
+                    trust = true;
+                    break;
+                case "--confirm-full-access":
+                    confirm = true;
+                    break;
+                default:
+                    return Fail("unknown_switch", $"agent acp does not accept '{args[index]}'.");
+            }
+        }
+
+        if (preset == "full_access" && !confirm)
+            return Fail("full_access_confirmation_required", "--preset full_access needs --confirm-full-access.");
+        return Success(new AcpCommand(preset, trust, confirm));
+    }
+
     private static AgentCliParseResult ParseSession(string[] args, int startIndex)
     {
         if (args.Length <= startIndex)

@@ -120,6 +120,7 @@ public static class Program
                 DispatchCommandCommand dispatch => await commands.DispatchCommandAsync(dispatch, cts.Token).ConfigureAwait(false),
                 ChatCommand chat => await commands.ChatAsync(chat, cts.Token).ConfigureAwait(false),
                 RpcCommand rpc => await commands.RpcAsync(rpc, cts.Token).ConfigureAwait(false),
+                AcpCommand acp => await commands.AcpAsync(acp, cts.Token).ConfigureAwait(false),
                 SessionListCommand slist => await commands.SessionListAsync(slist, cts.Token).ConfigureAwait(false),
                 SessionHistoryCommand shistory => await commands.SessionHistoryAsync(shistory, cts.Token).ConfigureAwait(false),
                 SessionSearchCommand ssearch => await commands.SessionSearchAsync(ssearch, cts.Token).ConfigureAwait(false),
@@ -212,5 +213,6 @@ public static class Program
         Console.Error.WriteLine("  agent policy remove <rule-id>");
         Console.Error.WriteLine("  agent command <run-id> \"/help|/skills|/compact ...|/skill ...|/tasks ...\" [--json]");
         Console.Error.WriteLine("  agent rpc # stdio JSON-RPC 2.0 bridge for external tools");
+        Console.Error.WriteLine("  agent acp [--preset plan|standard|full_access] [--confirm-full-access] [--trust-workspace] # Agent Client Protocol server on stdio");
     }
 }

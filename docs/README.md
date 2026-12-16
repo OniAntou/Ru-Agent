@@ -31,6 +31,7 @@ Task-oriented pages for people using Ru; start here before the reference materia
 - [Long runs and their ceilings](operations/long-runs.md)
 - [Agent performance diagnostics and offline benchmark](operations/agent-performance.md)
 - [The stdio RPC bridge](operations/rpc.md)
+- [The ACP server](operations/acp.md)
 - [TypeScript SDK for the bridge](../sdk/ru-agent/README.md)
 - [TUI known limitations and debugging](operations/tui-known-limitations.md)
 - [Provider catalogs and model-specific reasoning](operations/provider-catalog.md)
@@ -103,6 +104,7 @@ Task-oriented pages for people using Ru; start here before the reference materia
 - [A durable session goal](adr/0069-a-durable-session-goal.md)
 - [`present` declares a workspace file for the user](adr/0070-present-declares-a-workspace-file.md)
 - [Session references in a prompt](adr/0071-session-references-in-a-prompt.md)
+- [An ACP server on stdio](adr/0072-an-acp-server-on-stdio.md)
 
 Git history is the recovery source for removed dated plans, specifications,
 reviews and verification records.

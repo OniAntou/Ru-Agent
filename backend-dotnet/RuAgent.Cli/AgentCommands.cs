@@ -113,6 +113,18 @@ public sealed partial class AgentCommands : IDisposable
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The ACP server (ADR 0072). Its run starter writes to stderr only, so stdout carries
+    /// nothing but protocol frames.
+    /// </summary>
+    public Task<int> AcpAsync(AcpCommand cmd, CancellationToken cancellationToken)
+    {
+        var starter = new RunStarter(_sessionClient, _agentClient, _err, _err, _settingsClient);
+        var host = new Acp.AcpHttpHost(_sessionClient, _agentClient, _sseClient, starter,
+            new Acp.AcpOptions(cmd.Preset, cmd.TrustWorkspace, cmd.ConfirmFullAccess));
+        return new Acp.AcpServer(_in, _out, _err, host).RunAsync(cancellationToken);
+    }
+
     public async Task<int> RpcAsync(RpcCommand cmd, CancellationToken cancellationToken)
     {
         var runBridge = new Rpc.RpcRunBridge(

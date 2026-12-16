@@ -122,7 +122,8 @@ stream. There is no public WebSocket and no second text-generation transport.
 External tools get a local-only stdio surface: `ru agent rpc` speaks JSON-RPC
 2.0 over stdin/stdout, resolving the same `runtime_descriptor.json` and bearer
 token and reusing the same HTTP/SSE clients as the CLI. It adds no HTTP route
-and opens no transport beyond stdio; the TypeScript SDK at
+and opens no transport beyond stdio. `ru agent acp` ([ADR 0072](../adr/0072-an-acp-server-on-stdio.md))
+is the same kind of client for editors that speak the Agent Client Protocol. The TypeScript SDK at
 [`sdk/ru-agent`](../../sdk/ru-agent/README.md) wraps the bridge with typed
 host-status, session, run, subagent and policy handles.
 

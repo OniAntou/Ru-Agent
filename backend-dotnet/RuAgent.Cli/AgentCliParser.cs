@@ -26,6 +26,7 @@ public enum CliCommandKind
     SessionRewind,
     SessionDelete,
     Rpc,
+    Acp,
 }
 
 public enum ApprovalScope
@@ -158,6 +159,13 @@ public sealed record SessionDeleteCommand(
 
 public sealed record RpcCommand() : AgentCommand(CliCommandKind.Rpc, Json: false);
 
+/// <summary>
+/// `agent acp [--preset plan|standard|full_access] [--confirm-full-access] [--trust-workspace]`: an
+/// ACP server on stdio (ADR 0072). The flags are the only source of its runs' preset and trust.
+/// </summary>
+public sealed record AcpCommand(string Preset, bool TrustWorkspace, bool ConfirmFullAccess)
+    : AgentCommand(CliCommandKind.Acp, Json: false);
+
 public sealed record AgentCliParseResult(
     bool Success,
     AgentCommand? Command,
@@ -242,6 +250,7 @@ public static partial class AgentCliParser
             "chat" or "repl" => ParseChat(args, 2),
             "session" => ParseSession(args, 2),
             "rpc" => ParseRpc(args),
+            "acp" => ParseAcp(args),
             _ => Fail("unknown_subcommand", $"Unknown agent subcommand '{sub}'.")
         };
     }

@@ -64,7 +64,7 @@ public sealed class SessionReferenceTests
 
         Assert.True(System.Text.Encoding.UTF8.GetByteCount(rendered) <= SessionReferences.MaximumBytes);
         using var json = JsonDocument.Parse(rendered.Split('\n')[2]);
-        Assert.Equal(40, json.RootElement.GetProperty("turns_total").GetInt32());
+        Assert.Equal(40, json.RootElement.GetProperty("turns_read").GetInt32());
         var included = json.RootElement.GetProperty("turns_included").GetInt32();
         Assert.InRange(included, 1, SessionReferences.MaximumTurns - 1);
         Assert.Equal(40 - included, json.RootElement.GetProperty("turns_omitted").GetInt32());
@@ -93,6 +93,12 @@ public sealed class SessionReferenceTests
         Assert.Contains("We chose PostgreSQL for the ledger.", reference.Content, StringComparison.Ordinal);
         Assert.DoesNotContain(context, entry => entry.Role == ModelContextRole.System
             && entry.Content?.Contains("PostgreSQL", StringComparison.Ordinal) == true);
+
+        // The next run of the target session reads the earlier turn through its history, not the
+        // copy again: the text handoff does not carry a reference (ADR 0071).
+        runner.Replies.Enqueue("ok again");
+        await RunToCompletionAsync(client, target, tmp.Path, "and now?");
+        Assert.DoesNotContain(runner.Contexts.Last(), entry => entry.Content?.Contains("[session_reference ", StringComparison.Ordinal) == true);
 
         // The source moving on later does not change what this run recorded.
         runner.Replies.Enqueue("Switched to SQLite.");

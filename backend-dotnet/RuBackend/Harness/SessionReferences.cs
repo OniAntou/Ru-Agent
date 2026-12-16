@@ -108,9 +108,12 @@ internal static partial class SessionReferences
             session_id = document.Id,
             title = Clip(document.Title, 200),
             captured_at = capturedAt.ToUniversalTime().ToString("O"),
-            turns_total = total,
+            // Counts over the history read: the store reads a bounded tail of a long session, and
+            // older_messages_not_read says how many messages before that tail were never read.
+            turns_read = total,
             turns_included = turns.Count,
             turns_omitted = total - turns.Count,
+            older_messages_not_read = Math.Max(0, document.MessageOffset),
             turns = turns.Select(turn => new { user = turn.User, assistant = turn.Assistant }),
         }, Json).Replace("<", "\\u003c", StringComparison.Ordinal).Replace(">", "\\u003e", StringComparison.Ordinal);
         return $"[session_reference id={document.Id} untrusted=true]\n{Warning}\n{body}\n{Close}";

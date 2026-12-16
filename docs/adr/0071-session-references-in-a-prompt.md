@@ -37,8 +37,9 @@ conversation, framed as untrusted background, and records that copy with the mes
    - The newest 32 turns of the session's user and assistant text, through the same turn
      selection as a run's own history. Tool calls, results, reasoning and images are not
      included. A message over 8,000 characters keeps its head and tail with an omission line.
-   - One reference is at most 64 KiB of UTF-8: older turns are dropped first, and the copy
-     counts the turns it holds and the turns it left out.
+   - One reference is at most 64 KiB of UTF-8: older turns are dropped first. The copy counts
+     the turns it read, holds and left out, and how many older messages the session store did
+     not read (it reads a bounded tail of a long session).
    - The copy is taken when the run is created. Later changes to the source, its rewind or
      its deletion never change it.
 4. **The model reads it as untrusted background in the user role.**
@@ -50,9 +51,11 @@ conversation, framed as untrusted background, and records that copy with the mes
      one compact JSON line, and `[/session_reference]` on its own line. A JSON line holds no
      newline and `<`, `>` are escaped, so the source text cannot close the frame or forge a tag.
    - It grants nothing: no path, tool, approval, preset or provider comes from a reference.
-5. **Later runs.** A run that continues the referencing run natively (ADR 0049) replays the
-   copy as that run sent it. The text handoff does not carry it: later runs see the reply the
-   model gave with it, not the copy.
+5. **Later runs.** The text handoff does not carry the copy: a later run sees the referencing
+   prompt and the reply the model gave with it, not the copy. A run that continues the
+   referencing run natively (ADR 0049) replays that run's context entries, the copy included.
+   A retried run creation resolves its mentions again, so a retry after a source was deleted
+   is refused rather than replayed, as a `/skill` prompt's is.
 6. **A model fallback (ADR 0066) reuses the failed run's copies** in order and resolves
    nothing again, so the fallback answers over the same background even if a source changed
    or was deleted since.

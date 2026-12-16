@@ -212,7 +212,7 @@ the Host resolves every mention or refuses the run (`session_reference_not_found
 `SessionReference` payload per source: the newest turns of its user and assistant text, at
 most 64 KiB, framed as `[session_reference id=… untrusted=true]` with a fixed warning and a
 single JSON line. The payload binds to the user role, is model-only and is frozen with the
-run; a native continuation replays it, the text handoff does not, and a model fallback
+run; the text handoff does not carry it, a native continuation replays it, and a model fallback
 copies the failed run's references instead of reading the sources again.
 
 ## Provider usage anchors

@@ -190,6 +190,27 @@ public sealed partial class AgentRunIdempotencyTests
         Assert.Single(images!);
     }
 
+    [Fact]
+    public async Task Fallback_reads_the_session_snapshot_its_failed_run_took()
+    {
+        using var tmp = TempWorkspace.Create();
+        using var factory = FallbackFactory(tmp, new Candidates());
+        using var client = factory.CreateAuthenticatedClient();
+        var session = await CreateSessionAsync(client);
+        var referenced = await CreateSessionAsync(client);
+        var failed = await CreateFailedRunAsync(factory, client, session, tmp.Path, "provider_quota_exhausted",
+            [new ModelFallbackCandidate(new RunProviderIntent("Anthropic", "model-b"))],
+            withImage: false, sourceSeesImages: false, prompt: $"continue @session:{referenced}");
+        var snapshot = await ReadPayloadTextAsync(factory, failed, HarnessPayloadKind.SessionReference);
+
+        // Deleted since: re-reading would refuse the fallback or hand it different background (ADR 0071).
+        using (var deleted = await client.DeleteAsync($"/sessions/{referenced}")) deleted.EnsureSuccessStatusCode();
+        using var created = await PostFallbackAsync(client, session, tmp.Path, failed, "reference-key");
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var fallbackRun = new RunId((await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("run_id").GetString()!);
+        Assert.Equal(snapshot, await ReadPayloadTextAsync(factory, fallbackRun, HarnessPayloadKind.SessionReference));
+    }
+
     private static BackendWebApplicationFactory FallbackFactory(TempWorkspace tmp, IModelFallbackCandidates candidates) =>
         new(dataPaths: tmp.DataPaths, configureServices: services =>
         {
@@ -213,11 +234,11 @@ public sealed partial class AgentRunIdempotencyTests
 
     private static async Task<RunId> CreateFailedRunAsync(BackendWebApplicationFactory factory, HttpClient client,
         string session, string workspace, string terminalCode, ModelFallbackCandidate[] chain,
-        bool withImage, bool sourceSeesImages)
+        bool withImage, bool sourceSeesImages, string prompt = "repeat this request")
     {
         using var created = await client.PostAsJsonAsync("/agent/v1/runs/selected", new
         {
-            session_id = session, workspace_path = workspace, prompt = "repeat this request", preset = "standard",
+            session_id = session, workspace_path = workspace, prompt, preset = "standard",
             idempotency_key = "origin-" + Guid.NewGuid().ToString("N"),
             image_attachments = withImage ? new[] { Png } : null,
             provider_selection = new { backend = "OpenAI", model = "model-a" },

@@ -310,6 +310,23 @@ public sealed class AgentRunCreationService
         if (skillInvocation.Code is not null)
             return BoundedError(400, skillInvocation.Code, skillInvocation.Message ?? "Skill invocation failed.");
 
+        // Sessions the user named with @session:<id> (ADR 0071). A fallback run repeats the
+        // snapshots its failed run took, so it answers the same request over the same background.
+        IReadOnlyList<string> sessionReferences;
+        if (fallbackPlan is not null)
+        {
+            sessionReferences = fallbackPlan.SessionReferences ?? [];
+        }
+        else
+        {
+            var references = await SessionReferences.ResolveAsync(prompt, sessionIdRaw, _sessions,
+                _subagentGuard.IsInternalSessionAsync, now, cancellationToken).ConfigureAwait(false);
+            if (references.Code is not null)
+                return BoundedError(references.Code == "session_reference_not_found" ? 404 : 400, references.Code,
+                    references.Message ?? "Session reference failed.");
+            sessionReferences = references.Snapshots;
+        }
+
         // Before anything of the run is written, so a refused prompt leaves no run behind.
         if (_lifecycleHooks is not null
             && await _lifecycleHooks.SubmitPromptAsync(prompt, sessionIdRaw, canonicalWorkspacePath, isTrusted, policySnapshot.Preset, cancellationToken)
@@ -349,6 +366,16 @@ public sealed class AgentRunCreationService
             events.Add(new HarnessEventIntent(_ids.NewEventId(), HarnessEventKind.RunNoteAdded,
                 payloadId: skillPayload.PayloadId, safeCode: "skill_invoked"));
         }
+        var referencePayloads = new List<HarnessPayloadIntent>(sessionReferences.Count);
+        foreach (var reference in sessionReferences)
+        {
+            var bytes = Encoding.UTF8.GetBytes(reference);
+            var payload = new HarnessPayloadIntent(_ids.NewPayloadId(), HarnessPayloadKind.SessionReference,
+                HarnessPayloadAudience.ModelContext, HarnessPayloadEncoding.Utf8Text, SessionReferences.MaximumBytes, bytes);
+            referencePayloads.Add(payload);
+            events.Add(new HarnessEventIntent(_ids.NewEventId(), HarnessEventKind.RunNoteAdded,
+                payloadId: payload.PayloadId, safeCode: SessionReferences.NoteSafeCode));
+        }
         // Tells the fallback model why it answers a request another model started (ADR 0066).
         HarnessPayloadIntent? fallbackNotePayload = null;
         if (fallbackPlan is not null)
@@ -378,6 +405,7 @@ public sealed class AgentRunCreationService
 
         var payloads = new List<HarnessPayloadIntent> { promptPayload };
         if (skillPayload is not null) payloads.Add(skillPayload);
+        payloads.AddRange(referencePayloads);
         if (fallbackNotePayload is not null) payloads.Add(fallbackNotePayload);
 
         if (hasImages)

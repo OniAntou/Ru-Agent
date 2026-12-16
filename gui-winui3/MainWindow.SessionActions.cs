@@ -198,6 +198,26 @@ namespace RuApp
         /// three figures per run that wanted tabular space. It reads as a panel, so it
         /// opens as one.
         /// </summary>
+        /// <summary>
+        /// Copies <c>@session:&lt;id&gt;</c>: pasted into another chat's message, the Host gives that
+        /// run a read-only copy of this conversation as background (ADR 0071).
+        /// </summary>
+        private void OnSessionCopyReferenceClick(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.Tag is not string id || string.IsNullOrWhiteSpace(id)) return;
+            try
+            {
+                var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                package.SetText(SessionReferenceText.For(id));
+                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+            }
+            catch (Exception ex)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[MainWindow] Copy session reference failed: {ex.GetType().Name}");
+                SetSessionActionError("Could not copy the session reference");
+            }
+        }
+
         private async void OnSessionUsageClick(object sender, RoutedEventArgs e)
         {
             try

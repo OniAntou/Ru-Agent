@@ -204,6 +204,17 @@ references and folds the dropped count into one notice. The runtime loop enables
 only for provider-backed runs, so scripted and development seams keep their
 deterministic prompt.
 
+## Session references
+
+A run's prompt can name other root sessions as `@session:<id>` (ADR 0071). At run creation
+the Host resolves every mention or refuses the run (`session_reference_not_found`,
+`session_reference_self`, `session_reference_limit`, at most three), then stores one
+`SessionReference` payload per source: the newest turns of its user and assistant text, at
+most 64 KiB, framed as `[session_reference id=… untrusted=true]` with a fixed warning and a
+single JSON line. The payload binds to the user role, is model-only and is frozen with the
+run; a native continuation replays it, the text handoff does not, and a model fallback
+copies the failed run's references instead of reading the sources again.
+
 ## Provider usage anchors
 
 The Generation Kernel may increase a heuristic input estimate using observed

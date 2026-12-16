@@ -166,6 +166,10 @@ public sealed partial class HarnessPayloadStore
                 16 * 1024,
                 HarnessPayloadAudience.ModelContext,
                 [HarnessPayloadEncoding.Utf8Text]),
+            [HarnessPayloadKind.SessionReference] = new(
+                64 * 1024,
+                HarnessPayloadAudience.ModelContext,
+                [HarnessPayloadEncoding.Utf8Text]),
             [HarnessPayloadKind.SkillInvocation] = new(
                 512 * 1024,
                 HarnessPayloadAudience.ModelContext,

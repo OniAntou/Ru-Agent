@@ -263,6 +263,9 @@
                                 <MenuFlyout AreOpenCloseAnimationsEnabled="False" Opening="OnSessionMenuOpening" Closed="OnSessionMenuClosed">
                                     <MenuFlyoutSubItem Text="Move to" Tag="{x:Bind Id}"/>
                                     <MenuFlyoutSeparator/>
+                                    <MenuFlyoutItem Text="Copy reference"
+                                                    Click="OnSessionCopyReferenceClick"
+                                                    Tag="{x:Bind Id}" />
                                     <MenuFlyoutItem x:Name="SessionUsageItem"
                                                     Text="Session usage"
                                                     Click="OnSessionUsageClick"

@@ -270,6 +270,8 @@ public sealed partial class HarnessPayloadStore
                 break;
             case HarnessPayloadKind.RuntimeContextSnapshot:
             case HarnessPayloadKind.SkillInvocation:
+            // Another session's text is background the user supplied, never system authority (ADR 0071).
+            case HarnessPayloadKind.SessionReference:
                 role = ModelContextRole.User;
                 entryKind = ModelContextEntryKind.Text;
                 break;

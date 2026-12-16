@@ -29,6 +29,12 @@ public enum HarnessPayloadKind
     /// <see cref="UserImage"/>.
     /// </summary>
     SteerImage = 20,
+
+    /// <summary>
+    /// A frozen, framed copy of another session named in the run's prompt (ADR 0071). The model
+    /// reads it in the user role, as untrusted background; clients never receive it.
+    /// </summary>
+    SessionReference = 21,
 }
 
 [Flags]
@@ -155,6 +161,7 @@ public sealed record HarnessPayloadIntent
         }
 
         if (kind is HarnessPayloadKind.ModelContextNote or HarnessPayloadKind.RuntimeContextSnapshot or HarnessPayloadKind.SkillInvocation
+                or HarnessPayloadKind.SessionReference
             && (audience != HarnessPayloadAudience.ModelContext
                 || encoding != HarnessPayloadEncoding.Utf8Text))
         {

@@ -17,7 +17,8 @@ public sealed record ModelFallbackPlan(
     WorkspaceId WorkspaceId,
     string Prompt,
     IReadOnlyList<string> Images,
-    string? ReasoningEffort = null);
+    string? ReasoningEffort = null,
+    IReadOnlyList<string>? SessionReferences = null);
 
 /// <summary>Whether a fallback model can be pinned now: signed in and listed by its provider.</summary>
 public interface IModelFallbackCandidates
@@ -98,7 +99,8 @@ public sealed class ModelFallbackPlanner(
             return (new ModelFallbackPlan(record, target, run.WorkspaceId,
                 await ReadPromptAsync(runId, ct).ConfigureAwait(false),
                 await ReadImagesAsync(runId, ct).ConfigureAwait(false),
-                ModelFallbackPolicy.EffortFor(pin, target)), null);
+                ModelFallbackPolicy.EffortFor(pin, target),
+                await ReadSessionReferencesAsync(runId, ct).ConfigureAwait(false)), null);
         }
 
         if (pin is null || pin.Remaining.Count == 0)
@@ -118,7 +120,7 @@ public sealed class ModelFallbackPlanner(
                 pin.Remaining.Skip(index + 1).ToArray());
             var prompt = await ReadPromptAsync(runId, ct).ConfigureAwait(false);
             return (new ModelFallbackPlan(fallback, candidate.Intent, run.WorkspaceId, prompt, images,
-                candidate.ReasoningEffort ?? "default"), null);
+                candidate.ReasoningEffort ?? "default", await ReadSessionReferencesAsync(runId, ct).ConfigureAwait(false)), null);
         }
 
         return Refuse(409, ModelFallbackPolicy.ExhaustedCode, "No model left in the fallback chain can be used now.");
@@ -144,6 +146,22 @@ public sealed class ModelFallbackPlanner(
         if (ids.Count == 0) return string.Empty;
         var content = await payloads.ReadForModelAsync(runId, ids[0], ct).ConfigureAwait(false);
         return Encoding.UTF8.GetString(content.Plaintext.Span);
+    }
+
+    /// <summary>
+    /// The session snapshots the failed run took (ADR 0071), in order: the fallback run reads the
+    /// same background, not a newer or missing copy of a session that changed since.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> ReadSessionReferencesAsync(RunId runId, CancellationToken ct)
+    {
+        var ids = await payloads.ListPayloadIdsAsync(runId, HarnessPayloadKind.SessionReference, ct).ConfigureAwait(false);
+        var references = new List<string>(ids.Count);
+        foreach (var id in ids)
+        {
+            var content = await payloads.ReadForModelAsync(runId, id, ct).ConfigureAwait(false);
+            references.Add(Encoding.UTF8.GetString(content.Plaintext.Span));
+        }
+        return references;
     }
 
     /// <summary>The images the failed run's own prompt carried; a steer's images stay with its run.</summary>

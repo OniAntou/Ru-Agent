@@ -28,7 +28,8 @@ public sealed partial class ChatView
         UpdateWorkspaceChip();
 
         bool showHero = !hasMessages;
-        if (showHero && !_welcomeHeroEntrancePlayed)
+        SetComposerCentered(showHero);
+        if (showHero && _welcomeHeroVisible && !_welcomeHeroEntrancePlayed)
         {
             // First paint: the hero is already visible, so play the authored
             // entrance instead of treating this as a state change.
@@ -177,6 +178,11 @@ public sealed partial class ChatView
             {
                 WelcomeHeroPanel.Visibility = Visibility.Collapsed;
                 WelcomeHeroPanel.Opacity = 1;
+                if (WelcomeHeroSlide is not null)
+                {
+                    WelcomeHeroSlide.Y = 0;
+                }
+
                 NormalizeWelcomeHeroElements();
             }
         };

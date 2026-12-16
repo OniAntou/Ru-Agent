@@ -808,7 +808,8 @@
                            FontSize="{StaticResource RuFontSize30}"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource RuInkBrush}"
-                           HorizontalAlignment="Left"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
                            TextWrapping="Wrap" />
 
                 <!--
@@ -819,6 +820,7 @@
                 <Grid x:Name="WelcomeSetupRow"
                             ColumnDefinitions="*,Auto"
                             ColumnSpacing="8"
+                            HorizontalAlignment="Center"
                             Visibility="{x:Bind ModelSelection.NeedsProviderSetup, Mode=OneWay}">
                     <TextBlock Text="Choose a provider and add its API key to start."
                                TextWrapping="Wrap"
@@ -1024,6 +1026,9 @@
               Padding="0,8,0,24"
               VerticalAlignment="Bottom"
               HorizontalAlignment="Stretch">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="InputContainerSlide" />
+            </Grid.RenderTransform>
             <!--
               Prompt slot: the approval, question and trust cards sit above the
               composer instead of floating over it. The card is inside the input

@@ -250,6 +250,7 @@ namespace RuApp.Views
         private void OnRootGridSizeChanged(object sender, SizeChangedEventArgs e)
         {
             ApplyInputWidth();
+            ApplyComposerPlacement();
         }
 
         private void OnChatViewLoaded(object sender, RoutedEventArgs e)

@@ -43,6 +43,31 @@ public sealed class WelcomeHeroMotionTests
     }
 
     [Fact]
+    public void An_empty_chat_centers_the_composer_with_the_workspace_chip_above_it()
+    {
+        var document = GuiSource.Xml("Views", "ChatView.xaml");
+        var chip = GuiSource.Require(document, "WorkspaceChipButton");
+        var composer = GuiSource.Require(document, "InputBorder");
+        Assert.True(chip.IsBefore(composer));
+        Assert.Equal("Center", GuiSource.AttributeValue(GuiSource.Require(document, "WelcomeTitleText"), "TextAlignment"));
+
+        var code = GuiSource.ViewText("ChatView");
+        Assert.Contains(
+            "SetComposerCentered(showHero)",
+            GuiSource.MethodBody(code, "UpdateWelcomeHero"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "UiTiming.AnimationsEnabled",
+            GuiSource.MethodBody(code, "SetComposerCentered"),
+            StringComparison.Ordinal);
+        // A minimum, so a long draft or a prompt card grows the row instead of clipping.
+        Assert.Contains(
+            "RowDefinitions[2].MinHeight",
+            GuiSource.MethodBody(code, "ApplyComposerPlacement"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_hero_motion_is_bounded_and_reduced_motion_aware()
     {
         var code = GuiSource.ViewText("ChatView");

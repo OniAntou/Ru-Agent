@@ -773,7 +773,10 @@ shortcuts sheet share; the composer still carries no permission control.
 global rules once and project rules per workspace the user has sessions in, keeps its
 rows when a read fails, and only removes rules. `ChatComposerViewModel` keeps an
 accepted send until its run starts, so a declined workspace-trust prompt returns the
-message to the composer instead of losing it. The empty chat links to Models &
+message to the composer instead of losing it. An empty chat centers the greeting and
+the composer as one group, the workspace chip above the composer; the first message docks
+the composer at the bottom with a transform-only slide, skipped when animations are off
+(`ChatView.ComposerPlacement.cs`). The empty chat links to Models &
 Providers while `ChatModelPickerViewModel.NeedsProviderSetup` is true. The composer
 shows no permission notice; the conversation header reports the preset.
 `ViewModelBindingContractTests` checks that each `{x:Bind ViewModel.X}`,

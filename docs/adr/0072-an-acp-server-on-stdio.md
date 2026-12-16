@@ -34,8 +34,11 @@ authority, no silent substitution, explicit scoped approvals, and no authority f
 2. **Preset and trust come from the spawn, never from the client.** `--preset
    plan|standard|full_access` (default `standard`), `--trust-workspace` and
    `--confirm-full-access` are read once at start; `full_access` without the confirm flag is
-   refused before the server starts. An untrusted workspace refuses the prompt with
-   `workspace_trust_required`. Nothing in a session or prompt can widen them.
+   refused before the server starts. The client chooses each session's `cwd`: with
+   `--trust-workspace` the server trusts whatever folder that is on first use, exactly as
+   `ru agent run --trust-workspace` does; without it an untrusted folder refuses the prompt
+   with `workspace_trust_required`. Nothing in a session or prompt can change the preset or
+   approve a tool call.
 3. **Only what is wired is advertised.** `initialize` answers protocol version 1, no
    authentication methods, `loadSession: false`, text-only prompts and no MCP transports.
    The methods are `initialize`, `authenticate` (a no-op), `session/new`, `session/prompt`
@@ -53,6 +56,9 @@ authority, no silent substitution, explicit scoped approvals, and no authority f
    its events, and answers `session/prompt` when the run ends:
    - each committed reply (`model.step_completed` with assistant text) is an
      `agent_message_chunk`; a suppressed reply (`*_advised`) is never shown;
+   - what the model says beside a tool call (its narration row) is also an
+     `agent_message_chunk`, once per step. It travels on the transient stream, so a client
+     that falls far behind can miss it; the final reply is durable;
    - each tool activity row is a `tool_call` when first seen and a `tool_call_update` when
      its state changes (`in_progress`, `pending`, `completed`, `failed`), with a generic
      kind (`read`, `search`, `edit`, `execute`, `fetch`, `other`) and a short title;
@@ -60,18 +66,24 @@ authority, no silent substitution, explicit scoped approvals, and no authority f
    - `completed` ends with `end_turn`; a run cancelled after `session/cancel` ends with
      `cancelled`; a failed, cancelled or interrupted run otherwise answers a JSON-RPC error
      whose `data.code` is the run's terminal code. A model fallback (ADR 0066) is not
-     followed: the prompt reports the failure with its code.
+     followed: a fallback is a new run a client asks for (`fallback_of_run_id`), so the
+     prompt reports the failure with its code and the client may send a new prompt.
 6. **A permission question is one-shot.** An `approval.requested` event becomes
    `session/request_permission` with exactly two options, `allow-once` and `reject-once`.
    Only a selected `allow-once` approves (`allow_once`); a rejection, an unknown option, a
    cancelled outcome or an error response denies. No ACP answer is ever remembered as a
-   grant. The question's `toolCallId` is the approval id, because the safe event carries no
-   tool call id.
+   grant. The question carries the reason in plain words. The safe event names no tool
+   call, so the question is tied to the tool row that waits when exactly one does (its id
+   and title, the command or file); otherwise it stands on its own under the approval id.
 7. **States that need a person end the prompt.** ACP has no way to carry Ru's `ask_user`
    question or a reconciliation review, so `input.requested` cancels the run and answers
    `input_unsupported`, and `reconciliation.required` cancels it and answers
    `reconciliation_required`, instead of waiting forever.
-8. **Cancellation and shutdown settle every prompt.** `session/cancel` cancels the run and
+8. **A prompt never leaves its run working.** A prompt answered with an error while its run
+   has not ended (a failed read, an approval the Host refused, an event stream that ends
+   four times in a row without bringing anything) cancels the run first. A stream that
+   drops is resumed from the last handled event, so an event in flight is handled again.
+9. **Cancellation and shutdown settle every prompt.** `session/cancel` cancels the run and
    releases an open permission question as denied without approving anything. When stdin
    closes, every running prompt's run is cancelled, open questions are released, and each
    prompt is answered before the server exits.

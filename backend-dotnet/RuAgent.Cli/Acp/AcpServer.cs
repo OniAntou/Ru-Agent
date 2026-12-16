@@ -251,7 +251,19 @@ public sealed class AcpServer
             var runId = await _host.StartRunAsync(session.Id, session.Cwd, prompt, ct).ConfigureAwait(false);
             if (await session.AttachRunAsync(runId, _host).ConfigureAwait(false))
                 return Stop("cancelled");
-            return await FollowRunAsync(session, runId, ct).ConfigureAwait(false);
+            var follow = new RunFollow(runId);
+            try
+            {
+                return await FollowRunAsync(session, follow, ct).ConfigureAwait(false);
+            }
+            catch when (!follow.Ended)
+            {
+                // The prompt is answered while its run still works (a failed read, an approval
+                // the Host refused, shutdown): stop the run rather than leave it beside the
+                // session's next prompt, possibly parked on a question nobody will answer.
+                await TryCancelRunAsync(runId).ConfigureAwait(false);
+                throw;
+            }
         }
         finally
         {
@@ -259,83 +271,117 @@ public sealed class AcpServer
         }
     }
 
-    private async Task<JsonNode> FollowRunAsync(AcpSession session, string runId, CancellationToken ct)
+    private async Task<JsonNode> FollowRunAsync(AcpSession session, RunFollow follow, CancellationToken ct)
     {
-        var tools = new Dictionary<string, AgentActivityState>(StringComparer.Ordinal);
+        var runId = follow.RunId;
+        var tools = new Dictionary<string, ToolRow>(StringComparer.Ordinal);
+        var narrated = new HashSet<string>(StringComparer.Ordinal);
         long after = 0;
-        for (var resumes = 0; ; resumes++)
+        var emptyPasses = 0;
+        while (true)
         {
-            await foreach (var frame in _host.ReadEventsAsync(runId, after, ct).ConfigureAwait(false))
+            var progressed = false;
+            try
             {
-                if (frame.DurableSequence is { } sequence && sequence > after) after = sequence;
-                if (frame.IsTransient)
+                await foreach (var frame in _host.ReadEventsAsync(runId, after, ct).ConfigureAwait(false))
                 {
-                    if (AgentActivityModel.TryParse(frame, out var activity) && activity is not null)
-                        await PublishToolAsync(session, tools, activity).ConfigureAwait(false);
-                    continue;
-                }
+                    progressed = true;
+                    if (frame.IsTransient)
+                    {
+                        if (AgentActivityModel.TryParse(frame, out var activity) && activity is not null)
+                            await PublishActivityAsync(session, tools, narrated, activity).ConfigureAwait(false);
+                        continue;
+                    }
 
-                HarnessSafeEventEnvelope? envelope;
-                try { envelope = JsonSerializer.Deserialize<HarnessSafeEventEnvelope>(frame.Data); }
-                catch (JsonException) { continue; }
-                if (envelope is null) continue;
-                switch (envelope.EventType)
-                {
-                    // A suppressed reply (`*_advised`) is audit-only and is never shown.
-                    case "model.step_completed" when envelope.PayloadRef is { Length: > 0 } payload
-                        && envelope.SafeSummary?.EndsWith("_advised", StringComparison.Ordinal) != true:
-                        if (await _host.ReadReplyTextAsync(runId, payload, ct).ConfigureAwait(false) is { } text)
-                            await UpdateAsync(session, new JsonObject
-                            {
-                                ["sessionUpdate"] = "agent_message_chunk",
-                                ["content"] = new JsonObject { ["type"] = "text", ["text"] = text },
-                            }).ConfigureAwait(false);
-                        break;
-                    case "approval.requested" when envelope.ApprovalId is { Length: > 0 } approvalId:
-                        var allow = await AskPermissionAsync(session, approvalId, envelope.SafeSummary).ConfigureAwait(false);
-                        // A cancel while the question was open already stopped the run.
-                        if (!session.CancelRequested)
-                            await _host.ResolveApprovalAsync(runId, approvalId, allow, ct).ConfigureAwait(false);
-                        break;
-                    // ACP carries no question to a person, and a reconciliation needs one: the run is
-                    // cancelled and the prompt ends with the reason instead of waiting forever.
-                    case "input.requested":
-                        await _host.CancelRunAsync(runId, CancellationToken.None).ConfigureAwait(false);
-                        throw new AcpException(AcpProtocol.ApplicationError, "input_unsupported",
-                            "The agent asked the user a question, which this ACP client cannot answer; the run was cancelled.");
-                    case "reconciliation.required":
-                        await _host.CancelRunAsync(runId, CancellationToken.None).ConfigureAwait(false);
-                        throw new AcpException(AcpProtocol.ApplicationError, "reconciliation_required",
-                            "The workspace changed outside the run and needs the user's review; the run was cancelled.");
+                    await HandleDurableAsync(session, runId, tools, frame, ct).ConfigureAwait(false);
+                    // Advanced only once the event is handled, so a stream that breaks while a
+                    // permission question or reply read is in flight replays that event.
+                    if (frame.DurableSequence is { } sequence && sequence > after) after = sequence;
                 }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException && !ct.IsCancellationRequested)
+            {
+                // A dropped stream is resumed from the last handled event, like a clean end.
             }
 
             var state = await _host.GetRunAsync(runId, ct).ConfigureAwait(false);
             switch (state.Status)
             {
                 case "completed":
+                    follow.Ended = true;
                     return Stop("end_turn");
                 case "cancelled" or "interrupted" when session.CancelRequested:
+                    follow.Ended = true;
                     return Stop("cancelled");
                 case "failed" or "cancelled" or "interrupted":
-                    // No silent substitution: a limit failure is returned with its code, never
-                    // followed onto a fallback model here.
+                    // No silent substitution: a limit failure is returned with its code. A model
+                    // fallback (ADR 0066) is a new run a client asks for, so none is started here.
+                    follow.Ended = true;
                     var code = state.ErrorCode ?? "run_" + state.Status;
                     throw new AcpException(AcpProtocol.ApplicationError, code, $"The run ended {state.Status}: {code}.");
             }
 
-            if (resumes >= MaximumStreamResumes)
+            // Only passes that bring nothing count against the budget, so a long run whose
+            // stream reconnects now and then is followed to its end.
+            emptyPasses = progressed ? 0 : emptyPasses + 1;
+            if (emptyPasses > MaximumStreamResumes)
                 throw new AcpException(AcpProtocol.ApplicationError, "stream_interrupted", "The run's event stream ended before the run did.");
             await Task.Delay(300, ct).ConfigureAwait(false);
         }
     }
 
-    private async Task<bool> AskPermissionAsync(AcpSession session, string approvalId, string? summary)
+    private async Task HandleDurableAsync(AcpSession session, string runId, Dictionary<string, ToolRow> tools, SseFrame frame, CancellationToken ct)
+    {
+        HarnessSafeEventEnvelope? envelope;
+        try { envelope = JsonSerializer.Deserialize<HarnessSafeEventEnvelope>(frame.Data); }
+        catch (JsonException) { return; }
+        if (envelope is null) return;
+        switch (envelope.EventType)
+        {
+            // A suppressed reply (`*_advised`) is audit-only and is never shown.
+            case "model.step_completed" when envelope.PayloadRef is { Length: > 0 } payload
+                && envelope.SafeSummary?.EndsWith("_advised", StringComparison.Ordinal) != true:
+                if (await _host.ReadReplyTextAsync(runId, payload, ct).ConfigureAwait(false) is { } text)
+                    await MessageAsync(session, text).ConfigureAwait(false);
+                break;
+            case "approval.requested" when envelope.ApprovalId is { Length: > 0 } approvalId:
+                var allow = await AskPermissionAsync(session, approvalId, envelope.SafeSummary, tools).ConfigureAwait(false);
+                // A cancel while the question was open already stopped the run.
+                if (!session.CancelRequested)
+                    await _host.ResolveApprovalAsync(runId, approvalId, allow, ct).ConfigureAwait(false);
+                break;
+            // ACP carries no question to a person, and a reconciliation needs one: the run is
+            // cancelled and the prompt ends with the reason instead of waiting forever.
+            case "input.requested":
+                await TryCancelRunAsync(runId).ConfigureAwait(false);
+                throw new AcpException(AcpProtocol.ApplicationError, "input_unsupported",
+                    "The agent asked the user a question, which this ACP client cannot answer; the run was cancelled.");
+            case "reconciliation.required":
+                await TryCancelRunAsync(runId).ConfigureAwait(false);
+                throw new AcpException(AcpProtocol.ApplicationError, "reconciliation_required",
+                    "The workspace changed outside the run and needs the user's review; the run was cancelled.");
+        }
+    }
+
+    private async Task<bool> AskPermissionAsync(AcpSession session, string approvalId, string? reasonCode, Dictionary<string, ToolRow> tools)
     {
         var requestId = Interlocked.Increment(ref _nextRequestId);
         var waiting = new TaskCompletionSource<JsonElement?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pendingRequests[requestId] = waiting;
         using var cancelled = session.OnCancel(() => waiting.TrySetResult(null));
+        // The safe event names no tool call, so the question is tied to the one tool row that
+        // waits, when exactly one does; otherwise it stands on its own under the approval id.
+        var waitingRows = tools.Where(row => row.Value.State == AgentActivityState.Waiting).Take(2).ToArray();
+        var reason = AgentApprovalCopy.Render(reasonCode);
+        var toolCall = waitingRows.Length == 1
+            ? new JsonObject { ["toolCallId"] = waitingRows[0].Key, ["title"] = waitingRows[0].Value.Title }
+            : new JsonObject { ["toolCallId"] = approvalId, ["title"] = reason };
+        toolCall["status"] = "pending";
+        toolCall["content"] = new JsonArray(new JsonObject
+        {
+            ["type"] = "content",
+            ["content"] = new JsonObject { ["type"] = "text", ["text"] = reason },
+        });
         await SendAsync(new JsonObject
         {
             ["jsonrpc"] = "2.0",
@@ -344,12 +390,7 @@ public sealed class AcpServer
             ["params"] = new JsonObject
             {
                 ["sessionId"] = session.Id,
-                ["toolCall"] = new JsonObject
-                {
-                    ["toolCallId"] = approvalId,
-                    ["title"] = string.IsNullOrWhiteSpace(summary) ? "Approval required" : summary,
-                    ["status"] = "pending",
-                },
+                ["toolCall"] = toolCall,
                 // One-shot choices only: an ACP answer is never remembered as a grant.
                 ["options"] = new JsonArray
                 {
@@ -366,8 +407,17 @@ public sealed class AcpServer
             && Text(outcome, "outcome") == "selected" && Text(outcome, "optionId") == "allow-once";
     }
 
-    private async Task PublishToolAsync(AcpSession session, Dictionary<string, AgentActivityState> tools, AgentActivityModel activity)
+    private async Task PublishActivityAsync(AcpSession session, Dictionary<string, ToolRow> tools, HashSet<string> narrated,
+        AgentActivityModel activity)
     {
+        // What the model says between tool calls reaches the client as reply text, once per step.
+        if (activity.Kind == AgentActivityKind.Narration)
+        {
+            if (!string.IsNullOrWhiteSpace(activity.Detail) && narrated.Add(activity.ActivityId))
+                await MessageAsync(session, activity.Detail!).ConfigureAwait(false);
+            return;
+        }
+
         if (AcpToolKinds.For(activity) is not { } kind) return;
         var status = activity.State switch
         {
@@ -377,8 +427,9 @@ public sealed class AcpServer
             _ => "in_progress",
         };
         var known = tools.TryGetValue(activity.ActivityId, out var previous);
-        if (known && previous == activity.State) return;
-        tools[activity.ActivityId] = activity.State;
+        if (known && previous!.State == activity.State) return;
+        var title = known ? previous!.Title : AcpToolKinds.Title(activity);
+        tools[activity.ActivityId] = new ToolRow(activity.State, title);
         var update = new JsonObject
         {
             ["sessionUpdate"] = known ? "tool_call_update" : "tool_call",
@@ -387,10 +438,33 @@ public sealed class AcpServer
         };
         if (!known)
         {
-            update["title"] = AcpToolKinds.Title(activity);
+            update["title"] = title;
             update["kind"] = kind;
         }
         await UpdateAsync(session, update).ConfigureAwait(false);
+    }
+
+    private Task MessageAsync(AcpSession session, string text) => UpdateAsync(session, new JsonObject
+    {
+        ["sessionUpdate"] = "agent_message_chunk",
+        ["content"] = new JsonObject { ["type"] = "text", ["text"] = text },
+    });
+
+    private async Task TryCancelRunAsync(string runId)
+    {
+        try { await _host.CancelRunAsync(runId, CancellationToken.None).ConfigureAwait(false); }
+        // A run that already ended cannot be cancelled; that is the outcome wanted.
+        catch (Exception ex) when (ex is AcpException or AgentApiException or HttpRequestException) { }
+    }
+
+    private sealed record ToolRow(AgentActivityState State, string Title);
+
+    private sealed class RunFollow(string runId)
+    {
+        public string RunId { get; } = runId;
+
+        /// <summary>The run reached a terminal state, so nothing is left to cancel.</summary>
+        public bool Ended { get; set; }
     }
 
     private Task UpdateAsync(AcpSession session, JsonObject update) => SendAsync(new JsonObject

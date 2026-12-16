@@ -16,9 +16,11 @@ ru agent acp --preset full_access --confirm-full-access --trust-workspace
 | --- | --- |
 | `--preset plan\|standard\|full_access` | The preset of every run the server starts. Default `standard`. |
 | `--confirm-full-access` | Required with `full_access`; without it the server does not start. |
-| `--trust-workspace` | Trusts each session's `cwd` on first use; without it an untrusted `cwd` refuses the prompt with `workspace_trust_required`. |
+| `--trust-workspace` | Trusts each session's `cwd` on first use, whatever folder the client names; without it an untrusted `cwd` refuses the prompt with `workspace_trust_required`. |
 
-The client cannot change any of these.
+The client cannot change the preset or approve a tool call. It does choose each session's
+folder, so start the server with `--trust-workspace` only for a client you would let open any
+folder.
 
 ## Framing
 
@@ -42,13 +44,18 @@ Prompt blocks: `text`, and `resource_link`, which reaches the model as
 
 While a prompt runs the server sends `session/update` notifications:
 
-- `agent_message_chunk` with each committed reply's text;
+- `agent_message_chunk` with each committed reply's text, and with what the model says beside
+  a tool call (best effort: that text is not stored, so a client far behind can miss it);
 - `tool_call` when a tool row first appears and `tool_call_update` when its state changes,
   with kind `read`, `search`, `edit`, `execute`, `fetch` or `other`.
 
 When the Broker asks for approval the server sends `session/request_permission` with two
-options, `allow-once` and `reject-once`. Only a selected `allow-once` approves, and only that
-one call; anything else denies.
+options, `allow-once` and `reject-once`, and the reason in its `content`. When one tool row is
+waiting, the question uses that row's `toolCallId` and title. Only a selected `allow-once`
+approves, and only that one call; anything else denies.
+
+A prompt that ends in an error while its run still works cancels the run, so the session's
+next prompt never runs beside it.
 
 ## Errors
 
@@ -64,7 +71,7 @@ Errors are JSON-RPC errors whose `data.code` names the reason:
 | `input_unsupported` | The agent asked the user a question; the run was cancelled. |
 | `reconciliation_required` | The workspace needs the user's review; the run was cancelled. |
 | the run's terminal code, or `run_<status>` | The run failed, or was cancelled or interrupted without a `session/cancel`. |
-| `stream_interrupted` | The event stream ended before the run did, three times. |
+| `stream_interrupted` | The event stream ended four times in a row without new events before the run did. |
 | `method_not_found` | Any method not listed above, including `session/load`. |
 
 ## Not supported

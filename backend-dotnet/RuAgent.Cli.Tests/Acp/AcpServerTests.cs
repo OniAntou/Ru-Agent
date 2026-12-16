@@ -195,6 +195,72 @@ public sealed class AcpServerTests
         Assert.Equal("cancelled", (await prompt.WaitAsync(TimeSpan.FromSeconds(10)))["stopReason"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task A_prompt_that_fails_while_its_run_works_cancels_the_run()
+    {
+        var host = new FakeHost { ResolveError = "approval_not_pending" };
+        host.Frames.Add(Durable(1, "approval.requested", approvalId: "apr_0123456789abcdef0123456789abcdef"));
+        await using var acp = Harness.Start(host);
+        acp.OnPermission = _ => new JsonObject { ["outcome"] = new JsonObject { ["outcome"] = "selected", ["optionId"] = "allow-once" } };
+        var session = await acp.NewSessionAsync();
+
+        Assert.Equal("approval_not_pending", await acp.PromptErrorAsync(session, "edit it"));
+        Assert.Contains(Run, host.Cancelled);
+    }
+
+    [Fact]
+    public async Task A_stream_that_keeps_ending_early_is_named_and_the_run_cancelled()
+    {
+        var host = new FakeHost { StatusAfterStream = "running" };
+        await using var acp = Harness.Start(host);
+        var session = await acp.NewSessionAsync();
+
+        Assert.Equal("stream_interrupted", await acp.PromptErrorAsync(session, "go"));
+        Assert.Contains(Run, host.Cancelled);
+    }
+
+    [Fact]
+    public async Task A_stream_that_reconnects_while_it_progresses_is_followed_to_the_end()
+    {
+        var host = new FakeHost { FramesPerPass = 1 };
+        for (var sequence = 1; sequence <= 6; sequence++)
+            host.Frames.Add(Durable(sequence, "model.step_started"));
+        await using var acp = Harness.Start(host);
+        var session = await acp.NewSessionAsync();
+
+        Assert.Equal("end_turn", (await acp.PromptAsync(session, "go"))["stopReason"]!.GetValue<string>());
+        Assert.Empty(host.Cancelled);
+    }
+
+    [Fact]
+    public async Task Narration_is_reply_text_and_a_question_names_the_waiting_tool()
+    {
+        var host = new FakeHost();
+        host.Frames.Add(Activity("act_n", "narration", "completed", null, null, detail: "Checking the folder first."));
+        host.Frames.Add(Activity("act_n", "narration", "completed", null, null, detail: "Checking the folder first."));
+        host.Frames.Add(Activity("act_t", "terminal", "waiting", "Terminal", null, detail: "dir C:\\"));
+        host.Frames.Add(Durable(1, "approval.requested", approvalId: "apr_0123456789abcdef0123456789abcdef",
+            summary: "terminal_external_cwd_requires_approval"));
+        await using var acp = Harness.Start(host);
+        JsonObject? question = null;
+        acp.OnPermission = request =>
+        {
+            question = request;
+            return new JsonObject { ["outcome"] = new JsonObject { ["outcome"] = "cancelled" } };
+        };
+        var session = await acp.NewSessionAsync();
+
+        await acp.PromptAsync(session, "list C:");
+
+        var toolCall = question!["toolCall"]!;
+        Assert.Equal("act_t", toolCall["toolCallId"]!.GetValue<string>());
+        Assert.Equal("Terminal dir C:\\", toolCall["title"]!.GetValue<string>());
+        Assert.False(string.IsNullOrWhiteSpace(toolCall["content"]![0]!["content"]!["text"]!.GetValue<string>()));
+        var chunk = Assert.Single(acp.Updates(session), u => u["sessionUpdate"]!.GetValue<string>() == "agent_message_chunk");
+        Assert.Equal("Checking the folder first.", chunk["content"]!["text"]!.GetValue<string>());
+        Assert.Equal(("apr_0123456789abcdef0123456789abcdef", false), Assert.Single(host.Approvals));
+    }
+
     private static SseFrame Durable(long sequence, string eventType, string? payloadRef = null, string? approvalId = null,
         string? summary = null) => new(sequence, eventType, JsonSerializer.Serialize(new
         {
@@ -211,7 +277,7 @@ public sealed class AcpServerTests
             approval_id = approvalId,
         }), IsTransient: false, TransientSequence: null);
 
-    private static SseFrame Activity(string id, string kind, string state, string? tool, string? file)
+    private static SseFrame Activity(string id, string kind, string state, string? tool, string? file, string? detail = null)
     {
         var wire = new JsonObject
         {
@@ -221,6 +287,7 @@ public sealed class AcpServerTests
             ["safe_code"] = "ok",
         };
         if (tool is not null) wire["tool_display"] = tool;
+        if (detail is not null) wire["detail"] = detail;
         if (file is not null)
         {
             wire["file_name"] = Path.GetFileName(file);
@@ -233,6 +300,7 @@ public sealed class AcpServerTests
     private sealed class FakeHost : IAcpHost
     {
         private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private long _lastDelivered;
 
         public List<SseFrame> Frames { get; } = [];
         public Dictionary<string, string> Replies { get; } = [];
@@ -243,6 +311,8 @@ public sealed class AcpServerTests
         public string StatusAfterStream { get; init; } = "completed";
         public string? ErrorCode { get; init; }
         public string? StartError { get; init; }
+        public string? ResolveError { get; init; }
+        public int FramesPerPass { get; init; } = int.MaxValue;
         public bool HoldStream { get; init; }
         public TaskCompletionSource StreamOpened { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -265,19 +335,26 @@ public sealed class AcpServerTests
         public async IAsyncEnumerable<SseFrame> ReadEventsAsync(string runId, long afterSequence, [EnumeratorCancellation] CancellationToken ct)
         {
             StreamOpened.TrySetResult();
-            foreach (var frame in Frames.Where(frame => frame.DurableSequence is null || frame.DurableSequence > afterSequence))
+            foreach (var frame in Frames.Where(frame => frame.DurableSequence is null || frame.DurableSequence > afterSequence)
+                .Take(FramesPerPass))
+            {
+                _lastDelivered = Math.Max(_lastDelivered, frame.DurableSequence ?? 0);
                 yield return frame;
+            }
             if (HoldStream) await _release.Task.WaitAsync(ct);
         }
 
         public Task<AcpRunState> GetRunAsync(string runId, CancellationToken ct) =>
-            Task.FromResult(new AcpRunState(StatusAfterStream, ErrorCode));
+            Task.FromResult(Frames.Any(frame => frame.DurableSequence > _lastDelivered)
+                ? new AcpRunState("running", null)
+                : new AcpRunState(StatusAfterStream, ErrorCode));
 
         public Task<string?> ReadReplyTextAsync(string runId, string payloadRef, CancellationToken ct) =>
             Task.FromResult(Replies.TryGetValue(payloadRef, out var text) ? text : null);
 
         public Task ResolveApprovalAsync(string runId, string approvalId, bool allow, CancellationToken ct)
         {
+            if (ResolveError is not null) throw new AcpException(AcpProtocol.ApplicationError, ResolveError, ResolveError);
             lock (Approvals) Approvals.Add((approvalId, allow));
             return Task.CompletedTask;
         }

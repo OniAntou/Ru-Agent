@@ -3,6 +3,8 @@ namespace RuAgent.Cli.Tui;
 /// <summary>
 /// One selectable entry: what it shows, and the value it hands back. A card draws a
 /// <paramref name="Heading"/> as a group title and puts a blank row before <paramref name="GapBefore"/>.
+/// Consecutive entries sharing a <paramref name="Group"/> get one heading, which is not an entry:
+/// it takes no digit, no selection and no part in filtering.
 /// </summary>
 public sealed record ChoiceItem(
     string Label,
@@ -12,7 +14,8 @@ public sealed record ChoiceItem(
     TuiToken? DetailTone = null,
     bool Heading = false,
     bool GapBefore = false,
-    string? Keywords = null);
+    string? Keywords = null,
+    string? Group = null);
 
 public enum ChoiceOutcome
 {

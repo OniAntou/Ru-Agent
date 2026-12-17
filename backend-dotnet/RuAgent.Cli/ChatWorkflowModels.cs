@@ -33,6 +33,28 @@ internal sealed record ChatSessionChoice(
 /// still telling the operator which conversation is recent; absolute dates would eat the
 /// right-hand detail column.
 /// </summary>
+internal static class SessionDateGroup
+{
+    /// <summary>The heading a session is listed under, by the operator's calendar day.</summary>
+    public static string For(DateTimeOffset? value, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        if (value is not { } updated)
+        {
+            return "Older";
+        }
+
+        var days = (TimeZoneInfo.ConvertTime(now, zone).Date - TimeZoneInfo.ConvertTime(updated, zone).Date).Days;
+        return days switch
+        {
+            <= 0 => "Today",
+            1 => "Yesterday",
+            <= 7 => "Last 7 days",
+            <= 30 => "Last 30 days",
+            _ => "Older",
+        };
+    }
+}
+
 internal static class SessionRelativeTime
 {
     public static string? Format(DateTimeOffset? value, DateTimeOffset? now = null)
@@ -222,14 +244,17 @@ internal static class ChatSessionWorkflow
         return choices;
     }
 
-    public static ChoiceList ToChoiceList(IReadOnlyList<ChatSessionChoice> sessions, string? currentSessionId)
+    public static ChoiceList ToChoiceList(IReadOnlyList<ChatSessionChoice> sessions, string? currentSessionId,
+        DateTimeOffset? now = null, TimeZoneInfo? zone = null)
     {
+        var clock = now ?? DateTimeOffset.UtcNow;
         // The card shows the title left and the age right. The workspace is named only when it
         // differs from the current session's, and a checkmark keeps the current session visible
         // when the filter moves the selection elsewhere.
         var here = sessions.FirstOrDefault(
             session => string.Equals(session.Id, currentSessionId, StringComparison.Ordinal));
-        var items = sessions.Select(session =>
+        // Newest first, so each date heading is printed once; sessions without a time go last.
+        var items = sessions.OrderByDescending(session => session.UpdatedAt).Select(session =>
         {
             var parts = new List<string>(3);
             if (ReferenceEquals(session, here)) parts.Add("✓");
@@ -242,7 +267,7 @@ internal static class ChatSessionWorkflow
                 parts.Add(session.WorkspaceLabel);
             }
 
-            if (SessionRelativeTime.Format(session.UpdatedAt) is { } updated)
+            if (SessionRelativeTime.Format(session.UpdatedAt, clock) is { } updated)
             {
                 parts.Add(updated.EndsWith(" ago", StringComparison.Ordinal) ? updated[..^4] : updated);
             }
@@ -251,7 +276,8 @@ internal static class ChatSessionWorkflow
                 string.IsNullOrWhiteSpace(session.Title) ? "Untitled" : session.Title,
                 string.Join("  ", parts),
                 session.Id,
-                Keywords: session.Scratch ? null : session.WorkspaceLabel);
+                Keywords: session.Scratch ? null : session.WorkspaceLabel,
+                Group: SessionDateGroup.For(session.UpdatedAt, clock, zone ?? TimeZoneInfo.Local));
         }).ToArray();
         var selected = Array.FindIndex(items, item => string.Equals(item.Value, currentSessionId, StringComparison.Ordinal));
         return new ChoiceList(

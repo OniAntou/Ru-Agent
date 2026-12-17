@@ -285,7 +285,7 @@ public sealed partial class AgentSlashCommands
         }
 
         var picked = await Picker(
-                new Tui.ChoiceList("model", choices, footer: displayName, showRowCount: true),
+                new Tui.ChoiceList("model", [.. choices.Select(item => item with { Group = ProviderHeading(displayName) })]),
                 cancellationToken)
             .ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();

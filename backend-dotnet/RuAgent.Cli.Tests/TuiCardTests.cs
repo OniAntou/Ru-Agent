@@ -155,6 +155,26 @@ public sealed class TuiCardTests
     }
 
     [Fact]
+    public void Compose_SeparatesGroupsAndCountsEntriesRatherThanRows()
+    {
+        var items = new[]
+        {
+            new CardItem("a", Group: "Today"),
+            new CardItem("b", Group: "Yesterday"),
+            new CardItem("c", Group: "Older"),
+        };
+
+        Assert.Equal(
+            [CardRowKind.Section, CardRowKind.Selected, CardRowKind.Blank, CardRowKind.Section, CardRowKind.Item,
+                CardRowKind.Blank, CardRowKind.Section, CardRowKind.Item],
+            TuiCard.ListRows(items, 0, int.MaxValue).Select(row => row.Kind));
+
+        // Headings make three entries taller than five rows, so the card says it is clipped.
+        var clipped = TuiCard.ComposeList(60, "sessions", items, 0, 5, null);
+        Assert.Contains(clipped, line => line.Text.Contains("1/3", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Compose_KeepsTheChosenEntryOnScreen()
     {
         var lines = TuiCard.ComposeList(60, "model", Items(30), 20, 8, null);

@@ -519,6 +519,7 @@ public sealed partial class TgChatWindow : Window
                     ? null
                     : MarkCurrent(ChatDisplayText.Sanitize(item.Detail, 240)),
                 item.Enabled,
+                Group: item.Group,
                 RightTone: item.DetailTone,
                 Heading: item.Heading,
                 GapBefore: item.GapBefore))

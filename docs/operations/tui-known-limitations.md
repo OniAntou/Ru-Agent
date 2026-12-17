@@ -139,8 +139,8 @@ makes the `/model` picker look like it is hiding entries. The cache is the
 first thing to check when the picker's contents disagree with models.dev.
 The picker no longer hides the failure: when `GET /models` fails or returns an
 empty catalog it prints `catalog unavailable (<reason>) - showing configured
-models` and names the backend plus row count in the footer, so a short list is
-distinguishable from a failed fetch.
+models` in the footer, so a short list is distinguishable from a failed fetch.
+A live catalog has no footer; its models are listed under the provider's name.
 
 ### Interrupting a chat turn now cancels server-side — but best-effort
 

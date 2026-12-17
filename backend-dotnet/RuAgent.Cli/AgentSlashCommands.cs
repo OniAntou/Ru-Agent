@@ -495,6 +495,11 @@ public sealed partial class AgentSlashCommands
         };
     }
 
+    private static string? ProviderHeading(string? backend) =>
+        string.IsNullOrWhiteSpace(backend) ? null
+        : backend.StartsWith("models.dev:", StringComparison.OrdinalIgnoreCase) ? backend["models.dev:".Length..]
+        : backend;
+
     private async Task<JsonElement?> TryReadSettingsAsync(CancellationToken cancellationToken)
     {
         try
@@ -572,15 +577,20 @@ public sealed partial class AgentSlashCommands
                 var catalogNotice = catalogError is null ? null
                     : $"catalog unavailable ({catalogError}) - showing configured models";
 
-                // Keep the fallback notice inside the native picker so it does not open the transcript.
-                var candidatesFooter = catalogNotice ?? (string.IsNullOrWhiteSpace(backend) ? null : backend);
+                // A live catalog is listed under its provider's name, like the session list's
+                // day headings. Configured fallbacks span providers, so they stay ungrouped.
+                if (catalog is { Count: > 0 })
+                {
+                    var provider = ProviderHeading(reading.Groups.Count == 1 ? reading.Groups[0].Display : backend);
+                    candidates = [.. candidates.Select(item => item with { Group = provider })];
+                }
 
                 // Fewer than two candidates means there is nothing to choose between: show
                 // the card instead of a one-row picker. The sequential engine has no
                 // picker, so it always prints the candidate panel.
                 if (candidates.Count > 1 && Picker is not null)
                 {
-                    var list = new Tui.ChoiceList("model", candidates, footer: candidatesFooter, showRowCount: true);
+                    var list = new Tui.ChoiceList("model", candidates, footer: catalogNotice);
                     var picked = await Picker(list, cancellationToken).ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!string.IsNullOrWhiteSpace(picked))

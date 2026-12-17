@@ -140,7 +140,8 @@ public sealed partial class AgentSlashCommands
             return;
         }
 
-        var pickedModel = await Picker(new Tui.ChoiceList("advisor model", modelChoices, footer: pickedBackend, showRowCount: true),
+        var providerName = providerChoices.FirstOrDefault(choice => choice.Value == pickedBackend)?.Label ?? ProviderHeading(pickedBackend);
+        var pickedModel = await Picker(new Tui.ChoiceList("advisor model", [.. modelChoices.Select(item => item with { Group = providerName })]),
             cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(pickedModel)) return;

@@ -606,8 +606,9 @@ public sealed partial class AgentSlashCommandSurfaceTests
         Assert.Contains("current", offered.Items[0].Detail, StringComparison.Ordinal);
         Assert.Contains(offered.Items, i => i.Value == "a-model" && i.Enabled);
         Assert.Contains(offered.Items, i => i.Value == "old-model" && !i.Enabled);
-        // The footer names the backend and the row count, per the README promise.
-        Assert.Contains("models.dev:openrouter · 3 rows", string.Join("\n", offered.Render(80)), StringComparison.Ordinal);
+        // The provider is a heading over its models, not a footer with the backend id.
+        Assert.Null(offered.Footer);
+        Assert.All(offered.Items, item => Assert.Equal("openrouter", item.Group, ignoreCase: true));
         Assert.Contains("Switched active model to: a-model", output.ToString(), StringComparison.Ordinal);
     }
 

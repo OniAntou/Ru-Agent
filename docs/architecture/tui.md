@@ -873,8 +873,10 @@ welcome sky outside the card stays visible instead of being masked by an opaque
 band the width and height of the old modal envelope. The session card switches on Enter and
 deletes behind a confirm on Delete, returning to the empty landing when the open
 session itself is removed; the first prompt then creates a fresh session lazily.
-Rows carry the relative age, a `✓` on the current session and the workspace only when
-it differs from the current session's;
+Sessions are listed newest first under Today, Yesterday, Last 7 days, Last 30 days and
+Older, by local calendar day. Rows carry the relative age, a `✓` on the current session
+and the workspace only when it differs from the current session's (never the scratch
+folder of a chat without a project);
 typing filters across title, id and workspace. Reasoning uses the same
 bounded collapsed-detail owner without repeated feed summaries. Web tool detail
 includes queries up to 160 characters or fetched host names. Detail passes the

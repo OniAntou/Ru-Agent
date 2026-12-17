@@ -143,7 +143,7 @@ public static class TuiCard
             ListRows(items, selected, maxVisible, search),
             footer,
             // A clipped list says where the cursor sits; a short one needs no ratio.
-            showCounter && items.Count > maxVisible
+            showCounter && ListRows(items, selected, int.MaxValue).Count > maxVisible
                 ? $"{Math.Clamp(selected, 0, items.Count - 1) + 1}/{items.Count}"
                 : null,
             fillWidth,
@@ -173,7 +173,7 @@ public static class TuiCard
         var needed = ListRows(items, selected, int.MaxValue).Count;
         var padded = maxRows - FrameRows(hasSearch, hasFooter) >= Math.Min(needed, MinPaddedListRows);
         var visible = Math.Max(1, maxRows - FrameRows(hasSearch, hasFooter, padded));
-        if (showCounter && !hasFooter && items.Count > visible)
+        if (showCounter && !hasFooter && needed > visible)
         {
             // The position counter needs the footer row it is printed on.
             visible = Math.Max(1, maxRows - FrameRows(hasSearch, footer: true, padded));
@@ -301,10 +301,10 @@ public static class TuiCard
             if (items[i].Group is { } name && name != group)
             {
                 group = name;
+                if (all.Count > 0) all.Add(new CardRow(CardRowKind.Blank, string.Empty));
                 all.Add(new CardRow(CardRowKind.Section, name));
             }
-
-            if (items[i].GapBefore && all.Count > 0)
+            else if (items[i].GapBefore && all.Count > 0)
             {
                 all.Add(new CardRow(CardRowKind.Blank, string.Empty));
             }

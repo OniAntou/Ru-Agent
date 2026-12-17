@@ -347,6 +347,49 @@ public sealed class ChatSessionWorkflowTests
         Assert.Equal("Repo Alpha  2h", list.Items[0].Detail);
     }
 
+    [Theory]
+    [InlineData("2026-12-18T00:00:00+07:00", "Today")]
+    [InlineData("2026-12-19T08:00:00+07:00", "Today")]
+    [InlineData("2026-12-17T23:59:00+07:00", "Yesterday")]
+    [InlineData("2026-12-16T17:30:00+00:00", "Yesterday")]
+    [InlineData("2026-12-16T12:00:00+07:00", "Last 7 days")]
+    [InlineData("2026-12-11T00:00:00+07:00", "Last 7 days")]
+    [InlineData("2026-12-10T23:59:00+07:00", "Last 30 days")]
+    [InlineData("2026-11-18T00:00:00+07:00", "Last 30 days")]
+    [InlineData("2026-11-17T23:59:00+07:00", "Older")]
+    [InlineData(null, "Older")]
+    public void Session_date_group_follows_the_local_calendar_day(string? updated, string expected)
+    {
+        var zone = TimeZoneInfo.CreateCustomTimeZone("test+7", TimeSpan.FromHours(7), "test+7", "test+7");
+        var now = DateTimeOffset.Parse("2026-12-18T00:10:00+07:00", System.Globalization.CultureInfo.InvariantCulture);
+        DateTimeOffset? value = updated is null
+            ? null
+            : DateTimeOffset.Parse(updated, System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal(expected, SessionDateGroup.For(value, now, zone));
+    }
+
+    [Fact]
+    public void Session_card_groups_newest_first_and_headings_are_not_entries()
+    {
+        var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+        ChatSessionChoice Session(string id, DateTimeOffset? updated) => new(id, id, 1, "repo", null, updated);
+
+        var list = ChatSessionWorkflow.ToChoiceList(
+            [Session("undated", null), Session("yesterday", now.AddDays(-1)), Session("older-today", now.AddHours(-3)), Session("new", now)],
+            "yesterday", now, TimeZoneInfo.Utc);
+
+        Assert.Equal(["new", "older-today", "yesterday", "undated"], list.Items.Select(item => item.Value));
+        Assert.Equal(["Today", "Today", "Yesterday", "Older"], list.Items.Select(item => item.Group));
+        Assert.Equal(2, list.Selected);
+        Assert.True(list.TrySelectDigit('1'));
+        Assert.Equal("new", list.Current.Value);
+
+        foreach (var letter in "und") Assert.True(list.TryAppendFilter(letter));
+        var match = Assert.Single(list.Items);
+        Assert.Equal("Older", match.Group);
+    }
+
     [Fact]
     public void Session_card_hides_the_scratch_folder_of_a_chat_without_a_project()
     {

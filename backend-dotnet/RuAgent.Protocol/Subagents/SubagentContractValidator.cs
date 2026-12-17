@@ -71,7 +71,8 @@ public static class SubagentContractValidator
         && char.IsAsciiLetterOrDigit(id[0])
         && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
 
-    // detached=true needs the user's own words; detached_request never travels without it.
+    // Legacy opt-in shape, no longer advertised: persisted spawns that carried it stay valid.
+    // detached=true came with the user's words; detached_request never travelled without it.
     private static bool Detached(JsonElement arguments)
     {
         var hasFlag = arguments.TryGetProperty("detached", out var flag);

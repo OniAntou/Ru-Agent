@@ -11,13 +11,15 @@ namespace RuApp.Views;
 /// <summary>
 /// The child's composer, drawn as the chat's: a read-only message box and the pickers
 /// for the model and reasoning effort its next attempt is pinned with (ADR 0022
-/// amendment). Picking the latest attempt's own model again drops a pending choice.
+/// amendment). Picking the latest attempt's own model again drops a pending choice. The
+/// Send button stops a working child.
 /// </summary>
 public sealed partial class SubagentTreeView
 {
     private ISubagentModelCatalog? _modelCatalog;
     private bool _modelPickerOpen;
     private bool _modelSaving;
+    private bool _stopping;
     private ReasoningEffortPanel? _reasoningPanel;
 
     /// <summary>The chat's provider catalogs; without them the pickers stay disabled.</summary>
@@ -50,6 +52,56 @@ public sealed partial class SubagentTreeView
         ToolTipService.SetToolTip(SubagentModelButton, provider is null ? status : $"{next.Model} on {provider}\n{status}");
         SubagentReasoningLabel.Text = next.Effort is { Length: > 0 } effort ? ReasoningEffortPanel.Capitalize(effort) : "Reasoning";
         SubagentComposerInput.PlaceholderText = SubagentModelChoice.Placeholder(blocked);
+        RenderSendButton(agent);
+    }
+
+    /// <summary>
+    /// The chat's Send button, which stops a working child like the chat's Stop. A child that
+    /// is not working has nothing to stop, and users never message it, so Send stays unavailable.
+    /// </summary>
+    private void RenderSendButton(RuAgent.Protocol.Subagents.SubagentSummary agent)
+    {
+        var stoppable = SubagentPresentation.CanStop(agent);
+        SubagentSendButton.IsEnabled = stoppable && _client is not null && !_stopping;
+        SubagentSendIcon.Glyph = stoppable ? AgentComposerPresentation.StopGlyph : AgentComposerPresentation.SendGlyph;
+        var name = stoppable ? "Stop subagent" : "Send, unavailable for a subagent";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SubagentSendButton, name);
+        ToolTipService.SetToolTip(SubagentSendButton, stoppable ? "Stop subagent" : null);
+    }
+
+    private async void OnSubagentSendClick(object sender, RoutedEventArgs e)
+    {
+        if (_client is not { } client || _stopping || _lifetime.IsCancellationRequested
+            || _model.Selected is not { } agent || !SubagentPresentation.CanStop(agent)) return;
+        var binding = _binding;
+        _stopping = true;
+        RenderComposer();
+        try
+        {
+            await client.CancelSubagentAsync(_root, agent.AgentId, _lifetime.Token);
+            if (binding == _binding) ShowFeedback("");
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (AgentApiException error)
+        {
+            GuiDiagnosticWriter.AppendTraceLine($"[Subagents] Stop failed: {error.ErrorCode}");
+            if (binding == _binding) ShowFeedback("Couldn't stop this subagent. Try again.");
+        }
+        catch (Exception error)
+        {
+            GuiDiagnosticWriter.AppendTraceLine($"[Subagents] Stop failed: {error.GetType().Name}");
+            if (binding == _binding) ShowFeedback("Couldn't stop this subagent. Try again.");
+        }
+        finally
+        {
+            _stopping = false;
+            if (binding == _binding)
+            {
+                RenderComposer();
+                if (_refreshing) _refreshRequested = true;
+                else _ = RefreshAsync();
+            }
+        }
     }
 
     private void OnModelProjectionReady(ProviderModelPickerProjection projection)

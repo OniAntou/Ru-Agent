@@ -38,13 +38,16 @@ public sealed partial class BrokerExecutionRuntime
         _detachedParents[parentRunId] = parent;
     }
 
+    // The record itself proves its session is still open: closing the session drops it
+    // (ReleaseDetachedParents). Asking the session for a live lease instead would revoke every
+    // detached child the moment its parent's lease closed, unless another run of the same chat
+    // happened to be open.
     private bool TryGetRetainedParent(DelegatedExecutionScope scope, out BrokerRunLease? parent)
     {
         parent = null;
         if (scope.ChildLifetime is not { IsRevoked: false }
             || !_detachedParents.TryGetValue(scope.ParentRunId, out var retained)
             || retained.Lifetime != scope.ParentLifetime || retained.SessionId != scope.ParentSessionId
-            || !_session.Owns(retained.SessionId)
             || !string.Equals(retained.CanonicalRoot, scope.ParentRoot, StringComparison.OrdinalIgnoreCase)
             || !ParentPolicyCompatible(retained, scope))
             return false;

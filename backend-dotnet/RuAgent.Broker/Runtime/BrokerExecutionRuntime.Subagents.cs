@@ -22,11 +22,13 @@ public sealed partial class BrokerExecutionRuntime
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             // A detached child admitted after its parent closed binds to the parent snapshot
-            // retained while that lease was live; only a ceiling-bound bind may use it.
+            // retained while that lease was live; only a ceiling-bound bind may use it. A retained
+            // record exists only while its session is open (closing the session drops it), so the
+            // session needs no live lease of its own here.
             var parent = LiveParent(parentRunId);
             var live = parent is not null;
             if (parent is null && detached && parentCeiling is not null
-                && _detachedParents.TryGetValue(parentRunId, out var retained) && _session.Owns(retained.SessionId))
+                && _detachedParents.TryGetValue(parentRunId, out var retained))
                 parent = retained;
             if (!Enum.IsDefined(role) || parentRunId == childRunId || _delegations.ContainsKey(parentRunId)
                 || parent is null

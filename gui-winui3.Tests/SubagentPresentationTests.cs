@@ -39,7 +39,7 @@ public sealed class SubagentPresentationTests
     [InlineData("failed", true, false, "Failed", "Failed · Subagent", "")]
     [InlineData("completed", true, false, "", "Subagent", "")]
     [InlineData("cancelled", true, false, "Stopped", "Stopped · Subagent", "")]
-    [InlineData("completed", true, true, "Result ready", "Result ready · Subagent · background", "")]
+    [InlineData("completed", true, true, "", "Subagent", "")]
     public void A_row_leads_its_second_line_with_what_the_section_does_not_say(string status, bool publish,
         bool detached, string highlight, string line, string glyph)
     {
@@ -50,7 +50,7 @@ public sealed class SubagentPresentationTests
     }
 
     [Fact]
-    public void An_unavailable_background_result_never_reads_as_ready()
+    public void An_unavailable_detached_result_reads_as_needing_attention()
     {
         var row = SubagentPresentation.Row(Agent("completed", "collection_failed", detached: true));
         Assert.Equal("Result unavailable", row.Highlight);
@@ -181,26 +181,30 @@ public sealed class SubagentPresentationTests
         Assert.Equal("1 done · 1 stopped", SubagentPresentation.Summary(rows));
     }
 
-    [Fact]
-    public void A_detached_result_is_labelled_background_and_stays_ready_until_it_is_applied()
+    [Theory]
+    [InlineData("running", true, false, true)]
+    [InlineData("created", false, false, true)]
+    [InlineData("waiting_history_final", false, false, true)]
+    [InlineData("completed", false, false, false)]
+    [InlineData("completed", true, false, false)]
+    [InlineData("failed", true, false, false)]
+    [InlineData("cancelled", true, false, false)]
+    [InlineData("running", true, true, false)]
+    public void Only_a_queued_or_working_child_that_is_not_cancelled_can_be_stopped(string status, bool publish, bool canceled, bool stoppable)
     {
-        var pending = SubagentPresentation.Row(Agent("completed", detached: true));
-        Assert.True(pending.Detached);
-        Assert.True(pending.ResultReady);
-        Assert.Equal("Fix the parser., Subagent · background, Done, result ready", pending.AutomationLabel);
-        Assert.Contains("result ready", pending.AutomationLabel, StringComparison.Ordinal);
+        var agent = Agent(status, publish: publish, detached: true) with { Canceled = canceled };
+        Assert.Equal(stoppable, SubagentPresentation.CanStop(agent));
+    }
 
-        var applied = Agent("completed", detached: true) with
-        {
-            Results = [new(1, "run_child", "completed", null, "applied", 3, false, null)],
-        };
-        var row = SubagentPresentation.Row(applied);
-        Assert.True(row.Detached);
-        Assert.False(row.ResultReady);
-        Assert.Equal("Fix the parser., Subagent · background, Done", row.AutomationLabel);
+    [Fact]
+    public void A_finished_detached_child_reads_as_done_with_no_background_label_or_result_ready()
+    {
+        var row = SubagentPresentation.Row(Agent("completed", detached: true));
+        Assert.Equal("Fix the parser., Subagent, Done", row.AutomationLabel);
+        Assert.Equal("", row.Highlight);
 
         var snapshot = new SubagentListResponse("root_run", "completed", "snapshot",
             [Agent("completed", detached: true)], [], 0, new(0, 0, null, null, null, false));
-        Assert.Contains("1 result ready", SubagentPresentation.ObserverSummary(snapshot, false), StringComparison.Ordinal);
+        Assert.DoesNotContain("ready", SubagentPresentation.ObserverSummary(snapshot, false), StringComparison.OrdinalIgnoreCase);
     }
 }

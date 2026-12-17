@@ -161,7 +161,7 @@ public sealed partial class SubagentTreeView
             "partial" => "Partly integrated · main agent follow-up needed",
             "unknown" or "pending" => "Integration needs main agent review",
             "conflict" => "Workspace changed · integration conflict",
-            _ => agent.Role == "coding" && result.Status == "completed" && result.Code is null ? "Result ready · not integrated" : $"Result {result.ResultVersion} · {result.Status}",
+            _ => $"Result {result.ResultVersion} · {result.Status}",
         };
         ResultBar.Visibility = result is null ? Visibility.Collapsed : Visibility.Visible;
         var viewed = attempt;

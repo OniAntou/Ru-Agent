@@ -16,4 +16,6 @@ public interface ISubagentClient
         string reasoningEffort, CancellationToken ct);
     /// <summary>Drops the pending choice, so the next attempt keeps the last pin.</summary>
     Task<SubagentDetailResponse> ClearSubagentModelAsync(string root, string agent, CancellationToken ct);
+    /// <summary>The user's Stop for one working child; the main run and siblings are untouched.</summary>
+    Task<SubagentDetailResponse> CancelSubagentAsync(string root, string agent, CancellationToken ct);
 }

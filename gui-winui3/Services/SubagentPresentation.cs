@@ -18,10 +18,6 @@ public sealed record SubagentRow(string AgentId, string Role, string Title, stri
     public string Status { get; } = Status;
     public SubagentGroup Group { get; } = Group;
     public string Tone { get; } = Tone;
-    /// <summary>ADR 0045: the child keeps running after its root answers.</summary>
-    public bool Detached { get; set; }
-    /// <summary>A detached child's completed result is waiting for the user to integrate.</summary>
-    public bool ResultReady { get; set; }
     /// <summary>
     /// Elapsed time, steps and tokens. Mutable so a ticking duration updates the bound
     /// row in place instead of replacing the list item (which would drop keyboard focus).
@@ -56,8 +52,8 @@ public sealed record SubagentRow(string AgentId, string Role, string Title, stri
         }
     }
     /// <summary>The word that leads the second line; empty when the section already says it.</summary>
-    public string Highlight => Status == "Done" ? (ResultReady ? "Result ready" : "") : Status == "Working" ? "" : Status;
-    public string HighlightTone => Highlight == "Result ready" ? "done" : Group == SubagentGroup.Attention ? "attention" : "muted";
+    public string Highlight => Status is "Done" or "Working" ? "" : Status;
+    public string HighlightTone => Group == SubagentGroup.Attention ? "attention" : "muted";
     /// <summary>The rest of the second line, after <see cref="Highlight"/>.</summary>
     public string Detail => (Highlight.Length > 0 ? " · " : "") + RoleLabel + (Counts.Length > 0 ? " · " + Counts : "");
     /// <summary>Segoe Fluent state mark. A stopped child must not read as done.</summary>
@@ -70,14 +66,12 @@ public sealed record SubagentRow(string AgentId, string Role, string Title, stri
     public string StateTone => Tone == "done" ? "muted" : Tone;
     /// <summary>Takes the other row's ticking values without replacing this one.</summary>
     public void Refresh(SubagentRow other) { Elapsed = other.Elapsed; Counts = other.Counts; Meta = other.Meta; }
-    public string AutomationLabel => (Meta.Length == 0 ? $"{Title}, {RoleLabel}, {Status}" : $"{Title}, {RoleLabel}, {Status}, {Meta}")
-        + (ResultReady ? ", result ready" : "");
+    public string AutomationLabel => Meta.Length == 0 ? $"{Title}, {RoleLabel}, {Status}" : $"{Title}, {RoleLabel}, {Status}, {Meta}";
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>Everything but <see cref="Meta"/>; record equality would also compare subscribers.</summary>
     public bool SameState(SubagentRow other) => AgentId == other.AgentId && Role == other.Role && Title == other.Title
-        && RoleLabel == other.RoleLabel && Status == other.Status && Group == other.Group && Tone == other.Tone
-        && Detached == other.Detached && ResultReady == other.ResultReady;
+        && RoleLabel == other.RoleLabel && Status == other.Status && Group == other.Group && Tone == other.Tone;
 }
 
 /// <summary>Presentation truth, independent of controls and API transport.</summary>
@@ -135,19 +129,13 @@ public static class SubagentPresentation
         // One general subagent; only a Plan-preset (read-only) child says so.
         var role = agent.Role == "coding" ? "Subagent" : "Subagent · read-only";
         var label = string.IsNullOrWhiteSpace(agent.Profile) ? role : $"{role} ({agent.Profile})";
-        if (agent.Detached) label += " · background";
-        // Only a detached child hands its result back through the task list; an attached child's
-        // result is read by the waiting parent, so it is not a pending integration.
-        var resultReady = agent.Detached && result is { Status: "completed" }
-            && string.IsNullOrEmpty(result.ApplyStatus);
+        // Every new child is detached (ADR 0045), so that is not worth a label.
         var observed = group == SubagentGroup.Working ? now : null;
         return new(agent.AgentId, agent.Role, Title(agent.Task, role), label, status, group, tone)
         {
             Elapsed = attempt is not null && Elapsed(attempt, observed) is { } elapsed ? Duration(elapsed) : "",
             Counts = Counts(attempt),
             Meta = Meta(attempt, observed),
-            Detached = agent.Detached,
-            ResultReady = resultReady,
         };
     }
 
@@ -206,7 +194,6 @@ public static class SubagentPresentation
         void Add(int count, string label) { if (count > 0) parts.Add($"{count} {label}"); }
         Add(rows.Count(r => r.Group == SubagentGroup.Working), "working");
         Add(rows.Count(r => r.Group == SubagentGroup.Attention), "need attention");
-        Add(rows.Count(r => r.ResultReady), "result ready");
         Add(rows.Count(r => r.Status == "Done"), "done");
         Add(rows.Count(r => r.Status == "Stopped"), "stopped");
         return parts.Count == 0 ? "No subagents yet" : string.Join(" · ", parts);
@@ -216,14 +203,18 @@ public static class SubagentPresentation
     {
         var working = rows.Count(r => r.Group == SubagentGroup.Working);
         var attention = rows.Count(r => r.Group == SubagentGroup.Attention);
-        var ready = rows.Count(r => r.ResultReady);
         if (working > 0)
-            return $"{working} working" + (attention > 0 ? $" · {attention} waiting" : "")
-                + (ready > 0 ? $" · {ready} result ready" : "");
-        if (attention > 0)
-            return $"{attention} need attention" + (ready > 0 ? $" · {ready} result ready" : "");
-        return ready > 0 ? $"{ready} result ready" : Summary(rows);
+            return $"{working} working" + (attention > 0 ? $" · {attention} waiting" : "");
+        return attention > 0 ? $"{attention} need attention" : Summary(rows);
     }
+
+    /// <summary>
+    /// Whether the user's Stop applies: the child is queued or working and not already
+    /// cancelled. A finished, failed or stopped child has nothing to stop, and one whose run
+    /// already completed is only collecting its result.
+    /// </summary>
+    public static bool CanStop(SubagentSummary agent) =>
+        !agent.Canceled && Row(agent) is { Group: SubagentGroup.Working, Status: not "Collecting result" };
 
     public static string Usage(SubagentUsageSummary? usage) => usage?.TotalTokens is { } tokens
         ? $"{tokens:N0} tokens reported" + (usage.IsComplete ? "" : " · incomplete")

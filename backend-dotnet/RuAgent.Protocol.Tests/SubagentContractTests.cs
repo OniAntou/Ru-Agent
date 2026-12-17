@@ -63,14 +63,19 @@ public sealed class SubagentContractTests
     [InlineData("{\"role\":\"review\",\"task\":\"inspect\",\"detached\":false,\"detached_request\":\"run it in the background\"}", false)]
     [InlineData("{\"role\":\"review\",\"task\":\"inspect\",\"detached\":\"true\",\"detached_request\":\"run it in the background\"}", false)]
     [InlineData("{\"role\":\"review\",\"task\":\"inspect\",\"detached\":true,\"detached_request\":\" \"}", false)]
-    public void Detached_spawn_needs_the_flag_and_the_users_words_together(string json, bool valid)
+    public void A_persisted_spawn_keeps_validating_its_legacy_detached_fields(string json, bool valid)
     {
+        // Every child is detached now (ADR 0045, amended 2026-12-17): the fields are no longer
+        // advertised, but spawns persisted with them must stay readable.
         using var document = JsonDocument.Parse(json);
         Assert.Equal(valid, SubagentContractValidator.Validate("agent_spawn", document.RootElement).IsValid);
+        var properties = AgentToolDefinitionCatalog.Find("agent_spawn", "1.0.0")!.InputSchema["properties"]!.AsObject();
+        Assert.False(properties.ContainsKey("detached"));
+        Assert.False(properties.ContainsKey("detached_request"));
     }
 
     [Fact]
-    public void Detached_request_is_bounded()
+    public void A_legacy_detached_request_is_bounded()
     {
         var quote = new string('x', SubagentLimits.MaxDetachedRequestCharacters + 1);
         using var document = JsonDocument.Parse(JsonSerializer.Serialize(new

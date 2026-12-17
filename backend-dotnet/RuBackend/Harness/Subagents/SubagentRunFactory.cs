@@ -52,7 +52,7 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
                 return replay;
             }
 
-            if (request.IsDetached) await AdmitDetachedAsync(rootId, request.DetachedRequest, ct).ConfigureAwait(false);
+            await RetainParentAsync(rootId, ct).ConfigureAwait(false);
             var profile = ResolveProfile(parentRoot, request.Profile);
             byte[] brief;
             try
@@ -83,7 +83,7 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
                 [new(new EventId("evt_" + identity), HarnessEventKind.RunStateChanged, payloadId: promptId)],
                 [new(promptId, HarnessPayloadKind.UserPrompt, HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
                     HarnessPayloadEncoding.Utf8Text, brief.Length, brief)], [], new(Hash(Encoding.UTF8.GetBytes(invocationId)), requestHash, 1));
-            var record = await agents.CreateAsync(new(agentId, rootId, invocationId, role, create, request.IsDetached), ct).ConfigureAwait(false);
+            var record = await agents.CreateAsync(new(agentId, rootId, invocationId, role, create, Detached: true), ct).ConfigureAwait(false);
             await selections.PinAsync(child.RunId, selection, ct).ConfigureAwait(false);
             await payloads.CaptureBaseContextAsync(child.RunId, [], now, ct).ConfigureAwait(false);
             var scope = new SubagentRuntimeScope(parentRoot, workspace.Root, new(parentPolicy.Version, parentPolicy.Sha256),
@@ -96,21 +96,13 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
     }
 
     /// <summary>
-    /// Refuses a detached spawn without the user's own words in the root prompt, then has the
-    /// Broker retain the live parent's snapshot. Both happen before any workspace or durable
-    /// child exists, so a refusal is a known one, never an uncertain write.
+    /// Every child is detached (ADR 0045, amended 2026-12-17): the Broker retains the live
+    /// parent's snapshot so the child can keep running after its root answers. This happens
+    /// before any workspace or durable child exists, so a refusal is a known one, never an
+    /// uncertain write; a spawn never falls back to an attached child.
     /// </summary>
-    private async Task AdmitDetachedAsync(RunId rootId, string? quote, CancellationToken ct)
+    private async Task RetainParentAsync(RunId rootId, CancellationToken ct)
     {
-        var prompt = "";
-        var ids = await payloads.ListPayloadIdsAsync(rootId, HarnessPayloadKind.UserPrompt, ct).ConfigureAwait(false);
-        if (ids.Count > 0)
-        {
-            var content = await payloads.ReadForModelAsync(rootId, ids[0], ct).ConfigureAwait(false);
-            prompt = Encoding.UTF8.GetString(content.Plaintext.Span);
-        }
-        if (!SubagentDetachedRequest.OccursInPrompt(prompt, quote))
-            throw new SubagentControlRejectedException("subagent_detached_user_request_required");
         if (gateways is null) throw new SubagentControlRejectedException("subagent_detached_unavailable");
         try { await gateways.RetainDetachedParentAsync(rootId, ct).ConfigureAwait(false); }
         catch (Exception error) when (error is RuAgent.Protocol.AgentProtocolException or InvalidOperationException)

@@ -38,11 +38,14 @@ public sealed class SubagentTreeModelTests
     }
 
     [Fact]
-    public void Tree_and_settings_expose_no_child_mutation_controls()
+    public void Tree_and_settings_expose_no_child_mutation_controls_but_stop()
     {
         var source = GuiSource.ViewText("SubagentTreeView");
-        foreach (var action in new[] { "SendSubagentAsync", "CancelSubagentAsync", "ApplySubagentAsync", "RespondSubagentApprovalAsync", "OnSend(", "OnStop(", "OnApply(" })
+        // Users never message a child, apply its result or answer its approvals. Stopping a
+        // working child is the one control (the composer's Send button), like the chat's Stop.
+        foreach (var action in new[] { "SendSubagentAsync", "ApplySubagentAsync", "RespondSubagentApprovalAsync", "OnSend(", "OnApply(" })
             Assert.DoesNotContain(action, source, StringComparison.Ordinal);
+        Assert.Contains("CancelSubagentAsync", source, StringComparison.Ordinal);
         Assert.DoesNotContain("SubagentModels", GuiSource.ViewText("SettingsView"), StringComparison.Ordinal);
         Assert.Contains("GetSubagentAsync", source, StringComparison.Ordinal);
         Assert.Contains("OnExportResult", source, StringComparison.Ordinal);

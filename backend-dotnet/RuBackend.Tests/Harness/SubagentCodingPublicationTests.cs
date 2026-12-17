@@ -77,7 +77,7 @@ public sealed partial class SubagentCodingPublicationTests
             var pins = new SqliteAgentRunProviderSelectionStore(storage.Options);
             var time = new SystemTimeProvider();
             using var factory = new SubagentRunFactory(storage.EventStore, agents, pins, storage.PayloadStore,
-                scopes, roots, new Selection(), workspaces, time);
+                scopes, roots, new Selection(), workspaces, time, execution.Factory);
             if (scenario == "cleanup_before_child")
             {
                 await VerifyUncommittedWorkspaceCleanupAsync(storage, execution, root.Run, repo, policy, agents, scopes, paths, workspaces);

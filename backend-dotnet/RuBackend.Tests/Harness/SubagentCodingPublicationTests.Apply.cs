@@ -142,15 +142,9 @@ public sealed partial class SubagentCodingPublicationTests
         var applying = root.RunId;
         if (scenario == "apply_detached")
         {
-            // ADR 0045: the creating root ends normally; a later root of the same session
-            // applies the detached child's result under its own lease and policy.
-            await using (var connection = await storage.Options.OpenConnectionAsync(default))
-            {
-                using var mark = connection.CreateCommand();
-                mark.CommandText = "INSERT INTO agent_subagent_detached(agent_id) VALUES($agent)";
-                mark.Parameters.AddWithValue("$agent", agent.AgentId);
-                await mark.ExecuteNonQueryAsync();
-            }
+            // ADR 0045: every child is detached at spawn. The creating root ends normally; a later
+            // root of the same session applies the child's result under its own lease and policy.
+            Assert.True(agent.Detached);
             await execution.Factory.RetainDetachedParentAsync(root.RunId, default);
             await CompleteAsync(storage, (await storage.EventStore.GetRunAsync(root.RunId, default))!);
             await execution.Factory.CloseRunAsync(root.RunId.Value);

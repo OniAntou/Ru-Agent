@@ -51,12 +51,10 @@ public sealed record SubagentSpawnRequest(
     [property: JsonPropertyName("model"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Model = null,
     [property: JsonPropertyName("provider_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderId = null,
     [property: JsonPropertyName("profile"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Profile = null,
+    // Legacy opt-in fields (ADR 0045 before its 2026-12-17 amendment): no longer advertised, still
+    // read so persisted spawns stay valid, and ignored: every child is detached.
     [property: JsonPropertyName("detached"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Detached = null,
-    [property: JsonPropertyName("detached_request"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DetachedRequest = null)
-{
-    /// <summary>A detached child outlives its creating root (ADR 0045); only an explicit user request can ask for it.</summary>
-    [JsonIgnore] public bool IsDetached => Detached == true;
-}
+    [property: JsonPropertyName("detached_request"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DetachedRequest = null);
 
 public readonly record struct SubagentValidationResult(bool IsValid, string? ErrorCode)
 {

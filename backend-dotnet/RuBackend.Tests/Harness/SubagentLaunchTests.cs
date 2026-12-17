@@ -34,7 +34,7 @@ public sealed class SubagentLaunchTests
         var workspaces = new Workspaces();
         var clock = new Clock(DateTimeOffset.UtcNow);
         using var spawn = new SubagentRunFactory(storage.EventStore, agents, pins, storage.PayloadStore,
-            scopes, roots, models, workspaces, clock);
+            scopes, roots, models, workspaces, clock, new RetainingGatewayFactory());
         var agent = await spawn.CreateAsync(root.Run.RunId, "spawn_followup", new(null, "Inspect parser", "selected context"), default);
         var first = (await agents.GetLatestAttemptAsync(root.Run.RunId, agent.AgentId, default))!;
         var firstScope = await scopes.GetAsync(first.Run.RunId, default);
@@ -130,7 +130,7 @@ public sealed class SubagentLaunchTests
         var workspaces = new Workspaces();
         using var factory = new SubagentRunFactory(storage.EventStore, agents, new SqliteAgentRunProviderSelectionStore(storage.Options),
             storage.PayloadStore, new SqliteSubagentScopeStore(storage.Options, new WorkspaceJournalProtector(storage.KeyStore)),
-            roots, models, workspaces, new Clock(DateTimeOffset.UtcNow));
+            roots, models, workspaces, new Clock(DateTimeOffset.UtcNow), new RetainingGatewayFactory());
 
         var refused = await Assert.ThrowsAsync<SubagentControlRejectedException>(() => factory.CreateAsync(root.Run.RunId,
             "spawn_oversize", new(null, "Inspect parser", new string('é', SubagentLimits.MaxContextBytes)), default));
@@ -158,7 +158,7 @@ public sealed class SubagentLaunchTests
         var workspaces = new Workspaces();
         var clock = new Clock(DateTimeOffset.UtcNow);
         using var factory = new SubagentRunFactory(storage.EventStore, agents, pins, storage.PayloadStore,
-            scopes, roots, models, workspaces, clock);
+            scopes, roots, models, workspaces, clock, new RetainingGatewayFactory());
         var request = new SubagentSpawnRequest(null, "Inspect parser edge cases", "selected context only");
         var first = await factory.CreateAsync(root.Run.RunId, "spawn_one", request, default);
         var replay = await factory.CreateAsync(root.Run.RunId, "spawn_one", request, default);

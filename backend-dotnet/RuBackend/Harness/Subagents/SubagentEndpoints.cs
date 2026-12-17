@@ -1,6 +1,7 @@
 using System.Text.Json;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Persistence;
+using RuAgent.Harness.Persistence.Subagents;
 using RuAgent.Protocol.Subagents;
 using RuBackend.Harness.Subagents;
 
@@ -15,7 +16,23 @@ public static partial class AgentV1Endpoints
         app.MapGet("/agent/v1/runs/{runId}/subagents/{agentId}/changes", GetSubagentChangesAsync);
         app.MapPut("/agent/v1/runs/{runId}/subagents/{agentId}/model", PutSubagentModelAsync);
         app.MapDelete("/agent/v1/runs/{runId}/subagents/{agentId}/model", DeleteSubagentModelAsync);
+        app.MapPost("/agent/v1/runs/{runId}/subagents/{agentId}/cancel", CancelSubagentAsync);
     }
+
+    /// <summary>
+    /// The user's Stop for one child: the same cancellation the main agent's agent_cancel uses.
+    /// It stops only that child (never the root or a sibling), and a stopped child cannot be
+    /// continued. Stopping grants nothing, so it needs no approval.
+    /// </summary>
+    private static Task<IResult> CancelSubagentAsync(string runId, string agentId, SqliteSubagentStore agents,
+        SubagentCancellationCoordinator cancellation, SubagentPublicService service, CancellationToken ct) => SubagentResponseAsync(async () =>
+        {
+            if (!SubagentContractValidator.IsValidId(agentId)) throw new FormatException();
+            var target = await agents.FindVisibleAsync(new(runId), agentId, ct).ConfigureAwait(false)
+                ?? throw new HarnessStoreException("subagent_not_found");
+            await cancellation.CancelAsync(target.RootRunId, agentId, ct).ConfigureAwait(false);
+            return await service.DetailAsync(new(runId), agentId, null, 0, 32768, ct).ConfigureAwait(false);
+        }, 200);
 
     /// <summary>
     /// The user's model and effort for the child's next attempt (ADR 0022 amendment). The
@@ -72,6 +89,8 @@ public static partial class AgentV1Endpoints
                 : e.Code is "invalid_subagent_arguments" or "subagent_page_invalid" ? 400 : 409;
             return Results.Json(new { error_code = e.Code }, statusCode: status);
         }
+        catch (InvalidOperationException e) when (e.Message == "subagent_cancel_incomplete")
+        { return Results.Json(new { error_code = e.Message }, statusCode: 409); }
         catch (RequestBodyTooLargeException) { return Results.Json(new { error_code = "request_too_large" }, statusCode: 413); }
         catch (Exception e) when (e is JsonException or FormatException or OverflowException or ArgumentException)
         { return Results.Json(new { error_code = "invalid_request" }, statusCode: 400); }

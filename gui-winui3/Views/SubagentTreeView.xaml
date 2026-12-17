@@ -368,13 +368,15 @@
                                                   Background="{StaticResource RuLineBrush}"
                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>
-                                <Button IsEnabled="False"
+                                <!-- The chat's Send button: Stop while the child works, else an unavailable Send. -->
+                                <Button x:Name="SubagentSendButton" IsEnabled="False"
+                                        Click="OnSubagentSendClick"
                                         AutomationProperties.Name="Send, unavailable for a subagent"
                                         Width="32" Height="32" Padding="0"
                                         CornerRadius="{StaticResource AppControlCornerRadius}"
                                         Style="{StaticResource RuPrimaryButtonStyle}"
                                         VerticalAlignment="Center">
-                                    <FontIcon Glyph="&#xE725;" FontSize="{StaticResource RuFontSize14}" Foreground="{StaticResource RuOnAccentBrush}" Margin="-1,1,0,0" />
+                                    <FontIcon x:Name="SubagentSendIcon" Glyph="&#xE725;" FontSize="{StaticResource RuFontSize14}" Foreground="{StaticResource RuOnAccentBrush}" Margin="-1,1,0,0" />
                                 </Button>
                             </StackPanel>
                         </Grid>

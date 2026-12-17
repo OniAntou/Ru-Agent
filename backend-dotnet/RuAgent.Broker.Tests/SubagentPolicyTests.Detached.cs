@@ -137,6 +137,25 @@ public sealed partial class SubagentPolicyTests
         Assert.Equal("deny", (await Evaluate("detached", "list", new JsonObject { ["path"] = "." })).Decision!.Decision);
     }
 
+    [Fact]
+    public async Task Detached_child_keeps_working_after_the_parent_closes_when_another_chat_opened_first()
+    {
+        // The Broker's first-opened session is another chat's; once the parent's lease closes its
+        // session has no live lease left, yet the retained snapshot must still govern the child.
+        await Open("other", "other", EnvelopeTestSnapshots.StandardEmpty());
+        var ceiling = EnvelopeTestSnapshots.StandardEmpty();
+        await Open("parent", "parent", ceiling);
+        await Open("detached", "detached", EnvelopeTestSnapshots.StandardEmpty());
+        await _runtime.RetainDetachedParentAsync("run_parent", default);
+        await BindDetached("detached", ceiling);
+
+        await CloseParentRun();
+
+        Assert.Equal("allow", (await Evaluate("detached", "list", new JsonObject { ["path"] = "." })).Decision!.Decision);
+        await BindDetached("detached", ceiling);
+        Assert.Equal("allow", (await Evaluate("detached", "list", new JsonObject { ["path"] = "." })).Decision!.Decision);
+    }
+
     private Task BindDetached(string id, BrokerPolicySnapshotWire ceiling) =>
         _runtime.BindDelegationAsync("run_parent", "run_" + id, SubagentRole.Coding, default,
             new(ceiling.Version, EnvelopeTestSnapshots.HashOf(ceiling)), ceiling, detached: true);

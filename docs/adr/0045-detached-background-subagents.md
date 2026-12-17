@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-11-13
-amended: 2026-11-28
+amended: 2026-12-17
 ---
 
 # Detached background subagents and manual PR integration
@@ -23,7 +23,23 @@ and explicitly leaves automatic PR creation out.
 
 ## Decision
 
-### Opt-in
+> **Amended 2026-12-17: every child is detached.** `agent_spawn` no longer advertises
+> `detached` or `detached_request`; each spawn has the Broker retain the live parent's
+> snapshot and records the child as detached. If the Broker cannot retain it, the spawn
+> fails by name (`subagent_detached_unavailable`, `subagent_delegation_capacity`) and never
+> becomes an attached child. The prompt-provenance check below and
+> `subagent_detached_user_request_required` are removed; persisted spawns that carried the
+> legacy fields stay valid and the fields are ignored. Children already recorded as attached
+> keep their behaviour. Everything else in this ADR is unchanged: a detached child gains no
+> permission, approval-requiring work still fails closed, and an explicit cancel, session
+> deletion or Host exit still stops it. The user's own words were proof of provenance, not
+> a permission boundary: the child's policy, budget and lack of approvals are what bound it.
+> The GUI and CLI no longer label children `background`, and the GUI no longer reports
+> "result ready" or sends a notification for a finished child. A retained snapshot is honoured
+> without its session holding a live lease: closing the session drops the record, so the
+> record's presence is the proof the session is open.
+
+### Opt-in (superseded 2026-12-17)
 
 1. A root may spawn a **detached** child only when the user asked for background work
    in the root prompt. `agent_spawn` takes `detached=true` together with
@@ -84,7 +100,8 @@ and explicitly leaves automatic PR creation out.
    refuses (`subagent_root_inactive`).
 9. The HTTP subagent summary and the SDK type report `detached` on each child; the GUI
    and CLI do not label it yet. The GUI stays an observer; there are no user
-   Send/Stop/Apply controls. The user asks the main agent.
+   Send/Apply controls. The user asks the main agent. (Amended 2026-12-17: the user may stop a
+   working child, see ADR 0022.)
 
 ### Manual PR integration
 

@@ -118,16 +118,6 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// A detached child finished while the chat was open. This is a workflow notification, not a
-    /// run finish: the root already answered, and the result is waiting to be applied.
-    /// </summary>
-    private void OnBackgroundResultReady(object? sender, string title)
-    {
-        if (_chatView?.CurrentSessionId is { } sessionId && !string.IsNullOrWhiteSpace(title))
-            Deliver(new AgentNotification(AgentNotificationKind.Finished, sessionId, "Background task finished", title));
-    }
-
-    /// <summary>
     /// A newer release was found. Said once per version, and only when Ru is in the
     /// background: in front, the title bar's Update button already says it.
     /// </summary>

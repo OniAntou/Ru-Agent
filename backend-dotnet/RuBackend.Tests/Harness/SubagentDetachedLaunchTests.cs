@@ -18,90 +18,91 @@ using Xunit;
 
 namespace RuBackend.Tests.Harness;
 
-/// <summary>Detached children (ADR 0045): opt-in provenance and the Host lifecycle around a root's end.</summary>
+/// <summary>Detached children (ADR 0045, amended 2026-12-17): every spawn, and the Host lifecycle around a root's end.</summary>
 public sealed class SubagentDetachedLaunchTests
 {
-    private const string Prompt = "Review the parser, and keep that review running in the background after you answer.";
+    private const string Prompt = "Review the parser.";
 
     [Theory]
-    [InlineData("keep that review running in the background", null)]
-    [InlineData("KEEP that review   running, in the background!", null)]
-    [InlineData("run it in the background", "subagent_detached_user_request_required")]
-    [InlineData("the", "subagent_detached_user_request_required")]
-    [InlineData("background", "subagent_detached_user_request_required")]
-    [InlineData("review run", "subagent_detached_user_request_required")]
-    [InlineData("in the back", "subagent_detached_user_request_required")]
-    public async Task A_detached_spawn_needs_the_users_own_words_before_any_workspace_or_child(string quote, string? error)
+    [InlineData(null, null)]
+    [InlineData(false, null)]
+    [InlineData(true, "keep that review running in the background")]
+    public async Task Every_spawn_is_detached_and_retains_its_parent_whatever_legacy_fields_say(bool? detached, string? quote)
     {
         await using var setup = await Setup.CreateAsync();
-        var request = new SubagentSpawnRequest(null, "Review the parser", Detached: true, DetachedRequest: quote);
-
-        if (error is not null)
-        {
-            var refused = await Assert.ThrowsAsync<SubagentControlRejectedException>(() =>
-                setup.Factory.CreateAsync(setup.Root, "spawn_detached", request, default));
-            Assert.Equal(error, refused.Code);
-            Assert.Equal(0, setup.Models.Calls);
-            Assert.Equal(0, setup.Workspaces.Calls);
-            Assert.Equal(0, setup.Gateways.Retained);
-            Assert.Empty(await setup.Agents.ListAsync(setup.Root, default));
-            return;
-        }
+        var request = new SubagentSpawnRequest(null, "Review the parser", Detached: detached, DetachedRequest: quote);
 
         var child = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", request, default);
+
         Assert.True(child.Detached);
         Assert.Equal(1, setup.Gateways.Retained);
         Assert.True(Assert.Single(await setup.Agents.ListAsync(setup.Root, default)).Detached);
     }
 
     [Fact]
-    public async Task A_detached_spawn_without_a_broker_seam_is_refused_by_name()
+    public async Task A_spawn_without_a_broker_seam_is_refused_by_name_and_never_attached()
     {
         await using var setup = await Setup.CreateAsync(withGateways: false);
         var refused = await Assert.ThrowsAsync<SubagentControlRejectedException>(() => setup.Factory.CreateAsync(setup.Root,
-            "spawn_detached", new(null, "Review the parser", Detached: true,
-                DetachedRequest: "keep that review running in the background"), default));
+            "spawn_detached", new(null, "Review the parser"), default));
         Assert.Equal("subagent_detached_unavailable", refused.Code);
         Assert.Empty(await setup.Agents.ListAsync(setup.Root, default));
     }
 
-    [Fact]
-    public async Task A_normal_root_end_stops_attached_children_and_an_explicit_cancel_stops_detached_ones()
+    [Theory]
+    [InlineData("subagent_delegation_capacity", "subagent_delegation_capacity")]
+    [InlineData("subagent_delegation_denied", "subagent_detached_unavailable")]
+    public async Task A_broker_that_cannot_retain_the_parent_refuses_the_spawn_before_any_workspace_or_child(string brokerCode, string code)
     {
         await using var setup = await Setup.CreateAsync();
-        var attached = await setup.Factory.CreateAsync(setup.Root, "spawn_attached", new(null, "Check tests"), default);
-        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser",
-            Detached: true, DetachedRequest: "keep that review running in the background"), default);
+        setup.Gateways.RetainFailure = new RuAgent.Protocol.AgentProtocolException(brokerCode);
+
+        var refused = await Assert.ThrowsAsync<SubagentControlRejectedException>(() =>
+            setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser"), default));
+
+        Assert.Equal(code, refused.Code);
+        Assert.Equal(0, setup.Models.Calls);
+        Assert.Equal(0, setup.Workspaces.Calls);
+        Assert.Empty(await setup.Agents.ListAsync(setup.Root, default));
+    }
+
+    [Fact]
+    public async Task A_normal_root_end_leaves_children_running_and_an_explicit_cancel_stops_them()
+    {
+        await using var setup = await Setup.CreateAsync();
+        var other = await setup.Factory.CreateAsync(setup.Root, "spawn_other", new(null, "Check tests"), default);
+        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser"), default);
         using var scheduler = new SubagentScheduler(setup.Storage.EventStore, setup.Agents, setup.Scopes, setup.Roots, setup.Clock);
         var cleanup = new Cleanup(setup.Roots);
         await scheduler.TickAsync(cleanup, default);
-        Assert.Equal(HarnessRunState.Running, await setup.StateAsync(attached.AgentId));
+        Assert.Equal(HarnessRunState.Running, await setup.StateAsync(other.AgentId));
         Assert.Equal(HarnessRunState.Running, await setup.StateAsync(detached.AgentId));
 
         await setup.EndRootAsync();
         await scheduler.CancelChildrenBeforeReleaseAsync(setup.Root, cleanup, default);
         await scheduler.TickAsync(cleanup, default);
 
-        Assert.Equal(HarnessRunState.Cancelled, await setup.StateAsync(attached.AgentId));
+        Assert.Equal(HarnessRunState.Running, await setup.StateAsync(other.AgentId));
         Assert.Equal(HarnessRunState.Running, await setup.StateAsync(detached.AgentId));
         Assert.False(await setup.Agents.IsFamilyCanceledAsync(setup.Root, default));
-        var survivor = Assert.Single(await setup.Agents.ListAsync(setup.Root, default), a => a.Detached);
-        Assert.False(survivor.Canceled);
+        Assert.All(await setup.Agents.ListAsync(setup.Root, default), a => Assert.False(a.Canceled));
 
         await setup.Agents.CancelFamilyAsync(setup.Root, default);
         await scheduler.TickAsync(cleanup, default);
 
-        var stopped = (await setup.Agents.GetLatestAttemptAsync(setup.Root, detached.AgentId, default))!.Run;
-        Assert.Equal(HarnessRunState.Cancelled, stopped.State);
-        Assert.Equal("subagent_parent_canceled", stopped.TerminalErrorCode);
+        foreach (var agent in new[] { other, detached })
+        {
+            var stopped = (await setup.Agents.GetLatestAttemptAsync(setup.Root, agent.AgentId, default))!.Run;
+            Assert.Equal(HarnessRunState.Cancelled, stopped.State);
+            Assert.Equal("subagent_parent_canceled", stopped.TerminalErrorCode);
+        }
     }
 
     [Fact]
     public async Task A_cancelled_root_stops_its_detached_children_even_without_a_family_mark()
     {
         await using var setup = await Setup.CreateAsync();
-        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser",
-            Detached: true, DetachedRequest: "keep that review running in the background"), default);
+        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser"), default);
         using var scheduler = new SubagentScheduler(setup.Storage.EventStore, setup.Agents, setup.Scopes, setup.Roots, setup.Clock);
         var cleanup = new Cleanup(setup.Roots);
         await scheduler.TickAsync(cleanup, default);
@@ -118,8 +119,7 @@ public sealed class SubagentDetachedLaunchTests
     public async Task A_detached_child_queued_when_its_root_ends_is_still_admitted()
     {
         await using var setup = await Setup.CreateAsync();
-        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser",
-            Detached: true, DetachedRequest: "keep that review running in the background"), default);
+        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser"), default);
         await setup.EndRootAsync();
         setup.Roots.Remove(setup.Root);
         using var scheduler = new SubagentScheduler(setup.Storage.EventStore, setup.Agents, setup.Scopes, setup.Roots, setup.Clock);
@@ -135,8 +135,7 @@ public sealed class SubagentDetachedLaunchTests
     public async Task A_detached_child_resumes_from_a_followup_after_its_root_ended()
     {
         await using var setup = await Setup.CreateAsync();
-        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser",
-            Detached: true, DetachedRequest: "keep that review running in the background"), default);
+        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser"), default);
         using var scheduler = new SubagentScheduler(setup.Storage.EventStore, setup.Agents, setup.Scopes, setup.Roots, setup.Clock);
         await scheduler.TickAsync(new Cleanup(setup.Roots), default);
         var first = (await setup.Agents.GetLatestAttemptAsync(setup.Root, detached.AgentId, default))!;
@@ -168,8 +167,7 @@ public sealed class SubagentDetachedLaunchTests
     public async Task A_later_root_preflight_accepts_a_detached_child_of_an_earlier_root()
     {
         await using var setup = await Setup.CreateAsync();
-        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser",
-            Detached: true, DetachedRequest: "keep that review running in the background"), default);
+        var detached = await setup.Factory.CreateAsync(setup.Root, "spawn_detached", new(null, "Review the parser"), default);
         await setup.EndRootAsync();
         var later = await setup.Storage.SeedRunWithEncryptedWorkspaceAsync(new(HarnessRunState.Running),
             "run_" + new string('c', 32), new string('a', 32), setup.Storage.RootPath,
@@ -201,7 +199,7 @@ public sealed class SubagentDetachedLaunchTests
         public required SubagentRunFactory Factory { get; init; }
         public required Selection Models { get; init; }
         public required Workspaces Workspaces { get; init; }
-        public required Gateways Gateways { get; init; }
+        public required RetainingGatewayFactory Gateways { get; init; }
         public required Clock Clock { get; init; }
 
         public static async Task<Setup> CreateAsync(bool withGateways = true)
@@ -221,7 +219,7 @@ public sealed class SubagentDetachedLaunchTests
             var scopes = new SqliteSubagentScopeStore(storage.Options, new WorkspaceJournalProtector(storage.KeyStore));
             var models = new Selection();
             var workspaces = new Workspaces();
-            var gateways = new Gateways();
+            var gateways = new RetainingGatewayFactory();
             var clock = new Clock(DateTimeOffset.UtcNow);
             var factory = new SubagentRunFactory(storage.EventStore, agents, new SqliteAgentRunProviderSelectionStore(storage.Options),
                 storage.PayloadStore, scopes, roots, models, workspaces, clock, withGateways ? gateways : null);
@@ -267,27 +265,6 @@ public sealed class SubagentDetachedLaunchTests
         public Task<PreparedSubagentWorkspace> CreateAsync(AgentRun parent, string root, PolicySnapshot policy,
             string agentId, SubagentRole role, CancellationToken ct)
         { Calls++; return Task.FromResult(new PreparedSubagentWorkspace(root, policy, null)); }
-    }
-
-    private sealed class Gateways : IToolGatewayFactory
-    {
-        public int Retained;
-        public bool IsConfigured => true;
-        public Task RetainDetachedParentAsync(RunId parentRunId, CancellationToken cancellationToken)
-        { Retained++; return Task.CompletedTask; }
-        public Task<IToolGateway> CreateAsync(string workspaceRoot, PolicySnapshot policySnapshot,
-            RunId runId, string? agentSessionId, CancellationToken cancellationToken) =>
-            Task.FromException<IToolGateway>(new InvalidOperationException("test_gateway_unavailable"));
-        public Task<System.Text.Json.Nodes.JsonObject> ListSessionTasksAsync(string runId, RuAgent.Protocol.SessionTaskRequest request,
-            CancellationToken cancellationToken) =>
-            Task.FromException<System.Text.Json.Nodes.JsonObject>(new InvalidOperationException("test_gateway_unavailable"));
-        public Task<(bool Authorized, string? AuthorizationToken, Broker::RuAgent.Broker.Policy.ApprovalRememberPlan? RememberPlan)> RespondApprovalAsync(string runId, string hostApprovalId,
-            string command, CancellationToken cancellationToken) =>
-            Task.FromException<(bool Authorized, string? AuthorizationToken, Broker::RuAgent.Broker.Policy.ApprovalRememberPlan? RememberPlan)>(new InvalidOperationException("test_gateway_unavailable"));
-        public Task<bool> RevokeSessionGrantsAsync(string sessionId, CancellationToken cancellationToken) => Task.FromResult(true);
-        public Task CloseSessionAsync(string sessionId, CancellationToken cancellationToken) => Task.CompletedTask;
-        public Task CloseRunAsync(string runId) => Task.CompletedTask;
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class Cleanup(AgentRuntimeRootRegistry roots) : IAgentRuntimeRunCleanup

@@ -41,6 +41,13 @@ public sealed partial class AgentApiClient
     public Task<SubagentDetailResponse> ClearSubagentModelAsync(string rootRunId, string agentId, CancellationToken ct = default) =>
         SendSubagentRequestAsync<SubagentDetailResponse>(rootRunId, agentId, "/model", HttpMethod.Delete, null, ct);
 
+    /// <summary>
+    /// Stops one child, as the main agent's agent_cancel does; the root and siblings keep running.
+    /// Returns the child's row.
+    /// </summary>
+    public Task<SubagentDetailResponse> CancelSubagentAsync(string rootRunId, string agentId, CancellationToken ct = default) =>
+        SendSubagentRequestAsync<SubagentDetailResponse>(rootRunId, agentId, "/cancel", HttpMethod.Post, null, ct);
+
     private async Task<T> SendSubagentRequestAsync<T>(string rootRunId, string? agentId, string suffix,
         HttpMethod method, object? body, CancellationToken ct)
     {

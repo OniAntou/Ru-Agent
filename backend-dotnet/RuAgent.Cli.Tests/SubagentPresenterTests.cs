@@ -7,7 +7,7 @@ namespace RuAgent.Cli.Tests;
 public sealed class SubagentPresenterTests
 {
     [Fact]
-    public void A_detached_child_is_labelled_background_and_its_result_names_apply_state()
+    public void Every_child_is_detached_so_none_is_labelled_background_and_its_result_names_apply_state()
     {
         var snapshot = new SubagentListResponse("run_root", "completed", "snap",
             [new("agent_one", "coding", "Fix the parser.", false,
@@ -17,7 +17,8 @@ public sealed class SubagentPresenterTests
 
         var lines = SubagentPresenter.Lines(snapshot).ToArray();
 
-        Assert.Contains(lines, line => line.Contains("agent_one · background · completed", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Contains("agent_one · completed", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("background", StringComparison.Ordinal));
         Assert.Contains(lines, line => line.Contains("Result 2: completed · apply unapplied", StringComparison.Ordinal));
     }
 

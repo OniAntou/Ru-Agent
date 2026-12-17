@@ -812,8 +812,9 @@ Historical user-apply records remain in v29 for receipt/reconciliation integrity
 Unexecuted legacy user actions are cancelled by the root drive; already executing actions
 are reconciled without replay. New integrations only originate from the parent's `agent_apply` tool.
 A detached child ([ADR 0045](../adr/0045-detached-background-subagents.md), schema v43
-`agent_subagent_detached`) needs the user's own words in the root prompt. A normal root end
-cancels only attached children; the scheduler admits and drives detached ones without a live
+`agent_subagent_detached`): since the 2026-12-17 amendment every spawn is detached and has the
+Broker retain the live parent snapshot first. A normal root end cancels only attached children
+(recorded before then); the scheduler admits and drives detached ones without a live
 parent, and the Broker holds them to the parent snapshot retained at spawn. Explicit root
 cancel, session deletion and Host exit still stop them; recovery ends an interrupted one with
 `subagent_detached_interrupted`. Later roots of the session may wait for, cancel or apply them;

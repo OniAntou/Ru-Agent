@@ -63,6 +63,8 @@ public sealed class PromptWorkflowGuidanceTests
         Assert.Contains("When agent_spawn is advertised, delegate only parts of the work that are independent", Core, StringComparison.Ordinal);
         Assert.Contains("Spawn independent children in the same step", Core, StringComparison.Ordinal);
         Assert.Contains("allow at most one follow-up round", Core, StringComparison.Ordinal);
+        // Every child is detached (ADR 0045, amended 2026-12-17): it outlives the answer.
+        Assert.Contains("Children keep running after you answer: agent_wait for the results your answer depends on and agent_cancel the ones you no longer need.", Core, StringComparison.Ordinal);
         Assert.Contains("it adds to purpose=verification checks and never replaces them", Core, StringComparison.Ordinal);
     }
 

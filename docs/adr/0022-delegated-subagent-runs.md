@@ -222,6 +222,15 @@ provider's rate limits and the machine's own resources. Each coding child still 
 snapshot/worktree, so disk use grows with the family. Depth (one), attempts per child (three), deadlines, budgets and every
 authority boundary above are unchanged; this removes a resource bound, not a permission.
 
+## Amendment (2026-12-17): the user stops a working child
+
+At the owner's request the user may stop one queued or working child:
+`POST /agent/v1/runs/{runId}/subagents/{agentId}/cancel` runs the same cancellation as the
+parent's `agent_cancel` (that child only, `subagent_canceled`, never the root or a sibling; the
+child cannot be continued). The desktop app puts it on the subagent composer's Send button.
+Stopping removes work and grants nothing, so it needs no approval; users still never message a
+child, apply its result or answer its approvals.
+
 ## Amendment (2026-12-16): the user chooses a child's next model
 
 At the owner's request the user may choose the model and reasoning effort a child's

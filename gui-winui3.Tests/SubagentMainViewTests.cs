@@ -110,5 +110,13 @@ public sealed class SubagentMainViewTests
             GuiSource.Text("Views", "ChatView.Subagents.cs"));
         // Still read-only there: only the main agent messages a subagent.
         Assert.Equal("True", GuiSource.AttributeValue(GuiSource.Require(document, "SubagentComposerInput"), "IsReadOnly"));
+        // The composer's Send button is the user's Stop for a working child, through the same
+        // cancellation as agent_cancel; it never sends a message.
+        var send = GuiSource.Require(document, "SubagentSendButton");
+        Assert.Equal("OnSubagentSendClick", GuiSource.AttributeValue(send, "Click"));
+        var composer = GuiSource.Text("Views", "SubagentTreeView.Composer.cs");
+        Assert.Contains("client.CancelSubagentAsync(_root, agent.AgentId", composer);
+        Assert.Contains("SubagentPresentation.CanStop(agent)", composer);
+        Assert.Contains("AgentComposerPresentation.StopGlyph", composer);
     }
 }

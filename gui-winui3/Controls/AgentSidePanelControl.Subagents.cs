@@ -8,8 +8,6 @@ public sealed partial class AgentSidePanelControl
 {
     private bool _subagentsChipHovered;
     public event EventHandler? SubagentsChanged;
-    /// <summary>A detached child finished with an unapplied result (ADR 0045).</summary>
-    public event EventHandler<string>? BackgroundResultReady;
     /// <summary>A child to read in the chat's main view; the argument is its agent id.</summary>
     public event EventHandler<string>? SubagentMainViewRequested;
     /// <summary>The client and root the panel observes, for a main-view reader of the same family.</summary>
@@ -21,14 +19,11 @@ public sealed partial class AgentSidePanelControl
     private void InitializeSubagents()
     {
         SubagentBrowser.SnapshotChanged += OnSubagentSnapshotChanged;
-        SubagentBrowser.BackgroundResultReady += OnBackgroundResultReady;
         SubagentBrowser.CloseRequested += OnSubagentCloseRequested;
         SubagentBrowser.OpenInMainViewRequested += OnSubagentOpenInMainViewRequested;
     }
 
     private void OnSubagentOpenInMainViewRequested(object? sender, string agentId) => SubagentMainViewRequested?.Invoke(this, agentId);
-
-    private void OnBackgroundResultReady(object? sender, string title) => BackgroundResultReady?.Invoke(this, title);
 
     public void BindSubagents(ISubagentClient? client, string? root) => SubagentBrowser.Bind(client, root);
     /// <summary>The chat's message templates, so a subagent's conversation reads like the main one.</summary>
@@ -62,7 +57,6 @@ public sealed partial class AgentSidePanelControl
     public void DisposeSubagents()
     {
         SubagentBrowser.SnapshotChanged -= OnSubagentSnapshotChanged;
-        SubagentBrowser.BackgroundResultReady -= OnBackgroundResultReady;
         SubagentBrowser.CloseRequested -= OnSubagentCloseRequested;
         SubagentBrowser.OpenInMainViewRequested -= OnSubagentOpenInMainViewRequested;
         SubagentBrowser.Dispose();

@@ -239,7 +239,7 @@ Implementation: [harness](docs/architecture/harness.md#subagent) · [ADR 0061](d
 _Avoid_: a new execution authority, a user conversation, or an OS sandbox
 
 **Detached Subagent**:
-A subagent the user asked, in their own words, to keep running after the main agent answers. It belongs to the chat session: later turns may wait for, cancel or apply it; an explicit stop, chat deletion or Host exit ends it.
+A subagent that keeps running after the main agent answers; every subagent is one (ADR 0045, amended 2026-12-17). It belongs to the chat session: later turns may wait for, cancel or apply it; an explicit stop, chat deletion or Host exit ends it.
 Implementation: [ADR 0045](docs/adr/0045-detached-background-subagents.md), [operations](docs/operations/subagents.md#detached-background-children).
 _Avoid_: a cloud or background service, a setting the model can enable, or extra permission for the child
 

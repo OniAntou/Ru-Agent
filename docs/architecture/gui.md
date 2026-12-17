@@ -1366,8 +1366,8 @@ unchanged. Card, narrow-window peek and reader share one summary that includes
 preparations and unavailable attempts. The reader's list drops the bare running count
 that its rows already show; a capped count stays. Each row marks its state with a glyph
 (a stopped task never takes the done check), puts the duration at the top right and
-starts its second line with "Result ready" or any status the section heading does not
-already say. Empty sections are hidden. The resize grip exposes a RangeValue
+starts its second line with any status the section heading does not already say; a
+finished child reads as done, with no "result ready" mark or notification (ADR 0045, amended). Empty sections are hidden. The resize grip exposes a RangeValue
 automation peer and arrow/Home/End keys; capture loss, cancellation, hiding and
 unload end the pointer sequence and commit its last clamped width.
 A subagent's detail view reads like the main chat. `SubagentTranscript` projects the

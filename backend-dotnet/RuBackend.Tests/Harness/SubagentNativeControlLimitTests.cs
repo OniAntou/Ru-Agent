@@ -47,7 +47,7 @@ public sealed partial class SubagentNativeControlTests
             paths.Root, allocations);
         using var children = new SubagentRunFactory(storage.EventStore, agents,
             new SqliteAgentRunProviderSelectionStore(storage.Options), storage.PayloadStore, scopes,
-            roots, new Selection(), workspace, new SystemTimeProvider());
+            roots, new Selection(), workspace, new SystemTimeProvider(), execution.Factory);
         var cancel = new SubagentCancellationCoordinator(storage.EventStore, agents,
             new Cleanup(storage, execution, roots), new SystemTimeProvider());
         var results = new SqliteSubagentResultStore(storage.Options, storage.PayloadStore);

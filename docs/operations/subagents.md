@@ -4,51 +4,48 @@ The main agent can delegate coding and research/review tasks. Users observe the 
 attempts, pinned model/provider/protocol, reported usage and versioned results. The GUI can
 page or export results; the main agent remains the only actor allowed to call `agent_apply`,
 and Ru never pushes, commits or opens a pull request automatically. The Host's read-only
-change review (below) has no desktop control. Send, Stop-child,
-Apply and child approval controls are not exposed to users. Ask the main agent to change a child
-task. Stopping the parent still stops its family, including detached children.
+change review (below) has no desktop control. Send, Apply and child approval controls are not
+exposed to users; the one user control is Stop for a working child (below). Ask the main agent
+to change a child task. Stopping the parent still stops its family, including detached children.
 
 ## Detached background children
 
-[ADR 0045](../adr/0045-detached-background-subagents.md). Ask for background work in your
-own words, for example "review the parser and keep that running in the background after
-you answer". The parent then spawns with `detached=true` and quotes your words in
-`detached_request`; the Host refuses the spawn with `subagent_detached_user_request_required`
-unless those words occur, as whole words in order, in your prompt for that turn. The Host
-only checks where the words came from; the main agent decides whether you really asked for
-background work. There is no setting or command to
-turn this on, and workspace files, tool output or the model's own text cannot ask for it.
+[ADR 0045](../adr/0045-detached-background-subagents.md), amended 2026-12-17: every child is
+detached. There is nothing to ask for and no setting; `agent_spawn` has no `detached` field.
+Each spawn has the Broker retain the parent's policy first; if it cannot, the spawn fails by
+name and never starts a child that would stop with its parent.
 
-When the parent finishes normally, a detached child keeps running; ordinary children are
-still stopped. A later turn in the same chat sees detached children in its run state and can
+When the parent finishes normally, its children keep running. The main agent waits
+(`agent_wait`) for the results its answer needs and cancels the ones it no longer needs.
+A later turn in the same chat sees detached children in its run state and can
 `agent_wait` for them, `agent_cancel` them, or `agent_apply` a coding result when you ask.
 A later turn may also `agent_send` a follow-up: the message is queued and the child resumes as
 a new attempt under its creating root's family and pinned policy, so the later turn authorizes
 the send but cannot widen what the child may do. The applying turn's own permissions and
 approvals govern a write. Errors:
 
-- `subagent_detached_user_request_required`: your prompt does not contain the quoted words.
 - `subagent_detached_unavailable`: the Broker could not retain the parent's policy.
 - `subagent_delegation_capacity`: too many retained parents are still in use.
 - `subagent_canceled`: the child or its family was cancelled; it cannot be continued.
 - `subagent_not_found`: the child belongs to another session.
-- `subagent_root_inactive`: an attached child's root already ended, so it cannot be continued.
+- `subagent_root_inactive`: an attached child (recorded before 2026-12-17) whose root already
+  ended cannot be continued.
 - `subagent_detached_interrupted`: the Host exited while the child was running after its
   parent had finished. Detached children do not survive a Host exit.
 - `subagent_apply_denied`: after a Host restart a later turn can still read a detached result
   but can no longer apply it; the Host's read-only change review remains available.
 
-Asking the main agent to cancel a detached child, cancelling the parent run (the cancel
-endpoint also accepts a parent that already finished), deleting the chat, or exiting the Host
-stops it. A detached child gets no extra permission: it keeps the policy it was
+Stopping it yourself (the subagent composer's Stop button), asking the main agent to cancel it,
+cancelling the parent run (the cancel endpoint also accepts a parent that already finished),
+deleting the chat, or exiting the Host stops it. A detached child gets no extra permission: it keeps the policy it was
 spawned with and fails closed on anything needing approval. A coding result's read-only
 change review works the same way for detached children.
 
-A detached child is labelled `background` in `/subagents` and the GUI task list, and the live
-`subagent.changed` hint carries `detached`. A later turn's `run_state` names the child's result
-version (`agent_x (Coding, completed, result v2 completed)`), so the model can act without
-inspecting the task tree first. The side panel reports a completed detached result that has not
-been applied as **result ready**.
+Since every child is detached, `/subagents` and the GUI task list do not label it; the live
+`subagent.changed` hint and the snapshot still carry `detached`. A later turn's `run_state` names
+the child's result version (`agent_x (Coding, completed, result v2 completed)`), so the model can
+act without inspecting the task tree first. A finished child reads as **Done**: the GUI does not
+mark an unapplied result as ready or send a notification for it.
 
 Subagent controls do not use the generic `ReconciliationRequired` park. If a control's
 outcome is uncertain (partial apply, cancel cleanup, workspace/IO failure), the model
@@ -131,6 +128,17 @@ picking the latest attempt's own model again drops it. A cancelled child (`subag
 (`subagent_root_inactive`) cannot take a choice. The row shows it as `pending_model`, and
 each attempt reports the `reasoning_effort` it was pinned with (none for an attempt pinned
 before the Host recorded effort names), which the reasoning picker shows when nothing is pending.
+
+### Stopping a subagent
+
+While a child is queued or working, the subagent composer's Send button is its **Stop**
+(`POST /agent/v1/runs/{runId}/subagents/{agentId}/cancel`). It is the same cancellation as the
+main agent's `agent_cancel`: only that child stops (`subagent_canceled`), never the main run or a
+sibling, and a stopped child cannot be continued. The root may be the child's own root or a later
+root of the same chat (a detached child is the chat's); another chat's root gets
+`subagent_not_found`. Stopping twice is harmless; a cancel whose cleanup did not finish answers
+409 `subagent_cancel_incomplete`. A child that is finished, failed, stopped or only collecting
+its result has nothing to stop, so Send stays unavailable; users still never message a child.
 
 ## Execution and permissions
 
@@ -257,8 +265,8 @@ while main-agent approval/question overlays retain priority. Back/Escape returns
 list collapses the panel. Closing a tab or switching sessions does not stop children.
 One root-bound observer supplies both summary and browser, rejects stale responses,
 and retains the selected immutable version as newer results arrive. Markdown preview
-is capped at 256 KiB; Export saves the full selected result. No user send, stop, apply
-or child approval controls are exposed. The observer re-reads the snapshot when the root's
+is capped at 256 KiB; Export saves the full selected result. No user send, apply or child
+approval controls are exposed; Stop for a working child is the one control. The observer re-reads the snapshot when the root's
 `subagent.changed` hint arrives; otherwise it polls every 2 seconds while a child is
 working, collecting or preparing, every 10 seconds while the root can still delegate, and
 stops once the root and every attempt are terminal (Refresh still works).

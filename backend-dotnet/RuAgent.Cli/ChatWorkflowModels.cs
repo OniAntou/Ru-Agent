@@ -12,7 +12,8 @@ internal sealed record ChatSessionChoice(
     int MessageCount,
     string WorkspaceLabel,
     string? WorkspacePath,
-    DateTimeOffset? UpdatedAt = null)
+    DateTimeOffset? UpdatedAt = null,
+    bool Scratch = false)
 {
     public string Display
     {
@@ -223,30 +224,41 @@ internal static class ChatSessionWorkflow
 
     public static ChoiceList ToChoiceList(IReadOnlyList<ChatSessionChoice> sessions, string? currentSessionId)
     {
-        // The card shows the title left and the three facts that tell two same-titled
-        // conversations apart on the right: how much they hold, how old they are and which
-        // workspace they belong to. The current one carries a bullet so it stays visible when
-        // the filter moves the selection elsewhere.
+        // The card shows the title left and the age right. The workspace is named only when it
+        // differs from the current session's, and a checkmark keeps the current session visible
+        // when the filter moves the selection elsewhere.
+        var here = sessions.FirstOrDefault(
+            session => string.Equals(session.Id, currentSessionId, StringComparison.Ordinal));
         var items = sessions.Select(session =>
         {
-            var title = string.IsNullOrWhiteSpace(session.Title) ? "Untitled" : session.Title;
-            var current = string.Equals(session.Id, currentSessionId, StringComparison.Ordinal);
-            var messages = session.MessageCount == 0 ? "empty" : $"{session.MessageCount} msg";
-            var updated = SessionRelativeTime.Format(session.UpdatedAt);
-            var detail = updated is null
-                ? $"{messages} · {session.WorkspaceLabel}"
-                : $"{messages} · {updated} · {session.WorkspaceLabel}";
+            var parts = new List<string>(3);
+            if (ReferenceEquals(session, here)) parts.Add("✓");
+            // A chat without a project runs in a scratch folder named after its session id,
+            // which tells the operator nothing.
+            if (!session.Scratch && (here is null
+                || !string.Equals(session.WorkspacePath, here.WorkspacePath, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(session.WorkspaceLabel, here.WorkspaceLabel, StringComparison.Ordinal)))
+            {
+                parts.Add(session.WorkspaceLabel);
+            }
+
+            if (SessionRelativeTime.Format(session.UpdatedAt) is { } updated)
+            {
+                parts.Add(updated.EndsWith(" ago", StringComparison.Ordinal) ? updated[..^4] : updated);
+            }
+
             return new ChoiceItem(
-                current ? "● " + title : title,
-                detail,
-                session.Id);
+                string.IsNullOrWhiteSpace(session.Title) ? "Untitled" : session.Title,
+                string.Join("  ", parts),
+                session.Id,
+                Keywords: session.Scratch ? null : session.WorkspaceLabel);
         }).ToArray();
         var selected = Array.FindIndex(items, item => string.Equals(item.Value, currentSessionId, StringComparison.Ordinal));
         return new ChoiceList(
             "sessions",
             items,
             selected < 0 ? 0 : selected,
-            "↑↓ select · enter switch · del delete · type searches · esc close");
+            "del delete");
     }
 
     private static bool TryRead(JsonElement item, out ChatSessionChoice choice)
@@ -303,7 +315,10 @@ internal static class ChatSessionWorkflow
             updatedAt = parsedUpdated;
         }
 
-        choice = new ChatSessionChoice(id!, title, messageCount, workspaceLabel.Length == 0 ? "workspace unknown" : workspaceLabel, workspacePath, updatedAt);
+        choice = new ChatSessionChoice(id!, title, messageCount, workspaceLabel.Length == 0 ? "workspace unknown" : workspaceLabel, workspacePath, updatedAt,
+            Scratch: item.TryGetProperty("workspace_kind", out var kindElement)
+                && kindElement.ValueKind == JsonValueKind.String
+                && kindElement.ValueEquals("scratch"));
         return true;
     }
 

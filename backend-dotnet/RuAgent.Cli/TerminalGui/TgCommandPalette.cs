@@ -6,7 +6,6 @@ namespace RuAgent.Cli.TerminalGui;
 public sealed class TgCommandPalette
 {
     public const int MaxQueryCharacters = 80;
-    public const int MaxVisibleCommands = 16;
     public const int MaxMatchedCommands = 64;
 
     private readonly IReadOnlyList<ChatCommandCatalog.SlashCommandInfo> _commands;

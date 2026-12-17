@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(cli)**: The terminal UI's panels have room and say less. Pickers, the command palette, slash suggestions, approvals and reports share one card with blank rows around the title and `esc` beside the title instead of a key-hint footer; pickers, approvals and the palette also keep a margin from the conversation. The value in use is a `✓`, a missing key is said once per provider, the session list shows only age (and the workspace when it differs), and approval choices name their scope without numbers; digits still select them.
 - **feat(cli)**: The terminal UI's conversation is quieter. Successful tool rows lose their `✓` (added lines green, removed lines red, no `exit 0` or sub-second duration) and a failed row is red across. The turn footer shows only the duration, the chat footer only `ctrl+p commands`, inline code and list markers are grey, file names are no longer tinted, and a picker darkens the conversation behind it. A model's reasoning opens by clicking its `Thought` row; `Ctrl+O` and `Ctrl+Alt+Up/Down` are gone.
 - **chore(docs-site)**: The website moved to https://ruagent.pages.dev. The old GitHub Pages address redirects each page to the same path there.
 - **feat(docs-site)**: The website can also deploy to Cloudflare Pages, with its own site URL and opt-in AdSense on blog posts only. Both stay off until the repository variables are set. Adds a website privacy policy.

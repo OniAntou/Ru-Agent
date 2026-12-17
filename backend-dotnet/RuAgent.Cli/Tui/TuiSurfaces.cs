@@ -256,7 +256,8 @@ public static class TuiSurfaces
             && hasKey;
         var detail = signedIn
             ? "✓"
-            : string.Equals(value, current, StringComparison.OrdinalIgnoreCase) ? "current" : string.Empty;
+            // Not "current": cards draw that as a checkmark, which here means signed in.
+            : string.Equals(value, current, StringComparison.OrdinalIgnoreCase) ? "in use" : string.Empty;
         return new ChoiceItem(label, detail, value, DetailTone: signedIn ? TuiToken.Ok : null);
     }
 
@@ -593,16 +594,14 @@ public static class TuiSurfaces
             }
 
             first = false;
-            var supported = group.Models.Count(model => model.Supported);
-            var heading = group.Error is null
-                ? $"{supported} models"
-                : "catalog unavailable";
-            if (group.IsCurrent)
-            {
-                heading += " · current";
-            }
-
-            items.Add(new ChoiceItem(group.Display, heading, string.Empty, Enabled: false));
+            // A missing key belongs to the provider, so it is said once on the heading.
+            var heading = group.Error is not null
+                ? "catalog unavailable"
+                : keyStates is not null && keyStates.TryGetValue(group.WireChoice, out var hasKey) && !hasKey
+                    ? "no key"
+                    : string.Empty;
+            items.Add(new ChoiceItem(group.Display, heading, string.Empty, Enabled: false,
+                DetailTone: TuiToken.Warn, Heading: true));
             if (group.Error is not null && group.Models.Count == 0)
             {
                 continue;
@@ -613,7 +612,7 @@ public static class TuiSurfaces
                 var isCurrent = group.IsCurrent
                     && !string.IsNullOrWhiteSpace(currentModel)
                     && string.Equals(id, currentModel.Trim(), StringComparison.Ordinal);
-                var detail = GroupModelDetail(id, isSupported, isCurrent, group.WireChoice, keyStates);
+                var detail = GroupModelDetail(id, isSupported, isCurrent, group.WireChoice);
                 var value = "#" + targets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 targets.Add(new ModelChoiceTarget(group.Backend, group.WireChoice, id));
                 items.Add(new ChoiceItem(id, detail, value, isSupported));

@@ -256,7 +256,7 @@ public sealed class TgOpenCodeLayoutTests
         Render(180, 30, true, w => w.Composer.Input.Text = "/", (app, w, rows) =>
         {
             Assert.Equal(176, w.Composer.Frame.Width);
-            var title = Array.FindIndex(rows, row => row.Contains("commands", StringComparison.Ordinal));
+            var title = Array.FindIndex(rows, row => row.Contains("Commands", StringComparison.Ordinal));
             Assert.True(title >= 0);
             Assert.Equal(TgPalette.ToColor(TgPalette.CardBgRgb()),
                 TgSnapshot.CellAttribute(app, title, w.Composer.Frame.X).Background);
@@ -327,7 +327,7 @@ public sealed class TgOpenCodeLayoutTests
             else w.OpenCommandPalette();
         }, (app, w, rows) =>
         {
-            Assert.Contains("commands", string.Join('\n', rows), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Commands", string.Join('\n', rows), StringComparison.OrdinalIgnoreCase);
             if (slash)
             {
                 // The dropdown sits above the composer, so the block's fill stays visible
@@ -342,10 +342,10 @@ public sealed class TgOpenCodeLayoutTests
             }
             else
             {
-                // The palette strip spans the composer at this size, so the overlay owns the
+                // The palette card covers the composer at this size, so the overlay owns the
                 // frame cells; the composer itself keeps its meta.
                 Assert.Equal(
-                    TgPalette.Attr(TuiToken.Ink).Background,
+                    TgPalette.ToColor(TgPalette.CardBgRgb()),
                     TgSnapshot.CellAttribute(app, w.Composer.Frame.Y, w.Composer.Frame.X + 1).Background);
                 Assert.Equal("Standard", w.Composer.Preset);
             }

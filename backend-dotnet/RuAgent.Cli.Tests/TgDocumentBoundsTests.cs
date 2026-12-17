@@ -60,20 +60,20 @@ public sealed class TgDocumentBoundsTests
         Render((_, window, _) => window.ShowDocument("output", [source]),
             (_, window, resize) =>
             {
-                Assert.Equal(5, window.Document.Frame.Height);
+                Assert.Equal(3 + TuiCard.TuiCardFrameRows, window.Document.Frame.Height);
                 resize(44, 36);
             },
             (app, window, resize) =>
             {
                 Assert.Equal(44, app.Driver!.Cols);
-                Assert.Equal(9, window.Document.Frame.Height);
+                Assert.Equal(6 + TuiCard.TuiCardFrameRows, window.Document.Frame.Height);
                 Assert.Contains("END", string.Join('\n', TgSnapshot.Capture(app)));
                 resize(100, 36);
             },
             (app, window, _) =>
             {
                 Assert.Equal(100, app.Driver!.Cols);
-                Assert.Equal(5, window.Document.Frame.Height);
+                Assert.Equal(3 + TuiCard.TuiCardFrameRows, window.Document.Frame.Height);
                 Assert.Contains("END", string.Join('\n', TgSnapshot.Capture(app)));
             });
     }
@@ -94,7 +94,7 @@ public sealed class TgDocumentBoundsTests
             },
             (app, window, _) =>
             {
-                Assert.Equal(3, window.Document.Frame.Height);
+                Assert.Equal(1 + TuiCard.TuiCardFrameRows, window.Document.Frame.Height);
                 Assert.Equal(0, window.Document.Offset);
                 Assert.Contains("one", string.Join('\n', TgSnapshot.Capture(app)));
                 Assert.DoesNotContain("line 099", string.Join('\n', TgSnapshot.Capture(app)));

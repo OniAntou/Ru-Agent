@@ -344,9 +344,20 @@ public sealed class ChatSessionWorkflowTests
         Assert.NotNull(choice.UpdatedAt);
         Assert.Equal(2026, choice.UpdatedAt!.Value.Year);
         var list = ChatSessionWorkflow.ToChoiceList([choice], null);
-        Assert.Contains("4 msg", list.Items[0].Detail, StringComparison.Ordinal);
-        Assert.Contains("2h ago", list.Items[0].Detail, StringComparison.Ordinal);
-        Assert.Contains("Repo Alpha", list.Items[0].Detail, StringComparison.Ordinal);
+        Assert.Equal("Repo Alpha  2h", list.Items[0].Detail);
+    }
+
+    [Fact]
+    public void Session_card_hides_the_scratch_folder_of_a_chat_without_a_project()
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(
+            "{\"sessions\":[{\"id\":\"sess_one\",\"title\":\"hello\",\"workspace_label\":\"sess_one\",\"workspace_kind\":\"scratch\"}]}");
+
+        var list = ChatSessionWorkflow.ToChoiceList(ChatSessionWorkflow.Filter(document.RootElement, null), null);
+
+        var item = Assert.Single(list.Items);
+        Assert.Equal(string.Empty, item.Detail);
+        Assert.Null(item.Keywords);
     }
 
     [Fact]

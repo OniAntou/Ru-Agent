@@ -290,7 +290,7 @@ public sealed partial class AgentSlashCommands
                 await _humanOut.FlushAsync().ConfigureAwait(false);
                 return;
             }
-            var list = new Tui.ChoiceList("backend", choices, footer: $"{notice} · ↑↓ select · enter apply");
+            var list = new Tui.ChoiceList("backend", choices, footer: notice);
             var picked = await Picker(list, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             if (picked is null) return;

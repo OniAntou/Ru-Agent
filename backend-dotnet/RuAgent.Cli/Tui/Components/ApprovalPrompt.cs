@@ -2,8 +2,12 @@ using RuAgent.Client;
 
 namespace RuAgent.Cli.Tui;
 
-/// <summary>One selectable answer to an approval request.</summary>
-public sealed record ApprovalChoice(string Label, string Description, string Decision);
+/// <summary>
+/// One selectable answer to an approval request. <paramref name="Label"/> is the numbered text
+/// the line layout prints and parses; a card shows <paramref name="CardLabel"/> instead, which
+/// must name the full scope of the grant on its own.
+/// </summary>
+public sealed record ApprovalChoice(string Label, string Description, string Decision, string? CardLabel = null);
 
 /// <summary>
 /// A pending approval rendered where the composer lives: arrow keys or digits pick, Enter
@@ -51,7 +55,9 @@ public sealed class ApprovalPrompt
         string summary,
         IReadOnlyList<ApprovalChoice> choices,
         int defaultIndex = 1,
-        string? title = null)
+        string? title = null,
+        string? message = null,
+        string escapeHint = "esc deny")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(summary);
         ArgumentNullException.ThrowIfNull(choices);
@@ -61,9 +67,11 @@ public sealed class ApprovalPrompt
         }
 
         Summary = TuiText.Truncate(summary, 60);
+        Message = TuiText.SanitizeUntrusted(message ?? summary);
+        EscapeHint = escapeHint;
         _choices = [.. choices];
         _list = new ChoiceList(
-            title ?? "approval",
+            title ?? "Approval needed",
             _choices.Select(c => new ChoiceItem(c.Label, c.Description, c.Decision)).ToList(),
             defaultIndex,
             "↑↓ · 1-9 · enter · esc");
@@ -72,10 +80,16 @@ public sealed class ApprovalPrompt
     /// <summary>Bounded safe summary code from the wire (never raw command text).</summary>
     public string Summary { get; }
 
-    /// <summary>The card heading: what is being approved, with the ask's safe code.</summary>
+    /// <summary>The card heading.</summary>
     public string Title => _list.Title;
 
-    /// <summary>The card footer: the shared navigation keys.</summary>
+    /// <summary>What is being asked, shown above the choices.</summary>
+    public string Message { get; }
+
+    /// <summary>What Escape does, shown beside the heading.</summary>
+    public string EscapeHint { get; }
+
+    /// <summary>The line layout's footer: the shared navigation keys.</summary>
     public string? Footer => _list.Footer;
 
     public IReadOnlyList<ApprovalChoice> Choices => _choices;
@@ -113,25 +127,25 @@ public sealed class ApprovalPrompt
         // Labels stay within SlashDropdown.LabelColumn so they are never clipped.
         var choices = new List<ApprovalChoice>
         {
-            new("1 · once", "allow this call", AllowOnce),
-            new("2 · deny", "abort this tool call", Deny),
+            new("1 · once", "allow this call", AllowOnce, "Allow once"),
+            new("2 · deny", "abort this tool call", Deny, "Deny"),
         };
 
         if (offerDirectory && directoryAllowed)
         {
-            choices.Add(new("3 · folder", "allow this folder for the session", AllowDirectory));
-            choices.Add(new("4 · always", "allow and remember this folder for this project", AllowAlways));
+            choices.Add(new("3 · folder", "allow this folder for the session", AllowDirectory, "Allow this folder for this session"));
+            choices.Add(new("4 · always", "allow and remember this folder for this project", AllowAlways, "Always allow this folder in this project"));
         }
         else if (!directoryAllowed && RememberableAskReasons.Contains(reason))
         {
-            choices.Add(new("3 · always", "allow and remember for this project", AllowAlways));
+            choices.Add(new("3 · always", "allow and remember for this project", AllowAlways, "Always allow in this project"));
         }
 
         return new ApprovalPrompt(
             TuiText.Truncate(safeSummary, 60),
             choices,
             defaultIndex: 1,
-            title: "approval · " + TuiText.Truncate(AgentApprovalCopy.Render(reason), 60));
+            message: AgentApprovalCopy.Render(reason));
     }
 
     /// <summary>
@@ -147,11 +161,13 @@ public sealed class ApprovalPrompt
             TuiText.Truncate(workspacePath, 60),
             new List<ApprovalChoice>
             {
-                new("1 · trust", "allow this workspace once, kept on this host", TrustApprove),
-                new("2 · cancel", "do not trust; this run is cancelled", Deny),
+                new("1 · trust", "allow this workspace once, kept on this host", TrustApprove, "Trust, and keep it on this host"),
+                new("2 · cancel", "do not trust; this run is cancelled", Deny, "Don't trust, cancel this run"),
             },
             defaultIndex: 1,
-            title: "trust · " + TuiText.Truncate(workspacePath, 44));
+            title: "Trust this workspace?",
+            message: workspacePath,
+            escapeHint: "esc cancel");
 
     public void Move(int delta) => _list.Move(delta);
 
@@ -167,14 +183,27 @@ public sealed class ApprovalPrompt
     public IReadOnlyList<string> Render(int width) => _list.Render(width);
 
     /// <summary>
-    /// The choices as card rows: the label left, the description right, the chosen one as
-    /// the filled bar. The window composes these into the shared card frame.
+    /// The card body: the message wrapped to the card, a blank row, then one row per choice
+    /// with the chosen one as the filled bar. On a short screen the message gives up rows
+    /// before any choice does.
     /// </summary>
-    public IReadOnlyList<CardRow> CardBody() =>
-        _choices
-            .Select((choice, index) => new CardRow(
-                index == _list.Selected ? CardRowKind.Selected : CardRowKind.Item,
-                choice.Label,
-                string.IsNullOrEmpty(choice.Description) ? null : choice.Description))
+    public IReadOnlyList<CardRow> CardBody(int width, int maxRows = int.MaxValue)
+    {
+        var inner = TuiCard.InnerWidth(Math.Clamp(width, TuiCard.MinWidth, TuiCard.MaxWidth));
+        var message = TuiText.Wrap(Message, inner);
+        var room = Math.Max(1, maxRows - _choices.Count - 1);
+        var rows = message
+            .Take(room)
+            .Select(line => new CardRow(CardRowKind.Text, line))
             .ToList();
+        if (message.Count + 1 + _choices.Count + TuiCard.FrameRows(search: false, footer: false) <= maxRows)
+        {
+            rows.Add(new CardRow(CardRowKind.Blank, string.Empty));
+        }
+
+        rows.AddRange(_choices.Select((choice, index) => new CardRow(
+            index == _list.Selected ? CardRowKind.Selected : CardRowKind.Item,
+            choice.CardLabel ?? choice.Label)));
+        return rows;
+    }
 }

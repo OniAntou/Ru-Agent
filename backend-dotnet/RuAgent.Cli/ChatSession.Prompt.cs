@@ -554,7 +554,7 @@ public sealed partial class AgentCommands
                 var previousWidth = _slashCommands.PanelWidth;
                 if (report)
                     _slashCommands.PanelWidth = Math.Max(TuiPanel.MinWidth,
-                        Math.Min(ChatRenderWidth(), Math.Min(TuiCard.MaxWidth, tgWindow!.Viewport.Width - 4) - TuiCard.PadX * 3 - 2));
+                        Math.Min(ChatRenderWidth(), Math.Min(TuiCard.MaxWidth, tgWindow!.Viewport.Width - 4) - TuiCard.PadX * 2));
                 try { handled = await HandleSlashLineAsync(slashLine, cancellationToken).ConfigureAwait(false); }
                 finally { _slashCommands.PanelWidth = previousWidth; }
             }, cancellationToken, report, captureWelcome: !install).ConfigureAwait(false);

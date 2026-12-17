@@ -69,23 +69,60 @@ public sealed class TuiCardTests
     }
 
     [Fact]
-    public void Compose_OpensWithTheTitleRowAndNoPaddingOrDismissLabel()
+    public void Compose_PutsABlankRowAroundTheTitleAndNamesTheEscapeKey()
     {
         var lines = TuiCard.ComposeList(60, "model", Items(3), 0, 8, null);
 
-        Assert.Equal(CardRowKind.Title, lines[0].Kind);
-        Assert.Equal("  model", lines[0].Text.TrimEnd());
-        Assert.Equal(CardRowKind.Selected, lines[1].Kind);
-        Assert.Equal(CardRowKind.Footer, lines[^1].Kind);
+        Assert.Equal(
+            [CardRowKind.Blank, CardRowKind.Title, CardRowKind.Blank, CardRowKind.Selected,
+                CardRowKind.Item, CardRowKind.Item, CardRowKind.Blank],
+            lines.Select(line => line.Kind));
+        Assert.StartsWith("   model", lines[1].Text, StringComparison.Ordinal);
+        Assert.EndsWith("esc", lines[1].Text.TrimEnd(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Compose_MarksTheChosenEntryWithABullet()
+    public void Compose_SeparatesSearchAndFooterFromTheEntries()
+    {
+        var lines = TuiCard.ComposeList(60, "model", Items(1), 0, 8, "note", "Search");
+
+        Assert.Equal(
+            [CardRowKind.Blank, CardRowKind.Title, CardRowKind.Blank, CardRowKind.Search, CardRowKind.Blank,
+                CardRowKind.Selected, CardRowKind.Blank, CardRowKind.Footer, CardRowKind.Blank],
+            lines.Select(line => line.Kind));
+    }
+
+    [Fact]
+    public void ComposeListFitting_DropsTheBlankRowsBeforeClippingEntries()
+    {
+        var lines = TuiCard.ComposeListFitting(60, 6, "model", Items(5), 0, null);
+
+        Assert.DoesNotContain(lines, line => line.Kind == CardRowKind.Blank);
+        Assert.Equal(5, lines.Count(line => line.Kind is CardRowKind.Item or CardRowKind.Selected));
+    }
+
+    [Fact]
+    public void Compose_DrawsHeadingsAsSectionsAndGapsAsBlankRows()
+    {
+        var items = new[]
+        {
+            new CardItem("Anthropic", Enabled: false, Heading: true),
+            new CardItem("sonnet"),
+            new CardItem("rules", GapBefore: true),
+        };
+
+        var kinds = TuiCard.ListRows(items, 1, 8).Select(row => row.Kind);
+
+        Assert.Equal([CardRowKind.Section, CardRowKind.Selected, CardRowKind.Blank, CardRowKind.Item], kinds);
+    }
+
+    [Fact]
+    public void Compose_MarksTheChosenEntryByItsRoleAlone()
     {
         var lines = TuiCard.ComposeList(60, "model", Items(3), 1, 8, null);
 
         Assert.Equal(CardRowKind.Selected, lines.Single(l => l.Kind == CardRowKind.Selected).Kind);
-        Assert.Contains(lines, l => l.Text.Contains("● model 02", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l.Text.Contains('●', StringComparison.Ordinal));
         Assert.Equal(2, lines.Count(l => l.Kind == CardRowKind.Item));
     }
 
@@ -155,9 +192,9 @@ public sealed class TuiCardTests
     }
 
     [Fact]
-    public void Compose_SpendsOnlyTheTitleAndFooterOnFrame()
+    public void Compose_WithoutFooterSpendsOnlyTheTitleAndBlankRowsOnFrame()
     {
-        var lines = TuiCard.ComposeList(60, "model", Items(2), 0, 8, "↑↓ select");
+        var lines = TuiCard.ComposeList(60, "model", Items(2), 0, 8, null);
 
         Assert.Equal(2 + TuiCard.TuiCardFrameRows, lines.Count);
         Assert.DoesNotContain(lines, line => line.Text.Contains('─', StringComparison.Ordinal));
@@ -220,10 +257,11 @@ public sealed class TgCardTests
         {
             var rows = TgSnapshot.Capture(app);
             var screen = string.Join('\n', rows);
-            var card = rows.Where(row => row.Contains("  model", StringComparison.Ordinal)).ToList();
+            var card = rows.Where(row => row.Contains("   Model", StringComparison.Ordinal)).ToList();
 
             Assert.Single(card);
-            Assert.Contains("Search", screen, StringComparison.Ordinal);
+            // Three entries are read at a glance; the search field waits for typing.
+            Assert.DoesNotContain("Search", screen, StringComparison.Ordinal);
             Assert.DoesNotContain("╭", string.Join('\n', rows.TakeWhile(row => !row.Contains("┌", StringComparison.Ordinal))), StringComparison.Ordinal);
             Assert.DoesNotContain("│", card[0], StringComparison.Ordinal);
         });
@@ -235,7 +273,7 @@ public sealed class TgCardTests
         WithPicker(app =>
         {
             var rows = TgSnapshot.Capture(app);
-            var titleRow = Array.FindIndex(rows, row => row.Contains("  model", StringComparison.Ordinal));
+            var titleRow = Array.FindIndex(rows, row => row.Contains("   Model", StringComparison.Ordinal));
             Assert.True(titleRow > 0);
 
             var expected = TgPalette.ToColor(TgPalette.CardBgRgb());
@@ -249,7 +287,7 @@ public sealed class TgCardTests
         WithPicker(app =>
         {
             var rows = TgSnapshot.Capture(app);
-            var chosen = Array.FindIndex(rows, row => row.Contains("● Space Bunny", StringComparison.Ordinal));
+            var chosen = Array.FindIndex(rows, row => row.Contains("Space Bunny", StringComparison.Ordinal));
             Assert.True(chosen > 0);
 
             var attr = TgSnapshot.CellAttribute(app, chosen, 20);
@@ -265,17 +303,17 @@ public sealed class TgCardTests
     }
 
     [Fact]
-    public void Picker_DrawsTheTitleDimOnTheCardFill()
+    public void Picker_DrawsTheTitleBrightOnTheCardFill()
     {
         WithPicker(app =>
         {
             var rows = TgSnapshot.Capture(app);
-            var titleRow = Array.FindIndex(rows, row => row.Contains("  model", StringComparison.Ordinal));
+            var titleRow = Array.FindIndex(rows, row => row.Contains("   Model", StringComparison.Ordinal));
             Assert.True(titleRow > 0);
-            var col = rows[titleRow].IndexOf("model", StringComparison.Ordinal);
+            var col = rows[titleRow].IndexOf("Model", StringComparison.Ordinal);
 
             var attr = TgSnapshot.CellAttribute(app, titleRow, col);
-            Assert.Equal(TgPalette.ToColor(TuiToken.Soft), attr.Foreground);
+            Assert.Equal(TgPalette.ToColor(TuiToken.Bright), attr.Foreground);
             Assert.Equal(TgPalette.ToColor(TgPalette.CardBgRgb()), attr.Background);
             // No rule sits between the title and the first row.
             Assert.DoesNotContain('─', rows[titleRow + 1]);

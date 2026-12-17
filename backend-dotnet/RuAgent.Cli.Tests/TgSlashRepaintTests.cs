@@ -128,7 +128,9 @@ public sealed class TgSlashRepaintTests
                         var screen = TgSnapshot.Capture(app);
                         var footerRow = window.Frame.Y + dropdown.Frame.Bottom - 1;
                         Assert.InRange(footerRow, 0, screen.Length - 1);
-                        Assert.Contains("esc close", screen[footerRow]);
+                        Assert.Equal(TgPalette.ToColor(TgPalette.CardBgRgb()),
+                            TgSnapshot.CellAttribute(app, footerRow, dropdown.Frame.X).Background);
+                        Assert.Contains("esc", screen[window.Frame.Y + dropdown.Frame.Y + 1]);
 
                         if (step.ExpectedText == "/")
                         {

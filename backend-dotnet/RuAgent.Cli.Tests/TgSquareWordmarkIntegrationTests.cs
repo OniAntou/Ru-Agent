@@ -279,7 +279,7 @@ public sealed class TgSquareWordmarkIntegrationTests
                 var screen = TgSnapshot.Capture(app);
                 var currentRows = screen.Skip(menu.Frame.Y).Take(menu.Frame.Height)
                     .Select(row => row.PadRight(app.Driver.Cols).Substring(menu.Frame.X, menu.Frame.Width)).ToArray();
-                Assert.Contains("commands", string.Join('\n', currentRows));
+                Assert.Contains("Commands", string.Join('\n', currentRows));
                 Assert.DoesNotContain(string.Join('\n', currentRows), ch => ch is >= '\u2801' and <= '\u28ff');
                 var outsideMenu = string.Concat(screen.Take(w.Landing.SkyRows!.Value).Select(row =>
                     row.PadRight(app.Driver.Cols)[..menu.Frame.Left] + row.PadRight(app.Driver.Cols)[menu.Frame.Right..]));

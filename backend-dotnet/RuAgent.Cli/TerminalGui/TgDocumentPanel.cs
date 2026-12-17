@@ -63,8 +63,7 @@ public sealed class TgDocumentPanel : View
     private void EnsureRows(int width)
     {
         var cardWidth = Math.Clamp(width, TuiDocumentPanel.MinWidth, TuiCard.MaxWidth);
-        // Item rows also reserve the left padding and a two-cell bullet within InnerWidth.
-        var inner = Math.Max(1, TuiCard.InnerWidth(cardWidth) - TuiCard.PadX - 2);
+        var inner = TuiCard.InnerWidth(cardWidth);
         if (inner == _wrapWidth) return;
         _rows = TuiText.HardWrap(_body, inner);
         _wrapWidth = inner;
@@ -97,32 +96,29 @@ public sealed class TgDocumentPanel : View
             body.Add(new CardRow(CardRowKind.Item, _rows[i]));
         }
 
-        var card = TuiCard.Compose(width, _title, body, DocumentFooter());
+        var card = TuiCard.Compose(width, _title, body, DocumentFooter(), padded: Padded);
         var left = Math.Max(0, (Viewport.Width - width) / 2);
         var top = Math.Max(0, (Viewport.Height - card.Count) / 2);
         for (var i = 0; i < card.Count && top + i < Viewport.Height; i++)
         {
-            SetAttribute(TgCard.Attribute(card[i].Kind));
-            Move(left, top + i);
-            AddStr(card[i].Text);
+            TgCard.Draw(this, card[i], left, top + i);
         }
 
         return true;
     }
 
-    private string DocumentFooter()
-    {
-        var total = _rows.Count;
-        if (total == 0)
-        {
-            return "esc close";
-        }
+    /// <summary>Only a document that scrolls has something to say below its body.</summary>
+    private string? DocumentFooter() => Scrolls
+        ? $"{_offset + 1}-{Math.Min(_offset + PageSize(), _rows.Count)}/{_rows.Count}"
+        : null;
 
-        var position = $"{_offset + 1}-{Math.Min(_offset + PageSize(), total)}/{total}";
-        return $"↑↓ scroll · esc close · {position}";
-    }
+    private bool Padded => Viewport.Height > TuiCard.TuiCardFrameRows;
 
-    private int PageSize() => Math.Max(1, Viewport.Height - TuiCard.TuiCardFrameRows);
+    private bool Scrolls =>
+        _rows.Count + TuiCard.FrameRows(search: false, footer: false, Padded) > Viewport.Height;
+
+    private int PageSize() =>
+        Math.Max(1, Viewport.Height - TuiCard.FrameRows(search: false, footer: Scrolls, Padded));
 
     private int TotalRows(int page) => Math.Max(page, _wrapWidth < 0 ? _body.Count : _rows.Count);
 

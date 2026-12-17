@@ -1,12 +1,18 @@
 namespace RuAgent.Cli.Tui;
 
-/// <summary>One selectable entry: what it shows, and the value it hands back.</summary>
+/// <summary>
+/// One selectable entry: what it shows, and the value it hands back. A card draws a
+/// <paramref name="Heading"/> as a group title and puts a blank row before <paramref name="GapBefore"/>.
+/// </summary>
 public sealed record ChoiceItem(
     string Label,
     string Detail,
     string Value,
     bool Enabled = true,
-    TuiToken? DetailTone = null);
+    TuiToken? DetailTone = null,
+    bool Heading = false,
+    bool GapBefore = false,
+    string? Keywords = null);
 
 public enum ChoiceOutcome
 {
@@ -147,7 +153,8 @@ public sealed class ChoiceList
     private static bool Matches(ChoiceItem item, string query) =>
         item.Label.Contains(query, StringComparison.OrdinalIgnoreCase)
         || item.Detail.Contains(query, StringComparison.OrdinalIgnoreCase)
-        || item.Value.Contains(query, StringComparison.OrdinalIgnoreCase);
+        || item.Value.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || item.Keywords?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
 
     public ChoiceItem Current => _items[Math.Clamp(Selected, 0, _items.Count - 1)];
 

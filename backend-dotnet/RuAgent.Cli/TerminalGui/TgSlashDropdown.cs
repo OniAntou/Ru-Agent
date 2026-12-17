@@ -17,6 +17,8 @@ public sealed class TgSlashDropdown : View
     /// <summary>Command rows shown at once; older rows scroll with the selection.</summary>
     public const int MaxVisible = 8;
 
+    private const int CommandColumn = 16;
+
     private IReadOnlyList<ChatCommandCatalog.SlashCommandInfo> _matches = [];
     private int _selected;
 
@@ -94,24 +96,24 @@ public sealed class TgSlashDropdown : View
         }
 
         var width = Viewport.Width;
-        var visible = Math.Max(1, Math.Min(MaxVisible, Viewport.Height - TuiCard.TuiCardFrameRows));
+        var descriptionWidth = Math.Max(1, TuiCard.InnerWidth(width) - CommandColumn);
         var items = _matches
-            .Select(match => new CardItem(TuiText.Pad(match.Command, 16) + match.Description))
+            .Select(match => new CardItem(
+                TuiText.Pad(match.Command, CommandColumn),
+                TuiText.Pad(TuiText.Truncate(match.Description, descriptionWidth), descriptionWidth)))
             .ToList();
-        var lines = TuiCard.ComposeList(
+        var lines = TuiCard.ComposeListFitting(
             width,
-            "commands",
+            Viewport.Height,
+            "Commands",
             items,
             _selected,
-            visible,
-            "↑↓ select · tab apply · esc close",
+            footer: null,
+            showCounter: false,
             fillWidth: true);
-        var left = Math.Max(0, (Viewport.Width - width) / 2);
         for (var i = 0; i < lines.Count && i < Viewport.Height; i++)
         {
-            SetAttribute(TgCard.Attribute(lines[i].Kind));
-            Move(left, i);
-            AddStr(lines[i].Text);
+            TgCard.Draw(this, lines[i], 0, i);
         }
 
         return true;

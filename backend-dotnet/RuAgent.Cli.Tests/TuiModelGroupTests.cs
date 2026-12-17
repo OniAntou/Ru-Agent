@@ -72,6 +72,22 @@ public sealed class TuiModelGroupTests
     }
 
     [Fact]
+    public void GroupedModelChoices_SaysAMissingKeyOnceOnTheProviderHeading()
+    {
+        var groups = new List<TuiSurfaces.ModelGroup>
+        {
+            Group("openai", "OpenAI", isCurrent: false, [("a-model", true), ("b-model", true)]),
+        };
+
+        var (items, _) = TuiSurfaces.GroupedModelChoices(
+            null, groups, new Dictionary<string, bool> { ["openai"] = false });
+
+        Assert.True(items[0].Heading);
+        Assert.Equal("no key", items[0].Detail);
+        Assert.All(items.Skip(1), item => Assert.Equal("", item.Detail));
+    }
+
+    [Fact]
     public void GroupedModelChoices_ExplicitlyMarksAnUnavailableCatalog()
     {
         var groups = new List<TuiSurfaces.ModelGroup>

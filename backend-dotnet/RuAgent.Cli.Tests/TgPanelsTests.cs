@@ -71,7 +71,7 @@ public sealed class TgPanelsTests
                 Assert.Equal(80, app.Driver!.Cols);
                 Assert.Equal(14, app.Driver.Rows);
                 var text = string.Join('\n', TgSnapshot.Capture(app));
-                Assert.Contains("● session 18", text, StringComparison.Ordinal);
+                Assert.Contains("session 18", text, StringComparison.Ordinal);
                 Assert.Contains("↑↓ select · enter open · esc cancel", text, StringComparison.Ordinal);
                 app.RequestStop();
             });
@@ -103,17 +103,16 @@ public sealed class TgPanelsTests
 
             var availableWidth = Math.Max(1, window.Viewport.Width - 4);
             var candidateWidth = Math.Max(1, TuiCard.ComputeWidth(availableWidth));
-            var maxRows = Math.Max(1, Math.Min(14, window.Viewport.Height - 2));
+            var maxRows = Math.Max(1, Math.Min(20, window.Viewport.Height - 2));
             var expected = TuiCard.ComposeListFitting(
                 candidateWidth,
                 maxRows,
                 "sessions",
                 [new CardItem("one", "ws", true)],
                 0,
-                "↑↓ select · enter open · esc cancel",
-                "Search");
+                "↑↓ select · enter open · esc cancel");
 
-            // The host equals the composed card, not the 14-row modal envelope; otherwise
+            // The host equals the composed card, not the 20-row modal envelope; otherwise
             // Terminal.Gui paints the difference as an opaque band around the panel.
             Assert.Equal(expected[0].Width, size!.Value.Width);
             Assert.Equal(expected.Count, size.Value.Height);
@@ -187,7 +186,7 @@ public sealed class TgPanelsTests
                 Assert.Contains("2 · deny", text, StringComparison.Ordinal);
                 Assert.Contains("3 · folder", text, StringComparison.Ordinal);
                 Assert.Contains("4 · always", text, StringComparison.Ordinal);
-                Assert.Contains("↑↓ · 1-9 · enter · esc", text, StringComparison.Ordinal);
+                Assert.Contains("esc deny", text, StringComparison.Ordinal);
                 app.InjectKey(Key.Esc);
                 app.AddTimeout(TimeSpan.FromMilliseconds(200), () =>
                 {
@@ -304,10 +303,11 @@ public sealed class TgPanelsTests
         app.AddTimeout(TimeSpan.FromMilliseconds(200), () =>
         {
             var text = string.Join('\n', TgSnapshot.Capture(app));
-            Assert.Contains("1 · once", text);
-            Assert.Contains("2 · deny", text);
-            Assert.Contains("3 · always", text);
-            Assert.Contains("esc", text);
+            Assert.Contains("Allow once", text);
+            Assert.Contains("Deny", text);
+            Assert.Contains("Always allow in this project", text);
+            Assert.Contains("esc deny", text);
+            Assert.DoesNotContain("1 ·", text);
             app.RequestStop();
             return false;
         });
@@ -356,8 +356,8 @@ public sealed class TgPanelsTests
         app.AddTimeout(TimeSpan.FromMilliseconds(200), () =>
         {
             var text = string.Join('\n', TgSnapshot.Capture(app));
-            Assert.Contains("3 · folder", text);
-            Assert.Contains("4 · always", text);
+            Assert.Contains("Allow this folder for this session", text);
+            Assert.Contains("Always allow this folder in this project", text);
             app.RequestStop();
             return false;
         });

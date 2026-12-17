@@ -418,7 +418,7 @@ draft. Clipboard temp images not yet transferred to pending state are released
 on failure/cancellation; pending state owns cleanup after a successful transfer.
 
 Read-only document panels strip legacy ANSI sequences before wrapping into native
-card rows. Their wrap budget includes the card's item indentation, preventing
+card rows. Their wrap budget is the card's inner width, preventing
 per-row clipping; the original output still reaches the transcript's styled importer.
 Picker capability belongs to the input adapter, rather than `Console.IsInputRedirected`.
 An absent picker enables the line adapter's text listing; a null answer from an
@@ -854,9 +854,16 @@ from raw rows and preserve values on narrow screens.
 A model step the host suppresses for recovery drops the rows it painted, so the
 answer that replaces it never reads as the same answer printed twice.
 One flat card frame backs every popup — picker, approval, workspace trust,
-secret key, document window and slash suggestions — with a dim title row, the
-filled selection bar, footer keys and a scroll position when a list is clipped.
-The frame adds no rule or padding rows, and the footer carries `esc`. While any
+secret key, document window, command palette and slash suggestions — with a title
+row that names the Escape action on the right, the filled selection bar as the only
+selection mark, and a footer only for text the caller has to say or the scroll
+position of a clipped picker (the command lists show none). Key hints are not repeated. Blank rows surround the
+title, the search field and the footer, and are dropped first on a short screen.
+Pickers and approvals over a conversation keep a two-column, one-row margin of
+plain background around the card. A picker of five rows or fewer shows its search
+field only once typing starts (the session list always shows it). Cards draw the
+value in use as `✓`; in the provider picker `✓` means signed in and the active
+provider without a key reads `in use`. While any
 of these is open the composer's key hints step aside. The `/help` label column
 grows to the longest command instead of cutting it with an ellipsis.
 Resize reads the new terminal rectangle from the screen-changed event and forces one full
@@ -866,7 +873,8 @@ welcome sky outside the card stays visible instead of being masked by an opaque
 band the width and height of the old modal envelope. The session card switches on Enter and
 deletes behind a confirm on Delete, returning to the empty landing when the open
 session itself is removed; the first prompt then creates a fresh session lazily.
-Rows carry a current-session bullet, relative age, `empty`/message count and workspace;
+Rows carry the relative age, a `✓` on the current session and the workspace only when
+it differs from the current session's;
 typing filters across title, id and workspace. Reasoning uses the same
 bounded collapsed-detail owner without repeated feed summaries. Web tool detail
 includes queries up to 160 characters or fetched host names. Detail passes the

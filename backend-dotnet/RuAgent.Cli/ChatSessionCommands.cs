@@ -192,11 +192,10 @@ internal sealed class ChatSessionCommands
         var confirm = new ChoiceList(
             $"delete \"{title}\"?",
             [
-                new ChoiceItem("1 · cancel", "keep this session", "cancel"),
-                new ChoiceItem("2 · delete", "remove it permanently; this cannot be undone", "delete"),
+                new ChoiceItem("Keep this session", "", "cancel"),
+                new ChoiceItem("Delete permanently", "cannot be undone", "delete"),
             ],
-            selected: 0,
-            footer: "↑↓ select · enter apply · esc cancel");
+            selected: 0);
         try
         {
             var answer = await _picker!(confirm, cancellationToken).ConfigureAwait(false);

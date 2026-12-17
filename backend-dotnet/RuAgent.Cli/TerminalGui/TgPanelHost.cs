@@ -45,7 +45,9 @@ public static class TgCard
             ? TgPalette.Attr(TgPalette.CardOnSelectionRgb(), TgPalette.CardSelectionRgb())
             : kind switch
             {
-                CardRowKind.Title => TgPalette.Attr(TuiToken.Soft, card),
+                CardRowKind.Title => TgPalette.Attr(TuiToken.Bright, card),
+                CardRowKind.Text => TgPalette.Attr(TuiToken.Soft, card),
+                CardRowKind.Alert => TgPalette.Attr(TuiToken.Err, card),
                 CardRowKind.Section => TgPalette.Attr(TuiToken.Brand2, card),
                 CardRowKind.Search => TgPalette.Attr(TuiToken.Meta, card),
                 CardRowKind.Field => TgPalette.Attr(TuiToken.Bright, card),
@@ -53,6 +55,36 @@ public static class TgCard
                 CardRowKind.Disabled => TgPalette.Attr(TuiToken.Line, card),
                 _ => TgPalette.Attr(TuiToken.Bright, card),
             };
+    }
+
+    /// <summary>Columns and rows of plain background kept around a card that floats over text.</summary>
+    public const int HaloX = 2;
+
+    public const int HaloY = 1;
+
+    /// <summary>Paints one composed row at the given position, including its toned right segment.</summary>
+    public static void Draw(View view, CardLine line, int left, int row)
+    {
+        view.Move(left, row);
+        view.SetAttribute(Attribute(line.Kind));
+        if (line.RightTone is not { } tone
+            || line.RightStart is not { } start
+            || start <= 0
+            || start >= line.Text.Length)
+        {
+            view.AddStr(line.Text);
+            return;
+        }
+
+        // The right segment keeps the row background but carries its own colour. The selection
+        // bar is light, so it takes the dim green. Columns and character indexes differ when
+        // the label holds wide characters.
+        view.AddStr(line.Text[..start]);
+        view.Move(left + (line.RightColumn ?? start), row);
+        view.SetAttribute(line.Kind == CardRowKind.Selected
+            ? TgPalette.Attr(TuiToken.AuroraDim, TgPalette.CardSelectionRgb())
+            : TgPalette.Attr(tone, TgPalette.CardBgRgb()));
+        view.AddStr(line.Text[start..]);
     }
 }
 
@@ -68,6 +100,9 @@ public static class TgCard
 public sealed class TgPanelHost : View
 {
     private Func<int, int, IReadOnlyList<CardLine>> _card = (_, _) => [];
+
+    /// <summary>Whether the host reserves the background margin around the card.</summary>
+    public bool Halo { get; set; }
 
     public TgPanelHost()
     {
@@ -94,7 +129,11 @@ public sealed class TgPanelHost : View
             return true;
         }
 
-        DrawCard(_card(Viewport.Width, Viewport.Height));
+        DrawCard(Halo
+            ? _card(
+                Math.Max(1, Viewport.Width - TgCard.HaloX * 2),
+                Math.Max(1, Viewport.Height - TgCard.HaloY * 2))
+            : _card(Viewport.Width, Viewport.Height));
         return true;
     }
 
@@ -110,31 +149,7 @@ public sealed class TgPanelHost : View
         var top = Math.Max(0, (Viewport.Height - lines.Count) / 2);
         for (var i = 0; i < lines.Count && top + i < Viewport.Height; i++)
         {
-            var line = lines[i];
-            if (line.RightTone is { } tone
-                && line.RightStart is { } start
-                && start > 0
-                && start < line.Text.Length)
-            {
-                // The trailing segment (a signed-in checkmark) keeps the row background but
-                // carries its own colour. The selection bar is light, so it takes the dim
-                // green: the normal green would wash out on it. Columns and character
-                // indexes differ when the label holds wide characters.
-                var column = line.RightColumn ?? start;
-                Move(left, top + i);
-                SetAttribute(TgCard.Attribute(line.Kind));
-                AddStr(line.Text[..start]);
-                Move(left + column, top + i);
-                SetAttribute(line.Kind == CardRowKind.Selected
-                    ? TgPalette.Attr(TuiToken.AuroraDim, TgPalette.CardSelectionRgb())
-                    : TgPalette.Attr(tone, TgPalette.CardBgRgb()));
-                AddStr(line.Text[start..]);
-                continue;
-            }
-
-            SetAttribute(TgCard.Attribute(line.Kind));
-            Move(left, top + i);
-            AddStr(line.Text);
+            TgCard.Draw(this, lines[i], left, top + i);
         }
     }
 

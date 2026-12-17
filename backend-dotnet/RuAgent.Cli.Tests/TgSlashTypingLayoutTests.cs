@@ -53,7 +53,9 @@ public sealed class TgSlashTypingLayoutTests
                     Assert.Equal(Math.Min(dropdown.PanelHeight, Math.Max(3, page.Composer.Frame.Y)), dropdown.Frame.Height);
                     var screen = TgSnapshot.Capture(app);
                     var footer = page.Frame.Y + dropdown.Frame.Bottom - 1;
-                    Assert.Contains("esc close", screen[footer]);
+                    Assert.Equal(TgPalette.ToColor(TgPalette.CardBgRgb()),
+                        TgSnapshot.CellAttribute(app, footer, dropdown.Frame.X).Background);
+                    Assert.Contains("esc", screen[page.Frame.Y + dropdown.Frame.Y + 1]);
                 }
                 else Assert.False(page.IsSlashDropdownOpen);
 

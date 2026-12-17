@@ -93,8 +93,7 @@ internal sealed class ChatTaskWorkflow(AgentApiClient client)
             var items = rows.Select(row => new ChoiceItem(string.IsNullOrWhiteSpace(row.Command) ? row.ExecutionId : row.Command,
                 row.Detail, "task:" + row.ExecutionId)).ToList();
             items.Add(new ChoiceItem("Refresh", $"{rows.Count(row => row.CanStop)} running · {rows.Count} tasks", "refresh"));
-            var selected = await choose(new ChoiceList("Background tasks", items,
-                footer: "↑↓ select · enter inspect · esc close"), ct).ConfigureAwait(false);
+            var selected = await choose(new ChoiceList("Background tasks", items), ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (selected is null) return;
             if (selected == "refresh") continue;

@@ -21,16 +21,18 @@ internal static class ChatPresetSelection
         {
             if (picker is null)
                 return new(null, "interactive_required: use /preset plan, /preset standard, or /preset rules; full_access requires an interactive confirmation.");
+            ChoiceItem Preset(string value, string detail) => new(value,
+                value == current.Preset ? detail + " · current" : detail, value);
             var presets = new[]
             {
-                new ChoiceItem("plan", "Read only; no terminal or file changes", "plan"),
-                new ChoiceItem("standard", "Workspace edits and terminal; scoped approvals", "standard"),
-                new ChoiceItem("full_access", "Skip approvals; requires explicit confirmation", "full_access"),
-                new ChoiceItem("Remembered rules", "View and remove saved approvals; keeps current preset", "rules"),
+                Preset("plan", "read only"),
+                Preset("standard", "asks first"),
+                Preset("full_access", "no approvals"),
+                new ChoiceItem("Remembered rules", "", "rules", GapBefore: true),
             };
             var selected = Array.FindIndex(presets, item => item.Value == current.Preset);
             requested = await picker(new ChoiceList("permissions", presets, Math.Max(0, selected),
-                "Applies to new turns · esc keeps current preset"), ct).ConfigureAwait(false);
+                "Applies to new turns"), ct).ConfigureAwait(false);
             if (requested is null) return new(null);
         }
 
@@ -51,7 +53,7 @@ internal static class ChatPresetSelection
             var answer = await picker(new ChoiceList("Enable Full Access?", [
                 new ChoiceItem("Keep current preset", current.Preset, "keep"),
                 new ChoiceItem("Enable full_access", "Any file, terminal and network as Windows user", "enable_full_access"),
-            ], selected: 0, footer: "Choose explicitly · esc keeps current preset"), ct).ConfigureAwait(false);
+            ], selected: 0), ct).ConfigureAwait(false);
             if (answer != "enable_full_access") return new(null);
             confirmed = true;
         }

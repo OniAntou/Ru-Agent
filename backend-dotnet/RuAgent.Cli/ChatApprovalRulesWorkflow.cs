@@ -42,7 +42,7 @@ internal sealed class ChatApprovalRulesWorkflow(AgentApiClient api, SessionApiCl
             if (listing.ProjectNotice is { } note) items.Add(new("Project rules unavailable", note, "notice", false));
             items.Add(new("Refresh", "Reload saved rules", "refresh"));
             var chosen = await picker(new ChoiceList("Remembered rules", items,
-                footer: "enter details · esc closes · preset unchanged"), ct).ConfigureAwait(false);
+                footer: "preset unchanged"), ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (chosen is null) return;
             if (chosen == "refresh") continue;
@@ -64,7 +64,7 @@ internal sealed class ChatApprovalRulesWorkflow(AgentApiClient api, SessionApiCl
                 new("View details", rule.ScopeLabel + " · " + rule.Id, "details"),
                 new("Remove saved allowance", rule.CanRemove ? rule.Detail : "Ask/Deny rules are read-only here", "remove", rule.CanRemove),
                 new("Back to rules", "Keep this rule", "back"),
-            ], footer: "enter selects · esc closes"), ct).ConfigureAwait(false);
+            ]), ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (action is null) return false;
             if (action == "back") return true;
@@ -80,7 +80,7 @@ internal sealed class ChatApprovalRulesWorkflow(AgentApiClient api, SessionApiCl
             [
                 new("Keep rule", rule.ScopeLabel + " · " + rule.Id, "keep"),
                 new("Remove this allowance", rule.Detail, "confirm_remove"),
-            ], selected: 0, footer: "Other grants and the current preset stay unchanged · esc cancels"), ct).ConfigureAwait(false);
+            ], selected: 0, footer: "Other grants and the current preset stay unchanged"), ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (confirmed != "confirm_remove") return confirmed is not null;
             if (rule.WorkspaceId is not null && await WorkspaceIdAsync(workspace, ct).ConfigureAwait(false) != rule.WorkspaceId)

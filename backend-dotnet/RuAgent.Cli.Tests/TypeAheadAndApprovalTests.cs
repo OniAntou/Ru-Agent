@@ -100,7 +100,8 @@ public sealed class ApprovalPromptTests
         var frame = string.Join("\n", prompt.Render(80).Select(TuiText.Strip));
 
         Assert.Contains("trust", frame, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(@"C:\work\repo", frame, StringComparison.Ordinal);
+        Assert.Equal(@"C:\work\repo", prompt.Message);
+        Assert.Equal("esc cancel", prompt.EscapeHint);
     }
 
     [Fact]
@@ -190,8 +191,10 @@ public sealed class ApprovalPromptTests
         var text = string.Join("\n", prompt.Render(80).Select(TuiText.Strip));
 
         // The card names the request in words; the ask's wire token stays out of the title.
-        Assert.Contains("approval · Ru needs to access files in a folder", text, StringComparison.Ordinal);
+        Assert.Contains("Approval needed", text, StringComparison.Ordinal);
+        Assert.StartsWith("Ru needs to access files in a folder", prompt.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("external_directory_required", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("external_directory_required", prompt.Message, StringComparison.Ordinal);
         Assert.Contains("1 · once", text, StringComparison.Ordinal);
         Assert.Contains("2 · deny", text, StringComparison.Ordinal);
         Assert.Contains("3 · folder", text, StringComparison.Ordinal);

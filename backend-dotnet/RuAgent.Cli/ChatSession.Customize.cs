@@ -63,7 +63,7 @@ public sealed partial class AgentCommands
         {
             var tabs = string.Join("  ", CustomizeTabs.Select((item, index) => index == tab ? $"[{item.Label}]" : item.Label));
             return TgPanelRequests.RequestChoiceAsync(tgWindow!,
-                new ChoiceList("Customize  ·  " + tabs, rows, footer: "←/→ tab · ↑/↓ select · enter actions · esc close",
+                new ChoiceList("Customize  ·  " + tabs, rows, footer: "←/→ tab",
                     showCounter: false),
                 ct, direction => direction < 0 ? PreviousCustomizeTab : NextCustomizeTab);
         }

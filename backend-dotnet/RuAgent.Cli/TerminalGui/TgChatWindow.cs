@@ -348,7 +348,8 @@ public sealed partial class TgChatWindow : Window
         _commandPaletteDraftCursor = Composer.Input.InsertionPoint;
         _commandPalette.Reset();
         _commandPaletteView ??= new TgCommandPaletteView(_commandPalette);
-        TgModalLayout.Apply(_commandPaletteView, this, TgCommandPalette.MaxVisibleCommands + 2);
+        TgModalLayout.Apply(_commandPaletteView, this,
+            measureHeight: _commandPaletteView.MeasureHeight);
         Add(_commandPaletteView);
         Composer.Input.SetFocus();
         SetNeedsDraw();
@@ -362,7 +363,10 @@ public sealed partial class TgChatWindow : Window
         }
 
         _commandPalette.SetQuery(query);
-        _commandPaletteView?.SetNeedsDraw();
+        // Filtering changes the card's height; the rows it gives back belong to the window.
+        _commandPaletteView?.SetNeedsLayout();
+        Transcript.SetNeedsDraw();
+        SetNeedsDraw();
     }
 
     public void MoveCommandPaletteSelection(int delta)
@@ -395,7 +399,8 @@ public sealed partial class TgChatWindow : Window
     public void ShowCommandPaletteBusyHint()
     {
         _commandPalette.SetStatusMessage("active turn in progress · apply command after it finishes");
-        _commandPaletteView?.SetNeedsDraw();
+        _commandPaletteView?.SetNeedsLayout();
+        SetNeedsDraw();
         Hints.ShowFeedback("finish turn before applying command", true);
     }
 
@@ -454,8 +459,9 @@ public sealed partial class TgChatWindow : Window
             width,
             height,
             prompt.Title,
-            prompt.CardBody(),
-            prompt.Footer));
+            prompt.CardBody(width, height),
+            footer: null,
+            prompt.EscapeHint));
     }
 
     /// <summary>A picker over the transcript, navigated by the shared <see cref="ChoiceList"/> grammar.</summary>
@@ -471,6 +477,7 @@ public sealed partial class TgChatWindow : Window
     {
         SetApprovalWaiting(false);
         var safeTitle = ChatDisplayText.Sanitize(title, 120);
+        if (safeTitle.Length > 0) safeTitle = char.ToUpperInvariant(safeTitle[0]) + safeTitle[1..];
         var list = new ChoiceList(safeTitle, items, selected, footer,
             showCounter: showCounter, hideFooter: hideFooter);
         _approval = null;
@@ -487,10 +494,14 @@ public sealed partial class TgChatWindow : Window
             if (lastCard is not null && lastLayout == layout) return lastCard;
 
             lastLayout = layout;
+            // A short list is read at a glance, so its search field appears only once the
+            // operator types. The deletable session list always shows it.
+            var search = list.Filter.Length > 0
+                ? $"{SearchHint} {list.Filter}"
+                : allowDelete || list.TotalCount > ShortListMax ? SearchHint : null;
             lastCard = TuiCard.ComposeListFitting(width, height, safeTitle,
-                CardItems(list), list.Selected, hideFooter ? string.Empty : PickerFooter(list),
-                list.Filter.Length == 0 ? SearchHint : $"{SearchHint} {list.Filter}",
-                showCounter: showCounter);
+                CardItems(list), list.Selected, hideFooter ? null : PickerFooter(list),
+                search, showCounter: showCounter);
             return lastCard;
         });
     }
@@ -498,21 +509,33 @@ public sealed partial class TgChatWindow : Window
     private Func<int, string>? _choicesNavigateTabs;
 
     private const string SearchHint = "Search";
+    private const int ShortListMax = 5;
 
     private static IReadOnlyList<CardItem> CardItems(ChoiceList list) =>
         list.Items
             .Select(item => new CardItem(
                 ChatDisplayText.Sanitize(item.Label, 160),
-                string.IsNullOrEmpty(item.Detail) ? null : ChatDisplayText.Sanitize(item.Detail, 240),
+                string.IsNullOrEmpty(item.Detail)
+                    ? null
+                    : MarkCurrent(ChatDisplayText.Sanitize(item.Detail, 240)),
                 item.Enabled,
-                RightTone: item.DetailTone))
+                RightTone: item.DetailTone,
+                Heading: item.Heading,
+                GapBefore: item.GapBefore))
             .ToList();
 
-    /// <summary>The picker footer: the caller's copy, or the shared navigation hints.</summary>
-    private static string PickerFooter(ChoiceList list) =>
-        string.IsNullOrWhiteSpace(list.Footer)
-            ? "↑↓ select · enter apply · esc close"
-            : ChatDisplayText.Sanitize(list.Footer, 160);
+    /// <summary>A card marks the value in use with a checkmark instead of the word.</summary>
+    private static string MarkCurrent(string detail)
+    {
+        var parts = detail.Split(" · ");
+        if (!parts.Contains("current")) return detail;
+        var rest = string.Join(" · ", parts.Where(part => part != "current"));
+        return rest.Length == 0 ? "✓" : rest + "  ✓";
+    }
+
+    /// <summary>A footer only for what the caller has to say; key hints are not repeated.</summary>
+    private static string? PickerFooter(ChoiceList list) =>
+        string.IsNullOrWhiteSpace(list.Footer) ? null : ChatDisplayText.Sanitize(list.Footer, 160);
 
     /// <summary>
     /// The masked secret panel: typed characters append to the buffer, Backspace trims it,
@@ -532,7 +555,8 @@ public sealed partial class TgChatWindow : Window
             height,
             KeyInputPanel.CardTitle(_secretProvider),
             KeyInputPanel.CardBody(_secret.Length),
-            "ctrl+v paste · enter save · esc cancel"));
+            "ctrl+v paste",
+            "esc cancel"));
     }
 
     /// <summary>
@@ -761,7 +785,15 @@ public sealed partial class TgChatWindow : Window
         _panel.SetFocus();
     }
 
-    private const int PanelMaxRows = 14;
+    private const int PanelMaxRows = 20;
+
+    /// <summary>Filtering adds the search row and changes the entry count, so the host follows.</summary>
+    private void RefitFilteredPanel()
+    {
+        FitPanelToCard();
+        Transcript.SetNeedsDraw();
+        SetNeedsDraw();
+    }
 
     /// <summary>
     /// Sizes the floating host to the composed card instead of the full modal envelope the
@@ -786,8 +818,17 @@ public sealed partial class TgChatWindow : Window
             return;
         }
 
+        // Over the landing sky a margin would read as a black band; over text it is what keeps
+        // the card from running into the transcript.
+        _panel.Halo = !Landing.Visible;
         var width = Math.Max(1, lines[0].Width);
         var height = Math.Max(1, lines.Count);
+        if (_panel.Halo)
+        {
+            width = Math.Min(Viewport.Width, width + TgCard.HaloX * 2);
+            height = Math.Min(Viewport.Height, height + TgCard.HaloY * 2);
+        }
+
         _panel.Width = Dim.Func(_ => width);
         _panel.Height = Dim.Func(_ => height);
         _panel.X = Pos.Center();
@@ -875,7 +916,7 @@ public sealed partial class TgChatWindow : Window
                     return;
                 case TgPanelKeyKind.Backspace:
                     choices.TryTrimFilter();
-                    _panel?.SetNeedsDraw();
+                    RefitFilteredPanel();
                     return;
                 case TgPanelKeyKind.Delete when _choicesAllowDelete:
                     // The owner confirms and runs the destructive action; the panel closes
@@ -886,7 +927,7 @@ public sealed partial class TgChatWindow : Window
                     // The card's search field: typing narrows the list, Backspace widens it.
                     // Without this the field would be a label over a list nothing filters.
                     choices.TryAppendFilter(key.Character);
-                    _panel?.SetNeedsDraw();
+                    RefitFilteredPanel();
                     return;
             }
 

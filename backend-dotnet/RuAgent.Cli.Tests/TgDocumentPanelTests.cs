@@ -55,7 +55,7 @@ public sealed class TgDocumentPanelTests
             // The report is a window of its own, not rows in the transcript: the report text
             // and the panel's own hint are on screen at the same time.
             AssertOnScreen(app, "line 01 of the report");
-            AssertOnScreen(app, "esc close");
+            AssertOnScreen(app, "esc");
             app.RequestStop();
             return false;
         });

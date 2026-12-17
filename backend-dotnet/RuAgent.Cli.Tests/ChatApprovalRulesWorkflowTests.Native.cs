@@ -41,7 +41,7 @@ public sealed partial class ChatApprovalRulesWorkflowTests
                     // standard is the current selection; the fourth entry is management, not a preset.
                     app.InjectKey(Key.CursorDown); app.InjectKey(Key.CursorDown); app.InjectKey(Key.Enter); stage++;
                 }
-                else if (stage == 2 && page.IsModalPanelOpen && screen.Contains("enter details"))
+                else if (stage == 2 && page.IsModalPanelOpen && screen.Contains("preset unchanged"))
                 { app.InjectKey(Key.Enter); stage++; }
                 else if (stage == 3 && screen.Contains("View details"))
                 { app.InjectKey(Key.Enter); stage++; }
@@ -60,7 +60,7 @@ public sealed partial class ChatApprovalRulesWorkflowTests
                 {
                     if (confirm)
                     {
-                        if (!page.IsModalPanelOpen || !screen.Contains("enter details")) return true;
+                        if (!page.IsModalPanelOpen || !screen.Contains("preset unchanged")) return true;
                         Assert.Equal(GlobalId, Assert.Single(host.Deletes)); app.InjectKey(Key.Esc);
                     }
                     else { if (page.IsModalPanelOpen) return true; Assert.Empty(host.Deletes); }

@@ -8,6 +8,14 @@
 {% block extrahead %}
   {{ super() }}
   {% include "seo.html" %}
+  {% if config.extra.adsense_client %}
+    <meta name="google-adsense-account" content="{{ config.extra.adsense_client }}">
+  {% endif %}
+{% endblock %}
+
+{% block footer %}
+  {{ super() }}
+  <p style="margin:0;padding:.6rem;text-align:center;font-size:.65rem"><a href="{{ 'docs/privacy/' | url }}">Website privacy policy</a></p>
 {% endblock %}
 
 {% block content %}
@@ -33,4 +41,13 @@
     </div>
   {% endif %}
   {{ super() }}
+  {# Ads are for blog posts only: never the manual, the cover, the download page or the blog index. #}
+  {% set client = config.extra.adsense_client %}
+  {% if client and page and page.file.src_uri.startswith("docs/blog/") and not page.file.src_uri.endswith("/README.md") %}
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ client }}" crossorigin="anonymous"></script>
+    {% if config.extra.adsense_slot %}
+      <ins class="adsbygoogle" style="display:block;margin-top:2rem" data-ad-client="{{ client }}" data-ad-slot="{{ config.extra.adsense_slot }}" data-ad-format="auto" data-full-width-responsive="true"></ins>
+      <script>(window.adsbygoogle = window.adsbygoogle || []).push({});</script>
+    {% endif %}
+  {% endif %}
 {% endblock %}

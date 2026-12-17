@@ -1,6 +1,7 @@
 # Ru blog
 
-Notes on building and using Ru, a local-first coding agent for Windows.
+Notes on building and using Ru, a local-first coding agent for Windows. Posts may show ads; see the
+[website privacy policy](../privacy.md).
 
 - [Run a coding agent on Windows with Ollama or LM Studio](local-models-ollama-lm-studio.md) (14 December 2026)
 - [Out of quota mid-task? Switch models without surprises](model-fallback-without-surprises.md) (14 December 2026)

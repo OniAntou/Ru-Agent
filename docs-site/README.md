@@ -36,6 +36,12 @@ still builds and the cover shows its static fallback.
   and are not part of the project's Python tooling set.
 - `.github/workflows/docs.yml` deploys to GitHub Pages on a push to `dev` that touches a
   published document. Pages must be enabled once under Settings > Pages (Source: GitHub Actions).
+- The same workflow also deploys to Cloudflare Pages (production branch `dev`) once the repository variables
+  `CLOUDFLARE_PAGES_PROJECT` and `CLOUDFLARE_SITE_URL` and the secrets `CLOUDFLARE_API_TOKEN` and
+  `CLOUDFLARE_ACCOUNT_ID` are set. `RU_SITE_URL` overrides `site_url` for that build.
+- Ads are off by default. `RU_ADSENSE_CLIENT` (repository variable `ADSENSE_CLIENT`) adds the AdSense account tag,
+  `ads.txt` and the AdSense script on blog posts; `RU_ADSENSE_SLOT` (`ADSENSE_SLOT`) adds one ad unit below each
+  post. Only the Cloudflare build reads them.
 - `--work` must point to a dedicated scratch directory. The builder refuses the repository root,
   the source `docs/` tree and an existing staged `docs/` directory it does not own; it records
   ownership in `.ru-docs-work`. The default `docs-site/.build` remains supported.

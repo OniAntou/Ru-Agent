@@ -400,7 +400,13 @@ def write_config(staged_root: Path, config_path: Path, nav: list) -> None:
     base["theme"]["favicon"] = "_manual/favicon.ico"
     base["extra_css"] = [FONTS, "_manual/manual.css"]
     base["extra_javascript"] = ["_manual/manual.js"]
-    base["extra"] = {"cover_bundle": (WEB_DIST / "cover.js").is_file()}
+    base["site_url"] = SITE_ORIGIN
+    client, slot = adsense_settings()
+    base["extra"] = {
+        "cover_bundle": (WEB_DIST / "cover.js").is_file(),
+        "adsense_client": client,
+        "adsense_slot": slot,
+    }
     config_path.write_text(yaml.safe_dump(base, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
@@ -411,7 +417,29 @@ MD_NOISE = [
     (re.compile(r"[`*_]"), ""),
     (re.compile(r"<[^>]+>"), ""),
 ]
-SITE_ORIGIN = "https://oniantou.github.io/Ru-Agent/"
+def site_origin() -> str:
+    """The public root URL: ``RU_SITE_URL`` for a deploy to another host, otherwise mkdocs.yml's ``site_url``."""
+    configured = os.environ.get("RU_SITE_URL", "").strip()
+    if not configured:
+        match = re.search(r"^site_url:\s*(\S+)", (HERE / "mkdocs.yml").read_text(encoding="utf-8"), flags=re.MULTILINE)
+        if not match:
+            raise ValueError("docs-site/mkdocs.yml needs a site_url")
+        configured = match.group(1)
+    return configured.rstrip("/") + "/"
+
+
+SITE_ORIGIN = site_origin()
+
+
+def adsense_settings() -> tuple[str, str]:
+    """(publisher id, ad unit id) for blog ads; both empty unless the deploy opts in through the environment."""
+    client = os.environ.get("RU_ADSENSE_CLIENT", "").strip()
+    slot = os.environ.get("RU_ADSENSE_SLOT", "").strip()
+    if client and not re.fullmatch(r"ca-pub-\d{16}", client):
+        raise ValueError("RU_ADSENSE_CLIENT must look like ca-pub-0000000000000000")
+    if slot and not re.fullmatch(r"\d+", slot):
+        raise ValueError("RU_ADSENSE_SLOT must be the numeric ad unit id")
+    return client, slot if client else ""
 
 
 def describe(text: str, limit: int = 160) -> str:
@@ -515,6 +543,12 @@ def write_agent_files(staged_root: Path, out: Path, nav: list) -> int:
     (out / "robots.txt").write_text(
         f"User-agent: *\nAllow: /\n\nSitemap: {SITE_ORIGIN}sitemap.xml\n", encoding="utf-8", newline="\n"
     )
+    client, _slot = adsense_settings()
+    if client:
+        # f08c47fec0942fa0 is Google's published certification authority id, the same for every publisher.
+        (out / "ads.txt").write_text(
+            f"google.com, {client.removeprefix('ca-')}, DIRECT, f08c47fec0942fa0\n", encoding="utf-8", newline="\n"
+        )
     return len(pages)
 
 

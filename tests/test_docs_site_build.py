@@ -240,3 +240,38 @@ def test_every_blog_post_is_listed_on_the_blog_index():
     missing = [path.name for path in blog.glob("*.md") if path.name != "README.md" and f"]({path.name})" not in index]
 
     assert missing == []
+
+
+def test_site_origin_comes_from_mkdocs_unless_the_deploy_overrides_it(monkeypatch):
+    monkeypatch.delenv("RU_SITE_URL", raising=False)
+    assert _load_build().SITE_ORIGIN == "https://oniantou.github.io/Ru-Agent/"
+
+    monkeypatch.setenv("RU_SITE_URL", "https://ru.example")
+    assert _load_build().SITE_ORIGIN == "https://ru.example/"
+
+
+@pytest.mark.parametrize(("client", "expected"), [("", None), ("ca-pub-1234567890123456", "pub-1234567890123456")])
+def test_ads_txt_is_written_only_when_a_publisher_is_configured(tmp_path, monkeypatch, client, expected):
+    build = _load_build()
+    monkeypatch.setenv("RU_ADSENSE_CLIENT", client)
+    monkeypatch.delenv("RU_ADSENSE_SLOT", raising=False)
+
+    build.write_agent_files(tmp_path, tmp_path, [])
+
+    ads = tmp_path / "ads.txt"
+    if expected is None:
+        assert not ads.exists()
+    else:
+        assert ads.read_text(encoding="utf-8") == f"google.com, {expected}, DIRECT, f08c47fec0942fa0\n"
+
+
+@pytest.mark.parametrize(
+    ("client", "slot"), [('"><script>', ""), ("ca-pub-1234567890123456", "not-a-number")]
+)
+def test_adsense_settings_refuse_malformed_ids(monkeypatch, client, slot):
+    build = _load_build()
+    monkeypatch.setenv("RU_ADSENSE_CLIENT", client)
+    monkeypatch.setenv("RU_ADSENSE_SLOT", slot)
+
+    with pytest.raises(ValueError, match="RU_ADSENSE"):
+        build.adsense_settings()

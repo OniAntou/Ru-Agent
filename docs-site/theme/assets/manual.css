@@ -28,7 +28,7 @@
   --ru-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
   --ru-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
 
-  --ru-measure: 72ch;
+  --ru-measure: 40rem;
   --ru-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -117,14 +117,34 @@ body,
 .md-typeset {
   font-family: var(--ru-body);
   font-size: 1.0625rem; /* 17px: dense technical reading in long sessions */
-  line-height: 1.62;
+  line-height: 1.7;
   color: var(--ru-ink);
+}
+
+.md-typeset p {
+  margin-block: 1.15em;
 }
 
 .md-content__inner {
   max-width: calc(var(--ru-measure) + 4rem);
   margin-inline: auto;
   padding: 1.25rem clamp(1rem, 3vw, 1.75rem) 4rem;
+}
+
+/* Material caps the page at 61rem, which packs both rails and the text into the middle of a desktop
+   screen. Let the rails move out to the sides; the reading column is still capped by --ru-measure. */
+@media screen and (min-width: 76.25em) {
+  .md-grid {
+    max-width: 82rem;
+  }
+
+  .md-main__inner {
+    margin-top: 0.75rem;
+  }
+
+  .md-content__inner {
+    padding-top: 2rem;
+  }
 }
 
 .md-typeset p,

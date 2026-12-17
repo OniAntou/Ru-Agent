@@ -244,7 +244,7 @@ def test_every_blog_post_is_listed_on_the_blog_index():
 
 def test_site_origin_comes_from_mkdocs_unless_the_deploy_overrides_it(monkeypatch):
     monkeypatch.delenv("RU_SITE_URL", raising=False)
-    assert _load_build().SITE_ORIGIN == "https://oniantou.github.io/Ru-Agent/"
+    assert _load_build().SITE_ORIGIN == "https://ruagent.pages.dev/"
 
     monkeypatch.setenv("RU_SITE_URL", "https://ru.example")
     assert _load_build().SITE_ORIGIN == "https://ru.example/"
@@ -275,3 +275,26 @@ def test_adsense_settings_refuse_malformed_ids(monkeypatch, client, slot):
 
     with pytest.raises(ValueError, match="RU_ADSENSE"):
         build.adsense_settings()
+
+
+def test_redirects_send_every_built_page_to_the_same_path_on_the_new_host(tmp_path, monkeypatch):
+    monkeypatch.setenv("RU_SITE_URL", "https://ru.example")
+    build = _load_build()
+    site = tmp_path / "site"
+    for name in ["index.html", "docs/blog/post/index.html", "404.html", "llms.txt"]:
+        (site / name).parent.mkdir(parents=True, exist_ok=True)
+        (site / name).write_text("old", encoding="utf-8")
+    out = tmp_path / "out"
+
+    assert build.write_redirects(site, out) == 2
+
+    assert sorted(path.relative_to(out).as_posix() for path in out.rglob("*") if path.is_file()) == [
+        "404.html",
+        "docs/blog/post/index.html",
+        "index.html",
+    ]
+    post = (out / "docs/blog/post/index.html").read_text(encoding="utf-8")
+    assert '<link rel="canonical" href="https://ru.example/docs/blog/post/">' in post
+    assert 'location.replace("https://ru.example/docs/blog/post/" + location.search + location.hash)' in post
+    assert "noindex" not in post
+    assert 'r = "/Ru-Agent"' in (out / "404.html").read_text(encoding="utf-8")

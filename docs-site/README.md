@@ -30,13 +30,13 @@ still builds and the cover shows its static fallback.
   `SHA256SUMS.txt`); links to the repository's Releases page are rewritten to it. If GitHub is unreachable the
   page falls back to a link to Releases. Set `GITHUB_TOKEN` to avoid API rate limits in CI.
 - After the build, `llms.txt`, `llms-full.txt`, `robots.txt` and a Markdown mirror (`<page>/index.md`) of every
-  page are written into the output. `robots.txt` only takes effect on a custom domain.
+  page are written into the output.
 - `docs/plans` and `docs/superpowers` are never published (open drafts).
 - MkDocs and its theme are pinned in `docs-site/requirements.txt`. They belong to this site only
   and are not part of the project's Python tooling set.
-- `.github/workflows/docs.yml` deploys to GitHub Pages on a push to `dev` that touches a
-  published document. Pages must be enabled once under Settings > Pages (Source: GitHub Actions).
-- The same workflow also deploys to Cloudflare Pages (production branch `dev`) once the repository variables
+- `.github/workflows/docs.yml` runs on a push to `dev` that touches a published document. The site lives on
+  Cloudflare Pages; GitHub Pages, its old address, gets only redirect pages (`--redirect-out`).
+- The workflow deploys to Cloudflare Pages (production branch `dev`) once the repository variables
   `CLOUDFLARE_PAGES_PROJECT` and `CLOUDFLARE_SITE_URL` and the secrets `CLOUDFLARE_API_TOKEN` and
   `CLOUDFLARE_ACCOUNT_ID` are set. `RU_SITE_URL` overrides `site_url` for that build.
 - Ads are off by default. `RU_ADSENSE_CLIENT` (repository variable `ADSENSE_CLIENT`) adds the AdSense account tag,

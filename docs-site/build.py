@@ -552,6 +552,45 @@ def write_agent_files(staged_root: Path, out: Path, nav: list) -> int:
     return len(pages)
 
 
+def redirect_page(target: str, script: str) -> str:
+    link = html.escape(target)
+    return (
+        '<!DOCTYPE html>\n<html lang="en">\n<meta charset="utf-8">\n<title>Ru Agent has moved</title>\n'
+        f'<link rel="canonical" href="{link}">\n<script>{script}</script>\n'
+        f'<meta http-equiv="refresh" content="0; url={link}">\n'
+        f'<p>This page has moved to <a href="{link}">{link}</a>.</p>\n</html>\n'
+    )
+
+
+def write_redirects(site: Path, out: Path) -> int:
+    """A page at the path of every built page that sends the browser to the same page under ``SITE_ORIGIN``.
+
+    For a host that has been left behind and can only serve static files, such as GitHub Pages.
+    """
+    out.mkdir(parents=True)
+    count = 0
+    for page in sorted(site.rglob("*.html")):
+        relative = page.relative_to(site).as_posix()
+        if relative == "404.html":
+            continue
+        path = relative[: -len("index.html")] if relative.split("/")[-1] == "index.html" else relative
+        target = SITE_ORIGIN + path
+        stub = out / relative
+        stub.parent.mkdir(parents=True, exist_ok=True)
+        script = f"location.replace({json.dumps(target)} + location.search + location.hash)"
+        stub.write_text(redirect_page(target, script), encoding="utf-8", newline="\n")
+        count += 1
+    # Served for any other path. The first segment of a project site's path is the repository name.
+    repository = json.dumps("/" + REPOSITORY.rsplit("/", 1)[-1])
+    script = (
+        f"var p = location.pathname, r = {repository}; "
+        "if (p === r || p.indexOf(r + '/') === 0) p = p.slice(r.length); "
+        f"location.replace({json.dumps(SITE_ORIGIN)} + p.replace(/^\\/+/, '') + location.search + location.hash)"
+    )
+    (out / "404.html").write_text(redirect_page(SITE_ORIGIN, script), encoding="utf-8", newline="\n")
+    return count
+
+
 API_LATEST = "https://api.github.com/repos/OniAntou/Ru-Agent/releases?per_page=1"
 INSTALL_COMMAND = (
     "powershell -NoProfile -ExecutionPolicy Bypass -Command \"& ([scriptblock]::Create((irm "
@@ -640,6 +679,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", default="site", help="directory MkDocs writes the finished site to")
     parser.add_argument("--work", default=str(HERE / ".build"), help="scratch directory for the staged copy")
+    parser.add_argument("--redirect-out", help="also write redirects to SITE_ORIGIN for every page into this new directory")
     parser.add_argument("--stage-only", action="store_true", help="stage the documents and write the config only")
     args = parser.parse_args(argv)
 
@@ -669,6 +709,8 @@ def main(argv: list[str] | None = None) -> int:
         return result.returncode
     count = write_agent_files(staged_root, out, nav + [{"Decisions": adr_navigation(staged_root)}])
     print(f"wrote llms.txt, llms-full.txt, robots.txt and {count} Markdown mirrors")
+    if args.redirect_out:
+        print(f"wrote {write_redirects(out, Path(args.redirect_out))} redirect pages")
     return 0
 
 

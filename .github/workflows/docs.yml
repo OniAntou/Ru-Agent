@@ -1,7 +1,7 @@
 name: Docs
 
-# Publishes the documentation site (docs-site/) to GitHub Pages. Pages itself has to be switched
-# on once in the repository settings: Settings > Pages > Source: GitHub Actions.
+# Publishes the documentation site (docs-site/) to Cloudflare Pages. GitHub Pages, the site's old
+# address, only serves redirects to it.
 on:
   push:
     branches: [dev]
@@ -61,13 +61,12 @@ jobs:
       - run: npm ci && npm run build
         working-directory: docs-site/web
       - run: python -m pip install -r docs-site/requirements.txt
-      - run: python docs-site/build.py --out site
+      - run: python docs-site/build.py --out site --redirect-out redirect-site
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
-          path: site
+          path: redirect-site
 
-  # Off until the repository variable CLOUDFLARE_PAGES_PROJECT is set. It builds its own copy,
-  # because canonical URLs and blog ads differ from the GitHub Pages build.
+  # Off until the repository variables are set. Only this build carries blog ads.
   cloudflare:
     if: github.event_name != 'release' && github.ref == 'refs/heads/dev' && vars.CLOUDFLARE_PAGES_PROJECT != '' && vars.CLOUDFLARE_SITE_URL != ''
     runs-on: ubuntu-latest

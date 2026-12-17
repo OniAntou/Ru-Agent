@@ -1,7 +1,7 @@
 # Base configuration. build.py fills in docs_dir and nav.
 site_name: Ru Agent
 site_description: Local-first coding agent for Windows with a native desktop app and a terminal UI.
-site_url: https://oniantou.github.io/Ru-Agent/
+site_url: https://ruagent.pages.dev/
 repo_url: https://github.com/OniAntou/Ru-Agent
 repo_name: OniAntou/Ru-Agent
 copyright: Ru Agent documentation

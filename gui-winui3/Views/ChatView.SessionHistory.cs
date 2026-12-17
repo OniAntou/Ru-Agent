@@ -1008,8 +1008,8 @@ namespace RuApp.Views
                 // can take the conversation size.
                 ApplyTranscriptTypography(column);
                 if (column.DataContext is ChatMessageItem pending) StartPendingReveal(pending);
-                // A subagent's conversation in the side panel fills that panel's column
-                // instead of taking the main transcript's reading width.
+                // A subagent's conversation fills the column its own view caps at the shared
+                // reading width; the main transcript's slot and reserve do not apply.
                 if (column.DataContext is ChatMessageItem { IsObserved: true })
                 {
                     column.HorizontalAlignment = HorizontalAlignment.Stretch;

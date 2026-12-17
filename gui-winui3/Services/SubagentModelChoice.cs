@@ -24,10 +24,11 @@ public static class SubagentModelChoice
     /// <summary>Why the child can never run again, so a choice would never be used; null when it can.</summary>
     public static string? Blocked(SubagentSummary agent, string? rootStatus)
     {
-        if (agent.Canceled) return "Cancelled subagents don't run again";
-        if (agent.Attempts.Count >= SubagentLimits.MaxAttempts) return "This subagent has no runs left";
+        // Before Canceled: the Host marks an ended root's children canceled, finished ones included.
         bool rootEnded = rootStatus is "completed" or "failed" or "cancelled";
         if (rootEnded && (!agent.Detached || rootStatus == "cancelled")) return "The main run has ended";
+        if (agent.Canceled) return "Cancelled subagents don't run again";
+        if (agent.Attempts.Count >= SubagentLimits.MaxAttempts) return "This subagent has no runs left";
         return null;
     }
 

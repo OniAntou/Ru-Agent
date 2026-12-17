@@ -35,6 +35,9 @@ public sealed class SubagentModelChoiceTests
     [InlineData(1, true, false, "running", "Cancelled subagents don't run again")]
     [InlineData(3, false, false, "running", "This subagent has no runs left")]
     [InlineData(1, false, false, "completed", "The main run has ended")]
+    // The Host marks an ended root's children canceled, finished ones included: the root is the reason.
+    [InlineData(1, true, false, "completed", "The main run has ended")]
+    [InlineData(1, true, false, "failed", "The main run has ended")]
     [InlineData(1, false, true, "completed", null)]
     [InlineData(1, false, true, "cancelled", "The main run has ended")]
     public void Choice_is_offered_only_while_the_child_can_run_again(int attempts, bool canceled, bool detached,

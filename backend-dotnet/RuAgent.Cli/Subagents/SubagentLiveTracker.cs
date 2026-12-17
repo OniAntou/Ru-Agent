@@ -45,16 +45,14 @@ public sealed class SubagentLiveTracker
 
     public static SubagentPhase Classify(AgentSubagentState state)
     {
-        if (state.Canceled)
-        {
-            return SubagentPhase.Stopped;
-        }
-
+        // The Host marks an ended root's children canceled, finished ones included,
+        // so an attempt's own outcome comes before the flag.
         return state.Status.ToLowerInvariant() switch
         {
             "completed" => SubagentPhase.Done,
             "failed" or "interrupted" => SubagentPhase.Failed,
             "cancelled" => SubagentPhase.Stopped,
+            _ when state.Canceled => SubagentPhase.Stopped,
             "waiting_approval" or "waiting_user" or "waiting_input" => SubagentPhase.Waiting,
             _ => SubagentPhase.Running,
         };

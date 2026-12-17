@@ -66,6 +66,7 @@ public sealed partial class SubagentTreeView
             _transcript.Apply(
                 new SubagentAttemptView(runId, current.Task, viewed.Status, viewed.AdmittedAt ?? viewed.CreatedAt, viewed.EndedAt),
                 replay, AgentActivityDisplayPreferences.Instance.Compact);
+            ApplyTranscriptWidth();
             ChildTranscript.Visibility = _transcript.Messages.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             RenderPendingResult();
             UpdateResultTextVisibility();
@@ -77,6 +78,17 @@ public sealed partial class SubagentTreeView
             GuiDiagnosticWriter.AppendTraceLine($"[Subagents] Activity read failed: {error.GetType().Name}");
         }
         finally { _readingActivity = false; }
+    }
+
+    /// <summary>The message templates cap bubbles and activity on each row's own width.</summary>
+    private void ApplyTranscriptWidth()
+    {
+        foreach (var message in _transcript.Messages) message.ContentWidth = WidthState.ContentWidth;
+    }
+
+    private void OnWidthStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ConversationWidthState.ContentWidth)) ApplyTranscriptWidth();
     }
 
     /// <summary>

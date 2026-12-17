@@ -33,9 +33,17 @@ public sealed class SubagentLiveTrackerTests
     public void Classify_maps_run_status_to_a_phase(string status, SubagentPhase expected) =>
         Assert.Equal(expected, SubagentLiveTracker.Classify(new AgentSubagentState("a", status, 1, false, 0)));
 
-    [Fact]
-    public void Classify_treats_a_canceled_child_as_stopped_whatever_its_attempt_says() =>
-        Assert.Equal(SubagentPhase.Stopped, SubagentLiveTracker.Classify(new AgentSubagentState("a", "running", 1, true, 0)));
+    // The Host marks an ended root's children canceled, finished ones included.
+    [Theory]
+    [InlineData("running", SubagentPhase.Stopped)]
+    [InlineData("waiting_approval", SubagentPhase.Stopped)]
+    [InlineData("unavailable", SubagentPhase.Stopped)]
+    [InlineData("cancelled", SubagentPhase.Stopped)]
+    [InlineData("completed", SubagentPhase.Done)]
+    [InlineData("failed", SubagentPhase.Failed)]
+    [InlineData("interrupted", SubagentPhase.Failed)]
+    public void Classify_stops_a_canceled_child_only_when_its_attempt_has_no_outcome(string status, SubagentPhase expected) =>
+        Assert.Equal(expected, SubagentLiveTracker.Classify(new AgentSubagentState("a", status, 1, true, 0)));
 
     [Fact]
     public void A_new_child_then_its_completion_are_announced_once_each()

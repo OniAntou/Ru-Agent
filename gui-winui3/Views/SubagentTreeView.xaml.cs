@@ -33,6 +33,9 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
     public event EventHandler<string>? BackgroundResultReady;
     public event EventHandler? CloseRequested;
 
+    /// <summary>The main chat's column width; the detail's transcript and composer share it.</summary>
+    public ConversationWidthState WidthState => ConversationWidthState.Instance;
+
     public SubagentTreeView()
     {
         InitializeComponent();
@@ -98,11 +101,15 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (_disposed) return;
+        WidthState.PropertyChanged -= OnWidthStateChanged;
+        WidthState.PropertyChanged += OnWidthStateChanged;
+        ApplyTranscriptWidth();
         if (_lifetime.IsCancellationRequested) { _lifetime.Dispose(); _lifetime = new(); ResetDetailRead(); }
         if (_client is not null && _root.Length > 0) { _timer.Start(); _ = RefreshAsync(); }
     }
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        WidthState.PropertyChanged -= OnWidthStateChanged;
         if (_disposed) return;
         _timer.Stop();
         _lifetime.Cancel();
@@ -259,6 +266,7 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         _disposed = true;
         Loaded -= OnLoaded;
         Unloaded -= OnUnloaded;
+        WidthState.PropertyChanged -= OnWidthStateChanged;
         _timer.Stop();
         _timer.Tick -= OnTick;
         _client = null;

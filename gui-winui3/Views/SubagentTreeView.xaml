@@ -143,7 +143,7 @@
                 </Grid>
                 <ScrollViewer x:Name="DetailScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
                               HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="8,16,8,24" MaxWidth="720" Spacing="12">
+                    <StackPanel Margin="20,20,20,12" MaxWidth="{x:Bind WidthState.ContentWidth, Mode=OneWay}" Spacing="12">
                         <!--
                           Read-only: the brief the main agent delegated, as the user's message, and
                           the child's own run replay as the reply. Templates come from the chat view.
@@ -171,7 +171,7 @@
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
-                <Grid x:Name="ResultBar" Grid.Row="2" Margin="8,8" MaxWidth="720" Visibility="Collapsed">
+                <Grid x:Name="ResultBar" Grid.Row="2" Margin="20,8" MaxWidth="{x:Bind WidthState.ContentWidth, Mode=OneWay}" Visibility="Collapsed">
                     <TextBlock x:Name="ResultStatus" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}"
                                TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Grid>
@@ -182,7 +182,7 @@
                   and reasoning pickers choose what the child's next attempt is pinned with
                   (ADR 0022 amendment); the running attempt keeps its own.
                 -->
-                <Border x:Name="SubagentComposer" Grid.Row="3" Margin="0,4,0,8" MaxWidth="720"
+                <Border x:Name="SubagentComposer" Grid.Row="3" Margin="16,8,16,24" MaxWidth="{x:Bind WidthState.ComposerWidth, Mode=OneWay}"
                         Background="{StaticResource RuBackdropSurfaceBrush}"
                         BorderBrush="Transparent"
                         BorderThickness="1"

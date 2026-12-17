@@ -22,26 +22,46 @@ public sealed partial class SubagentTreeView
     public void ShowList()
     {
         if (_disposed) return;
+        _pendingAgentId = null;
         _model.ShowList();
         ResetDetailRead();
         ClearResult();
         ClearChildActivity();
         ShowFeedback("");
         RenderSnapshot();
-        (Working.Count > 0 ? WorkingList : Attention.Count > 0 ? AttentionList : FinishedList).Focus(FocusState.Programmatic);
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+        if (!DetailOnly)
+            (Working.Count > 0 ? WorkingList : Attention.Count > 0 ? AttentionList : FinishedList).Focus(FocusState.Programmatic);
     }
 
     private void OnBack(object sender, RoutedEventArgs e) => ShowList();
     private void OnBrowserKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key != Windows.System.VirtualKey.Escape) return;
-        if (_model.SelectedAgentId is not null) ShowList();
+        if (_model.SelectedAgentId is not null && !DetailOnly) ShowList();
         else CloseRequested?.Invoke(this, EventArgs.Empty);
         e.Handled = true;
     }
     private async void OnTaskClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is not SubagentRow row || !_model.SelectAgent(row.AgentId)) return;
+        if (e.ClickedItem is SubagentRow row) await OpenAgentAsync(row.AgentId);
+    }
+
+    /// <summary>
+    /// Shows one child's detail. Before the first snapshot names the child, the choice
+    /// waits for it (<see cref="OpenPendingAgentAsync"/>), so a fresh observer can open
+    /// a child the moment it is bound.
+    /// </summary>
+    public async Task OpenAgentAsync(string agentId)
+    {
+        if (_disposed) return;
+        _pendingAgentId = null;
+        if (!_model.SelectAgent(agentId))
+        {
+            if (_model.Snapshot is null) _pendingAgentId = agentId;
+            else if (DetailOnly) CloseRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         ResetDetailRead();
         ClearResult();
         ClearChildActivity();
@@ -49,9 +69,31 @@ public sealed partial class SubagentTreeView
         RenderSnapshot();
         RenderDetailHeader();
         DetailScroll.ChangeView(null, 0, null, disableAnimation: true);
-        BackButton.Focus(FocusState.Programmatic);
+        if (!DetailOnly) BackButton.Focus(FocusState.Programmatic);
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
         await RefreshChildActivityAsync();
         await ReadPageAsync(0);
+    }
+
+    private async Task OpenPendingAgentAsync()
+    {
+        if (_pendingAgentId is not { } pending || _model.Snapshot is null) return;
+        _pendingAgentId = null;
+        if (_model.Snapshot.Agents.Any(agent => agent.AgentId == pending)) await OpenAgentAsync(pending);
+        else CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnRowOpenInMainView(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string agentId }) OpenInMainViewRequested?.Invoke(this, agentId);
+    }
+
+    /// <summary>The child moves to the main view; the panel goes back to its list rather than repeat it.</summary>
+    private void OnDetailOpenInMainView(object sender, RoutedEventArgs e)
+    {
+        if (_model.SelectedAgentId is not { } agentId) return;
+        OpenInMainViewRequested?.Invoke(this, agentId);
+        ShowList();
     }
 
     private void ResetDetailRead()

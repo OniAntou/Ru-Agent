@@ -17,8 +17,20 @@ public partial class ChatMessageItem
     public double ContentWidth
     {
         get => _contentWidth;
-        set => SetProperty(ref _contentWidth, value);
+        set
+        {
+            if (SetProperty(ref _contentWidth, value)) OnPropertyChanged(nameof(UserBubbleMaxWidth));
+        }
     }
+
+    /// <summary>Share of the column a user's text bubble may take.</summary>
+    public const double UserBubbleWidthRatio = 0.8;
+
+    /// <summary>
+    /// A long message still reads as the user's, on the right: its bubble leaves part of the
+    /// column empty on the left instead of spanning it edge to edge.
+    /// </summary>
+    public double UserBubbleMaxWidth => ContentWidth * UserBubbleWidthRatio;
 
     /// <summary>Local presentation preference; never changes stored activity or text.</summary>
     public bool CompactAgentActivity

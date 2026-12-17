@@ -10,6 +10,10 @@ public sealed partial class AgentSidePanelControl
     public event EventHandler? SubagentsChanged;
     /// <summary>A detached child finished with an unapplied result (ADR 0045).</summary>
     public event EventHandler<string>? BackgroundResultReady;
+    /// <summary>A child to read in the chat's main view; the argument is its agent id.</summary>
+    public event EventHandler<string>? SubagentMainViewRequested;
+    /// <summary>The client and root the panel observes, for a main-view reader of the same family.</summary>
+    public (RuApp.Services.ISubagentClient? Client, string Root) SubagentBinding => (SubagentBrowser.Client, SubagentBrowser.Root);
     public bool HasSubagents => SubagentBrowser.RefreshFailed || (SubagentBrowser.Snapshot is { } snapshot &&
         (snapshot.Agents.Count > 0 || snapshot.Preparations.Count > 0 || snapshot.UnavailableAttempts > 0));
     public string SubagentSummary { get; private set; } = "No subagents yet";
@@ -19,7 +23,10 @@ public sealed partial class AgentSidePanelControl
         SubagentBrowser.SnapshotChanged += OnSubagentSnapshotChanged;
         SubagentBrowser.BackgroundResultReady += OnBackgroundResultReady;
         SubagentBrowser.CloseRequested += OnSubagentCloseRequested;
+        SubagentBrowser.OpenInMainViewRequested += OnSubagentOpenInMainViewRequested;
     }
+
+    private void OnSubagentOpenInMainViewRequested(object? sender, string agentId) => SubagentMainViewRequested?.Invoke(this, agentId);
 
     private void OnBackgroundResultReady(object? sender, string title) => BackgroundResultReady?.Invoke(this, title);
 
@@ -57,6 +64,7 @@ public sealed partial class AgentSidePanelControl
         SubagentBrowser.SnapshotChanged -= OnSubagentSnapshotChanged;
         SubagentBrowser.BackgroundResultReady -= OnBackgroundResultReady;
         SubagentBrowser.CloseRequested -= OnSubagentCloseRequested;
+        SubagentBrowser.OpenInMainViewRequested -= OnSubagentOpenInMainViewRequested;
         SubagentBrowser.Dispose();
     }
 }

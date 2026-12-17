@@ -32,6 +32,34 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
     public event EventHandler? SnapshotChanged;
     public event EventHandler<string>? BackgroundResultReady;
     public event EventHandler? CloseRequested;
+    /// <summary>The user asked to read this child in the chat's main view instead of the panel.</summary>
+    public event EventHandler<string>? OpenInMainViewRequested;
+    /// <summary>The child on screen changed: opened, swapped or back to the list.</summary>
+    public event EventHandler? SelectionChanged;
+    // A child asked for before the first snapshot named it.
+    private string? _pendingAgentId;
+    private bool _detailOnly;
+
+    public ISubagentClient? Client => _client;
+    public string Root => _root;
+    public string? SelectedAgentId => _model.SelectedAgentId;
+
+    /// <summary>
+    /// The main view's reader: one child's conversation only, on the chat column with its own
+    /// width handles, and no list to go back to. Escape, or losing the child, asks the host to close it.
+    /// </summary>
+    public bool DetailOnly
+    {
+        get => _detailOnly;
+        set
+        {
+            _detailOnly = value;
+            // The breadcrumb names the child; status, model and the task menu stay in the panel.
+            DetailHeader.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            WidthHandleLayer.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            RenderSnapshot();
+        }
+    }
 
     /// <summary>The main chat's column width; the detail's transcript and composer share it.</summary>
     public ConversationWidthState WidthState => ConversationWidthState.Instance;
@@ -59,6 +87,7 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         _root = root;
         _client = client;
         _model.Bind(root, reset: true);
+        _pendingAgentId = null;
         _readyNotified.Clear();
         _readyBaselinePending = true;
         ResetDetailRead();
@@ -135,6 +164,7 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
                 RenderSnapshot();
                 SnapshotChanged?.Invoke(this, EventArgs.Empty);
             }
+            var priorAgent = _model.SelectedAgentId;
             if (!_model.Apply(ticket, snapshot))
             {
                 // Same snapshot: only a running attempt's elapsed time moved.
@@ -146,6 +176,12 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
             ShowFeedback("");
             RenderSnapshot();
             SnapshotChanged?.Invoke(this, EventArgs.Empty);
+            if (_pendingAgentId is not null) { await OpenPendingAgentAsync(); return; }
+            if (priorAgent is not null && _model.SelectedAgentId is null)
+            {
+                SelectionChanged?.Invoke(this, EventArgs.Empty);
+                if (DetailOnly) CloseRequested?.Invoke(this, EventArgs.Empty);
+            }
             if (_model.SelectedAgentId is null) { ResetDetailRead(); ClearResult(); }
             else
             {
@@ -179,7 +215,8 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         bool changed = !_refreshFailed;
         _refreshFailed = true;
         RenderSnapshot();
-        ShowFeedback("Couldn't refresh tasks. Use Refresh to try again.");
+        // The main view has no Refresh button; the timer keeps trying either way.
+        ShowFeedback(DetailOnly ? "Couldn't refresh this subagent. Trying again." : "Couldn't refresh tasks. Use Refresh to try again.");
         if (changed) SnapshotChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -212,7 +249,7 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
             : "";
         ProfileIssues.Text = diagnostics;
         ProfileIssues.Visibility = diagnostics.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ListBody.Visibility = _model.SelectedAgentId is null ? Visibility.Visible : Visibility.Collapsed;
+        ListBody.Visibility = _model.SelectedAgentId is null && !DetailOnly ? Visibility.Visible : Visibility.Collapsed;
         DetailBody.Visibility = _model.SelectedAgentId is null ? Visibility.Collapsed : Visibility.Visible;
         NotifyReadyDetachedResults(snapshot);
     }

@@ -50,6 +50,7 @@ namespace RuApp.Views
             _trustCardWait?.TrySetResult(null);
             var wait = new TaskCompletionSource<bool?>(TaskCreationOptions.RunContinuationsAsynchronously);
             _trustCardWait = wait;
+            CloseMainSubagent();
             TrustPanel.Show(prompt);
             return wait.Task;
         }

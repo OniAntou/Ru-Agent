@@ -13,7 +13,7 @@
             <Setter Property="UseSystemFocusVisuals" Value="True" />
         </Style>
         <DataTemplate x:Key="TaskRowTemplate" x:DataType="services:SubagentRow">
-            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4"
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4"
                   AutomationProperties.Name="{x:Bind AutomationLabel, Mode=OneWay}"
                   ToolTipService.ToolTip="{x:Bind AutomationLabel, Mode=OneWay}">
                 <FontIcon Grid.RowSpan="2" Glyph="{x:Bind StateGlyph}" FontSize="{StaticResource RuFontSize14}" Width="16" VerticalAlignment="Center"
@@ -27,6 +27,14 @@
                            Foreground="{StaticResource RuMutedBrush}" TextTrimming="CharacterEllipsis">
                     <Run Text="{x:Bind Highlight}" Foreground="{x:Bind HighlightTone, Converter={StaticResource StateBrush}}" /><Run Text="{x:Bind Detail, Mode=OneWay}" />
                 </TextBlock>
+                <!-- Its own target: the row itself still opens the detail here in the panel. -->
+                <Button Grid.Column="3" Grid.RowSpan="2" Tag="{x:Bind AgentId}" Click="OnRowOpenInMainView"
+                        Width="24" Height="24" Padding="0" VerticalAlignment="Center"
+                        Style="{StaticResource RuToolbarButtonStyle}"
+                        ToolTipService.ToolTip="Open in main view"
+                        AutomationProperties.Name="Open in main view">
+                    <FontIcon Glyph="&#xE8A7;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
+                </Button>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
@@ -79,8 +87,8 @@
                                TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
                 </StackPanel>
             </ScrollViewer>
-            <Grid x:Name="DetailBody" Visibility="Collapsed" RowDefinitions="Auto,*,Auto,Auto">
-                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto"
+            <Grid x:Name="DetailBody" Visibility="Collapsed" RowDefinitions="Auto,*,Auto,Auto" SizeChanged="OnDetailBodySizeChanged">
+                <Grid x:Name="DetailHeader" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto"
                       ColumnSpacing="8" RowSpacing="4" Margin="2,2,2,0">
                     <Button x:Name="BackButton" Grid.RowSpan="3" Click="OnBack"
                             Width="28" Height="32" VerticalAlignment="Top"
@@ -101,7 +109,12 @@
                     </Grid>
                     <TextBlock x:Name="SelectedModel" Grid.Column="1" Grid.Row="2" FontSize="{StaticResource RuFontSize11}"
                                Foreground="{StaticResource RuMutedBrush}" TextTrimming="CharacterEllipsis" />
-                    <Button x:Name="DetailActionsButton" Grid.Column="2" Grid.RowSpan="3" Width="28" Height="32"
+                    <Button x:Name="OpenInMainViewButton" Grid.Column="2" Grid.RowSpan="3" Width="28" Height="32"
+                            VerticalAlignment="Top" Style="{StaticResource RuToolbarButtonStyle}" Click="OnDetailOpenInMainView"
+                            AutomationProperties.Name="Open in main view" ToolTipService.ToolTip="Open in main view">
+                        <FontIcon Glyph="&#xE8A7;" FontSize="{StaticResource RuFontSize14}" />
+                    </Button>
+                    <Button x:Name="DetailActionsButton" Grid.Column="3" Grid.RowSpan="3" Width="28" Height="32"
                             VerticalAlignment="Top" Style="{StaticResource RuToolbarButtonStyle}"
                             AutomationProperties.Name="Subagent task details and export" ToolTipService.ToolTip="Task details and export">
                         <FontIcon Glyph="&#xE712;" FontSize="{StaticResource RuFontSize14}" />
@@ -143,7 +156,7 @@
                 </Grid>
                 <ScrollViewer x:Name="DetailScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
                               HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="20,20,20,12" MaxWidth="{x:Bind WidthState.ContentWidth, Mode=OneWay}" Spacing="12">
+                    <StackPanel x:Name="DetailColumn" Margin="20,20,20,12" Spacing="12">
                         <!--
                           Read-only: the brief the main agent delegated, as the user's message, and
                           the child's own run replay as the reply. Templates come from the chat view.
@@ -171,6 +184,31 @@
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
+                <!-- Main view only: the chat's own width handles on the column's edges; the width is
+                     the one ConversationWidthState the chat and this column share. -->
+                <Grid x:Name="WidthHandleLayer" Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                      Margin="0,20,0,20" Visibility="Collapsed">
+                    <Grid x:Name="WidthHandleLeft" Width="32" HorizontalAlignment="Left" Background="Transparent"
+                          AutomationProperties.Name="Resize subagent conversation from the left"
+                          PointerEntered="OnWidthHandlePointerEntered" PointerExited="OnWidthHandlePointerExited"
+                          PointerPressed="OnWidthHandlePointerPressed" PointerMoved="OnWidthHandlePointerMoved"
+                          PointerReleased="OnWidthHandlePointerReleased" PointerCanceled="OnWidthHandlePointerCanceled"
+                          PointerCaptureLost="OnWidthHandlePointerCanceled">
+                        <Border x:Name="WidthGripLeft" Width="2" Height="64" Margin="0,0,2,0" HorizontalAlignment="Right"
+                                VerticalAlignment="Center" CornerRadius="{StaticResource AppControlCornerRadius}"
+                                Background="{StaticResource RuLineBrush}" Opacity="0" IsHitTestVisible="False" />
+                    </Grid>
+                    <Grid x:Name="WidthHandleRight" Width="32" HorizontalAlignment="Right" Background="Transparent"
+                          AutomationProperties.Name="Resize subagent conversation from the right"
+                          PointerEntered="OnWidthHandlePointerEntered" PointerExited="OnWidthHandlePointerExited"
+                          PointerPressed="OnWidthHandlePointerPressed" PointerMoved="OnWidthHandlePointerMoved"
+                          PointerReleased="OnWidthHandlePointerReleased" PointerCanceled="OnWidthHandlePointerCanceled"
+                          PointerCaptureLost="OnWidthHandlePointerCanceled">
+                        <Border x:Name="WidthGripRight" Width="2" Height="64" Margin="2,0,0,0" HorizontalAlignment="Left"
+                                VerticalAlignment="Center" CornerRadius="{StaticResource AppControlCornerRadius}"
+                                Background="{StaticResource RuLineBrush}" Opacity="0" IsHitTestVisible="False" />
+                    </Grid>
+                </Grid>
                 <Grid x:Name="ResultBar" Grid.Row="2" Margin="20,8" MaxWidth="{x:Bind WidthState.ContentWidth, Mode=OneWay}" Visibility="Collapsed">
                     <TextBlock x:Name="ResultStatus" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}"
                                TextWrapping="Wrap" VerticalAlignment="Center" />

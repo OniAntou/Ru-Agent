@@ -88,7 +88,10 @@ public sealed partial class SubagentTreeView
 
     private void OnWidthStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ConversationWidthState.ContentWidth)) ApplyTranscriptWidth();
+        if (e.PropertyName is not nameof(ConversationWidthState.ContentWidth)) return;
+        ApplyTranscriptWidth();
+        ApplyColumnWidth();
+        UpdateWidthHandleBounds();
     }
 
     /// <summary>

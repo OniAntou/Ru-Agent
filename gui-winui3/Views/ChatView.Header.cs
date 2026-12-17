@@ -19,6 +19,8 @@ namespace RuApp.Views
     public sealed partial class ChatView
     {
         private const double ChatHeaderMinTitleWidth = 80;
+        // The switcher's chevron and the gap before it.
+        private const double ChatHeaderSwitcherChevronWidth = 15;
 
         private long _chatHeaderVisibilityToken;
         private Storyboard? _chatHeaderRunPulse;
@@ -31,6 +33,7 @@ namespace RuApp.Views
             ChatHeaderPermission.SizeChanged += OnChatHeaderSizeChanged;
             ChatHeaderWorkspace.SizeChanged += OnChatHeaderSizeChanged;
             ChatHeaderRunStatus.SizeChanged += OnChatHeaderSizeChanged;
+            ChatHeaderParentButton.SizeChanged += OnChatHeaderSizeChanged;
             SidePanelToggleButton.SizeChanged += OnChatHeaderSizeChanged;
             _chatHeaderVisibilityToken = ChatContentGrid.RegisterPropertyChangedCallback(
                 UIElement.VisibilityProperty, OnChatHeaderHostVisibilityChanged);
@@ -69,6 +72,7 @@ namespace RuApp.Views
             var title = ChatHeaderPresentation.Title(_activeSessionTitle);
             ChatHeaderTitle.Text = title;
             ToolTipService.SetToolTip(ChatHeaderTitle, title);
+            if (IsMainSubagentOpen) UpdateChatHeaderSubagent();
         }
 
         private void UpdateChatHeaderWorkspace()
@@ -142,8 +146,15 @@ namespace RuApp.Views
                 used += ChatHeaderWorkspace.ActualWidth + ChatHeaderBreadcrumbSeparator.ActualWidth + 2 * ChatHeaderLeading.Spacing;
             if (ChatHeaderRunStatus.Visibility == Visibility.Visible)
                 used += ChatHeaderRunStatus.ActualWidth;
+            // A subagent in the main view: session › child, and the child's title takes what is left.
+            if (ChatHeaderSubagentButton.Visibility == Visibility.Visible)
+                used += ChatHeaderParentButton.ActualWidth + ChatHeaderParentButton.Margin.Left + ChatHeaderParentButton.Margin.Right
+                    + ChatHeaderSubagentSeparator.ActualWidth + ChatHeaderSubagentButton.Margin.Left + ChatHeaderSubagentButton.Margin.Right
+                    + ChatHeaderSubagentButton.Padding.Left + ChatHeaderSubagentButton.Padding.Right + ChatHeaderSwitcherChevronWidth
+                    + 2 * ChatHeaderLeading.Spacing;
             var available = ChatHeader.ActualWidth - ChatHeader.Padding.Left - ChatHeader.Padding.Right - used;
             ChatHeaderTitle.MaxWidth = Math.Max(ChatHeaderMinTitleWidth, available);
+            ChatHeaderSubagentText.MaxWidth = Math.Max(ChatHeaderMinTitleWidth, available);
         }
 
         private void DisposeChatHeader()
@@ -155,6 +166,7 @@ namespace RuApp.Views
             ChatHeaderPermission.SizeChanged -= OnChatHeaderSizeChanged;
             ChatHeaderWorkspace.SizeChanged -= OnChatHeaderSizeChanged;
             ChatHeaderRunStatus.SizeChanged -= OnChatHeaderSizeChanged;
+            ChatHeaderParentButton.SizeChanged -= OnChatHeaderSizeChanged;
             SidePanelToggleButton.SizeChanged -= OnChatHeaderSizeChanged;
             ChatContentGrid.UnregisterPropertyChangedCallback(UIElement.VisibilityProperty, _chatHeaderVisibilityToken);
         }

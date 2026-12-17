@@ -51,6 +51,7 @@ public sealed partial class ChatView
         SidePanel.WidthChanged += OnSidePanelWidthChanged;
         SidePanel.WidthCommitted += OnSidePanelWidthCommitted;
         SidePanel.SetPreviewOcclusion(() => ApprovalPanel.IsShown || QuestionPanel.IsShown || TrustPanel.IsShown);
+        InitializeMainSubagentView();
     }
 
     /// <summary>Hides or restores the whole surface; the title-bar toggle's action.</summary>

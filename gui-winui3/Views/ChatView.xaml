@@ -135,7 +135,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </ScrollViewer>
-                        <Border x:Name="UserTextBubble" MaxWidth="{x:Bind ContentWidth, Mode=OneWay}"
+                        <Border x:Name="UserTextBubble" MaxWidth="{x:Bind UserBubbleMaxWidth, Mode=OneWay}"
                                 HorizontalAlignment="Right"
                                 Background="{StaticResource RuBackdropBubbleBrush}"
                                 CornerRadius="18,18,6,18" Padding="16,12"
@@ -733,6 +733,60 @@
                            TextWrapping="NoWrap"
                            VerticalAlignment="Center"
                            AutomationProperties.AutomationId="ChatHeaderTitle" />
+                <!-- While a subagent fills the main view: the session title becomes the way
+                     back, and the child's title switches between the session's subagents. -->
+                <Button x:Name="ChatHeaderParentButton"
+                        Visibility="Collapsed"
+                        Padding="6,4"
+                        Margin="-6,0"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource RuToolbarButtonStyle}"
+                        Click="OnChatHeaderParentClick"
+                        AutomationProperties.AutomationId="ChatHeaderParent">
+                    <TextBlock x:Name="ChatHeaderParentText"
+                               FontFamily="{StaticResource RuUiFontFamily}"
+                               FontSize="{StaticResource RuFontSize14}"
+                               Foreground="{StaticResource RuMutedBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap"
+                               MaxWidth="200" />
+                </Button>
+                <FontIcon x:Name="ChatHeaderSubagentSeparator"
+                          Visibility="Collapsed"
+                          Glyph="&#xE76C;"
+                          FontSize="{StaticResource RuFontSize9}"
+                          Foreground="{StaticResource RuMutedBrush}"
+                          VerticalAlignment="Center"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <Button x:Name="ChatHeaderSubagentButton"
+                        Visibility="Collapsed"
+                        Padding="6,4"
+                        Margin="-6,0"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource RuToolbarButtonStyle}"
+                        AutomationProperties.AutomationId="ChatHeaderSubagent">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock x:Name="ChatHeaderSubagentText"
+                                   FontFamily="{StaticResource RuUiFontFamily}"
+                                   FontSize="{StaticResource RuFontSize14}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource RuInkBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap"
+                                   VerticalAlignment="Center" />
+                        <FontIcon Glyph="&#xE70D;"
+                                  FontSize="{StaticResource RuFontSize9}"
+                                  Foreground="{StaticResource RuMutedBrush}"
+                                  VerticalAlignment="Center"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="ChatHeaderSubagentMenu"
+                                    Placement="BottomEdgeAlignedLeft"
+                                    AreOpenCloseAnimationsEnabled="False"
+                                    Opening="OnChatHeaderSubagentMenuOpening" />
+                    </Button.Flyout>
+                </Button>
                 <Border x:Name="ChatHeaderPermission"
                         Margin="4,0,0,0"
                         VerticalAlignment="Center"
@@ -1009,6 +1063,14 @@
                            VerticalAlignment="Center" />
             </StackPanel>
         </Button>
+
+        <!-- One subagent's conversation in place of the chat (opened from the side
+             panel's Subagents tab). Read-only, like the panel's own reader. -->
+        <views:SubagentTreeView x:Name="MainSubagentView"
+                                Grid.Row="1"
+                                Grid.RowSpan="2"
+                                Visibility="Collapsed"
+                                AutomationProperties.Name="Subagent conversation, main view" />
 
         <!-- The right side surface: the floating summary card and the full-height
              details panel live in one control; the view answers which host is

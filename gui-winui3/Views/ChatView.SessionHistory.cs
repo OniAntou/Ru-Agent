@@ -994,6 +994,8 @@ namespace RuApp.Views
                 InputContainer.Margin = new Thickness(16, 0, 16 + _sidePanelReserveWidth, 0);
             }
 
+            ApplyMainSubagentMargin();
+
             if (InputBorder != null)
             {
                 InputBorder.Width = targetWidth;
@@ -1252,6 +1254,7 @@ namespace RuApp.Views
             StopTodoMotion();
             ClearChangeNavigation();
             SidePanel.SubagentsChanged -= OnSubagentsChanged;
+            DisposeMainSubagentView();
         SidePanel.DisposeSubagents();
             ModelSelection.PickerProjectionReady -= OnModelSelectionPickerReady;
             ModelSelection.SelectionChanged -= OnModelSelectionChanged;

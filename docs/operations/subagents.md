@@ -238,6 +238,19 @@ change-review control, since what a child proposed is the main agent's to integr
 activity timeline follows the attempt that produced the
 selected result and is not re-read once that attempt has ended.
 
+Each row and the detail header also have an **Open in main view** arrow (the row itself
+still opens the detail in the panel). The main view then shows that child's detail in
+place of the chat, on the chat's column width, with the same read-only composer but without
+the panel's status, model and `…` header (the result-version picker, task brief and Export
+stay in the panel). Its column has the chat's own width handles and shares the chat's width.
+The chat's
+composer, todos and Stop are hidden until you return. The header reads
+`workspace › session › child ⌄`: the session title returns to the chat, and the child's title
+opens a text-only menu of the session's subagents (status and elapsed time, a check on the
+child on screen). Escape also returns, and never stops the run from there. An approval,
+question or workspace-trust card returns to the chat, and while one is waiting the arrow
+focuses it instead of opening the child; switching sessions or roots closes the reader.
+
 Narrow windows expose a compact Subagents button beside the composer; opening it
 uses the chat area as a reader. Expanded and narrow readers cover the composer,
 while main-agent approval/question overlays retain priority. Back/Escape returns to the list, and Escape from the

@@ -24,6 +24,23 @@ public sealed class UserMessageAttachmentLayoutTests
     }
 
     [Fact]
+    public void A_long_message_bubble_leaves_a_fifth_of_the_column_free_and_follows_its_width()
+    {
+        var message = new RuApp.Models.ChatMessageItem { ContentWidth = 1000 };
+        Assert.Equal(800, message.UserBubbleMaxWidth);
+        var changed = new List<string?>();
+        message.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        message.ContentWidth = 700;
+
+        Assert.Equal(560, message.UserBubbleMaxWidth);
+        Assert.Contains(nameof(message.UserBubbleMaxWidth), changed);
+        var bubble = GuiSource.Require(GuiSource.Xml("Views", "ChatView.xaml"), "UserTextBubble");
+        Assert.Equal("{x:Bind UserBubbleMaxWidth, Mode=OneWay}", GuiSource.AttributeValue(bubble, "MaxWidth"));
+        Assert.Equal("Right", GuiSource.AttributeValue(bubble, "HorizontalAlignment"));
+    }
+
+    [Fact]
     public void Images_and_files_are_outside_the_text_bubble()
     {
         var template = GuiSource.Xml("Views", "ChatView.xaml").Descendants()

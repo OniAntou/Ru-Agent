@@ -94,6 +94,8 @@ namespace RuApp.Views
                 case nameof(AgentRunPanelViewModel.Approval):
                     if (RunPanel.Approval is { } approval)
                     {
+                        // The card lives under the chat: a subagent in the main view gives way to it.
+                        CloseMainSubagent();
                         ApprovalPanel.Show(
                             approval.Summary,
                             approval.TerminalCommand,
@@ -111,6 +113,7 @@ namespace RuApp.Views
                 case nameof(AgentRunPanelViewModel.Question):
                     if (RunPanel.Question is { } question)
                     {
+                        CloseMainSubagent();
                         QuestionPanel.Show(question.InputId, question.Question, question.Options);
                     }
                     else
@@ -168,6 +171,7 @@ namespace RuApp.Views
             if (_agentController?.CurrentRun is { } presented && presented.SessionId == _activeSessionId)
                 _sidePanelTasksRunId = presented.RunId;
             SidePanel.BindSubagents(_agentController?.SubagentClient, ResolveSidePanelTaskRunId());
+            CloseMainSubagentIfRootChanged();
             RunPanel.ForgetTrustIfRunChanged(
                 _agentController, _agentController?.CurrentRun?.RunId, _agentController?.CurrentRun?.SessionId, _activeSessionId);
             // The card is a prompt for one run: when that run no longer waits for trust, or the
@@ -346,6 +350,7 @@ namespace RuApp.Views
             _taskObservationRunId = null;
             RenderTaskObservation();
             SidePanel.BindSubagents(_agentController?.SubagentClient, null);
+            CloseMainSubagent();
             _agentTurnGeneration++;
             if (preserveTranscript)
                 SuspendAgentFeedUpdates();
@@ -525,6 +530,14 @@ namespace RuApp.Views
             if (TryDismissChatOwnedFlyout())
             {
                 e.Handled = true;
+                return;
+            }
+
+            // A subagent in the main view: Escape goes back to the chat, never stops the run.
+            if (IsMainSubagentOpen && !IsChatFlyoutShowing())
+            {
+                e.Handled = true;
+                CloseMainSubagent();
                 return;
             }
 

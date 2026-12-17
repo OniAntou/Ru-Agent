@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 450" role="img" aria-label="A conversation before and after compaction" font-family="Segoe UI, system-ui, sans-serif">
+  <rect width="880" height="450" rx="16" fill="#101412"/>
+  <text x="225" y="50" fill="#eef2f0" font-size="20" text-anchor="middle">Before: 80% full</text>
+  <text x="655" y="50" fill="#eef2f0" font-size="20" text-anchor="middle">After compaction</text>
+  <g stroke="#2e3833" fill="none"><rect x="60" y="72" width="330" height="344" rx="12"/><rect x="490" y="72" width="330" height="344" rx="12"/></g>
+  <rect x="78" y="90" width="294" height="44" rx="8" fill="#1a201d"/>
+  <rect x="78" y="142" width="294" height="44" rx="8" fill="#2d2110"/>
+  <rect x="78" y="190" width="294" height="44" rx="8" fill="#2d2110"/>
+  <rect x="78" y="238" width="294" height="44" rx="8" fill="#2d2110"/>
+  <rect x="78" y="290" width="294" height="44" rx="8" fill="#0f2a1d"/>
+  <rect x="78" y="338" width="294" height="44" rx="8" fill="#0f2a1d"/>
+  <rect x="508" y="90" width="294" height="44" rx="8" fill="#1a201d"/>
+  <rect x="508" y="142" width="294" height="66" rx="8" fill="#2d2110" stroke="#e0a030"/>
+  <rect x="508" y="216" width="294" height="44" rx="8" fill="#0f2a1d"/>
+  <rect x="508" y="264" width="294" height="44" rx="8" fill="#0f2a1d"/>
+  <g fill="#eef2f0" font-size="16" text-anchor="middle">
+    <text x="225" y="118">System instructions and tools</text>
+    <text x="225" y="170">30 files read</text><text x="225" y="218">9 test runs</text><text x="225" y="266">an hour of discussion</text>
+    <text x="225" y="318">recent steps</text><text x="225" y="366">your latest request</text>
+    <text x="655" y="118">System instructions and tools</text>
+    <text x="655" y="171">One structured summary</text>
+    <text x="655" y="244">recent steps</text><text x="655" y="292">your latest request</text>
+  </g>
+  <text x="655" y="193" fill="#c99a4a" font-size="13" text-anchor="middle">eight sections, checked before use</text>
+  <text x="655" y="366" fill="#8b9691" font-size="15" text-anchor="middle">room to keep working</text>
+  <path d="M405 244h68m-10-7 10 7-10 7" stroke="#2fbf71" stroke-width="2.5" fill="none"/>
+</svg>

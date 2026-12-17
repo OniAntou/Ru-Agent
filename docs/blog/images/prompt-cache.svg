@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" role="img" aria-label="Cached share of input on step 1 of turns 3 and 4: 45 to 49 percent before, 95 percent after" font-family="Segoe UI, system-ui, sans-serif">
+  <rect width="880" height="300" rx="16" fill="#101412"/>
+  <text x="40" y="52" fill="#eef2f0" font-size="20">Input read from cache, step 1 of turns 3 and 4</text>
+  <text x="40" y="110" fill="#8b9691" font-size="16">Before</text>
+  <rect x="140" y="84" width="660" height="42" rx="8" fill="#1a201d"/>
+  <rect x="140" y="84" width="323" height="42" rx="8" fill="#5b6661"/>
+  <rect x="437" y="84" width="26" height="42" fill="#46504b"/>
+  <text x="480" y="111" fill="#eef2f0" font-size="19">45–49%</text>
+  <text x="40" y="190" fill="#8b9691" font-size="16">After</text>
+  <rect x="140" y="164" width="660" height="42" rx="8" fill="#1a201d"/>
+  <rect x="140" y="164" width="627" height="42" rx="8" fill="#2fbf71"/>
+  <text x="708" y="192" fill="#06130c" font-size="19" font-weight="600">95%</text>
+  <text x="40" y="262" fill="#8b9691" font-size="14">One measured four-turn session on Ru 0.1.7. Not a benchmark: provider, model and task change the result.</text>
+</svg>

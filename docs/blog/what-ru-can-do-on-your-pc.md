@@ -17,7 +17,7 @@ project and they can reach the network. Ru's permission modes decide what needs 
 not confine a child process once it runs.
 
 We tried an AppContainer sandbox and
-[retired it](../adr/0015-retire-terminal-os-sandbox.md) in favour of coding reliability. If you need
+[retired it](why-we-removed-our-sandbox.md) in favour of coding reliability. If you need
 hard isolation, run the agent inside a virtual machine that holds nothing you care about.
 
 ## Three modes
@@ -49,8 +49,12 @@ confirmation before turning it on.
 
 ## Choosing a mode
 
-Pick it in **Settings → General → Permission Preset** in the desktop app, or with `--preset` when you
-start the terminal UI. The mode belongs to the session.
+Pick it in **Settings → Permissions** in the desktop app, or with `--preset` when you start the
+terminal UI. The mode belongs to the session.
+
+![Ru's Permissions settings with three cards: Plan, Standard (selected) and Full Access, each describing what it allows](images/settings-permissions.png)
+
+*Screenshot from a development build.*
 
 ## Read more
 

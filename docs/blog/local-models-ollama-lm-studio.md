@@ -28,6 +28,8 @@ uses 4k on machines with less than 24 GiB of video memory) and **silently drop w
 An agent's instructions, tool definitions and file contents outgrow that quickly, and the model then
 behaves as if it forgot your request.
 
+![A 4k context window drawn to scale next to a 64k one, which is sixteen times as long](images/local-context.svg)
+
 Raise it to 64,000 tokens or more if your hardware allows:
 
 - **Ollama:** the context length setting, or the `OLLAMA_CONTEXT_LENGTH` environment variable.

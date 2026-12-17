@@ -44,6 +44,8 @@ rendered again as a text summary, so the cache stopped matching where the older 
 Ru now carries the whole chain as it was sent. On a four-turn session, step 1 of turns 3 and 4 went
 from **45–49% to 95% cached**.
 
+![Bar chart: input read from cache on step 1 of turns 3 and 4 rose from 45–49% to 95% in one measured four-turn session](images/prompt-cache.svg)
+
 ## The limits
 
 - The chain applies only when the model, endpoint, account, tools and permission preset are the same.

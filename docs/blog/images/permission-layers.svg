@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 370" role="img" aria-label="What checks each kind of action in Ru" font-family="Segoe UI, system-ui, sans-serif">
+  <rect width="880" height="370" rx="16" fill="#101412"/>
+  <text x="40" y="52" fill="#8b9691" font-size="15" letter-spacing="2">FILE TOOLS</text>
+  <text x="40" y="217" fill="#8b9691" font-size="15" letter-spacing="2">TERMINAL COMMANDS</text>
+  <g fill="#1a201d" stroke="#2e3833">
+    <rect x="40" y="72" width="230" height="78" rx="10"/><rect x="325" y="72" width="230" height="78" rx="10"/>
+    <rect x="40" y="237" width="230" height="78" rx="10"/><rect x="325" y="237" width="230" height="78" rx="10"/>
+  </g>
+  <rect x="610" y="72" width="230" height="78" rx="10" fill="#0f2a1d" stroke="#2fbf71"/>
+  <rect x="610" y="237" width="230" height="78" rx="10" fill="#2d2110" stroke="#e0a030"/>
+  <g fill="#eef2f0" font-size="18" text-anchor="middle">
+    <text x="155" y="107">edit src/app.js</text><text x="440" y="107">Path checks</text><text x="725" y="107">That file, or nothing</text>
+    <text x="155" y="272">npm test</text><text x="440" y="272">Classifier + your rules</text><text x="725" y="272">Runs as your user</text>
+  </g>
+  <g fill="#8b9691" font-size="14" text-anchor="middle">
+    <text x="155" y="131">exact path is known</text><text x="440" y="131">real path, protected paths</text><text x="725" y="131">bounded by the check</text>
+    <text x="155" y="296">any program may run</text><text x="440" y="296">allow, ask or deny</text><text x="725" y="296">no OS sandbox</text>
+  </g>
+  <g stroke="#56635d" stroke-width="2" fill="none">
+    <path d="M276 111h40m-9-6 9 6-9 6"/><path d="M561 111h40m-9-6 9 6-9 6"/>
+    <path d="M276 276h40m-9-6 9 6-9 6"/><path d="M561 276h40m-9-6 9 6-9 6"/>
+  </g>
+  <text x="440" y="349" fill="#8b9691" font-size="14" text-anchor="middle">Standard mode. Plan refuses terminal commands; Full Access skips the prompts.</text>
+</svg>

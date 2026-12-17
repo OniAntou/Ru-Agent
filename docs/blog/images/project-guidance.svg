@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 290" role="img" aria-label="Which file to use: AGENTS.md for rules, a skill for steps, a command for prompts" font-family="Segoe UI, system-ui, sans-serif">
+  <rect width="880" height="290" rx="16" fill="#101412"/>
+  <g fill="#1a201d" stroke="#2e3833"><rect x="40" y="40" width="246" height="210" rx="12"/><rect x="317" y="40" width="246" height="210" rx="12"/><rect x="594" y="40" width="246" height="210" rx="12"/></g>
+  <g fill="#2fbf71" font-size="21" text-anchor="middle" font-family="Consolas, monospace"><text x="163" y="96">AGENTS.md</text><text x="440" y="96">SKILL.md</text><text x="717" y="96">review.md</text></g>
+  <g fill="#eef2f0" font-size="18" text-anchor="middle"><text x="163" y="145">Things that are</text><text x="163" y="170">always true</text><text x="440" y="145">Steps you</text><text x="440" y="170">repeat</text><text x="717" y="145">Prompts you</text><text x="717" y="170">retype</text></g>
+  <g fill="#8b9691" font-size="14" text-anchor="middle"><text x="163" y="218">"Never edit generated/"</text><text x="440" y="218">"How we write release notes"</text><text x="717" y="218">/review error handling</text></g>
+</svg>

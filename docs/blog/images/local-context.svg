@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" role="img" aria-label="A 4k default context window compared with the 64,000 tokens recommended for a coding agent" font-family="Segoe UI, system-ui, sans-serif">
+  <rect width="880" height="300" rx="16" fill="#101412"/>
+  <text x="40" y="52" fill="#eef2f0" font-size="20">Context window, to scale</text>
+  <text x="40" y="112" fill="#8b9691" font-size="16">4k</text>
+  <rect x="120" y="86" width="44" height="42" rx="8" fill="#e0a030"/>
+  <text x="180" y="113" fill="#eef2f0" font-size="17">Ollama's default below 24 GiB of video memory</text>
+  <text x="40" y="192" fill="#8b9691" font-size="16">64k</text>
+  <rect x="120" y="166" width="704" height="42" rx="8" fill="#2fbf71"/>
+  <text x="140" y="193" fill="#06130c" font-size="17" font-weight="600">What we suggest for agent work, or more</text>
+  <text x="40" y="262" fill="#8b9691" font-size="14">Instructions, tool definitions and file contents all share this space. What does not fit is silently dropped by the server.</text>
+</svg>

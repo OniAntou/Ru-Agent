@@ -10,6 +10,8 @@ description: Stop repeating yourself to your coding agent. Use AGENTS.md, skills
 If you start every task with "use this test command" and "don't touch that folder", write it down
 once. Ru reads plain files from your project.
 
+![Three kinds of file: AGENTS.md for things that are always true, a SKILL.md for steps you repeat, and a command file for prompts you retype](images/project-guidance.svg)
+
 ## 1. `AGENTS.md`: the things that are always true
 
 Put it at the project root. Say what the code does not make obvious:

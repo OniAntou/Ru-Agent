@@ -20,6 +20,10 @@ Each row has its own reasoning effort. The terminal UI follows the chain but has
 command to edit it. The list is empty by default, and an empty list means Ru never
 switches.
 
+![Ru's General settings, showing the Model fallback card with slots for a first and a second fallback model](images/settings-general.png)
+
+*Screenshot from a development build.*
+
 ## What happens at a limit
 
 1. The turn ends on the model you chose.

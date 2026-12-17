@@ -3,6 +3,10 @@
 Notes on building and using Ru, a local-first coding agent for Windows. Posts may show ads; see the
 [website privacy policy](../privacy.md).
 
+- [Your first 10 minutes with a coding agent on Windows](your-first-10-minutes-with-ru.md) (17 December 2026)
+- [We built a sandbox for our coding agent, then removed it](why-we-removed-our-sandbox.md) (17 December 2026)
+- [What happens when your coding agent runs out of context](when-the-context-window-fills-up.md) (17 December 2026)
+- [How we test a coding agent's UI without calling a model](testing-an-agent-without-a-model.md) (17 December 2026)
 - [Run a coding agent on Windows with Ollama or LM Studio](local-models-ollama-lm-studio.md) (14 December 2026)
 - [Out of quota mid-task? Switch models without surprises](model-fallback-without-surprises.md) (14 December 2026)
 - [How we got later turns from 45–49% to 95% cached input](prompt-cache-45-to-95.md) (14 December 2026)

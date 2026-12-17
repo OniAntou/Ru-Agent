@@ -36,6 +36,10 @@ is no Ru account.
 - Replies can include a drawing and suggested replies.
 - The terminal rings a bell when a long turn ends or Ru is waiting for you.
 
+![The Ru desktop app in the Nebula theme, a deep navy look, showing a finished task with its steps expanded](images/nebula.png)
+
+*The Nebula theme, captured on a development build.*
+
 Ru is still a Preview, and the installers are unsigned, so Windows may warn before running them.
 
 ## Read more

@@ -180,13 +180,6 @@ public sealed partial class TgTranscriptWriter(IApplication app, TgTranscriptVie
         }
     }
 
-    public void RetainDetails(IReadOnlyList<string> rows)
-    {
-        var clean = rows.Select(TuiText.SanitizeUntrusted).ToArray();
-        try { Dispatch(() => transcript.SetCollapsedDetails(clean, TranscriptStyle.Meta)); }
-        catch (NotInitializedException) { }
-    }
-
     public void CommitLine(IReadOnlyList<string> rows)
     {
         ProjectLine(rows.Count == 0 ? null : rows[0], complete: true);
@@ -324,8 +317,7 @@ public sealed partial class TgTranscriptWriter(IApplication app, TgTranscriptVie
 
     /// <summary>
     /// One completed line: parses the palette escapes into spans so rendered rows keep
-    /// their paint. A literal <c>ctrl+o</c> in old output is ordinary text now; the key
-    /// only expands model reasoning.
+    /// their paint. A literal <c>ctrl+o</c> in old output is ordinary text.
     /// </summary>
     private void EmitLine(string line)
     {

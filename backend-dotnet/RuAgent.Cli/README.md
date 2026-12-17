@@ -105,8 +105,7 @@ thinking, response streaming, compaction and tool/request retries have distinct
 labels. Idle omits status text, response deltas
 show “Writing response”, and parked states have no spinner or running clock.
 Tool rows align common action labels and targets, show actual terminal exit codes
-when available, and keep every visible detail inline; Ctrl+O belongs to the
-model's reasoning only. Failure remains
+when a command failed, and keep every visible detail inline. Failure remains
 explicit when a long command is shortened; narrow rows prioritize outcome/exit
 evidence over secondary metrics. Frames
 shorter than 20 rows use a single heading row. The feed
@@ -138,18 +137,16 @@ Plain line output waits for newline or Flush before committing Markdown.
 Markdown tables are grouped from retained raw header/separator/body rows, align
 their columns (numeric columns right-align even without a `:` marker, `:---:`
 centres) and switch to labeled values below 40 cells. A failed tool row adds one
-`└ <reason>` line from its typed failure code or the event's safe summary. Reasoning remains behind Ctrl+O
-without adding a Thought row for every model step. Web activity targets use
+`└ <reason>` line from its typed failure code or the event's safe summary. A model step
+that reported reasoning leaves one `Thought` row that opens on a click. Web activity targets use
 redacted query detail and host names; URLs do not expose credentials, query
 parameters or fragments.
 
 PageUp/PageDown scroll the transcript. Ctrl+Home reads the oldest retained output;
 Ctrl+End returns to following new output. Streaming preserves a detached scroll
-position and marks new output until Ctrl+End returns to the tail. Ctrl+O toggles
-the model's reasoning block, defaulting to the newest retained reasoning.
-Ctrl+Alt+Up/Down select and reveal earlier/later reasoning blocks. Ctrl+Shift+C copies
-the selected reasoning block's retained text, or the latest contiguous assistant text
-when no block is selected; copied content includes any retained formatting or
+position and marks new output until Ctrl+End returns to the tail. Clicking a
+`Thought` row shows or hides that step's reasoning. Ctrl+Shift+C copies
+the selected text, or the latest contiguous assistant text when nothing is selected; copied content includes any retained formatting or
 code gutters. Ctrl+End clears block selection and resumes following output.
 Running, waiting for approval and paused states show the queued prompt count;
 submission refusals are feedback and do not start a running indicator. The visible history
@@ -241,7 +238,7 @@ agent acp [--preset plan|standard|full_access] [--confirm-full-access] [--trust-
 - A trust challenge expires after 24 hours (the approval lifetime), and the host now notices while it is running rather than only at the next startup: the runtime loop cancels the expired run with `terminal_error_code = workspace_trust_expired` and frees the session. Trust is a pre-execution gate, so cancelling cannot roll back a tool side effect. Previously only the startup sweep could do this, so a long-lived desktop host left the run — and its session — parked indefinitely.
 - A turn that completes with no assistant text and no tool row says so: `▲ no text arrived from the model · the run completed but its reply never reached this terminal · retry, or switch model with /model`. Reply text is persisted even when its delta never reaches this client, so a finished run that delivered nothing used to end in total silence — just a `✓ idle · 10.6s` row, which reads exactly like a very short answer. The note is deliberately withheld when the turn did stream text or did run tools, because there the operator can already see what happened. This reports the observation; it does not recover the missing text.
 - Assistant text arrives only on transient frames, and the live event hub keeps no replay buffer: a frame published before the client subscribes is dropped. So every finished turn is reconciled against the run's own durable `assistanttext`/`utf8text` payload, and a missing tail is reprinted. Payload kind controls filtering, so JSON answers with `tool_calls` and `finish_reason` keys remain valid prose. A missing **head** cannot be repaired — a terminal cannot unprint, and appending the head after the tail would interleave into a mangled sentence — so the turn reports `assistant_text_truncated: N/M characters reached this terminal` and points at the session, which always holds the whole reply.
-- A model's own deliberation never enters the transcript: the classic renderer leaves one `· thought · ctrl+o` row and keeps the text behind `ctrl+o`; the Terminal.Gui transcript keeps the text behind `ctrl+o` without adding a row, matching the WinUI surface, where the thinking block is closed by default.
+- A model's own deliberation never enters the transcript: the classic renderer only says that there was a thought; the Terminal.Gui transcript keeps the text closed behind a `Thought` row that opens on a click, matching the WinUI surface, where the thinking block is closed by default.
 - Assistant prose is rendered, not printed: fenced code becomes verbatim rows behind a `│` gutter, inline emphasis and links render in place (CommonMark, via Markdig), and headings, bullets, ordered items, quotes and rules lose their markers. The inline markers are:
 
 ```text

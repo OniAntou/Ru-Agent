@@ -22,7 +22,7 @@ Add `--json` to `ru agent run` for scripts, or `--classic` for plain text.
 | `Shift+Enter` or `Ctrl+J` | New line |
 | `Esc` or `Ctrl+C` | Stop Ru (with text selected, `Ctrl+C` copies) |
 | `Ctrl+P` | Open the command list |
-| `Ctrl+O` | Show or hide the model's reasoning |
+| Click `Thought` | Show or hide the model's reasoning |
 | `Ctrl+T` | Show or hide the to-do list |
 | `Up` / `Down` | Earlier prompts |
 | `PageUp` / `PageDown` | Scroll |

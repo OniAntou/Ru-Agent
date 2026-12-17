@@ -178,14 +178,14 @@ public sealed class TgHintsViewTests
 
         app.AddTimeout(TimeSpan.FromMilliseconds(200), () =>
         {
-            Assert.DoesNotContain("shift+enter", TgSnapshot.Capture(app)[0], StringComparison.Ordinal);
+            Assert.DoesNotContain("ctrl+p", TgSnapshot.Capture(app)[0], StringComparison.Ordinal);
             open = false;
             hints.SetNeedsDraw();
             return false;
         });
         app.AddTimeout(TimeSpan.FromMilliseconds(500), () =>
         {
-            Assert.Contains("shift+enter", TgSnapshot.Capture(app)[0], StringComparison.Ordinal);
+            Assert.Contains("ctrl+p", TgSnapshot.Capture(app)[0], StringComparison.Ordinal);
             app.RequestStop();
             return false;
         });
@@ -204,7 +204,8 @@ public sealed class TgHintsViewTests
         Assert.Contains("ctrl+p commands", narrow);
         Assert.DoesNotContain("enter send", standard);
         Assert.DoesNotContain("ctrl+j newline", standard);
-        Assert.Contains("shift+enter newline", standard);
+        Assert.Contains("shift+enter newline", compact);
+        Assert.DoesNotContain("shift+enter newline", standard);
         Assert.DoesNotContain("shift+enter newline", narrow);
         Assert.Contains("ctrl+p commands", standard);
         Assert.DoesNotContain("ctrl+o details", standard);

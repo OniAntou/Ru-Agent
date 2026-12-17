@@ -87,7 +87,7 @@ public sealed class TgTranscriptWrapCacheTests
         renderer.Width = view.Viewport.Width;
         var tool = new AgentActivityModel("act_read", AgentActivityKind.Analyze, AgentActivityState.Completed,
             "sample-long-activity-target-for-multiple-terminal-widths.txt",
-            null, null, null, null, null, null, 125, "ok", "Read", null, null);
+            null, null, null, null, null, null, 2500, "ok", "Read", null, null);
         renderer.BeginTurn();
         if (replay)
         {
@@ -106,7 +106,7 @@ public sealed class TgTranscriptWrapCacheTests
             view.Frame = new Rectangle(0, 0, width, 12);
             var row = Assert.Single(view.WrappedLines, entry => entry.Style == TranscriptStyle.Tool);
             Assert.Equal(width, TuiText.VisibleWidth(row.Text));
-            Assert.EndsWith("125ms", row.Text);
+            Assert.EndsWith("2.5s", row.Text);
             if (width == 160) Assert.Contains(tool.FileName!, row.Text);
         }
     }

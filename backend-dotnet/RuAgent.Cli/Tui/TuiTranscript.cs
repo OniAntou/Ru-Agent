@@ -59,7 +59,6 @@ public sealed partial class TuiTranscript
     /// <summary>Steps whose live thinking row is open and still waiting for its duration.</summary>
     private readonly HashSet<string> _thinkingRows = new(StringComparer.Ordinal);
     private readonly List<string> _retained = [];
-    private bool _retainedIsThinking;
     private readonly StringBuilder _streamedAssistant = new();
     private readonly Stopwatch _turnWatch = new();
 
@@ -90,7 +89,7 @@ public sealed partial class TuiTranscript
 
     /// <summary>
     /// Full-screen transcript rendering: tool results become inline <see cref="TuiToolRow"/>
-    /// rows in the OpenCode style with the diff hunks behind <c>ctrl+o</c>, and fenced code
+    /// rows in the OpenCode style, and fenced code
     /// goes through <see cref="TuiCodeHighlight"/>. Off by default so the sequential fallback
     /// keeps its existing rows byte-for-byte.
     /// </summary>
@@ -113,9 +112,7 @@ public sealed partial class TuiTranscript
     public string StreamedAssistantText => _streamedAssistant.ToString();
 
     /// <summary>
-    /// Rows behind the last <c>ctrl+o</c> affordance, still palette-painted. The Terminal.Gui
-    /// bridge reads this when a summary row is committed so its transcript can expand the
-    /// block; the append-only sink has no collapsed blocks.
+    /// Palette-painted rows kept for <see cref="ToggleExpand"/> in append-only output.
     /// </summary>
     public IReadOnlyList<string> RetainedLines => _retained;
 
@@ -225,7 +222,6 @@ public sealed partial class TuiTranscript
         _settledToolRows.Clear();
         _thinkingRows.Clear();
         _retained.Clear();
-        _retainedIsThinking = false;
         _markdown.Reset();
         _turnWatch.Restart();
         _turnOffset = TimeSpan.Zero;
@@ -248,7 +244,6 @@ public sealed partial class TuiTranscript
     {
         LastTurnCompleted = false;
         _retained.Clear();
-        _retainedIsThinking = false;
         _pendingTools.Clear();
         _settledActivityIds.Clear();
         _settledToolRows.Clear();
@@ -376,7 +371,7 @@ public sealed partial class TuiTranscript
     public void Note(string text, TuiToken token) => Notice(text, token);
 
     /// <summary>
-    /// The model's own deliberation is kept out of the transcript and behind <c>ctrl+o</c>.
+    /// Append-only output keeps the model's own deliberation out of the transcript.
     /// The prompt contract calls private reasoning something never to surface in chat, and
     /// the WinUI surface keeps the same block closed by default; printing it inline buried
     /// the answer the operator actually came to read.
@@ -392,21 +387,14 @@ public sealed partial class TuiTranscript
         // Thinking detail belongs to the row that advertises it: replace, never append, so
         // a later thought does not inherit the previous block.
         _retained.Clear();
-        _retainedIsThinking = false;
         foreach (var line in flat.Split('\n'))
         {
             var bounded = TuiText.SafeCut(line, 16_000);
-            _retained.Add("    " + (_surface.Presentation is not null ? bounded : TuiPalette.DimPaint(bounded)));
+            _retained.Add("    " + TuiPalette.DimPaint(bounded));
         }
 
-        _retainedIsThinking = _retained.Count > 0;
         TrimRetained();
-        if (_fullScreenCards && _surface.Writer is ITranscriptLineWriter screen)
-        {
-            Flush();
-            screen.RetainDetails(_retained.ToArray());
-        }
-        else if (!announced) Notice("Thought · ctrl+o", TuiToken.Meta);
+        if (!announced) Notice("Thought", TuiToken.Meta);
     }
 
     private void Notice(string text, TuiToken token)

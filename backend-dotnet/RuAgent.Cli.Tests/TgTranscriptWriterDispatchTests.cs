@@ -24,7 +24,8 @@ public sealed class TgTranscriptWriterDispatchTests
             new("Status "), new("ready", TuiToken.Brand, Bold: true)], TranscriptRole.Meta));
         writer.AppendActivityPresentation("act_read", TranscriptLine.Plain("Reading file", TranscriptRole.Tool));
         writer.UpdateActivityPresentation("act_read", TranscriptLine.Plain("Read complete", TranscriptRole.Tool, TuiToken.Ok));
-        writer.RetainDetails(["Full reasoning detail"]);
+        writer.AppendActivityPresentation("think", TranscriptLine.Plain("Thought", TranscriptRole.Meta));
+        writer.UpdateActivityPresentation("think", TranscriptLine.Plain("Thought", TranscriptRole.Meta), ["Full reasoning detail"]);
         Assert.True(((ITranscriptTodoWriter)writer).TryWriteTodos(todos));
 
         Assert.Empty(view.Lines);
@@ -34,7 +35,7 @@ public sealed class TgTranscriptWriterDispatchTests
 
         foreach (var action in pending) action();
 
-        Assert.Equal(new[] { "Imported report", "Status ready", "Read complete" }, view.Lines.Select(row => row.Text));
+        Assert.Equal(new[] { "Imported report", "Status ready", "Read complete", "Thought" }, view.Lines.Select(row => row.Text));
         Assert.Equal(TranscriptStyle.Meta, view.Lines[1].Style);
         var emphasis = Assert.Single(view.Lines[1].Spans!, span => span.Text == "ready");
         Assert.Equal(TextStyle.Bold, emphasis.Attr.Style);

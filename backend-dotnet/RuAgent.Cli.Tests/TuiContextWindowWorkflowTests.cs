@@ -41,7 +41,7 @@ public sealed class TuiContextWindowWorkflowTests
                     page.FocusComposer(); page.Composer.Input.Text = "Check context";
                     app.InjectKey(Key.Enter); stage++;
                 }
-                else if (page.Transcript.Lines.Any(line => line.Text.Contains("0 tools")))
+                else if (page.Transcript.Lines.Any(line => System.Text.RegularExpressions.Regex.IsMatch(line.Text, @"^\s+[\d.hms ]+s$")))
                 {
                     Assert.Equal(52_000, page.Header.ContextTokens);
                     Assert.Equal(40.625, page.Header.ContextPercent);

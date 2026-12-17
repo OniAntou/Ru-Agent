@@ -314,14 +314,12 @@ public sealed class TgAnsiPaintTests
     }
 
     [Fact]
-    public void Decorate_TintsFilePathLikeTokensViolet()
+    public void Decorate_LeavesFilePathLikeTokensInBodyInk()
     {
         var decorated = TgAnsiPaint.Decorate("dinh vao CHANGELOG.md va MEMORY.md, build.bat", null);
 
         Assert.NotNull(decorated);
-        Assert.Contains(decorated!, span => span.Text == "CHANGELOG.md" && span.Attr == TgPalette.Attr(TuiToken.Brand2));
-        Assert.Contains(decorated!, span => span.Text == "MEMORY.md" && span.Attr == TgPalette.Attr(TuiToken.Brand2));
-        Assert.Contains(decorated!, span => span.Text == "build.bat" && span.Attr == TgPalette.Attr(TuiToken.Brand2));
+        Assert.All(decorated!, span => Assert.Equal(TgPalette.Attr(TuiToken.Ink), span.Attr));
     }
 
     [Fact]
@@ -331,7 +329,7 @@ public sealed class TgAnsiPaintTests
 
         Assert.NotNull(decorated);
         Assert.Contains(decorated!, span => span.Text == "143,600" && span.Attr == TgPalette.Attr(TuiToken.Brand));
-        Assert.Contains(decorated!, span => span.Text == "README.md" && span.Attr == TgPalette.Attr(TuiToken.Brand2));
+        Assert.Contains(decorated!, span => span.Text.Contains("README.md") && span.Attr == TgPalette.Attr(TuiToken.Ink));
     }
 
     [Fact]

@@ -9,6 +9,14 @@ public sealed partial class TgTranscriptView
     private int AppendViewRow(int index, int width, bool replacingTail = false)
     {
         var row = _lines[index];
+        // A hidden row takes no space, and neither does the second of the two blank
+        // rows that would otherwise meet around it.
+        if (row.Hidden || row.Text.Length == 0 && row.Style != TranscriptStyle.User
+            && index >= 2 && _lines[index - 1].Hidden && _lines[index - 2].Text.Length == 0)
+        {
+            ResetWrapGroup();
+            return 0;
+        }
         if (row.Style != TranscriptStyle.Prose)
         {
             ResetWrapGroup();

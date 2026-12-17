@@ -16,6 +16,8 @@ public enum TuiToken
     Warn,
     Err,
     Bright,
+    /// <summary>Inline code. Its own token, so data tone never repaints it the way it does <see cref="Soft"/>.</summary>
+    Code,
 }
 
 public enum TuiColorLevel
@@ -229,6 +231,7 @@ public static class TuiPalette
         TuiToken.AuroraDim => (0, 175, 95),
         TuiToken.Meta => (120, 120, 120),
         TuiToken.Soft => (160, 160, 160),
+        TuiToken.Code => (185, 185, 185),
         TuiToken.Line => (64, 64, 64),
         TuiToken.Ok => (127, 216, 143),
         TuiToken.Warn => (245, 167, 66),
@@ -259,6 +262,7 @@ public static class TuiPalette
         TuiToken.AuroraDim => 35,
         TuiToken.Meta => 244,
         TuiToken.Soft => 248,
+        TuiToken.Code => 250,
         TuiToken.Line => 238,
         TuiToken.Ok => 79,
         TuiToken.Warn => 215,

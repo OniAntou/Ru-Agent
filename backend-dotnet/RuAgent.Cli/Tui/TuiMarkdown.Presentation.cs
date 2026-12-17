@@ -102,7 +102,7 @@ public sealed partial class TuiMarkdown
             if (IsChoicesFence)
             {
                 var choice = line.Trim();
-                return choice.Length == 0 ? [] : [code.Append("  • ", TuiToken.Brand2).Append(choice, TuiToken.Ink).Line()];
+                return choice.Length == 0 ? [] : [code.Append("  • ", TuiToken.Meta).Append(choice, TuiToken.Ink).Line()];
             }
 
             _codeLine++;
@@ -145,7 +145,7 @@ public sealed partial class TuiMarkdown
         {
             var row = new TranscriptRunBuilder().Append(new string(' ', item.Indent));
             if (item.Marker is { } number)
-                return [row.Append(number, TuiToken.Brand2).Append("  ").Append(PresentationInline(item.Body)).Line()];
+                return [row.Append(number, TuiToken.Meta).Append("  ").Append(PresentationInline(item.Body)).Line()];
             var (glyph, tone, ink) = BulletGlyph(item);
             var text = PresentationInline(ItemText(item));
             return [row.Append(glyph, tone).Append("  ").Append(ink is { } soft ? Tone(text, soft) : text).Line()];

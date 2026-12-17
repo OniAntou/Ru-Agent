@@ -41,7 +41,7 @@ public sealed class TgChromeTests
             // coordinates are window-relative, so the view's own X offset applies.
             var liveRowIndex = window.Transcript.Frame.Y + 1;
             // The live row shares the tool row's two-cell feed indent.
-            var glyph = TgSnapshot.CellAttribute(app, liveRowIndex, window.Transcript.Frame.X + TuiActivityPresentation.Indent).Foreground;
+            var glyph = TgSnapshot.CellAttribute(app, liveRowIndex, window.Transcript.Frame.X).Foreground;
             Assert.True(
                 TgPalette.ToColor(TuiToken.Brand) == glyph,
                 $"glyph foreground: expected {TgPalette.ToColor(TuiToken.Brand)} actual {glyph}");

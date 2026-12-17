@@ -142,7 +142,10 @@ public sealed class StructuredTranscriptTests
         foreach (var width in new[] { 8, 14, 25, 80, 120 })
         {
             var row = TuiToolRow.ComposePresentation(status, "read_file", "folder/README.md", "(18 matches) · 12ms", width);
-            Assert.Equal(TuiText.Strip(TuiToolRow.Compose(status, "read_file", "folder/README.md", "(18 matches) · 12ms", width)), row.Text);
+            // The screen draws no state glyph; append-only output still leads with one.
+            Assert.DoesNotContain(row.Text, character => "✓✗◐".Contains(character));
+            Assert.InRange(TuiText.VisibleWidth(row.Text), 0, Math.Max(TuiToolRow.MinWidth, width));
+            Assert.Contains(TuiText.Strip(TuiToolRow.Compose(status, "read_file", "folder/README.md", "(18 matches) · 12ms", width)).TrimStart()[..1], "✓✗◐·");
             Assert.Equal(TranscriptRole.Tool, row.Role);
             Assert.DoesNotContain('\u001b', row.Text);
         }
@@ -248,6 +251,26 @@ public sealed class StructuredTranscriptTests
     }
 
     [Fact]
+    public void Native_tool_paint_is_quiet_on_success_with_coloured_diff_counts_and_red_on_failure()
+    {
+        var edited = TuiToolRow.ComposePresentation(ToolLineStatus.Ok, "Edited", "a.cs", "+12 \u22124", 80);
+        Assert.StartsWith("  Edited", edited.Text);
+        Assert.Contains(edited.Runs, run => run.Text == "a.cs" && run.Token == TuiToken.Soft);
+        Assert.Contains(edited.Runs, run => run.Text == "+12" && run.Token == TuiToken.Ok);
+        Assert.Contains(edited.Runs, run => run.Text == "\u22124" && run.Token == TuiToken.Err);
+
+        var failed = TuiToolRow.ComposePresentation(ToolLineStatus.Failed, "Run", "dotnet test", "exit 1", 80);
+        Assert.All(failed.Runs.Where(run => run.Text.Trim().Length > 0), run => Assert.Equal(TuiToken.Err, run.Token));
+    }
+
+    [Theory]
+    [InlineData(ToolLineStatus.Ok, 60, "  Read  folder/README.md                          18 matches")]
+    [InlineData(ToolLineStatus.Ok, 44, "  Read  folder/README.md          18 matches")]
+    [InlineData(ToolLineStatus.Failed, 60, "  Read  folder/README.md                 failed · 18 matches")]
+    public void Native_tool_layout_keeps_name_target_and_right_aligned_metrics(ToolLineStatus status, int width, string expected) =>
+        Assert.Equal(expected, TuiToolRow.ComposePresentation(status, "Read", "folder/README.md", "18 matches", width).Text);
+
+    [Fact]
     public void Assistant_tool_glyphs_keep_prose_identity_and_native_paint()
     {
         using IApplication app = Application.Create();
@@ -263,7 +286,7 @@ public sealed class StructuredTranscriptTests
             var row = Assert.Single(window.Transcript.Lines, row => row.Text.Contains("answer"));
             Assert.Equal(TranscriptStyle.Prose, row.Style);
             Assert.Contains(row.Spans!, span => span.Text == "answer" && span.Attr.Foreground == TgPalette.ToColor(TuiToken.Bright));
-            Assert.Contains(row.Spans!, span => span.Text == "README.md" && span.Attr.Foreground == TgPalette.ToColor(TuiToken.Ok));
+            Assert.Contains(row.Spans!, span => span.Text == "README.md" && span.Attr.Foreground == TgPalette.ToColor(TuiToken.Code));
             app.RequestStop(); return false;
         });
         app.Run(window);

@@ -16,7 +16,7 @@ public sealed class TuiMarkdownTablePresentationTests
         string[] source = ["File | Value", "--- | ---", $"{file} | {number}"];
         Assert.True(TuiMarkdownTable.TryRenderPresentation(source, 0, width, out var consumed, out var rows));
         Assert.Equal(3, consumed);
-        Assert.Equal(file, string.Concat(rows.SelectMany(row => row.Runs).Where(run => run.Token == TuiToken.Brand2).Select(run => run.Text)));
+        Assert.DoesNotContain(rows.SelectMany(row => row.Runs), run => run.Token == TuiToken.Brand2);
         Assert.Equal(number, string.Concat(rows.SelectMany(row => row.Runs).Where(run => run.Token == TuiToken.Brand).Select(run => run.Text)));
         Assert.All(rows, row => Assert.InRange(TuiText.VisibleWidth(row.Text), 0, width));
     }
@@ -32,7 +32,7 @@ public sealed class TuiMarkdownTablePresentationTests
         var repeated = rows.SelectMany(row => row.Runs).Where(run => run.Text.Contains("same", StringComparison.Ordinal)).ToArray();
         Assert.Equal(4, repeated.Length);
         Assert.True(repeated[0].Bold);
-        Assert.Equal(TuiToken.Ok, repeated[1].Token);
+        Assert.Equal(TuiToken.Code, repeated[1].Token);
         Assert.Equal(TuiToken.Ink, repeated[2].Token);
         Assert.Equal(TuiToken.Brand, repeated[3].Token);
     }
@@ -47,7 +47,7 @@ public sealed class TuiMarkdownTablePresentationTests
         Assert.True(TuiMarkdownTable.TryRenderPresentation(source, 0, width, out _, out var rows));
         var bold = string.Concat(rows.SelectMany(row => row.Runs).Where(run => run.Bold).Select(run => run.Text));
         Assert.Equal("alphabeta😀中文", bold.Replace(" ", ""));
-        Assert.Equal("e\u0301chox|y", string.Concat(rows.SelectMany(row => row.Runs).Where(run => run.Token == TuiToken.Ok).Select(run => run.Text)));
+        Assert.Equal("e\u0301chox|y", string.Concat(rows.SelectMany(row => row.Runs).Where(run => run.Token == TuiToken.Code).Select(run => run.Text)));
         Assert.DoesNotContain(rows, row => row.Text.Contains('\ufffd') || row.Text.Contains('\u001b'));
     }
 

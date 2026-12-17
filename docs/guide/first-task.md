@@ -67,7 +67,7 @@ See [Permissions](permissions.md).
 ## Watch what Ru does
 
 - **Desktop:** you see each step, the files it changed, and a built-in terminal.
-- **Terminal:** each step is one line. Press `Ctrl+O` to see the model's reasoning, or `Esc` to stop.
+- **Terminal:** each step is one line. Click a `Thought` line to see the model's reasoning, or press `Esc` to stop.
 
 When Ru asks for permission, read the command or path before you approve.
 

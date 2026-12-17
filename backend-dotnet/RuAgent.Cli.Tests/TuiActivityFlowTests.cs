@@ -32,7 +32,8 @@ public sealed class TuiActivityFlowTests
         { Detail = command, ExitCode = exit, SafeCode = exit == 0 ? "succeeded" : "process_failed" });
         Settle(renderer);
 
-        Assert.Contains($"exit {exit}", view.Activities["command"].Text);
+        Assert.Equal(state == AgentActivityState.Failed,
+            view.Activities["command"].Text.Contains($"exit {exit}", StringComparison.Ordinal));
         Assert.Empty(view.Details["command"]);
         if (state == AgentActivityState.Failed)
         {
@@ -78,7 +79,7 @@ public sealed class TuiActivityFlowTests
     }
 
     [Fact]
-    public void The_turn_footer_carries_the_work_tally_and_blocks_print_no_summary()
+    public void The_turn_footer_is_the_duration_alone_and_blocks_print_no_summary()
     {
         var (renderer, view) = Create();
         foreach (var id in new[] { "first", "second" })
@@ -93,8 +94,8 @@ public sealed class TuiActivityFlowTests
 
         // A block tally printed a second count right above the footer's own.
         Assert.DoesNotContain(view.Rows, row => row.Text.Contains("2 read"));
-        var footer = Assert.Single(view.Rows, row => row.Text.Contains("3 tools"));
-        Assert.Contains("1 edit", footer.Text);
+        Assert.DoesNotContain(view.Rows, row => row.Text.Contains("3 tools") || row.Text.Contains("1 edit"));
+        var footer = Assert.Single(view.Rows, row => IsFooter(row.Text));
         Assert.True(view.Rows.IndexOf(footer) > view.Rows.FindIndex(row => row.Text.Contains("The change is ready.")));
     }
 
@@ -168,8 +169,11 @@ public sealed class TuiActivityFlowTests
         Assert.Contains("src/Session.cs", phase.Target);
     }
 
+    private static bool IsFooter(string text) =>
+        System.Text.RegularExpressions.Regex.IsMatch(text, @"^  [\d.hms ]+s$");
+
     [Fact]
-    public void A_later_tool_row_keeps_the_thinking_footer_hint()
+    public void A_later_tool_row_keeps_the_thought_and_its_reasoning()
     {
         var (renderer, view) = Create();
         renderer.Transcript.ApplyActivity(Activity("thinking", AgentActivityKind.Thinking, null) with { Detail = "Reported reasoning" });
@@ -177,7 +181,8 @@ public sealed class TuiActivityFlowTests
         Settle(renderer);
         renderer.Transcript.AppendAssistant("Ready.\n");
         renderer.EndTurn(TuiTurnOutcome.Completed, null);
-        Assert.Contains(view.Rows, row => row.Role == TranscriptRole.Meta && row.Text.Contains("ctrl+o thinking"));
+        Assert.Contains(view.Details["thinking"], line => line.Contains("Reported reasoning"));
+        Assert.DoesNotContain(view.Rows, row => row.Text.Contains("Reported reasoning") || row.Text.Contains("ctrl+o"));
     }
 
     [Theory]
@@ -298,7 +303,7 @@ public sealed class TuiActivityFlowTests
         renderer.Transcript.ApplyActivity(Activity("short", AgentActivityKind.Thinking, null) with { DurationMs = 400 });
 
         Assert.Single(view.Rows, row => row.Text.Contains("Thought"));
-        Assert.Contains(view.Rows, row => row.Text.Contains("◦ Thought 31.0s"));
+        Assert.Contains(view.Rows, row => row.Text == "  Thought 31.0s");
     }
 
     [Fact]
@@ -374,10 +379,10 @@ public sealed class TuiActivityFlowTests
             ["All green."], start, start.AddSeconds(95), TuiTurnOutcome.Completed, null);
 
         static string[] Body(List<TranscriptLine> rows) => rows.Select(row => row.Text.TrimEnd())
-            .Where(text => text.Length > 0 && !text.Contains("✓ ", StringComparison.Ordinal) || text.Contains("Ran", StringComparison.Ordinal)).ToArray();
+            .Where(text => text.Length > 0 && !IsFooter(text)).ToArray();
         Assert.Equal(Body(liveView.Rows), Body(replayView.Rows));
         // The footer carries the run's real duration, and the reply is not drawn twice.
-        Assert.Contains(replayView.Rows, row => row.Text.Contains("✓ 1m35s · 1 tool", StringComparison.Ordinal));
+        Assert.Contains(replayView.Rows, row => row.Text == "  1m35s");
         Assert.Single(replayView.Rows, row => row.Text.Contains("All green.", StringComparison.Ordinal));
     }
 
@@ -434,7 +439,7 @@ public sealed class TuiActivityFlowTests
 
         var kinds = view.Rows.Select(row => row.Text.Trim().Length == 0 ? "-" : row.Text.TrimStart()[0].ToString()).ToArray();
         // thought, gap, two tool rows with no gap between them, gap, thought, gap, tool row.
-        Assert.Equal(["◦", "-", "✓", "✓", "-", "◦", "-", "✓"], kinds);
+        Assert.Equal(["T", "-", "R", "R", "-", "T", "-", "R"], kinds);
     }
 
     [Fact]

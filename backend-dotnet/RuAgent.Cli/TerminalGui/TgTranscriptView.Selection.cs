@@ -50,7 +50,12 @@ public sealed partial class TgTranscriptView
         else
         {
             _textEnd = point == anchor ? null : point;
-            if (released) EndTextDrag();
+            if (released)
+            {
+                EndTextDrag();
+                // A press and release on one cell is a click; anything else selects text.
+                if (_textEnd is null && ToggleThoughtAt(anchor.Row)) ClearTextSelection();
+            }
             SetNeedsDraw();
         }
         return true;

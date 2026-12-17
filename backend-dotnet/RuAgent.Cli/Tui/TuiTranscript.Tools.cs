@@ -203,7 +203,8 @@ public sealed partial class TuiTranscript
         {
             var bounded = TuiText.SafeCut(line, 16_000).TrimEnd();
             if (bounded.Length == 0) continue;
-            MetaRow("│ ", bounded, TuiToken.Meta);
+            if (_surface.Presentation is not null) MetaRow(string.Empty, bounded, TuiToken.Soft);
+            else MetaRow("│ ", bounded, TuiToken.Meta);
         }
     }
 
@@ -222,8 +223,8 @@ public sealed partial class TuiTranscript
         if (_surface.Presentation is null || !_thinkingRows.Add(activity.ActivityId)) return;
         SeparateBlock(TranscriptBlock.Thought);
         var row = new TranscriptRunBuilder()
-            .Append("  ◦ ", TuiToken.Meta)
-            .Append("Thinking", TuiToken.Soft)
+            .Append("  ")
+            .Append("Thinking", TuiToken.Meta)
             .Line(TranscriptRole.Meta);
         _surface.AppendActivityPresentation(activity.ActivityId, row, null);
     }
@@ -236,38 +237,52 @@ public sealed partial class TuiTranscript
     private void SettleThinkingRow(AgentActivityModel activity)
     {
         var failed = activity.State == AgentActivityState.Failed;
-        // Where the screen cannot keep the reasoning for the footer's hint, the row itself
-        // says how to open it.
-        var hint = !string.IsNullOrWhiteSpace(activity.Detail)
-            && !(_fullScreenCards && _surface.Writer is ITranscriptLineWriter) ? " · ctrl+o" : string.Empty;
         var text = failed
             ? "Thought stopped"
             : activity.DurationMs switch
             {
                 null => "Thought",
                 < 1000 => "Thought briefly",
-                var duration => "Thought " + TuiStatusLine.FormatElapsed(duration.Value / 1000d) + hint,
+                var duration => "Thought " + TuiStatusLine.FormatElapsed(duration.Value / 1000d),
             };
 
         var opened = _thinkingRows.Remove(activity.ActivityId);
-        if (opened)
+        if (_surface.Presentation is { } presentation)
         {
+            // On the screen the row is the way into the reasoning: it keeps its text and
+            // opens on a click. A thought with nothing to read leaves no row at all.
+            var details = ReasoningLines(activity.Detail);
             var row = new TranscriptRunBuilder()
-                .Append("  ◦ ", TuiToken.Meta)
-                .Append(text, failed ? TuiToken.Err : TuiToken.Soft)
-                .Line(TranscriptRole.Meta);
-            _surface.Presentation?.UpdateActivityPresentation(activity.ActivityId, row, null);
+                .Append("  ")
+                .Append(text, failed ? TuiToken.Err : TuiToken.Meta)
+                .Line(TranscriptRole.Meta) with { Hidden = details.Length == 0 && !failed };
+            if (opened) presentation.UpdateActivityPresentation(activity.ActivityId, row, details);
+            else if (details.Length > 0)
+            {
+                Flush();
+                SeparateBlock(TranscriptBlock.Thought);
+                presentation.AppendActivityPresentation(activity.ActivityId, row, null);
+                presentation.UpdateActivityPresentation(activity.ActivityId, row, details);
+            }
+
+            return;
         }
-        else if (!failed && activity.DurationMs is >= 1000)
+
+        var announced = !failed && activity.DurationMs is >= 1000;
+        if (announced)
         {
             Flush();
             MetaRow("◦ ", text, TuiToken.Meta);
         }
 
-        if (!string.IsNullOrWhiteSpace(activity.Detail))
-        {
-            RetainThinking(activity.Detail, announced: opened || (!failed && activity.DurationMs is >= 1000));
-        }
+        if (!string.IsNullOrWhiteSpace(activity.Detail)) RetainThinking(activity.Detail, announced);
+    }
+
+    private static string[] ReasoningLines(string? detail)
+    {
+        if (string.IsNullOrWhiteSpace(detail)) return [];
+        var flat = Escape(detail);
+        return flat.Length == 0 ? [] : flat.Split('\n').Select(line => "    " + TuiText.SafeCut(line, 16_000)).ToArray();
     }
 
     private void ApplyToolActivity(AgentActivityModel activity)

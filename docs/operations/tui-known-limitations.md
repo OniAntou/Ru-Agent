@@ -194,7 +194,7 @@ every turn of the newest history page (up to 200 messages, as the Desktop opens 
 through the live renderer, within the transcript's 2,000-row retention: prompt, narration, thought, plan
 and tool rows from each finished run's activity record, then its footer with the
 run's real duration. A turn whose record cannot be read falls back to its text; a
-run still working is drawn by the follow that adopts it. Ctrl+O reasoning, diffs
+run still working is drawn by the follow that adopts it. Reasoning text (so a reopened turn has no `Thought` row to click), diffs
 and tool output are not part of the record, `--json` skips replay entirely, and a
 history rewind still replays text only.
 

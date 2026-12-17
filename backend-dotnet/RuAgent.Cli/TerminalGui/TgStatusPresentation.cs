@@ -67,12 +67,9 @@ public static class TgStatusPresentation
     };
 
     /// <summary>
-    /// Keep discovery visible without turning the footer into a shortcut reference.
-    /// </summary>
-    /// <summary>
-    /// The keys the right of the footer names. Newline is the one a new user cannot guess, so
-    /// it joins the palette key once there is room beside the status text.
+    /// The keys the right of the footer names. A conversation shows the palette key alone; the
+    /// compact welcome row also names newline, the key a new user cannot guess, when it fits.
     /// </summary>
     public static IReadOnlyList<string> KeyHints(int width, bool compact) =>
-        width >= 80 ? ["shift+enter newline", "ctrl+p commands"] : ["ctrl+p commands"];
+        compact && width >= 80 ? ["shift+enter newline", "ctrl+p commands"] : ["ctrl+p commands"];
 }

@@ -5,6 +5,8 @@ namespace RuAgent.Cli.Tui;
 /// <summary>Shared deterministic accents; explicit Markdown styling always wins.</summary>
 internal static partial class TuiDataTone
 {
+    // File names stay in body ink; they are matched only so their digits are not
+    // picked up as numbers.
     private static readonly Regex FilePathPattern = new(
         @"\b[A-Za-z0-9][\w.-]{0,63}\.(?i:md|json|jsonl|cs|py|ps1|cmd|bat|txt|yml|yaml|toml|ini|log|js|jsx|ts|tsx|html|css)\b", RegexOptions.Compiled);
 
@@ -14,7 +16,7 @@ internal static partial class TuiDataTone
     {
         var matches = new List<Match>();
         foreach (System.Text.RegularExpressions.Match match in FilePathPattern.Matches(text))
-            matches.Add(new(match.Index, match.Index + match.Length, TuiToken.Brand2));
+            matches.Add(new(match.Index, match.Index + match.Length, TuiToken.Ink));
         AddNumericMatches(text, matches);
         matches.Sort((left, right) => left.Start.CompareTo(right.Start));
         return matches;

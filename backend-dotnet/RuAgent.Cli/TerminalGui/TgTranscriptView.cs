@@ -26,6 +26,7 @@ internal sealed record TgTranscriptRow(string Text, TranscriptStyle Style, IRead
     // Storage segments of one logical paragraph copy without an inserted newline.
     internal bool ContinuesPrevious { get; init; }
     internal TranscriptToolRow? Tool { get; init; }
+    internal bool Hidden { get; init; }
 }
 
 /// <summary>
@@ -200,7 +201,11 @@ public sealed partial class TgTranscriptView : View
         var bounded = BoundLine(text);
         _retainedCharacters += CharacterCount(bounded) - CharacterCount(_lines[index].Text);
         _lines[index] = row with { Text = bounded };
-        if (details is not null) UpdateToolDetails(index, details);
+        if (details is not null)
+        {
+            if (row.Style == TranscriptStyle.Meta) SetThoughtDetails(index, details);
+            else UpdateToolDetails(index, details);
+        }
         _wrapWidth = -1;
         EnforceRetention();
         SetNeedsDraw();
@@ -231,7 +236,7 @@ public sealed partial class TgTranscriptView : View
         RemoveBlocksAfter(mark);
         // A reasoning block has no summary row to anchor it; when the cut lands exactly
         // at its anchor it belongs to the dropped step, not to the surviving rows.
-        foreach (var block in _collapsedBlocks.Where(block => !block.HasSummary && block.AfterLine == mark).ToArray())
+        foreach (var block in _collapsedBlocks.Where(block => !block.HasSummary && !block.Clickable && block.AfterLine == mark).ToArray())
         {
             RemoveCollapsedBlock(block);
         }
@@ -440,6 +445,8 @@ public sealed partial class TgTranscriptView : View
 
     protected override bool OnMouseEvent(Mouse mouseEvent)
     {
+        if (mouseEvent.Flags.HasFlag(MouseFlags.PositionReport) && mouseEvent.Position is { } pointer)
+            TrackPointer(pointer);
         if (HandleTextSelection(mouseEvent))
         {
             mouseEvent.Handled = true;
@@ -472,8 +479,22 @@ public sealed partial class TgTranscriptView : View
         UnseenOutputChanged?.Invoke(hasUnseenOutput);
     }
 
+    /// <summary>True while a picker floats over the conversation, which then draws darkened.</summary>
+    internal Func<bool>? Dimmed { get; set; }
+    private bool _dimmed;
+
+    private void Paint(Terminal.Gui.Drawing.Attribute attribute)
+    {
+        static (int, int, int) Dark(Terminal.Gui.Drawing.Color color) => (color.R / 4, color.G / 4, color.B / 4);
+        SetAttribute(_dimmed
+            ? new Terminal.Gui.Drawing.Attribute(TgPalette.ToColor(Dark(attribute.Foreground)),
+                TgPalette.ToColor(Dark(attribute.Background)), attribute.Style)
+            : attribute);
+    }
+
     protected override bool OnDrawingContent(DrawContext? context)
     {
+        _dimmed = Dimmed?.Invoke() == true;
         var width = Viewport.Width;
         var height = Viewport.Height;
         if (width <= 0 || height <= 0)
@@ -486,9 +507,13 @@ public sealed partial class TgTranscriptView : View
         var maxTop = Math.Max(0, _wrapped.Count + LiveRows - height);
         var offset = _followingTail ? maxTop : Math.Clamp(_scrollTop, 0, maxTop);
         _scrollTop = offset;
+        var hovered = HoveredThoughtRow();
         for (var i = 0; i < height && offset + i < _wrapped.Count; i++)
         {
-            DrawRow(i, _wrapped[offset + i], width);
+            var model = _wrapped[offset + i];
+            if (offset + i == hovered)
+                model = model with { Spans = [new TgSpan(model.Text, TgPalette.Attr(TuiToken.Bright))] };
+            DrawRow(i, model, width);
             DrawTextSelection(offset + i, i);
         }
 
@@ -502,7 +527,7 @@ public sealed partial class TgTranscriptView : View
                 Move(0, liveTop);
                 foreach (var span in live.Fit(width))
                 {
-                    SetAttribute(TgPalette.Attr(span.Tone));
+                    Paint(TgPalette.Attr(span.Tone));
                     AddStr(span.Text);
                 }
             }
@@ -524,14 +549,14 @@ public sealed partial class TgTranscriptView : View
         {
             foreach (var span in spans)
             {
-                SetAttribute(span.Attr);
+                Paint(span.Attr);
                 AddStr(span.Text);
             }
 
             return;
         }
 
-        SetAttribute(StyleAttribute(style));
+        Paint(StyleAttribute(style));
         if (style == TranscriptStyle.User)
         {
             AddStr(new string(' ', width));
@@ -541,17 +566,17 @@ public sealed partial class TgTranscriptView : View
                 var prompt = text.IndexOf('❯');
                 if (prompt >= 0)
                 {
-                    SetAttribute(TgPalette.Attr(TuiToken.Ink, TuiPalette.ElementRgb()));
+                    Paint(TgPalette.Attr(TuiToken.Ink, TuiPalette.ElementRgb()));
                     AddStr(text[..prompt]);
                     // The green prompt chevron carries the accent the composer rail used to.
-                    SetAttribute(TgPalette.Attr(TuiToken.Ok, TuiPalette.ElementRgb()));
+                    Paint(TgPalette.Attr(TuiToken.Ok, TuiPalette.ElementRgb()));
                     AddStr("❯");
-                    SetAttribute(TgPalette.Attr(TuiToken.Bright, TuiPalette.ElementRgb()));
+                    Paint(TgPalette.Attr(TuiToken.Bright, TuiPalette.ElementRgb()));
                     AddStr(text[(prompt + 1)..]);
                 }
                 else
                 {
-                    SetAttribute(TgPalette.Attr(TuiToken.Bright, TuiPalette.ElementRgb()));
+                    Paint(TgPalette.Attr(TuiToken.Bright, TuiPalette.ElementRgb()));
                     AddStr(text);
                 }
             }
@@ -570,14 +595,14 @@ public sealed partial class TgTranscriptView : View
             };
             var labelEnd = text.IndexOf(' ', 2);
             if (labelEnd < 0) labelEnd = text.Length;
-            SetAttribute(TgPalette.Attr(tone));
+            Paint(TgPalette.Attr(tone));
             // One UTF-16 unit on purpose: a surrogate pair is split across the two AddStr
             // calls exactly as the terminal writes it, and a lone surrogate would be
             // replaced by the driver rather than dropped.
             AddStr(text[..1]);
-            SetAttribute(TgPalette.Attr(tone == TuiToken.Err ? TuiToken.Err : TuiToken.Bright));
+            Paint(TgPalette.Attr(tone == TuiToken.Err ? TuiToken.Err : TuiToken.Bright));
             AddStr(text[1..labelEnd]);
-            SetAttribute(TgPalette.Attr(TuiToken.Meta));
+            Paint(TgPalette.Attr(TuiToken.Meta));
             AddStr(text[labelEnd..]);
             return;
         }

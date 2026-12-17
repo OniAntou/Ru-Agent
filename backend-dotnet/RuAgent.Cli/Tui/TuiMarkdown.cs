@@ -191,7 +191,7 @@ public sealed partial class TuiMarkdown
             var pad = new string(' ', item.Indent);
             if (item.Marker is { } number)
             {
-                return Wrap(pad + TuiPalette.Paint(number, TuiToken.Brand2) + "  " + RenderInline(item.Body, width, false),
+                return Wrap(pad + TuiPalette.Paint(number, TuiToken.Meta) + "  " + RenderInline(item.Body, width, false),
                     width, item.Indent + number.Length + 2);
             }
 
@@ -418,7 +418,7 @@ public sealed partial class TuiMarkdown
             return ("○", TuiToken.Meta, null);
         }
 
-        return (item.Depth >= 2 ? "◦" : "•", TuiToken.Brand2, null);
+        return (item.Depth >= 2 ? "◦" : "•", TuiToken.Meta, null);
     }
 
     /// <summary>The item's text with a leading task checkbox taken off.</summary>

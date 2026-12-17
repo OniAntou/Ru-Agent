@@ -206,7 +206,7 @@ public sealed class ProgressAuditRegressionTests
             Assert.NotNull(row.Spans);
             Assert.Equal(full, string.Concat(row.Spans.Select(span => span.Text)));
             Assert.Contains(row.Spans, span => span.Text == "140,600" && span.Attr == TgPalette.Attr(TuiToken.Brand));
-            Assert.Contains(row.Spans, span => span.Text == "README.md" && span.Attr == TgPalette.Attr(TuiToken.Brand2));
+            Assert.Contains(row.Spans, span => span.Text.Contains("README.md") && span.Attr == TgPalette.Attr(TuiToken.Ink));
         });
     }
 
@@ -270,7 +270,7 @@ public sealed class ProgressAuditRegressionTests
             var row = Array.FindIndex(screen, line => line.Contains("140,600") && line.Contains("README.md"));
             Assert.True(row >= 0, "The completed text is missing from the actual driver cells.");
             Assert.Equal(TgPalette.Attr(TuiToken.Brand), TgSnapshot.CellAttribute(app, row, screen[row].IndexOf("140,600", StringComparison.Ordinal)));
-            Assert.Equal(TgPalette.Attr(TuiToken.Brand2), TgSnapshot.CellAttribute(app, row, screen[row].IndexOf("README.md", StringComparison.Ordinal)));
+            Assert.Equal(TgPalette.Attr(TuiToken.Ink), TgSnapshot.CellAttribute(app, row, screen[row].IndexOf("README.md", StringComparison.Ordinal)));
         });
     }
 

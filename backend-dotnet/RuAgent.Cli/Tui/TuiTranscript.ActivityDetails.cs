@@ -61,6 +61,9 @@ public sealed partial class TuiTranscript
     private static string InspectorMetrics(ToolDetail? detail)
     {
         if (detail is null) return string.Empty;
+        // A success needs neither "exit 0" nor a sub-second duration to be read.
+        if (ToolStatus(detail) == ToolLineStatus.Ok)
+            detail = detail with { ExitCode = null, DurationMs = detail.DurationMs is >= 1000 ? detail.DurationMs : null };
         return ToolRowMetrics(detail, includeExitCode: true) ?? string.Empty;
     }
 

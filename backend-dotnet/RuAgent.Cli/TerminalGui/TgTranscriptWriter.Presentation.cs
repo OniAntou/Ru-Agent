@@ -32,7 +32,7 @@ public sealed partial class TgTranscriptWriter
         // not acquire a synthetic span merely because it used the typed transport.
         return new(text, style,
             row.Runs.All(run => run.Token == TuiToken.Ink && !run.Bold && !run.Dim) ? null : spans)
-            { ContinuesPrevious = row.ContinuesPrevious, Tool = row.Tool };
+            { ContinuesPrevious = row.ContinuesPrevious, Tool = row.Tool, Hidden = row.Hidden };
     }
 
     public void PreviewPresentation(IReadOnlyList<TranscriptLine> rows) => ProjectPresentation(rows, false);

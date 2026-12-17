@@ -10,6 +10,8 @@ public sealed record TranscriptLine(IReadOnlyList<TranscriptRun> Runs, Transcrip
     internal bool ContinuesPrevious { get; init; }
     internal int StartColumn { get; init; }
     internal TranscriptToolRow? Tool { get; init; }
+    /// <summary>A row that keeps its place in the transcript but takes no space on screen.</summary>
+    internal bool Hidden { get; init; }
     public string Text => string.Concat(Runs.Select(run => run.Text));
     public static TranscriptLine Plain(string text, TranscriptRole role = TranscriptRole.Prose, TuiToken token = TuiToken.Ink) =>
         new([new(text, token)], role);

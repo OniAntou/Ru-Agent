@@ -35,9 +35,7 @@ public sealed partial class StructuredTranscriptWorkflowTests
             {
                 Assert.Single(ui.View.Lines, row => row.Style == TranscriptStyle.Tool);
                 Assert.Contains(ui.View.Lines, row => row.Text == "Verified answer.");
-                Assert.Contains(ui.View.Lines, row => row.Text.Contains("1 tool", StringComparison.Ordinal));
-                if (kind == AgentActivityKind.Edit)
-                    Assert.Contains(ui.View.Lines, row => row.Text.Contains("1 edit", StringComparison.Ordinal));
+                AssertDurationFooter(ui.View.Lines);
             });
         });
 
@@ -78,8 +76,8 @@ public sealed partial class StructuredTranscriptWorkflowTests
                 var row = Assert.Single(ui.View.Lines, row => row.Style == TranscriptStyle.Tool);
                 Assert.Contains("dotnet test", row.Text);
                 Assert.Contains("exit 1", row.Text);
-                Assert.Contains(ui.View.Lines, row => row.Text.Contains("1 failed", StringComparison.Ordinal));
-                Assert.Contains(ui.View.Lines, row => row.Text.Contains("1 tool", StringComparison.Ordinal));
+                Assert.Contains("failed", row.Text);
+                AssertDurationFooter(ui.View.Lines);
             });
         });
 
@@ -124,7 +122,7 @@ public sealed partial class StructuredTranscriptWorkflowTests
                 var row = Assert.Single(ui.View.Lines, row => row.Style == TranscriptStyle.Tool);
                 Assert.Contains(row.Spans!, span => span.Attr.Foreground == TgPalette.ToColor(TuiToken.Err));
                 Assert.Contains(ui.View.Lines, row => row.Text.Contains("verification failed", StringComparison.Ordinal));
-                Assert.Contains(ui.View.Lines, row => row.Text.Contains("1 failed", StringComparison.Ordinal));
+                Assert.Contains("failed", row.Text);
             });
         });
 
@@ -145,10 +143,16 @@ public sealed partial class StructuredTranscriptWorkflowTests
                 Assert.Contains("success.cs", rows[0].Text);
                 Assert.Contains("failure.cs", rows[1].Text);
                 Assert.Contains(ui.View.Lines, row => row.Text == "Saved answer.");
-                Assert.Contains(ui.View.Lines, row => row.Text.Contains("2 tools", StringComparison.Ordinal)
-                    && row.Text.Contains("1 failed", StringComparison.Ordinal));
+                Assert.Contains("failed", rows[1].Text);
+                AssertDurationFooter(ui.View.Lines);
             });
         });
+
+    private static void AssertDurationFooter(IReadOnlyList<TgTranscriptRow> rows)
+    {
+        var footer = rows.Last(row => row.Style == TranscriptStyle.Meta && row.Text.Trim().Length > 0);
+        Assert.Matches(@"^  [\d.hms ]+s$", footer.Text);
+    }
 
     [Fact]
     public Task A_successful_diff_stays_out_of_the_native_row_but_plain_logs_keep_it() =>

@@ -56,6 +56,9 @@ public sealed partial class TgChatWindow : Window
         Hints = new TgHintsView { X = 0, Y = Pos.AnchorEnd(1), Width = Dim.Fill() };
         // An open panel lists its own keys in its footer; the composer hints would repeat them.
         Hints.KeysHidden = () => HasBlockingOverlay || _slashDropdown?.SuperView is not null;
+        // Only pickers darken the conversation: behind an approval or a question it is what
+        // the user is deciding on.
+        Transcript.Dimmed = () => IsCommandPaletteOpen || _choices is not null && _panel?.SuperView is not null;
         Todos = new TgTodosView();
         Todos.DetailsRequested += () => ToggleTodos();
         Landing = new TgLandingView
@@ -338,6 +341,7 @@ public sealed partial class TgChatWindow : Window
             return;
         }
 
+        Transcript.SetNeedsDraw();
         Transcript.ClearTextSelection();
         HideSlashDropdown();
         _commandPaletteDraft = Composer.Input.Text?.ToString() ?? string.Empty;
@@ -399,6 +403,7 @@ public sealed partial class TgChatWindow : Window
     {
         if (_commandPaletteView?.SuperView is not null)
         {
+            Transcript.SetNeedsDraw();
             Remove(_commandPaletteView);
         }
 
@@ -546,6 +551,7 @@ public sealed partial class TgChatWindow : Window
 
     public void HidePanel()
     {
+        Transcript.SetNeedsDraw();
         if (_questionPanel?.SuperView is not null)
         {
             Remove(_questionPanel);
@@ -731,6 +737,7 @@ public sealed partial class TgChatWindow : Window
     {
         if (_todosDocumentOpen) HideDocument();
         Transcript.ClearTextSelection();
+        Transcript.SetNeedsDraw();
         // A modal panel takes the keyboard; the suggestion list must not linger behind it.
         HideSlashDropdown();
         _modalInputState ??= new ModalInputState(

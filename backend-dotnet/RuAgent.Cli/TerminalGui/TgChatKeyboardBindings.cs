@@ -163,11 +163,6 @@ internal sealed class TgChatKeyboardBindings
             _detachLast();
             key.Handled = true;
         }
-        else if (key == Key.O.WithCtrl)
-        {
-            _window.Transcript.ToggleExpanded();
-            key.Handled = true;
-        }
     }
 
     private void OnWindowIsRunningChanged(object? sender, EventArgs<bool> args)
@@ -246,11 +241,6 @@ internal sealed class TgChatKeyboardBindings
 
     private bool TryHandleTranscriptNavigationKey(Key key)
     {
-        if (key == Key.CursorUp.WithCtrl.WithAlt || key == Key.CursorDown.WithCtrl.WithAlt)
-        {
-            _window.Transcript.MoveBlockSelection(key == Key.CursorUp.WithCtrl.WithAlt ? -1 : 1);
-            return true;
-        }
         if (key == Key.P.WithCtrl)
         {
             _window.OpenCommandPalette();
@@ -389,8 +379,6 @@ internal sealed class TgChatKeyboardBindings
         || key == Key.End.WithCtrl
         || key == Key.CursorUp.WithCtrl
         || key == Key.CursorDown.WithCtrl
-        || key == Key.CursorUp.WithCtrl.WithAlt
-        || key == Key.CursorDown.WithCtrl.WithAlt
         || key.KeyCode is KeyCode.PageUp or KeyCode.PageDown;
 
     private static bool IsSubmitKey(Key key) => !key.IsCtrl && !key.IsAlt && !key.IsShift

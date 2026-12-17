@@ -26,12 +26,13 @@ public sealed class TuiFeedContinuityTests
             renderer.BeginTurn();
             renderer.Transcript.ApplyActivity(activity);
             renderer.RenderEnvelope(Event("tool.execution_completed", 1));
-            Assert.Contains(window.Transcript.Lines, row => row.Style == TranscriptStyle.Tool && row.Text.StartsWith("  · Read", StringComparison.Ordinal));
+            Assert.Contains(window.Transcript.Lines, row => row.Style == TranscriptStyle.Tool && row.Text.StartsWith("  Read", StringComparison.Ordinal) && row.Text.Contains("outcome unavailable", StringComparison.Ordinal));
             renderer.Transcript.AppendAssistant("Here is the result.");
             renderer.Flush();
             renderer.Transcript.ApplyActivity(activity with { State = state, DurationMs = 120 });
-            var mark = state == AgentActivityState.Completed ? "  ✓ Read" : "  ✗ Read";
-            Assert.Single(window.Transcript.Lines, row => row.Style == TranscriptStyle.Tool && row.Text.StartsWith(mark, StringComparison.Ordinal));
+            var settled = Assert.Single(window.Transcript.Lines, row => row.Style == TranscriptStyle.Tool && row.Text.StartsWith("  Read", StringComparison.Ordinal));
+            Assert.DoesNotContain("outcome unavailable", settled.Text);
+            Assert.Equal(state == AgentActivityState.Failed, settled.Text.Contains("failed", StringComparison.Ordinal));
             Assert.Contains(window.Transcript.Lines, row => row.Text == "Here is the result.");
             Assert.Equal(1, renderer.Transcript.ToolsSettled);
             app.RequestStop();

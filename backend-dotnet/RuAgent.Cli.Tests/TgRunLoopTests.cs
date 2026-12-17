@@ -397,42 +397,126 @@ public sealed class TgRunLoopTests
     }
 
     [Fact]
-    public void CtrlO_TogglesOnlyTheReasoningBlock()
+    public void Thinking_lights_up_on_hover_and_opens_and_closes_by_clicking_its_row()
     {
         using IApplication app = Application.Create();
         app.Init(DriverRegistry.Names.ANSI);
         using var window = TgChatWindow.Build();
         var loop = new TgChatLoop(window);
         loop.SetPromptHandler((_, _, _) => Task.CompletedTask);
-        // A legacy summary block is not a reasoning block: Ctrl+O must leave it closed.
-        window.Transcript.AppendCollapsed(
-            "    │ · 2 more lines · ctrl+o",
-            ["    │ + added line", "    │ - removed line"],
-            TranscriptStyle.Tool);
-        window.Transcript.SetCollapsedDetails(["    │ reasoning detail"], TranscriptStyle.Meta);
+        var view = window.Transcript;
+        var row = new TgTranscriptRow("  Thought 2s", TranscriptStyle.Meta);
+        view.Append(row);
+        view.ReplaceToolRow(0, row, ["    reasoning detail"]);
 
-        app.AddTimeout(TimeSpan.FromMilliseconds(200), () => { window.FocusComposer(); return false; });
-        app.AddTimeout(TimeSpan.FromMilliseconds(300), () =>
+        void Mouse(MouseFlags flags)
         {
-            app.InjectKey(Key.O.WithCtrl);
-            return false;
-        });
-        app.AddTimeout(TimeSpan.FromMilliseconds(500), () =>
+            var index = view.WrappedLines.ToList().FindIndex(line => line.Text.Contains("Thought 2s"));
+            app.Mouse.RaiseMouseEvent(new Terminal.Gui.Input.Mouse
+            {
+                Flags = flags,
+                ScreenPosition = view.ViewportToScreen(new System.Drawing.Point(4, index - view.ScrollPosition)),
+            });
+        }
+        void Click() { Mouse(MouseFlags.LeftButtonPressed); Mouse(MouseFlags.LeftButtonReleased); }
+        string Screen() => string.Join('\n', TgSnapshot.Capture(app));
+        bool Lit()
         {
-            var expanded = string.Join('\n', TgSnapshot.Capture(app));
-            Assert.Contains("reasoning detail", expanded);
-            Assert.DoesNotContain("+ added line", expanded);
-            app.InjectKey(Key.O.WithCtrl);
-            return false;
-        });
-        app.AddTimeout(TimeSpan.FromMilliseconds(700), () =>
+            var index = view.WrappedLines.ToList().FindIndex(line => line.Text.Contains("Thought 2s"));
+            var cell = view.ViewportToScreen(new System.Drawing.Point(4, index - view.ScrollPosition));
+            return TgSnapshot.CellAttribute(app, cell.Y, cell.X).Foreground
+                == TgPalette.Attr(RuAgent.Cli.Tui.TuiToken.Bright).Foreground;
+        }
+
+        var steps = new Action[]
         {
-            var collapsed = string.Join('\n', TgSnapshot.Capture(app));
-            Assert.DoesNotContain("reasoning detail", collapsed);
-            app.RequestStop();
-            return false;
-        });
+            () => { window.FocusComposer(); app.InjectKey(Key.O.WithCtrl); },
+            () => { Assert.False(Lit()); Mouse(MouseFlags.PositionReport); },
+            () =>
+            {
+                Assert.True(Lit());
+                app.Mouse.RaiseMouseEvent(new Terminal.Gui.Input.Mouse
+                {
+                    Flags = MouseFlags.PositionReport,
+                    ScreenPosition = window.Composer.Input.ViewportToScreen(new System.Drawing.Point(1, 0)),
+                });
+            },
+            () =>
+            {
+                Assert.False(Lit());
+                Assert.DoesNotContain("▸", Screen());
+                Assert.DoesNotContain("reasoning detail", Screen());
+                Click();
+            },
+            () => { Assert.DoesNotContain("▾", Screen()); Assert.Contains("reasoning detail", Screen()); Click(); },
+            () => { Assert.Contains("Thought 2s", Screen()); Assert.DoesNotContain("reasoning detail", Screen()); },
+        };
+        for (var index = 0; index < steps.Length; index++)
+        {
+            var step = steps[index];
+            app.AddTimeout(TimeSpan.FromMilliseconds(300 + index * 250), () => { step(); return false; });
+        }
+        app.AddTimeout(TimeSpan.FromMilliseconds(300 + steps.Length * 250), () => { app.RequestStop(); return false; });
         app.Run(window);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_popup_darkens_the_conversation_and_closing_it_restores_the_paint(bool palette)
+    {
+        using IApplication app = Application.Create();
+        app.Init(DriverRegistry.Names.ANSI);
+        using var window = TgChatWindow.Build();
+        var view = window.Transcript;
+        view.Append("conversation text", TranscriptStyle.Prose);
+        var ink = TgPalette.Attr(RuAgent.Cli.Tui.TuiToken.Ink).Foreground;
+        Terminal.Gui.Drawing.Color Painted()
+        {
+            var cell = view.ViewportToScreen(new System.Drawing.Point(0, 0));
+            return TgSnapshot.CellAttribute(app, cell.Y, cell.X).Foreground;
+        }
+
+        var steps = new Action[]
+        {
+            () =>
+            {
+                Assert.Equal(ink, Painted());
+                if (palette) window.OpenCommandPalette();
+                else window.ShowPicker("select model", [new RuAgent.Cli.Tui.ChoiceItem("one", "", "one")]);
+            },
+            () =>
+            {
+                Assert.Equal(TgPalette.ToColor((ink.R / 4, ink.G / 4, ink.B / 4)), Painted());
+                if (palette) window.DismissCommandPalette(); else window.HidePanel();
+            },
+            () => Assert.Equal(ink, Painted()),
+        };
+        var ran = 0;
+        for (var index = 0; index < steps.Length; index++)
+        {
+            var step = steps[index];
+            app.AddTimeout(TimeSpan.FromMilliseconds(300 + index * 300), () => { step(); ran++; return false; });
+        }
+        app.AddTimeout(TimeSpan.FromMilliseconds(300 + steps.Length * 300), () => { app.RequestStop(); return false; });
+        app.Run(window);
+        Assert.Equal(steps.Length, ran);
+    }
+
+    [Fact]
+    public void Old_reasoning_gives_up_its_text_before_it_can_evict_visible_rows()
+    {
+        using var view = new TgTranscriptView();
+        for (var index = 0; index < 40; index++)
+        {
+            var row = new TgTranscriptRow($"  Thought {index}s", TranscriptStyle.Meta);
+            view.Append(row);
+            view.ReplaceToolRow(view.CommittedRowCount - 1, row, [new string('r', 16_000)]);
+        }
+
+        Assert.False(view.IsHistoryTruncated);
+        Assert.Equal(40, view.Lines.Count);
+        Assert.InRange(view.RetainedCharacterCount, 16_000, TgTranscriptView.MaxThoughtBudget + 2_000);
     }
 
     [Fact]

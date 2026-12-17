@@ -78,7 +78,7 @@ public sealed class MarkdigInlineTests
         var runs = Runs("run " + Tick + "dotnet test" + Tick + " now");
 
         Assert.Equal("run dotnet test now", Text(runs));
-        Assert.Contains(runs, run => run.Text == "dotnet test" && run.Token == TuiToken.Ok);
+        Assert.Contains(runs, run => run.Text == "dotnet test" && run.Token == TuiToken.Code);
     }
 
     [Fact]

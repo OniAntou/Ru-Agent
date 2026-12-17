@@ -935,7 +935,7 @@ public sealed class TuiTranscriptTests
         Assert.DoesNotContain(
             Rows(output),
             row => row.Contains("considering folder scope", StringComparison.Ordinal));
-        Assert.Contains(Rows(output), row => row.Contains("ctrl+o", StringComparison.Ordinal));
+        Assert.Contains(Rows(output), row => row.Contains("Thought 1.2s", StringComparison.Ordinal));
 
         transcript.ToggleExpand();
 

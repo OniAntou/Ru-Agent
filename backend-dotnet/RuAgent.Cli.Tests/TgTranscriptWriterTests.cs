@@ -14,10 +14,9 @@ namespace RuAgent.Cli.Tests;
 public sealed class TgTranscriptWriterTests
 {
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public void Completed_footer_hints_thinking_only_when_the_retained_details_are_thinking(bool reasoning, bool laterDiff)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Completed_footer_is_the_duration_alone_with_or_without_thinking(bool reasoning)
     {
         using IApplication app = Application.Create(); app.Init(DriverRegistry.Names.ANSI);
         using var window = TgChatWindow.Build();
@@ -31,24 +30,13 @@ public sealed class TgTranscriptWriterTests
                 RuAgent.Protocol.Harness.AgentActivityState.Completed,
                 null, null, null, null, null, null, null, 100, "succeeded", null, null, null,
                 Detail: "reported reasoning example"));
-            if (laterDiff) renderer.Transcript.ApplyDiffText(string.Join('\n', Enumerable.Range(0, 100).Select(i => "+line " + i)), 80);
             renderer.Transcript.AppendAssistant("Final answer.");
             renderer.Transcript.EndTurn(TuiTurnOutcome.Completed, null);
-            var footer = window.Transcript.Lines.Last(row => row.Text.TrimStart().StartsWith("✓", StringComparison.Ordinal)).Text;
-            Assert.Contains("0 tools", footer);
-            Assert.Equal(reasoning, footer.Contains("ctrl+o thinking", StringComparison.Ordinal));
+            var footer = window.Transcript.Lines.Last(row => row.Text.Trim().Length > 0).Text;
+            Assert.Matches(@"^  [\d.hms ]+s$", footer);
+            Assert.DoesNotContain(window.Transcript.Lines, row => row.Text.Contains("ctrl+o", StringComparison.Ordinal));
             Assert.DoesNotContain(window.Transcript.Lines, row => row.Text.Contains("reported reasoning example", StringComparison.Ordinal));
-            if (reasoning)
-            {
-                window.Transcript.ToggleExpanded();
-                Assert.True(window.Transcript.IsExpanded);
-                Assert.Contains(window.Transcript.CollapsedRows, row => row.Text.Contains("reported reasoning example", StringComparison.Ordinal));
-            }
-            renderer.BeginTurn();
-            renderer.Transcript.AppendAssistant("Next answer without reasoning.");
-            renderer.Transcript.EndTurn(TuiTurnOutcome.Completed, null);
-            var nextFooter = window.Transcript.Lines.Last(row => row.Text.TrimStart().StartsWith("✓", StringComparison.Ordinal)).Text;
-            Assert.DoesNotContain("ctrl+o thinking", nextFooter);
+            Assert.Equal(reasoning, window.Transcript.WrappedLines.Any(row => row.Text == "  Thought briefly"));
             checkedFooter = true; app.RequestStop(); return false;
         });
         app.Run(window); Assert.True(checkedFooter);
@@ -152,29 +140,54 @@ public sealed class TgTranscriptWriterTests
     }
 
     [Fact]
-    public void ReasoningStaysExpandableWithoutAddingThoughtRowsToTheFeed()
+    public void EachThoughtOpensItsOwnReasoningAndAnEmptyOneTakesNoRow()
     {
         using IApplication app = Application.Create();
         app.Init(DriverRegistry.Names.ANSI);
         using var window = TgChatWindow.Build();
         var writer = new TgTranscriptWriter(app, window.Transcript);
         var renderer = AgentCommands.CreateSessionRenderer(writer);
+        var checkedRows = false;
         app.AddTimeout(TimeSpan.FromMilliseconds(200), () =>
         {
-            window.Transcript.Append("question", TranscriptStyle.User);
-            for (int i = 0; i < 3; i++) renderer.Transcript.ApplyActivity(new RuAgent.Client.AgentActivityModel(
-                "act_reason" + i, RuAgent.Protocol.Harness.AgentActivityKind.Thinking,
-                RuAgent.Protocol.Harness.AgentActivityState.Completed,
-                null, null, null, null, null, null, null, 100, "succeeded", null, null, null,
-                Detail: "reasoning " + i));
-            Assert.Single(window.Transcript.Lines);
-            Assert.Contains(window.Transcript.CollapsedRows, row => row.Text.Contains("reasoning 2"));
-            window.Transcript.ToggleExpanded();
-            Assert.True(window.Transcript.IsExpanded);
+            var view = window.Transcript;
+            view.Append("question", TranscriptStyle.User);
+            void Think(string id, string? detail)
+            {
+                var activity = new RuAgent.Client.AgentActivityModel(
+                    id, RuAgent.Protocol.Harness.AgentActivityKind.Thinking,
+                    RuAgent.Protocol.Harness.AgentActivityState.Started,
+                    null, null, null, null, null, null, null, null, "ok", null, null, null);
+                renderer.Transcript.ApplyActivity(activity);
+                // The step streams its text before the Host closes the thought.
+                renderer.Transcript.AppendAssistant("answer " + id + "\n\n");
+                renderer.Transcript.ApplyActivity(activity with
+                {
+                    State = RuAgent.Protocol.Harness.AgentActivityState.Completed,
+                    DurationMs = 2000, Detail = detail,
+                });
+                renderer.Transcript.Flush();
+            }
+            Think("act_one", "reasoning one");
+            Think("act_two", "reasoning two");
+            Think("act_none", null);
+
+            string[] Visible() => view.WrappedLines.Select(row => row.Text).ToArray();
+            var thoughts = Visible().Select((text, index) => (text, index))
+                .Where(row => row.text.Contains("Thought")).ToArray();
+            Assert.Equal(2, thoughts.Length);
+            Assert.DoesNotContain(Visible(), text => text.Contains("reasoning"));
+            Assert.True(view.ToggleThoughtAt(thoughts[0].index));
+            var open = Visible();
+            Assert.Equal("    reasoning one", open[thoughts[0].index + 1]);
+            Assert.DoesNotContain(open, text => text.Contains("reasoning two"));
+            Assert.False(view.ToggleThoughtAt(Array.FindIndex(open, text => text.Contains("answer act_one"))));
+            checkedRows = true;
             app.RequestStop();
             return false;
         });
         app.Run(window);
+        Assert.True(checkedRows);
     }
     [Fact]
     public void RewindAssistantStep_DropsTheSupersededStepRowsAndKeepsEarlierOnes()
@@ -353,8 +366,7 @@ public sealed class TgTranscriptWriterTests
     }
 
     /// <summary>
-    /// Ctrl+O expands reasoning only. A literal classic affordance from old output is a
-    /// plain row now, even when the renderer still has retained rows to offer.
+    /// A literal classic affordance from old output is a plain row and opens nothing.
     /// </summary>
     [Fact]
     public void ClassicCollapsedAffordance_IsAPlainRowAndCtrlODoesNotExpandIt()
@@ -482,7 +494,7 @@ public sealed class TgTranscriptWriterTests
             Assert.DoesNotContain('\u001b', row.Text);
             Assert.NotNull(row.Spans);
             Assert.Contains(row.Spans!, span => span.Text == "emphasis" && span.Attr.Style == TextStyle.Bold);
-            Assert.Contains(row.Spans!, span => span.Text == "code" && span.Attr == TgPalette.Attr(TuiToken.Ok));
+            Assert.Contains(row.Spans!, span => span.Text == "code" && span.Attr == TgPalette.Attr(TuiToken.Code));
             app.RequestStop();
             return false;
         });
@@ -615,7 +627,7 @@ public sealed class TgTranscriptWriterTests
         Assert.Equal(1, window.Transcript.Lines.Count(r => r.Text.Contains("So du")));
         Assert.NotNull(row.Spans);
         Assert.Contains(row.Spans!, span => span.Text == "0.007347 USD" && span.Attr.Style == TextStyle.Bold);
-        Assert.Contains(row.Spans!, span => span.Text == "models" && span.Attr == TgPalette.Attr(TuiToken.Ok));
+        Assert.Contains(row.Spans!, span => span.Text == "models" && span.Attr == TgPalette.Attr(TuiToken.Code));
     }
 
     /// <summary>Reconciliation of an unpainted reply must not leak raw markdown markers.</summary>

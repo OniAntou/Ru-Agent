@@ -29,7 +29,7 @@ public sealed partial class StructuredTranscriptWorkflowTests
                 var answer = Assert.Single(rows, row => row.Text == "Hello friend in README.md 😀.");
                 Assert.Equal(TranscriptStyle.Prose, answer.Style);
                 Assert.Contains(answer.Spans!, span => span.Text == "friend" && span.Attr.Style == TextStyle.Bold);
-                Assert.Contains(answer.Spans!, span => span.Text == "README.md" && span.Attr.Foreground == TgPalette.ToColor(TuiToken.Ok));
+                Assert.Contains(answer.Spans!, span => span.Text == "README.md" && span.Attr.Foreground == TgPalette.ToColor(TuiToken.Code));
                 Assert.Single(rows, row => row.Text == "  1 │ return 42;");
                 var wrapper = Assert.Single(rows, row => row.Text.Contains("call😀", StringComparison.Ordinal));
                 Assert.Equal(TranscriptStyle.Meta, wrapper.Style);
@@ -130,7 +130,8 @@ public sealed partial class StructuredTranscriptWorkflowTests
             for (var index = 0; index < 100; index++)
                 ui.Writer.AppendPresentation(TranscriptLine.Plain("history " + index));
             ui.Writer.AppendActivityPresentation("detail", TranscriptLine.Plain("✓ Edit file", TranscriptRole.Tool));
-            ui.Writer.RetainDetails(["+DETAIL 😀"]);
+            ui.Writer.AppendActivityPresentation("thought", TranscriptLine.Plain("  Thought 2s", TranscriptRole.Meta));
+            ui.Writer.UpdateActivityPresentation("thought", TranscriptLine.Plain("  Thought 2s", TranscriptRole.Meta), ["+DETAIL 😀"]);
             await ui.OnUi(() => ui.View.ScrollToTop());
             ui.Writer.AppendPresentation(TranscriptLine.Plain("new answer"));
             await ui.OnUi(() =>

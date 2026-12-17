@@ -69,7 +69,7 @@ internal static partial class MarkdigInline
                     Add(runs, literal.Content.ToString(), style);
                     break;
                 case CodeInline code:
-                    Add(runs, code.Content.ToString(), style with { Token = TuiToken.Ok, Bold = false, Dim = false });
+                    Add(runs, code.Content.ToString(), style with { Token = TuiToken.Code, Bold = false, Dim = false });
                     break;
                 case EmphasisInline emphasis:
                     Append(emphasis.FirstChild, runs, StyleFor(emphasis, style));

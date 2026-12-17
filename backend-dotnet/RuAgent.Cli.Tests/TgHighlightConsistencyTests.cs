@@ -52,7 +52,7 @@ public sealed class TgHighlightConsistencyTests
 
     [Theory]
     [InlineData("**140,600**", "140,600", TuiToken.Bright, true)]
-    [InlineData("`README.md`", "README.md", TuiToken.Ok, false)]
+    [InlineData("`README.md`", "README.md", TuiToken.Code, false)]
     [InlineData("[README.md](https://example.test)", "README.md", TuiToken.Brand, false)]
     public void Explicit_markdown_remains_authoritative_in_quotes_and_lists(
         string markup, string text, TuiToken token, bool bold)
@@ -92,7 +92,7 @@ public sealed class TgHighlightConsistencyTests
                 view.Frame = new(0, 0, width, 18);
                 var rows = view.WrappedLines;
                 AssertDataTone(rows);
-                AssertPaint(rows, "config.json", TgPalette.Attr(TuiToken.Ok));
+                AssertPaint(rows, "config.json", TgPalette.Attr(TuiToken.Code));
                 var bright = TgPalette.Attr(TuiToken.Bright);
                 AssertPaint(rows, "240,600", new Attr(bright.Foreground, bright.Background, TextStyle.Bold));
                 AssertPaint(rows, "notes.md", TgPalette.Attr(TuiToken.Brand));
@@ -128,7 +128,7 @@ public sealed class TgHighlightConsistencyTests
             AssertDataTone(view.WrappedLines);
             if (source.Contains("config.json", StringComparison.Ordinal))
             {
-                AssertPaint(view.WrappedLines, "config.json", TgPalette.Attr(TuiToken.Ok));
+                AssertPaint(view.WrappedLines, "config.json", TgPalette.Attr(TuiToken.Code));
                 var bright = TgPalette.Attr(TuiToken.Bright);
                 AssertPaint(view.WrappedLines, "240,600", new Attr(bright.Foreground, bright.Background, TextStyle.Bold));
             }
@@ -137,7 +137,7 @@ public sealed class TgHighlightConsistencyTests
 
     private static void AssertDataTone(IReadOnlyList<TgTranscriptRow> rows)
     {
-        AssertPaint(rows, "README.md", TgPalette.Attr(TuiToken.Brand2));
+        AssertPaint(rows, "README.md", TgPalette.Attr(TuiToken.Ink));
         AssertPaint(rows, "140,600", TgPalette.Attr(TuiToken.Brand));
     }
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 320" role="img" aria-label="Whether Llama 3.1 8B at 64k fits on 8, 12 and 16 GiB cards" font-family="Segoe UI, system-ui, sans-serif"><rect width="880" height="320" rx="16" fill="#101412"/>
+<text x="40" y="48" fill="#eef2f0" font-size="20">Llama 3.1 8B at 64k context: does it fit?</text>
+<g fill="#8b9691" font-size="15" text-anchor="middle"><text x="490" y="100">8 GiB card</text><text x="635" y="100">12 GiB card</text><text x="780" y="100">16 GiB card</text></g>
+<rect x="40" y="120" width="810" height="66" rx="10" fill="#1a201d" stroke="#2e3833"/>
+<rect x="40" y="200" width="810" height="66" rx="10" fill="#1a201d" stroke="#2e3833"/>
+<g fill="#eef2f0" font-size="17"><text x="64" y="149">16-bit cache</text><text x="64" y="229">8-bit cache (q8_0)</text></g>
+<g fill="#8b9691" font-size="13"><text x="64" y="170">4.6 + 8 = about 12.6 GiB</text><text x="64" y="250">4.6 + 4 = about 8.6 GiB</text></g>
+<g font-size="17" text-anchor="middle"><g fill="#e06a4f"><text x="490" y="160">no</text><text x="635" y="160">no</text><text x="490" y="240">no</text></g><g fill="#2fbf71"><text x="780" y="160">yes</text><text x="635" y="240">yes</text><text x="780" y="240">yes</text></g></g>
+<text x="40" y="300" fill="#8b9691" font-size="14">Calculated, before runtime overhead. Confirm on your machine with ollama ps.</text>
+</svg>

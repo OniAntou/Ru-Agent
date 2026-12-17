@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 340" role="img" aria-label="Integrations without and with MCP" font-family="Segoe UI, system-ui, sans-serif"><rect width="880" height="340" rx="16" fill="#101412"/>
+<g fill="#eef2f0" font-size="20" text-anchor="middle"><text x="225" y="48">Without MCP</text><text x="655" y="48">With MCP</text></g>
+<g stroke="#56635d" stroke-width="1.5" fill="none"><path d="M160 110 290 110M160 110 290 180M160 110 290 250M160 180 290 110M160 180 290 180M160 180 290 250M160 250 290 110M160 250 290 180M160 250 290 250"/>
+<path d="M590 110 625 180M590 180H625M590 250 625 180M685 180 720 110M685 180H720M685 180 720 250"/></g>
+<g fill="#1a201d" stroke="#2e3833"><rect x="40" y="84" width="120" height="52" rx="9"/><rect x="40" y="154" width="120" height="52" rx="9"/><rect x="40" y="224" width="120" height="52" rx="9"/><rect x="470" y="84" width="120" height="52" rx="9"/><rect x="470" y="154" width="120" height="52" rx="9"/><rect x="470" y="224" width="120" height="52" rx="9"/></g>
+<g fill="#2d2110" stroke="#e0a030"><rect x="290" y="84" width="120" height="52" rx="9"/><rect x="290" y="154" width="120" height="52" rx="9"/><rect x="290" y="224" width="120" height="52" rx="9"/><rect x="720" y="84" width="120" height="52" rx="9"/><rect x="720" y="154" width="120" height="52" rx="9"/><rect x="720" y="224" width="120" height="52" rx="9"/></g>
+<circle cx="655" cy="180" r="32" fill="#0f2a1d" stroke="#2fbf71"/>
+<g fill="#eef2f0" font-size="15" text-anchor="middle"><text x="100" y="115">Editor</text><text x="100" y="185">Desktop</text><text x="100" y="255">CLI</text><text x="350" y="115">Tracker</text><text x="350" y="185">Database</text><text x="350" y="255">Docs</text><text x="530" y="115">Editor</text><text x="530" y="185">Desktop</text><text x="530" y="255">CLI</text><text x="780" y="115">Tracker</text><text x="780" y="185">Database</text><text x="780" y="255">Docs</text><text x="655" y="185" font-size="13">MCP</text></g>
+<g fill="#8b9691" font-size="14" text-anchor="middle"><text x="225" y="318">9 integrations to write</text><text x="655" y="318">3 clients + 3 servers</text></g>
+</svg>

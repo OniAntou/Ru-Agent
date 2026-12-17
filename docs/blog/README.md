@@ -1,8 +1,12 @@
 # Ru blog
 
-Notes on building and using Ru, a local-first coding agent for Windows. Posts may show ads; see the
-[website privacy policy](../privacy.md).
+Notes on coding with AI agents, running models, and building Ru, a local-first coding agent for
+Windows. Posts may show ads; see the [website privacy policy](../privacy.md).
 
+- [Prompt injection, for people who let an AI run commands](prompt-injection-coding-agents.md) (18 December 2026)
+- [What is MCP, and do you actually need it?](what-is-mcp.md) (18 December 2026)
+- [Why coding with AI burns so many tokens, and how to pay for fewer](cut-ai-coding-api-costs.md) (18 December 2026)
+- [Will this model fit on my GPU? The math for local LLMs](will-this-model-fit-on-my-gpu.md) (18 December 2026)
 - [Your first 10 minutes with a coding agent on Windows](your-first-10-minutes-with-ru.md) (17 December 2026)
 - [We built a sandbox for our coding agent, then removed it](why-we-removed-our-sandbox.md) (17 December 2026)
 - [What happens when your coding agent runs out of context](when-the-context-window-fills-up.md) (17 December 2026)

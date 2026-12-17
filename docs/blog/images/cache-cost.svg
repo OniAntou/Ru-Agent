@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" role="img" aria-label="Input cost of the same task with and without caching" font-family="Segoe UI, system-ui, sans-serif"><rect width="880" height="300" rx="16" fill="#101412"/>
+<text x="40" y="52" fill="#eef2f0" font-size="20">Same task, same 780,000 input tokens</text>
+<text x="40" y="111" fill="#8b9691" font-size="16">No cache</text>
+<rect x="150" y="84" width="600" height="42" rx="8" fill="#e0a030"/>
+<text x="766" y="112" fill="#eef2f0" font-size="19">$2.34</text>
+<text x="40" y="191" fill="#8b9691" font-size="16">Cached</text>
+<rect x="150" y="164" width="110" height="42" rx="8" fill="#2fbf71"/>
+<text x="276" y="192" fill="#eef2f0" font-size="19">$0.43</text>
+<text x="40" y="262" fill="#8b9691" font-size="14">Arithmetic, not a measurement: $3 per million tokens, 1.25x cache writes, 0.1x reads, every prefix hit. Output not included.</text>
+</svg>

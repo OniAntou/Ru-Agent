@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" role="img" aria-label="One MCP tool call from start to finish" font-family="Segoe UI, system-ui, sans-serif"><rect width="880" height="400" rx="16" fill="#101412"/>
+<g fill="#1a201d" stroke="#2e3833"><rect x="40" y="30" width="170" height="50" rx="10"/><rect x="250" y="30" width="170" height="50" rx="10"/><rect x="460" y="30" width="170" height="50" rx="10"/><rect x="670" y="30" width="170" height="50" rx="10"/></g>
+<g fill="#eef2f0" font-size="17" text-anchor="middle"><text x="125" y="61">Model</text><text x="335" y="61">AI app (host)</text><text x="545" y="61">MCP server</text><text x="755" y="61">Issue tracker</text></g>
+<g stroke="#2e3833" stroke-dasharray="4 5"><path d="M125 80V370M335 80V370M545 80V370M755 80V370"/></g>
+<g stroke="#2fbf71" stroke-width="2" fill="none"><path d="M125 130H329m-9-6 9 6-9 6"/><path d="M335 200H539m-9-6 9 6-9 6"/><path d="M545 240H749m-9-6 9 6-9 6"/></g>
+<g stroke="#e0a030" stroke-width="2" fill="none"><path d="M755 290H551m9-6-9 6 9 6"/><path d="M545 320H341m9-6-9 6 9 6"/><path d="M335 350H131m9-6-9 6 9 6"/></g>
+<g fill="#eef2f0" font-size="13" text-anchor="middle"><text x="230" y="118">"call get_issue(42)"</text><text x="440" y="188">tools/call</text><text x="650" y="228">GET /issues/42</text><text x="650" y="278">JSON</text><text x="440" y="308">result</text><text x="230" y="338">text in context</text></g>
+<rect x="265" y="146" width="140" height="32" rx="16" fill="#0f2a1d" stroke="#2fbf71"/>
+<text x="335" y="167" fill="#eef2f0" font-size="13" text-anchor="middle">allowed?</text>
+</svg>

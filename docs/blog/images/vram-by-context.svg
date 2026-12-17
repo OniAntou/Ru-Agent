@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420" role="img" aria-label="Video memory for Llama 3.1 8B at four context lengths" font-family="Segoe UI, system-ui, sans-serif"><rect width="880" height="420" rx="16" fill="#101412"/>
+<text x="40" y="48" fill="#eef2f0" font-size="20">Llama 3.1 8B: weights + 16-bit KV cache</text>
+<g font-size="15"><rect x="40" y="70" width="16" height="16" rx="4" fill="#2fbf71"/><text x="66" y="83" fill="#8b9691">weights, 4.6 GiB</text><rect x="220" y="70" width="16" height="16" rx="4" fill="#e0a030"/><text x="246" y="83" fill="#8b9691">KV cache</text></g>
+<g fill="#8b9691" font-size="16"><text x="40" y="159">4k</text><text x="40" y="219">16k</text><text x="40" y="279">32k</text><text x="40" y="339">64k</text></g>
+<g fill="#2fbf71"><rect x="100" y="132" width="207" height="40"/><rect x="100" y="192" width="207" height="40"/><rect x="100" y="252" width="207" height="40"/><rect x="100" y="312" width="207" height="40"/></g>
+<g fill="#e0a030"><rect x="307" y="132" width="22.5" height="40"/><rect x="307" y="192" width="90" height="40"/><rect x="307" y="252" width="180" height="40"/><rect x="307" y="312" width="360" height="40"/></g>
+<g fill="#eef2f0" font-size="16"><text x="342" y="158">5.1 GiB</text><text x="409" y="218">6.6 GiB</text><text x="499" y="278">8.6 GiB</text><text x="679" y="338">12.6 GiB</text></g>
+<path d="M640 110V372" stroke="#e06a4f" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="650" y="122" fill="#e06a4f" font-size="14">12 GiB card</text>
+<text x="40" y="398" fill="#8b9691" font-size="14">Calculated. Runtime overhead and what Windows already uses are not included.</text>
+</svg>

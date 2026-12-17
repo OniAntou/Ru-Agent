@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 500" role="img" aria-label="The lethal trifecta" font-family="Segoe UI, system-ui, sans-serif"><rect width="880" height="500" rx="16" fill="#101412"/>
+<g fill-opacity=".16" stroke-width="2"><circle cx="340" cy="190" r="150" fill="#2fbf71" stroke="#2fbf71"/><circle cx="540" cy="190" r="150" fill="#e0a030" stroke="#e0a030"/><circle cx="440" cy="335" r="150" fill="#e06a4f" stroke="#e06a4f"/></g>
+<g fill="#eef2f0" font-size="19" text-anchor="middle"><text x="285" y="145">Private</text><text x="285" y="170">data</text><text x="597" y="145">Untrusted</text><text x="597" y="170">content</text><text x="440" y="400">External</text><text x="440" y="425">communication</text></g>
+<g fill="#8b9691" font-size="13" text-anchor="middle"><text x="285" y="198">keys, code, files</text><text x="597" y="198">issues, web pages</text><text x="440" y="451">curl, git push, fetch</text></g>
+<g fill="#ffffff" font-size="16" font-weight="600" text-anchor="middle"><text x="440" y="232">data can</text><text x="440" y="254">be stolen</text></g>
+</svg>

@@ -14,7 +14,7 @@ public sealed partial class AgentRunCoordinatorTests
     [InlineData("process_exit_nonzero")]
     [InlineData("executable_not_found")]
     [InlineData("edit_no_match")]
-    public async Task Tool_failure_recovery_retracts_the_rejected_reply_before_the_next_answer(string code)
+    public async Task Tool_failure_recovery_keeps_the_held_reply_visible_before_the_next_answer(string code)
     {
         var context = new FixedContextSource(
             ModelContextEntry.Assistant("previous-step", 1, ToolStep()),
@@ -40,11 +40,14 @@ public sealed partial class AgentRunCoordinatorTests
         context.Add(ModelContextEntry.Text("recovery-note", 3, ModelContextRole.System,
             Encoding.UTF8.GetString(note.Plaintext.Span)));
 
-        var rejected = observed.Where(frame => frame.Kind == TransientFrameKind.AssistantDelta).ToArray();
-        Assert.True(rejected.Last().IsReset, "Recovery left the rejected answer visible before retrying.");
-        Assert.All(rejected, frame => Assert.Equal(rejected[0].ModelStepId, frame.ModelStepId));
-        Assert.True(rejected.Last().Sequence > rejected[^2].Sequence);
-        Assert.Single(activities.Activities, activity => activity.Kind == AgentActivityKind.Retry);
+        // ADR 0074: the reply the user already read is not erased. It settles as narration and
+        // the run continues below it; no retry row claims that something failed.
+        var held = observed.Where(frame => frame.Kind == TransientFrameKind.AssistantDelta).ToArray();
+        Assert.DoesNotContain(held, frame => frame.IsReset);
+        Assert.All(held, frame => Assert.Equal(held[0].ModelStepId, frame.ModelStepId));
+        Assert.DoesNotContain(activities.Activities, activity => activity.Kind == AgentActivityKind.Retry);
+        Assert.Equal("The command returned an error.", Assert.Single(activities.Activities,
+            activity => activity.Kind == AgentActivityKind.Narration).Detail);
 
         var reported = await coordinator.RunOneStepAsync(RunId(), default);
         Assert.Equal(HarnessRunState.Failed, reported.Run.State);
@@ -57,8 +60,9 @@ public sealed partial class AgentRunCoordinatorTests
             var id = frame.ModelStepId!.Value;
             visible[id] = frame.IsReset ? "" : visible.GetValueOrDefault(id, "") + frame.Content;
         }
-        Assert.Equal("", visible[rejected[0].ModelStepId!.Value]);
-        Assert.Equal("[BLOCKED] The command failed.", Assert.Single(visible.Values, value => value.Length > 0));
+        Assert.Equal("The command returned an error.", visible[held[0].ModelStepId!.Value]);
+        Assert.Equal("[BLOCKED] The command failed.",
+            Assert.Single(visible, pair => pair.Key != held[0].ModelStepId!.Value).Value);
     }
 
     [Fact]

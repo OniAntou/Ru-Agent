@@ -394,8 +394,9 @@ public sealed class AgentRunActivitiesTests
             Array.Empty<ModelToolCall>(),
             AssistantFinishReason.Stop,
             0));
-        // The open task item holds the first "done" once; the retracted reply is never
-        // persisted, so this repeat is the single final text the transcript shows.
+        // The open task item holds the first "done" once. The held reply stays visible
+        // (ADR 0074), so replay shows it as narration before this final text, as the
+        // live view did.
         steps.Enqueue(new AssistantStep(
             "done",
             Array.Empty<ModelToolCall>(),
@@ -426,7 +427,7 @@ public sealed class AgentRunActivitiesTests
             .Where(entry => entry.GetProperty("kind").GetString() == "text")
             .Select(entry => entry.GetProperty("text").GetString())
             .ToArray();
-        Assert.Equal(new[] { "checking the plan", "done" }, texts);
+        Assert.Equal(new[] { "checking the plan", "done", "done" }, texts);
 
         var activityIds = new HashSet<string>(
             activities.Select(activity => activity.GetProperty("activity_id").GetString()!),

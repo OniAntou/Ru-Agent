@@ -35,7 +35,7 @@ public sealed partial class AgentRunCoordinatorTests
         Assert.Equal("unverified_source_edit", note.SafeCode);
         Assert.Contains(commit.Events, item =>
             item.Kind == HarnessEventKind.ModelStepCompleted
-            && item.SafeCode == "unverified_source_edit_advised");
+            && item.SafeCode == "unverified_source_edit_held");
         Assert.Empty(store.Commits.SelectMany(item => item.ConversationOutbox));
 
         AppendNote(source, commit.Payloads, sequence: 3);

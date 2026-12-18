@@ -33,7 +33,7 @@ public sealed partial class AgentRunCoordinatorTests
             Assert.Equal(HarnessRunState.Running, held.Run.State);
             var commit = store.Commits.Last();
             Assert.Contains(commit.Events, e => e.Kind == HarnessEventKind.ModelStepCompleted
-                && e.SafeCode == "unverified_after_tool_failure_advised");
+                && e.SafeCode == "unverified_after_tool_failure_held");
             var notePayload = Assert.Single(commit.Payloads, p => p.Kind == HarnessPayloadKind.ModelContextNote);
             Assert.Equal(AgentRecoveryNotes.BuildUnverifiedNote("process_exit_nonzero", verificationBound: true),
                 Encoding.UTF8.GetString(notePayload.Plaintext.Span));
@@ -116,7 +116,7 @@ public sealed partial class AgentRunCoordinatorTests
         var commit = store.Commits.Last();
         Assert.Equal("unverified_source_edit",
             Assert.Single(commit.Events, item => item.Kind == HarnessEventKind.RunNoteAdded).SafeCode);
-        Assert.DoesNotContain(commit.Events, item => item.SafeCode == "unverified_after_tool_failure_advised");
+        Assert.DoesNotContain(commit.Events, item => item.SafeCode == "unverified_after_tool_failure_held");
         AppendNote(source, commit.Payloads, sequence: 5);
 
         var final = await coordinator.RunOneStepAsync(RunId(), CancellationToken.None);

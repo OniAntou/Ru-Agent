@@ -28,7 +28,7 @@ public sealed partial class HeadlessCodingLoopTests
         Assert.Null(run.TerminalErrorCode);
         var events = await ReadEventsAsync(client, runId);
         Assert.Equal(AgentRecoveryNotes.MaximumUnverifiedNotes, events.Count(e =>
-            e.GetProperty("safe_summary").GetString() == "unverified_after_tool_failure_advised"));
+            e.GetProperty("safe_summary").GetString() == "unverified_after_tool_failure_held"));
         Assert.DoesNotContain(events, e => e.GetProperty("safe_summary").GetString() == "blocked_report");
     }
 
@@ -49,7 +49,7 @@ public sealed partial class HeadlessCodingLoopTests
         Assert.Equal(HarnessRunState.Failed, run!.State);
         Assert.Equal("expected_exit_mismatch", run.TerminalErrorCode);
         var events = await ReadEventsAsync(client, runId);
-        Assert.DoesNotContain(events, e => e.GetProperty("safe_summary").GetString() == "unverified_after_tool_failure_advised");
+        Assert.DoesNotContain(events, e => e.GetProperty("safe_summary").GetString() == "unverified_after_tool_failure_held");
         var reportEvent = Assert.Single(events, e => e.GetProperty("event_type").GetString() == "model.step_completed"
             && e.GetProperty("safe_summary").GetString() == "blocked_report");
         var payloadId = reportEvent.GetProperty("payload_ref").GetString();

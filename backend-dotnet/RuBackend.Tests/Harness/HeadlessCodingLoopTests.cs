@@ -317,7 +317,7 @@ public sealed partial class HeadlessCodingLoopTests
         Assert.Equal("completed", await GetStatusAsync(client, runId));
         var events = await ReadEventsAsync(client, runId);
         Assert.Equal(AgentRecoveryNotes.MaximumUnverifiedNotes, events.Count(e =>
-            e.GetProperty("safe_summary").GetString() == "unverified_after_tool_failure_advised"));
+            e.GetProperty("safe_summary").GetString() == "unverified_after_tool_failure_held"));
         Assert.Equal(2, events.Count(e => e.GetProperty("event_type").GetString() == "tool.execution_completed"));
         Assert.Contains(events, e => e.GetProperty("event_type").GetString() == "tool.execution_completed"
             && e.GetProperty("safe_summary").GetString() == "process_exit_nonzero");

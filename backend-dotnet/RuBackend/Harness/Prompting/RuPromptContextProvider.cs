@@ -281,8 +281,10 @@ public sealed partial class RuPromptContextProvider : ISystemPromptContextProvid
         var machineSnapshot = MachineSnapshotReference();
         var runState = await BuildRunStateReferenceAsync(run, modelContext, cancellationToken).ConfigureAwait(false);
         var verification = modelContext.VerificationEvidence.DescribePending();
+        // What would still hold a final reply, said before the model writes one (ADR 0074).
+        var beforeFinish = RuAgent.Harness.Core.Completion.CompletionObligations.Describe(modelContext);
         var reservedReferences = (workspaceActivity is null ? 0 : 1) + (backgroundTasks is null ? 0 : 1)
-            + (verification is null ? 0 : 1) + (workspaceSnapshot is null ? 0 : 1)
+            + (verification is null ? 0 : 1) + (beforeFinish is null ? 0 : 1) + (workspaceSnapshot is null ? 0 : 1)
             + (machineSnapshot is null ? 0 : 1) + (runState is null ? 0 : 1);
         var maximumResultReferences = ToolResultReferenceBudget - reservedReferences;
         var hasOmittedResults = toolResults.Count > maximumResultReferences;
@@ -338,6 +340,8 @@ public sealed partial class RuPromptContextProvider : ISystemPromptContextProvid
             references.Add(backgroundTasks);
         if (verification is not null)
             references.Add(new PromptReference("verification_state", "receipt-backed outstanding checks", verification));
+        if (beforeFinish is not null && TryCreateReference("before_finish", "host completion checks still open", beforeFinish) is { } finish)
+            references.Add(finish);
 
         // The reservation above is arithmetic, not a guarantee: a third source of
         // references added later could overflow the Core bound. Degrade instead of

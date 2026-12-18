@@ -23,6 +23,38 @@ public sealed partial class RuPromptContextProviderTests
     }
 
     [Fact]
+    public async Task An_unverified_source_edit_is_named_in_before_finish_until_a_check_runs()
+    {
+        // ADR 0074: what would hold a final reply is said before the model writes one.
+        using var fixture = RuInstructionLoaderTestsRoot.Create();
+        var provider = new RuPromptContextProvider(fixture.Root, new RuInstructionLoader(localApplicationDataRoot: fixture.Root),
+            new StubSettingsStore(Settings()), new FixedTimeProvider(DateTimeOffset.UnixEpoch));
+        var edit = ToolBatch(1, "edit-1", "edit_file", """{"path":"src/a.cs","edits":[]}""", "{}");
+        var check = ToolBatch(3, "check-3", "bash",
+            """{"mode":"shell","script":"dotnet test","purpose":"verification"}""", """{"exit_code":0}""");
+
+        var edited = await provider.BuildAsync(TestRun(), new ModelContextSnapshot(edit, Array.Empty<byte>()), default);
+        var verified = await provider.BuildAsync(TestRun(),
+            new ModelContextSnapshot(edit.Concat(check).ToArray(), Array.Empty<byte>()), default);
+
+        var reminder = Assert.Single(edited.RuntimeContext.References, reference => reference.Kind == "before_finish");
+        Assert.Contains("purpose=verification", reminder.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain(verified.RuntimeContext.References, reference => reference.Kind == "before_finish");
+    }
+
+    private static ModelContextEntry[] ToolBatch(long sequence, string id, string tool, string args, string content)
+    {
+        using var json = JsonDocument.Parse(args);
+        var call = new ModelToolCall(id, tool, "1.0.0", json.RootElement.Clone());
+        var receipt = new ToolExecutionReceipt(new ExecutionId("exec_" + new string('a', 32)),
+            new ToolCallId("call_" + new string('b', 32)), ToolExecutionOutcome.Succeeded, "ok", null, false,
+            providerCallId: id);
+        return [ModelContextEntry.Assistant("assistant-" + id, sequence,
+                new AssistantStep(null, [call], AssistantFinishReason.ToolCalls, 1)),
+            ModelContextEntry.ToolResult("result-" + id, sequence + 1, receipt, content)];
+    }
+
+    [Fact]
     public async Task Full_runtime_retains_scope_diagnostics_and_an_explicit_omission_notice()
     {
         using var fixture = RuInstructionLoaderTestsRoot.Create();

@@ -893,7 +893,7 @@ After the refresh, for a step without tool calls:
   error code is the failed receipt's or verification's code, or `model_reported_blocker`.
 - R4c `unverified_advice`: a failed receipt or an outstanding declared check is held with a
   code-aware note while `unverified_after_tool_failure` notes remain. The cap is three per run,
-  shared by tool-failure and verification holds.
+  shared by tool-failure and verification holds. The held reply stays visible (see below).
 - R4d `verification_advisory_complete`: once those notes are spent, a verification-bound failure
   completes the run with state `unverified`. Blank text is not a completion and falls through to R8.
 - R4e `tool_failure_fail`: once those notes are spent, a failed tool receipt with no verification
@@ -914,6 +914,24 @@ After the refresh, for a step without tool calls:
 
 R5 to R7 and R10 are one-time advice and never fail a run. The per-kind caps are listed under
 [Recovery Note](#recovery-note).
+
+A reply held by R4c, R5, R6, R7 or R10 is never erased ([ADR 0074](../adr/0074-completion-checks-are-said-before-the-final-reply.md)).
+Its streamed text is not reset: the step commits with model-step safe code `<kind>_held`
+instead of `<kind>_advised`, its assistant payload is readable by the client (and, for R10,
+also model context as before) so replay shows it, and it settles as a narration row instead of
+a retry row. The run continues below it. Held replies other than R10's stay out of model
+history, so the guards that look back past recovery notes to the last tool result read the same
+entries. R1, R8, R4e and the repetition guard still retract: their text is unusable, or the run
+fails on it.
+
+The same conditions are said before the model writes a final reply. Each prompt carries a
+`before_finish` runtime reference (`CompletionObligations`) listing what R4c (for a failed tool
+call that is not verification evidence), R5, R6 and R7 would hold a reply for, with the same
+guards and unspent note budgets, so a line disappears exactly when its hold would no longer
+apply. Outstanding declared checks stay in the `verification_state` reference. For R4c, R5
+and R6 a model that acts on the reminder (repairs or reports `[BLOCKED]`, runs the check or
+declares `[UNVERIFIED]`, closes its todos) is not held. Nothing the model does clears R7 or
+R10 before their one note is issued, so those holds still fire once; their reply stays visible.
 
 ## Recovery Note
 
@@ -964,7 +982,7 @@ file restoration and terminal commands never set it. A launched
 `purpose=verification` check clears it; a failing one stays on the outstanding-check
 path. While a declared check is outstanding, that path decides and the hold stays
 silent. Otherwise the first non-empty final text is held once per run: its streamed
-text is retracted and a durable `unverified_source_edit` note asks for a
+text stays visible and a durable `unverified_source_edit` note asks for a
 `purpose=verification` build or test of the request's requirements, fixes for any
 failure, and a statement of any untested requirement. If nothing applicable can run,
 the model finishes again and says so. A model that already knows this can start its
@@ -973,7 +991,7 @@ is not held, keeps the marker in its visible text, and still completes with summ
 verification `unverified`. The marker waives only this hold. A later final reply is not held again, and a
 model that ignores the note still completes, with summary verification
 `unverified`. The condition is projected from original receipts, so it survives
-compaction and restart. Model step safe code `unverified_source_edit_advised`; note
+compaction and restart. Model step safe code `unverified_source_edit_held`; note
 safe code `unverified_source_edit`. Empty final replies keep their existing recovery.
 
 Two more one-time holds follow it, in this order, on a non-empty final text reply that
@@ -988,16 +1006,16 @@ source-edit note was never issued, and the latest list is not fully completed. I
 re-read the request and the changed code, confirm each explicit requirement is met and
 exercised by a check, fix any gap and rerun the affected `purpose=verification` check,
 then name any requirement left unchecked. A fully completed list skips this review.
-Model step safe codes are `open_todos_advised` and
-`completion_review_advised`; note safe codes are `open_todos` and `completion_review`.
-Each hold retracts the streamed text, and a later final reply is not held by the same
+Model step safe codes are `open_todos_held` and
+`completion_review_held`; note safe codes are `open_todos` and `completion_review`.
+Each hold keeps the streamed text visible, and a later final reply is not held by the same
 hold again. A coding run with source edits therefore normally takes one extra model step
 (`unverified_source_edit` or `completion_review`, never both), and an open checklist can
 add one more.
 
 Streamed text remains provisional until the Harness accepts the step. When a
-step is suppressed (failed-tool recovery, the source-edit hold, the checklist holds,
-rejected repeated calls, unusable or empty output), the Harness retracts that step's
+step is suppressed (rejected repeated calls, an exhausted failed-tool recovery,
+unusable or empty output), the Harness retracts that step's
 text through the existing
 `assistant.delta` reset before publishing recovery feedback or starting another
 step. Retraction follows redaction completion so buffered tails cannot reappear.

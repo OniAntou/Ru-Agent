@@ -40,6 +40,10 @@ internal enum StepDecisionKind
 /// <param name="RetractStreamedText">True when streamed prose must be retracted before the commit.</param>
 /// <param name="PriorNoteCount">Notes of the held kind already in the context; the retry activity counts from it.</param>
 /// <param name="RetainAssistantContext">A held commentary step stays in model history instead of audit-only.</param>
+/// <param name="KeepReplyVisible">
+/// A completed reply held for a completion check stays on screen and in replay as narration
+/// (ADR 0074): the run continues below it instead of erasing it and showing a retry.
+/// </param>
 internal sealed record StepDecision(
     StepDecisionKind Kind,
     string RuleName,
@@ -49,4 +53,5 @@ internal sealed record StepDecision(
     AgentRecoveryKind? NoteKind = null,
     string? NoteText = null,
     int PriorNoteCount = 0,
-    bool RetainAssistantContext = false);
+    bool RetainAssistantContext = false,
+    bool KeepReplyVisible = false);

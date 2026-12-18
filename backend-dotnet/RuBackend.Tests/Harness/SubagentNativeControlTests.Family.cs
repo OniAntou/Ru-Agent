@@ -92,7 +92,7 @@ public sealed partial class SubagentNativeControlTests
         var heldEvents = new List<HarnessEvent>();
         await foreach (var envelope in storage.EventStore.ReadEventsAsync(root.RunId, 0, default)) heldEvents.Add(envelope.Event);
         Assert.Single(heldEvents, e => e.Kind == "run.note_added" && e.SafeCode == "unverified_source_edit");
-        Assert.Contains(heldEvents, e => e.Kind == "model.step_completed" && e.SafeCode == "unverified_source_edit_advised");
+        Assert.Contains(heldEvents, e => e.Kind == "model.step_completed" && e.SafeCode == "unverified_source_edit_held");
         Assert.Equal(HarnessRunState.WaitingHistory, (await coordinator.RunOneStepAsync(root.RunId, default)).Run.State);
         var dispatcher = new AgentConversationOutboxDispatcher(new(storage.Options), storage.PayloadStore, sessions,
             new HarnessModelContextBootstrapper(sessions, storage.PayloadStore, new CryptographicIdGenerator(), TimeProvider.System),

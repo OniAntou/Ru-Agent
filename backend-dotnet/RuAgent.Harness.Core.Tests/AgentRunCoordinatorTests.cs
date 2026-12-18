@@ -812,7 +812,9 @@ public sealed partial class AgentRunCoordinatorTests
         var assistantPayload = Assert.Single(
             commit.Payloads,
             payload => payload.Kind == HarnessPayloadKind.AssistantStep);
-        Assert.Equal(HarnessPayloadAudience.InternalOnly, assistantPayload.Audience);
+        // ADR 0074: the held reply stays readable by the client (replay shows it as narration)
+        // and stays out of model history, so the look-back guards see the same context.
+        Assert.Equal(HarnessPayloadAudience.AuthenticatedClient, assistantPayload.Audience);
         var notePayload = Assert.Single(
             commit.Payloads,
             payload => payload.Kind == HarnessPayloadKind.ModelContextNote);
@@ -824,18 +826,17 @@ public sealed partial class AgentRunCoordinatorTests
 
         Assert.Contains(commit.Events, item =>
             item.Kind == HarnessEventKind.ModelStepCompleted
-            && item.SafeCode == "unverified_after_tool_failure_advised");
+            && item.SafeCode == "unverified_after_tool_failure_held");
         Assert.Contains(commit.Events, item =>
             item.Kind == HarnessEventKind.RunNoteAdded
             && item.SafeCode == "unverified_after_tool_failure"
             && item.PayloadId == notePayload.PayloadId);
         Assert.DoesNotContain(commit.Events, item => item.Kind == HarnessEventKind.RunFailed);
 
-        var retry = Assert.Single(
+        Assert.DoesNotContain(activities.Activities, activity => activity.Kind == AgentActivityKind.Retry);
+        Assert.Equal("I succeeded in running the command!", Assert.Single(
             activities.Activities,
-            activity => activity.Kind == AgentActivityKind.Retry);
-        Assert.Equal(1, retry.Count);
-        Assert.Equal("unverified_after_tool_failure", retry.SafeCode);
+            activity => activity.Kind == AgentActivityKind.Narration).Detail);
     }
 
     [Fact]
@@ -947,7 +948,7 @@ public sealed partial class AgentRunCoordinatorTests
             {
                 Assert.Contains(commit.Events, item =>
                     item.Kind == HarnessEventKind.ModelStepCompleted
-                    && item.SafeCode == "unverified_after_tool_failure_advised");
+                    && item.SafeCode == "unverified_after_tool_failure_held");
             }
 
             Assert.Contains(commit.Events, item =>

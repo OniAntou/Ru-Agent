@@ -77,6 +77,11 @@ reply. It waives nothing else: outstanding checks, open todos, the completion re
 the advisor recommendation still apply, and the summary label (decision 6) still comes
 from receipts, so such a run is reported as `unverified`.
 
+Amendment (2026-12-18, [ADR 0074](0074-completion-checks-are-said-before-the-final-reply.md)):
+the holds this ADR defines are also said before the final reply, in a `before_finish` runtime
+reference, and a held reply is no longer erased: it stays visible as narration with step code
+`<kind>_held`. Notes, budgets and terminal outcomes are unchanged.
+
 ## Consequences
 
 Positive:

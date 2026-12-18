@@ -470,6 +470,9 @@ A model step the host suppresses for recovery (`model.step_completed` with an
 Terminal.Gui transcript drops the rows that step painted and the turn-end gap check
 stands down for such a turn, so the model's re-answer cannot read as the same answer
 printed twice and suppressed prose is never reprinted by the recovery.
+A reply held for a completion check (`*_held`, ADR 0074) is different: it is not
+reset, its payload is client-readable, and it settles as narration, so every
+client keeps it on screen and replay shows it.
 Once the SSE feed emits `final_snapshot`, WinUI treats that terminal status as
 authoritative if a follow-up `GET` races host shutdown or restart. A late
 history/outbox failure after visible assistant deltas does not append a generic

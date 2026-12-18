@@ -13,7 +13,7 @@ public sealed partial class HeadlessCodingLoopTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Failed_tool_recovery_retracts_prose_on_both_live_subscriptions(bool terminal)
+    public async Task Failed_tool_recovery_keeps_held_prose_on_both_live_subscriptions(bool terminal)
     {
         using var workspace = GitWorkspace.Create();
         var call = terminal
@@ -37,7 +37,7 @@ public sealed partial class HeadlessCodingLoopTests
         Assert.Equal("failed", await GetStatusAsync(client, runId));
         var events = await ReadEventsAsync(client, runId);
         Assert.Contains(events, item => item.GetProperty("event_type").GetString() == "tool.execution_completed");
-        Assert.Contains(events, item => item.GetProperty("safe_summary").GetString() == "unverified_after_tool_failure_advised");
+        Assert.Contains(events, item => item.GetProperty("safe_summary").GetString() == "unverified_after_tool_failure_held");
 
         foreach (var subscription in new[] { desktop, tui })
         {
@@ -53,10 +53,12 @@ public sealed partial class HeadlessCodingLoopTests
                 replies[delta.ModelStepId] = delta.IsReset ? ""
                     : replies.GetValueOrDefault(delta.ModelStepId, "") + delta.Text;
             }
-            Assert.Equal(1, resetCount);
-            Assert.Equal("[BLOCKED] The tool returned an expected test error.",
-                string.Concat(replies.Values));
-            Assert.DoesNotContain("PROVISIONAL", string.Concat(replies.Values));
+            // ADR 0074: the held reply is not erased on either subscription; the blocker
+            // report follows it as the run's own step.
+            Assert.Equal(0, resetCount);
+            Assert.Equal(
+                ["PROVISIONAL test-error summary.", "[BLOCKED] The tool returned an expected test error."],
+                replies.Values.Where(text => text.Length > 0).ToArray());
         }
     }
 

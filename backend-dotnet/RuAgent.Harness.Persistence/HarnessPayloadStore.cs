@@ -127,10 +127,13 @@ public sealed partial class HarnessPayloadStore
                 HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
                 new HashSet<HarnessPayloadEncoding> { HarnessPayloadEncoding.Json },
                 // Final/tool replies are client-readable; unusable output is audit-only;
-                // phased commentary is replayable model context without a final reply.
+                // phased commentary is replayable model context without a final reply;
+                // a reply held for a completion check stays readable by the client
+                // without entering model history (ADR 0074).
                 AdditionalAudiences: new HashSet<HarnessPayloadAudience>
                 {
                     HarnessPayloadAudience.InternalOnly, HarnessPayloadAudience.ModelContext,
+                    HarnessPayloadAudience.AuthenticatedClient,
                 }),
             [HarnessPayloadKind.ModelContextBase] = new(
                 4 * 1024 * 1024,

@@ -37,7 +37,7 @@ public sealed partial class AgentRunCoordinatorTests
         Assert.Equal("open_todos", note.SafeCode);
         Assert.Contains(commit.Events, item =>
             item.Kind == HarnessEventKind.ModelStepCompleted
-            && item.SafeCode == "open_todos_advised");
+            && item.SafeCode == "open_todos_held");
         Assert.Empty(store.Commits.SelectMany(item => item.ConversationOutbox));
         AppendNote(source, commit.Payloads, sequence: 7);
         AppendEntries(source, TodoWriteEntries(8, "todo-8", CompletedTodoList));
@@ -79,7 +79,7 @@ public sealed partial class AgentRunCoordinatorTests
         Assert.Equal("completion_review", note.SafeCode);
         Assert.Contains(commit.Events, item =>
             item.Kind == HarnessEventKind.ModelStepCompleted
-            && item.SafeCode == "completion_review_advised");
+            && item.SafeCode == "completion_review_held");
         Assert.Empty(store.Commits.SelectMany(item => item.ConversationOutbox));
         AppendNote(source, commit.Payloads, sequence: 7);
 

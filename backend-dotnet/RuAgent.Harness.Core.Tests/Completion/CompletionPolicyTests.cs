@@ -176,7 +176,8 @@ public sealed class CompletionPolicyTests
 
         AssertHold(decision, "R4c.unverified_advice", AgentRecoveryKind.UnverifiedAfterToolFailure,
             AgentRecoveryNotes.BuildUnverifiedNote("edit_no_match"));
-        Assert.True(decision.RetractStreamedText);
+        Assert.False(decision.RetractStreamedText);
+        Assert.True(decision.KeepReplyVisible);
         Assert.Equal(0, decision.PriorNoteCount);
     }
 
@@ -187,7 +188,8 @@ public sealed class CompletionPolicyTests
 
         AssertHold(decision, "R4c.unverified_advice", AgentRecoveryKind.UnverifiedAfterToolFailure,
             VerificationNote("expected_exit_mismatch"));
-        Assert.True(decision.RetractStreamedText);
+        Assert.False(decision.RetractStreamedText);
+        Assert.True(decision.KeepReplyVisible);
         Assert.Equal(0, decision.PriorNoteCount);
     }
 
@@ -275,7 +277,8 @@ public sealed class CompletionPolicyTests
 
         AssertHold(decision, "R5.unverified_source_edit", AgentRecoveryKind.UnverifiedSourceEdit,
             AgentRecoveryNotes.BuildUnverifiedSourceEditNote());
-        Assert.True(decision.RetractStreamedText);
+        Assert.False(decision.RetractStreamedText);
+        Assert.True(decision.KeepReplyVisible);
     }
 
     [Fact]
@@ -339,7 +342,8 @@ public sealed class CompletionPolicyTests
 
         AssertHold(decision, "R6.open_todos", AgentRecoveryKind.OpenTodos,
             AgentRecoveryNotes.BuildOpenTodosNote(new[] { "write the parser" }));
-        Assert.True(decision.RetractStreamedText);
+        Assert.False(decision.RetractStreamedText);
+        Assert.True(decision.KeepReplyVisible);
     }
 
     // R7: completion review.
@@ -352,7 +356,8 @@ public sealed class CompletionPolicyTests
 
         AssertHold(decision, "R7.completion_review", AgentRecoveryKind.CompletionReview,
             AgentRecoveryNotes.BuildCompletionReviewNote());
-        Assert.True(decision.RetractStreamedText);
+        Assert.False(decision.RetractStreamedText);
+        Assert.True(decision.KeepReplyVisible);
     }
 
     // R8: empty final reply.
@@ -454,6 +459,59 @@ public sealed class CompletionPolicyTests
     public void Empty_text_is_never_held_by_the_completion_review_hold()
     {
         AssertBlankReplyIsEmptyReply(Snapshot(Edit(1).Concat(Passing(3))));
+    }
+
+    // ADR 0074: the holds a final reply would meet are said before the model writes it.
+
+    [Fact]
+    public void Obligations_are_empty_when_no_hold_would_apply()
+    {
+        Assert.Null(CompletionObligations.Describe(Empty()));
+        Assert.Null(CompletionObligations.Describe(Snapshot(Edit(1).Concat(Passing(3)))));
+    }
+
+    [Fact]
+    public void Obligations_name_the_source_edit_check_while_its_hold_would_apply()
+    {
+        var context = Snapshot(Edit(1));
+
+        Assert.Contains("purpose=verification", CompletionObligations.Describe(context));
+        AssertDecision(After(Step("Finished."), context), StepDecisionKind.Hold, "R5.unverified_source_edit");
+    }
+
+    [Fact]
+    public void Obligations_drop_a_hold_whose_note_is_spent()
+    {
+        var context = Snapshot(Edit(1).Concat(Notes(AgentRecoveryNotes.BuildUnverifiedSourceEditNote(), 1, 10)));
+
+        Assert.Null(CompletionObligations.Describe(context));
+        AssertDecision(After(Step("Finished."), context), StepDecisionKind.Complete, "R9.complete");
+    }
+
+    [Fact]
+    public void Obligations_list_open_todos()
+    {
+        var text = CompletionObligations.Describe(Snapshot(TodoWrite(1, "write the parser")));
+
+        Assert.Contains("\"write the parser\"", text);
+    }
+
+    [Fact]
+    public void Obligations_ask_for_the_review_after_a_repaired_check()
+    {
+        var context = Snapshot(Edit(1).Concat(Failing(3)).Concat(Edit(5)).Concat(Passing(7)));
+
+        Assert.Contains("re-read the request", CompletionObligations.Describe(context));
+        AssertDecision(After(Step("Done."), context), StepDecisionKind.Hold, "R7.completion_review");
+    }
+
+    [Fact]
+    public void Obligations_name_a_failed_tool_call_but_leave_outstanding_checks_to_verification_state()
+    {
+        Assert.Contains("(edit_no_match)", CompletionObligations.Describe(Snapshot(FailedRead(1))));
+
+        var outstanding = CompletionObligations.Describe(Snapshot(Edit(1).Concat(Failing(3))));
+        Assert.DoesNotContain("latest tool call failed", outstanding ?? string.Empty);
     }
 
     private static void AssertBlankReplyIsEmptyReply(ModelContextSnapshot context)

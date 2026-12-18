@@ -25,12 +25,14 @@ public sealed partial class AgentRunCoordinator
             return null;
 
         return new StepDecision(StepDecisionKind.Hold, "R10.advisor_recommended",
-            RetractStreamedText: true,
+            // The reply the user just read stays on screen (ADR 0074).
+            RetractStreamedText: false,
             NoteKind: AgentRecoveryKind.AdvisorRecommended,
             NoteText: AgentRecoveryNotes.BuildAdvisorRecommendedNote(),
             PriorNoteCount: AgentRecoveryNotes.NoteCount(context, AgentRecoveryKind.AdvisorRecommended),
             // The draft stays in view, so declining costs one repeated reply, not a restart.
-            RetainAssistantContext: true);
+            RetainAssistantContext: true,
+            KeepReplyVisible: true);
     }
 
     /// <summary>

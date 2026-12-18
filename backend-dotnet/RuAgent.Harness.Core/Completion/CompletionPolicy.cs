@@ -105,8 +105,8 @@ internal static class CompletionPolicy
         var verificationBound = context.VerificationEvidence.BlockingCode is not null;
         if (AgentRecoveryNotes.CanAdvise(context, AgentRecoveryKind.UnverifiedAfterToolFailure))
         {
-            return Hold("R4c.unverified_advice", AgentRecoveryKind.UnverifiedAfterToolFailure,
-                AgentRecoveryNotes.BuildUnverifiedNote(errorCode, verificationBound), context, retract: true);
+            return KeptHold("R4c.unverified_advice", AgentRecoveryKind.UnverifiedAfterToolFailure,
+                AgentRecoveryNotes.BuildUnverifiedNote(errorCode, verificationBound), context);
         }
 
         if (verificationBound)
@@ -133,8 +133,8 @@ internal static class CompletionPolicy
             return null;
         }
 
-        return Hold("R5.unverified_source_edit", AgentRecoveryKind.UnverifiedSourceEdit,
-            AgentRecoveryNotes.BuildUnverifiedSourceEditNote(), context, retract: true);
+        return KeptHold("R5.unverified_source_edit", AgentRecoveryKind.UnverifiedSourceEdit,
+            AgentRecoveryNotes.BuildUnverifiedSourceEditNote(), context);
     }
 
     // R6: one nudge while the run's task list still has open items. Prose only.
@@ -145,8 +145,8 @@ internal static class CompletionPolicy
             return null;
         }
 
-        return Hold("R6.open_todos", AgentRecoveryKind.OpenTodos,
-            AgentRecoveryNotes.BuildOpenTodosNote(context.VerificationEvidence.OpenTodoItems), context, retract: true);
+        return KeptHold("R6.open_todos", AgentRecoveryKind.OpenTodos,
+            AgentRecoveryNotes.BuildOpenTodosNote(context.VerificationEvidence.OpenTodoItems), context);
     }
 
     // R7: one review after source edits and a passing check, when no checklist already is the review. Prose only.
@@ -157,8 +157,8 @@ internal static class CompletionPolicy
             return null;
         }
 
-        return Hold("R7.completion_review", AgentRecoveryKind.CompletionReview,
-            AgentRecoveryNotes.BuildCompletionReviewNote(), context, retract: true);
+        return KeptHold("R7.completion_review", AgentRecoveryKind.CompletionReview,
+            AgentRecoveryNotes.BuildCompletionReviewNote(), context);
     }
 
     // R8: a blank final reply gets one recovery note, then fails the run.
@@ -190,6 +190,22 @@ internal static class CompletionPolicy
             NoteText: noteText,
             PriorNoteCount: AgentRecoveryNotes.NoteCount(context, kind),
             RetainAssistantContext: retainAssistantContext);
+
+    // A completed, readable reply held for a completion check (R4c-R7) is never erased: the user
+    // already read it, so it stays on screen and in replay as narration and the run continues
+    // below it (ADR 0074). It stays out of model history, as before, so the guards that look
+    // back past recovery notes to the last tool result see the same context.
+    private static StepDecision KeptHold(
+        string ruleName,
+        AgentRecoveryKind kind,
+        string noteText,
+        ModelContextSnapshot context) =>
+        new(StepDecisionKind.Hold, ruleName,
+            RetractStreamedText: false,
+            NoteKind: kind,
+            NoteText: noteText,
+            PriorNoteCount: AgentRecoveryNotes.NoteCount(context, kind),
+            KeepReplyVisible: true);
 
     private static StepDecision BlockedReport(string ruleName, string report, string errorCode, bool retract) =>
         new(StepDecisionKind.BlockedReport, ruleName,

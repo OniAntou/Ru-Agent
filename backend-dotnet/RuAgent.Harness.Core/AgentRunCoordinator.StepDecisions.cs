@@ -70,7 +70,6 @@ public sealed partial class AgentRunCoordinator
                 // ADR 0047: with an advisor selected, the model is recommended once to consult it.
                 if (RecommendAdvisor(invocation, context) is { } recommendation)
                 {
-                    invocation.RetractAssistantText();
                     return await _steps.HandleHoldStepAsync(
                             run, modelStepId, step, droppedCount, recommendation,
                             promptReceiptPayload, promptComposedEvent, cancellationToken, reasoningText)

@@ -158,7 +158,11 @@ internal sealed partial class AgentRunStepHandlers
             promptComposedEvent,
             cancellationToken,
             reasoningText,
-            hold.RetainAssistantContext);
+            hold.RetainAssistantContext,
+            hold.KeepReplyVisible);
+
+    /// <summary>The model-step safe code of a held reply that stays visible (ADR 0074).</summary>
+    public const string HeldReplySuffix = "_held";
 
     /// <summary>
     /// Answers a dead-end model step (prose after a failed receipt, or an empty
@@ -166,6 +170,10 @@ internal sealed partial class AgentRunStepHandlers
     /// note lands in the model context as a system entry and the run keeps
     /// stepping. Bounded per case and per window by <see cref="AgentRecoveryNotes"/>;
     /// once the notes are spent the original fail branch takes over unchanged.
+    /// A reply held for a completion check (<paramref name="keepReplyVisible"/>) is not erased:
+    /// its payload is readable by clients, its step code ends in <see cref="HeldReplySuffix"/>
+    /// instead of <c>_advised</c> (which clients rewind), and it settles as a narration row
+    /// instead of a retry row (ADR 0074).
     /// </summary>
     private async Task<AgentRunStepResult> HandleRecoveryAdviceStepAsync(
         AgentRun run,
@@ -179,9 +187,19 @@ internal sealed partial class AgentRunStepHandlers
         HarnessEventIntent promptComposedEvent,
         CancellationToken cancellationToken,
         string? reasoningText,
-        bool retainAssistantContext = false)
+        bool retainAssistantContext = false,
+        bool keepReplyVisible = false)
     {
-        var advisedCode = noteCode + "_advised";
+        var advisedCode = noteCode + (keepReplyVisible ? HeldReplySuffix : "_advised");
+        var audience = retainAssistantContext ? HarnessPayloadAudience.ModelContext : HarnessPayloadAudience.InternalOnly;
+        if (keepReplyVisible)
+        {
+            // Client-readable so the reply stays in replay, as narration does; model history
+            // keeps its earlier shape, so the look-back guards see the same entries.
+            audience = retainAssistantContext
+                ? HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext
+                : HarnessPayloadAudience.AuthenticatedClient;
+        }
         var assistantPayloadId = _ids.NewPayloadId();
         var assistantBytes = AssistantStepJsonCodec.Serialize(step);
         var assistantPayload = new HarnessPayloadIntent(
@@ -189,7 +207,7 @@ internal sealed partial class AgentRunStepHandlers
             HarnessPayloadKind.AssistantStep,
             // Commentary remains in model history with its original phase, but never
             // becomes a final conversation reply. Other unusable output is audit-only.
-            retainAssistantContext ? HarnessPayloadAudience.ModelContext : HarnessPayloadAudience.InternalOnly,
+            audience,
             HarnessPayloadEncoding.Json,
             Math.Max(assistantBytes.Length, 1),
             assistantBytes);
@@ -257,10 +275,26 @@ internal sealed partial class AgentRunStepHandlers
                 Array.Empty<ConversationOutboxIntent>(),
                 cancellationToken)
             .ConfigureAwait(false);
-        AgentActivityProjector.PublishSafe(
-            _activitySink,
-            run.RunId,
-            AgentActivityProjector.ProjectRetry(modelStepId, priorNoteCount + 1, causeSafeCode: noteCode));
+        if (keepReplyVisible)
+        {
+            // The reply settles where it streamed, as a steer-continued reply does. Published
+            // after the commit so a lost race never shows narration replay does not store.
+            if (!string.IsNullOrWhiteSpace(step.Text))
+            {
+                AgentActivityProjector.PublishSafe(
+                    _activitySink,
+                    committed.RunId,
+                    AgentActivityProjector.ProjectNarration(modelStepId, step.Text));
+            }
+        }
+        else
+        {
+            AgentActivityProjector.PublishSafe(
+                _activitySink,
+                run.RunId,
+                AgentActivityProjector.ProjectRetry(modelStepId, priorNoteCount + 1, causeSafeCode: noteCode));
+        }
+
         return new AgentRunStepResult(committed, Array.Empty<ToolExecutionReceipt>());
     }
 

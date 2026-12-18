@@ -123,6 +123,10 @@ Existing decisions this touches:
    advisor and held it on a `REVISE` verdict was rejected by the owner the same
    day because it forced the consultation.
 
+   Amended on 2026-12-18 ([ADR 0074](0074-completion-checks-are-said-before-the-final-reply.md)):
+   the held reply is no longer erased. It stays visible as narration with step code
+   `advisor_recommended_held`; the recommendation and its once-per-run bound are unchanged.
+
 5. **The call completes inline, not as a pause.** Unlike `ask_user`, an advisor call
    does not park the run. Harness.Core hands the call to a Host service behind a new
    interface next to `IContextCheckpointSummarizer`. That service makes one

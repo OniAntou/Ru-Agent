@@ -106,6 +106,7 @@ Task-oriented pages for people using Ru; start here before the reference materia
 - [Session references in a prompt](adr/0071-session-references-in-a-prompt.md)
 - [An ACP server on stdio](adr/0072-an-acp-server-on-stdio.md)
 - [A glowing border marks the window computer use works in](adr/0073-a-glowing-border-marks-the-window-computer-use-works-in.md)
+- [Completion checks are said before the final reply](adr/0074-completion-checks-are-said-before-the-final-reply.md)
 
 Git history is the recovery source for removed dated plans, specifications,
 reviews and verification records.

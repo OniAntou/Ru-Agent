@@ -378,6 +378,28 @@ public sealed class TuiTranscriptTests
     }
 
     [Fact]
+    public void A_held_step_completion_keeps_the_reply_on_screen()
+    {
+        // ADR 0074: a reply held for a completion check was already read; it stays where it
+        // streamed and the run continues below it.
+        TuiPalette.Level = TuiColorLevel.None;
+        var writer = new RewindRecordingWriter();
+        var surface = new TuiSurface(writer);
+        var transcript = new TuiTranscript(surface, new TuiStatusLine(surface)) { Width = 80 };
+        transcript.BeginTurn();
+        transcript.AppendAssistant("finished answer");
+
+        transcript.ApplyDurable(Durable(
+            "model.step_completed",
+            "running",
+            "completion_review_held",
+            sequence: 7));
+
+        Assert.DoesNotContain(writer.Events, item => item.StartsWith("rewind", StringComparison.Ordinal));
+        Assert.Equal("finished answer", transcript.StreamedAssistantText);
+    }
+
+    [Fact]
     public void An_advised_step_completion_drops_the_pending_tail_so_it_cannot_leak()
     {
         // The suppressed reply ends on a held-back marker run: it must not attach itself

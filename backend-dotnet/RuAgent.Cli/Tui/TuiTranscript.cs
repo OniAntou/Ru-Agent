@@ -626,8 +626,7 @@ public sealed partial class TuiTranscript
                 break;
             case TuiTurnOutcome.Cancelled:
                 WriteLines(
-                    TuiPalette.Paint("  ✗ ", TuiToken.Err)
-                    + TuiPalette.Paint($"{TuiStatusLine.FormatElapsed(seconds)} · cancelled", TuiToken.Meta));
+                    TuiPalette.Paint($"  cancelled · {TuiStatusLine.FormatElapsed(seconds)}", TuiToken.Meta));
                 break;
             default:
                 _surface.WriteBlock(ComposeFailure(seconds, errorCode ?? _terminalCode ?? "run_failed"));
@@ -686,14 +685,15 @@ public sealed partial class TuiTranscript
     {
         var info = TuiFailureCatalog.For(code);
         TuiDebug.Log("failure", $"code={info.Code}");
-        return
-        [
+        var lines = new List<string>(3)
+        {
             TuiPalette.Paint("  ✗ ", TuiToken.Err)
             + TuiPalette.Paint($"{TuiStatusLine.FormatElapsed(seconds)} · ", TuiToken.Meta)
             + TuiPalette.Paint(info.Title, TuiToken.Err),
-            TuiPalette.Paint("    " + info.Cause, TuiToken.Line),
-            TuiPalette.Paint("    " + info.Fix, TuiToken.Line),
-        ];
+        };
+        if (info.Cause.Length > 0) lines.Add(TuiPalette.Paint("    " + info.Cause, TuiToken.Line));
+        lines.Add(TuiPalette.Paint("    " + info.Fix, TuiToken.Line));
+        return lines;
     }
 
     public static string? Remedy(string code) =>

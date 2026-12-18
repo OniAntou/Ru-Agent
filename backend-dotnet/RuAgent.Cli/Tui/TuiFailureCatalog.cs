@@ -36,8 +36,9 @@ public static class TuiFailureCatalog
         return new TuiFailureInfo(
             key,
             "Run stopped",
-            "something interrupted the turn before it could finish",
-            @"send a new message to retry · check the logs under %LOCALAPPDATA%\Ru\logs for details");
+            // No cause to name: the code is not cataloged, so the logs are the only lead.
+            string.Empty,
+            @"send a new message to retry · logs: %LOCALAPPDATA%\Ru\logs");
     }
 
     public static bool TryGet(string? code, out TuiFailureInfo info)

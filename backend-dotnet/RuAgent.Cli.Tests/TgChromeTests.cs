@@ -308,7 +308,7 @@ public sealed class TgChromeTests
             // Classic TuiHeader starts the heading at column 0: "# title", no leading pad.
             Assert.StartsWith("Fix the busy lock", row);
             Assert.Contains("39,413", row);
-            Assert.Contains("20.00%", row);
+            Assert.Contains("20%", row);
             Assert.Contains("$0.29", row);
             Assert.Equal(TgPalette.ToColor(TuiToken.Bright), TgSnapshot.CellAttribute(app, 0, 0).Foreground);
             var tally = row.IndexOf("39,413", StringComparison.Ordinal);
@@ -339,11 +339,11 @@ public sealed class TgChromeTests
         app.AddTimeout(TimeSpan.FromMilliseconds(200), () =>
         {
             var row = TgSnapshot.Capture(app)[0];
-            Assert.Contains("20.00%", row);
+            Assert.Contains("20%", row);
 
-            // "39,413" · 2 · meter 8 · 1 · "20.00%" · 2 · "($0.29)" flush right.
+            // "39,413" · 2 · meter 8 · 1 · "20%" · 2 · "($0.29)" flush right.
             var last = app.Driver!.Cols - 1;
-            var meterStart = last + 1 - "($0.29)".Length - 2 - "20.00%".Length - 1 - TuiUsageMeter.BarWidth;
+            var meterStart = last + 1 - "($0.29)".Length - 2 - "20%".Length - 1 - TuiUsageMeter.BarWidth;
             Assert.Equal(" ", app.Driver.Contents![0, meterStart].Grapheme);
 
             // 20% lights two of the eight cells in cream; the rest stays track.

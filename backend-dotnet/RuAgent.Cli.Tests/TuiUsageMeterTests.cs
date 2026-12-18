@@ -52,11 +52,13 @@ public sealed class TuiUsageMeterTests
     }
 
     [Theory]
-    [InlineData(4.32, "4.32%")]
-    [InlineData(4.3, "4.30%")]
-    [InlineData(100, "100.00%")]
-    [InlineData(999, "999.00%")]
-    public void FormatPercent_KeepsTwoDecimals(double percent, string expected)
+    [InlineData(4.32, "4%")]
+    [InlineData(4.5, "5%")]
+    [InlineData(0.4, "<1%")]
+    [InlineData(0, "0%")]
+    [InlineData(100, "100%")]
+    [InlineData(999, "999%")]
+    public void FormatPercent_IsAWholeNumberAndNeverHidesAReading(double percent, string expected)
     {
         Assert.Equal(expected, TuiUsageMeter.FormatPercent(percent));
     }
@@ -71,7 +73,7 @@ public sealed class TuiUsageMeterTests
         Assert.True(parts[1].IsMeter);
         Assert.Equal(2, parts[1].FillCells);
         Assert.Equal(TuiToken.Bright, parts[1].FillTone);
-        Assert.Equal(new TuiUsagePart("20.00%", TuiToken.Meta), parts[2]);
+        Assert.Equal(new TuiUsagePart("20%", TuiToken.Meta), parts[2]);
         Assert.Equal(new TuiUsagePart("($0.29)", TuiToken.Meta), parts[3]);
     }
 
@@ -97,9 +99,9 @@ public sealed class TuiUsageMeterTests
     {
         var parts = TuiUsageMeter.Compose(39413, 20, 0.29m);
 
-        // "39,413" · 2 · bar · 1 · "20.00%" · 2 · "($0.29)".
+        // "39,413" · 2 · bar · 1 · "20%" · 2 · "($0.29)".
         Assert.Equal(
-            6 + 2 + TuiUsageMeter.BarWidth + 1 + 6 + 2 + 7,
+            6 + 2 + TuiUsageMeter.BarWidth + 1 + 3 + 2 + 7,
             TuiUsageMeter.VisibleWidth(parts));
         Assert.Equal(0, TuiUsageMeter.VisibleWidth(Array.Empty<TuiUsagePart>()));
     }

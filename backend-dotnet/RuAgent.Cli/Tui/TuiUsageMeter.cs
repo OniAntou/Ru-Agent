@@ -97,9 +97,11 @@ public static class TuiUsageMeter
         : percent >= WarnPercent ? TuiToken.Warn
         : TuiToken.Bright;
 
-    /// <summary>The percentage with the two-decimal precision the meter promises.</summary>
+    /// <summary>The percentage as a whole number; a reading above zero never rounds down to 0%.</summary>
     public static string FormatPercent(double percent) =>
-        percent.ToString("0.00", CultureInfo.InvariantCulture) + "%";
+        percent > 0 && percent < 1
+            ? "<1%"
+            : Math.Round(percent, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture) + "%";
 
     /// <summary>
     /// Cells between two pieces. The percentage sits one cell from its own

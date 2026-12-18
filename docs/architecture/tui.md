@@ -130,8 +130,11 @@ and opens or closes that text on a click; there is no key for it. A thought with
 takes no row. A plain output surface cannot rewrite a row, so it keeps the completion-only
 form and announces only thoughts of at least one second. Metrics stay right-aligned to the
 terminal's edge, and a duration of an hour or more reads `1h 50m`. A completed turn's
-footer on a screen is its duration alone (`2m13s`): no tool, edit or failure counts and no
-generation speed. Plain output keeps its fuller footer. A discovery row's
+footer on a screen is its duration alone (`2m13s`), printed only for a turn of five seconds
+or more: no tool, edit or failure counts and no generation speed. A cancelled turn ends in
+a plain `cancelled · 4.2s` note, not a failure mark, and a failure with no cataloged cause
+prints its title and the way forward without a filler sentence. The header meter reads the
+context share as a whole percentage (`24%`, or `<1%`). Plain output keeps its fuller footer. A discovery row's
 count lives in the metrics column only. Unknown outcomes stay explicit; run completion
 never proves tool success. The live row distinguishes waiting for the model,
 provider-reported thinking, response streaming, tool execution, compaction and
@@ -853,7 +856,8 @@ Markdown table blocks reflow
 from raw rows and preserve values on narrow screens.
 A model step the host suppresses for recovery drops the rows it painted, so the
 answer that replaces it never reads as the same answer printed twice.
-One flat card frame backs every popup — picker, approval, workspace trust,
+One flat card frame backs every popup — picker, approval, workspace trust, `ask_user`
+question,
 secret key, document window, command palette and slash suggestions — with a title
 row that names the Escape action on the right, the filled selection bar as the only
 selection mark, and a footer only for text the caller has to say or the scroll
@@ -863,7 +867,9 @@ Pickers and approvals over a conversation keep a two-column, one-row margin of
 plain background around the card. A picker of five rows or fewer shows its search
 field only once typing starts (the session list always shows it). Cards draw the
 value in use as `✓`; in the provider picker `✓` means signed in and the active
-provider without a key reads `in use`. While any
+provider without a key reads `in use`. The `ask_user` card lists its suggestions as
+plain rows with a selection bar and no key hints. An open approval or trust card leaves
+the status row empty rather than repeating its title. While any
 of these is open the composer's key hints step aside. The `/help` label column
 grows to the longest command instead of cutting it with an ellipsis.
 Resize reads the new terminal rectangle from the screen-changed event and forces one full

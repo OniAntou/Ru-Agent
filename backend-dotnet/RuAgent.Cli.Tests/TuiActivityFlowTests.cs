@@ -90,6 +90,7 @@ public sealed class TuiActivityFlowTests
         renderer.Transcript.ApplyActivity(Activity("edit", AgentActivityKind.Edit, "Edit") with { FileName = "first.cs" });
         Settle(renderer);
         renderer.Transcript.AppendAssistant("The change is ready.\n");
+        renderer.Transcript.StartedAt(DateTimeOffset.UtcNow.AddSeconds(-30), DateTimeOffset.UtcNow);
         renderer.Transcript.EndTurn(TuiTurnOutcome.Completed, null);
 
         // A block tally printed a second count right above the footer's own.

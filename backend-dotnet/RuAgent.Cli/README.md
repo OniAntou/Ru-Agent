@@ -284,7 +284,7 @@ agent acp [--preset plan|standard|full_access] [--confirm-full-access] [--trust-
 - `answer` wraps `POST /agent/v1/runs/{runId}/inputs/{inputId}` with the user's answer to an `ask_user` question (1..8192 characters). Without the answer argument it prompts; `--json` requires the argument because it must never prompt, and prints a versioned envelope carrying `run_state`. A replayed, foreign, or already-answered input id returns `input_stale` (409), an unknown run `run_not_found` (404), and an invalid body `invalid_answer` (400).
 
 Interactive Terminal.Gui chat opens `ask_user` questions inside Ru. Use Up/Down,
-Tab/Shift+Tab or a click to choose an editable suggestion. The numbered Other row
+Tab/Shift+Tab or a click to choose an editable suggestion. The Other row
 restores your own draft. In multiline drafts, the arrows move the caret within the
 text and select another option at the edge. Enter sends and Ctrl+J/Shift+Enter adds a
 newline. Long questions and options wrap, and PageUp/PageDown or the mouse wheel

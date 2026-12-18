@@ -31,6 +31,7 @@ public sealed class TgTranscriptWriterTests
                 null, null, null, null, null, null, null, 100, "succeeded", null, null, null,
                 Detail: "reported reasoning example"));
             renderer.Transcript.AppendAssistant("Final answer.");
+            renderer.Transcript.StartedAt(DateTimeOffset.UtcNow.AddSeconds(-30), DateTimeOffset.UtcNow);
             renderer.Transcript.EndTurn(TuiTurnOutcome.Completed, null);
             var footer = window.Transcript.Lines.Last(row => row.Text.Trim().Length > 0).Text;
             Assert.Matches(@"^  [\d.hms ]+s$", footer);

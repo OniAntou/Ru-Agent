@@ -39,12 +39,15 @@ public static class TgStatusPresentation
         var text = state switch
         {
             TgHintsState.Running => string.IsNullOrWhiteSpace(action) ? "Working" : action,
-            TgHintsState.WaitingForApproval => "▲ Approval needed",
+            // The approval card already says so; repeating it under the card only adds noise.
+            TgHintsState.WaitingForApproval => string.Empty,
             TgHintsState.Paused => "Ⅱ Paused",
             _ when queuedCount > 0 => "Queue waiting",
             _ => idleLabel,
         };
-        return text + queueSuffix;
+        return text.Length == 0 && queueSuffix.StartsWith(" · ", StringComparison.Ordinal)
+            ? queueSuffix[3..]
+            : text + queueSuffix;
     }
 
     public static string IdleLabel(string workspace)
@@ -60,7 +63,7 @@ public static class TgStatusPresentation
     private static string StateLabel(TgHintsState state, int queuedCount) => state switch
     {
         TgHintsState.Running => "Working",
-        TgHintsState.WaitingForApproval => "Approval needed",
+        TgHintsState.WaitingForApproval => string.Empty,
         TgHintsState.Paused => "Paused",
         _ when queuedCount > 0 => "Queue waiting",
         _ => string.Empty,

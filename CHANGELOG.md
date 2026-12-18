@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(cli)**: Terminal UI polish. The `ask_user` question uses the same card as the other panels, the status row no longer repeats an open approval card, a cancelled turn is a plain note instead of a red failure, a failure without a cataloged cause drops its filler sentence, the header shows the context share as `24%`, and the turn duration prints only from five seconds.
 - **feat(cli)**: A provider's model picker lists its models under the provider's name instead of printing the `models.dev:` id in a footer.
 - **feat(cli)**: `/sessions` lists saved sessions newest first under Today, Yesterday, Last 7 days, Last 30 days and Older.
 - **feat(cli)**: The terminal UI's panels have room and say less. Pickers, the command palette, slash suggestions, approvals and reports share one card with blank rows around the title and `esc` beside the title instead of a key-hint footer; pickers, approvals and the palette also keep a margin from the conversation. The value in use is a `✓`, a missing key is said once per provider, the session list shows only age (and the workspace when it differs), and approval choices name their scope without numbers; digits still select them.

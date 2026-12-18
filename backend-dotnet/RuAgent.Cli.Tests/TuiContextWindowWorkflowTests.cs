@@ -41,7 +41,8 @@ public sealed class TuiContextWindowWorkflowTests
                     page.FocusComposer(); page.Composer.Input.Text = "Check context";
                     app.InjectKey(Key.Enter); stage++;
                 }
-                else if (page.Transcript.Lines.Any(line => System.Text.RegularExpressions.Regex.IsMatch(line.Text, @"^\s+[\d.hms ]+s$")))
+                // A short turn prints no duration row, so the second usage read marks the turn's end.
+                else if (host.UsageReads >= 2 && page.Transcript.Lines.Any(line => line.Text.Contains("Context fixture complete.", StringComparison.Ordinal)))
                 {
                     Assert.Equal(52_000, page.Header.ContextTokens);
                     Assert.Equal(40.625, page.Header.ContextPercent);

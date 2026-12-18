@@ -30,6 +30,7 @@ public sealed partial class StructuredTranscriptWorkflowTests
             SettleInspectionActivity(ui.Renderer, 1);
             Assert.Equal(TuiRunState.WaitingModel, ui.Renderer.Status.State);
             ui.Renderer.Transcript.AppendAssistant("Verified answer.\n");
+            ui.Renderer.Transcript.StartedAt(DateTimeOffset.UtcNow.AddSeconds(-30), DateTimeOffset.UtcNow);
             ui.Renderer.Transcript.EndTurn(TuiTurnOutcome.Completed, null);
             await ui.OnUi(() =>
             {
@@ -70,6 +71,7 @@ public sealed partial class StructuredTranscriptWorkflowTests
             ui.Renderer.Transcript.ApplyActivity(failed);
             ui.Renderer.Transcript.ApplyActivity(failed);
             Assert.Equal(1, ui.Renderer.Transcript.ToolsSettled);
+            ui.Renderer.Transcript.StartedAt(DateTimeOffset.UtcNow.AddSeconds(-30), DateTimeOffset.UtcNow);
             ui.Renderer.Transcript.EndTurn(TuiTurnOutcome.Completed, null);
             await ui.OnUi(() =>
             {
@@ -116,6 +118,7 @@ public sealed partial class StructuredTranscriptWorkflowTests
             SettleInspectionActivity(ui.Renderer, 1);
             ui.Renderer.Transcript.ApplyActivity(activity with
             { State = AgentActivityState.Completed, ExitCode = 0, SafeCode = "succeeded" });
+            ui.Renderer.Transcript.StartedAt(DateTimeOffset.UtcNow.AddSeconds(-30), DateTimeOffset.UtcNow);
             ui.Renderer.Transcript.EndTurn(TuiTurnOutcome.Completed, null);
             await ui.OnUi(() =>
             {
@@ -135,7 +138,7 @@ public sealed partial class StructuredTranscriptWorkflowTests
             var failure = InspectionActivity("edit", AgentActivityKind.Edit, "Edit") with
             { State = AgentActivityState.Failed, FileName = "failure.cs", SafeCode = "permission_denied" };
             ui.Renderer.Transcript.ReplayTurn(new AgentRunActivityReplay([success, failure], []),
-                ["Saved answer."], null, null, TuiTurnOutcome.Completed, null);
+                ["Saved answer."], DateTimeOffset.UtcNow.AddSeconds(-30), DateTimeOffset.UtcNow, TuiTurnOutcome.Completed, null);
             await ui.OnUi(() =>
             {
                 var rows = ui.View.Lines.Where(row => row.Style == TranscriptStyle.Tool).ToArray();

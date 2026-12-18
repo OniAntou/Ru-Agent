@@ -99,7 +99,7 @@ public sealed class TgCopyParityTests
         Assert.Equal(Width, TuiText.VisibleWidth(row));
         Assert.Contains("Fix the busy lock", row, StringComparison.Ordinal);
         Assert.Contains(
-            "39,413" + new string(' ', 2 + TuiUsageMeter.BarWidth + 1) + "20.00%  ($0.29)",
+            "39,413" + new string(' ', 2 + TuiUsageMeter.BarWidth + 1) + "20%  ($0.29)",
             row,
             StringComparison.Ordinal);
     }

@@ -9,12 +9,12 @@ namespace RuAgent.Cli.TerminalGui;
 /// <summary>Scrollable answer choices above an editor that submits only on Enter.</summary>
 internal sealed class TgQuestionPanel : View
 {
-    private const int BodyTop = 2;
-    private const int ChromeRows = BodyTop + 2; // Answer label and footer.
+    // The card frame: a blank row, the title and a blank row above the body.
+    private const int BodyTop = 3;
     private const int MaxEditorRows = 3;
     private const string OtherLabel = "Other · write your own answer";
 
-    private readonly record struct BodyRow(string Text, int Choice = -1, bool First = false);
+    private readonly record struct BodyRow(string Text, int Choice = -1);
 
     private string _question = "";
     private string? _inputTitle;
@@ -38,9 +38,9 @@ internal sealed class TgQuestionPanel : View
         CanFocus = true;
         SetScheme(TgPalette.Scheme(TuiToken.Ink, TgPalette.CardBgRgb()));
         Editor.SetScheme(TgPalette.Scheme(TuiToken.Ink, TuiPalette.SurfaceRgb()));
-        Editor.X = 2;
+        Editor.X = TuiCard.PadX;
         Editor.Y = Pos.Func(_ => EditorTop);
-        Editor.Width = Dim.Fill(2);
+        Editor.Width = Dim.Fill(TuiCard.PadX);
         Editor.Height = Dim.Func(_ => InputRows);
         Editor.KeyDown += OnEditorKey;
         Editor.ContentsChanged += (_, _) =>
@@ -51,11 +51,14 @@ internal sealed class TgQuestionPanel : View
         Add(Editor);
     }
 
+    // Rows around the body and the editor: the frame above, a blank row and the Answer label
+    // below the body, the closing blank row, and for a document a blank row and its footer.
+    private int ChromeRows => BodyTop + 3 + (_originalDocument is null ? 0 : 2);
     private int InputRows => _originalDocument is null
         ? Math.Clamp(Viewport.Height - ChromeRows - 1, 1, MaxEditorRows)
         : Math.Max(1, Viewport.Height - ChromeRows - 2);
     private int BodyHeight => Math.Max(0, Viewport.Height - ChromeRows - InputRows);
-    private int EditorTop => BodyTop + BodyHeight + 1;
+    private int EditorTop => BodyTop + BodyHeight + 2;
     private int ChoiceCount => _options.Count == 0 ? 0 : _options.Count + 1;
     private bool IsPreset(int choice) => choice >= 0 && choice < _options.Count;
     // Editing a suggested answer turns it into a custom draft.
@@ -104,7 +107,7 @@ internal sealed class TgQuestionPanel : View
 
     private void EnsureBodyRows(int width)
     {
-        var inner = Math.Max(1, width - 4);
+        var inner = TuiCard.InnerWidth(width);
         if (_wrapWidth == inner) return;
         _wrapWidth = inner;
         _body.Clear();
@@ -116,11 +119,9 @@ internal sealed class TgQuestionPanel : View
         {
             _choiceStarts.Add(_body.Count);
             var label = IsPreset(choice) ? _options[choice] : OtherLabel;
-            var number = $"{choice + 1}. ";
-            var prefixWidth = number.Length + 2;
-            var lines = TuiText.Wrap(TuiText.ExpandTabs(label), Math.Max(1, inner - prefixWidth));
-            _body.Add(new(number + (lines.Count > 0 ? lines[0] : ""), choice, First: true));
-            foreach (var line in lines.Skip(1)) _body.Add(new(new string(' ', prefixWidth) + line, choice));
+            var lines = TuiText.Wrap(TuiText.ExpandTabs(label), Math.Max(1, inner - 2));
+            _body.Add(new(lines.Count > 0 ? lines[0] : "", choice));
+            foreach (var line in lines.Skip(1)) _body.Add(new("  " + line, choice));
         }
     }
 
@@ -283,32 +284,41 @@ internal sealed class TgQuestionPanel : View
         if (width < 1 || Viewport.Height < 1) return true;
         EnsureBodyRows(width);
         _offset = Math.Clamp(_offset, 0, Math.Max(0, _body.Count - BodyHeight));
-        for (var row = 0; row < Viewport.Height; row++) Paint(row, "", TuiToken.Ink);
-        Paint(0, _inputTitle ?? "Question · answer in Ru", TuiToken.Brand2);
         var selected = SelectedChoice;
-        for (var index = 0; index < BodyHeight && _offset + index < _body.Count; index++)
+        var blank = new CardRow(CardRowKind.Blank, string.Empty);
+        var rows = new List<CardRow>(Viewport.Height);
+        for (var index = 0; index < BodyHeight; index++)
         {
-            var row = _body[_offset + index];
-            var active = row.Choice >= 0 && row.Choice == selected;
-            var text = row.First ? (active ? "› " : "  ") + row.Text : row.Text;
-            Paint(BodyTop + index, text, row.Choice < 0 ? TuiToken.Ink : active ? TuiToken.Ok : TuiToken.Meta);
-        }
-        var label = _originalDocument is not null ? "Markdown" : _inputTitle is null ? "Answer" : "Value";
-        Paint(EditorTop - 1, _error ?? label, _error is null ? TuiToken.Meta : TuiToken.Err);
-        var keys = _originalDocument is not null
-            ? _confirmDiscard ? "Unsaved · F2 save · D discard · Esc keep editing" : "F2/Ctrl+S save · Esc back"
-            : _inputTitle is not null ? "Enter confirm · Esc cancel"
-            : ChoiceCount > 0 ? "↑/↓ or click select · Enter send · Esc later" : "Enter send · Ctrl+J newline · Esc later";
-        if (_body.Count > BodyHeight) keys += " · PgUp/Dn scroll";
-        Paint(Viewport.Height - 1, keys, TuiToken.Meta);
-        return true;
-    }
+            if (_offset + index >= _body.Count)
+            {
+                rows.Add(blank);
+                continue;
+            }
 
-    private void Paint(int row, string text, TuiToken tone)
-    {
-        if (row < 0 || row >= Viewport.Height) return;
-        Move(0, row);
-        SetAttribute(TgPalette.Attr(tone, TgPalette.CardBgRgb()));
-        AddStr("  " + TuiText.Pad(TuiText.Truncate(text, Math.Max(1, Viewport.Width - 4)), Math.Max(1, Viewport.Width - 4)) + "  ");
+            var row = _body[_offset + index];
+            rows.Add(new CardRow(
+                row.Choice < 0 ? CardRowKind.Text : row.Choice == selected ? CardRowKind.Selected : CardRowKind.Item,
+                row.Text));
+        }
+
+        var label = _originalDocument is not null ? "Markdown" : _inputTitle is null ? "Answer" : "Value";
+        rows.Add(blank);
+        rows.Add(new CardRow(_error is null ? CardRowKind.Disabled : CardRowKind.Alert, _error ?? label));
+        // The editor view paints over these rows.
+        for (var index = 0; index < InputRows; index++) rows.Add(blank);
+
+        var title = _inputTitle ?? "Question";
+        var escape = _originalDocument is not null ? "esc back" : _inputTitle is not null ? "esc cancel" : "esc later";
+        // Only a document needs a key line: saving is not obvious, and discarding asks first.
+        var footer = _originalDocument is null ? null
+            : _confirmDiscard ? "Unsaved · F2 save · D discard · Esc keep editing"
+            : "F2 or ctrl+s save";
+        var card = TuiCard.Compose(width, title, rows, footer, escape: escape, fillWidth: true);
+        for (var row = 0; row < Viewport.Height; row++)
+        {
+            if (row < card.Count) TgCard.Draw(this, card[row], 0, row);
+        }
+
+        return true;
     }
 }

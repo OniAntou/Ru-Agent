@@ -236,10 +236,11 @@ public sealed class TuiTranscriptTests
     {
         var lines = TuiTranscript.ComposeFailure(0.5, "some_new_code");
 
-        Assert.Equal(3, lines.Count);
+        // No cause to name for an uncataloged code: the title and the way forward are enough.
+        Assert.Equal(2, lines.Count);
         Assert.Contains("Run stopped", lines[0], StringComparison.Ordinal);
         Assert.DoesNotContain("some_new_code", string.Join("\n", lines), StringComparison.Ordinal);
-        Assert.Contains("logs", lines[2], StringComparison.Ordinal);
+        Assert.Contains("logs", lines[1], StringComparison.Ordinal);
     }
 
     [Theory]

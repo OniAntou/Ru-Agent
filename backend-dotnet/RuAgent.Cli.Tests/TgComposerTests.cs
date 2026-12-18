@@ -129,7 +129,7 @@ public sealed class TgComposerTests
             if (step++ == 0) { header.SetPreset(preset); return true; }
             var row = TgSnapshot.Capture(app)[0];
             Assert.Contains(preset, row); Assert.Contains("39.4K", row);
-            Assert.DoesNotContain("20.00%", row); Assert.DoesNotContain("$0.29", row);
+            Assert.DoesNotContain("20%", row); Assert.DoesNotContain("$0.29", row);
             if (preset != "full_access") Assert.DoesNotContain("full_access", row);
             app.RequestStop(); return false;
         });

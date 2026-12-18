@@ -80,7 +80,7 @@ public sealed class TgQuestionPanelTests
             app.AddTimeout(TimeSpan.FromMilliseconds(100), () =>
             {
                 var editor = window.QuestionPanel.Editor;
-                Assert.Contains("4. Other", string.Join('\n', TgSnapshot.Capture(app)));
+                Assert.Contains("Other · write", string.Join('\n', TgSnapshot.Capture(app)));
                 app.InjectKey(Key.CursorDown);
                 Assert.Equal("staging", editor.Text);
                 app.InjectKey(Key.CursorDown);
@@ -118,14 +118,14 @@ public sealed class TgQuestionPanelTests
                 var panel = window.QuestionPanel;
                 var bounds = panel.ViewportToScreen();
                 var screen = TgSnapshot.Capture(app).ToArray();
-                var first = Array.FindIndex(screen, line => line.Contains("1. Recommended", StringComparison.Ordinal));
+                var first = Array.FindIndex(screen, line => line.Contains("Recommended", StringComparison.Ordinal));
                 var continuation = Array.FindIndex(screen, line => line.Contains("visible ending", StringComparison.Ordinal));
                 Assert.InRange(first, bounds.Top, bounds.Bottom - 1);
                 Assert.InRange(continuation, first + 1, bounds.Bottom - 1);
                 ClickRow(continuation);
                 Assert.Equal(longOption, panel.Editor.Text);
                 Assert.Null(answer);
-                var other = Array.FindIndex(screen, line => line.Contains("4. Other", StringComparison.Ordinal));
+                var other = Array.FindIndex(screen, line => line.Contains("Other · write", StringComparison.Ordinal));
                 Assert.InRange(other, continuation + 1, bounds.Bottom - 1);
                 ClickRow(other);
                 Assert.Empty(panel.Editor.Text);
@@ -251,13 +251,13 @@ public sealed class TgQuestionPanelTests
                 {
                     var top = string.Join('\n', TgSnapshot.Capture(app));
                     Assert.Contains("Question row 01", top);
-                    Assert.DoesNotContain("8. option 8", top);
+                    Assert.DoesNotContain("option 7", top);
                     app.InjectKey(Key.PageDown); app.InjectKey(Key.PageDown); app.InjectKey(Key.PageDown);
                     app.AddTimeout(TimeSpan.FromMilliseconds(100), () =>
                     {
                         var bottom = string.Join('\n', TgSnapshot.Capture(app));
-                        Assert.Contains("8. option 8", bottom);
-                        Assert.Contains("9. Other", bottom);
+                        Assert.Contains("option 7", bottom);
+                        Assert.Contains("Other · write", bottom);
                         Assert.DoesNotContain("Question row 01", bottom);
                         Assert.DoesNotContain('\u001b', bottom);
                         app.RequestStop(); return false;

@@ -231,9 +231,6 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         var loading = snapshot is null && _client is not null && _root.Length > 0;
         EmptyTitle.Text = loading ? _refreshFailed ? "Tasks couldn't be loaded" : "Loading delegated work…" : "No delegated work yet";
         EmptyDescription.Text = loading ? _refreshFailed ? "Refresh to try again." : "Fetching this run's tasks." : "Subagent tasks appear here when Ru delegates work.";
-        // The empty state below already says there are none.
-        var summary = SubagentPresentation.ObserverSummary(snapshot, _refreshFailed, bareActive: false);
-        SnapshotSummary.Text = summary == "No subagents yet" ? "" : summary;
         var preparation = snapshot?.Preparations.Count ?? 0;
         var unavailable = snapshot?.UnavailableAttempts ?? 0;
         PreparationStatus.Text = (preparation > 0 ? $"Preparing {preparation} task(s). " : "")

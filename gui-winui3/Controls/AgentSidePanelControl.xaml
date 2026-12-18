@@ -5,6 +5,7 @@
     xmlns:controls="using:RuApp.Controls"
     xmlns:views="using:RuApp.Views"
     xmlns:models="using:RuApp.Models"
+    xmlns:services="using:RuApp.Services"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
@@ -12,6 +13,7 @@
     VerticalAlignment="Stretch">
 
     <UserControl.Resources>
+        <services:SubagentStateBrushConverter x:Key="SubagentStateBrush" />
         <!-- The shared toolbar style paints its hover in the canvas colour, which is
              invisible on the panel's own canvas surface; these local styles lift a
              control with the surface colour instead. -->
@@ -291,35 +293,61 @@
                         </Grid>
                     </Button>
 
-                    <Button x:Name="CardSubagentsRow" Click="OnCardSubagentsRowClick"
-                            Style="{StaticResource SidePanelCardRowStyle}"
-                            AutomationProperties.Name="View subagents">
-                        <!-- Same shape as the Changes and Tasks rows: icon and title, then the state. -->
-                        <StackPanel Spacing="4">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                                <FontIcon Glyph="&#xE716;"
-                                          FontSize="{StaticResource RuFontSize12}"
-                                          Foreground="{StaticResource RuMutedBrush}"
-                                          VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1"
-                                           Text="Subagents"
-                                           FontFamily="{StaticResource RuUiFontFamily}"
-                                           FontSize="{StaticResource RuFontSize12}"
-                                           Foreground="{StaticResource RuInkBrush}"
-                                           VerticalAlignment="Center" />
-                            </Grid>
-                            <!-- The detail line states the status only when there is
-                                 something to state; while empty the row is just its label. -->
-                            <Grid x:Name="CardSubagentsDetail"
-                                  ColumnDefinitions="Auto,*" Margin="18,0,0,0">
-                                <StackPanel x:Name="CardSubagentGlyphs" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0"
-                                            Visibility="Collapsed" />
-                                <TextBlock x:Name="CardSubagentsSummary" Grid.Column="1" Text="No subagents yet" FontSize="{StaticResource RuFontSize11}"
-                                           VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource RuMutedBrush}"
+                    <!-- The header opens the list; each subagent below is its own target and opens
+                         that conversation. Rows stay flush with the header icon. -->
+                    <StackPanel>
+                        <Button x:Name="CardSubagentsRow" Click="OnCardSubagentsRowClick"
+                                Style="{StaticResource SidePanelCardRowStyle}"
+                                AutomationProperties.Name="View subagents">
+                            <StackPanel Spacing="6">
+                                <Grid ColumnDefinitions="12,*" ColumnSpacing="6">
+                                    <FontIcon Glyph="&#xE716;"
+                                              FontSize="{StaticResource RuFontSize12}"
+                                              Foreground="{StaticResource RuMutedBrush}"
+                                              VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="Subagents"
+                                               FontFamily="{StaticResource RuUiFontFamily}"
+                                               FontSize="{StaticResource RuFontSize12}"
+                                               Foreground="{StaticResource RuInkBrush}"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                                <TextBlock x:Name="CardSubagentsNotice" FontSize="{StaticResource RuFontSize11}"
+                                           TextWrapping="Wrap" Foreground="{StaticResource RuMutedBrush}"
                                            Visibility="Collapsed" />
-                            </Grid>
-                        </StackPanel>
-                    </Button>
+                            </StackPanel>
+                        </Button>
+                        <ItemsControl x:Name="CardSubagentsList" IsTabStop="False" Visibility="Collapsed"
+                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="services:SubagentRow">
+                                    <Button Tag="{x:Bind AgentId}" Click="OnCardSubagentClick"
+                                            Style="{StaticResource SidePanelCardRowStyle}"
+                                            MinHeight="28" Padding="8,4"
+                                            ToolTipService.ToolTip="{x:Bind Title}"
+                                            AutomationProperties.Name="{x:Bind AutomationLabel}">
+                                        <Grid ColumnDefinitions="12,*" ColumnSpacing="6">
+                                            <ProgressRing Width="10" Height="10" MinWidth="0" MinHeight="0"
+                                                          Foreground="{StaticResource RuInfoBrush}"
+                                                          VerticalAlignment="Center"
+                                                          IsActive="{x:Bind IsWorking}" />
+                                            <FontIcon Glyph="{x:Bind StateGlyph}" FontSize="{StaticResource RuFontSize12}"
+                                                      Foreground="{x:Bind StateTone, Converter={StaticResource SubagentStateBrush}}"
+                                                      VerticalAlignment="Center"
+                                                      Visibility="{x:Bind ShowStateGlyph, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <TextBlock Grid.Column="1" Text="{x:Bind Title}"
+                                                       FontFamily="{StaticResource RuUiFontFamily}"
+                                                       FontSize="{StaticResource RuFontSize12}"
+                                                       Foreground="{StaticResource RuInkBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       TextWrapping="NoWrap"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                     <Button x:Name="CardTasksRow"
                             Visibility="Collapsed"
                             Click="OnCardTasksRowClick"

@@ -9,7 +9,5 @@
         <Ellipse x:Name="RootNode" Canvas.Left="3" Canvas.Top="15" Width="6" Height="6" Fill="{StaticResource RuInfoBrush}" />
         <Ellipse x:Name="ReviewNode" Canvas.Left="14" Canvas.Top="3" Width="6" Height="6"
                  StrokeThickness="1.5" Stroke="{StaticResource RuInfoBrush}" />
-        <Rectangle x:Name="CodingNode" Canvas.Left="14" Canvas.Top="3" Width="6" Height="6" RadiusX="1" RadiusY="1"
-                   StrokeThickness="1.5" Stroke="{StaticResource RuInfoBrush}" Visibility="Collapsed" />
     </Canvas>
 </UserControl>

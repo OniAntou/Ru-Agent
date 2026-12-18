@@ -64,6 +64,9 @@ public sealed record SubagentRow(string AgentId, string Role, string Title, stri
         _ => Status == "Done" ? "\uE73E" : "\uE738",
     };
     public string StateTone => Tone == "done" ? "muted" : Tone;
+    /// <summary>The summary card draws a spinner for working rows and <see cref="StateGlyph"/> for the rest.</summary>
+    public bool IsWorking => Group == SubagentGroup.Working;
+    public bool ShowStateGlyph => !IsWorking;
     /// <summary>Takes the other row's ticking values without replacing this one.</summary>
     public void Refresh(SubagentRow other) { Elapsed = other.Elapsed; Counts = other.Counts; Meta = other.Meta; }
     public string AutomationLabel => Meta.Length == 0 ? $"{Title}, {RoleLabel}, {Status}" : $"{Title}, {RoleLabel}, {Status}, {Meta}";
@@ -188,25 +191,11 @@ public static class SubagentPresentation
         return elements.Length <= 76 ? line : line[..elements[76]].TrimEnd() + "…";
     }
 
-    public static string Summary(IReadOnlyList<SubagentRow> rows)
-    {
-        var parts = new List<string>();
-        void Add(int count, string label) { if (count > 0) parts.Add($"{count} {label}"); }
-        Add(rows.Count(r => r.Group == SubagentGroup.Working), "working");
-        Add(rows.Count(r => r.Group == SubagentGroup.Attention), "need attention");
-        Add(rows.Count(r => r.Status == "Done"), "done");
-        Add(rows.Count(r => r.Status == "Stopped"), "stopped");
-        return parts.Count == 0 ? "No subagents yet" : string.Join(" · ", parts);
-    }
-
-    public static string CompactSummary(IReadOnlyList<SubagentRow> rows)
-    {
-        var working = rows.Count(r => r.Group == SubagentGroup.Working);
-        var attention = rows.Count(r => r.Group == SubagentGroup.Attention);
-        if (working > 0)
-            return $"{working} working" + (attention > 0 ? $" · {attention} waiting" : "");
-        return attention > 0 ? $"{attention} need attention" : Summary(rows);
-    }
+    /// <summary>The summary card's rows: what needs attention first, then working, then finished.</summary>
+    public static SubagentRow[] CardRows(SubagentListResponse? snapshot) => snapshot?.Agents
+        .Select(agent => Row(agent))
+        .OrderBy(row => row.Group switch { SubagentGroup.Attention => 0, SubagentGroup.Working => 1, _ => 2 })
+        .ToArray() ?? [];
 
     /// <summary>
     /// Whether the user's Stop applies: the child is queued or working and not already
@@ -220,20 +209,13 @@ public static class SubagentPresentation
         ? $"{tokens:N0} tokens reported" + (usage.IsComplete ? "" : " · incomplete")
         : "Token usage unavailable";
 
-    /// <param name="bareActive">False where the list already counts what is working; a capped count always shows.</param>
-    public static string ObserverSummary(SubagentListResponse? snapshot, bool refreshFailed, bool bareActive = true)
+    /// <summary>What the rows cannot say for themselves; empty when there is nothing to add. No counts.</summary>
+    public static string ObserverNotice(SubagentListResponse? snapshot, bool refreshFailed)
     {
         var parts = new List<string>();
-        if (refreshFailed) parts.Add("Refresh unavailable");
-        var rows = snapshot?.Agents.Select(agent => Row(agent)).ToArray() ?? [];
-        if (snapshot?.Preparations.Count is > 0) parts.Add($"{snapshot.Preparations.Count} preparing");
-        if (snapshot?.UnavailableAttempts is > 0) parts.Add($"{snapshot.UnavailableAttempts} unavailable");
-        // MaxRunnable is 0 unless the user set a cap, so most families show a bare count.
-        if (snapshot is { Running: > 0 } && (bareActive || snapshot.MaxRunnable > 0))
-            parts.Add(snapshot.MaxRunnable > 0
-                ? $"active {snapshot.Running}/{snapshot.MaxRunnable}"
-                : $"active {snapshot.Running}");
-        if (rows.Length > 0) parts.Add(CompactSummary(rows));
-        return parts.Count > 0 ? string.Join(" · ", parts) : "No subagents yet";
+        if (refreshFailed) parts.Add("Couldn't refresh");
+        if (snapshot?.Preparations.Count is > 0) parts.Add("Preparing…");
+        if (snapshot?.UnavailableAttempts is > 0) parts.Add("Some subagents couldn't be loaded");
+        return string.Join(" · ", parts);
     }
 }

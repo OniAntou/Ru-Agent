@@ -58,12 +58,24 @@ public sealed class SubagentPresentationTests
     }
 
     [Fact]
-    public void The_list_header_drops_only_the_uncapped_running_count()
+    public void The_summary_card_lists_every_child_attention_first_then_working_then_finished()
     {
+        var agents = new[]
+        {
+            Agent("completed") with { AgentId = "done_one" },
+            Agent("running", publish: false) with { AgentId = "working_one" },
+            Agent("failed", "provider_error") with { AgentId = "failed_one" },
+            Agent("cancelled") with { AgentId = "stopped_one" },
+            Agent("created", publish: false) with { AgentId = "queued_one" },
+        };
         var snapshot = new SubagentListResponse("root_run", "running", "snapshot",
-            [Agent("running", publish: false)], [], 0, new(0, 0, null, null, null, false)) { Running = 1, MaxRunnable = 0 };
-        Assert.Equal("1 working", SubagentPresentation.ObserverSummary(snapshot, false, bareActive: false));
-        Assert.Contains("active 1/3", SubagentPresentation.ObserverSummary(snapshot with { MaxRunnable = 3 }, false, bareActive: false), StringComparison.Ordinal);
+            agents, [], 0, new(0, 0, null, null, null, false));
+
+        var rows = SubagentPresentation.CardRows(snapshot);
+
+        Assert.Equal(["failed_one", "working_one", "queued_one", "done_one", "stopped_one"], rows.Select(row => row.AgentId));
+        Assert.Equal([false, true, true, false, false], rows.Select(row => row.IsWorking));
+        Assert.Empty(SubagentPresentation.CardRows(null));
     }
 
     [Fact]
@@ -174,11 +186,10 @@ public sealed class SubagentPresentationTests
     }
 
     [Fact]
-    public void Summary_never_counts_stopped_as_success_or_incomplete_usage_as_a_total()
+    public void A_stopped_child_never_takes_the_done_mark()
     {
-        var rows = new[] { SubagentPresentation.Row(Agent("completed")),
-            SubagentPresentation.Row(Agent("cancelled") with { AgentId = "agent_two" }) };
-        Assert.Equal("1 done · 1 stopped", SubagentPresentation.Summary(rows));
+        Assert.NotEqual(SubagentPresentation.Row(Agent("completed")).StateGlyph,
+            SubagentPresentation.Row(Agent("cancelled")).StateGlyph);
     }
 
     [Theory]
@@ -202,9 +213,5 @@ public sealed class SubagentPresentationTests
         var row = SubagentPresentation.Row(Agent("completed", detached: true));
         Assert.Equal("Fix the parser., Subagent, Done", row.AutomationLabel);
         Assert.Equal("", row.Highlight);
-
-        var snapshot = new SubagentListResponse("root_run", "completed", "snapshot",
-            [Agent("completed", detached: true)], [], 0, new(0, 0, null, null, null, false));
-        Assert.DoesNotContain("ready", SubagentPresentation.ObserverSummary(snapshot, false), StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -1359,12 +1359,14 @@ and can establish an empty list; a root/session change drops the old observation
 An explicit `broker_gateway_unavailable` response retains uncertainty without
 promising endless retries for a completed run; with no live run and no known task the
 card says "Tasks appear here while a run is active." instead of an unavailable notice,
-and the Subagents row hides its detail line until there is something to report. Running turns or last-known running
+and the Subagents row is only its label until there is a subagent or something to report. Running turns or last-known running
 tasks still trigger polling; unavailable data is never presented as an empty list.
 The subagent observer publishes freshness changes even when snapshot identity is
-unchanged. Card, narrow-window peek and reader share one summary that includes
-preparations and unavailable attempts. The reader's list drops the bare running count
-that its rows already show; a capped count stays. Each row marks its state with a glyph
+unchanged. None of the surfaces shows a subagent count. The card lists every subagent
+by task with its state mark (needing attention, then working, then finished), and each
+row opens that subagent's detail in the panel; the card
+and the narrow-window peek share one notice for a failed refresh, preparations and
+unavailable attempts. Each row of the reader's list marks its state with a glyph
 (a stopped task never takes the done check), puts the duration at the top right and
 starts its second line with any status the section heading does not already say; a
 finished child reads as done, with no "result ready" mark or notification (ADR 0045, amended). Empty sections are hidden. The resize grip exposes a RangeValue

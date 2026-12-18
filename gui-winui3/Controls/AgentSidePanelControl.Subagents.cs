@@ -14,7 +14,8 @@ public sealed partial class AgentSidePanelControl
     public (RuApp.Services.ISubagentClient? Client, string Root) SubagentBinding => (SubagentBrowser.Client, SubagentBrowser.Root);
     public bool HasSubagents => SubagentBrowser.RefreshFailed || (SubagentBrowser.Snapshot is { } snapshot &&
         (snapshot.Agents.Count > 0 || snapshot.Preparations.Count > 0 || snapshot.UnavailableAttempts > 0));
-    public string SubagentSummary { get; private set; } = "No subagents yet";
+    public string SubagentNotice { get; private set; } = "";
+    private SubagentRow[] _cardSubagents = [];
 
     private void InitializeSubagents()
     {
@@ -36,20 +37,31 @@ public sealed partial class AgentSidePanelControl
 
     private void OnSubagentSnapshotChanged(object? sender, EventArgs e)
     {
-        var agents = SubagentBrowser.Snapshot?.Agents;
-        var rows = agents?.Select(agent => SubagentPresentation.Row(agent)).ToArray() ?? [];
-        SubagentSummary = SubagentPresentation.ObserverSummary(SubagentBrowser.Snapshot, SubagentBrowser.RefreshFailed);
-        CardSubagentsSummary.Text = SubagentSummary;
-        CardSubagentsSummary.Visibility = HasSubagents ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetName(CardSubagentsRow, "View subagents, " + SubagentSummary);
-        CardSubagentGlyphs.Children.Clear();
-        CardSubagentGlyphs.Visibility = rows.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var row in rows.OrderBy(r => r.Group).Take(4))
-            CardSubagentGlyphs.Children.Add(new SubagentGlyph { AgentId = row.AgentId, Role = row.Role, Width = 24, Height = 24 });
+        var snapshot = SubagentBrowser.Snapshot;
+        var rows = SubagentPresentation.CardRows(snapshot);
+        // Snapshots also change for usage; rebuilding unchanged rows would restart their spinners.
+        if (rows.Length != _cardSubagents.Length || !rows.Zip(_cardSubagents).All(pair => pair.First.SameState(pair.Second)))
+        {
+            _cardSubagents = rows;
+            CardSubagentsList.ItemsSource = rows;
+        }
+        CardSubagentsList.Visibility = rows.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SubagentNotice = SubagentPresentation.ObserverNotice(snapshot, SubagentBrowser.RefreshFailed);
+        CardSubagentsNotice.Text = SubagentNotice;
+        CardSubagentsNotice.Visibility = SubagentNotice.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(CardSubagentsRow,
+            SubagentNotice.Length > 0 ? "View subagents. " + SubagentNotice : "View subagents");
         SubagentsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnCardSubagentsRowClick(object sender, RoutedEventArgs e) => OpenPanelTab(SidePanelTabKind.Subagents);
+    private async void OnCardSubagentClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string agentId }) return;
+        // The tab comes on screen first, so the detail can take focus.
+        OpenPanelTab(SidePanelTabKind.Subagents);
+        await SubagentBrowser.OpenAgentAsync(agentId);
+    }
     private void OnSubagentsTabClick(object sender, RoutedEventArgs e) => TabActivated?.Invoke(this, SidePanelTabKind.Subagents);
     private void OnSubagentsTabCloseClick(object sender, RoutedEventArgs e) => TabClosed?.Invoke(this, SidePanelTabKind.Subagents);
     private void OnSubagentCloseRequested(object? sender, EventArgs e) => CollapseRequested?.Invoke(this, EventArgs.Empty);

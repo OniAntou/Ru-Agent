@@ -39,25 +39,17 @@ public sealed class SidePanelObservationTests
     }
 
     [Fact]
-    public void Shared_subagent_summary_includes_mixed_state_and_refresh_freshness()
+    public void Shared_subagent_notice_reports_refresh_preparation_and_load_trouble_without_counts()
     {
         var agent = new SubagentSummary("agent_one", "review", "Review", false,
             [new("run_child", 1, "completed", 1, null, null, null, null)],
             [new(1, "run_child", "completed", null, null, null, true, null)]);
         var snapshot = new SubagentListResponse("root", "completed", "snapshot", [agent],
             [new("preparing_one", "preparing")], 1, new(0, 0, null, null, null, false));
-        var text = SubagentPresentation.ObserverSummary(snapshot, false);
-        Assert.Contains("1 preparing", text);
-        Assert.Contains("1 unavailable", text);
-        Assert.Contains("1 done", text);
-        var running = snapshot with { Running = 1, MaxRunnable = 3 };
-        Assert.Contains("active 1/3", SubagentPresentation.ObserverSummary(running, false));
-        // No configured cap (MaxRunnable 0) shows a bare count rather than "1/0".
-        var uncapped = SubagentPresentation.ObserverSummary(snapshot with { Running = 12, MaxRunnable = 0 }, false);
-        Assert.Contains("active 12", uncapped);
-        Assert.DoesNotContain("active 12/", uncapped);
-        Assert.StartsWith("Refresh unavailable", SubagentPresentation.ObserverSummary(snapshot, true));
-        Assert.DoesNotContain("Refresh unavailable", SubagentPresentation.ObserverSummary(snapshot, false));
-        Assert.Equal("Refresh unavailable", SubagentPresentation.ObserverSummary(null, true));
+        Assert.Equal("Preparing… · Some subagents couldn't be loaded", SubagentPresentation.ObserverNotice(snapshot, false));
+        Assert.StartsWith("Couldn't refresh", SubagentPresentation.ObserverNotice(snapshot, true));
+        Assert.Equal("Couldn't refresh", SubagentPresentation.ObserverNotice(null, true));
+        var quiet = snapshot with { Preparations = [], UnavailableAttempts = 0, Running = 12, MaxRunnable = 3 };
+        Assert.Equal("", SubagentPresentation.ObserverNotice(quiet, false));
     }
 }

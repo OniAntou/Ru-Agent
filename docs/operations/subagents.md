@@ -230,8 +230,9 @@ keeps its journal and requires the existing parent reconciliation flow, without 
 
 ## Desktop observation
 
-The session summary card opens a Subagents tab in the existing side panel. Stable
-branch glyphs identify tasks without replacing their labels. The list groups Working,
+The session summary card lists every subagent by task with its state, without counts, and
+opens a Subagents tab in the existing side panel.
+The list groups Working,
 Needs attention and Finished; stopped attempts are explicitly Stopped, not Done.
 An attempt awaiting result publication stays Collecting result. Brief first-sentence
 labels open the original task brief, exact selected result's provider/model, Markdown

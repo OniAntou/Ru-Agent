@@ -355,6 +355,22 @@ public sealed class AgentSidePanelUiContractTests
     }
 
     [Fact]
+    public void Each_subagent_on_the_card_is_its_own_button_that_opens_its_detail()
+    {
+        var document = GuiSource.Xml("Controls", "AgentSidePanelControl.xaml");
+        var list = GuiSource.Require(document, "CardSubagentsList");
+        var row = Assert.Single(list.Descendants(), element => element.Name.LocalName == "Button");
+        Assert.Equal("OnCardSubagentClick", GuiSource.AttributeValue(row, "Click"));
+        Assert.Equal("{x:Bind AgentId}", GuiSource.AttributeValue(row, "Tag"));
+        // Nested buttons would swallow or double the click: the list sits beside the header.
+        Assert.DoesNotContain(GuiSource.Require(document, "CardSubagentsRow").Descendants(), element => element == list);
+
+        var body = GuiSource.MethodBody(GuiSource.Text("Controls", "AgentSidePanelControl.Subagents.cs"), "OnCardSubagentClick");
+        Assert.Contains("OpenPanelTab(SidePanelTabKind.Subagents)", body, StringComparison.Ordinal);
+        Assert.Contains("SubagentBrowser.OpenAgentAsync(agentId)", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Every_tab_chip_shares_one_shape_and_drag_wiring()
     {
         var document = GuiSource.Xml("Controls", "AgentSidePanelControl.xaml");

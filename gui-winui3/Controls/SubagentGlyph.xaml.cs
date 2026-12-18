@@ -9,10 +9,7 @@ public sealed partial class SubagentGlyph : UserControl
 {
     public static readonly DependencyProperty AgentIdProperty = DependencyProperty.Register(nameof(AgentId), typeof(string),
         typeof(SubagentGlyph), new PropertyMetadata("", Changed));
-    public static readonly DependencyProperty RoleProperty = DependencyProperty.Register(nameof(Role), typeof(string),
-        typeof(SubagentGlyph), new PropertyMetadata("review", Changed));
     public string AgentId { get => (string)GetValue(AgentIdProperty); set => SetValue(AgentIdProperty, value); }
-    public string Role { get => (string)GetValue(RoleProperty); set => SetValue(RoleProperty, value); }
     public SubagentGlyph() { InitializeComponent(); Paint(); }
     private static void Changed(DependencyObject sender, DependencyPropertyChangedEventArgs e) => ((SubagentGlyph)sender).Paint();
     private void Paint()
@@ -22,9 +19,7 @@ public sealed partial class SubagentGlyph : UserControl
         foreach (var c in AgentId) hash = unchecked((hash ^ c) * 16777619);
         var key = (hash % 4) switch { 0 => "RuInfoBrush", 1 => "RuVioletBrush", 2 => "RuPinkBrush", _ => "RuAccentBrush" };
         var brush = (Brush)Application.Current.Resources[key];
-        Branch.Stroke = RootNode.Fill = ReviewNode.Stroke = CodingNode.Stroke = brush;
+        Branch.Stroke = RootNode.Fill = ReviewNode.Stroke = brush;
         Orientation.Angle = (hash >> 3) % 4 * 90;
-        CodingNode.Visibility = Role == "coding" ? Visibility.Visible : Visibility.Collapsed;
-        ReviewNode.Visibility = Role == "coding" ? Visibility.Collapsed : Visibility.Visible;
     }
 }

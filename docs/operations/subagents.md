@@ -114,7 +114,8 @@ run instead of switching providers.
 ### The next attempt's model
 
 The desktop app's subagent detail has a read-only composer drawn as the chat's: its message
-box never takes input and attaching, the context meter and sending stay disabled, since only the main agent messages a subagent, but its model and reasoning pickers
+box never takes input and attaching and sending stay disabled, since only the main agent messages a subagent. Its context meter is the chat's, read from the attempt on screen: that run's pinned
+context window and the usage of its last completed model request. Its model and reasoning pickers
 choose what the child's **next** attempt is pinned with (ADR 0022 amendment,
 `PUT`/`DELETE /agent/v1/runs/{runId}/subagents/{agentId}/model`). The Host resolves the
 choice against the catalog of a provider with a stored sign-in when it is made, as a

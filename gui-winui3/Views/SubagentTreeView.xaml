@@ -212,7 +212,7 @@
                 <!--
                   The child's composer, for show: it is drawn exactly as the chat's composer,
                   but only the main agent messages a subagent, so the text box never takes
-                  input and attaching, the context meter and sending stay disabled. Its model
+                  input and attaching and sending stay disabled. The context meter reads the attempt on screen. Its model
                   and reasoning pickers choose what the child's next attempt is pinned with
                   (ADR 0022 amendment); the running attempt keeps its own.
                 -->
@@ -356,14 +356,82 @@
                             </StackPanel>
 
                             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <Grid Width="28" Height="28" Opacity="0.4" VerticalAlignment="Center"
-                                      AutomationProperties.Name="Context window, unavailable for a subagent">
-                                    <ProgressRing IsIndeterminate="False" Value="0" Minimum="0" Maximum="100"
-                                                  Width="20" Height="20"
+                                <!-- The chat's context meter, for the attempt on screen. -->
+                                <Button x:Name="SubagentContextButton"
+                                        AutomationProperties.Name="View subagent context window"
+                                        Width="28" Height="28" Padding="0"
+                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                        Style="{StaticResource RuToolbarButtonStyle}"
+                                        CornerRadius="{StaticResource AppPillCornerRadius}"
+                                        VerticalAlignment="Center">
+                                    <ProgressRing x:Name="SubagentContextRing"
+                                                  IsIndeterminate="False" Value="0" Minimum="0" Maximum="100"
+                                                  Width="20" Height="20" MinWidth="0" MinHeight="0"
                                                   Foreground="{StaticResource RuAccentBrush}"
-                                                  Background="{StaticResource RuLineBrush}"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Grid>
+                                                  Background="{StaticResource RuLineBrush}" />
+                                    <Button.Flyout>
+                                        <Flyout Placement="Top" Opened="OnSubagentContextFlyoutOpened">
+                                            <Flyout.FlyoutPresenterStyle>
+                                                <Style TargetType="FlyoutPresenter">
+                                                    <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{StaticResource RuHairlineBrush}" />
+                                                    <Setter Property="BorderThickness" Value="1" />
+                                                    <Setter Property="CornerRadius" Value="{StaticResource AppFlyoutCornerRadius}" />
+                                                    <Setter Property="Padding" Value="12,10" />
+                                                    <Setter Property="Width" Value="304" />
+                                                    <Setter Property="MinWidth" Value="304" />
+                                                    <Setter Property="MaxWidth" Value="304" />
+                                                    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                                                    <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+                                                </Style>
+                                            </Flyout.FlyoutPresenterStyle>
+                                            <StackPanel Spacing="12" Width="276">
+                                                <StackPanel.Resources>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
+                                                        <Setter Property="FontSize" Value="{StaticResource RuFontSize11_5}" />
+                                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                                    </Style>
+                                                </StackPanel.Resources>
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                    <TextBlock x:Name="SubagentContextHeadline" Text="No context reading yet"
+                                                               Foreground="{StaticResource RuInkBrush}" />
+                                                    <TextBlock x:Name="SubagentContextUsed" Grid.Column="1"
+                                                               FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
+                                                </Grid>
+                                                <Grid x:Name="SubagentContextBar" Height="4" ColumnDefinitions="0*,1*"
+                                                      Background="{StaticResource RuLineBrush}">
+                                                    <Border x:Name="SubagentContextFill" Grid.Column="0" Visibility="Collapsed">
+                                                        <Grid x:Name="SubagentContextSegments" ColumnDefinitions="0*,0*,1*">
+                                                            <Border Grid.Column="0" Background="{StaticResource RuMutedBrush}" />
+                                                            <Border Grid.Column="1" Background="{StaticResource RuVioletBrush}" />
+                                                            <Border Grid.Column="2" Background="{StaticResource RuInfoBrush}" />
+                                                        </Grid>
+                                                    </Border>
+                                                </Grid>
+                                                <StackPanel Spacing="8">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                        <Border Width="7" Height="7" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="System prompt" Foreground="{StaticResource RuInkBrush}" />
+                                                        <TextBlock x:Name="SubagentContextSystem" Grid.Column="2" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" Foreground="{StaticResource RuInkBrush}" />
+                                                    </Grid>
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                        <Border Width="7" Height="7" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuVioletBrush}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="Tool definitions" Foreground="{StaticResource RuInkBrush}" />
+                                                        <TextBlock x:Name="SubagentContextTools" Grid.Column="2" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" Foreground="{StaticResource RuInkBrush}" />
+                                                    </Grid>
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                        <Border Width="7" Height="7" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuInfoBrush}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="Messages" Foreground="{StaticResource RuInkBrush}" />
+                                                        <TextBlock x:Name="SubagentContextMessages" Grid.Column="2" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" Foreground="{StaticResource RuInkBrush}" />
+                                                    </Grid>
+                                                </StackPanel>
+                                                <TextBlock x:Name="SubagentContextNote" Text="Available after this subagent's first model request"
+                                                           FontSize="{StaticResource RuFontSize10_5}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
                                 <!-- The chat's Send button: Stop while the child works, else an unavailable Send. -->
                                 <Button x:Name="SubagentSendButton" IsEnabled="False"
                                         Click="OnSubagentSendClick"

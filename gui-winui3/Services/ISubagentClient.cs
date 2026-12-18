@@ -8,6 +8,8 @@ public interface ISubagentClient
     Task<SubagentDetailResponse> GetSubagentAsync(string root, string agent, long? version, int offset, CancellationToken ct);
     /// <summary>A child attempt's activity rows and narration, read like any run's replay; observation only.</summary>
     Task<RuAgent.Client.AgentRunActivityReplay> ListChildActivityAsync(string runId, CancellationToken ct);
+    /// <summary>A child attempt's run and its newest own usage report, for its context meter; observation only.</summary>
+    Task<SubagentContextSource> GetChildContextAsync(string runId, CancellationToken ct);
     /// <summary>
     /// The model and effort the child's next attempt starts with (ADR 0022 amendment); the
     /// running attempt keeps its pin and the child is sent nothing.

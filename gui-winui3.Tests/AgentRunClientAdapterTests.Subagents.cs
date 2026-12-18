@@ -8,7 +8,7 @@ public sealed partial class AgentRunClientAdapterTests
     {
         // ADR 0022 amendment: the user may choose a child's next model and effort, and stop a
         // working child; messaging and applying stay the main agent's.
-        Assert.Equal(new[] { "CancelSubagentAsync", "ClearSubagentModelAsync", "GetSubagentAsync", "ListChildActivityAsync",
+        Assert.Equal(new[] { "CancelSubagentAsync", "ClearSubagentModelAsync", "GetChildContextAsync", "GetSubagentAsync", "ListChildActivityAsync",
                 "ListSubagentsAsync", "SetSubagentModelAsync" },
             typeof(ISubagentClient).GetMethods().Select(m => m.Name).OrderBy(x => x).ToArray());
     }

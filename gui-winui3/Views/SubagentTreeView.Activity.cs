@@ -35,6 +35,7 @@ public sealed partial class SubagentTreeView
         _activityFingerprint = "";
         _transcript.Clear();
         ChildTranscript.Visibility = Visibility.Collapsed;
+        ClearChildContext();
         UpdateResultTextVisibility();
     }
 

@@ -71,7 +71,7 @@ public sealed partial class SubagentTreeView
         DetailScroll.ChangeView(null, 0, null, disableAnimation: true);
         if (!DetailOnly) BackButton.Focus(FocusState.Programmatic);
         SelectionChanged?.Invoke(this, EventArgs.Empty);
-        await RefreshChildActivityAsync();
+        await RefreshChildRunAsync();
         await ReadPageAsync(0);
     }
 
@@ -206,7 +206,7 @@ public sealed partial class SubagentTreeView
         ClearResult();
         RenderDetailHeader();
         // Another result version can belong to another attempt, with its own timeline.
-        await RefreshChildActivityAsync();
+        await RefreshChildRunAsync();
         await ReadPageAsync(0);
     }
     private async void OnNextPage(object sender, RoutedEventArgs e) { if (_nextOffset is { } next) await ReadPageAsync(next); }

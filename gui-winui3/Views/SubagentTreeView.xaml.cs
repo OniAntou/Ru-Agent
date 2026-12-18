@@ -165,7 +165,7 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
                 // Same snapshot: only a running attempt's elapsed time moved.
                 if (Working.Count > 0) { RenderSnapshot(); RenderDetailStatus(); }
                 // The open child's own replay moves between snapshot changes while it works.
-                if (_model.SelectedAgentId is not null) await RefreshChildActivityAsync();
+                if (_model.SelectedAgentId is not null) await RefreshChildRunAsync();
                 return;
             }
             ShowFeedback("");
@@ -182,7 +182,7 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
             {
                 RenderDetailHeader();
                 if (_model.Result is null) { ResetDetailRead(); ClearResult(); }
-                await RefreshChildActivityAsync();
+                await RefreshChildRunAsync();
                 if (priorVersion != _model.SelectedVersion) { ResetDetailRead(); ClearResult(); await ReadPageAsync(0); }
             }
         }

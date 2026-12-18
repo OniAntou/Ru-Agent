@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: A subagent's composer shows its context window: the chat's meter and breakdown, read from the viewed attempt's pinned window and its last completed model request. The ring was drawn disabled before.
 - **feat(gui)**: The session card's Subagents section lists every subagent by task with its state mark (needing attention first, then working, then finished) instead of a counter line and branch glyphs, and clicking one opens its conversation in the side panel. The narrow-window Subagents button and the Subagents tab drop their counters too; a failed refresh, preparation or an unloadable subagent is still named.
 - **feat(cli)**: A provider's model picker lists its models under the provider's name instead of printing the `models.dev:` id in a footer.
 - **feat(cli)**: `/sessions` lists saved sessions newest first under Today, Yesterday, Last 7 days, Last 30 days and Older.

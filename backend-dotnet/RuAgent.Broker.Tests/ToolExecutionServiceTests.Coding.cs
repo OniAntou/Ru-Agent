@@ -30,6 +30,59 @@ public sealed partial class ToolExecutionServiceTests
     }
 
     [Fact]
+    public async Task Grep_context_and_output_mode_reach_the_result_and_misuse_is_a_named_failure()
+    {
+        var fixture = CreateFullAccessService("ru-grep-modes-");
+        try
+        {
+            File.WriteAllText(Path.Combine(fixture.Root, "workspace", "a.txt"), "before\nneedle\nafter");
+            Task<ToolResult> Grep(string id, JsonObject arguments) => fixture.Service.ExecuteAuthenticatedV2Async(new AgentEnvelope(
+                AgentEnvelopeCodec.ProtocolVersionV2, id, AgentMessageTypes.ToolExecute,
+                fixture.SessionId, null, 30_000, new JsonObject
+                {
+                    ["tool_id"] = "grep", ["tool_version"] = "1.0.0", ["run_id"] = fixture.RunId,
+                    ["capability_class"] = "internal", ["arguments"] = arguments,
+                }), default);
+
+            var context = await Grep("grep-context", new JsonObject { ["query"] = "needle", ["context_lines"] = 1 });
+            var aliasContext = await Grep("grep-alias-context", new JsonObject { ["pattern"] = "needle", ["context_lines"] = 1 });
+            var files = await Grep("grep-files", new JsonObject { ["query"] = "needle", ["output_mode"] = "files" });
+            var count = await Grep("grep-count", new JsonObject { ["query"] = "needle", ["output_mode"] = "count" });
+            var misuse = await Grep("grep-misuse", new JsonObject { ["query"] = "needle", ["output_mode"] = "count", ["context_lines"] = 1 });
+            var unknown = await Grep("grep-unknown", new JsonObject { ["query"] = "needle", ["output_mode"] = "lines" });
+            var outOfRange = await Grep("grep-context-range", new JsonObject { ["query"] = "needle", ["context_lines"] = 11 });
+            var invalidRegex = await Grep("grep-invalid-regex", new JsonObject { ["query"] = "(", ["is_regex"] = true });
+
+            Assert.Equal(ToolResultStatuses.Succeeded, context.Status);
+            var match = context.Output["results"]![0]!;
+            Assert.Equal("before", match["before"]![0]!.GetValue<string>());
+            Assert.Equal("after", match["after"]![0]!.GetValue<string>());
+            Assert.Equal(ToolResultStatuses.Succeeded, aliasContext.Status);
+            Assert.Equal("before", aliasContext.Output["results"]![0]!["before"]![0]!.GetValue<string>());
+            Assert.Equal(ToolResultStatuses.Succeeded, files.Status);
+            Assert.Equal("a.txt", files.Output["results"]![0]!["path"]!.GetValue<string>());
+            Assert.Equal(ToolResultStatuses.Succeeded, count.Status);
+            Assert.Equal(1, count.Output["results"]![0]!["count"]!.GetValue<int>());
+            Assert.Equal(ToolResultStatuses.Failed, misuse.Status);
+            Assert.Equal("context_requires_content_mode", misuse.ErrorCode);
+            Assert.Contains("output_mode content", misuse.SafeSummary);
+            Assert.True(misuse.AdapterInvoked);
+            Assert.Equal(ToolResultStatuses.Failed, unknown.Status);
+            Assert.False(unknown.AdapterInvoked);
+            Assert.Equal(ToolResultStatuses.Failed, outOfRange.Status);
+            Assert.Equal("invalid_arguments", outOfRange.ErrorCode);
+            Assert.False(outOfRange.AdapterInvoked);
+            Assert.Contains("context_lines", outOfRange.SafeSummary, StringComparison.Ordinal);
+            Assert.Contains("from 0 to 10", outOfRange.SafeSummary, StringComparison.Ordinal);
+            Assert.Equal(ToolResultStatuses.Failed, invalidRegex.Status);
+            Assert.Equal("invalid_regex", invalidRegex.ErrorCode);
+            Assert.True(invalidRegex.AdapterInvoked);
+            Assert.Contains("Escape special characters", invalidRegex.SafeSummary, StringComparison.Ordinal);
+        }
+        finally { await fixture.Service.DisposeAsync(); Directory.Delete(fixture.Root, recursive: true); }
+    }
+
+    [Fact]
     public async Task Xml_contaminated_path_is_rejected_with_plain_json_repair_guidance()
     {
         var fixture = CreateFullAccessService("ru-coding-xml-path-");

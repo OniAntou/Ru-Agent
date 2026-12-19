@@ -43,6 +43,30 @@ public sealed class TuiTranscriptTests
     }
 
     [Fact]
+    public void A_grep_over_files_shows_its_scope_and_counts_files()
+    {
+        var (transcript, status, output) = CreateWithStatus();
+        transcript.FullScreenCards = true;
+        transcript.Width = 120;
+        var files = Activity(AgentActivityKind.Search, AgentActivityState.Started, symbol: "steer", toolDisplay: "Search files")
+            with { ActivityId = "act_files", Detail = "src" };
+
+        transcript.ApplyActivity(files);
+        var live = status.Presentation(120);
+        Assert.Equal("Searching files", live.Action);
+        Assert.Equal("src", live.Target);
+
+        transcript.ApplyActivity(files with { State = AgentActivityState.Completed, Count = 2, DurableSequence = 10 });
+        transcript.ApplyDurable(Durable("tool.execution_completed", "succeeded", "ok", 10));
+
+        var row = Assert.Single(Rows(output), line => line.Contains("2 files", StringComparison.Ordinal));
+        Assert.Contains("Search files", row, StringComparison.Ordinal);
+        Assert.Contains("src", row, StringComparison.Ordinal);
+        Assert.DoesNotContain("steer", row, StringComparison.Ordinal);
+        Assert.DoesNotContain("matches", row, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void StartingCompactionDoesNotClaimItAlreadyCompleted()
     {
         var (transcript, output) = Create();
@@ -1101,6 +1125,17 @@ public sealed class TuiTranscriptTests
         int? count, int? added, int? removed, string? expected)
     {
         Assert.Equal(expected, TuiTranscript.ComposeToolRowMeta(count, added, removed));
+    }
+
+    [Theory]
+    [InlineData("Search", 3, "3 matches")]
+    [InlineData("Search files", 3, "3 files")]
+    [InlineData("Search files", 1, "1 file")]
+    [InlineData("Searched files", 2, "2 files")]
+    [InlineData("Searched", 2, "2 matches")]
+    public void ComposeToolRowMeta_counts_files_for_a_file_search(string display, int count, string expected)
+    {
+        Assert.Equal(expected, TuiTranscript.ComposeToolRowMeta(count, null, null, display));
     }
 
     [Fact]

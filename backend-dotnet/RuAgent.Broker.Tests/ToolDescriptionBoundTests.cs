@@ -33,6 +33,22 @@ public sealed class ToolDescriptionBoundTests
     }
 
     [Fact]
+    public void Grep_schema_and_description_state_the_live_context_bound_and_output_modes()
+    {
+        var definition = AgentToolDefinitionCatalog.Find("grep", AgentToolDefinitionCatalog.CurrentVersion)!;
+        var properties = definition.InputSchema["properties"]!.AsObject();
+
+        Assert.Equal(0, properties["context_lines"]!["minimum"]!.GetValue<int>());
+        Assert.Equal(FileToolLimits.MaxContextLines, properties["context_lines"]!["maximum"]!.GetValue<int>());
+        Assert.Equal(["content", "files", "count"],
+            properties["output_mode"]!["enum"]!.AsArray().Select(value => value!.GetValue<string>()));
+        Assert.Contains("context_lines", definition.Description, StringComparison.Ordinal);
+        Assert.Contains("output_mode=files", definition.Description, StringComparison.Ordinal);
+        Assert.Contains("output_mode=count", definition.Description, StringComparison.Ordinal);
+        Assert.Contains("partial=true", definition.Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Run_code_description_states_the_live_program_bounds()
     {
         var description = Description("run_code");

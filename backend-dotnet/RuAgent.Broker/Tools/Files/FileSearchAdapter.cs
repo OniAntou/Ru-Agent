@@ -67,6 +67,10 @@ public sealed class FileSearchAdapter
         if (maxResults < 1 || maxResults > FileToolLimits.MaxResults) throw new ArgumentException("invalid_max_results");
         var offset = arguments["offset"] is JsonValue off && off.TryGetValue<int>(out var offValue) ? offValue : 0;
         if (offset < 0 || offset > FileToolLimits.MaxOffset) throw new ArgumentException("invalid_offset");
+        var mode = ReadOutputMode(arguments);
+        var contextLines = ReadContextLines(arguments);
+        // Context belongs to a line result; a file or count result has no line to surround.
+        if (contextLines > 0 && mode != SearchOutputMode.Content) throw new ArgumentException("context_requires_content_mode");
         // One extra match distinguishes a full final page from a known next page.
         // Nonzero offsets are skipped in-order below, without retaining their JSON.
         var collectLimit = maxResults + 1;
@@ -165,6 +169,7 @@ public sealed class FileSearchAdapter
         var skippedFiles = 0;
         var searchIncomplete = false;
         var results = new List<JsonObject>();
+        var skippedForOffset = 0;
         if (offset > 0)
         {
             var remainingSkip = offset;
@@ -174,13 +179,14 @@ public sealed class FileSearchAdapter
                 cancellationToken.ThrowIfCancellationRequested();
                 if (stopwatch.ElapsedMilliseconds > FileToolLimits.MaxTimeMs) { traversalCapped = true; break; }
                 var outcome = await SearchCandidateAsync(candidate.Path, candidate.Relative, query,
-                    queryRegex, caseSensitive, collectLimit - results.Count, remainingSkip, stopwatch, cancellationToken).ConfigureAwait(false);
+                    queryRegex, caseSensitive, mode, contextLines, collectLimit - results.Count, remainingSkip, stopwatch, cancellationToken).ConfigureAwait(false);
                 scannedFiles++;
                 if (outcome.Skipped) skippedFiles++;
                 searchIncomplete |= outcome.Incomplete;
                 remainingSkip -= outcome.SkippedMatches;
                 results.AddRange(outcome.Matches);
             }
+            skippedForOffset = offset - remainingSkip;
         }
         else
         {
@@ -196,7 +202,7 @@ public sealed class FileSearchAdapter
                 {
                     var candidate = candidates[index + batchIndex];
                     batch[batchIndex] = SearchCandidateAsync(candidate.Path, candidate.Relative, query,
-                        queryRegex, caseSensitive, collectLimit, 0, stopwatch, cancellationToken);
+                        queryRegex, caseSensitive, mode, contextLines, collectLimit, 0, stopwatch, cancellationToken);
                 }
                 var completed = await Task.WhenAll(batch).ConfigureAwait(false);
                 scannedFiles += completed.Length;
@@ -211,6 +217,7 @@ public sealed class FileSearchAdapter
 
         var final = results.Take(maxResults).ToList();
         var hasMore = results.Count > maxResults;
+        if (contextLines > 0 && TrimToContextBudget(final)) hasMore = true;
         var incomplete = traversalCapped || searchIncomplete || excludedBySize > 0;
         int? nextOffset = hasMore && offset + final.Count <= FileToolLimits.MaxOffset ? offset + final.Count : null;
         stopwatch.Stop();
@@ -218,6 +225,7 @@ public sealed class FileSearchAdapter
         {
             ["results"] = new JsonArray(final.Select(result => (JsonNode)result).ToArray()),
             ["count"] = final.Count,
+            ["output_mode"] = ModeName(mode),
             ["truncated"] = incomplete || hasMore,
             ["offset"] = offset,
             ["next_offset"] = nextOffset,
@@ -231,15 +239,22 @@ public sealed class FileSearchAdapter
         };
         // An empty complete scan explains itself. A partial scan must not claim
         // there were no matches: scan_incomplete/excluded_by_size describe it.
+        // A later page or skipped files also mean "no matches" would overclaim.
         if (final.Count == 0 && !incomplete)
         {
-            output["notice"] = "no matches were found for the query.";
+            output["notice"] = skippedForOffset > 0
+                ? skippedFiles > 0
+                    ? "no matches were found on this page; some files were skipped."
+                    : "no matches were found at this offset."
+                : skippedFiles > 0
+                    ? "no matches were found in the searched files; some files were skipped."
+                    : "no matches were found for the query.";
         }
 
         return output;
     }
 
-    private async Task<FileSearchOutcome> SearchCandidateAsync(string path, string relative, string query, Regex? queryRegex, bool caseSensitive, int collectLimit, int skipMatches, Stopwatch budget, CancellationToken cancellationToken)
+    private async Task<FileSearchOutcome> SearchCandidateAsync(string path, string relative, string query, Regex? queryRegex, bool caseSensitive, SearchOutputMode mode, int contextLines, int collectLimit, int skipMatches, Stopwatch budget, CancellationToken cancellationToken)
     {
         try
         {
@@ -257,11 +272,34 @@ public sealed class FileSearchAdapter
             var lineNumber = 0;
             var incomplete = false;
             var skippedMatches = 0;
-            while ((line = reader.ReadLine()) is not null)
+            var matchingLines = 0;
+            // Context is kept streaming: the last context_lines lines wait in a ring for the
+            // next match, and a match stays open until its following lines have been read.
+            var before = contextLines > 0 ? new Queue<string>(contextLines) : null;
+            var awaitingAfter = new List<(JsonArray After, int Remaining)>();
+            var collecting = true;
+            while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                // Once the lookahead match and its trailing context are read, stop
+                // without reading another line; a page that already has its results
+                // must not become incomplete because the clock ran out afterwards.
+                if (!collecting && awaitingAfter.Count == 0) break;
+                line = reader.ReadLine();
+                if (line is null) break;
+                // Check the budget only for a real remaining line, so reaching EOF at
+                // the limit still reports a complete scan.
                 if (budget.ElapsedMilliseconds > FileToolLimits.MaxTimeMs) { incomplete = true; break; }
                 lineNumber++;
+                for (var open = awaitingAfter.Count - 1; open >= 0; open--)
+                {
+                    var (after, remaining) = awaitingAfter[open];
+                    after.Add(ContextText(line));
+                    if (remaining == 1) awaitingAfter.RemoveAt(open);
+                    else awaitingAfter[open] = (after, remaining - 1);
+                }
+                if (!collecting) continue;
+
                 Match? match = null;
                 if (queryRegex is not null)
                 {
@@ -274,24 +312,65 @@ public sealed class FileSearchAdapter
                         // Catastrophic backtracking on one line must not fail the
                         // whole search, but the caller must know the scan is incomplete.
                         incomplete = true;
+                        RememberBefore(before, contextLines, line);
                         continue;
                     }
                 }
 
                 var index = queryRegex is null ? line.IndexOf(query, caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase) : (match!.Success ? match.Index : -1);
+                if (index >= 0 && mode != SearchOutputMode.Content)
+                {
+                    matchingLines++;
+                    // A file result is decided by its first matching line; a count reads the whole file.
+                    if (mode == SearchOutputMode.Files) break;
+                    continue;
+                }
                 if (index >= 0)
                 {
                     if (skippedMatches < skipMatches)
                     {
                         skippedMatches++;
+                        RememberBefore(before, contextLines, line);
                         continue;
                     }
-                    if (matches.Count >= collectLimit) break;
                     var previewStart = line.Length > 512 ? Math.Max(0, index - 128) : 0;
-                    var preview = line.Substring(previewStart, Math.Min(512, line.Length - previewStart));
-                    matches.Add(new JsonObject { ["path"] = relative, ["line"] = lineNumber, ["column"] = index + 1,
-                        ["preview_column"] = previewStart + 1, ["preview"] = preview, ["line_text"] = preview });
-                    if (matches.Count == collectLimit) break;
+                    // Do not begin a preview or end a context line inside a surrogate pair.
+                    if (previewStart > 0 && char.IsLowSurrogate(line[previewStart])) previewStart--;
+                    var preview = TextWindow(line, previewStart, 512);
+                    var result = new JsonObject { ["path"] = relative, ["line"] = lineNumber, ["column"] = index + 1,
+                        ["preview_column"] = previewStart + 1, ["preview"] = preview, ["line_text"] = preview };
+                    if (before is not null)
+                    {
+                        var after = new JsonArray();
+                        result["before"] = new JsonArray(before.Select(item => (JsonNode)item).ToArray());
+                        result["after"] = after;
+                        awaitingAfter.Add((after, contextLines));
+                    }
+                    matches.Add(result);
+                    if (matches.Count == collectLimit) collecting = false;
+                }
+                RememberBefore(before, contextLines, line);
+            }
+
+            if (mode != SearchOutputMode.Content)
+            {
+                if (matchingLines > 0)
+                {
+                    // Files and counts page by file: an earlier page's files are skipped whole.
+                    if (skipMatches > 0) return new FileSearchOutcome(Array.Empty<JsonObject>(), false, incomplete, 1);
+                    var entry = new JsonObject { ["path"] = relative };
+                    if (mode == SearchOutputMode.Count)
+                    {
+                        entry["count"] = matchingLines;
+                        if (incomplete) entry["partial"] = true;
+                    }
+                    matches.Add(entry);
+                }
+                else if (mode == SearchOutputMode.Count && incomplete && skipMatches == 0)
+                {
+                    // The scan was cut short before any matching line was counted; keep
+                    // the file visible as a lower bound instead of silently omitting it.
+                    matches.Add(new JsonObject { ["path"] = relative, ["count"] = 0, ["partial"] = true });
                 }
             }
             return new FileSearchOutcome(matches, false, incomplete, skippedMatches);
@@ -300,6 +379,71 @@ public sealed class FileSearchAdapter
         catch (UnauthorizedAccessException) { return FileSearchOutcome.SkippedFile; }
         catch (IOException) { return FileSearchOutcome.SkippedFile; }
         catch (ArgumentException) { return FileSearchOutcome.SkippedFile; }
+    }
+
+    private enum SearchOutputMode { Content, Files, Count }
+
+    private static SearchOutputMode ReadOutputMode(JsonObject arguments)
+    {
+        if (!arguments.TryGetPropertyValue("output_mode", out var node)) return SearchOutputMode.Content;
+        if (node is not JsonValue raw || !raw.TryGetValue<string>(out var value)) throw new ArgumentException("invalid_output_mode");
+        return value switch
+        {
+            "content" => SearchOutputMode.Content,
+            "files" => SearchOutputMode.Files,
+            "count" => SearchOutputMode.Count,
+            _ => throw new ArgumentException("invalid_output_mode"),
+        };
+    }
+
+    private static int ReadContextLines(JsonObject arguments)
+    {
+        if (!arguments.TryGetPropertyValue("context_lines", out var node)) return 0;
+        if (node is not JsonValue raw || !raw.TryGetValue<int>(out var lines)
+            || lines < 0 || lines > FileToolLimits.MaxContextLines) throw new ArgumentException("invalid_context_lines");
+        return lines;
+    }
+
+    private static string ModeName(SearchOutputMode mode) => mode switch
+    {
+        SearchOutputMode.Content => "content",
+        SearchOutputMode.Files => "files",
+        SearchOutputMode.Count => "count",
+        _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+    };
+
+    // Context lines can make a full page larger than the tool output cap, which would
+    // fail the whole call; a shorter page with a cursor keeps every match reachable.
+    private static bool TrimToContextBudget(List<JsonObject> page)
+    {
+        var bytes = 0;
+        for (var index = 0; index < page.Count; index++)
+        {
+            bytes += Encoding.UTF8.GetByteCount(page[index].ToJsonString());
+            if (bytes <= FileToolLimits.MaxContextPageBytes || index == 0) continue;
+            page.RemoveRange(index, page.Count - index);
+            return true;
+        }
+        return false;
+    }
+
+    private static string ContextText(string line) => TextWindow(line, 0, 512);
+
+    // Bounds count UTF-16 code units, but a cut never splits a surrogate pair.
+    private static string TextWindow(string line, int start, int maxLength)
+    {
+        var length = Math.Min(maxLength, line.Length - start);
+        if (length > 0 && start + length < line.Length
+            && char.IsHighSurrogate(line[start + length - 1]) && char.IsLowSurrogate(line[start + length]))
+            length--;
+        return line.Substring(start, length);
+    }
+
+    private static void RememberBefore(Queue<string>? before, int contextLines, string line)
+    {
+        if (before is null) return;
+        if (before.Count == contextLines) before.Dequeue();
+        before.Enqueue(ContextText(line));
     }
 
     private sealed record FileSearchOutcome(IReadOnlyList<JsonObject> Matches, bool Skipped, bool Incomplete = false, int SkippedMatches = 0)

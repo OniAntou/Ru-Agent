@@ -56,4 +56,15 @@ public sealed partial class AgentActivityProjectorTests
         var activity = AgentActivityProjector.ProjectTool(Proposal(toolId, arguments), AgentActivityState.Completed);
         Assert.Equal(expected, activity.Detail);
     }
+
+    [Theory]
+    [InlineData("{\"query\":\"steer\"}", "Search")]
+    [InlineData("{\"query\":\"steer\",\"output_mode\":\"content\",\"context_lines\":2}", "Search")]
+    [InlineData("{\"query\":\"steer\",\"output_mode\":\"files\"}", "Search files")]
+    [InlineData("{\"query\":\"steer\",\"output_mode\":\"count\"}", "Search files")]
+    public void A_grep_row_whose_results_are_files_says_so(string arguments, string expected)
+    {
+        var activity = AgentActivityProjector.ProjectTool(Proposal("grep", arguments), AgentActivityState.Completed);
+        Assert.Equal(expected, activity.ToolDisplay);
+    }
 }

@@ -144,6 +144,11 @@ public sealed class AgentToolDefinitionCatalogTests
         Assert.Equal(["query"], Required("grep"));
         Assert.Equal(1, grep["max_results"]!["minimum"]!.GetValue<int>());
         Assert.Equal(512, grep["max_results"]!["maximum"]!.GetValue<int>());
+        Assert.Equal("integer", grep["context_lines"]!["type"]!.GetValue<string>());
+        Assert.Equal(0, grep["context_lines"]!["minimum"]!.GetValue<int>());
+        Assert.Equal(10, grep["context_lines"]!["maximum"]!.GetValue<int>());
+        Assert.Equal("string", grep["output_mode"]!["type"]!.GetValue<string>());
+        Assert.Equal(["content", "files", "count"], grep["output_mode"]!["enum"]!.AsArray().Select(value => value!.GetValue<string>()));
 
         var glob = Properties("glob");
         Assert.Equal(["pattern"], Required("glob"));
@@ -217,6 +222,7 @@ public sealed class AgentToolDefinitionCatalogTests
             Assert.Matches("^[a-z][a-z0-9_]*$", definition.ToolId);
             Assert.False(string.IsNullOrWhiteSpace(definition.Description));
             Assert.Contains(definition.Scope, AgentToolScopes.All);
+            Assert.True(definition.Description.Length <= 2048, $"{definition.ToolId} description exceeds 2048 characters");
             var schema = definition.InputSchema;
             Assert.Equal("object", schema["type"]!.GetValue<string>());
             Assert.False(schema["additionalProperties"]!.GetValue<bool>());

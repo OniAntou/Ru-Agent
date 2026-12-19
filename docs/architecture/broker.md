@@ -186,7 +186,8 @@ surfaces from Phase 3:
     junction/symlink containment, no unbounded allocation).
   - `help` searches the five bundled offline documentation resources, is workspace-independent
     and never reads workspace files.
-  - `grep` (regex content search with `file_glob`/`case_sensitive`/`is_regex` filters and bounded
+  - `grep` (regex content search with `file_glob`/`case_sensitive`/`is_regex` filters, optional
+    `context_lines` and `output_mode` `files`/`count`, and bounded
     results) and `glob` (ordinal path-pattern results with traversal caps) remain standalone tools,
     alongside hash-guarded `write_file`/`edit_file` and recoverable `file_delete`/`file_restore`
     (preimage hashes are captured internally, never supplied in model proposal JSON; the
@@ -376,7 +377,8 @@ empty or self-explanatory, such as a `grep` scan that completed with zero
 matches. A notice never replaces the fields that describe coverage:
 `scan_incomplete`, `excluded_by_size`, `truncated` and `next_offset` stay
 authoritative, so a partial scan states its coverage rather than claiming there
-were no matches.
+were no matches. An empty `grep` page also distinguishes a past-end offset and
+skipped files from a query that matched nothing.
 
 ## Pinned coding tool profiles
 

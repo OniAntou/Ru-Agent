@@ -842,6 +842,8 @@ public static class AgentActivityProjector
         {
             ("read", "list") => "List",
             ("glob", _) => "Glob",
+            // files/count results are one per file, so the row's count is a number of files.
+            ("grep", _) when ReadsFilesPerResult(proposal) => "Search files",
             ("grep", _) => "Search",
             ("web_search", _) => "Web search",
             ("read", "read") => "View",
@@ -890,6 +892,20 @@ public static class AgentActivityProjector
         && proposal.Arguments.TryGetProperty("mode", out var mode) && mode.ValueKind == JsonValueKind.String
             ? mode.GetString()
             : null;
+
+    private static bool ReadsFilesPerResult(ToolProposal proposal)
+    {
+        try
+        {
+            return proposal.Arguments.TryGetProperty("output_mode", out var mode)
+                && mode.ValueKind == System.Text.Json.JsonValueKind.String
+                && mode.GetString() is "files" or "count";
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     private static string? ReadOp(ToolProposal proposal)
     {

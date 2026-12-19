@@ -362,7 +362,7 @@ public sealed partial class TuiTranscript
         if (activity.Kind == AgentActivityKind.Web && activity.ToolDisplay == "Web search"
             && !string.IsNullOrWhiteSpace(activity.Detail))
             return ChatDisplayText.Sanitize(WebSearchFallbackActivity.OneLine(activity.Detail), 240);
-        if ((activity.ToolDisplay is "Search" or "Fetch" or "Goal"
+        if ((activity.ToolDisplay is "Search" or "Search files" or "Fetch" or "Goal"
                 || activity.Kind is AgentActivityKind.Web or AgentActivityKind.Mcp
                     or AgentActivityKind.Computer or AgentActivityKind.Skill or AgentActivityKind.Advisor)
             && !string.IsNullOrWhiteSpace(activity.Detail))
@@ -526,7 +526,7 @@ public sealed partial class TuiTranscript
         var display = string.IsNullOrWhiteSpace(detail?.Display)
             ? TitleCase(detail?.Verb ?? "tool")
             : detail!.Display!;
-        var meta = ComposeToolRowMeta(detail?.Count, detail?.Added, detail?.Removed);
+        var meta = ComposeToolRowMeta(detail?.Count, detail?.Added, detail?.Removed, detail?.Display ?? detail?.Verb);
         if (detail?.DurationMs is > 0)
             meta = string.IsNullOrWhiteSpace(meta) ? FormatDuration(detail.DurationMs.Value)
                 : meta + " · " + FormatDuration(detail.DurationMs.Value);
@@ -601,8 +601,8 @@ public sealed partial class TuiTranscript
             null => ("match", "matches"),
             "read" or "view" or "read_file" or "cat" or "open" => ("line", "lines"),
             "edit" or "edit_file" or "apply_patch" or "write" or "write_file" => ("line", "lines"),
-            "grep" or "search" or "web_search" or "find" => ("match", "matches"),
-            "glob" or "list" or "ls" or "explore" => ("file", "files"),
+            "grep" or "search" or "web_search" or "find" or "searching" or "searched" => ("match", "matches"),
+            "glob" or "list" or "ls" or "explore" or "search files" or "searching files" or "searched files" => ("file", "files"),
             "terminal" or "bash" or "run" or "shell" => ("line", "lines"),
             _ => ("item", "items"),
         };

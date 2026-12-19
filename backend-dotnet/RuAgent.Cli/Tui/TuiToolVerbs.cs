@@ -28,6 +28,7 @@ public static class TuiToolVerbs
         ["grep"] = ("searching", "searched"),
         ["search"] = ("searching", "searched"),
         ["find"] = ("searching", "searched"),
+        ["search files"] = ("searching files", "searched files"),
         ["write"] = ("writing", "wrote"),
         ["create"] = ("writing", "wrote"),
         ["edit"] = ("editing", "edited"),

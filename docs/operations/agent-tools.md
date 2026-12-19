@@ -165,8 +165,24 @@ or unparseable call keeps the previous list.
 stable sorted relative paths without content access; `grep` takes `query`
 (1–2048 chars, required) plus optional `path`, `file_glob`, `case_sensitive`
 (default false), `is_regex` (default false), `max_results` (1–512, default
-128) and `offset` (0–1,000,000, default 0) for paging the ordinal results,
-and returns bounded match locations with previews up to 512 characters.
+128), `offset` (0–1,000,000, default 0) for paging results,
+`context_lines` (0–10, default 0) and `output_mode` (`content`, `files` or
+`count`, default `content`). The result echoes the effective `output_mode`.
+`content` returns bounded match locations with previews up to 512 characters;
+with a positive `context_lines`, each match also carries `before` and `after`
+arrays of up to that many neighbouring lines (each up to 512 characters), cut
+short at the file's edges or when the scan is incomplete. Previews and context
+lines count UTF-16 code units and never end inside a surrogate pair. Context
+pages stop early when serialized results would exceed 3 MiB and return
+`next_offset`, so every match stays reachable.
+`files` returns each matching file's `path` once and `count` adds that file's
+`count` of matching lines; both return one entry per file and page by file.
+A `count` result cut short by the time or regex bound carries `partial: true`
+and its `count` is a lower bound. A positive `context_lines` outside `content` fails as
+`context_requires_content_mode`. In the Broker result the top-level `count` is
+the number of entries on this page; a projected model view keeps that source
+page count and reports its visible entries as `projection_visible_results`.
+A `count` result's own `count` is its matching-line count.
 The Broker also accepts a single string `pattern` as a compatibility alias for
 `query` on `grep`. Supplying both fields is rejected. The same query, path and
 permission checks apply.
@@ -343,7 +359,8 @@ Large structured tool results are projected into bounded prompt references while
 their durable Broker receipts stay unchanged. When a reference carries
 `has_more: true`, continue the same source using
 `next_offset`: `read` cursors count UTF-8 bytes, `grep` cursors count
-matches from the original query offset (an omitted `offset` means zero),
+matches (files under `output_mode` `files` or `count`) from the original query
+offset (an omitted `offset` means zero),
 `web_fetch` cursors count UTF-16 characters in extracted content (excluding
 the untrusted wrapper/truncation marker), and `terminal_read` cursors count UTF-16 characters within the same
 `execution_id`/spool. The projection names its visible unit and retains source,
@@ -385,25 +402,36 @@ Glob traversal observes the tool deadline and caller cancellation while
 enumerating, including after its worker has started; an expired deadline
 returns `process_timed_out` rather than a successful partial result.
 
-Grep previews include the match instead of always showing the line's prefix.
-`column` is the absolute 1-based line column; `preview_column` names the first
-column of the preview. Results retain ordinal path/line ordering. Grep scans
+Content-mode previews include the match instead of always showing the line's
+prefix. `column` is the absolute 1-based line column; `preview_column` names
+the first column of the preview. Columns count UTF-16 code units. Results
+retain ordinal path/line ordering; `files` and `count` retain ordinal path
+ordering with one entry per file. Grep scans
 UTF-8 files without treating a leading BOM as content or a line column, so
 first-line anchored regexes behave the same with and without a BOM. It scans
 ordered batches with bounded concurrency for the first page. Nonzero offsets skip
-matches sequentially without retaining skipped match objects; collection is bounded
-by the page size plus one lookahead, stopping once the page is known. Discovery has
-no aggregate byte cutoff; per-file, candidate, directory and time bounds still apply. Output
+content matches, or whole matching files in `files`/`count` modes, sequentially
+without retaining skipped objects; collection is bounded by the page size plus
+one lookahead, stopping once the page is known. With positive `context_lines`,
+the first page also stops early under the 3 MiB serialized-result budget; the
+returned `next_offset` advances by the entries actually returned, so paging
+continues without gaps. Discovery has no aggregate byte cutoff; per-file,
+candidate, directory and time bounds still apply. Output
 includes `offset`, `next_offset`, `scan_incomplete`, `discovered_files` and
 `scanned_files` (the files actually searched). Files over the 64 MiB search limit
 increment `excluded_by_size` and `skipped` and set `scan_incomplete=true`, including
 an explicit file target. This does not imply a next page; use bounded `read` or
 another appropriate approved tool for those files. A final exact-size page has no
-next cursor. `truncated` can also indicate a scan/time bound or regex timeout;
-`scan_incomplete=true` means coverage is incomplete, not proof that another
+next cursor. `truncated` can also indicate a scan/time bound, regex timeout or a
+context page shortened for the byte budget. `scan_incomplete=true` means
+coverage is incomplete, not proof that another
 page exists. Narrow the path/query in that case. Each page re-scans files;
 changing files or hitting discovery bounds can change the ordered result set.
-The 1,000,000-offset ceiling can prevent continuation even when more matches are
+An empty page with `scan_incomplete=false` carries a `notice` that says whether
+the query matched nothing, the offset is past the available results, or files
+were skipped; a scan with incomplete coverage or excluded files carries no
+`notice`.
+The 1,000,000-offset ceiling can prevent continuation even when more results are
 known; narrow the query/path rather than exceeding it. If prompt projection
 clips the returned page, use the adjusted `next_offset` in the model-visible page.
 
@@ -978,7 +1006,8 @@ source, a query or a URL's path), `mcp` ("server › tool"), `computer` (the act
 the transcript and the advice never cross), and a generic `status` fallback for unknown tools. `tool_display` tells apart
 listing from globbing (`List`, `Glob`), tool docs (`Docs`), terminal follow-ups
 (`Output` for `terminal_read`, `Stop` for `terminal_stop`), the `Browser` among web rows,
-and names the tools that keep the `status` kind (`Question` for `ask_user`, `Spawn subagent`,
+`Search files` for a `grep` over `files` or `count` (whose `count` then names
+files, not matches), and names the tools that keep the `status` kind (`Question` for `ask_user`, `Spawn subagent`,
 `Message subagent`, `Wait for subagent`, `Cancel subagent`, `Apply subagent`). A `grep` row's
 `detail` is the workspace-relative scope it searched and a `glob` row's is its pattern, each
 only when it is plain path text; a subagent wait's `count` is how many subagents it covers.
@@ -1754,8 +1783,9 @@ The model receives one effective continuation per pageable result:
 The Host adjusts it when fitting context and preserves provenance; original
 Broker receipt bytes are unchanged. A truncated incomplete scan with no source
 cursor has no invented continuation: narrow the query. Offset units remain
-UTF-8 bytes for read, UTF-16 characters for web/terminal output, and match indices
-for grep. Raw SDK results retain their native receipt metadata.
+UTF-8 bytes for read, UTF-16 characters for web/terminal output, match indices
+for content-mode grep, and file indices for grep `files`/`count` modes. Raw SDK
+results retain their native receipt metadata.
 
 ## Registering a model-visible tool
 

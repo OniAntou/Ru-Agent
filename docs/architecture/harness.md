@@ -257,8 +257,9 @@ files skipped for invalid encoding, size or containment are reported by safe
 source ID and reason, without raw content or absolute paths. The runtime context keeps at most thirty-two references total, counting any
 omission notice and available workspace-activity reference. Structured tool
 output projections preserve durable receipts and attach tool-specific paging
-cursors: `read` advances UTF-8 bytes, `grep` advances match results from the
-original query offset, and terminal `read_output` advances UTF-16 characters
+cursors: `read` advances UTF-8 bytes, `grep` advances results from the
+original query offset (whole files under `output_mode` `files` or `count`), and
+terminal `read_output` advances UTF-16 characters
 within the same spool; output past the spool's in-memory window lives in a
 session-scoped file. Spool claims and retained entries bind one session
 generation; closing it invalidates its writers before accounting is removed.
@@ -719,8 +720,8 @@ with `model_history_invalid`.
 
 A bounded, untrusted model-visible view of a durable Broker receipt. Structured
 `read`, `grep`, `web_fetch`, and terminal `read_output` projections retain their
-own cursor units (UTF-8 bytes, match results, extracted UTF-16 characters, and
-spool UTF-16 characters respectively); a cursor
+own cursor units (UTF-8 bytes, results or files in `files`/`count` modes,
+extracted UTF-16 characters, and spool UTF-16 characters respectively); a cursor
 continues the same source or spool and never changes the receipt, tool authority,
 or approval state. Grep's `next_offset` means a known next page; a
 `scan_incomplete` flag with no cursor describes incomplete coverage, not a

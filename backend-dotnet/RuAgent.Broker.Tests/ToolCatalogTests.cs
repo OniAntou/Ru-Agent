@@ -201,8 +201,19 @@ public sealed class ToolCatalogTests
         ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello" });
         ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["path"] = ".", ["file_glob"] = "*.cs", ["is_regex"] = true, ["max_results"] = 3 });
         ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["max_results"] = 512 });
+        ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["context_lines"] = 0, ["output_mode"] = "content" });
+        ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["context_lines"] = 10, ["output_mode"] = "count" });
         Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["path"] = "." }));
         Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["max_results"] = 513 }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["context_lines"] = -1 }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["context_lines"] = 11 }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["context_lines"] = "2" }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["context_lines"] = 2.0 }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["context_lines"] = null }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["output_mode"] = "FILES" }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["output_mode"] = "lines" }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["output_mode"] = 1 }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(grepSchema, new JsonObject { ["query"] = "hello", ["output_mode"] = null }));
 
         var globSchema = catalog.Registry.Get("glob", "1.0.0").Manifest.InputSchema;
         ToolSchemaValidator.Validate(globSchema, new JsonObject { ["pattern"] = "**/*.cs" });

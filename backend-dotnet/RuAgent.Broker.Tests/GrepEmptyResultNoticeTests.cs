@@ -56,6 +56,55 @@ public sealed class GrepEmptyResultNoticeTests : IDisposable
         Assert.False(result.ContainsKey("notice"));
     }
 
+    [Fact]
+    public async Task A_page_past_the_available_results_says_the_offset_found_nothing()
+    {
+        Write("a.cs", "needle");
+
+        var result = await Search(new JsonObject { ["query"] = "needle", ["offset"] = 5 });
+
+        Assert.Equal(0, result["count"]!.GetValue<int>());
+        Assert.False(result["scan_incomplete"]!.GetValue<bool>());
+        Assert.Equal("no matches were found at this offset.", result["notice"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task An_offset_with_no_matches_at_all_still_reports_the_query_found_nothing()
+    {
+        Write("a.cs", "alpha");
+
+        var result = await Search(new JsonObject { ["query"] = "needle", ["offset"] = 5 });
+
+        Assert.Equal(0, result["count"]!.GetValue<int>());
+        Assert.Equal("no matches were found for the query.", result["notice"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task An_empty_scan_that_skipped_files_does_not_claim_the_query_matched_nothing()
+    {
+        Write("binary.bin", "needle\0tail");
+
+        var result = await Search(new JsonObject { ["query"] = "needle" });
+
+        Assert.Equal(0, result["count"]!.GetValue<int>());
+        Assert.Equal(1, result["skipped"]!.GetValue<int>());
+        Assert.False(result["scan_incomplete"]!.GetValue<bool>());
+        Assert.Equal("no matches were found in the searched files; some files were skipped.", result["notice"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_later_page_with_skipped_files_names_both_reasons()
+    {
+        Write("a.cs", "needle");
+        Write("binary.bin", "needle\0tail");
+
+        var result = await Search(new JsonObject { ["query"] = "needle", ["offset"] = 5 });
+
+        Assert.Equal(0, result["count"]!.GetValue<int>());
+        Assert.Equal(1, result["skipped"]!.GetValue<int>());
+        Assert.Equal("no matches were found on this page; some files were skipped.", result["notice"]!.GetValue<string>());
+    }
+
     private Task<JsonObject> Search(JsonObject arguments) =>
         new FileSearchAdapter(_root).ExecuteAsync(arguments, CancellationToken.None);
 

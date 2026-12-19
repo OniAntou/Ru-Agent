@@ -44,6 +44,22 @@ public static class ToolArgumentDiagnostics
             };
             // Type diagnostics never echo arbitrary file content, scripts or paths.
             if (!matches) return Issue(property.Key, type!, actual.ValueKind.ToString());
+            if (type == "integer" && actual.TryGetInt64(out var number))
+            {
+                var low = NumericBound(definition, "minimum");
+                var high = NumericBound(definition, "maximum");
+                if ((low is { } lowest && number < lowest) || (high is { } highest && number > highest))
+                {
+                    var expected = (low, high) switch
+                    {
+                        ({ } from, { } to) => $"an integer from {from} to {to}",
+                        ({ } from, null) => $"an integer of at least {from}",
+                        (null, { } to) => $"an integer of at most {to}",
+                        _ => "an integer in range",
+                    };
+                    return Issue(property.Key, expected, number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+            }
             if (actual.ValueKind == JsonValueKind.String && definition["minLength"] is JsonValue minimum
                 && minimum.TryGetValue<int>(out var minLength) && actual.GetString()!.Length < minLength)
                 return Issue(property.Key, $"a string of at least {minLength} characters", "a shorter string");
@@ -57,6 +73,13 @@ public static class ToolArgumentDiagnostics
             }
         }
         return null;
+
+        static long? NumericBound(JsonObject definition, string name)
+        {
+            if (definition[name] is not JsonValue bound) return null;
+            if (bound.TryGetValue<long>(out var value)) return value;
+            return bound.TryGetValue<int>(out var small) ? small : null;
+        }
 
         ToolArgumentIssue Issue(string field, string expected, string received) =>
             new(field, expected, received, toolId + "/" + version + ":" + field + ":" + expected + ":" + received);

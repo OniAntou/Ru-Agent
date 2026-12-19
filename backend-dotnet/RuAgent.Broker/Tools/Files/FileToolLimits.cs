@@ -39,6 +39,10 @@ public static class FileToolLimits
     public const int MaxTimeMs = 60_000;
     public const int DefaultMaxEntries = 512;
     public const int DefaultMaxResults = 128;
+    public const int MaxContextLines = 10;
+    // A page with context lines stops before its results exceed this many JSON bytes,
+    // leaving room under the 4 MiB tool output cap for the envelope.
+    public const int MaxContextPageBytes = 3 * 1024 * 1024;
     public const int DefaultReadLimit = 1024 * 1024;
     public const int MaxRecoveryBytes = 4 * 1024 * 1024;
     public const int HardMaxRecoveryBytes = MaxRecoveryBytes;

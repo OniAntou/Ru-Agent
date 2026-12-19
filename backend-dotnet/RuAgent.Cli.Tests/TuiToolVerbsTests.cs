@@ -11,6 +11,7 @@ public sealed class TuiToolVerbsTests
     [InlineData("Read", "reading", "read")]
     [InlineData("Glob", "listing", "listed")]
     [InlineData("Grep", "searching", "searched")]
+    [InlineData("Search files", "searching files", "searched files")]
     [InlineData("Edit", "editing", "edited")]
     [InlineData("Write", "writing", "wrote")]
     [InlineData("Delete", "deleting", "deleted")]

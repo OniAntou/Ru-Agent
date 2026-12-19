@@ -115,6 +115,9 @@ public sealed partial class AgentActivityItem
 
     public bool HasRowSubject => RowSubject.Length > 0;
 
+    /// <summary>A grep over files or counts returns one entry per file, so its numbers name files.</summary>
+    private bool SearchListsFiles => Kind == AgentActivityKind.Search && ToolDisplay == "Search files";
+
     /// <summary>
     /// Why the free engines answered a search instead of the provider the user chose
     /// (a rejected key, a spent quota); empty otherwise. The row shows a short label in
@@ -176,7 +179,7 @@ public sealed partial class AgentActivityItem
             if (Kind == AgentActivityKind.Deliverable && Detail is { Length: > 0 } description)
                 parts.Add(description);
             if (Kind == AgentActivityKind.Search && Count is { } results)
-                parts.Add(Plural(results, "result"));
+                parts.Add(Plural(results, SearchListsFiles ? "file" : "result"));
             if (Kind == AgentActivityKind.Explore && ToolDisplay == "Glob" && Detail is { Length: > 0 } && Count is > 0 and var found)
                 parts.Add(Plural(found, "file"));
             if (Kind == AgentActivityKind.Thinking && EffectiveDurationMs is { } thought && State != AgentActivityState.Started)

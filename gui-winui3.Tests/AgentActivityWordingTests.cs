@@ -82,6 +82,30 @@ public sealed class AgentActivityWordingTests
     }
 
     [Fact]
+    public void A_grep_whose_results_are_files_counts_files_instead_of_results()
+    {
+        var files = Row("g", AgentActivityKind.Search, AgentActivityState.Completed, tool: "Search files", count: 3, symbol: "steer", detail: "src");
+        Assert.Equal("Searched", files.RowVerb);
+        Assert.Equal("\"steer\" in src", files.RowSubject);
+        Assert.Equal("3 files", files.RowMeta);
+        Assert.Equal("3 files", files.MetadataText);
+        Assert.Equal("Searched for steer · 3 files", files.DisplayText);
+
+        var one = Row("g1", AgentActivityKind.Search, AgentActivityState.Completed, tool: "Search files", count: 1, symbol: "steer", detail: "src");
+        Assert.Equal("1 file", one.RowMeta);
+        Assert.EndsWith("· 1 file", one.DisplayText, StringComparison.Ordinal);
+
+        var none = Row("g0", AgentActivityKind.Search, AgentActivityState.Completed, tool: "Search files", count: 0, symbol: "steer", detail: "src");
+        Assert.Equal("no files", none.RowMeta);
+        Assert.EndsWith("· no files", none.DisplayText, StringComparison.Ordinal);
+
+        // Content results still count matching lines, not files.
+        var matches = Row("m", AgentActivityKind.Search, AgentActivityState.Completed, tool: "Search", count: 3, symbol: "steer", detail: "src");
+        Assert.Equal("3 results", matches.RowMeta);
+        Assert.Equal("Searched for steer · 3 results", matches.DisplayText);
+    }
+
+    [Fact]
     public void A_glob_row_names_its_pattern_and_how_many_files_matched()
     {
         var found = Row("g", AgentActivityKind.Explore, AgentActivityState.Completed, tool: "Glob", count: 12, detail: "**/*.cs");

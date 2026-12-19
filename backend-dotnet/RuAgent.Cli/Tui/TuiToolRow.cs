@@ -167,7 +167,7 @@ public static class TuiToolRow
     public static string Icon(string display) => DisplayLabel(display) switch
     {
         "View" or "Read" or "Docs" => "→",
-        "Explore" or "Search" or "List" or "Glob" => "✱",
+        "Explore" or "Search" or "Search files" or "List" or "Glob" => "✱",
         "Edit" or "Write" or "Delete" => "←",
         "Terminal" or "Run" => "$",
         "Fetch" => "%",

@@ -598,7 +598,9 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
 
             if (Count is { } count && Kind == AgentActivityKind.Search)
             {
-                parts.Add(count == 1 ? "1 result" : $"{count} results");
+                parts.Add(SearchListsFiles
+                    ? (count == 1 ? "1 file" : $"{count} files")
+                    : (count == 1 ? "1 result" : $"{count} results"));
             }
 
             return string.Join(" · ", parts);
@@ -840,7 +842,9 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
     {
         if (Symbol is { Length: > 0 } symbol && Count is { } count)
         {
-            var resultSuffix = count switch { 0 => "no matches", 1 => "1 result", _ => $"{count} results" };
+            var resultSuffix = SearchListsFiles
+                ? count switch { 0 => "no files", 1 => "1 file", _ => $"{count} files" }
+                : count switch { 0 => "no matches", 1 => "1 result", _ => $"{count} results" };
             return $"{prefix} for {symbol} · {resultSuffix}";
         }
 

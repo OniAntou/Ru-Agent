@@ -147,6 +147,9 @@ public static partial class AgentToolDefinitionCatalog
         // Paging bound mirrors FileToolLimits.MaxOffset in RuAgent.Broker (the
         // adapter is the authority; Protocol cannot reference the Broker layer).
         ("offset", IntegerSchema(0, 1_000_000)),
+        // Context bound mirrors FileToolLimits.MaxContextLines in RuAgent.Broker.
+        ("context_lines", WithDescription(IntegerSchema(0, 10), "Optional: lines kept before and after each content match, as before and after arrays (default 0).")),
+        ("output_mode", WithDescription(EnumSchema(["content", "files", "count"]), "Optional: content (default) returns matching lines; files returns each matching file's path once; count returns each matching file's path with its count of matching lines.")),
     ];
     internal static JsonObject GlobSchema() => ObjectSchema(["pattern"], GlobSchemaProperties());
     private static (string Name, JsonObject Schema)[] GlobSchemaProperties() =>

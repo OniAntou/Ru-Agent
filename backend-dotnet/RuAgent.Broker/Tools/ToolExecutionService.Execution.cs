@@ -349,6 +349,8 @@ public sealed partial class ToolExecutionService
                 FileReadFailureHints.Of(error) is { } readHint ? readHint
                     : error.Message is "read_line_too_long" or "read_line_scan_limit" ? IoRepairHint(error.Message)
                     : error.Message == "edit_overlap" ? "Edits overlap in the original file. Combine them into one exact replacement or use disjoint spans."
+                    : error.Message == "context_requires_content_mode" ? "context_lines works only with output_mode content. Remove context_lines, or omit output_mode to get matching lines with context."
+                    : error.Message == "invalid_regex" ? "is_regex=true needs a valid .NET regular expression. Escape special characters, or send is_regex=false for literal text."
                     : error.Message == "invalid_path" ? "Send a plain workspace-relative path string. Do not include XML wrappers such as </rfl:parameter> in path or pattern. Correct the argument; no path was rewritten or guessed."
                     : "Tool arguments were rejected.",
                 ToolVerificationStates.NotRequired);

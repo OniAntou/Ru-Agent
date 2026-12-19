@@ -21,6 +21,7 @@ public sealed class TuiToolRowTests
     [InlineData("Docs", "→")]
     [InlineData("Explore", "✱")]
     [InlineData("Search", "✱")]
+    [InlineData("Search files", "✱")]
     [InlineData("Edit", "←")]
     [InlineData("Write", "←")]
     [InlineData("Delete", "←")]

@@ -71,6 +71,9 @@ public sealed class FileSearchHandleIdentityTests : IDisposable
             "needle",
             null,
             false,
+            // Content output mode (the private enum's first member) without context lines.
+            Enum.ToObject(typeof(FileSearchAdapter).GetNestedType("SearchOutputMode", BindingFlags.NonPublic)!, 0),
+            0,
             10,
             0, // No paging offset in the deterministic handle-swap probe.
             Stopwatch.StartNew(),

@@ -113,7 +113,14 @@ internal static class SidebarSessionPresenter
         int pageSize)
     {
         if (!isExpanded) return;
-        bool showAll = requestedShowAll || group.Sessions.Skip(pageSize).Any(session => session.Id == activeSessionId);
+        // A hidden running or waiting session would lose its live title wave/prompt
+        // while the user works elsewhere; keep the group fully visible like an active
+        // session beyond the cap, instead of resurrecting it only when a durable
+        // message rank bumps it back into view.
+        bool showAll = requestedShowAll || group.Sessions.Skip(pageSize).Any(session =>
+            session.Id == activeSessionId
+            || session.IsAgentRunning
+            || session.AgentWait is not null);
         rows.AddRange(showAll ? group.Sessions : group.Sessions.Take(pageSize));
         if (!showAll && group.Sessions.Count > pageSize)
             rows.Add(new WorkspaceShowMoreRow(group.Key, $"Show {group.Sessions.Count - pageSize} more"));

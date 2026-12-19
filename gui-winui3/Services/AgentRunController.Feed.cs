@@ -120,6 +120,14 @@ public sealed partial class AgentRunController
                 ContextStepStarted?.Invoke(this, new AgentModelStepStartedEventArgs(
                     model.RunId, model.SessionId, stepSequence, model.ModelStepId));
             }
+            if (!model.IsTransient && string.Equals(model.EventType, "model.step_completed", StringComparison.Ordinal)
+                && model.ModelStepId is { Length: > 0 } completedStepId)
+            {
+                // The transient Completed Thinking frame can be missed while detached or
+                // reattaching; the durable event still names the row that must stop running.
+                ModelStepCompleted?.Invoke(this, new AgentModelStepCompletedEventArgs(
+                    model.RunId, model.SessionId, completedStepId));
+            }
             if (!model.IsTransient && string.Equals(model.EventType, "context.compacted", StringComparison.Ordinal))
             {
                 ContextCompacted?.Invoke(

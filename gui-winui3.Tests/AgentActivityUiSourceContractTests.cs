@@ -555,6 +555,54 @@ public sealed class AgentActivityUiSourceContractTests
         Assert.Equal("Raw", GuiSource.AttributeValue(separator!, "AutomationProperties.AccessibilityView"));
     }
 
+    [Fact]
+    public void A_preview_whose_thinking_row_was_missed_recovers_the_row_before_applying_the_line()
+    {
+        var drain = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "DrainThinkingPreviews");
+
+        // Live batches get the first chance to supply the row; a preview that still has
+        // no row recovers it as a started Thinking row, drains it, then applies its line.
+        Assert.Contains("FlushAgentActivities();", drain, StringComparison.Ordinal);
+        Assert.Contains("AgentActivityFeedPresenter.ThinkingFromPreview(", drain, StringComparison.Ordinal);
+        Assert.Contains("ApplyAgentActivity(recovered);", drain, StringComparison.Ordinal);
+        Assert.DoesNotContain("EnqueueAgentActivity(recovered)", drain, StringComparison.Ordinal);
+        Assert.Contains("model.IsReset", drain, StringComparison.Ordinal);
+        Assert.Contains("pending.RunId", drain, StringComparison.Ordinal);
+        Assert.Contains("pending.SessionId", drain, StringComparison.Ordinal);
+        Assert.Contains("_agentActivityFeed.ApplyThinkingPreview(model.ActivityId, text);", drain, StringComparison.Ordinal);
+        Assert.True(drain.IndexOf("ThinkingFromPreview(", StringComparison.Ordinal)
+            > drain.IndexOf("FlushAgentActivities();", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_durable_model_step_completion_settles_its_running_thinking_row()
+    {
+        var feed = GuiSource.Text("Services", "AgentRunController.Feed.cs");
+        var onEvent = GuiSource.MethodBody(feed, "OnEventAsync");
+        Assert.Contains("model.step_completed", onEvent, StringComparison.Ordinal);
+        Assert.Contains("ModelStepCompleted?.Invoke", onEvent, StringComparison.Ordinal);
+
+        var handler = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "OnAgentModelStepCompleted");
+        Assert.Contains("AgentActivityIdentity.FromSource(stepId)", handler, StringComparison.Ordinal);
+        Assert.Contains("SettleThinking(", handler, StringComparison.Ordinal);
+        Assert.Contains("ModelStepCompleted += OnAgentModelStepCompleted",
+            GuiSource.Text("Views", "ChatView.xaml.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Reopening_a_running_terminal_reattaches_its_live_output_row()
+    {
+        var feed = GuiSource.ViewText("ChatView");
+        Assert.Contains("AgentActivityFeedPresenter.RunningTerminalRow(AgentActivities)",
+            GuiSource.MethodBody(feed, "RestoreRunningTerminalItem"), StringComparison.Ordinal);
+        Assert.Contains("RestoreRunningTerminalItem();",
+            GuiSource.MethodBody(feed, "OnAgentRunAdopted"), StringComparison.Ordinal);
+        Assert.Contains("_runningTerminalItem = null;",
+            GuiSource.MethodBody(feed, "ClearAgentActivities"), StringComparison.Ordinal);
+        Assert.Contains("_runningTerminalItem = null;",
+            GuiSource.MethodBody(feed, "SuspendAgentFeedUpdates"), StringComparison.Ordinal);
+    }
+
     private static XElement ActivityTemplate()
     {
         var template = GuiSource.Xml("Views", "ChatView.xaml").Descendants()

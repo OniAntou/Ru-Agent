@@ -443,6 +443,7 @@ namespace RuApp.Views
             _agentController?.ReasoningPreviewReceived += OnAgentReasoningPreviewReceived;
             _agentController?.UsageReceived += OnAgentUsageReceived;
             _agentController?.ContextStepStarted += OnAgentContextStepStarted;
+            _agentController?.ModelStepCompleted += OnAgentModelStepCompleted;
             _agentController?.ContextCompacted += OnAgentContextCompacted;
             if (_agentController is not null) _agentController.ContextEstimateReceived += OnContextEstimateReceived;
             if (_agentController is not null) _agentController.SubagentsChanged += OnAgentSubagentsChanged;
@@ -492,6 +493,7 @@ namespace RuApp.Views
                 _agentController.ReasoningPreviewReceived -= OnAgentReasoningPreviewReceived;
                 _agentController.UsageReceived -= OnAgentUsageReceived;
                 _agentController.ContextStepStarted -= OnAgentContextStepStarted;
+                _agentController.ModelStepCompleted -= OnAgentModelStepCompleted;
                 _agentController.ContextCompacted -= OnAgentContextCompacted;
                 _agentController.ContextEstimateReceived -= OnContextEstimateReceived;
                 _agentController.SubagentsChanged -= OnAgentSubagentsChanged;
@@ -515,6 +517,7 @@ namespace RuApp.Views
                 _agentController.ReasoningPreviewReceived += OnAgentReasoningPreviewReceived;
                 _agentController.UsageReceived += OnAgentUsageReceived;
                 _agentController.ContextStepStarted += OnAgentContextStepStarted;
+                _agentController.ModelStepCompleted += OnAgentModelStepCompleted;
                 _agentController.ContextCompacted += OnAgentContextCompacted;
                 _agentController.ContextEstimateReceived += OnContextEstimateReceived;
                 _agentController.SubagentsChanged += OnAgentSubagentsChanged;

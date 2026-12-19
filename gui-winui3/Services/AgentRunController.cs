@@ -189,6 +189,7 @@ public sealed partial class AgentRunController : INotifyPropertyChanged, IDispos
 
     public event EventHandler<AgentUsageReceivedEventArgs>? UsageReceived;
     public event EventHandler<AgentModelStepStartedEventArgs>? ContextStepStarted;
+    public event EventHandler<AgentModelStepCompletedEventArgs>? ModelStepCompleted;
     public event EventHandler<AgentContextEstimateEventArgs>? ContextEstimateReceived;
     /// <summary>The root run id whose child set changed; a hint to re-read, never the state itself.</summary>
     public event EventHandler<string>? SubagentsChanged;

@@ -90,6 +90,77 @@ public sealed class ActiveRunTranscriptProjectionTests
         Assert.Single(messages, message => message.Role == "assistant");
     }
 
+    [Fact]
+    public void Adopting_a_model_step_in_progress_keeps_its_thinking_row_for_previews_and_the_real_completion()
+    {
+        // Shape the Host's activity replay returns for a running step: the durable started
+        // Thinking row with no duration/details yet. Reopening the session rebuilds it onto
+        // an assistant bubble before the live feed reattaches.
+        var started = new AgentActivityItem(new AgentActivityModel(
+            "act_running_step",
+            AgentActivityKind.Thinking,
+            AgentActivityState.Started,
+            FileName: null,
+            LineStart: null,
+            LineEnd: null,
+            Symbol: null,
+            Count: null,
+            Added: null,
+            Removed: null,
+            DurationMs: null,
+            SafeCode: "in_progress",
+            ToolDisplay: null,
+            DurableSequence: 4,
+            TransientSequence: null));
+        var replay = new SessionRunReplay("run-active", [started], [], StartedAt: DateTimeOffset.Now.AddSeconds(-5));
+        var messages = SessionTranscriptBuilder.Build(
+            [new SessionHistoryEntry("user", "prompt", "run-active")], [replay], "session-a");
+        var presenter = new AgentActivityFeedPresenter();
+        presenter.RegisterReplayedMessages(messages);
+        var liveActivities = new ObservableCollection<AgentActivityItem>();
+
+        var adopted = ActiveRunTranscriptProjection.Adopt(messages, liveActivities, "session-a", "run-active");
+
+        var row = Assert.Single(liveActivities);
+        Assert.Same(started, row);
+        Assert.Same(liveActivities, adopted.AgentActivities);
+        Assert.Equal(AgentActivityState.Started, row.State);
+        Assert.True(row.IsRunning);
+
+        // The first transient reasoning line names this rebuilt row and fills it in.
+        Assert.True(presenter.ApplyThinkingPreview("act_running_step", "Inspecting the open files"));
+        Assert.Equal("Inspecting the open files", row.ThinkingPreview);
+
+        // The live completion frame updates that same row instead of adding a second one.
+        var update = presenter.Apply(new AgentActivityModel(
+            "act_running_step",
+            AgentActivityKind.Thinking,
+            AgentActivityState.Completed,
+            FileName: null,
+            LineStart: null,
+            LineEnd: null,
+            Symbol: null,
+            Count: null,
+            Added: null,
+            Removed: null,
+            DurationMs: 3200,
+            SafeCode: "succeeded",
+            ToolDisplay: null,
+            DurableSequence: null,
+            TransientSequence: null,
+            Detail: "Inspected the open files"), liveActivities);
+
+        Assert.NotNull(update);
+        Assert.False(update.Value.Added);
+        Assert.True(update.Value.Changed);
+        Assert.Same(row, update.Value.Item);
+        Assert.Same(row, Assert.Single(liveActivities));
+        Assert.Equal(AgentActivityState.Completed, row.State);
+        Assert.False(row.IsRunning);
+        Assert.Equal(3200, row.DurationMs);
+        Assert.Equal("Inspected the open files", row.Detail);
+    }
+
     private static AgentActivityItem Activity(string id) => new(ActivityModel(id));
 
     private static AgentActivityModel ActivityModel(string id) => new(

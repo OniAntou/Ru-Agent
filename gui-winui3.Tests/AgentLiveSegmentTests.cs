@@ -2,6 +2,7 @@ using RuAgent.Client;
 using RuAgent.Protocol.Harness;
 using RuApp.Models;
 using RuApp.Services;
+using System.Collections.ObjectModel;
 using Xunit;
 
 namespace RuApp.Tests;
@@ -123,5 +124,57 @@ public sealed class AgentLiveSegmentTests
         Assert.False(Assert.IsType<TextSegment>(message.Segments[2]).IsLive);
         Assert.Equal(message.Content, string.Concat(message.Segments.OfType<TextSegment>().Select(text => text.Text)));
         Assert.Equal(message.Content.Length, frozen);
+    }
+
+    [Fact]
+    public void Adopted_replay_segments_gain_one_empty_live_tail_after_prose_or_activity()
+    {
+        var activity = Activity("act_replayed_thinking");
+        var afterActivity = new ChatMessageItem
+        {
+            Role = "assistant",
+            Content = "earlier prose",
+            Segments = new ObservableCollection<AssistantSegment>
+            {
+                new TextSegment("earlier prose"),
+                new ActivitySegment(activity.ActivityId, activity),
+            },
+        };
+
+        AgentLiveSegmentBuilder.EnsureLiveTail(afterActivity);
+
+        Assert.Equal(3, afterActivity.Segments!.Count);
+        var settled = Assert.IsType<TextSegment>(afterActivity.Segments[0]);
+        Assert.Equal("earlier prose", settled.Text);
+        Assert.False(settled.IsLive);
+        var tail = Assert.IsType<TextSegment>(afterActivity.Segments[2]);
+        Assert.True(tail.IsLive);
+        Assert.Empty(tail.Text);
+
+        // A delta rendered into the new tail starts after the replayed content.
+        var frozen = afterActivity.Content!.Length;
+        afterActivity.Content += " now streaming";
+        tail.Text = afterActivity.Content[frozen..];
+        Assert.Equal(" now streaming", tail.Text);
+        Assert.Equal("earlier prose", settled.Text);
+
+        // Subsequent adoption/churn must not append a second live tail.
+        AgentLiveSegmentBuilder.EnsureLiveTail(afterActivity);
+        Assert.Equal(3, afterActivity.Segments!.Count);
+
+        var afterReplayedText = new ChatMessageItem
+        {
+            Role = "assistant",
+            Content = "saved narration",
+            Segments = new ObservableCollection<AssistantSegment> { new TextSegment("saved narration") },
+        };
+        AgentLiveSegmentBuilder.EnsureLiveTail(afterReplayedText);
+        Assert.Equal(2, afterReplayedText.Segments!.Count);
+        Assert.False(Assert.IsType<TextSegment>(afterReplayedText.Segments[0]).IsLive);
+        Assert.Equal("saved narration", Assert.IsType<TextSegment>(afterReplayedText.Segments[0]).Text);
+        Assert.True(Assert.IsType<TextSegment>(afterReplayedText.Segments[1]).IsLive);
+
+        var adopt = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "OnAgentRunAdopted");
+        Assert.Contains("AgentLiveSegmentBuilder.EnsureLiveTail(_activeAgentAssistantMessage);", adopt, StringComparison.Ordinal);
     }
 }

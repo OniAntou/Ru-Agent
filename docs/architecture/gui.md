@@ -18,11 +18,33 @@ reattaches the assistant row with the same `SourceRunId` to the live activity
 collection. Completed earlier turns remain settled. The reply accumulator starts
 with that row's durable text, so subsequent deltas append without discarding the
 replayed prefix; a retry reset truncates only text from its live model step.
-Normal terminal completion and cancellation settle that same row. A stale or
-already-terminal adoption cannot rearm it, and a repeat adoption preserves
-pending deltas. If the view only has the replay seed when the run settles,
+Replayed rows include the Started Thinking row and pending tools of a run still
+in progress, and their item identities remain the live ones. The adopted segmented
+bubble receives an empty live tail after its replayed prose or activity so text
+streamed after return replaces only that tail. Normal terminal completion and
+cancellation settle that same row. A stale or already-terminal adoption cannot
+rearm it, and a repeat adoption preserves pending deltas. A run that ended between
+the replay read and the adoption check is rebuilt from fresh history and replay
+instead of keeping its Started projection. If the view only has the replay seed
+when the run settles,
 history reload uses the persisted assistant reply for that same run once it
 is available.
+
+Activity recovery does not rely on a transient frame surviving detachment. The
+first `agent.reasoning_preview` for a running row whose Started frame was missed
+(an older Host or a feed race) creates that Thinking row only for the active
+session's actually Running run, and never from a reset frame or for a parked or
+terminal run. A lightweight preview frame is stamped with its run and session
+when received; switching sessions clears queued previews. A later live activity
+row settles any still-running Thinking row as a plain completion, without
+inventing a duration or detail and without closing it to a real Completed frame
+(which can follow a Retry row). The durable `model.step_completed` event settles
+the matching running Thinking row when its transient completion frame was lost
+and no newer row follows; an already-completed replayed row keeps its duration,
+reasoning and detail. Running tool rows are never settled by this rule because
+parallel tools may run together. Adopting a still-running terminal row restores
+the output target of the reopened live stream instead of leaving it on the
+previous session's row.
 
 Workspace selection uses the desktop Windows App SDK folder picker, associated
 with the owning window's `WindowId`. `WorkspaceFolderPicker` permits one dialog
@@ -814,6 +836,11 @@ led with keeps one copy, at its own place), and the run's bubbles are rebuilt
 around the persisted answer and re-split at its steers. The view moves down by
 the height added, so the reader's place holds, and a fresh sentinel cannot start
 the next page until that correction has run.
+For a run still `Running`, the replay includes the in-progress model step as a
+Started Thinking row with the same activity id its completion will use; a run
+that is parked, waiting or terminal replays only settled rows. A reopened mid-step
+session therefore shows Thinking and its preview line before the step ends, and
+the completion updates that same row in place.
 Activity labels share transcript typography across plain and detail-toggle
 headers, including transitions that reveal reasoning or terminal output. Expanded
 reasoning stretches across the available reading column instead of a fixed
@@ -1234,8 +1261,8 @@ disabled through workspace policy updates. Sessions share real files: this is
 not a worktree sandbox or automatic conflict merge. Existing file hash checks,
 external-change detection and per-session execution permissions still apply.
 The session listing adds `is_agent_running` from a bounded active-run query.
-Created, history-waiting and running states animate their sidebar title; terminal
-and user/approval/trust/reconciliation waits do not. The same read names a wait on the
+Created, history-waiting, running and waiting-for-subagents states animate their
+sidebar title; terminal and user/approval/trust/reconciliation waits do not. The same read names a wait on the
 user as `agent_wait`, null otherwise: `approval`, `workspace_trust`, `question` (a
 `WaitingUser` run whose newest event is `input.requested`, read through the
 `(run_id, sequence DESC)` index) or `user` (the budget and transient-provider waits that
@@ -1245,6 +1272,9 @@ and tooltip. The existing three-second
 poll updates this flag independently of row layout. Visible title waves share
 one timer and private cached brushes; unload/close stops them, and Windows
 reduced motion uses a static tint with the same accessible Running label.
+When a group's default five-row cap would hide the active session or a session
+that is running or waiting for the user/subagents, the group shows all its rows
+so a background run keeps its wave or warning mark while another chat is used.
 The Files tree hides installer-owned payload using `ru-install.json` and
 `ru-files.lst`, including payload-only subfolders. Unknown files and mixed folders
 remain visible; unreadable or missing inventories leave files visible. This is

@@ -95,4 +95,39 @@ public sealed class SessionOpenReplayTests
         Assert.Empty(replay);
         Assert.False(listed);
     }
+
+    [Fact]
+    public void Painted_live_replay_requests_refresh_when_the_run_ended_before_adoption_latched()
+    {
+        var started = new DateTimeOffset(2026, 12, 9, 8, 0, 0, TimeSpan.Zero);
+        var terminal = new ApiService.SessionRunRef("run-live", true, "completed", started, started.AddMinutes(1));
+        var stillRunning = new ApiService.SessionRunRef("run-live", false, "running", started, null);
+        var paintedLive = new SessionRunReplay("run-live", [], [], StartedAt: started, EndedAt: null);
+        var paintedEnded = paintedLive with { EndedAt = started.AddMinutes(1) };
+
+        // A fresher listing says the painted running run is terminal.
+        Assert.True(TerminalReplayRefreshPolicy.IsNeeded([paintedLive], [terminal]));
+        // Or its GET run read reports terminal while the old listing still said running.
+        Assert.True(TerminalReplayRefreshPolicy.IsNeeded([paintedLive], [stillRunning], "run-live"));
+        // Or the painted run is no longer listed at all.
+        Assert.True(TerminalReplayRefreshPolicy.IsNeeded([paintedLive], []));
+
+        // A run that is still running keeps its live replay for adoption.
+        Assert.False(TerminalReplayRefreshPolicy.IsNeeded([paintedLive], [stillRunning]));
+        // An already settled replay never needs a rebuild.
+        Assert.False(TerminalReplayRefreshPolicy.IsNeeded([paintedEnded], [terminal]));
+        Assert.False(TerminalReplayRefreshPolicy.IsNeeded([], [terminal]));
+    }
+
+    [Fact]
+    public void Adoption_rebuilds_a_transcript_painted_from_a_run_that_finished_before_latching()
+    {
+        var adopt = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "TryAdoptSessionRunAsync");
+
+        Assert.Contains("TerminalReplayRefreshPolicy.IsNeeded", adopt, StringComparison.Ordinal);
+        Assert.Contains("ReloadSessionHistoryAsync(cancellationToken, preserveLiveTurn: false)", adopt, StringComparison.Ordinal);
+        Assert.True(adopt.IndexOf("newest.IsTerminal", StringComparison.Ordinal)
+            < adopt.IndexOf("TerminalReplayRefreshPolicy.IsNeeded", StringComparison.Ordinal));
+        Assert.True(adopt.Split("TerminalReplayRefreshPolicy.IsNeeded").Length >= 3);
+    }
 }

@@ -110,4 +110,48 @@ public sealed class SidebarSessionPresenterTests
             result.Rows.OfType<SidebarEmptyRow>().Select(empty => empty.Label));
     }
 
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, "approval")]
+    public void A_hidden_background_session_that_is_running_or_waiting_keeps_the_group_fully_visible(
+        bool isRunning, string? wait)
+    {
+        var sessions = Enumerable.Range(1, 7).Select(index => new SessionInfo
+        {
+            Id = $"s{index}",
+            Title = $"Chat {index}",
+            WorkspaceKind = "scratch",
+            MessageCount = 2,
+            IsAgentRunning = index == 7 && isRunning,
+            AgentWait = index == 7 ? wait : null,
+        }).ToArray();
+
+        var result = SidebarSessionPresenter.Build(
+            sessions, null, new SidebarOrganizationPreferences(), [], activeSessionId: "s1",
+            expanded: (_, _) => true, showAll: _ => false);
+
+        Assert.Equal(sessions.Select(session => session.Id), result.Rows.OfType<SessionInfo>().Select(session => session.Id));
+        Assert.DoesNotContain(result.Rows, row => row is WorkspaceShowMoreRow);
+    }
+
+    [Fact]
+    public void Idle_sessions_beyond_the_cap_still_collapse_under_show_more()
+    {
+        var sessions = Enumerable.Range(1, 7).Select(index => new SessionInfo
+        {
+            Id = $"s{index}",
+            Title = $"Chat {index}",
+            WorkspaceKind = "scratch",
+            MessageCount = 2,
+        }).ToArray();
+
+        var result = SidebarSessionPresenter.Build(
+            sessions, null, new SidebarOrganizationPreferences(), [], activeSessionId: "s1",
+            expanded: (_, _) => true, showAll: _ => false);
+
+        Assert.Equal(sessions.Take(5).Select(session => session.Id), result.Rows.OfType<SessionInfo>().Select(session => session.Id));
+        var more = Assert.Single(result.Rows.OfType<WorkspaceShowMoreRow>());
+        Assert.Equal("Show 2 more", more.DisplayText);
+    }
+
 }

@@ -104,6 +104,7 @@ public sealed partial class AgentActivitiesService
         var completedCallIds = new HashSet<string>(StringComparer.Ordinal);
         var stepStartedAt = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
         var thinking = new List<ThinkingReplayRow>();
+        var inProgressThinking = new Dictionary<string, ThinkingReplayRow>(StringComparer.Ordinal);
         var reasoning = new Dictionary<string, ReasoningReplayCall>(StringComparer.Ordinal);
         var stepTexts = new List<StepTextReplayRow>();
         var compactions = new List<CompactionReplayRow>();
@@ -152,9 +153,12 @@ public sealed partial class AgentActivitiesService
                 case "model.step_started"
                     when evt.ModelStepId is { } startedStep:
                     stepStartedAt[startedStep.Value] = evt.OccurredAt;
+                    inProgressThinking[startedStep.Value] = new ThinkingReplayRow(
+                        startedStep, DurationMs: null, evt.Sequence, InProgress: true);
                     break;
                 case "model.step_completed"
                     when evt.ModelStepId is { } finishedStep:
+                    inProgressThinking.Remove(finishedStep.Value);
                     stepStartedAt.TryGetValue(finishedStep.Value, out var startedAt);
                     int? durationMs = startedAt == default
                         ? null
@@ -187,6 +191,19 @@ public sealed partial class AgentActivitiesService
                     compactions.Add(new CompactionReplayRow(evt.Sequence, evt.SafeCount));
                     break;
             }
+        }
+
+        // A model step still being generated has a durable start and no completion yet. The
+        // live feed showed its Thinking row as Started from the start, so while the run is
+        // actively Running replay names that step too: a session reopened mid-step keeps the
+        // row the live feed had. A completed step replays once from its completion, and a
+        // terminal or parked/waiting run keeps its settled replay unchanged.
+        if (run.State == HarnessRunState.Running && inProgressThinking.Count > 0)
+        {
+            // The harness runs one model step at a time. If an earlier start never got a
+            // completion (a suppressed/abandoned step) it is not still generating beside
+            // the latest one, so only the newest unfinished step becomes the live row.
+            thinking.Add(inProgressThinking.Values.OrderByDescending(row => row.Sequence).First());
         }
 
         var before = beforeSequence ?? long.MaxValue;
@@ -596,7 +613,13 @@ public sealed partial class AgentActivitiesService
         int? RanMs,
         long Sequence);
 
-    private sealed record ThinkingReplayRow(ModelStepId ModelStepId, int? DurationMs, long Sequence);
+    /// <summary>
+    /// A thinking row replayed from the durable stream. An in-progress row is a step that has
+    /// started but not completed while the run is still Running: it replays as the live feed's
+    /// Started frame, with no duration or reasoning, because neither exists durably until the
+    /// step completes.
+    /// </summary>
+    private sealed record ThinkingReplayRow(ModelStepId ModelStepId, int? DurationMs, long Sequence, bool InProgress = false);
 
     private sealed record ReasoningReplayCall(PayloadId PayloadId, long Sequence);
 

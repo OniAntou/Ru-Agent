@@ -75,6 +75,16 @@ public sealed partial class AgentActivitiesService
             }
             else if (needsActivity && candidate.Thinking is { } thinking)
             {
+                if (thinking.InProgress)
+                {
+                    // A step still generating has no durable duration or reasoning yet: replay
+                    // the live feed's Started frame so a reopened session keeps its Thinking row.
+                    // Its completion replays the same activity id as Completed, settling the row.
+                    selected.Add(new(candidate.Sequence, AgentActivityProjector.ProjectModelStep(
+                        thinking.ModelStepId, AgentActivityState.Started, safeCode: "in_progress")));
+                    continue;
+                }
+
                 var step = thinking.ModelStepId.Value;
                 if (!reasoningDetails.TryGetValue(step, out var detail))
                 {

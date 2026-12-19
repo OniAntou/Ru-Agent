@@ -876,6 +876,15 @@ namespace RuApp.Views
                 var newest = runs[^1];
                 if (newest.IsTerminal)
                 {
+                    // The painted replay may still show this run's Started Thinking/tool
+                    // rows from before it ended. No adoption follows for a terminal run,
+                    // so rebuild the open transcript from fresh durable history/replay.
+                    if (TerminalReplayRefreshPolicy.IsNeeded(_historyReplay, runs)
+                        && IsCurrentOpen(generation)
+                        && !cancellationToken.IsCancellationRequested)
+                    {
+                        await ReloadSessionHistoryAsync(cancellationToken, preserveLiveTurn: false);
+                    }
                     return;
                 }
 
@@ -884,6 +893,15 @@ namespace RuApp.Views
                     || IsTerminalStatus(run.Status)
                     || !string.Equals(run.SessionId, sessionId, StringComparison.Ordinal))
                 {
+                    if (run is not null
+                        && IsTerminalStatus(run.Status)
+                        && string.Equals(run.SessionId, sessionId, StringComparison.Ordinal)
+                        && TerminalReplayRefreshPolicy.IsNeeded(_historyReplay, runs, run.RunId)
+                        && IsCurrentOpen(generation)
+                        && !cancellationToken.IsCancellationRequested)
+                    {
+                        await ReloadSessionHistoryAsync(cancellationToken, preserveLiveTurn: false);
+                    }
                     return;
                 }
 
@@ -1336,6 +1354,7 @@ namespace RuApp.Views
                 _agentController.ToolOutputReceived -= OnAgentToolOutputReceived;
                 _agentController.UsageReceived -= OnAgentUsageReceived;
                 _agentController.ContextStepStarted -= OnAgentContextStepStarted;
+                _agentController.ModelStepCompleted -= OnAgentModelStepCompleted;
                 _agentController.ContextCompacted -= OnAgentContextCompacted;
                 _agentController.ContextEstimateReceived -= OnContextEstimateReceived;
                 _agentController.SubagentsChanged -= OnAgentSubagentsChanged;

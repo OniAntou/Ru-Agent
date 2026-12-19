@@ -1030,6 +1030,13 @@ streams, and the line never outlives the row's running state. Reasoning chunks a
 redacted with the secrets redactor alone, never the reply-text sanitizer: the reply
 sanitizer rewrites cumulative chunk overlap, which would swallow the blank lines
 that mark where one reasoning paragraph ends and the next begins.
+Activity replay projects an unfinished model step as the live feed's Started
+Thinking row while its run is still `Running`: durable `model.step_started` names
+the row and `model.step_completed` replaces it with the completed row under the
+same activity id. Only the latest unmatched started step of a Running run is
+projected; terminal, parked and waiting runs replay only settled rows. The row
+carries no duration, detail or reasoning until completion, because those are
+recorded only then.
 
 _Avoid_: fallback answer, substitute model, retry on another backend
 

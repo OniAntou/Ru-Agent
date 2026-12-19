@@ -380,6 +380,39 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
     public bool IsWaiting => State == AgentActivityState.Waiting;
 
     /// <summary>
+    /// A newer live row arrived while this Thinking row was still Started. Only one
+    /// model step can be thinking at a time, so a later row means this step's transient
+    /// completion frame was missed during a detached or reconnecting feed. Settle it as
+    /// a plain completion (no invented duration or detail), still open to a real
+    /// Completed frame that follows a retry row. Tool rows are deliberately never
+    /// settled this way: parallel tool executions may legitimately keep several running.
+    /// </summary>
+    internal bool SettleSupersededThinking()
+    {
+        if (Kind != AgentActivityKind.Thinking || !IsRunning)
+        {
+            return false;
+        }
+
+        return UpdateFrom(new AgentActivityModel(
+            ActivityId,
+            AgentActivityKind.Thinking,
+            AgentActivityState.Completed,
+            FileName: null,
+            LineStart: null,
+            LineEnd: null,
+            Symbol: null,
+            Count: null,
+            Added: null,
+            Removed: null,
+            DurationMs: null,
+            SafeCode: "succeeded",
+            ToolDisplay: null,
+            DurableSequence: null,
+            TransientSequence: null));
+    }
+
+    /// <summary>
     /// The run ended before this row's completion frame was applied: the frame can
     /// lose the race with the run's terminal transition, and frames are ignored
     /// once the controller is idle. Settle the row so it never keeps a running

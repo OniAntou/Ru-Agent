@@ -252,6 +252,13 @@ namespace RuApp.Views
         }
 
         /// <summary>
+        /// Reattaches the live output stream to the running terminal row an adopted replay
+        /// carries; replay rows never pass through TrackTerminalOutputRow.
+        /// </summary>
+        private void RestoreRunningTerminalItem() =>
+            _runningTerminalItem = AgentActivityFeedPresenter.RunningTerminalRow(AgentActivities);
+
+        /// <summary>
         /// Arms the live assistant bubble for activity-only progress while the
         /// turn is still being sent: SendCurrentMessageAsync holds
         /// _isSendingUserTurn across the whole create-run await, so the first
@@ -465,10 +472,13 @@ namespace RuApp.Views
 
         /// <summary>
         /// One absolute line of the running thinking row. A frame for a row this feed has
-        /// not seen yet is dropped (the next line arrives after the batched activity frame
-        /// applied); a reset clears the line.
+        /// not seen yet first drains the batched activity frames; if its start frame was
+        /// missed altogether (a run reopened while the model was already thinking), the
+        /// first preview recovers the row so the line and its progress affordance show
+        /// before the step completes. A reset clears the line.
         /// </summary>
-        private readonly Dictionary<string, AgentReasoningPreviewModel> _pendingThinkingPreviews = new(StringComparer.Ordinal);
+        private sealed record PendingThinkingPreview(AgentReasoningPreviewModel Model, string? RunId, string? SessionId);
+        private readonly Dictionary<string, PendingThinkingPreview> _pendingThinkingPreviews = new(StringComparer.Ordinal);
         private bool _thinkingPreviewDrainQueued;
 
         /// <remarks>
@@ -477,9 +487,11 @@ namespace RuApp.Views
         /// </remarks>
         private void OnAgentReasoningPreviewReceived(object? sender, AgentReasoningPreviewModel model)
         {
+            var run = _agentController?.CurrentRun;
+            var pending = new PendingThinkingPreview(model, run?.RunId, run?.SessionId);
             lock (_pendingThinkingPreviews)
             {
-                _pendingThinkingPreviews[model.ActivityId] = model;
+                _pendingThinkingPreviews[model.ActivityId] = pending;
                 if (_thinkingPreviewDrainQueued) return;
                 _thinkingPreviewDrainQueued = true;
             }
@@ -492,7 +504,7 @@ namespace RuApp.Views
 
         private void DrainThinkingPreviews()
         {
-            AgentReasoningPreviewModel[] frames;
+            PendingThinkingPreview[] frames;
             lock (_pendingThinkingPreviews)
             {
                 frames = _pendingThinkingPreviews.Values.ToArray();
@@ -500,14 +512,42 @@ namespace RuApp.Views
                 _thinkingPreviewDrainQueued = false;
             }
 
-            if (_agentController?.CurrentRun is null || !HasRunInHand()) return;
-            foreach (var model in frames)
+            if (_agentController?.CurrentRun is not { } currentRun || !HasRunInHand()) return;
+            foreach (var pending in frames)
             {
+                var model = pending.Model;
                 var text = model.IsReset ? string.Empty : model.Text;
                 if (_agentActivityFeed.ApplyThinkingPreview(model.ActivityId, text)) continue;
                 // The frame can arrive in the same turn as the batched activity frame that
                 // creates its row: drain those once, then apply the line.
                 FlushAgentActivities();
+                if (_agentActivityFeed.ApplyThinkingPreview(model.ActivityId, text)) continue;
+
+                // Adopting a run replays its in-progress Thinking row and the Host keeps
+                // that replay ahead of previews. This fallback covers a missed start
+                // frame (for example a race on an older Host): the preview names the
+                // exact row identity, so the real completion frame updates this row.
+                // A reset carries no line and never creates a row; nor may a preview
+                // queued for an earlier run or session recover one here.
+                var run = _agentController?.CurrentRun;
+                if (model.IsReset
+                    || run is null
+                    || !string.Equals(pending.RunId, run.RunId, StringComparison.Ordinal)
+                    || !string.Equals(pending.SessionId, _activeSessionId, StringComparison.Ordinal)
+                    || !ReferenceEquals(run, currentRun)
+                    || AgentActivityFeedPresenter.ThinkingFromPreview(model, run, _activeSessionId) is not { } recovered)
+                {
+                    continue;
+                }
+
+                // Apply directly on this dispatcher turn: the run/session stamp above
+                // already proved ownership, so the recovered row needs no null-run queue
+                // bypass. The same effects as a flushed live frame keep the feed ordered.
+                EnsureAgentActivityAnchor();
+                ApplyAgentActivity(recovered);
+                AgentActivityGrouper.Reconcile(AgentActivities);
+                RefreshSidePanelEdits();
+                ScrollChatToBottom();
                 _agentActivityFeed.ApplyThinkingPreview(model.ActivityId, text);
             }
         }
@@ -557,6 +597,34 @@ namespace RuApp.Views
                 }
             }
             UpdateContextUsage();
+        }
+
+        private void OnAgentModelStepCompleted(object? sender, AgentModelStepCompletedEventArgs completed)
+        {
+            if (!DispatcherQueue.HasThreadAccess)
+            {
+                DispatcherQueue.TryEnqueue(() => OnAgentModelStepCompleted(sender, completed));
+                return;
+            }
+
+            if (completed.ModelStepId is not { Length: > 0 } stepId
+                || _agentController?.CurrentRun is not { } run
+                || !string.Equals(run.RunId, completed.RunId, StringComparison.Ordinal)
+                || !string.Equals(run.SessionId, _activeSessionId, StringComparison.Ordinal)
+                || !HasRunInHand())
+            {
+                return;
+            }
+
+            // The durable completion outlives the transient activity frame that normally
+            // settles the row. Settle only a still-running row, so replayed/settled
+            // duration, reasoning and detail are never erased.
+            if (_agentActivityFeed.SettleThinking(
+                    AgentActivityIdentity.FromSource(stepId), AgentActivities))
+            {
+                AgentActivityGrouper.Reconcile(AgentActivities);
+                ScrollChatToBottom();
+            }
         }
 
         private bool OwnsPendingActivity(PendingRunActivity activity) =>
@@ -635,6 +703,10 @@ namespace RuApp.Views
                     : null);
             if (!alreadyAdopted)
             {
+                RestoreRunningTerminalItem();
+                // Replayed segments carry no live tail: attach an empty one after the
+                // replayed prose/activity rows so deltas for the current step render.
+                AgentLiveSegmentBuilder.EnsureLiveTail(_activeAgentAssistantMessage);
                 // The adopted bubble's text seeds the accumulator, so it is the whole base.
                 _replyTextBase = 0;
                 _segmentFrozenLength = _activeAgentAssistantMessage.Content?.Length ?? 0;
@@ -770,10 +842,16 @@ namespace RuApp.Views
         private void SuspendAgentFeedUpdates()
         {
             StopAllTextSweeps();
+            _runningTerminalItem = null;
             _activityFlushTimer?.Stop();
             _replyTextApplyTimer?.Stop();
             _replyPacing.Clear();
             _pendingAgentActivities.Clear();
+            lock (_pendingThinkingPreviews)
+            {
+                _pendingThinkingPreviews.Clear();
+                _thinkingPreviewDrainQueued = false;
+            }
         }
 
         private void ClearAgentActivities()
@@ -786,6 +864,7 @@ namespace RuApp.Views
             _replyTextBase = 0;
             _liveSteerActivityIds.Clear();
             AgentActivities.Clear();
+            _runningTerminalItem = null;
             _agentBusySeen = false;
         }
 

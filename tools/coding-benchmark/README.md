@@ -2,7 +2,8 @@
 
 Three established suites contain 20 task fixtures (six Terminal, three SWE and
 eleven Everyday) across C#, Python and TypeScript, with five opt-in skill
-workflow fixtures and a separate three-task opt-in repository suite. They
+workflow fixtures, a separate three-task opt-in repository suite and an opt-in
+long suite for runs of a hundred or more steps. They
 use Terminal-Bench and SWE-bench evaluation patterns; they are not official
 datasets or leaderboard scores. The corpus is public, so runs can be
 contaminated by prior exposure to its reference solutions.
@@ -30,6 +31,18 @@ installed, grading returns `unavailable` with
 checking. This requirement applies only to the repository task. Existing
 TypeScript tasks continue to use Node type stripping and runtime checks without
 `tsc`.
+
+The opt-in `long` suite measures work that spans many model steps, the regime where
+compaction, budget windows and recovery notes matter. Its tasks use the repository layout
+(declared `editable_paths`, independent behavior and preservation groups, starter fails and
+reference passes) with a one-hour agent deadline. `py-inventory-service` builds a
+standard-library inventory service in four phases (SQLite storage with a migration and
+concurrent adjustments, CSV import/export, a socket-free HTTP handler with RFC 9457 problem
+details, and reports). Some grader groups check conventions stated once at the top of the
+instruction and needed again only in later phases, so a run that loses its instruction to
+compaction fails those groups rather than the whole task. The agent may keep its own unittest
+modules in `agent_tests/`, which `python check.py` runs; the grader ignores them. Long tasks
+are excluded from `--suite all`; select `--suite long` explicitly.
 
 ## Grader correction provenance (2026-10-29)
 
@@ -77,6 +90,7 @@ compare or merge scores across these fixture revisions.
 | Repository | `cs-atomic-transfer` | Validate and apply cross-file transfer batches atomically |
 | Repository | `py-dependency-plan` | Produce a stable dependency order while rejecting invalid graphs |
 | Repository | `ts-event-policy` | Preserve strict cross-file event policy typing and filtering |
+| Long | `py-inventory-service` | Four dependent phases with conventions stated once and checked in every phase |
 
 These are compact, dependency-free repositories. Terminal/SWE tasks have
 difficult correctness constraints; Everyday tasks are focused bug repairs and
@@ -100,6 +114,7 @@ uses Node's type stripping and checks runtime behavior; it does not run `tsc`.
 .venv\Scripts\python.exe tools/coding-benchmark/benchmark.py self-test --suite skills --report artifacts/skills-oracle.json
 .venv\Scripts\python.exe tools/coding-benchmark/benchmark.py list --suite repository
 .venv\Scripts\python.exe tools/coding-benchmark/benchmark.py self-test --suite repository --report artifacts/repository-oracle.json
+.venv\Scripts\python.exe tools/coding-benchmark/benchmark.py self-test --suite long --report artifacts/long-oracle.json
 ```
 
 The skills corpus only needs Python 3.11+ and the standard library. Its files
@@ -243,7 +258,7 @@ a coincidentally correct final workspace.
 
 `trajectory.json` records bounded safe events and run/session IDs. After a run
 reaches a terminal state, the adapter fetches each `tool.proposed` argument
-payload with the documented `run.output` method (at most 400 calls, within 60
+payload with the documented `run.output` method (at most 1,200 calls, within 180
 seconds outside the agent deadline) and keeps only `tool_id`, the declared
 check `purpose` and, for `run_process`/`powershell`, the executable's base name.
 Argument text, paths, commands and results are not retained, and the safe
@@ -299,6 +314,55 @@ same profile is reused, and that process may not be the file recorded above.
 Stop it or use a dedicated data root when the trial must prove the current build.
 
 Set `RU_REASONING_EFFORT` (for example `low`) in the environment of the benchmark command to pick the reasoning effort for the whole trial without editing saved settings; `request_options_json` in the run's pinned provider selection records what was applied. A run that ends with `runtime_drive_failed` records a bounded `failure_kind` and `failure_site` in its terminal state (returned in the run response and stored in `agent_run_failures`), and the Host log records the same exception kind and site; messages and stack text are never recorded, so report the site when a trial fails this way.
+
+## Long runs and small context windows
+
+`tool_metrics.long_horizon` summarizes how a run spent its steps (the adapter keeps up to
+5,000 events). A long trial often ends on its deadline, so its counts are kept as observed and
+its `complete` flag says whether they cover the whole run: `step_codes` counts how
+model steps ended (`tool_calls` for an ordinary step that called tools, `uncoded` for one with
+no safe code, otherwise the code itself, including `*_held` completion holds, also totalled
+in `held_steps`),
+`tool_codes` counts tool outcome codes (for example `process_exit_nonzero` or
+`subagent_wait_timeout`), `compaction_codes` counts compactions by code, and
+`request_input_tokens` lists each model request's prompt size, taken from the cumulative
+usage totals, so its growth and the drop after a compaction are visible.
+`peak_request_input_tokens` is its maximum. The trajectory also records the run's pinned
+`context_window` (`tokens`, `source`, `output_token_reserve`) from `run.status`.
+
+Ru compacts at 80 % of the usable prompt budget (the window minus the output reserve and a
+safety margin). With a window of a million tokens a run never gets there, so a long-run
+trial has to bring compaction forward. There are two ways; both use saved settings, because
+`run.start` takes no model or compaction options:
+
+- **Earlier compaction, same window.** In the desktop app's Settings, set **Auto-compact** to
+  **At a token count** and enter **Compact at (tokens)** (at least 32,000; a first request is
+  about 18,000 tokens and each step adds a few thousand, so 40,000 to 60,000 compacts after
+  10 to 20 steps). This exercises compaction and checkpoint summaries alone. The trigger is not
+  reported over RPC; `observed_compactions` shows whether it fired.
+- **A small window.** Add a custom provider with the same endpoint, protocol and key as the
+  model under test, give its model a small `context_window`, and select it. This also
+  exercises the window limits themselves (`request_too_large`, `context_limit_reached`).
+  A custom model publishes no output limit, so its output reserve is 8,192 tokens and Ru
+  compacts at about 80 % of the window minus that reserve: a 96,000-token window compacts
+  near 70,000 tokens, after roughly 20 steps. The trajectory's `context_window` records the
+  reserve actually pinned. Pass
+  `--expect-context-window <tokens>`: a run that pinned another window fails with
+  `context_window_mismatch` (or `context_window_unverified` when the Host reports none)
+  instead of completing a trial that measured nothing.
+
+Stop any running Host first, so the trial starts one that reads these settings, and restore
+them afterwards.
+
+```powershell
+.venv\Scripts\python.exe tools/coding-benchmark/benchmark.py run-live --suite long --task py-inventory-service --destination artifacts/long-small-window --ru-executable gui-winui3\bin\Release\net10.0-windows10.0.26100.0\win-x64\publish\RuAgent.Cli.exe --allow-live --trust-workspace --expect-context-window 96000 --report artifacts/long-small-window/report.json
+```
+
+What a compaction summary kept cannot be read from the trial: the run's work state is
+encrypted. Per-group grader results are the proxy, so compare them across settings rather
+than only the reward. A long-task candidate rejected for a stray or changed file stays
+`invalid` with reward 0, but its result also carries `diagnostic`: the groups it would get
+with the stray files removed and the immutable files restored.
 
 ## Held-out external-agent comparisons
 

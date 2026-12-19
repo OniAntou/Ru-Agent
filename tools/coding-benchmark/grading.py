@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from execution import run_command
-from task_io import check_integrity, content_hash, inventory, validate_groups
+from task_io import PATH_SCOPED_SUITES, check_integrity, content_hash, inventory, validate_groups
 
 
 def grader_command(task, verifier, candidate):
@@ -14,7 +14,7 @@ def grader_command(task, verifier, candidate):
     if task.language == "python":
         return [sys.executable, "-I", str(verifier / "grade.py")], environment
     if task.language == "typescript":
-        if task.suite == "repository" and shutil.which("tsc") is None:
+        if task.suite in PATH_SCOPED_SUITES and shutil.which("tsc") is None:
             return None, {"status": "unavailable", "error": "typescript_compiler_unavailable"}
         return ["node", "--experimental-strip-types", str(verifier / "grade.ts")], environment
     command = [
@@ -36,6 +36,8 @@ def grade(task, workspace):
         files = check_integrity(task, workspace)
     except (ValueError, OSError) as error:
         result["error"] = str(error)
+        if task.suite == "long":
+            result["diagnostic"] = _grade_admitted_files(task, workspace)
         return result
     result["candidate_sha256"] = content_hash(files)
     seed = inventory(task.seed)
@@ -77,6 +79,26 @@ def grade(task, workspace):
             result["FAIL_TO_PASS"] = {name: by_name[name] for name in task.fail_to_pass}
             result["PASS_TO_PASS"] = {name: by_name[name] for name in task.pass_to_pass}
     return result
+
+
+def _grade_admitted_files(task, workspace):
+    """Grades a rejected long-task candidate as if its stray files were removed and its
+    immutable files restored. The candidate stays invalid with reward 0; this only keeps the
+    per-group evidence of an hour-long run that left a scratch file behind."""
+    try:
+        seed, candidate = inventory(task.seed), inventory(workspace)
+    except (ValueError, OSError) as error:
+        return {"status": "unavailable", "error": str(error)}
+    admitted = {relative: content for relative, content in seed.items() if not task.editable(relative)}
+    admitted.update({relative: content for relative, content in candidate.items() if task.editable(relative)})
+    with tempfile.TemporaryDirectory(prefix="ru-benchmark-admitted-") as temporary:
+        root = Path(temporary)
+        for relative, content in admitted.items():
+            target = root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        graded = grade(task, root)
+    return {key: graded[key] for key in ("status", "groups", "FAIL_TO_PASS", "PASS_TO_PASS", "error") if key in graded}
 
 
 def apply_reference(task, workspace):

@@ -1,0 +1,13 @@
+id = "py-inventory-service"
+language = "python"
+difficulty = "long"
+editable_paths = ["src/kho/storage.py", "src/kho/csv_io.py", "src/kho/service.py", "src/kho/report.py", "agent_tests/*.py"]
+fail_to_pass = [
+    "storage_crud", "storage_migrates_v1_database", "storage_concurrent_adjust", "storage_insufficient_stock",
+    "csv_import_edge_cases", "csv_error_report", "csv_atomic_format_error", "csv_export_format",
+    "service_routes", "service_problem_details", "service_limits",
+    "sku_normalized_everywhere", "events_recorded_everywhere", "report_movements_and_low_stock",
+]
+pass_to_pass = ["money_format_preserved", "skus_helpers_preserved"]
+agent_timeout_sec = 3600
+verifier_timeout_sec = 180

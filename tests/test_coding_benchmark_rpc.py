@@ -98,6 +98,33 @@ def test_profile_can_be_absent_until_first_model_step(tmp_path, monkeypatch):
     assert result["tool_profile"] == "coding_v2"
 
 
+def test_pinned_context_window_is_recorded_and_a_different_one_fails_the_trial(tmp_path):
+    executable = tmp_path / "ru.exe"
+    executable.write_text("", encoding="utf-8")
+    executable.chmod(0o755)
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    status = {"run_id": RUN_ID, "status": "completed", "context_window_tokens": 1048576,
+              "context_window_source": "models.dev", "output_token_reserve": 65536}
+
+    recorded = ru_trial.run_ru(executable, make_task(), workspace, tmp_path / "recorded", trust_workspace=True,
+                               bridge_factory=make_bridge_factory(statuses=[dict(status)]))
+    assert recorded["status"] == "completed"
+    assert recorded["context_window"] == {"tokens": 1048576, "source": "models.dev", "output_token_reserve": 65536}
+
+    mismatch = ru_trial.run_ru(executable, make_task(), workspace, tmp_path / "mismatch", trust_workspace=True,
+                               expected_context_window=96000,
+                               bridge_factory=make_bridge_factory(statuses=[dict(status)]))
+    assert mismatch["status"] == "failed"
+    assert mismatch["run_status"] == "context_window_mismatch"
+    assert mismatch["expected_context_window"] == 96000
+
+    unverified = ru_trial.run_ru(executable, make_task(), workspace, tmp_path / "unverified", trust_workspace=True,
+                                 expected_context_window=96000,
+                                 bridge_factory=make_bridge_factory(statuses=[{"run_id": RUN_ID, "status": "completed"}]))
+    assert unverified["run_status"] == "context_window_unverified"
+
+
 def make_task(timeout=30):
     return SimpleNamespace(instruction="Fix the bounded task.", agent_seconds=timeout)
 

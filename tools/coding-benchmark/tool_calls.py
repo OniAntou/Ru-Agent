@@ -12,7 +12,7 @@ import json
 import re
 import time
 
-MAX_TOOL_CALLS = 400
+MAX_TOOL_CALLS = 1200
 MAX_PAYLOAD_BYTES = 1024 * 1024
 PAYLOAD_REF_PATTERN = re.compile(r"[A-Za-z0-9_.:-]{1,128}\Z")
 TOOL_ID_PATTERN = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")

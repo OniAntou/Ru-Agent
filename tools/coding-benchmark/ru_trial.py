@@ -30,7 +30,7 @@ INTERVENTION_STATUSES = {
     "waiting_approval", "waiting_user", "reconciliation_required",
 }
 RUN_ID_PATTERN = re.compile(r"run_[0-9a-f]{32}\Z")
-TOOL_CALL_COLLECTION_SECONDS = 60
+TOOL_CALL_COLLECTION_SECONDS = 180
 
 
 def build_agent_command(executable):
@@ -121,6 +121,16 @@ def _best_effort_detach(bridge, subscription_id):
         bridge.request("run.detach", {"subscriptionId": subscription_id}, timeout=CANCEL_TIMEOUT_SECONDS)
 
 
+def _context_window(run, previous):
+    tokens = run.get("context_window_tokens")
+    reserve = run.get("output_token_reserve")
+    return {
+        "tokens": tokens if type(tokens) is int and tokens > 0 else previous["tokens"],
+        "source": _bounded_optional_string(run.get("context_window_source"), 64) or previous["source"],
+        "output_token_reserve": reserve if type(reserve) is int and reserve >= 0 else previous["output_token_reserve"],
+    }
+
+
 def _bounded_optional_string(value, maximum):
     return value[:maximum] if isinstance(value, str) else None
 
@@ -193,11 +203,14 @@ def run_ru(
     timeout_seconds=None,
     bridge_factory=JsonRpcProcess,
     tool_profile=None,
+    expected_context_window=None,
 ):
     if trust_workspace is not True:
         raise ValueError("live trials require explicit --trust-workspace consent")
     if tool_profile is not None and tool_profile not in TOOL_PROFILES:
         raise ValueError("unknown tool profile")
+    if expected_context_window is not None and (type(expected_context_window) is not int or expected_context_window <= 0):
+        raise ValueError("expected context window must be a positive token count")
     requested_profile = tool_profile
     command = build_agent_command(executable)
     candidate = Path(workspace).resolve(strict=True)
@@ -225,6 +238,7 @@ def run_ru(
     provider_model = None
     provider_protocol = None
     tool_profile = None
+    context_window = {"tokens": None, "source": None, "output_token_reserve": None}
     terminal_error_code = None
     try:
         bridge = bridge_factory(command, candidate) if requested_profile is None else bridge_factory(
@@ -280,6 +294,14 @@ def run_ru(
                 raise RpcTrialError("tool_profile_mismatch")
             if requested_profile is not None and run_status == "completed" and tool_profile is None:
                 raise RpcTrialError("tool_profile_unverified")
+            context_window = _context_window(run, context_window)
+            # A trial meant to exercise compaction measures nothing if the run pinned another
+            # window, so a mismatch fails like a tool-profile mismatch instead of completing.
+            window_tokens = context_window["tokens"]
+            if expected_context_window is not None and window_tokens is not None and window_tokens != expected_context_window:
+                raise RpcTrialError("context_window_mismatch")
+            if expected_context_window is not None and run_status == "completed" and window_tokens is None:
+                raise RpcTrialError("context_window_unverified")
             terminal_error_code = _bounded_optional_string(run.get("terminal_error_code"), 128)
             if run_status in TERMINAL_STATUSES:
                 status = "completed" if run_status == "completed" else run_status
@@ -333,6 +355,8 @@ def run_ru(
         "provider_protocol": provider_protocol,
         "tool_profile": tool_profile,
         "requested_tool_profile": requested_profile,
+        "context_window": context_window,
+        "expected_context_window": expected_context_window,
         "terminal_error_code": terminal_error_code,
         "events": state["events"][:MAX_EVENTS],
         "events_seen": state["events_seen"],

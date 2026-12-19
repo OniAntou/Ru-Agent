@@ -12,9 +12,20 @@ from pathlib import Path
 
 from execution import run_command
 from grading import apply_reference, grade
-from task_io import IGNORED_PARTS, check_integrity, inventory, load_task, tree_hash, write_json
+from task_io import (
+    IGNORED_PARTS,
+    PATH_SCOPED_SUITES,
+    check_integrity,
+    inventory,
+    load_task,
+    tree_hash,
+    write_json,
+)
 
 ROOT = Path(__file__).resolve().parent
+# A long task's patch adds whole modules and the agent's own tests; git output may be as large
+# as the largest patch grade-patch admits.
+GIT_OUTPUT_BYTES = 512 * 1024
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "Ru Benchmark", "GIT_AUTHOR_EMAIL": "benchmark@local.invalid",
     "GIT_COMMITTER_NAME": "Ru Benchmark", "GIT_COMMITTER_EMAIL": "benchmark@local.invalid",
@@ -24,7 +35,7 @@ GIT_ENV = {
 
 def tasks(suite, task_root=None):
     directories = {"terminal": "tasks", "swe": "swe-tasks", "everyday": "everyday-tasks",
-                   "skills": "skill-tasks", "repository": "repository-tasks"}
+                   "skills": "skill-tasks", "repository": "repository-tasks", "long": "long-tasks"}
     if suite not in directories:
         raise ValueError("unknown suite")
     directory = Path(task_root) if task_root is not None else ROOT / directories[suite]
@@ -41,10 +52,10 @@ def find_task(suite, task_id):
 def git(root, *arguments):
     result = run_command(
         ["git", "-c", "core.autocrlf=false", "-c", "core.hooksPath=NUL" if os.name == "nt" else "core.hooksPath=/dev/null",
-         "-c", "commit.gpgsign=false", *arguments], root, GIT_ENV, 30,
+         "-c", "commit.gpgsign=false", *arguments], root, GIT_ENV, 30, GIT_OUTPUT_BYTES,
     )
     if result["status"] != "completed" or result["exit_code"] != 0:
-        raise ValueError("git operation failed: " + result["stderr"][:500])
+        raise ValueError(f"git operation failed ({result['status']}): " + result["stderr"][:500])
     return result["stdout"]
 
 
@@ -103,8 +114,14 @@ def self_test(selected, attempts):
 def patch_for(task, workspace):
     # Patch admission must use the same build/cache exclusions as tree grading,
     # including files the agent has already staged.
-    if task.suite == "repository":
+    if task.suite in PATH_SCOPED_SUITES:
         paths = list(task.editable_globs)
+        # git add fails on a pattern that matches nothing (an agent that kept no agent_tests/),
+        # so only files that exist are marked; the diff takes the patterns themselves.
+        present = [relative for relative in inventory(workspace) if task.editable(relative)]
+        if present:
+            git(workspace, "add", "--intent-to-add", "--", *present)
+        return git(workspace, "diff", "--no-ext-diff", "--no-textconv", "--binary", "HEAD", "--", *paths)
     else:
         paths = ["src", *(f":(exclude,glob)src/**/{part}/**" for part in sorted(IGNORED_PARTS))]
     git(workspace, "add", "--intent-to-add", "--", *paths)
@@ -131,9 +148,9 @@ def _reject_unsafe_patch(content):
 
 
 def grade_patch(task, patch, destination):
-    if task.suite not in {"swe", "everyday", "repository"}:
-        raise ValueError("patch grading requires SWE, Everyday or repository suite")
-    if patch.stat().st_size > 512 * 1024:
+    if task.suite not in {"swe", "everyday", *PATH_SCOPED_SUITES}:
+        raise ValueError("patch grading requires SWE, Everyday, repository or long suite")
+    if patch.stat().st_size > GIT_OUTPUT_BYTES:
         raise ValueError("patch size limit")
     trial = prepare(task, destination)
     workspace = Path(trial["workspace"])
@@ -187,6 +204,7 @@ def run_live(
     trust_workspace=False,
     tool_profile=None,
     allow_stale_host=False,
+    expected_context_window=None,
 ):
     if not allow_live:
         raise ValueError("live execution requires --allow-live")
@@ -217,7 +235,8 @@ def run_live(
             trial = prepare(task, trial_dir)
             trial["runtime"] = runtime
             write_json(trial_dir / "trial.json", trial)
-            execution = run_ru(executable, task, Path(trial["workspace"]), trial_dir, trust_workspace=trust_workspace, tool_profile=tool_profile)
+            execution = run_ru(executable, task, Path(trial["workspace"]), trial_dir, trust_workspace=trust_workspace,
+                               tool_profile=tool_profile, expected_context_window=expected_context_window)
             result = grade(task, Path(trial["workspace"]))
             result.update(
                 {
@@ -254,7 +273,7 @@ def run_live(
 def main():
     parser = argparse.ArgumentParser(description="Ru custom Terminal-Bench / SWE-bench-style tooling")
     parser.add_argument("command", choices=["list", "validate", "prepare", "grade", "self-test", "grade-patch", "export-patch", "export-swe", "run-live", "compare", "compare-cohorts", "make-cohort", "aggregate-cohort"])
-    parser.add_argument("--suite", choices=["terminal", "swe", "everyday", "skills", "repository", "all"], default="all")
+    parser.add_argument("--suite", choices=["terminal", "swe", "everyday", "skills", "repository", "long", "all"], default="all")
     parser.add_argument("--task")
     parser.add_argument("--destination", type=Path)
     parser.add_argument("--workspace", type=Path)
@@ -274,6 +293,8 @@ def main():
     parser.add_argument("--allow-stale-host", action="store_true")
     parser.add_argument("--ru-executable", type=Path)
     parser.add_argument("--tool-profile", choices=["coding_v2", "coding_v3"])
+    parser.add_argument("--expect-context-window", type=int,
+                        help="fail a live trial whose run pinned a different context window (tokens)")
     args = parser.parse_args()
     try:
         if args.task_root is not None and args.suite == "all":
@@ -375,6 +396,7 @@ def main():
                 args.trust_workspace,
                 args.tool_profile,
                 args.allow_stale_host,
+                args.expect_context_window,
             )
         if args.report is not None and args.command != "export-swe":
             write_json(args.report, result)

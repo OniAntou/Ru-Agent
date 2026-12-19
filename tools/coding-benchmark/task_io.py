@@ -10,6 +10,9 @@ MAX_FILES = 512
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TREE_BYTES = 8 * 1024 * 1024
 IGNORED_PARTS = {".git", "__pycache__", "bin", "obj", "node_modules", ".pytest_cache"}
+# Suites whose tasks declare the exact repository paths a candidate may change. The long
+# suite uses the repository layout for work that takes a run a hundred or more steps.
+PATH_SCOPED_SUITES = frozenset({"repository", "long"})
 
 
 @dataclass(frozen=True)
@@ -68,7 +71,7 @@ def tree_hash(root):
 
 def load_task(path, suite):
     is_terminal = suite == "terminal"
-    is_repository = suite == "repository"
+    is_repository = suite in PATH_SCOPED_SUITES
     config_path = path / ("task.toml" if is_terminal else "instance.toml")
     config = tomllib.loads(config_path.read_text(encoding="utf-8-sig"))
     metadata = config.get("metadata", config)

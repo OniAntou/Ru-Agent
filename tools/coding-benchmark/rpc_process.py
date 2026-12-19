@@ -10,7 +10,8 @@ from execution import close_process_tree, start_process, stop_process
 from tool_calls import MAX_TOOL_CALLS, tool_payload_ref
 
 MAX_RPC_LINE_BYTES = 1024 * 1024
-MAX_EVENTS = 1000
+# A long run emits about eight durable events per model step; keep a 500-step run whole.
+MAX_EVENTS = 5000
 MAX_QUEUED_RESPONSES = 16
 MAX_SAFE_SUMMARY_CHARS = 500
 TOKEN_FIELDS = (

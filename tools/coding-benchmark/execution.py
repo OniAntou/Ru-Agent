@@ -71,7 +71,7 @@ def stop_process(process):
         process.wait(timeout=10)
 
 
-def run_command(command, cwd, extra_env, timeout):
+def run_command(command, cwd, extra_env, timeout, output_bytes=OUTPUT_BYTES):
     started = time.monotonic()
     deadline = started + timeout
     environment = os.environ.copy()
@@ -94,7 +94,7 @@ def run_command(command, cwd, extra_env, timeout):
 
     def drain(stream, buffer):
         while chunk := stream.read(4096):
-            room = OUTPUT_BYTES - len(buffer)
+            room = output_bytes - len(buffer)
             buffer.extend(chunk[:max(room, 0)])
             if len(chunk) > room:
                 exceeded.set()

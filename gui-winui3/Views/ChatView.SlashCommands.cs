@@ -14,7 +14,7 @@ public sealed partial class ChatView
 {
     // Fixed sizes the menu's XAML uses, so the first frame already sits above the text box;
     // OnSlashCardSizeChanged then snaps the offset to the measured card.
-    private const double SlashRowHeight = 34;
+    private const double SlashRowHeight = 32;
     private const double SlashGroupHeaderHeight = 26;
     private const double SlashFooterHeight = 30;
     private const double SlashCardChrome = 2 + 6 + 4; // border plus the list's top and bottom padding

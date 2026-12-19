@@ -37,10 +37,7 @@ public sealed record ComposerSlashSuggestion(
     /// <summary>The rest of the name, not typed yet.</summary>
     public string RemainingText => Name[Math.Clamp(MatchedLength, 0, Name.Length)..];
 
-    /// <summary>Segoe Fluent glyph: a document for a template, a puzzle piece for an app command.</summary>
-    public string Glyph => IsBuiltIn ? "\uEA86" : "\uE8A5";
-
-    public string GroupLabel => ComposerSlashCommands.GroupLabel(Source);
+public string GroupLabel => ComposerSlashCommands.GroupLabel(Source);
 }
 
 /// <summary>The forms of the composer's <c>/advisor</c> command.</summary>

@@ -1522,8 +1522,8 @@
                                     </ListView.Resources>
                                     <ListView.ItemContainerStyle>
                                         <Style TargetType="ListViewItem">
-                                            <Setter Property="MinHeight" Value="34" />
-                                            <Setter Property="Height" Value="34" />
+                                            <Setter Property="MinHeight" Value="32" />
+                                            <Setter Property="Height" Value="32" />
                                             <Setter Property="Margin" Value="0" />
                                             <Setter Property="Padding" Value="10,0" />
                                             <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
@@ -1563,15 +1563,11 @@
                                     </ListView.GroupStyle>
                                     <ListView.ItemTemplate>
                                         <DataTemplate x:DataType="services:ComposerSlashSuggestion">
-                                            <Grid ColumnDefinitions="Auto,Auto,*,Auto"
-                                                  ColumnSpacing="10"
+                                            <Grid ColumnDefinitions="Auto,*,Auto"
+                                                  ColumnSpacing="12"
                                                   AutomationProperties.Name="{x:Bind AutomationLabel}">
-                                                <FontIcon Glyph="{x:Bind Glyph}"
-                                                          FontSize="{StaticResource RuFontSize14}"
-                                                          Foreground="{StaticResource RuMutedBrush}"
-                                                          VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="1"
-                                                           MinWidth="112"
+                                                <TextBlock Grid.Column="0"
+                                                           MinWidth="104"
                                                            VerticalAlignment="Center"
                                                            FontFamily="{StaticResource RuMonoFontFamily}"
                                                            FontSize="{StaticResource RuFontSize13}"
@@ -1579,7 +1575,7 @@
                                                                              FontWeight="SemiBold"
                                                                              Foreground="{StaticResource RuInkBrush}" /><Run Text="{x:Bind RemainingText}"
                                                                              Foreground="{StaticResource RuMutedBrush}" /></TextBlock>
-                                                <TextBlock Grid.Column="2"
+                                                <TextBlock Grid.Column="1"
                                                            Text="{x:Bind Description}"
                                                            VerticalAlignment="Center"
                                                            FontFamily="{StaticResource RuUiFontFamily}"
@@ -1587,7 +1583,7 @@
                                                            Foreground="{StaticResource RuMutedBrush}"
                                                            TextTrimming="CharacterEllipsis"
                                                            MaxLines="1" />
-                                                <Border Grid.Column="3"
+                                                <Border Grid.Column="2"
                                                         Visibility="{x:Bind TakesArguments}"
                                                         VerticalAlignment="Center"
                                                         Padding="5,0,5,1"
@@ -1610,39 +1606,11 @@
                                         BorderBrush="{StaticResource RuHairlineBrush}"
                                         BorderThickness="0,1,0,0"
                                         Padding="16,0">
-                                    <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                                        <StackPanel.Resources>
-                                            <Style x:Key="SlashKeyCap" TargetType="Border">
-                                                <Setter Property="Padding" Value="5,0,5,1" />
-                                                <Setter Property="BorderBrush" Value="{StaticResource RuHairlineBrush}" />
-                                                <Setter Property="BorderThickness" Value="1" />
-                                                <Setter Property="CornerRadius" Value="{StaticResource AppMicroPillCornerRadius}" />
-                                                <Setter Property="VerticalAlignment" Value="Center" />
-                                            </Style>
-                                            <Style x:Key="SlashKeyText" TargetType="TextBlock">
-                                                <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
-                                                <Setter Property="FontSize" Value="{StaticResource RuFontSize11}" />
-                                                <Setter Property="Foreground" Value="{StaticResource RuMutedBrush}" />
-                                                <Setter Property="VerticalAlignment" Value="Center" />
-                                            </Style>
-                                        </StackPanel.Resources>
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Style="{StaticResource SlashKeyCap}"><TextBlock Style="{StaticResource SlashKeyText}" Text="&#x2191;&#x2193;" /></Border>
-                                            <TextBlock Style="{StaticResource SlashKeyText}" Text="Select" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Style="{StaticResource SlashKeyCap}"><TextBlock Style="{StaticResource SlashKeyText}" Text="Tab" /></Border>
-                                            <TextBlock Style="{StaticResource SlashKeyText}" Text="Complete" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Style="{StaticResource SlashKeyCap}"><TextBlock Style="{StaticResource SlashKeyText}" Text="Enter" /></Border>
-                                            <TextBlock Style="{StaticResource SlashKeyText}" Text="Send" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Border Style="{StaticResource SlashKeyCap}"><TextBlock Style="{StaticResource SlashKeyText}" Text="Esc" /></Border>
-                                            <TextBlock Style="{StaticResource SlashKeyText}" Text="Close" />
-                                        </StackPanel>
-                                    </StackPanel>
+                                    <TextBlock Text="&#x2191;&#x2193; select  &#xB7;  Tab complete  &#xB7;  Enter send  &#xB7;  Esc close"
+                                               VerticalAlignment="Center"
+                                               FontFamily="{StaticResource RuUiFontFamily}"
+                                               FontSize="{StaticResource RuFontSize11}"
+                                               Foreground="{StaticResource RuMutedBrush}" />
                                 </Border>
                             </Grid>
                         </Border>

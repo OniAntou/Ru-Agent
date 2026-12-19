@@ -102,7 +102,6 @@ public sealed class ComposerSlashCommandsTests : IDisposable
         Assert.Equal(ComposerSlashSource.Personal, refactor.Source);
         Assert.False(refactor.TakesArguments);
         Assert.False(refactor.IsBuiltIn);
-        Assert.NotEqual(refactor.Glyph, ComposerSlashCommands.Suggest("/sk", _workspace, _home)[0].Glyph);
     }
 
     [Fact]

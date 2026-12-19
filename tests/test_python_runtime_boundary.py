@@ -27,7 +27,7 @@ def test_inventory_identifies_known_entrypoints_without_claiming_reachability(tm
     assert set(payloads) == set(files)
     assert payloads["backend-dotnet/RuBackend/Program.cs"].get("is_known_managed_startup") is True
     assert payloads["backend-dotnet/RuBackend/Business/BusinessEndpoints.cs"].get("is_known_managed_startup") is False
-    assert payloads["backend-dotnet/RuBackend/Business/BusinessEndpoints.cs"]["classification"] == "legacy"
+    assert payloads["backend-dotnet/RuBackend/Business/BusinessEndpoints.cs"]["classification"] == "product"
     assert payloads["scripts/probe.py"]["classification"] == "tooling"
     assert all("reachable_from_managed_startup" not in item for item in payloads.values())
     summary = _summary(records)

@@ -69,8 +69,7 @@ public sealed record ModelGenerationSettings
 }
 
 /// <summary>
-/// The typed per-step model generation input. It maps the worker v2
-/// <c>agent.step.start</c> payload field for field: prompt, model messages,
+/// The typed per-step model generation input: prompt, model messages,
 /// system prompt context, settings, provider bootstrap and images.
 /// </summary>
 public sealed record ModelGenerationRequest

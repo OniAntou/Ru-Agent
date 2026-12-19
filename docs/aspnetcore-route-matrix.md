@@ -7,8 +7,8 @@ public owner, and every entry is `aspnet-direct`. The 39 Agent v1 routes under
 `/agent/v1/*` (including the run-independent skills catalog/preferences and the user plugin list, settings and pinned GitHub install)
 and the `POST /host/shutdown` route are active alongside the
 settings, session rewind, activity, status, and model routes. They cover
-run creation, policy/approval/input/trust, cancellation, typed command dispatch, SSE
-replay, and reconciliation; this is not a read-only tracer surface.
+run creation, policy/approval/input/trust, cancellation, typed command dispatch and SSE
+replay; this is not a read-only tracer surface.
 
 `POST /agent/v1/runs/selected` requires a provider/model intent and commits it
 with the root run. The native TUI and GUI use this route so an older Host rejects the

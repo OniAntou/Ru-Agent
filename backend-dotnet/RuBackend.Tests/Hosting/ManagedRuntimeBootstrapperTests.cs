@@ -94,7 +94,6 @@ public sealed class ManagedRuntimeBootstrapperTests : IDisposable
         var previousDescriptor = Environment.GetEnvironmentVariable("RU_AGENT_BROKER_DESCRIPTOR");
         var previousWebEnabled = Environment.GetEnvironmentVariable("RU_AGENT_BROKER_WEB_ENABLED");
         var previousWebEndpoint = Environment.GetEnvironmentVariable("RU_AGENT_BROKER_WEB_SEARCH_ENDPOINT");
-        var previousWebRequireApproval = Environment.GetEnvironmentVariable("RU_AGENT_BROKER_WEB_REQUIRE_APPROVAL");
         try
         {
             var configuration = new ConfigurationBuilder()
@@ -137,7 +136,6 @@ public sealed class ManagedRuntimeBootstrapperTests : IDisposable
             Environment.SetEnvironmentVariable("RU_AGENT_BROKER_DESCRIPTOR", previousDescriptor);
             Environment.SetEnvironmentVariable("RU_AGENT_BROKER_WEB_ENABLED", previousWebEnabled);
             Environment.SetEnvironmentVariable("RU_AGENT_BROKER_WEB_SEARCH_ENDPOINT", previousWebEndpoint);
-            Environment.SetEnvironmentVariable("RU_AGENT_BROKER_WEB_REQUIRE_APPROVAL", previousWebRequireApproval);
         }
     }
 

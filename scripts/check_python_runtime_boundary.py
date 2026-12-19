@@ -59,7 +59,7 @@ def classify(path: str) -> tuple[str, str]:
         return "managed-startup", "known-entrypoint"
     if path.startswith(("scripts/", "tools/", "tests/")):
         return "tooling", "non-product-build"
-    return "legacy", "outside-classified-source-groups"
+    return "product", "outside-classified-source-groups"
 
 
 def _relative_files(root: Path) -> tuple[tuple[Path, ...], bool]:

@@ -51,7 +51,7 @@ Provider, model, protocol and tool identities remain pinned for a run. Bounded s
 
 ## Harness ownership
 
-The Host orchestrates; Harness state machines own ordering/durability; Broker owns side effects. Required security collaborators fail composition when absent rather than skipping trust, policy or reconciliation. Resource services own separate run, approval, policy, workspace, activity, command and input operations. See [Harness implementation](architecture/harness.md#harness-ownership).
+The Host orchestrates; Harness state machines own ordering/durability; Broker owns side effects. Required security collaborators fail composition when absent rather than skipping trust or policy. Resource services own separate run, approval, policy, workspace, activity, command and input operations. See [Harness implementation](architecture/harness.md#harness-ownership).
 
 ## Data ownership
 

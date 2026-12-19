@@ -283,7 +283,7 @@ Each child reports `detached`. Each attempt carries `created_at`, `admitted_at` 
 fixed instants, so an idle snapshot keeps its `snapshot_id`. A list snapshot carries at most a
 4,096-character task preview; the full brief remains in the creating turn. In a change review a deleted
 file has `proposed_text: null` (an empty string means an existing empty file).
-Generic run approval/input/cancel/compact/command/reconcile/trust writes reject
+Generic run approval/input/cancel/compact/command/trust writes reject
 internal children with `subagent_read_only`, including marker-only attempts.
 RPC/SDK exposes `subagent.list` and `subagent.get`; CLI accepts
 `/subagents [run-id] [agent-id result [version]]`. The Terminal.Gui chat also consumes the root's `subagent.changed` hints for a live header strip and one transcript line per child transition. Root SSE `subagent.changed` frames are

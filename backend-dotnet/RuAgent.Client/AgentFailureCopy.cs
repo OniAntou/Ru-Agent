@@ -369,8 +369,8 @@ public static class AgentFailureCopy
             "answer the new approval request if Ru asks again; if it repeats, restart the backend");
         Add(table, ["broker_gateway_unavailable"],
             "Execution authority unavailable",
-            "the approval needs the broker gateway, which is not configured",
-            "start the broker, then retry the approval");
+            "the request needs Ru's execution authority, which is not available",
+            "restart Ru, then try again");
 
         // Budgets and context.
         Add(table, ["policy_denied"],

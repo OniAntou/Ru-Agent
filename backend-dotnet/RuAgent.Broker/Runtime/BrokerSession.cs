@@ -302,7 +302,6 @@ public sealed class BrokerSession
             // hash already validated in BrokerRunLease.CreateValidated, but double-check
             if (!expectedCapabilities.SequenceEqual(lease.AdvertisedCapabilities))
             {
-                // Phase-1 must advertise only files.list/files.read; mismatch fails closed
                 errorCode = "capability_mismatch";
                 return false;
             }
@@ -379,9 +378,6 @@ public sealed class BrokerSession
                 errorCode = "capability_unavailable";
                 return false;
             }
-
-            // Phase-1 tracer root must come from lease's canonical root, not broker cwd.
-            // Identity/hash mismatch already enforced at lease creation; here we ensure file tools use lease root.
 
             errorCode = null;
             return true;

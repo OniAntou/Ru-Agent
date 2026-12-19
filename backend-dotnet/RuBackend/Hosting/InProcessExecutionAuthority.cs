@@ -215,8 +215,7 @@ internal sealed class InProcessExecutionAuthority : IDisposable, IAsyncDisposabl
     }
 
     /// <summary>
-    /// Parses the web-tool environment exactly like the Broker child's
-    /// <c>BuildWebOptions</c>: unset or non-<c>true</c> enabled disables web, an
+    /// Parses the web-tool environment: unset or non-<c>true</c> enabled disables web, an
     /// invalid endpoint or response bound disables web, and an endpoint the
     /// <see cref="WebOptions"/> validation refuses disables web. Fail closed: a
     /// bad value never widens what the authority may fetch.

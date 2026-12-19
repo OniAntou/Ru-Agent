@@ -34,7 +34,7 @@ Current boundary classes are:
   `backend-dotnet/RuBackend/Program.cs` and
   `backend-dotnet/RuBackend/Hosting/InProcessExecutionAuthority.cs`;
 - `tooling`: every file under `scripts/`, `tools/`, and `tests/`;
-- `legacy`: every other scanned file — the rest of `backend-dotnet/**` plus
+- `product`: every other scanned file — the rest of `backend-dotnet/**` plus
   `gui-winui3/**`, `gui-winui3.Tests/**`, and `gui-winui3.Harness/**` — that is
   neither an entrypoint nor tooling.
 

@@ -92,13 +92,11 @@ internal static class ManagedRuntimeBootstrapper
         configuration["RU_LOG_ROOT"] = managedLogRoot;
 
         // Web tool configuration is defined once and shared: the Host's
-        // in-process execution authority reads these variables with the Broker
-        // child's parsing rules at composition time. Web egress requires
-        // explicit approval by default: read-only risk class alone must never
-        // auto-allow traffic outside the loopback boundary.
+        // in-process execution authority reads these variables at composition
+        // time. Whether a web call needs approval is the permission policy's
+        // decision, not a variable's.
         Environment.SetEnvironmentVariable("RU_AGENT_BROKER_WEB_ENABLED", "true");
         Environment.SetEnvironmentVariable("RU_AGENT_BROKER_WEB_SEARCH_ENDPOINT", BrokerWebSearchEndpoint);
-        Environment.SetEnvironmentVariable("RU_AGENT_BROKER_WEB_REQUIRE_APPROVAL", "true");
 
         return new ManagedRuntimeBootstrap(
             managedPublicBearer,

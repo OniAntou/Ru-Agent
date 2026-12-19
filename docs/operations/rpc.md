@@ -300,7 +300,7 @@ await ru.close();
 
 The SDK spawns the bridge, manages request ids and cancellation, and surfaces
 `data.ruCode` as a typed error field. It exposes host status, sessions, runs
-(including trust, commands, reconciliation and output), subagent observation and
+(including trust, commands and output), subagent observation and
 policy rules; `policies.import` and `policies.remove` require an explicit
 confirmation. `RuAgent.start()` checks the `methods` handshake list against what
 the wrapper can call and rejects with `bridge_method_missing` on drift. `run.events()` ends on a terminal event and

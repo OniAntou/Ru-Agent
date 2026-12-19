@@ -432,7 +432,7 @@ to send a new message. The reason comes from one shared
 catalog (`AgentParkReasonCopy`): a provider transport failure reads as a network
 connection failure, a timeout as an unresponsive provider, and a spent budget as
 a spent window, instead of showing only the raw code. The desktop activity row
-and status line resolve the same copy, so both surfaces explain a pause the same
+and failure notice resolve the same copy, so both surfaces explain a pause the same
 way. While a run is active, the transcript
 may also show a separate transient activity feed above the assistant content,
 driven by typed `agent.activity` SSE frames. It renders only safe state,
@@ -764,10 +764,10 @@ them; their hooks and MCP servers run only for the exact commands the user appro
 repository cannot supply one. MCP servers come from the user's own `~/.ru/mcp.json` and from
 those approved plugins, never from the workspace.
 
-Selecting a preset while idle does not add a composer status row, so the empty
-conversation welcome content keeps its position. The Agent inline status appears only
-after a request or another activity that needs user interaction; a typed
-request starts with `Đang chuẩn bị thao tác…`. Subsequent status and event
+Selecting a preset while idle adds no transcript notice, so the empty
+conversation welcome content keeps its position. App and composer messages are
+transcript notices rather than a line above the composer. A typed
+request's activity starts with `Đang chuẩn bị thao tác…`. Subsequent status and event
 summaries are bounded safe copy, while verified completion and failure remain
 fixed or safe-reason states. Malformed or stale-session activity is ignored.
 Disconnect and session replacement clear the visible state

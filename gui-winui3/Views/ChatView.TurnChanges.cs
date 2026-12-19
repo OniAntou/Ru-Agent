@@ -33,7 +33,7 @@ public sealed partial class ChatView
     }
 
     private bool IsTurnChangesOverlay() => _changesPanelExplicitlyOpened && RootGrid is not null
-        && Messages.Count > 0 && RootGrid.ActualWidth < SidePanelMinRootWidth
+        && HasConversationRows && RootGrid.ActualWidth < SidePanelMinRootWidth
         && _sidePanelPolicy.GetMode(_activeSessionId) == AgentSidePanelMode.Panel
         && _sidePanelPolicy.GetActiveTab(_activeSessionId) == SidePanelTabKind.Changes;
 

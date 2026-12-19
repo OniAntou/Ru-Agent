@@ -630,6 +630,32 @@
             </Grid>
         </DataTemplate>
 
+        <!-- An app or composer message (a rejected file, a full queue, a failed run), in the
+             conversation where it happened rather than in a line above the composer. -->
+        <DataTemplate x:Key="ChatStatusNoticeTemplate" x:DataType="models:ChatMessageItem">
+            <Grid Margin="0,12,0,0" HorizontalAlignment="Stretch">
+                <Grid MaxWidth="{x:Bind ContentWidth, Mode=OneWay}"
+                      HorizontalAlignment="Stretch"
+                      ColumnDefinitions="Auto,*"
+                      ColumnSpacing="8">
+                    <FontIcon Glyph="{x:Bind IsError, Converter={StaticResource NoticeGlyphConverter}}"
+                              FontSize="{StaticResource RuFontSize12}"
+                              Margin="0,2,0,0"
+                              VerticalAlignment="Top"
+                              Foreground="{x:Bind IsError, Converter={StaticResource NoticeColorConverter}}"
+                              AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Grid.Column="1"
+                               Text="{x:Bind Content, Mode=OneWay}"
+                               TextWrapping="Wrap"
+                               IsTextSelectionEnabled="True"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{x:Bind IsError, Converter={StaticResource NoticeColorConverter}}"
+                               AutomationProperties.AutomationId="ChatNotice"
+                               AutomationProperties.LiveSetting="Polite" />
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
         <views:AssistantSegmentTemplateSelector x:Key="AssistantSegmentSelector"
                                                        TextTemplate="{StaticResource AssistantTextSegmentTemplate}"
                                                        ActivityTemplate="{StaticResource AssistantActivitySegmentTemplate}" />
@@ -637,6 +663,7 @@
         <views:ChatMessageTemplateSelector x:Key="ChatTemplateSelector"
                                            UserTemplate="{StaticResource UserMessageTemplate}"
                                            NoticeTemplate="{StaticResource ModelFallbackNoticeTemplate}"
+                                           StatusNoticeTemplate="{StaticResource ChatStatusNoticeTemplate}"
                                            AssistantTemplate="{StaticResource AssistantMessageTemplate}" />
     </UserControl.Resources>
 
@@ -895,6 +922,21 @@
                                    Foreground="{StaticResource RuAccentBrush}" />
                     </Button>
                 </Grid>
+
+                <!-- An app or composer message while the chat is still empty (ChatView.Notices):
+                     the welcome stays, and the transcript takes messages once it has rows. -->
+                <TextBlock x:Name="WelcomeNoticeText"
+                           Visibility="Collapsed"
+                           MaxWidth="560"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           IsTextSelectionEnabled="True"
+                           FontFamily="{StaticResource RuUiFontFamily}"
+                           FontSize="{StaticResource RuFontSize13}"
+                           Foreground="{StaticResource RuMutedBrush}"
+                           AutomationProperties.AutomationId="ChatNotice"
+                           AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
 
             <!-- Virtualized history: the ListView owns its scroll host so long
@@ -1328,12 +1370,7 @@
                         Visibility="Collapsed"
                         Spacing="6"
                         Margin="8,0,8,6">
-                <!-- Only actionable errors or composer feedback appear here;
-                     routine run progress stays in the transcript. -->
-                <TextBlock x:Name="AgentStatusText"
-                           Visibility="Collapsed"
-                           AutomationProperties.AutomationId="AgentStatusText"
-                           AutomationProperties.LiveSetting="Polite" />
+                <!-- Errors and composer feedback are transcript notices (ChatView.Notices). -->
                  <Button x:Name="AgentStopButton"
                          Visibility="Collapsed"
                          Click="OnAgentStopClick"

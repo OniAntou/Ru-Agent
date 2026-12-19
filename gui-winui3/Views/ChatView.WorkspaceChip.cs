@@ -36,7 +36,7 @@ public sealed partial class ChatView
 
         // The folder is fixed once the chat has messages or a run, so the chip steps aside;
         // the conversation header still names it.
-        bool canChange = WorkspaceChoicePresenter.CanChange(Messages.Count > 0, RunPanel.IsRunning);
+        bool canChange = WorkspaceChoicePresenter.CanChange(HasConversationRows, RunPanel.IsRunning);
         WorkspaceChipButton.Visibility = canChange ? Visibility.Visible : Visibility.Collapsed;
         if (!canChange)
         {

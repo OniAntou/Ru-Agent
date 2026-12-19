@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Errors and composer messages appear in the conversation instead of a status line above the composer. A rejected attachment, a full queue or a slash-command hint is a muted notice at the end of the transcript; a newer one replaces it while it is still the last row, and it leaves when it no longer applies. An empty chat keeps its welcome screen and shows the message under the greeting. A send that fails writes its reason into the red reply instead of the generic line, and a failed run with no reply adds one red notice. Notices stay where they happened across a reload, are not saved to history and do not count toward the context meter.
 - **feat(gui)**: The composer's slash menu shows the rest of the highlighted command as faint ghost text after the caret, so what Tab will complete is visible before it is pressed. It follows the arrow-key highlight and disappears once the name is complete or arguments are typed.
 - **ci(docs)**: The website build on Cloudflare Pages now reads the newest release with the workflow token. Unauthenticated, the GitHub API refused it with a rate limit, so the download page offered only a link to the Releases page instead of the installers and their SHA-256.
 

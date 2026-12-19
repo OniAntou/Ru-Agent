@@ -61,9 +61,19 @@ listing is checked again before unpinning: a failed delete, a new chat outside t
 confirmed plan, an unavailable listing or a failed preference write retains the
 workspace for retry. Named partial artifact cleanup stays visible in the result.
 
-Terminal failures keep their actionable inline status above the composer even
-when no assistant reply was rendered. The transcript does not add a terminal
-summary card; settled thinking rows alone must not hide a failed run.
+App and composer messages are transcript notices (`ChatNotices`, role `notice`),
+not a status line above the composer. A composer message (a rejected attachment, a
+full queue, a slash-command hint) is a muted row at the end of the conversation; like
+the old line it is transient: a new one rewrites the previous one while that is still
+the last row, and clearing it removes it from there. In an empty chat it is one line
+under the greeting instead, so the welcome and the workspace chip stay. A send that
+fails in the app writes its reason into the red reply in place of the generic line;
+a terminal run failure with no such reply adds one danger-coloured notice per run, so
+settled thinking rows alone never hide a failed run. Notices are local to the window:
+history does not hold them, a reload takes them out before merging rows by position
+and puts them back after the row they followed (by instance, history index, then row
+count), a rewind drops those whose row is gone, and neither the context meter nor the
+empty-chat layout counts them.
 Write activity retains its `Write` label even when its required operation field
 is missing; rejected creation attempts must not appear as `Editing`.
 
@@ -202,7 +212,7 @@ A Host-confirmed scratch workspace is still approved silently and never shows th
 ## Prompt slot above the composer
 
 The approval, question and trust cards share one slot in the input column, in its
-free first row: above the composer and its status line, not over them. A card used
+free first row: above the composer, not over it. A card used
 to float over the composer from the root grid; when the prompt fills became
 translucent over a background, the composer's text box, placeholder and Send/Stop
 button showed through the card and the card's scope hint mixed with the composer
@@ -718,8 +728,8 @@ reference envelope is parsed back into a file chip when history is reopened.
 Folders themselves are not attached; dropping one says to drop its files.
 Signature detection reads the supplied stream directly and leaves it open for
 the decoder; adapters over managed byte streams do not support cloned substreams.
-Intake failures appear above the composer only while the originating session and
-generation still own the operation.
+Intake failures appear as transcript notices only while the originating session
+and generation still own the operation.
 Sent user messages keep image/file attachments in a separate right-aligned row
 above the text bubble. Only the typed text receives the bubble background;
 attachment-only messages show no empty bubble. Overflow attachments can scroll

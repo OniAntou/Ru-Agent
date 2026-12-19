@@ -72,7 +72,8 @@ public sealed class AgentTasksUiContractTests
         // narrow or the chat is empty, so it can never cover the conversation.
         var code = GuiSource.ViewText("ChatView");
         string canShow = GuiSource.MethodBody(code, "CanShowSidePanel");
-        Assert.Contains("Messages.Count > 0", canShow, StringComparison.Ordinal);
+        // Empty means no conversation rows: a notice alone does not open the surface.
+        Assert.Contains("HasConversationRows", canShow, StringComparison.Ordinal);
         Assert.Contains("SidePanelMinRootWidth", canShow, StringComparison.Ordinal);
 
         string layout = GuiSource.MethodBody(code, "UpdateSidePanelLayout");

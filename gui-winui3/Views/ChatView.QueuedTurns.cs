@@ -73,8 +73,7 @@ namespace RuApp.Views
             {
                 if (generation == _agentTurnGeneration && sessionId == _activeSessionId)
                 {
-                    FailActiveAgentReply(exception);
-                    ShowAgentError(exception);
+                    ShowAgentError(exception, FailActiveAgentReply(exception));
                 }
             }
             finally { UpdateQueuedTurnsPanel(); }

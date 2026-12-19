@@ -69,12 +69,16 @@ namespace RuApp.Views
         /// <summary>The model fallback notice (ADR 0066).</summary>
         public DataTemplate? NoticeTemplate { get; set; }
 
+        /// <summary>An app or composer message (<see cref="ChatNotices"/>).</summary>
+        public DataTemplate? StatusNoticeTemplate { get; set; }
+
         protected override DataTemplate? SelectTemplateCore(object item, DependencyObject container)
         {
             if (item is ChatMessageItem msg)
             {
                 if (msg.Role == "user") return UserTemplate;
                 if (msg.Role == ModelFallbackPresentation.Role && NoticeTemplate is not null) return NoticeTemplate;
+                if (msg.Role == ChatNotices.Role && StatusNoticeTemplate is not null) return StatusNoticeTemplate;
                 return AssistantTemplate;
             }
             return base.SelectTemplateCore(item, container);
@@ -199,6 +203,8 @@ namespace RuApp.Views
             RunPanel.ApprovalArrived += OnRunPanelApprovalArrived;
             RunPanel.QuestionArrived += OnRunPanelQuestionArrived;
             RunPanel.TrustPromptRequested += OnRunPanelTrustPromptRequested;
+            RunPanel.LocalStatusShown += OnRunPanelLocalStatusShown;
+            RunPanel.LocalStatusCleared += OnRunPanelLocalStatusCleared;
             // A size chosen while the transcript is open repaints the rows already on
             // screen; without this only rows created afterwards would pick it up.
             TranscriptTypography.Instance.PropertyChanged += OnTranscriptTypographyChanged;
@@ -356,7 +362,9 @@ namespace RuApp.Views
 
         private void UpdateViewMode()
         {
-            UpdateWelcomeHero(Messages.Count > 0);
+            bool started = HasConversationRows;
+            if (started) HideWelcomeNotice();
+            UpdateWelcomeHero(started);
             ApplySidePanelState();
             RefreshBackdropEffect();
             ViewModeChanged?.Invoke();
@@ -365,7 +373,7 @@ namespace RuApp.Views
         /// <summary>The conversation went from empty to started or back.</summary>
         public event Action? ViewModeChanged;
 
-        public bool IsEmptyConversation => Messages.Count == 0;
+        public bool IsEmptyConversation => !HasConversationRows;
 
         /// <summary>Where the greeting is drawn, or null before it has a layout.</summary>
         public Windows.Foundation.Rect? GreetingBounds(UIElement relativeTo)
@@ -381,7 +389,7 @@ namespace RuApp.Views
         /// </summary>
         public void RefreshBackdropEffect()
         {
-            bool show = Messages.Count == 0;
+            bool show = !HasConversationRows;
             var theme = MainWindow.CurrentTheme;
             if (MeteorShowerField != null)
             {

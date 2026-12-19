@@ -12,7 +12,7 @@ public sealed class UiAutomationScenario : IAsyncDisposable
 {
     private const string ChatMessagesAutomationId = "ChatMessages";
     private const string NewSessionAutomationId = "NewSessionButton";
-    private const string AgentActivityAutomationId = "AgentStatusText";
+    private const string ChatNoticeAutomationId = "ChatNotice";
     private const string ChatInputAutomationId = "ChatInput";
     private const string SendButtonAutomationId = "SendButton";
     private readonly Process _process;
@@ -352,13 +352,24 @@ public sealed class UiAutomationScenario : IAsyncDisposable
                 .Any(element => GetName(element).Contains(expected, StringComparison.Ordinal));
     }
 
+    /// <summary>App and composer messages are transcript notices; none may carry a credential or payload.</summary>
     private bool AgentSurfaceContainsPrivateMarker()
     {
-        string activity = GetName(FindByAutomationId(AgentActivityAutomationId));
+        AutomationElement? messages = FindByAutomationId(ChatMessagesAutomationId);
+        if (messages == null)
+        {
+            return false;
+        }
+
         // Credential-shaped markers only: a bare "token" also matches honest copy
         // like "tokens used" and failed the harness for a non-leak.
         string[] forbidden = ["access_token", "bearer ", "api_key", "apikey", "secret", "arguments", "request_body", "transcript"];
-        return forbidden.Any(marker => activity.Contains(marker, StringComparison.OrdinalIgnoreCase));
+        return messages.FindAll(
+                TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.AutomationIdProperty, ChatNoticeAutomationId))
+            .Cast<AutomationElement>()
+            .Select(GetName)
+            .Any(notice => forbidden.Any(marker => notice.Contains(marker, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static void SetValue(AutomationElement element, string value)

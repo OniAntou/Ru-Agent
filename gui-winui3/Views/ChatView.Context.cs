@@ -83,7 +83,8 @@ namespace RuApp.Views
             }
 
             var measured = _retainedContextMeter.Measure(
-                Messages.Select(message => (
+                // Notices are the app's own messages; the model never receives them.
+                Messages.Where(message => !ChatNotices.IsNotice(message)).Select(message => (
                     (string?)message.Content,
                     message.Attachments?.Count(attachment => attachment.IsImage) ?? 0,
                     message.Attachments?.Where(attachment => !attachment.IsImage)

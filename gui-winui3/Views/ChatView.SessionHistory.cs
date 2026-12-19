@@ -224,6 +224,8 @@ namespace RuApp.Views
                 _historyReplay = replayedRuns;
                 UpdateLoadEarlierHistoryButton();
                 _suppressContextUsageUpdate = true;
+                // History holds no notices: merge persisted rows by position without them.
+                DetachChatNotices();
                 try
                 {
                     if (preserveStreamedReply
@@ -293,6 +295,7 @@ namespace RuApp.Views
                 }
                 finally
                 {
+                    RestoreChatNotices();
                     _suppressContextUsageUpdate = false;
                     UpdateContextUsage();
                 }
@@ -555,7 +558,7 @@ namespace RuApp.Views
                 ShowAgentInlineStatus,
                 UpdateAgentInlineState,
                 StartAgentMonitor,
-                ShowAgentError,
+                exception => ShowAgentError(exception),
                 ClearComposerStatus);
         }
 
@@ -574,7 +577,7 @@ namespace RuApp.Views
                 ShowAgentInlineStatus,
                 UpdateAgentInlineState,
                 StartAgentMonitor,
-                ShowAgentError,
+                exception => ShowAgentError(exception),
                 ClearComposerStatus);
         }
 
@@ -713,6 +716,7 @@ namespace RuApp.Views
                     ClearTodoPanel();
                     UpdateTodoPanel(_agentActivityFeed.RegisterReplayedMessages(opened));
                     JumpToLatestForNewTurn();
+                    ForgetChatNotices();
                     Messages.ReplaceAll(opened);
                     HydrateReplayedImages();
                     EndSidePanelLayoutDeferral();
@@ -781,6 +785,7 @@ namespace RuApp.Views
 
                 ClearAgentActivities();
                 ClearTodoPanel();
+                ForgetChatNotices();
                 Messages.ReplaceAll(new[] { new ChatMessageItem
                 {
                     Role = "assistant",
@@ -807,6 +812,7 @@ namespace RuApp.Views
             ClearAgentActivities();
             ClearTodoPanel();
             JumpToLatestForNewTurn();
+            ForgetChatNotices();
             Messages.ReplaceAll(Array.Empty<ChatMessageItem>());
             EndSidePanelLayoutDeferral();
         }
@@ -1263,6 +1269,8 @@ namespace RuApp.Views
             RunPanel.ApprovalArrived -= OnRunPanelApprovalArrived;
             RunPanel.QuestionArrived -= OnRunPanelQuestionArrived;
             RunPanel.TrustPromptRequested -= OnRunPanelTrustPromptRequested;
+            RunPanel.LocalStatusShown -= OnRunPanelLocalStatusShown;
+            RunPanel.LocalStatusCleared -= OnRunPanelLocalStatusCleared;
             TrustPanel.DecisionRequested -= OnTrustPanelDecisionRequested;
             DismissWorkspaceTrustCard();
             StopTaskRefreshTimer();

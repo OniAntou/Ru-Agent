@@ -64,6 +64,12 @@ public sealed partial class AgentRunPanelViewModel : ObservableObject
     /// <summary>The run waits on workspace trust and no prompt for it is open or answered.</summary>
     internal event Action? TrustPromptRequested;
 
+    /// <summary>A composer-local message was raised; the view writes it into the transcript.</summary>
+    internal event Action<string>? LocalStatusShown;
+
+    /// <summary>The composer-local message no longer applies; the view takes it back.</summary>
+    internal event Action? LocalStatusCleared;
+
     [ObservableProperty] public partial bool IsPanelVisible { get; private set; }
 
     [ObservableProperty]
@@ -116,12 +122,15 @@ public sealed partial class AgentRunPanelViewModel : ObservableObject
     {
         _localStatus.Set(status);
         Project();
+        if (!string.IsNullOrWhiteSpace(status)) LocalStatusShown?.Invoke(status);
     }
 
     internal void ClearLocalStatus()
     {
+        bool wasShown = _localStatus.IsVisible;
         _localStatus.Clear();
         Project();
+        if (wasShown) LocalStatusCleared?.Invoke();
     }
 
     /// <summary>The send path flips the face before the controller reports a run.</summary>

@@ -7,7 +7,7 @@ namespace RuApp.Views;
 
 public sealed partial class ChatView
 {
-    private bool IsSubagentOverlay() => RootGrid is not null && Messages.Count > 0 &&
+    private bool IsSubagentOverlay() => RootGrid is not null && HasConversationRows &&
         RootGrid.ActualWidth < SidePanelMinRootWidth &&
         _sidePanelPolicy.GetMode(_activeSessionId) == AgentSidePanelMode.Panel &&
         _sidePanelPolicy.GetActiveTab(_activeSessionId) is SidePanelTabKind.Subagents or SidePanelTabKind.Preview;
@@ -29,7 +29,7 @@ public sealed partial class ChatView
     private void UpdateSubagentPeek()
     {
         if (SubagentPeekButton is null) return;
-        SubagentPeekButton.Visibility = SidePanel.HasSubagents && !CanShowSidePanel() && Messages.Count > 0
+        SubagentPeekButton.Visibility = SidePanel.HasSubagents && !CanShowSidePanel() && HasConversationRows
             ? Visibility.Visible : Visibility.Collapsed;
         SubagentPeekText.Text = SidePanel.SubagentNotice.Length > 0 ? "Subagents · " + SidePanel.SubagentNotice : "Subagents";
     }

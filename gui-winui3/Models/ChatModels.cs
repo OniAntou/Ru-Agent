@@ -430,6 +430,7 @@ namespace RuApp.Models
         {
             "assistant" => "Ru",
             Services.ModelFallbackPresentation.Role => "Model fallback",
+            Services.ChatNotices.Role => "Notice",
             _ => "You",
         };
 

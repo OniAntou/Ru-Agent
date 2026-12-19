@@ -48,8 +48,6 @@ namespace RuApp.Views
             UpdateAgentInlineState();
         }
 
-        private string _localComposerStatus => RunPanel.LocalStatus;
-
         private bool _isSendButtonInStopMode => RunPanel.IsRunning;
 
         // The markup binds its initial send face to these, so the XAML and the runtime
@@ -76,15 +74,11 @@ namespace RuApp.Views
                     ApplySendFace();
                     UpdateQueuedTurnsPanel();
                     break;
-                case nameof(AgentRunPanelViewModel.IsPanelVisible):
-                    Services.UiMotion.SetVisible(AgentInlinePanel, RunPanel.IsPanelVisible);
-                    break;
-                case nameof(AgentRunPanelViewModel.StatusText):
-                    AgentStatusText.Text = RunPanel.StatusText;
-                    AgentStatusText.Visibility = RunPanel.IsStatusVisible ? Visibility.Visible : Visibility.Collapsed;
-                    break;
                 case nameof(AgentRunPanelViewModel.IsStopVisible):
+                    // Messages go to the transcript (ChatView.Notices); the row above the
+                    // composer only holds Stop.
                     AgentStopButton.Visibility = RunPanel.IsStopVisible ? Visibility.Visible : Visibility.Collapsed;
+                    Services.UiMotion.SetVisible(AgentInlinePanel, RunPanel.IsStopVisible);
                     break;
                 case nameof(AgentRunPanelViewModel.IsInteractionEnabled):
                     ApprovalPanel.SetDecisionEnabled(RunPanel.IsInteractionEnabled);
@@ -224,6 +218,11 @@ namespace RuApp.Views
                     AgentQuestionPresentation.RenderQuestion(controller.PendingInputQuestion),
                     AgentQuestionPresentation.RenderOptions(controller.PendingInputOptions))
                 : null;
+
+            if (keepTerminalFailureVisible && !runBelongsToAnotherSession)
+            {
+                PostRunFailureNotice(controller!.CurrentRun?.RunId, statusText);
+            }
 
             RunPanel.Evaluate(new AgentRunPanelInput(
                 new AgentInlinePanelInput(
@@ -685,8 +684,7 @@ namespace RuApp.Views
                 }
                 if (submittedGeneration == _agentTurnGeneration)
                 {
-                    FailActiveAgentReply(ex);
-                    ShowAgentError(ex);
+                    ShowAgentError(ex, FailActiveAgentReply(ex));
                 }
             }
             finally
@@ -1094,7 +1092,11 @@ namespace RuApp.Views
 
         private static bool IsTerminalStatus(string? status) => ChatSessionPresentation.IsTerminalStatus(status);
 
-        private void ShowAgentError(Exception exception)
+        /// <param name="errorBubble">
+        /// The failed send's red reply, when there is one: the reason replaces its generic
+        /// line instead of adding a second message under it.
+        /// </param>
+        private void ShowAgentError(Exception exception, ChatMessageItem? errorBubble = null)
         {
             string status = exception switch
             {
@@ -1113,26 +1115,44 @@ namespace RuApp.Views
             if (ProviderSetupGuidance.IsMissingKey(ModelSelection.CurrentSettings, ModelSelection.Backend))
             {
                 status = ProviderSetupGuidance.MissingKeyMessage(ModelSelection.CurrentSettings, ModelSelection.Backend);
-                ShowAgentInlineStatus(status);
-                ShowProviderSetupCard(status);
+                ShowProviderSetupCard(status, errorBubble);
                 AgentStopButton.Visibility = Visibility.Collapsed;
                 ApprovalPanel.Hide();
                 QuestionPanel.Hide();
                 return;
             }
 
-            ShowAgentInlineStatus(status);
+            if (errorBubble is not null) ExplainErrorBubble(errorBubble, status);
+            else ShowAgentInlineStatus(status);
             AgentStopButton.Visibility = Visibility.Collapsed;
             ApprovalPanel.Hide();
             QuestionPanel.Hide();
+        }
+
+        /// <summary>Puts a failure's reason in the red reply in place of its generic line.</summary>
+        private void ExplainErrorBubble(ChatMessageItem errorBubble, string status)
+        {
+            if (string.IsNullOrWhiteSpace(status)) return;
+            errorBubble.Content = status;
+            UpdateLiveTailText(errorBubble);
+            ScrollChatToBottom();
         }
 
         /// <summary>
         /// Puts the provider-setup message in the transcript with a button that
         /// opens the screen where a key is added.
         /// </summary>
-        private void ShowProviderSetupCard(string content)
+        private void ShowProviderSetupCard(string content, ChatMessageItem? errorBubble = null)
         {
+            if (errorBubble is not null)
+            {
+                // The failed send's red reply becomes the card rather than a second message.
+                errorBubble.ActionLabel = AgentFailurePresentation.OpenProviderSettingsLabel;
+                errorBubble.ActionKind = AgentFailurePresentation.OpenProviderSettingsAction;
+                ExplainErrorBubble(errorBubble, content);
+                return;
+            }
+
             Messages.Add(new ChatMessageItem
             {
                 Role = "assistant",

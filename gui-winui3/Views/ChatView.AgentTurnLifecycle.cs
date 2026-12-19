@@ -167,7 +167,8 @@ namespace RuApp.Views
             await DrainQueuedTurnsAsync(cancellationToken);
         }
 
-        private void FailActiveAgentReply(Exception exception)
+        /// <summary>Settles the reply of a send that failed; returns it when it became an error bubble.</summary>
+        private ChatMessageItem? FailActiveAgentReply(Exception exception)
         {
             FlushPendingReplyText();
             AgentReplySnapshot? pending = _replyRenderScheduler.Flush();
@@ -195,8 +196,10 @@ namespace RuApp.Views
                 SyncSegmentErrorState(_activeAgentAssistantMessage);
             }
 
+            var errorBubble = _activeAgentAssistantMessage is { IsError: true } failed ? failed : null;
             _activeAgentAssistantMessage = null;
             _activeAgentRunId = null;
+            return errorBubble;
         }
 
         private void AbandonActiveAgentReply(bool removeUserMessage = false, bool preservePresentation = false)

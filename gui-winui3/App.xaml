@@ -244,6 +244,8 @@
 
             <!-- Converters -->
             <converters:ErrorColorConverter x:Key="ErrorColorConverter" />
+            <converters:NoticeColorConverter x:Key="NoticeColorConverter" />
+            <converters:NoticeGlyphConverter x:Key="NoticeGlyphConverter" />
             <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
 
             <SolidColorBrush x:Key="RuCanvasBrush" Color="{ThemeResource RuCanvasColor}" />

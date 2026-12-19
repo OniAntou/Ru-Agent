@@ -122,7 +122,7 @@ public sealed partial class ChatView
     }
 
     private bool CanShowSidePanel() =>
-        RootGrid is not null && Messages.Count > 0 && RootGrid.ActualWidth >= SidePanelMinRootWidth;
+        RootGrid is not null && HasConversationRows && RootGrid.ActualWidth >= SidePanelMinRootWidth;
 
     /// <summary>The state the policy wants right now, re-checked after a fade-out.</summary>
     private bool IsSidePanelDesiredVisible() =>

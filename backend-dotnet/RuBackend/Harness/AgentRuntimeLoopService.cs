@@ -761,6 +761,13 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
             _logger.LogWarning(error, "run {RunId} failed during runtime drive", runIdValue);
             try
             {
+                // A client cancel that stopped this pass's tools commits the run's terminal
+                // state itself; wait for it so the check below finds it.
+                if (coordinator is not null)
+                {
+                    await coordinator.WaitForPendingCancelAsync(runId, cancellationToken).ConfigureAwait(false);
+                }
+
                 var current = await LoadRunAsync(runIdValue, cancellationToken).ConfigureAwait(false);
                 if (current is null)
                 {

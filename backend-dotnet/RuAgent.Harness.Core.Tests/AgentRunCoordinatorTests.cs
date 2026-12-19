@@ -1803,6 +1803,79 @@ public sealed partial class AgentRunCoordinatorTests
     }
 
     [Fact]
+    public async Task Resume_failure_during_a_client_cancel_keeps_the_cancelled_state()
+    {
+        var model = new FakeModelStepRunner();
+        model.Enqueue(ToolStep());
+        var approval = new ApprovalId("apr_" + new string('f', 32));
+        var firstEvaluation = true;
+        var gateway = new FakeToolGateway
+        {
+            DecisionFactory = _ =>
+            {
+                if (firstEvaluation)
+                {
+                    firstEvaluation = false;
+                    return ToolProposalDecision.Ask(ToolAccessKind.Mutation, approval);
+                }
+
+                // The cancel stopped the run's tools: its lease is closed.
+                throw new ToolTransportException("run_not_open");
+            },
+        };
+        var store = new InMemoryHarnessEventStore();
+        store.Seed(Run(new HarnessRunStatus(HarnessRunState.Running)));
+        var coordinator = Coordinator(model, gateway, store);
+        await coordinator.RunOneStepAsync(RunId(), CancellationToken.None);
+        await coordinator.ResumeAfterApprovalAsync(RunId(), CancellationToken.None);
+
+        // The cancel has stopped the tools but not yet committed: the resume must not
+        // settle the run while the cancel is in flight.
+        var cancel = coordinator.BeginCancel(RunId());
+        var resume = coordinator.TryResumeRetainedApprovalAsync(RunId(), CancellationToken.None);
+        var first = await Task.WhenAny(resume, Task.Delay(TimeSpan.FromMilliseconds(500)));
+        Assert.NotSame(resume, first);
+
+        var run = (await store.GetRunAsync(RunId(), CancellationToken.None))!;
+        Assert.Equal(HarnessRunState.Running, run.State);
+        var cancelled = run.Advance(new HarnessRunStatus(HarnessRunState.Cancelled), run.BudgetWindow,
+            run.ModelStepsInWindow, run.ToolCallsInWindow, 1, DateTimeOffset.UtcNow, "cancelled");
+        var committed = await store.CommitAsync(new HarnessCommit(run.RunId, run.Version, cancelled,
+            [new HarnessEventIntent(new EventId("evt_" + Guid.NewGuid().ToString("N")), HarnessEventKind.RunStateChanged, safeCode: "cancelled")],
+            [], []), CancellationToken.None);
+        Assert.Equal(HarnessCommitOutcome.Committed, committed.Outcome);
+        cancel.Dispose();
+
+        var result = await resume.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.NotNull(result);
+        Assert.Equal(HarnessRunState.Cancelled, result!.Run.State);
+        Assert.Equal("cancelled", result.ErrorCode);
+        Assert.DoesNotContain(store.Commits.SelectMany(commit => commit.Events), item => item.Kind == HarnessEventKind.RunFailed);
+        Assert.Single(model.Requests);
+    }
+
+    [Fact]
+    public async Task A_pending_cancel_wait_ends_when_the_last_concurrent_cancel_ends()
+    {
+        var store = new InMemoryHarnessEventStore();
+        store.Seed(Run(new HarnessRunStatus(HarnessRunState.Running)));
+        var coordinator = Coordinator(new FakeModelStepRunner(), new FakeToolGateway(), store);
+
+        await coordinator.WaitForPendingCancelAsync(RunId(), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+        var first = coordinator.BeginCancel(RunId());
+        var second = coordinator.BeginCancel(RunId());
+        var wait = coordinator.WaitForPendingCancelAsync(RunId(), CancellationToken.None);
+        first.Dispose();
+        first.Dispose();
+        Assert.NotSame(wait, await Task.WhenAny(wait, Task.Delay(TimeSpan.FromMilliseconds(200))));
+        second.Dispose();
+        await wait.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await coordinator.WaitForPendingCancelAsync(RunId(), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task Resume_revalidation_ask_creates_a_fresh_gate_without_execution()
     {
         var model = new FakeModelStepRunner();

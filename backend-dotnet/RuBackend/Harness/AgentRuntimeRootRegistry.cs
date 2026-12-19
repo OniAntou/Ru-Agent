@@ -22,6 +22,12 @@ public interface IAgentRuntimeRootRegistry
 
     bool TryGetCoordinator(RunId runId, out AgentRunCoordinator? coordinator);
 
+    /// <summary>
+    /// Marks a client cancel of the run as in flight until the scope is disposed, so the
+    /// run's worker does not settle a failure the cancel's tool shutdown caused.
+    /// </summary>
+    IDisposable BeginCancel(RunId runId);
+
     Task CancelRunningToolsAsync(RunId runId, CancellationToken cancellationToken);
 
     void Remove(RunId runId);
@@ -125,6 +131,11 @@ public sealed class AgentRuntimeRootRegistry : IAgentRuntimeRootRegistry
         return false;
     }
 
+    public IDisposable BeginCancel(RunId runId) =>
+        _roots.TryGetValue(runId.Value, out var registration) && registration.Coordinator is { } coordinator
+            ? coordinator.BeginCancel(runId)
+            : NoPendingCancel.Instance;
+
     public async Task CancelRunningToolsAsync(RunId runId, CancellationToken cancellationToken)
     {
         if (_roots.TryGetValue(runId.Value, out var registration)
@@ -138,4 +149,14 @@ public sealed class AgentRuntimeRootRegistry : IAgentRuntimeRootRegistry
 
     public IReadOnlyList<(string RunId, string WorkspaceRoot)> Snapshot() =>
         _roots.Select(pair => (pair.Key, pair.Value.WorkspaceRoot)).ToArray();
+
+    /// <summary>A run with no live worker has no failure for a cancel to race.</summary>
+    internal sealed class NoPendingCancel : IDisposable
+    {
+        public static readonly NoPendingCancel Instance = new();
+
+        public void Dispose()
+        {
+        }
+    }
 }

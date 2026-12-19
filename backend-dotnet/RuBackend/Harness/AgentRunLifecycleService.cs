@@ -64,6 +64,10 @@ public sealed class AgentRunLifecycleService
         // that owns the gateway/Job Object; merely changing SQLite state leaves a
         // child process running. The transition is validated first so a rejected
         // cancel cannot kill a healthy run's tools.
+        //
+        // The worker's call fails once its tools stop; the pending-cancel scope makes its
+        // failure path wait for the commit below instead of settling the run as failed.
+        using var pendingCancel = _runtimeRoots.BeginCancel(runId);
         await _runtimeRoots.CancelRunningToolsAsync(runId, cancellationToken).ConfigureAwait(false);
 
         // Stopping tools can let the worker commit its outcome before this request

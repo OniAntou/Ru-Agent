@@ -97,6 +97,7 @@ public sealed class CancelCommitRaceTests
         public bool TryGetPolicySnapshot(RunId id, out PolicySnapshot? policy) => _inner.TryGetPolicySnapshot(id, out policy);
         public void RegisterCoordinator(RunId id, AgentRunCoordinator coordinator) => _inner.RegisterCoordinator(id, coordinator);
         public bool TryGetCoordinator(RunId id, out AgentRunCoordinator? coordinator) => _inner.TryGetCoordinator(id, out coordinator);
+        public IDisposable BeginCancel(RunId id) => _inner.BeginCancel(id);
         public void Remove(RunId id) => _inner.Remove(id);
         public IReadOnlyList<(string RunId, string WorkspaceRoot)> Snapshot() => _inner.Snapshot();
         public Task CancelRunningToolsAsync(RunId id, CancellationToken ct)

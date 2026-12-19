@@ -9,7 +9,9 @@ waiters release their lock references, and idle keys leave the lock table.
 Cancel validates the transition before stopping live tools, then rereads the
 durable run because shutdown may let the worker commit progress. It preserves
 already terminal results and retries version conflicts up to eight times without
-repeating tool shutdown; exhausted contention still reports `commit_conflict`.
+repeating tool shutdown; exhausted contention still reports `commit_conflict`. While it
+runs, the worker's failure paths wait for it (at most 30 seconds), so a call that
+fails because its tools stopped leaves the run cancelled rather than failed.
 
 A root run's selection is pinned when its base context is captured, to size the handoff
 and choose native continuation (waiting at most five seconds; a selection that cannot be

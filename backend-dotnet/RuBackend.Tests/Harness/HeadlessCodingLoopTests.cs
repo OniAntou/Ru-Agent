@@ -465,7 +465,7 @@ public sealed partial class HeadlessCodingLoopTests
         // stopped the tool; under load that is not instantaneous.
         Assert.True(
             await WaitForStatusAsync(desktopClient, runId, new HashSet<string>(StringComparer.Ordinal) { "cancelled" }, TimeSpan.FromSeconds(30)),
-            "run did not settle as cancelled: " + await GetStatusAsync(desktopClient, runId));
+            "run did not settle as cancelled: " + await DescribeStatusAsync(desktopClient, runId));
     }
 
     // ------------------------------------------------------------------
@@ -717,6 +717,17 @@ public sealed partial class HeadlessCodingLoopTests
         using var resp = await client.GetAsync($"/agent/v1/runs/{runId}");
         var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
         return json.GetProperty("status").GetString()!;
+    }
+
+    /// <summary>The run's status and, once it has ended with one, its terminal code.</summary>
+    private static async Task<string> DescribeStatusAsync(HttpClient client, string runId)
+    {
+        using var resp = await client.GetAsync($"/agent/v1/runs/{runId}");
+        var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        var status = json.GetProperty("status").GetString()!;
+        return json.TryGetProperty("terminal_error_code", out var code) && code.ValueKind == JsonValueKind.String
+            ? $"{status} ({code.GetString()})"
+            : status;
     }
 
     private static async Task<List<JsonElement>> ReadEventsAsync(HttpClient client, string runId, long? afterSequence = null)

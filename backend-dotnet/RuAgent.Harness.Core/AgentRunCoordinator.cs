@@ -544,12 +544,15 @@ public sealed partial class AgentRunCoordinator
             {
                 try
                 {
+                    // A client cancel stopping the resumed call is not a resume failure:
+                    // let it commit first, and the run keeps the cancel's terminal state.
+                    await WaitForPendingCancelAsync(runId, CancellationToken.None).ConfigureAwait(false);
                     var failed = await _lifecycle
                         .FailAsync(runId, "retained_approval_resume_failed", CancellationToken.None)
                         .ConfigureAwait(false);
                     return AgentRunStepResult.Blocked(
                         failed,
-                        "retained_approval_resume_failed");
+                        failed.TerminalErrorCode ?? "retained_approval_resume_failed");
                 }
                 catch
                 {
@@ -597,10 +600,11 @@ public sealed partial class AgentRunCoordinator
             {
                 try
                 {
+                    await WaitForPendingCancelAsync(runId, CancellationToken.None).ConfigureAwait(false);
                     var failed = await _lifecycle
                         .FailAsync(runId, "retained_input_resume_failed", CancellationToken.None)
                         .ConfigureAwait(false);
-                    return AgentRunStepResult.Blocked(failed, "retained_input_resume_failed");
+                    return AgentRunStepResult.Blocked(failed, failed.TerminalErrorCode ?? "retained_input_resume_failed");
                 }
                 catch
                 {

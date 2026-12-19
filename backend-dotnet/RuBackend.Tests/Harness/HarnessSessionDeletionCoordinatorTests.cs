@@ -357,6 +357,8 @@ public sealed partial class HarnessSessionDeletionCoordinatorTests
             return false;
         }
 
+        public IDisposable BeginCancel(RunId runId) => new AgentRuntimeRootRegistry().BeginCancel(runId);
+
         public Task CancelRunningToolsAsync(RunId runId, CancellationToken cancellationToken)
         {
             CancelledRunIds.Add(runId.Value);

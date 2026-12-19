@@ -713,7 +713,12 @@ default `0.80`, `compaction_target_ratio` default `0.62`); values must
 satisfy `0 < target < trigger < 1` and anything else fails closed to the
 defaults. `compaction_trigger_tokens` (Settings > General > Auto-compact) sets an
 earlier trigger in tokens, from 32,000 to 100,000,000: a run compacts at the smaller
-of it and the ratio trigger, read each time a run starts or resumes. `POST /settings` refuses a value outside
+of it and the ratio trigger, read each time a run starts or resumes. The compaction
+targets and the recent history it keeps shrink with it, so a low trigger on a large
+window brings the request back below the trigger. A compaction the request does not need
+in order to fit waits three model steps after the latest checkpoint (or after one that
+failed), so the request can stay above the trigger for up to three steps instead of being
+summarized every step. `POST /settings` refuses a value outside
 that range or that is not a whole number, `null` returns to automatic, and `GET /settings`
 reports it (`null` when automatic). `subagent_compaction_trigger_tokens` (the Subagents
 row of the same card) is the subagents' own trigger with the same rules; subagent runs

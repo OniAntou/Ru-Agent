@@ -89,7 +89,17 @@ public sealed record ContextBudgetDecision(
     long SoftTriggerTokens,
     long TargetTokens,
     bool NeedsCompaction,
-    ContextCompactionStrategy Strategy);
+    ContextCompactionStrategy Strategy,
+    long? ScaledBudgetTokens = null)
+{
+    /// <summary>
+    /// The budget compaction sizes its retained recent history against: the usable prompt
+    /// budget, or the smaller budget a user trigger implies (the trigger divided by the
+    /// trigger ratio). On a large window the usable budget would keep more recent history
+    /// than the user's trigger allows, so the request could never get back below it.
+    /// </summary>
+    public long CompactionBudgetTokens => ScaledBudgetTokens ?? UsablePromptTokens;
+}
 
 public sealed class ContextBudgetPolicy
 {
@@ -142,14 +152,17 @@ public sealed class ContextBudgetPolicy
             : _options.AggressiveTargetRatio;
         var trigger = ClampToBudget((long)Math.Floor(usable * triggerRatio), usable);
         var target = ClampToBudget((long)Math.Floor(usable * targetRatio), usable);
+        long? scaledBudget = null;
         if (_options.TriggerTokens is { } cap && cap < trigger)
         {
             // A user-set trigger only ever moves compaction earlier: the ratio trigger keeps
-            // headroom for output and fixed prompt overhead. Targets shrink by the same
-            // factor so they stay below the trigger and Aggressive stays below Normal.
+            // headroom for output and fixed prompt overhead. Targets, and the budget the
+            // retained recent history is priced against, shrink by the same factor so they
+            // stay below the trigger and Aggressive stays below Normal.
             var scale = (double)cap / trigger;
             trigger = cap;
             target = ClampToBudget((long)Math.Floor(target * scale), usable);
+            scaledBudget = ClampToBudget((long)Math.Floor(usable * scale), usable);
         }
 
         return new ContextBudgetDecision(
@@ -159,7 +172,8 @@ public sealed class ContextBudgetPolicy
             trigger,
             target,
             estimatedTokens > trigger,
-            strategy);
+            strategy,
+            scaledBudget);
     }
 
     private static long ClampToBudget(long value, long usable) =>

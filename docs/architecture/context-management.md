@@ -65,7 +65,7 @@ committed with covered ranges and an input digest through the existing
 compaction transaction. Concurrent run changes cause a commit conflict rather
 than landing stale text. Full receipts remain available in durable storage.
 Automatic compaction targets a recent tail priced at 16% of available prompt
-tokens, extending protection to whole call/result groups while leaving at least
+tokens (of the smaller budget a user trigger implies, see below), extending protection to whole call/result groups while leaving at least
 one eligible old unit available to compact. The target is the whole prepared
 request: system instructions and tool declarations are counted as fixed prompt
 overhead the planner cannot rewrite, so it does not keep covering history a
@@ -90,7 +90,15 @@ gets at most one proactive pass, and that pass is skipped when fixed prompt
 overhead alone exceeds the compaction target. A checkpoint failure in that
 proactive pass is optional and leaves the run working, because the request already
 fits; only a compaction required to make the request fit can fail the run with
-its code. Unavailable or nonshrinking plans stop the loop; irreducible input
+its code. An optional compaction (the proactive pass or the history-window pass) that
+is not committed leaves a run note carrying its code, and the next optional attempt
+against the same checkpoint waits until three more model steps are in history. The
+proactive pass also waits three model steps after the latest checkpoint: when the
+trigger sits close to the fixed prompt, a compaction frees about one step of growth,
+and a 50k trigger on a 1M model summarized nearly every step (31 checkpoints in 66
+steps) while the model re-read the files each checkpoint had replaced. The request may
+therefore stay above a user trigger for up to three steps. A required compaction never
+waits. Unavailable or nonshrinking plans stop the loop; irreducible input
 fails by name.
 
 Recognized HTTP/SSE provider context errors carry `context_window_exceeded`.
@@ -273,7 +281,10 @@ The normal token trigger is 80% of the usable prompt budget. A user can set
 compact earlier: `ContextBudgetPolicy` takes the smaller of that value and the 80% trigger, so on
 a window too small for it the 80% headroom for output and fixed prompt overhead still wins.
 Under a user trigger the Normal and Aggressive targets shrink by the same factor as the
-trigger, keeping both below it and Aggressive below Normal. The value is in the estimate's
+trigger, keeping both below it and Aggressive below Normal, and so does the budget the
+automatic recent tail is priced against (`ContextBudgetDecision.CompactionBudgetTokens`).
+Priced against a 1M window, that tail alone was about 140k tokens, so a 50k trigger
+compacted only the oldest unit and the request never got back below it. The value is in the estimate's
 units, is read each time a run starts or resumes, and an absent or invalid stored value means automatic.
 Subagent runs take `subagent_compaction_trigger_tokens` instead, with the same range and
 rules; the top-level value never applies to them, so a subagent without its own value is

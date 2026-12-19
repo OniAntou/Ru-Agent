@@ -120,6 +120,24 @@ public sealed class ContextBudgetPolicyTests
         Assert.Equal(38_750, decision.TargetTokens);
     }
 
+    [Fact]
+    public void A_user_trigger_scales_the_budget_compaction_keeps_recent_history_against()
+    {
+        // usable 1_000_000: ratio trigger 800k, so a 50k trigger scales budgets by 1/16.
+        var policy = AgentRunCoordinator.CreateBudgetPolicy(triggerTokens: 50_000);
+        var scaled = policy.EvaluateAvailablePromptTokens(0, 1_000_064, ContextCompactionStrategy.Normal);
+        var automatic = new ContextBudgetPolicy()
+            .EvaluateAvailablePromptTokens(0, 1_000_064, ContextCompactionStrategy.Normal);
+
+        Assert.Equal(62_500, scaled.CompactionBudgetTokens);
+        Assert.Equal(1_000_000, scaled.UsablePromptTokens);
+        Assert.Equal(automatic.UsablePromptTokens, automatic.CompactionBudgetTokens);
+        // A trigger above the ratio trigger changes nothing, the compaction budget included.
+        Assert.Equal(
+            new ContextBudgetPolicy().Evaluate(1, 200_320, ContextCompactionStrategy.Normal),
+            AgentRunCoordinator.CreateBudgetPolicy(triggerTokens: 400_000).Evaluate(1, 200_320, ContextCompactionStrategy.Normal));
+    }
+
     [Theory]
     [InlineData(31_999L)]
     [InlineData(0L)]

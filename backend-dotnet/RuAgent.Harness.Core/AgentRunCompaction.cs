@@ -239,6 +239,11 @@ internal sealed partial class AgentRunCompaction
                             break;
                         }
 
+                        if (pass == 0 && fits && OptionalCompactionWaits(run.RunId, context, spaceAfterCheckpoint: true))
+                        {
+                            break;
+                        }
+
                         var beforePass = estimate;
                         var optional = fits;
                         var compaction = await CompactSnapshotLockedAsync(
@@ -256,6 +261,7 @@ internal sealed partial class AgentRunCompaction
                             .ConfigureAwait(false);
                         if (compaction.Outcome == ContextCompactionOutcome.Committed)
                         {
+                            ForgetOptionalCompactionFailure(run.RunId);
                             run = compaction.Run!;
                             context = await _contextAssembler
                                 .AssembleAsync(run.RunId, cancellationToken)
@@ -290,6 +296,15 @@ internal sealed partial class AgentRunCompaction
                             // Its admitted checkpoint calls still moved the run version, so the
                             // caller must continue from the returned run.
                             run = compaction.Run ?? run;
+                            if (optional && compaction.Outcome != ContextCompactionOutcome.NoOp)
+                            {
+                                var noted = await RecordOptionalCompactionFailureAsync(run, context, compaction, cancellationToken)
+                                    .ConfigureAwait(false);
+                                if (noted is null)
+                                    return new ContextPreflightResult(run, null, "commit_conflict");
+                                run = noted;
+                            }
+
                             break;
                         }
                     }
@@ -303,6 +318,11 @@ internal sealed partial class AgentRunCompaction
                          pass < 4 && preparedRequest?.Preparation is { HistoryWindowFill: >= HistoryWindowCompactionFill };
                          pass++)
                     {
+                        if (OptionalCompactionWaits(run.RunId, context, spaceAfterCheckpoint: false))
+                        {
+                            break;
+                        }
+
                         var beforePass = EstimateInputTokens(context, preparedRequest);
                         var compaction = await CompactSnapshotLockedAsync(
                                 run,
@@ -335,9 +355,19 @@ internal sealed partial class AgentRunCompaction
                             }
 
                             run = compaction.Run ?? run;
+                            if (compaction.Outcome != ContextCompactionOutcome.NoOp)
+                            {
+                                var noted = await RecordOptionalCompactionFailureAsync(run, context, compaction, cancellationToken)
+                                    .ConfigureAwait(false);
+                                if (noted is null)
+                                    return new ContextPreflightResult(run, null, "commit_conflict");
+                                run = noted;
+                            }
+
                             break;
                         }
 
+                        ForgetOptionalCompactionFailure(run.RunId);
                         run = compaction.Run!;
                         context = await _contextAssembler
                             .AssembleAsync(run.RunId, cancellationToken)
@@ -428,8 +458,8 @@ internal sealed partial class AgentRunCompaction
             estimatedTokensOverride: estimatedTokensOverride,
             retainRecentTokens: reason != ContextCompactionReason.Automatic ? 0
                 : retainRecentTokensOverride is { } retain
-                    ? Math.Min(retain, (long)(decision.UsablePromptTokens * 0.16))
-                    : (long)(decision.UsablePromptTokens * 0.16),
+                    ? Math.Min(retain, (long)(decision.CompactionBudgetTokens * 0.16))
+                    : (long)(decision.CompactionBudgetTokens * 0.16),
             maximumCoveredTokens: budget,
             replayedTokens: replayedTokens,
             fixedOverheadTokens: fixedOverheadTokens);

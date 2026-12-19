@@ -1181,7 +1181,9 @@ public sealed partial class AgentApprovalEndpointTests
             idempotency_key = Guid.NewGuid().ToString("N"),
         };
         using var runResponse = await client.PostAsJsonAsync("/agent/v1/runs", runBody);
-        runResponse.EnsureSuccessStatusCode();
+        // Name the bounded error: CI once saw a bare 503 here that no local run reproduces.
+        Assert.True(runResponse.IsSuccessStatusCode,
+            $"POST /agent/v1/runs returned {(int)runResponse.StatusCode}: {await runResponse.Content.ReadAsStringAsync()}");
         var created = await runResponse.Content.ReadFromJsonAsync<JsonElement>();
         var runId = created.GetProperty("run_id").GetString()!;
         if (created.TryGetProperty("trust_request_id", out var trustId)

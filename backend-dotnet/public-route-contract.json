@@ -66,5 +66,6 @@
   {"method":"GET","path":"/agent/v1/runs/{runId}/subagents/{agentId}","transport":"http","source":"backend-dotnet/RuBackend/Harness/Subagents/SubagentEndpoints.cs","classification":"aspnet-direct","winui_callers":["AgentRunClientAdapter.GetSubagentAsync"]},
   {"method":"GET","path":"/agent/v1/runs/{runId}/subagents/{agentId}/changes","transport":"http","source":"backend-dotnet/RuBackend/Harness/Subagents/SubagentEndpoints.cs","classification":"aspnet-direct","winui_callers":[]},
   {"method":"PUT","path":"/agent/v1/runs/{runId}/subagents/{agentId}/model","transport":"http","source":"backend-dotnet/RuBackend/Harness/Subagents/SubagentEndpoints.cs","classification":"aspnet-direct","winui_callers":["AgentRunClientAdapter.SetSubagentModelAsync"]},
-  {"method":"DELETE","path":"/agent/v1/runs/{runId}/subagents/{agentId}/model","transport":"http","source":"backend-dotnet/RuBackend/Harness/Subagents/SubagentEndpoints.cs","classification":"aspnet-direct","winui_callers":["AgentRunClientAdapter.ClearSubagentModelAsync"]}
+  {"method":"DELETE","path":"/agent/v1/runs/{runId}/subagents/{agentId}/model","transport":"http","source":"backend-dotnet/RuBackend/Harness/Subagents/SubagentEndpoints.cs","classification":"aspnet-direct","winui_callers":["AgentRunClientAdapter.ClearSubagentModelAsync"]},
+  {"method":"POST","path":"/agent/v1/runs/{runId}/subagents/{agentId}/cancel","transport":"http","source":"backend-dotnet/RuBackend/Harness/Subagents/SubagentEndpoints.cs","classification":"aspnet-direct","winui_callers":["AgentRunClientAdapter.CancelSubagentAsync"]}
 ]

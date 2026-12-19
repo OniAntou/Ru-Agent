@@ -367,7 +367,7 @@ public sealed class TerminalOutputSpoolTests
         var blocker = Task.Run(() => blockedWriter.Budget!.RunIfCurrent(() =>
         {
             entered.Set();
-            release.Wait(TimeSpan.FromSeconds(5));
+            release.Wait(TimeSpan.FromSeconds(30));
         }));
 
         try
@@ -375,7 +375,9 @@ public sealed class TerminalOutputSpoolTests
             Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
             var independent = Task.Run(() => independentWriter.Append("independent output"));
 
-            Assert.True(await Task.WhenAny(independent, Task.Delay(TimeSpan.FromSeconds(1))) == independent);
+            // The blocked writer holds its gate for up to 30 s, so finishing within 10 s still
+            // proves the other session never waited on it; 1 s was too tight for a loaded CI runner.
+            Assert.True(await Task.WhenAny(independent, Task.Delay(TimeSpan.FromSeconds(10))) == independent);
             await independent;
         }
         finally

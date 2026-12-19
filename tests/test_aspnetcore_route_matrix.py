@@ -67,6 +67,7 @@ EXPECTED_HTTP_ROUTES = {
     ("GET", "/agent/v1/runs/{runId}/subagents/{agentId}/changes"),
     ("PUT", "/agent/v1/runs/{runId}/subagents/{agentId}/model"),
     ("DELETE", "/agent/v1/runs/{runId}/subagents/{agentId}/model"),
+    ("POST", "/agent/v1/runs/{runId}/subagents/{agentId}/cancel"),
     ("GET", "/agent/v1/sessions/{sessionId}/runs"),
     ("GET", "/agent/v1/sessions/{sessionId}/steers"),
     ("GET", "/agent/v1/sessions/{sessionId}/preset"),
@@ -89,7 +90,7 @@ EXPECTED_WEBSOCKET_ROUTES: set[tuple[str, str]] = set()
 def test_public_route_contract_matches_the_final_surface() -> None:
     repo_root = Path(__file__).resolve().parents[1]
 
-    assert validate_route_contract(repo_root) == (68, 0)
+    assert validate_route_contract(repo_root) == (69, 0)
     contract = load_route_contract(repo_root)
 
     assert {
@@ -120,12 +121,12 @@ def test_public_route_contract_exposes_no_retired_websocket_or_chat_route() -> N
     )
 
     # Non-vacuity guard: the retired-route assertions below are only meaningful
-    # against the full canonical surface (38 Agent v1 routes + 30 non-Agent).
-    assert len(contract) == 68
+    # against the full canonical surface (39 Agent v1 routes + 30 non-Agent).
+    assert len(contract) == 69
     agent_paths = [
         entry["path"] for entry in contract if entry["path"].startswith("/agent/v1/")
     ]
-    assert len(agent_paths) == 38
+    assert len(agent_paths) == 39
     assert len(contract) - len(agent_paths) == 30
 
     websocket_paths = [
@@ -197,7 +198,7 @@ def test_every_mapped_route_is_declared_and_every_declared_route_is_mapped() -> 
     mapped_count, wildcards = validate_mapped_routes_are_declared(repo_root)
     contract = load_route_contract(repo_root)
 
-    assert mapped_count == len(contract) == 68
+    assert mapped_count == len(contract) == 69
     # The OPTIONS catch-all is the one deliberate exception, and it stays visible.
     assert wildcards == ["METHODS /{**path}"]
 

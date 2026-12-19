@@ -88,6 +88,9 @@ jobs:
       - run: python -m pip install -r docs-site/requirements.txt
       - run: python docs-site/build.py --out site
         env:
+          # The download page reads the newest release from the GitHub API; unauthenticated
+          # calls share the runner's rate limit and fail with 403.
+          GITHUB_TOKEN: ${{ github.token }}
           RU_SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL }}
           RU_ADSENSE_CLIENT: ${{ vars.ADSENSE_CLIENT }}
           RU_ADSENSE_SLOT: ${{ vars.ADSENSE_SLOT }}

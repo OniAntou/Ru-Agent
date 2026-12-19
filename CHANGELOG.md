@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and Conventional Commits.
 
+## [Unreleased]
+
+- **ci(docs)**: The website build on Cloudflare Pages now reads the newest release with the workflow token. Unauthenticated, the GitHub API refused it with a rate limit, so the download page offered only a link to the Releases page instead of the installers and their SHA-256.
+
 ## [0.1.8-preview.1] - 2026-12-19
 
 Upgrading from 0.1.7: computer use now works in the background by default, so a call that relied on taking over the desktop must pass `mode: "foreground"`; every subagent is detached, and `agent_spawn` no longer accepts `detached` or `detached_request`; the subagent detail no longer offers **Review changes** (the Host's read-only changes route stays for HTTP clients).

@@ -102,6 +102,8 @@ public sealed class ComposerSlashCommandsTests : IDisposable
         Assert.Equal(ComposerSlashSource.Personal, refactor.Source);
         Assert.False(refactor.TakesArguments);
         Assert.False(refactor.IsBuiltIn);
+        Assert.Equal("view", review.GhostText);
+        Assert.Equal(string.Empty, ComposerSlashCommands.Suggest("/skills", _workspace, _home)[0].GhostText);
     }
 
     [Fact]

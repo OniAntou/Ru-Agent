@@ -37,7 +37,10 @@ public sealed record ComposerSlashSuggestion(
     /// <summary>The rest of the name, not typed yet.</summary>
     public string RemainingText => Name[Math.Clamp(MatchedLength, 0, Name.Length)..];
 
-public string GroupLabel => ComposerSlashCommands.GroupLabel(Source);
+    /// <summary>The untyped rest of the name, drawn as faint text after the caret; Tab completes it.</summary>
+    public string GhostText => RemainingText;
+
+    public string GroupLabel => ComposerSlashCommands.GroupLabel(Source);
 }
 
 /// <summary>The forms of the composer's <c>/advisor</c> command.</summary>

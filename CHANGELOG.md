@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: The composer's slash menu shows the rest of the highlighted command as faint ghost text after the caret, so what Tab will complete is visible before it is pressed. It follows the arrow-key highlight and disappears once the name is complete or arguments are typed.
 - **ci(docs)**: The website build on Cloudflare Pages now reads the newest release with the workflow token. Unauthenticated, the GitHub API refused it with a rate limit, so the download page offered only a link to the Releases page instead of the installers and their SHA-256.
 
 ## [0.1.8-preview.1] - 2026-12-19

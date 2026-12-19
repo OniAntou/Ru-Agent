@@ -1513,6 +1513,7 @@
                                           SelectionMode="Single"
                                           IsItemClickEnabled="True"
                                           ItemClick="OnSlashCommandClick"
+                                          SelectionChanged="OnSlashSelectionChanged"
                                           AllowFocusOnInteraction="False"
                                           IsTabStop="False"
                                           ScrollViewer.VerticalScrollBarVisibility="Hidden"
@@ -1615,6 +1616,29 @@
                             </Grid>
                         </Border>
                     </Popup>
+
+                    <!-- Ghost text: the highlighted command, behind the composer, laid out by the same
+                         control so its untyped rest sits exactly after the caret. UpdateSlashGhost keeps
+                         size in step and clips the typed part away. -->
+                    <TextBox x:Name="SlashGhostBox"
+                             Grid.Row="2"
+                             Visibility="Collapsed"
+                             IsReadOnly="True"
+                             IsTabStop="False"
+                             IsHitTestVisible="False"
+                             AutomationProperties.AccessibilityView="Raw"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             MinHeight="56"
+                             MaxHeight="180"
+                             VerticalAlignment="Stretch"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             FontFamily="{StaticResource RuUiFontFamily}"
+                             Foreground="{StaticResource RuMutedBrush}"
+                             Padding="4,2,4,6" />
 
                     <TextBox x:Name="ChatInputTextBox" services:RuTextMenu.Enabled="False"
                               Grid.Row="2"

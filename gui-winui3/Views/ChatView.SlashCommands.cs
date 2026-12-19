@@ -75,6 +75,7 @@ public sealed partial class ChatView
             PlaceSlashCard(matches.Count * SlashRowHeight + headers * SlashGroupHeaderHeight + SlashFooterHeight + SlashCardChrome);
             bool opening = !SlashCommandPopup.IsOpen;
             SlashCommandPopup.IsOpen = true;
+            UpdateSlashGhost();
             // Once per opening: typing more letters narrows a menu that is already there.
             if (opening) UiMotion.Enter(SlashCommandList);
         }
@@ -110,6 +111,50 @@ public sealed partial class ChatView
     {
         _slashQuery++;
         if (SlashCommandPopup is not null) SlashCommandPopup.IsOpen = false;
+        UpdateSlashGhost();
+    }
+
+    private void OnSlashSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateSlashGhost();
+
+    /// <summary>
+    /// Shows the untyped rest of the highlighted command after the caret, so Tab's result is
+    /// visible before it is pressed. Only while the menu is open and the draft is the bare
+    /// command token; anything else (arguments, a pasted line) leaves the text box alone.
+    /// </summary>
+    /// <remarks>
+    /// The ghost is a second, inert text box behind the composer holding the whole command:
+    /// the same control lays it out, so the faint part lands on the real text's baseline and
+    /// advance at every text size and scale, which a TextBlock overlay does not (its baseline
+    /// rounds differently). The typed part is clipped away so the real text is not drawn
+    /// over a faint copy.
+    /// </remarks>
+    private void UpdateSlashGhost()
+    {
+        if (SlashGhostBox is null) return;
+        var draft = ChatInputTextBox.Text;
+        if (SlashCommandPopup?.IsOpen == true
+            && draft.Length > 1
+            && ChatInputTextBox.SelectionStart == draft.Length
+            && SlashCommandList.SelectedItem is ComposerSlashSuggestion { GhostText.Length: > 0 } chosen
+            && chosen.Command.StartsWith(draft, StringComparison.Ordinal))
+        {
+            // The composer's size follows the user's conversation text size, so copy it each time.
+            SlashGhostBox.FontSize = ChatInputTextBox.FontSize;
+            SlashGhostBox.FontFamily = ChatInputTextBox.FontFamily;
+            SlashGhostBox.Text = draft + chosen.GhostText;
+            SlashGhostBox.Visibility = Visibility.Visible;
+            SlashGhostBox.UpdateLayout();
+            // Caret rects are measured from the text, inside the box's border and padding.
+            var typedEnd = SlashGhostBox.GetRectFromCharacterIndex(draft.Length - 1, trailingEdge: true).Right
+                + SlashGhostBox.BorderThickness.Left + SlashGhostBox.Padding.Left;
+            SlashGhostBox.Clip = new Microsoft.UI.Xaml.Media.RectangleGeometry
+            {
+                Rect = new Windows.Foundation.Rect(typedEnd, 0, Math.Max(0, SlashGhostBox.ActualWidth - typedEnd), SlashGhostBox.ActualHeight),
+            };
+            return;
+        }
+
+        SlashGhostBox.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Arrow keys move, Tab or Enter completes, Escape closes. True when the key was the menu's.</summary>

@@ -2,7 +2,7 @@
   #define Product "Desktop"
 #endif
 #ifndef ReleaseVersion
-  #define ReleaseVersion "0.1.7-preview.1"
+  #define ReleaseVersion "0.1.8-preview.1"
 #endif
 #ifndef PackageRoot
   #error PackageRoot is required

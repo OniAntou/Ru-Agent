@@ -35,7 +35,7 @@ such as Ollama.
 ## Install
 
 **Desktop app:** download the installer from the
-[Releases page](https://github.com/OniAntou/Ru-Agent/releases/tag/v0.1.7-preview.1).
+[Releases page](https://github.com/OniAntou/Ru-Agent/releases/tag/v0.1.8-preview.1).
 
 **Terminal:** run this in Command Prompt, then open a new terminal and type `ru`:
 

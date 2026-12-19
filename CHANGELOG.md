@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and Conventional Commits.
 
-## [Unreleased]
+## [0.1.8-preview.1] - 2026-12-19
+
+Upgrading from 0.1.7: computer use now works in the background by default, so a call that relied on taking over the desktop must pass `mode: "foreground"`; every subagent is detached, and `agent_spawn` no longer accepts `detached` or `detached_request`; the subagent detail no longer offers **Review changes** (the Host's read-only changes route stays for HTTP clients).
 
 - **fix(harness)**: A run cancelled while it resumed an approved call (or the calls left after an `ask_user` answer) now ends cancelled. The cancel stops the run's tools before it commits, and the resumed call that failed as they stopped could settle first, ending the run as failed with `retained_approval_resume_failed`. While a cancel is in flight, the resume and the runtime drive now wait for it (at most 30 seconds) before settling a failure.
 - **chore(repo)**: Legacy cleanup, batch 3. The Host no longer sets `RU_AGENT_BROKER_WEB_REQUIRE_APPROVAL`, which nothing read; whether a web call needs approval stays the permission policy's decision. `broker_gateway_unavailable` now says Ru's execution authority is not available and to restart Ru, instead of asking the user to start a broker that no longer exists as its own process. The Python runtime boundary check labels product files `product` instead of `legacy`. Comments and docs no longer describe the retired worker protocol or the Phase-1 tracer, and the architecture, route matrix, RPC and subagent docs no longer list a run reconciliation surface the Host does not have.

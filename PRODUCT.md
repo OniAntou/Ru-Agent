@@ -62,7 +62,7 @@ workspace trust).
 
 ## Evidence on Hand
 
-- Public README and docs under `docs/`; Preview release 0.1.7-preview.1.
+- Public README and docs under `docs/`; Preview release 0.1.8-preview.1.
 - No customer testimonials, usage metrics or benchmarks of real-provider speed exist;
   do not invent them.
 

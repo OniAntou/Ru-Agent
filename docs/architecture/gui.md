@@ -714,6 +714,8 @@ The text box wraps long lines to the composer's width and scrolls only verticall
 It grows with its content up to `ComposerInputHeightPolicy`: 35% of the chat view's
 height, between 180 and 480 px, re-applied on resize, so a long prompt is read in a
 window that follows the app's size rather than a fixed eight-line slot.
+WinUI spell checking is off on the prompt box, so Vietnamese and other multilingual or
+code-heavy prompts are not underlined as misspelled.
 The composed prompt (typed text plus every inlined document) is checked against
 `AgentRunLimits.MaxPromptChars` (1,000,000 characters) and `AgentRunLimits.MaxPromptBytes`
 (1 MiB of UTF-8 text), shared with the Host and the

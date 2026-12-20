@@ -1686,6 +1686,7 @@
                              LostFocus="OnComposerFocusChanged"
                              PreviewKeyDown="OnChatInputPreviewKeyDown"
                               AcceptsReturn="True"
+                              IsSpellCheckEnabled="False"
                               TextWrapping="Wrap"
                               ScrollViewer.VerticalScrollBarVisibility="Auto"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled"

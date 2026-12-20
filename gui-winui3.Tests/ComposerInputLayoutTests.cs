@@ -23,6 +23,16 @@ public sealed class ComposerInputLayoutTests
     }
 
     [Fact]
+    public void The_composer_does_not_spell_check_multilingual_prompts()
+    {
+        var document = GuiSource.Xml("Views", "ChatView.xaml");
+        var composer = GuiSource.Require(document, "ChatInputTextBox");
+
+        // WinUI's spell checker underlines Vietnamese and code-heavy prompts as misspelled.
+        Assert.Equal("False", GuiSource.AttributeValue(composer, "IsSpellCheckEnabled"));
+    }
+
+    [Fact]
     public void The_cap_follows_the_view_height_between_its_bounds()
     {
         Assert.Equal(ComposerInputHeightPolicy.MinimumMaxHeight, ComposerInputHeightPolicy.MaxHeightFor(0));

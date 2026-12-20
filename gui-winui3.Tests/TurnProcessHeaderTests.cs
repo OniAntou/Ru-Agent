@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using RuAgent.Client;
 using RuAgent.Protocol.Harness;
 using RuApp.Models;
+using RuApp.Services;
 using Xunit;
 
 namespace RuApp.Tests;
@@ -70,8 +71,8 @@ public sealed class TurnProcessHeaderTests
     [Fact]
     public void Answered_turn_with_a_failed_step_says_how_many_failed()
     {
-        // The header turns red when a step failed even though the turn answered; the
-        // tail names the count so the red has a reason the reader can see.
+        // A failed tool row stays red on its own; the answered turn's summary line keeps
+        // its normal tone and only names the count so the reader can find that row.
         var message = new ChatMessageItem
         {
             Role = "assistant",
@@ -90,8 +91,22 @@ public sealed class TurnProcessHeaderTests
         message.IsStreaming = false;
 
         Assert.StartsWith("Worked for", message.ProcessHeader);
+        Assert.False(message.IsError);
         Assert.True(message.ProcessIsFailed);
         Assert.EndsWith(" · 1 failed", message.ProcessMeta, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Only_a_failed_turn_tints_the_summary_line_while_a_failed_row_stays_danger()
+    {
+        var document = GuiSource.Xml("Views", "ChatView.xaml");
+        var disclosure = document.Descendants()
+            .Single(element => element.Name.LocalName == "TurnProcessDisclosure");
+
+        // The shared recap line follows the turn's own error state, not any failed row.
+        Assert.Equal("{x:Bind IsError, Mode=OneWay}", GuiSource.AttributeValue(disclosure, "HeaderIsFailed"));
+        // The individual failed activity row still keeps its danger tone.
+        Assert.Equal(ActivityRowTone.Danger, ActivityRowTone.BrushKeyFor(isFailed: true, isWaiting: false));
     }
 
     private static AgentActivityItem Activity(

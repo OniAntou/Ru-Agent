@@ -228,6 +228,8 @@ public sealed partial class TurnProcessDisclosure : UserControl
 
     private void ApplyTone()
     {
+        // Danger belongs to the turn itself failing; a failed step keeps its own red
+        // row without repainting this shared summary line.
         var key = HeaderIsFailed ? "RuDangerBrush"
             : HeaderIsWaiting ? "RuWarningBrush"
             : _pointerOver || _focused ? "RuInkBrush" : "RuMutedBrush";

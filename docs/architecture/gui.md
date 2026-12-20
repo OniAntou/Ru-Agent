@@ -363,8 +363,10 @@ order and no counts ("Edited files, ran commands and read files", "… and more"
 three); thinking, status and narration rows do not rank. A live turn shows the
 running activity's own text under a sweeping shimmer (off when Windows animations
 are off), holds each title at least 150 ms so fast tool bursts do not flicker, and
-ends in an elapsed clock measured from the reply's creation. Failures and waits add
-a tail ("waiting for you · 1 failed") and tint the line warning or danger. The
+ends in an elapsed clock measured from the reply's creation. Waits add a tail
+("waiting for you · 1 failed") and tint the line warning. Only a failed turn tints
+the shared summary line danger; a failed activity row keeps its own danger tone and
+adds its count to the tail, so one tool error does not repaint the whole recap. The
 leading glyph names the main kind of work and turns into the disclosure chevron on
 hover, keyboard focus or while open. No total duration is shown for a finished turn,
 because the transcript does not record when a turn ended. The reply text after the
@@ -394,7 +396,8 @@ in src…`, `Running dotnet test…`, `Waiting for 2 subagents…`, `Thinking…
 in place moves the header too. A finished turn keeps `Worked for …` and follows it with a counted recap
 of its three most frequent kinds of work (`Read 5 files, searched 3 times and edited 2
 files`), with no step count; files count once however often they were opened. A turn
-where a step failed adds how many (`· 1 failed`), since its header turns red. Only tool
+where a step failed adds how many (`· 1 failed`) so the reader can find the red row;
+the shared header only takes the danger tone when the turn itself failed (`IsError`). Only tool
 actions are recapped: thinking, narration, steers, retries, compaction and status rows
 that name no tool are not counted. `ChatMessageItem.ActivityDisplay` keeps the text-only projection,
 using incremental appends for live segments. The disclosure uses a keyboard-operable

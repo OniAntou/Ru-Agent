@@ -463,7 +463,7 @@
                         HeaderMeta="{x:Bind ProcessMeta, Mode=OneWay}"
                         HeaderMetaIsTransient="{x:Bind IsLiveThinkingDetail, Mode=OneWay}"
                         HeaderGlyph="{x:Bind ProcessGlyph, Mode=OneWay}"
-                        HeaderIsFailed="{x:Bind ProcessIsFailed, Mode=OneWay}"
+                        HeaderIsFailed="{x:Bind IsError, Mode=OneWay}"
                         HeaderIsWaiting="{x:Bind ProcessIsWaiting, Mode=OneWay}"
                         HeaderVisible="{x:Bind ShowProcessHeader, Mode=OneWay}"
                         IsExpanded="{x:Bind IsActivityDetailsExpanded, Mode=TwoWay}">

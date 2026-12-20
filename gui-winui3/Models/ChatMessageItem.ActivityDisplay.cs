@@ -74,6 +74,11 @@ public partial class ChatMessageItem
 
     public string ProcessGlyph => KindGlyph(ProcessSteps.LastOrDefault()?.Kind);
 
+    /// <summary>
+    /// Any folded step failed. A failed row keeps its own danger tone; the shared
+    /// summary line takes the danger tone only when the turn itself failed (IsError),
+    /// so one tool error does not repaint the whole recap red.
+    /// </summary>
     public bool ProcessIsFailed => ProcessSteps.Any(item => item.IsFailed);
 
     public bool ProcessIsWaiting => ProcessSteps.Any(item => item.IsWaiting);
@@ -96,8 +101,8 @@ public partial class ChatMessageItem
             // A live thinking step keeps its reasoning line in the header's tail: the
             // collapsed turn then reads "Thinking · <first line>", like the row does.
             if (IsStreaming) return summary.LiveDetail;
-            // The header turns red when any step failed; the tail says how many, so a turn
-            // that still answered does not read as failed without a reason.
+            // Name how many steps failed so the reader can find their red rows. The
+            // shared summary line keeps its normal tone while the turn still answered.
             if (summary.Failed == 0) return summary.Recap;
             var failed = $"{summary.Failed} failed";
             return summary.Recap.Length == 0 ? failed : $"{summary.Recap} · {failed}";

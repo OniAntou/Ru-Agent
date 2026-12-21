@@ -526,8 +526,7 @@
                                     Style="{StaticResource RuQuietButtonStyle}" Foreground="{StaticResource RuMutedBrush}"
                                     Padding="10,8" CornerRadius="{StaticResource AppControlCornerRadius}" BorderBrush="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
                                     AutomationProperties.AutomationId="CustomizeButton"
-                                    AutomationProperties.Name="Customize"
-                                    ToolTipService.ToolTip="Skills and plugins">
+                                    AutomationProperties.Name="Customize">
                                 <StackPanel x:Name="ContentCustomize" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                                     <FontIcon x:Name="IconCustomize" Glyph="&#xE771;" FontSize="{StaticResource RuFontSize14}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="LabelCustomize" Text="Customize" Style="{StaticResource RuNavLabelStyle}"/>

@@ -1627,8 +1627,7 @@
                                                         Padding="5,0,5,1"
                                                         BorderBrush="{StaticResource RuHairlineBrush}"
                                                         BorderThickness="1"
-                                                        CornerRadius="{StaticResource AppMicroPillCornerRadius}"
-                                                        ToolTipService.ToolTip="Type arguments after the command">
+                                                        CornerRadius="{StaticResource AppMicroPillCornerRadius}">
                                                     <TextBlock Text="args"
                                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                                FontSize="{StaticResource RuFontSize11}"

@@ -292,8 +292,7 @@
                         <TextBlock FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}" TextWrapping="Wrap"
                                    Foreground="{StaticResource RuInkBrush}"
                                    Text="Tell Ru how you like to work: language, tools, conventions, things to avoid. Changes apply from your next message." />
-                        <StackPanel Orientation="Horizontal" Spacing="6"
-                                    ToolTipService.ToolTip="Instructions shape how Ru works. What it may run is still decided by your permission preset and approvals.">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon Glyph="&#xE72E;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}"
                                       AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}"
@@ -334,7 +333,6 @@
                                            FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap" />
                                 <Button x:Name="GlobalInstructionsRevert" Grid.Column="1" Content="Discard" Tag="global" IsEnabled="False"
                                         Click="OnInstructionsRevertClick" Style="{StaticResource RuToolbarButtonStyle}" Padding="12,6"
-                                        ToolTipService.ToolTip="Go back to the saved file"
                                         AutomationProperties.Name="Discard changes to all projects instructions" />
                                 <Button x:Name="GlobalInstructionsSave" Grid.Column="2" Content="Save" Tag="global" IsEnabled="False"
                                         Click="OnInstructionsSaveClick" Style="{StaticResource RuPrimaryButtonStyle}" Padding="16,6"
@@ -382,7 +380,6 @@
                                            FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap" />
                                 <Button x:Name="WorkspaceInstructionsRevert" Grid.Column="1" Content="Discard" Tag="workspace" IsEnabled="False"
                                         Click="OnInstructionsRevertClick" Style="{StaticResource RuToolbarButtonStyle}" Padding="12,6"
-                                        ToolTipService.ToolTip="Go back to the saved file"
                                         AutomationProperties.Name="Discard changes to this workspace instructions" />
                                 <Button x:Name="WorkspaceInstructionsSave" Grid.Column="2" Content="Save" Tag="workspace" IsEnabled="False"
                                         Click="OnInstructionsSaveClick" Style="{StaticResource RuPrimaryButtonStyle}" Padding="16,6"

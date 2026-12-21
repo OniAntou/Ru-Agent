@@ -14,8 +14,7 @@
         </Style>
         <DataTemplate x:Key="TaskRowTemplate" x:DataType="services:SubagentRow">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4"
-                  AutomationProperties.Name="{x:Bind AutomationLabel, Mode=OneWay}"
-                  ToolTipService.ToolTip="{x:Bind AutomationLabel, Mode=OneWay}">
+                  AutomationProperties.Name="{x:Bind AutomationLabel, Mode=OneWay}">
                 <FontIcon Grid.RowSpan="2" Glyph="{x:Bind StateGlyph}" FontSize="{StaticResource RuFontSize14}" Width="16" VerticalAlignment="Center"
                           Foreground="{x:Bind StateTone, Converter={StaticResource StateBrush}}"
                           AutomationProperties.AccessibilityView="Raw" />

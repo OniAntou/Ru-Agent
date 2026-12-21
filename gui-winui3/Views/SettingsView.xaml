@@ -1076,7 +1076,6 @@
                                     Command="{x:Bind ViewModel.AddCustomProviderCommand}"
                                     IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}"
                                     MinHeight="36" Padding="16,8" CornerRadius="8"
-                                    ToolTipService.ToolTip="Connect a self-hosted server or relay by its URL, protocol and models"
                                     AutomationProperties.Name="Add custom model API" />
                         </StackPanel>
                         <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"

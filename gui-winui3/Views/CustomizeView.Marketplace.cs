@@ -226,7 +226,10 @@ public sealed partial class CustomizeView
         content.Children.Add(new FontIcon { Glyph = installed ? "\uE73E" : "\uE710", FontSize = AppearanceResources.ScaleFont(12) });
         content.Children.Add(new TextBlock { Text = installed ? "Added" : "Add" });
         button.Content = content;
-        ToolTipService.SetToolTip(button, installed ? "Already in your plugins" : "Add to your plugins, switched off");
+        if (!installed)
+        {
+            ToolTipService.SetToolTip(button, "Add to your plugins, switched off");
+        }
         AutomationProperties.SetName(button, installed ? $"{plugin.Name} is already added" : $"Add the {plugin.Name} plugin");
         button.Click += OnAddBundledPluginClick;
         return button;

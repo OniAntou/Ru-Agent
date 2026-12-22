@@ -10,8 +10,8 @@ namespace RuApp.Views;
 
 /// <summary>
 /// The folder chip above the composer. While the chat is empty it opens a menu of
-/// "No workspace", the sidebar's workspaces and "Add workspace…"; once the chat has
-/// messages or a live run the folder is fixed for the session and the chip is hidden.
+/// the sidebar's workspaces, "Add workspace…", and then "No workspace"; once the chat
+/// has messages or a live run the folder is fixed for the session and the chip is hidden.
 /// </summary>
 public sealed partial class ChatView
 {
@@ -61,15 +61,8 @@ public sealed partial class ChatView
         var muted = (Brush)resources["RuMutedBrush"];
 
         WorkspaceChipOptions.Children.Clear();
-        bool noWorkspace = WorkspaceChoicePresenter.HasNoWorkspace(_agentWorkspace, _agentWorkspaceIsScratch);
-        WorkspaceChipOptions.Children.Add(CreateWorkspaceRow(
-            "", WorkspaceChoicePresenter.EmptyLabel, noWorkspace, "Work without a project folder", font, ink, muted,
-            () =>
-            {
-                if (!noWorkspace) NoWorkspaceChosen?.Invoke(this, EventArgs.Empty);
-            }));
-
-        foreach (var choice in WorkspaceChoicesProvider?.Invoke() ?? [])
+        IReadOnlyList<WorkspaceChoice> choices = WorkspaceChoicesProvider?.Invoke() ?? [];
+        foreach (var choice in choices)
         {
             var picked = choice;
             WorkspaceChipOptions.Children.Add(CreateWorkspaceRow(
@@ -80,16 +73,27 @@ public sealed partial class ChatView
                 }));
         }
 
-        WorkspaceChipOptions.Children.Add(new Border
+        if (choices.Count > 0)
         {
-            Height = 1,
-            Margin = new Thickness(6, 4, 6, 4),
-            Background = (Brush)resources["RuHairlineBrush"],
-        });
+            WorkspaceChipOptions.Children.Add(new Border
+            {
+                Height = 1,
+                Margin = new Thickness(6, 4, 6, 4),
+                Background = (Brush)resources["RuHairlineBrush"],
+            });
+        }
 
         WorkspaceChipOptions.Children.Add(CreateWorkspaceRow(
             "", "Add workspace…", false, null, font, ink, muted,
             () => AddWorkspaceRequested?.Invoke(this, EventArgs.Empty)));
+
+        bool noWorkspace = WorkspaceChoicePresenter.HasNoWorkspace(_agentWorkspace, _agentWorkspaceIsScratch);
+        WorkspaceChipOptions.Children.Add(CreateWorkspaceRow(
+            "", WorkspaceChoicePresenter.EmptyLabel, noWorkspace, "Work without a project folder", font, ink, muted,
+            () =>
+            {
+                if (!noWorkspace) NoWorkspaceChosen?.Invoke(this, EventArgs.Empty);
+            }));
     }
 
     private Button CreateWorkspaceRow(

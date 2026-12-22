@@ -75,4 +75,19 @@ public sealed class WorkspaceChoicePresenterTests
         Assert.Equal("LLM", only.Label);
         Assert.False(only.IsCurrent);
     }
+
+    [Fact]
+    public void The_workspace_menu_places_add_workspace_before_no_workspace()
+    {
+        var source = GuiSource.Text("Views", "ChatView.WorkspaceChip.cs");
+        var opening = GuiSource.MethodBody(source, "OnWorkspaceChipFlyoutOpening");
+
+        int list = opening.IndexOf("foreach (var choice in choices)", StringComparison.Ordinal);
+        int add = opening.IndexOf("\"Add workspace…\"", StringComparison.Ordinal);
+        int empty = opening.IndexOf("WorkspaceChoicePresenter.EmptyLabel", StringComparison.Ordinal);
+
+        Assert.True(list >= 0, "workspace list row missing");
+        Assert.True(add > list, "Add workspace must follow the workspace list");
+        Assert.True(empty > add, "No workspace must sit below Add workspace");
+    }
 }

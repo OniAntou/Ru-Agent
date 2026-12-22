@@ -677,6 +677,34 @@ public sealed partial class ModelStepServiceTests
         Assert.Equal("files.read", Assert.Single(result.ToolCalls).ToolId);
     }
 
+    [Theory]
+    [InlineData("{\"status\":", "\"ok\",\"count\":2}")]
+    [InlineData("\n  {\"name\":", "\"ru\"}")]
+    [InlineData("[{\"file\":\"a.cs\"},", "{\"file\":\"b.cs\"}]")]
+    [InlineData("```csharp\nConsole.WriteLine(", "\"ok\");\n```")]
+    [InlineData("```\nSELECT 1;", "\n```")]
+    [InlineData("```json\n{\"status\":\"ok\",", "\"count\":2}\n```")]
+    public async Task Step_service_streams_ordinary_structured_answers_before_completion(string first, string rest)
+    {
+        var provider = new GatedProvider(first, rest);
+        var deltas = new List<string>();
+
+        var result = await new ModelStepService(provider).RunAsync(
+            Request(includeTool: true),
+            text =>
+            {
+                deltas.Add(text);
+                provider.FirstDeltaObserved.TrySetResult();
+                return ValueTask.CompletedTask;
+            },
+            CancellationToken.None);
+
+        Assert.Equal(first + rest, result.Text);
+        Assert.Empty(result.ToolCalls);
+        Assert.Equal("stop", result.FinishReason);
+        Assert.Equal(first + rest, string.Concat(deltas));
+    }
+
     [Fact]
     public async Task Step_service_converts_split_unclosed_tool_call_wrapper_without_leaking_markup()
     {
@@ -1437,6 +1465,26 @@ public sealed partial class ModelStepServiceTests
                 await Task.Yield();
                 yield return delta;
             }
+        }
+    }
+
+    /// <summary>
+    /// Waits for the consumer to observe the first chunk before yielding the rest, so
+    /// a holdback that keeps ordinary structured answers until completion times out
+    /// instead of passing with an all-at-once fake.
+    /// </summary>
+    private sealed class GatedProvider(string first, string rest) : IModelProvider
+    {
+        public TaskCompletionSource FirstDeltaObserved { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async IAsyncEnumerable<ModelDelta> GenerateAsync(
+            ModelRequest request,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            _ = request;
+            yield return new ModelDelta(first, Array.Empty<ModelToolFragment>(), false, null);
+            await FirstDeltaObserved.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            yield return new ModelDelta(rest, Array.Empty<ModelToolFragment>(), true, "stop");
         }
     }
 

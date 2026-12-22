@@ -314,7 +314,12 @@ when its snapshot is rebuilt instead of being resumed on native calling. New pin
 record only `native`. Native runs still salvage a call the model writes out as
 text instead of issuing it (models behind OpenAI-compatible gateways do this): a
 complete call to an advertised tool executes through the normal Broker path; see
-[agent tools](../operations/agent-tools.md#model-first-selection-and-native-batches). A provider/model that cannot
+[agent tools](../operations/agent-tools.md#model-first-selection-and-native-batches).
+An ordinary JSON object without tool-envelope fields, a JSON array, and a fenced
+code block in any language stream from the first delta like prose. Only an
+opening that can still become a tool envelope (`tool_id`, `tool_version`,
+`arguments`, `<tool_call>`, or a bare/json fence whose content starts that way)
+is held back until the end-of-step parse validates or strips it. A provider/model that cannot
 support its selected protocol fails by name rather than gaining support
 from a family name. Responses requests remain stateless (`store:false`). The
 Host translates Protocol tool definitions into provider declarations, validates

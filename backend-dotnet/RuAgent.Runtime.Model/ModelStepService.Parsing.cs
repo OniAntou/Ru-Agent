@@ -330,17 +330,23 @@ public sealed partial class ModelStepService
         string modelStepId)
     {
         var modelTools = settings["model_tools"] as JsonArray;
-        var hasTools = modelTools is { Count: > 0 };
         var advertised = AdvertisedToolIds(modelTools);
 
         var candidate = ModelToolSelectionParser.NormalizeCandidate(text);
+        // A JSON object without any tool-envelope field, or an array, is an ordinary
+        // structured answer even while tools are advertised. Only text that can be a
+        // selection envelope proceeds to salvage; malformed tool-keyed JSON still fails
+        // below instead of silently running uncalled tools or leaking raw markup.
+        if (candidate.Length != 0 && candidate[0] == '{' && IsJsonObjectWithoutToolFields(candidate))
+        {
+            return (null, text);
+        }
+        if (candidate.Length != 0 && candidate[0] == '[' && IsJsonArray(candidate))
+        {
+            return (null, text);
+        }
         if (candidate.Length != 0 && candidate[0] is '{' or '[')
         {
-            if (!hasTools && IsJsonObjectWithoutToolFields(candidate))
-            {
-                return (null, text);
-            }
-
             return (BuildSelectionCall(modelTools, candidate, advertised, modelStepId), null);
         }
 
@@ -394,11 +400,6 @@ public sealed partial class ModelStepService
             {
                 throw new ModelStepException("invalid_selection", retryable: true, error);
             }
-        }
-
-        if (!hasTools && IsJsonObjectWithoutToolFields(candidate))
-        {
-            return (null, text);
         }
 
         // A lone tool-call attempt in a non-JSON dialect (e.g. XML-ish tags the
@@ -491,6 +492,19 @@ public sealed partial class ModelStepService
 
             return !document.RootElement.EnumerateObject().Any(property =>
                 property.Name is "tool_id" or "tool_version" or "arguments");
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsJsonArray(string candidate)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(candidate);
+            return document.RootElement.ValueKind == JsonValueKind.Array;
         }
         catch (JsonException)
         {

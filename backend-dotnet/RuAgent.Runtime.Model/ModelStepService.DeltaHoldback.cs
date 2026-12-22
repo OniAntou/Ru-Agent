@@ -12,6 +12,7 @@ public sealed partial class ModelStepService
         private const string ToolCallOpenTag = "<tool_call>";
         private const string ToolCallCloseTag = "</tool_call>";
         private const int TagOverlapChars = 10;
+        private static readonly string[] ToolEnvelopeKeys = ["tool_id", "tool_version", "arguments"];
 
         private readonly Func<string, ValueTask>? _sink;
         private readonly List<string> _held = [];
@@ -21,6 +22,18 @@ public sealed partial class ModelStepService
         private string _tail = string.Empty;
         private bool _tailActive;
         private string _recent = string.Empty;
+
+        private enum PrefixShape
+        {
+            // Not enough text has arrived to tell prose from a tool envelope.
+            Ambiguous,
+
+            // The opening bytes can only be an ordinary chat answer or code block.
+            Prose,
+
+            // The opening bytes can still be a hand-written tool call; hold it whole.
+            ToolCandidate,
+        }
 
         public DeltaHoldback(Func<string, ValueTask>? sink)
         {
@@ -40,11 +53,10 @@ public sealed partial class ModelStepService
                 throw new ModelStepException("protocol_failure", retryable: false);
             }
 
-            var overlap = _recent;
-            _recent = TailOverlap(_recent + delta);
-
             if (_decided)
             {
+                var overlap = _recent;
+                _recent = TailOverlap(_recent + delta);
                 if (!_structured)
                 {
                     await ForwardProseAsync(delta, overlap).ConfigureAwait(false);
@@ -54,43 +66,247 @@ public sealed partial class ModelStepService
             }
 
             _held.Add(delta);
+            if (_structured)
+            {
+                // A tool-keyed candidate stays hidden until end-of-step validation.
+                // Do not re-concatenate it per chunk: long argument streams arrive in
+                // many small deltas and would otherwise copy the whole prefix each time.
+                return;
+            }
+
             var combined = string.Concat(_held);
-            if (string.IsNullOrWhiteSpace(combined))
-            {
-                return;
-            }
-
             var trimmed = combined.TrimStart();
-            if (CouldBeStructuredSelection(trimmed))
+            if (trimmed.Length == 0)
             {
-                _structured = true;
                 return;
             }
 
-            _decided = true;
+            switch (ClassifyPrefix(trimmed))
+            {
+                case PrefixShape.Ambiguous:
+                    return;
+                case PrefixShape.ToolCandidate:
+                    _structured = true;
+                    return;
+                case PrefixShape.Prose:
+                    _decided = true;
+                    _recent = TailOverlap(combined);
+                    await ReleaseDecidedPrefixAsync(combined).ConfigureAwait(false);
+                    _held.Clear();
+                    return;
+            }
+        }
+
+        /// <summary>
+        /// Classifies the opening bytes once enough have arrived. Ordinary JSON answers,
+        /// arrays and language-tagged code fences stream immediately; only shapes that
+        /// can actually become a tool envelope wait for end-of-step validation.
+        /// </summary>
+        private static PrefixShape ClassifyPrefix(string candidate)
+        {
+            var first = candidate[0];
+            if (first == '<')
+            {
+                var overlap = Math.Min(candidate.Length, ToolCallOpenTag.Length);
+                if (!candidate.AsSpan(0, overlap).Equals(ToolCallOpenTag.AsSpan(0, overlap), StringComparison.OrdinalIgnoreCase))
+                {
+                    return PrefixShape.Prose;
+                }
+
+                return candidate.Length < ToolCallOpenTag.Length
+                    ? PrefixShape.Ambiguous
+                    : PrefixShape.ToolCandidate;
+            }
+
+            if (first == '`')
+            {
+                return ClassifyBacktickPrefix(candidate);
+            }
+
+            if (first == '{')
+            {
+                return ClassifyJsonObjectPrefix(candidate, 0);
+            }
+
+            // A JSON array cannot be a tool selection envelope. Tool-keyed JSON objects
+            // are held whole below.
+            return PrefixShape.Prose;
+        }
+
+        private static PrefixShape ClassifyBacktickPrefix(string candidate)
+        {
+            var backticks = 0;
+            while (backticks < candidate.Length && candidate[backticks] == '`')
+            {
+                backticks++;
+            }
+
+            if (backticks < 3)
+            {
+                // One or two backticks may start inline code once a non-backtick follows,
+                // but could still become a fence while only backticks have arrived.
+                return backticks == candidate.Length ? PrefixShape.Ambiguous : PrefixShape.Prose;
+            }
+
+            // ModelToolSelectionParser.NormalizeCandidate unwraps only a fence whose
+            // header is exactly ```, ```json or ```JSON. Any other language or longer
+            // backtick run is ordinary Markdown code and can stream immediately.
+            if (backticks > 3)
+            {
+                return PrefixShape.Prose;
+            }
+
+            var newline = candidate.IndexOf('\n');
+            if (newline < 0)
+            {
+                var headerSoFar = candidate.TrimEnd();
+                if (headerSoFar == "```"
+                    || "```json".StartsWith(headerSoFar, StringComparison.Ordinal)
+                    || "```JSON".StartsWith(headerSoFar, StringComparison.Ordinal))
+                {
+                    return PrefixShape.Ambiguous;
+                }
+
+                return PrefixShape.Prose;
+            }
+
+            var header = candidate[..newline].Trim();
+            if (header is not ("```" or "```json" or "```JSON"))
+            {
+                return PrefixShape.Prose;
+            }
+
+            var inner = newline + 1;
+            while (inner < candidate.Length && char.IsWhiteSpace(candidate[inner]))
+            {
+                inner++;
+            }
+
+            if (inner >= candidate.Length)
+            {
+                return PrefixShape.Ambiguous;
+            }
+
+            // NormalizeCandidate unwraps a bare or json fence only when its first
+            // non-whitespace content is { or [. Anything else keeps the opening
+            // backtick and is therefore ordinary visible Markdown.
+            return candidate[inner] == '{'
+                ? ClassifyJsonObjectPrefix(candidate, inner)
+                : PrefixShape.Prose;
+        }
+
+        private static PrefixShape ClassifyJsonObjectPrefix(string candidate, int objectStart)
+        {
+            var index = objectStart + 1;
+            while (index < candidate.Length && char.IsWhiteSpace(candidate[index]))
+            {
+                index++;
+            }
+
+            if (index >= candidate.Length)
+            {
+                return PrefixShape.Ambiguous;
+            }
+
+            if (candidate[index] == '}')
+            {
+                // An empty object has no tool fields and is an ordinary JSON answer.
+                return PrefixShape.Prose;
+            }
+
+            if (candidate[index] != '"')
+            {
+                // Unrecognized JSON start; keep it held rather than risking raw envelope bytes.
+                return PrefixShape.ToolCandidate;
+            }
+
+            var nameStart = index + 1;
+            index = nameStart;
+            while (index < candidate.Length)
+            {
+                var c = candidate[index];
+                if (c == '\\')
+                {
+                    // An escaped property name can spell a tool key; only end-of-step
+                    // validation can decide it.
+                    return PrefixShape.ToolCandidate;
+                }
+
+                if (c == '"')
+                {
+                    return IsToolEnvelopeKey(candidate.AsSpan(nameStart, index - nameStart))
+                        ? PrefixShape.ToolCandidate
+                        : PrefixShape.Prose;
+                }
+
+                if (c < 0x20)
+                {
+                    return PrefixShape.ToolCandidate;
+                }
+
+                // Once the partial property name cannot prefix any tool key, a later
+                // key cannot make this object a tool envelope; release without waiting
+                // for the rest of the value.
+                if (!IsToolEnvelopeKeyPrefix(candidate.AsSpan(nameStart, index - nameStart + 1)))
+                {
+                    return PrefixShape.Prose;
+                }
+
+                index++;
+            }
+
+            return PrefixShape.Ambiguous;
+        }
+
+        private static bool IsToolEnvelopeKey(ReadOnlySpan<char> name)
+        {
+            foreach (var key in ToolEnvelopeKeys)
+            {
+                if (name.Equals(key.AsSpan(), StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsToolEnvelopeKeyPrefix(ReadOnlySpan<char> prefix)
+        {
+            foreach (var key in ToolEnvelopeKeys)
+            {
+                if (key.AsSpan().StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private async ValueTask ReleaseDecidedPrefixAsync(string combined)
+        {
             var tagAt = combined.IndexOf(ToolCallOpenTag, StringComparison.OrdinalIgnoreCase);
             if (tagAt < 0)
             {
                 foreach (var held in _held)
                 {
-                    await _sink(held).ConfigureAwait(false);
+                    await _sink!(held).ConfigureAwait(false);
                 }
+
+                return;
             }
-            else
+
+            // Prose arrived together with a later tool-call candidate in one
+            // chunk: show only the prose, hold the candidate for end-of-step
+            // validation like the streaming path does.
+            if (tagAt > 0)
             {
-                // Prose arrived together with a later tool-call candidate in one
-                // chunk: show only the prose, hold the candidate for end-of-step
-                // validation like the streaming path does.
-                if (tagAt > 0)
-                {
-                    await _sink(combined[..tagAt]).ConfigureAwait(false);
-                }
-
-                _tail = combined[tagAt..];
-                _tailActive = true;
+                await _sink!(combined[..tagAt]).ConfigureAwait(false);
             }
 
-            _held.Clear();
+            _tail = combined[tagAt..];
+            _tailActive = true;
         }
 
         public async ValueTask ReleaseAsync()
@@ -167,41 +383,5 @@ public sealed partial class ModelStepService
 
         private static string TailOverlap(string value) =>
             value.Length <= TagOverlapChars ? value : value[^TagOverlapChars..];
-
-        private static bool CouldBeStructuredSelection(string candidate)
-        {
-            if (candidate[0] is '{' or '[')
-            {
-                return true;
-            }
-
-            const string toolCallTag = "<tool_call>";
-            if (candidate[0] == '<'
-                && (toolCallTag.StartsWith(candidate, StringComparison.OrdinalIgnoreCase)
-                    || candidate.StartsWith(toolCallTag, StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-
-            // A fenced block can carry the tool envelope (```json ... ```), which the
-            // final parse unwraps and executes. Hold it for end-of-step validation
-            // like other structured candidates so raw tool JSON is never streamed
-            // as chat text. Partial fences (`/``) are held too; prose starting
-            // with a single backtick plus text still streams immediately.
-            if (candidate[0] == '`')
-            {
-                if (candidate.Length < 3 && candidate.Trim('`').Length == 0)
-                {
-                    return true;
-                }
-
-                if (candidate.StartsWith("```", StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
     }
 }

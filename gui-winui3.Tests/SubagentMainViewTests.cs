@@ -119,4 +119,20 @@ public sealed class SubagentMainViewTests
         Assert.Contains("SubagentPresentation.CanStop(agent)", composer);
         Assert.Contains("AgentComposerPresentation.StopGlyph", composer);
     }
+
+    [Fact]
+    public void The_subagent_detail_omits_result_status_role_and_model_captions()
+    {
+        var document = GuiSource.Xml("Views", "SubagentTreeView.xaml");
+        var named = GuiSource.NamedElements(document);
+        foreach (var removed in new[] { "SelectedStatus", "SelectedModel", "ResultStatus", "ResultBar" })
+            Assert.False(named.ContainsKey(removed), $"{removed} should not be rendered in the subagent detail");
+
+        // Multiple-result version switching remains available without a visible status caption.
+        Assert.True(named.ContainsKey("ResultVersions"));
+        var code = GuiSource.ViewText("SubagentTreeView");
+        foreach (var removed in new[] { "SelectedStatus", "SelectedModel", "ResultStatus", "ResultBar", "RenderDetailStatus" })
+            Assert.DoesNotContain(removed, code, StringComparison.Ordinal);
+        Assert.Equal("2", GuiSource.AttributeValue(named["SubagentComposer"], "Grid.Row"));
+    }
 }

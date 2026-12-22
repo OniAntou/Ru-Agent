@@ -2,7 +2,6 @@ using System.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using RuAgent.Client;
 using RuApp.Services;
 
@@ -119,16 +118,6 @@ public sealed partial class SubagentTreeView
         RuAgent.Protocol.Subagents.SubagentSummary agent, RuAgent.Protocol.Subagents.SubagentResultSummary? result) =>
         agent.Attempts.SingleOrDefault(a => a.RunId == result?.RunId) ?? agent.Attempts.LastOrDefault();
 
-    /// <summary>Role, state and live elapsed time; cheap enough to repeat on every tick.</summary>
-    private void RenderDetailStatus()
-    {
-        if (_model.Selected is not { } agent) return;
-        var row = SubagentPresentation.Row(agent, DateTimeOffset.UtcNow);
-        SelectedStatus.Text = row.Elapsed.Length > 0
-            ? $"{row.RoleLabel} · {row.Status} · {row.Elapsed}" : $"{row.RoleLabel} · {row.Status}";
-        SelectedStatus.Foreground = (Brush)new SubagentStateBrushConverter().Convert(row.StateTone, typeof(Brush), null!, "");
-    }
-
     private void RenderDetailHeader()
     {
         if (_model.Selected is not { } agent) return;
@@ -137,9 +126,6 @@ public sealed partial class SubagentTreeView
         var attempt = ViewedAttempt(agent, result);
         SelectedTitle.Text = row.Title;
         ToolTipService.SetToolTip(SelectedTitle, agent.Task ?? row.Title);
-        RenderDetailStatus();
-        SelectedModel.Text = attempt is null ? "Model unavailable" : $"{attempt.ProviderId ?? "Provider unavailable"} · {attempt.Model ?? "Model unavailable"}";
-        ToolTipService.SetToolTip(SelectedModel, SelectedModel.Text);
         RenderComposer();
         var choices = agent.Results.Select(r => new ResultChoice(r.ResultVersion)).ToArray();
         _changingVersions = true;
@@ -155,15 +141,6 @@ public sealed partial class SubagentTreeView
         ExportButton.IsEnabled = result is not null && !_exporting;
         RenderPendingResult();
         UpdateResultTextVisibility();
-        ResultStatus.Text = result is null ? "" : result.ApplyStatus switch
-        {
-            "applied" => "Integrated into the workspace",
-            "partial" => "Partly integrated · main agent follow-up needed",
-            "unknown" or "pending" => "Integration needs main agent review",
-            "conflict" => "Workspace changed · integration conflict",
-            _ => $"Result {result.ResultVersion} · {result.Status}",
-        };
-        ResultBar.Visibility = result is null ? Visibility.Collapsed : Visibility.Visible;
         var viewed = attempt;
         RunDetails.Text = $"{SubagentPresentation.Usage(viewed?.Usage)}\n"
             + $"{viewed?.Protocol ?? "Protocol unavailable"} · attempt {viewed?.AttemptNumber.ToString() ?? "unavailable"}"

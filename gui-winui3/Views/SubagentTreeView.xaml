@@ -82,10 +82,10 @@
                                TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
                 </StackPanel>
             </ScrollViewer>
-            <Grid x:Name="DetailBody" Visibility="Collapsed" RowDefinitions="Auto,*,Auto,Auto" SizeChanged="OnDetailBodySizeChanged">
-                <Grid x:Name="DetailHeader" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto"
+            <Grid x:Name="DetailBody" Visibility="Collapsed" RowDefinitions="Auto,*,Auto" SizeChanged="OnDetailBodySizeChanged">
+                <Grid x:Name="DetailHeader" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto"
                       ColumnSpacing="8" RowSpacing="4" Margin="2,2,2,0">
-                    <Button x:Name="BackButton" Grid.RowSpan="3" Click="OnBack"
+                    <Button x:Name="BackButton" Grid.RowSpan="2" Click="OnBack"
                             Width="28" Height="32" VerticalAlignment="Top"
                             Style="{StaticResource RuToolbarButtonStyle}"
                             AutomationProperties.Name="Back to subagent list">
@@ -95,21 +95,17 @@
                                Foreground="{StaticResource RuInkBrush}" TextWrapping="Wrap" MaxLines="2"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <Grid Grid.Column="1" Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBlock x:Name="SelectedStatus" FontSize="{StaticResource RuFontSize11}" VerticalAlignment="Center"
-                                   Foreground="{StaticResource RuInfoBrush}" TextTrimming="CharacterEllipsis" />
                         <ComboBox x:Name="ResultVersions" Grid.Column="1" MaxWidth="136" MinWidth="0" MinHeight="24"
                                   FontSize="{StaticResource RuFontSize11}" Padding="8,0,24,0" Background="Transparent" BorderThickness="0"
                                   Foreground="{StaticResource RuMutedBrush}" DisplayMemberPath="Label" Visibility="Collapsed"
                                   SelectionChanged="OnResultVersionChanged" AutomationProperties.Name="Subagent result version" />
                     </Grid>
-                    <TextBlock x:Name="SelectedModel" Grid.Column="1" Grid.Row="2" FontSize="{StaticResource RuFontSize11}"
-                               Foreground="{StaticResource RuMutedBrush}" TextTrimming="CharacterEllipsis" />
-                    <Button x:Name="OpenInMainViewButton" Grid.Column="2" Grid.RowSpan="3" Width="28" Height="32"
+                    <Button x:Name="OpenInMainViewButton" Grid.Column="2" Grid.RowSpan="2" Width="28" Height="32"
                             VerticalAlignment="Top" Style="{StaticResource RuToolbarButtonStyle}" Click="OnDetailOpenInMainView"
                             AutomationProperties.Name="Open in main view" ToolTipService.ToolTip="Open in main view">
                         <FontIcon Glyph="&#xE8A7;" FontSize="{StaticResource RuFontSize14}" />
                     </Button>
-                    <Button x:Name="DetailActionsButton" Grid.Column="3" Grid.RowSpan="3" Width="28" Height="32"
+                    <Button x:Name="DetailActionsButton" Grid.Column="3" Grid.RowSpan="2" Width="28" Height="32"
                             VerticalAlignment="Top" Style="{StaticResource RuToolbarButtonStyle}"
                             AutomationProperties.Name="Subagent task details and export" ToolTipService.ToolTip="Task details and export">
                         <FontIcon Glyph="&#xE712;" FontSize="{StaticResource RuFontSize14}" />
@@ -204,10 +200,6 @@
                                 Background="{StaticResource RuLineBrush}" Opacity="0" IsHitTestVisible="False" />
                     </Grid>
                 </Grid>
-                <Grid x:Name="ResultBar" Grid.Row="2" Margin="20,8" MaxWidth="{x:Bind WidthState.ContentWidth, Mode=OneWay}" Visibility="Collapsed">
-                    <TextBlock x:Name="ResultStatus" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}"
-                               TextWrapping="Wrap" VerticalAlignment="Center" />
-                </Grid>
                 <!--
                   The child's composer, for show: it is drawn exactly as the chat's composer,
                   but only the main agent messages a subagent, so the text box never takes
@@ -215,7 +207,7 @@
                   and reasoning pickers choose what the child's next attempt is pinned with
                   (ADR 0022 amendment); the running attempt keeps its own.
                 -->
-                <Border x:Name="SubagentComposer" Grid.Row="3" Margin="16,8,16,24" MaxWidth="{x:Bind WidthState.ComposerWidth, Mode=OneWay}"
+                <Border x:Name="SubagentComposer" Grid.Row="2" Margin="16,8,16,24" MaxWidth="{x:Bind WidthState.ComposerWidth, Mode=OneWay}"
                         Background="{StaticResource RuBackdropSurfaceBrush}"
                         BorderBrush="Transparent"
                         BorderThickness="1"

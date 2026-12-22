@@ -163,7 +163,7 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
             if (!_model.Apply(ticket, snapshot))
             {
                 // Same snapshot: only a running attempt's elapsed time moved.
-                if (Working.Count > 0) { RenderSnapshot(); RenderDetailStatus(); }
+                if (Working.Count > 0) RenderSnapshot();
                 // The open child's own replay moves between snapshot changes while it works.
                 if (_model.SelectedAgentId is not null) await RefreshChildRunAsync();
                 return;

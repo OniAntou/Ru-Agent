@@ -611,7 +611,6 @@
                     </ItemsControl>
                     </StackPanel>
                     </Border>
-                    <controls:TypingDotsControl IsActive="{x:Bind ShowTypingDots, Mode=OneWay}" />
                     <controls:MarkdownBlock x:Name="AgentReplyTextBlock"
                                             MarkdownText="{x:Bind Content, Mode=OneWay}"
                                             IsStreaming="{x:Bind IsStreaming, Mode=OneWay}"

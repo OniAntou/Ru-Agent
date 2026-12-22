@@ -107,4 +107,32 @@ public sealed class AgentRunModelTests
         Assert.Null(RetainedRunPresentation.PublishedContextWindow(run with { ContextWindowTokens = null }, "sess_1"));
     }
 
+    [Fact]
+    public void Meter_window_uses_the_catalog_until_a_created_run_publishes_its_pin()
+    {
+        var created = AgentRunModel.FromCreateResponse(new CreateAgentRunResponse(
+            "run_12345678901234567890123456789012", "sess_1", "ws_1", "waiting_history", "standard",
+            "2026-12-22T00:00:00Z", "2026-12-22T00:00:00Z",
+            ProviderBackend: "deepseek", ProviderModel: "deepseek-v4.1-flash"));
+
+        // CreateAgentRunResponse is written before the provider pin resolves.
+        Assert.Null(RetainedRunPresentation.PublishedContextWindow(created, "sess_1"));
+        Assert.Equal(128_000, RetainedRunPresentation.MeterContextWindow(true, null, 128_000));
+        // A published pin stays authoritative even when the catalog now says otherwise.
+        Assert.Equal(80_000, RetainedRunPresentation.MeterContextWindow(true, 80_000, 128_000));
+        // Without a retained run the selected catalog window is used directly.
+        Assert.Equal(128_000, RetainedRunPresentation.MeterContextWindow(false, 80_000, 128_000));
+        Assert.Null(RetainedRunPresentation.MeterContextWindow(true, null, null));
+        Assert.Null(RetainedRunPresentation.MeterContextWindow(false, null, 0));
+    }
+
+    [Fact]
+    public void Context_meter_view_routes_its_window_through_the_fallback_resolver()
+    {
+        var update = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "UpdateContextUsage");
+
+        Assert.Contains("RetainedRunPresentation.MeterContextWindow", update, StringComparison.Ordinal);
+        Assert.DoesNotContain("retainedContextWindow ?? 0", update, StringComparison.Ordinal);
+    }
+
 }

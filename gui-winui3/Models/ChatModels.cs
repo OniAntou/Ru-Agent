@@ -63,8 +63,6 @@ namespace RuApp.Models
                 if (SetProperty(ref _role, value))
                 {
                     OnPropertyChanged(nameof(RoleLabel));
-                    OnPropertyChanged(nameof(ShowTypingDots));
-                    OnPropertyChanged(nameof(ShowContent));
                     AutoCollapseCompletedTurn();
                 }
             }
@@ -77,8 +75,6 @@ namespace RuApp.Models
             {
                 if (SetProperty(ref _content, value))
                 {
-                    OnPropertyChanged(nameof(ShowTypingDots));
-                    OnPropertyChanged(nameof(ShowContent));
                     OnPropertyChanged(nameof(HasText));
                     OnPropertyChanged(nameof(ShowReplyMeta));
                     AutoCollapseCompletedTurn();
@@ -122,8 +118,6 @@ namespace RuApp.Models
                     OnPropertyChanged(nameof(ShowReplyMeta));
                     OnPropertyChanged(nameof(ProcessHeader));
                     OnPropertyChanged(nameof(ProcessMeta));
-                    OnPropertyChanged(nameof(ShowTypingDots));
-                    OnPropertyChanged(nameof(ShowContent));
                     if (!value)
                     {
                         // A settled turn may fall back to its last prose (see UpdateCompactSegments).
@@ -421,10 +415,6 @@ namespace RuApp.Models
             : $"{MissingImageCount} images attached";
 
         public bool HasText => !string.IsNullOrWhiteSpace(Content);
-
-        public bool ShowTypingDots => Role == "assistant" && IsStreaming && string.IsNullOrEmpty(Content);
-
-        public bool ShowContent => !ShowTypingDots;
 
         public string RoleLabel => Role switch
         {

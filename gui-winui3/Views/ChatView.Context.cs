@@ -53,20 +53,18 @@ namespace RuApp.Views
             if (retainedRun is not null && ReferenceEquals(retainedRun, _activeAgentUsage?.ContextSnapshotRun))
                 _retainedContextMeter.RestoreUsage(retainedRun.RunId, retainedRun.SessionId, retainedRun.ProviderProtocol, _activeAgentUsage!);
             int? retainedContextWindow = RetainedRunPresentation.PublishedContextWindow(retainedRun, _activeSessionId);
-            int maxTokens;
-            string displayLimit;
+            int? selectedCatalogWindow = ModelSelection.ContextLength();
+            int? meterContextWindow = RetainedRunPresentation.MeterContextWindow(
+                isRetainedRun, retainedContextWindow, selectedCatalogWindow);
+            int maxTokens = meterContextWindow ?? 0;
+            string displayLimit = ModelContextSpecs.FormatPublishedContext(meterContextWindow) ?? string.Empty;
             if (isRetainedRun)
             {
-                maxTokens = retainedContextWindow ?? 0;
-                displayLimit = ModelContextSpecs.FormatPublishedContext(retainedContextWindow) ?? string.Empty;
                 RetainedRunIdentityText.Text = RetainedRunPresentation.Identity(retainedRun!);
                 RetainedRunPinWell.Visibility = Visibility.Visible;
             }
             else
             {
-                int? catalogCtx = ModelSelection.ContextLength();
-                maxTokens = catalogCtx is > 0 ? catalogCtx.Value : 0;
-                displayLimit = ModelContextSpecs.FormatPublishedContext(catalogCtx) ?? string.Empty;
                 RetainedRunIdentityText.Text = string.Empty;
                 RetainedRunPinWell.Visibility = Visibility.Collapsed;
             }

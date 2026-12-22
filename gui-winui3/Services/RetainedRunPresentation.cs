@@ -16,6 +16,25 @@ public static class RetainedRunPresentation
         return (int)run.ContextWindowTokens.Value;
     }
 
+    /// <summary>
+    /// The context budget the meter paints against. A run created in this view starts
+    /// from CreateAgentRunResponse, which is produced before the provider pin resolves,
+    /// so its pinned window arrives only with a later run read or the history reload.
+    /// Until then the selected model's catalog window is the same budget the idle meter
+    /// shows; preferring the pinned window whenever the run publishes one preserves
+    /// exact provider metadata on adopted or reloaded runs. A foreign or unpublished
+    /// run never leaks its window into the active session's meter.
+    /// </summary>
+    public static int? MeterContextWindow(bool isRetainedRun, int? publishedRetainedWindow, int? selectedCatalogWindow)
+    {
+        if (isRetainedRun && publishedRetainedWindow is > 0)
+        {
+            return publishedRetainedWindow;
+        }
+
+        return selectedCatalogWindow is > 0 ? selectedCatalogWindow : null;
+    }
+
     public static string Identity(AgentRunModel run)
     {
         ArgumentNullException.ThrowIfNull(run);

@@ -5,8 +5,8 @@ namespace RuApp.Tests;
 
 /// <summary>
 /// Streaming motion contract: the reply renders on a cadence instead of per delta,
-/// the first text arrives at full opacity with a short lift, the waiting dots pulse only when the
-/// reader allows animation, and the follow scroll glides with the growing reply
+/// the first text arrives at full opacity with a short lift, the waiting row never draws
+/// a separate three-dot indicator, and the follow scroll glides with the growing reply
 /// while deliberate jumps stay instant.
 /// </summary>
 public sealed class StreamingMotionContractTests
@@ -66,27 +66,13 @@ public sealed class StreamingMotionContractTests
     }
 
     [Fact]
-    public void Waiting_dots_pulse_only_when_animations_are_enabled()
+    public void No_separate_waiting_dots_are_rendered_in_the_transcript()
     {
-        var dots = GuiSource.Text("Controls", "TypingDotsControl.cs");
-        var apply = GuiSource.MethodBody(dots, "Apply");
-        Assert.Contains("UiTiming.AnimationsEnabled", apply, StringComparison.Ordinal);
-        Assert.Contains("StartPulse", apply, StringComparison.Ordinal);
-
-        // The static fallback still shows the dots: waiting is readable with
-        // animation off, it just stops moving.
-        Assert.Contains("StaticOpacity", apply, StringComparison.Ordinal);
-
-        var pulse = GuiSource.MethodBody(dots, "StartPulse");
-        Assert.Contains("AnimationIterationBehavior.Forever", pulse, StringComparison.Ordinal);
-
-        // The template drives the dots from the model's waiting state.
         var document = GuiSource.Xml("Views", "ChatView.xaml");
-        Assert.Contains(
-            document.Descendants(),
-            element => element.Name.LocalName == "TypingDotsControl"
-                && GuiSource.AttributeValue(element, "IsActive") is { } active
-                && active.Contains("ShowTypingDots", StringComparison.Ordinal));
+        Assert.DoesNotContain(document.Descendants(), element => element.Name.LocalName == "TypingDotsControl");
+        Assert.DoesNotContain("TypingDotsControl", GuiSource.ViewText("ChatView"), StringComparison.Ordinal);
+        Assert.DoesNotContain("ShowTypingDots", GuiSource.Text("Models", "ChatModels.cs"), StringComparison.Ordinal);
+        Assert.False(GuiSource.Exists("Controls", "TypingDotsControl.cs"));
     }
 
     [Fact]

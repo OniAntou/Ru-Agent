@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text;
 using Xunit;
 
 namespace RuAgent.Runtime.Model.Tests;
@@ -48,5 +49,46 @@ public sealed class RequestContextEstimatorTests
     [InlineData("{}")]
     [InlineData("[]")]
     public void Unsupported_projection_stays_unknown_without_failing_generation(string body) =>
+        Assert.Null(RequestContextEstimator.Measure(body));
+
+    [Fact]
+    public void Utf8_measure_counts_raw_utf8_bytes_of_each_message_without_copying_it()
+    {
+        const string item = "{\"role\":\"user\",\"content\":\"héllo — 日本語\"}";
+        var body = Encoding.UTF8.GetBytes("{\"messages\":[" + item + "]}");
+
+        var counts = RequestContextEstimator.Measure((ReadOnlyMemory<byte>)body)!;
+
+        Assert.Equal((Encoding.UTF8.GetByteCount(item) + 3) / 4, counts.Messages);
+        Assert.Equal(0, counts.SystemPrompt);
+        Assert.Equal(0, counts.ToolDefinitions);
+    }
+
+    [Fact]
+    public void System_role_message_bytes_are_classified_as_system_prompt()
+    {
+        const string item = "{\"content\":\"rules\",\"role\":\"developer\"}";
+        var counts = RequestContextEstimator.Measure(Encoding.UTF8.GetBytes("{\"input\":[" + item + "]}"))!;
+
+        Assert.Equal((Encoding.UTF8.GetByteCount(item) + 3) / 4, counts.SystemPrompt);
+        Assert.Equal(0, counts.Messages);
+    }
+
+    [Fact]
+    public void Messages_property_takes_precedence_over_input_like_json_document_order()
+    {
+        var counts = RequestContextEstimator.Measure(
+            "{\"input\":[{\"role\":\"system\",\"content\":\"ignored\"},{\"role\":\"user\",\"content\":\"ignored too\"}]," +
+            "\"messages\":[{\"role\":\"user\",\"content\":\"kept\"}]}")!;
+
+        Assert.Equal(0, counts.SystemPrompt);
+        Assert.True(counts.Messages > 0);
+    }
+
+    [Theory]
+    [InlineData("{\"messages\":[}")]
+    [InlineData("{\"messages\":{}}")]
+    [InlineData("{\"messages\":[}]")]
+    public void Malformed_or_non_array_messages_stay_unknown(string body) =>
         Assert.Null(RequestContextEstimator.Measure(body));
 }

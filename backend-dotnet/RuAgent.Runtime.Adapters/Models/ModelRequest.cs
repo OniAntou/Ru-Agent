@@ -45,7 +45,8 @@ public sealed record ModelRequest
         bool promptInHistory = false,
         bool replayChatReasoning = false,
         bool? acceptsImageInput = null,
-        IReadOnlyDictionary<string, string>? providerHeaders = null)
+        IReadOnlyDictionary<string, string>? providerHeaders = null,
+        string? promptCacheKey = null)
     {
         if (string.IsNullOrWhiteSpace(model) || model.Length > 256 || model.Contains('\0'))
         {
@@ -170,6 +171,14 @@ public sealed record ModelRequest
         Settings = (JsonObject)settings.DeepClone();
         Endpoint = endpoint;
         Credential = credential ?? throw new ArgumentNullException(nameof(credential));
+        if (promptCacheKey is not null
+            && (promptCacheKey.Length is < 1 or > 64
+                || promptCacheKey.Any(character => !(char.IsAsciiLetterOrDigit(character) || character is '_' or '-'))))
+        {
+            throw new ArgumentException("Prompt cache key is invalid.", nameof(promptCacheKey));
+        }
+
+        PromptCacheKey = promptCacheKey;
         MaximumOutputTokens = maximumOutputTokens;
         UseMaxCompletionTokens = useMaxCompletionTokens;
         if (preparedBodyJson is not null
@@ -208,6 +217,14 @@ public sealed record ModelRequest
 
     public string Credential { get; }
 
+    /// <summary>
+    /// Opaque routing key for the first-party provider's prompt cache. Null for
+    /// endpoints whose protocol does not declare support, so no gateway receives
+    /// an unknown parameter. The key carries a hash of the pinned session, never
+    /// the session id itself.
+    /// </summary>
+    public string? PromptCacheKey { get; }
+
     public int? MaximumOutputTokens { get; }
 
     public bool UseMaxCompletionTokens { get; }
@@ -217,7 +234,7 @@ public sealed record ModelRequest
     public ModelRequest WithPreparedBodyJson(string body) => new(
         Model, SystemPrompt, Prompt, Turns, Settings, Endpoint, Credential, MaximumOutputTokens,
         Images, ResponsesInputItems, AnthropicMessages, UseMaxCompletionTokens,
-        body, RuntimeContext, PromptInHistory, ReplayChatReasoning, AcceptsImageInput, ProviderHeaders);
+        body, RuntimeContext, PromptInHistory, ReplayChatReasoning, AcceptsImageInput, ProviderHeaders, PromptCacheKey);
 
     public IReadOnlyList<ModelImage> Images { get; }
 

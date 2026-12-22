@@ -69,8 +69,11 @@ public static class UiTiming
     public static readonly TimeSpan TodoListOpen = TimeSpan.FromMilliseconds(160);
     public static readonly TimeSpan TodoListClose = TimeSpan.FromMilliseconds(120);
 
-    /// <summary>Fade-and-rise played when a reply block renders its first text.</summary>
-    public const double ReplyTextArrivalMilliseconds = 140;
+    /// <summary>
+    /// Gentle lift played when a reply block renders its first text. It does not
+    /// fade from zero opacity: the first token must be readable on its first frame.
+    /// </summary>
+    public const double ReplyTextArrivalMilliseconds = 80;
 
 
     /// <summary>

@@ -265,6 +265,8 @@ public sealed partial class OpenAiResponsesModelProvider : IModelProvider, IMode
             ["stream"] = true,
             ["store"] = false,
         };
+        if (request.PromptCacheKey is { } cacheKey)
+            body["prompt_cache_key"] = cacheKey;
         if (request.MaximumOutputTokens is { } outputCap)
             body["max_output_tokens"] = outputCap;
         if (request.Settings["model_tools"] is JsonArray modelTools)

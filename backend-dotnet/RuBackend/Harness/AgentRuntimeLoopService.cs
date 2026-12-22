@@ -73,6 +73,7 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
     private readonly Subagents.SubagentLivePublisher? _subagentLive;
     private readonly AgentRuntimeWakeSignal? _wake;
     private readonly Hooks.RunLifecycleHooks? _lifecycleHooks;
+    private readonly Providers.AgentProviderSnapshotFactory? _providerSnapshots;
 
     public AgentRuntimeLoopService(
         AgentConversationOutboxDispatcher dispatcher,
@@ -93,10 +94,12 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
         Subagents.SubagentUserApplyCoordinator? userApplies = null,
         Subagents.SubagentLivePublisher? subagentLive = null,
         AgentRuntimeWakeSignal? wake = null,
-        Hooks.RunLifecycleHooks? lifecycleHooks = null)
+        Hooks.RunLifecycleHooks? lifecycleHooks = null,
+        Providers.AgentProviderSnapshotFactory? providerSnapshots = null)
     {
         _wake = wake;
         _lifecycleHooks = lifecycleHooks;
+        _providerSnapshots = providerSnapshots;
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _coordinatorFactory = coordinatorFactory ?? throw new ArgumentNullException(nameof(coordinatorFactory));
@@ -479,6 +482,19 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
     {
         var runId = new RunId(runIdValue);
         AgentRunCoordinator? coordinator = null;
+        // Resolve the pinned provider snapshot while workspace membership, the
+        // coordinator and its context load get ready. The runner reuses this
+        // in-flight/cached snapshot, so credential, catalog and pin reads overlap
+        // the pre-provider work instead of serializing after it. A failure is
+        // observed here and retried by the runner under its normal error path.
+        if (workspaceRun.State == HarnessRunState.Running && _providerSnapshots is not null)
+        {
+            var warm = _providerSnapshots.GetAsync(runId, cancellationToken);
+            _ = warm.ContinueWith(static completed => _ = completed.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
         WorkspaceWatchLease? workspaceWatcher = null;
         WorkspaceRunMembershipRecord? membership = null;
         WorkspaceMembershipHeartbeat? membershipHeartbeat = null;

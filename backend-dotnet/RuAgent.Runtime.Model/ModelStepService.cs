@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using RuAgent.Harness.Core;
@@ -141,6 +142,7 @@ public sealed partial class ModelStepService
             var userImages = UserImageInputProjection.Project(
                 request.Prompt, request.Images, providerBootstrap.AcceptsImageInput);
             var providerHeaders = BuildProviderHeaders(providerBootstrap, request.SessionId);
+            var promptCacheKey = BuildPromptCacheKey(providerBootstrap, request.SessionId);
             modelRequest = new ModelRequest(
                 providerBootstrap.Model,
                 snapshot.Text,
@@ -159,7 +161,8 @@ public sealed partial class ModelStepService
                     && (request.Images.Count == 0 || providerBootstrap.AcceptsImageInput),
                 replayChatReasoning: providerBootstrap.ReplayChatReasoning,
                 acceptsImageInput: providerBootstrap.AcceptsImageInput,
-                providerHeaders: providerHeaders);
+                providerHeaders: providerHeaders,
+                promptCacheKey: promptCacheKey);
         }
         catch (ModelStepException)
         {
@@ -187,11 +190,13 @@ public sealed partial class ModelStepService
         catch (ArgumentException error) { throw new ModelStepException("provider_bootstrap_invalid", false, error); }
         var estimatedInputTokens = -1L;
         var maxPromptTokens = 0L;
+        PreparedBodyMeasurement? bodyMeasurement = null;
         if (provider is IModelRequestBodyProjector projector)
         {
             var body = projector.ProjectRequestBody(modelRequest);
             modelRequest = modelRequest.WithPreparedBodyJson(body);
-            (estimatedInputTokens, maxPromptTokens) = MeasurePreparedRequest(modelRequest, providerBootstrap);
+            bodyMeasurement = PreparedBodyMeasurementFactory.Measure(modelRequest);
+            (estimatedInputTokens, maxPromptTokens) = MeasurePreparedRequest(modelRequest, providerBootstrap, bodyMeasurement);
             if (contextScope is not null && !modelRequest.AllImages.Any() && request.PromptInHistory)
                 estimatedInputTokens = _tokenAnchors.Estimate(contextScope, body,
                     providerBootstrap.Protocol + "|" + providerBootstrap.Endpoint.AbsoluteUri, estimatedInputTokens,
@@ -203,7 +208,8 @@ public sealed partial class ModelStepService
         }
 
         return new PreparedModelStep(
-            request, modelRequest, snapshot, settings, provider, estimatedInputTokens, maxPromptTokens, contextScope);
+            request, modelRequest, snapshot, settings, provider, estimatedInputTokens, maxPromptTokens, contextScope,
+            bodyMeasurement);
     }
 
     /// <summary>
@@ -450,16 +456,17 @@ public sealed partial class ModelStepService
 
     private static (long EstimatedInputTokens, long MaxPromptTokens) MeasurePreparedRequest(
         ModelRequest request,
-        ProviderBootstrapData bootstrap)
+        ProviderBootstrapData bootstrap,
+        PreparedBodyMeasurement? measured = null)
     {
         var body = request.PreparedBodyJson
             ?? throw new ModelStepException("provider_request_projection_unavailable", false);
-        var wireBytes = Encoding.UTF8.GetByteCount(body);
-        if (wireBytes > ModelRequest.MaximumSerializedBodyBytes)
+        var measurement = measured ?? PreparedBodyMeasurementFactory.Measure(request)
+            ?? throw new ModelStepException("provider_request_projection_unavailable", false);
+        if (measurement.Bytes > ModelRequest.MaximumSerializedBodyBytes)
             throw new ModelStepException("request_too_large", retryable: false);
-        var imageBytes = request.AllImages.Sum(image => (long)Encoding.UTF8.GetByteCount(image.Base64Data));
-        var textBytes = Math.Max(0, wireBytes - imageBytes);
-        var imageAllowance = checked((long)request.AllImages.Count() * ImageInputTokenAllowance);
+        var textBytes = Math.Max(0, (long)measurement.Bytes - measurement.ImageBase64Bytes);
+        var imageAllowance = checked((long)measurement.ImageCount * ImageInputTokenAllowance);
         var inputTokens = checked((textBytes + 3) / 4 + imageAllowance);
         var windowTokens = bootstrap.ContextWindowTokens ?? UnknownContextWindowTokens;
         var maxPromptTokens = Math.Max(1, windowTokens - bootstrap.OutputTokenReserve);
@@ -472,6 +479,28 @@ public sealed partial class ModelStepService
         && string.Equals(bootstrap.Endpoint.Host, "api.openai.com", StringComparison.OrdinalIgnoreCase)
         && bootstrap.Model == "gpt-5.3-codex"
             ? PromptRecipe.CodexNative : PromptRecipe.Neutral;
+
+    /// <summary>
+    /// First-party OpenAI accepts an opaque <c>prompt_cache_key</c> that steers
+    /// equal prefixes to the same cache shard. Generic gateways may reject the
+    /// unknown field, so it is sent only to the official HTTPS endpoint, and only
+    /// as a one-way hash of the pinned session and provider rather than an id.
+    /// </summary>
+    internal static string? BuildPromptCacheKey(ProviderBootstrapData bootstrap, SessionId? sessionId)
+    {
+        if (bootstrap.Protocol is not (ProviderProtocols.OpenAiResponses or ProviderProtocols.ChatCompletions)
+            || bootstrap.Endpoint.Scheme != Uri.UriSchemeHttps
+            || bootstrap.Endpoint.Port != 443
+            || !string.Equals(bootstrap.Endpoint.Host, "api.openai.com", StringComparison.OrdinalIgnoreCase)
+            || sessionId?.Value is not { Length: > 0 } session)
+        {
+            return null;
+        }
+
+        var identity = Encoding.UTF8.GetBytes($"ru.prompt-cache.v1\n{bootstrap.Protocol}\n{bootstrap.Backend}\n{session}");
+        var hash = SHA256.HashData(identity);
+        return Convert.ToHexString(hash.AsSpan(0, 16)).ToLowerInvariant();
+    }
 
     private static void ValidateProviderContinuation(
         ProviderBootstrapData bootstrap,

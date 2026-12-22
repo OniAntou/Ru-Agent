@@ -591,6 +591,7 @@ namespace RuApp.Views
             long submittedGeneration = _agentTurnGeneration;
             CancellationTokenSource? submissionCancellation = null;
             TaskCompletionSource? submissionSettled = null;
+            AgentTurnTiming? turnTiming = null;
             try
             {
                 // A custom command becomes its prompt before anything reads the draft,
@@ -632,6 +633,8 @@ namespace RuApp.Views
                 }
 
                 submissionCancellation = new CancellationTokenSource();
+                turnTiming = AgentTurnTiming.Start();
+                _activeTurnTiming = turnTiming;
                 CancelPreparingSubmission();
                 _submissionCancellation = submissionCancellation;
                 submissionSettled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -707,6 +710,7 @@ namespace RuApp.Views
                     if (ReferenceEquals(_submissionSettled, settled)) _submissionSettled = null;
                     settled.TrySetResult();
                 }
+                if (ReferenceEquals(_activeTurnTiming, turnTiming)) _activeTurnTiming = null;
             }
         }
 

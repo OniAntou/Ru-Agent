@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Nodes;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Prompting;
@@ -28,7 +27,8 @@ public sealed class PreparedModelStep
         IModelProvider provider,
         long estimatedInputTokens,
         long maxPromptTokens,
-        string? contextScope = null)
+        string? contextScope = null,
+        PreparedBodyMeasurement? bodyMeasurement = null)
     {
         Source = source;
         Request = request;
@@ -38,20 +38,13 @@ public sealed class PreparedModelStep
         EstimatedInputTokens = estimatedInputTokens;
         MaxPromptTokens = maxPromptTokens;
         ContextScope = contextScope;
-        ContextTokens = request.PreparedBodyJson is { } contextBody
-            ? RequestContextEstimator.Measure(contextBody,
-                request.AllImages.Sum(image => (long)Encoding.UTF8.GetByteCount(image.Base64Data)), request.AllImages.Count())
-            : null;
+        var measurement = bodyMeasurement ?? PreparedBodyMeasurementFactory.Measure(request);
+        ContextTokens = measurement?.ContextTokens;
         OutputTokenCap = request.MaximumOutputTokens;
         EffectiveReasoningEffort = ReadEffort(request.Settings);
         SelectedReasoningEffort = source.ProviderBootstrap.SelectedReasoningEffort;
-        SerializedBodyBytes = request.PreparedBodyJson is { } body
-            ? Encoding.UTF8.GetByteCount(body)
-            : 0;
-        SerializedBodySha256 = request.PreparedBodyJson is { } serializedBody
-            ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(serializedBody)))
-                .ToLowerInvariant()
-            : null;
+        SerializedBodyBytes = measurement?.Bytes ?? 0;
+        SerializedBodySha256 = measurement?.Sha256;
     }
 
     internal ModelGenerationRequest Source { get; }

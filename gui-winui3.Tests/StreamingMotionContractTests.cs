@@ -5,7 +5,7 @@ namespace RuApp.Tests;
 
 /// <summary>
 /// Streaming motion contract: the reply renders on a cadence instead of per delta,
-/// the first text arrives with a short fade, the waiting dots pulse only when the
+/// the first text arrives at full opacity with a short lift, the waiting dots pulse only when the
 /// reader allows animation, and the follow scroll glides with the growing reply
 /// while deliberate jumps stay instant.
 /// </summary>
@@ -46,7 +46,7 @@ public sealed class StreamingMotionContractTests
     }
 
     [Fact]
-    public void The_arrival_fade_is_short_gated_and_only_for_the_first_text()
+    public void The_arrival_lift_is_short_gated_and_starts_at_full_opacity()
     {
         var block = GuiSource.Text("Controls", "MarkdownBlock.cs");
 
@@ -58,6 +58,8 @@ public sealed class StreamingMotionContractTests
         var arrival = GuiSource.MethodBody(block, "PlayArrival");
         Assert.Contains("UiTiming.AnimationsEnabled", arrival, StringComparison.Ordinal);
         Assert.Contains("ReplyTextArrivalMilliseconds", arrival, StringComparison.Ordinal);
+        Assert.Contains("StartAnimation(\"Offset\"", arrival, StringComparison.Ordinal);
+        Assert.DoesNotContain("StartAnimation(\"Opacity\"", arrival, StringComparison.Ordinal);
 
         Assert.InRange(UiTiming.ReplyTextArrivalMilliseconds, 1, 200);
         Assert.InRange(UiTiming.StreamTextRefresh, TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(150));

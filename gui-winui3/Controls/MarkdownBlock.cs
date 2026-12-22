@@ -197,11 +197,12 @@ namespace RuApp.Controls
         }
 
         /// <summary>
-        /// Fades and lifts the block when a streaming reply shows its first text,
-        /// so the reply arrives instead of appearing. Skipped when the reader has
-        /// animations off, and when a transcript is reopened from history
-        /// (<see cref="IsStreaming"/> stays false there), because neither should
-        /// animate settled content.
+        /// Lifts the block slightly when a streaming reply shows its first text.
+        /// It stays at full opacity so the first token is readable on its first
+        /// frame rather than waiting for a fade from invisible. Skipped when the
+        /// reader has animations off, and when a transcript is reopened from
+        /// history (<see cref="IsStreaming"/> stays false there), because settled
+        /// content should not animate.
         /// </summary>
         private void PlayArrival()
         {
@@ -216,34 +217,17 @@ namespace RuApp.Controls
                 var compositor = visual.Compositor;
                 var duration = TimeSpan.FromMilliseconds(Services.UiTiming.ReplyTextArrivalMilliseconds);
 
-                var fade = compositor.CreateScalarKeyFrameAnimation();
-                fade.InsertKeyFrame(0f, 0f);
-                fade.InsertKeyFrame(1f, 1f);
-                fade.Duration = duration;
-
                 var rise = compositor.CreateVector3KeyFrameAnimation();
                 rise.InsertKeyFrame(0f, new System.Numerics.Vector3(0f, 4f, 0f));
                 rise.InsertKeyFrame(1f, System.Numerics.Vector3.Zero);
                 rise.Duration = duration;
 
-                // The base opacity hides the first frame before the animation
-                // starts; the catch below restores it so a failure can never
-                // leave the reply invisible.
-                visual.Opacity = 0f;
-                visual.StartAnimation("Opacity", fade);
+                visual.Opacity = 1f;
                 visual.StartAnimation("Offset", rise);
             }
             catch (Exception error)
             {
                 Services.GuiDiagnosticWriter.AppendTraceLine($"[MarkdownBlock] Arrival animation failed: {error.Message}");
-                try
-                {
-                    Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_surface).Opacity = 1f;
-                }
-                catch (Exception restoreError)
-                {
-                    Services.GuiDiagnosticWriter.AppendTraceLine($"[MarkdownBlock] Arrival restore failed: {restoreError.Message}");
-                }
             }
         }
 

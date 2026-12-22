@@ -931,7 +931,9 @@ placed from character positions after each layout; the bar is not part of the
 selectable text. Inline code is 1.5px under the surrounding text.
 While a reply streams, the view renders it every 50ms and `ReplyTextPacer`
 reveals a fifth of the backlog per render, ending on a word, so provider bursts
-read as typing. Tool activity, steering, settle, reload and adoption flush the
+read as typing. The first text renders at full opacity with an 80ms lift; it
+never fades from invisible, so the first token is readable on its first frame.
+Tool activity, steering, settle, reload and adoption flush the
 full text first; with Windows animations off each render shows all of it.
 `ReplyTextPacing` owns what is owed and when to render it; `ChatView` keeps only
 the timer and the render itself.

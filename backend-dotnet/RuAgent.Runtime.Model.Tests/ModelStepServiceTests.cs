@@ -61,6 +61,47 @@ public sealed partial class ModelStepServiceTests
         Assert.False(error.Retryable);
     }
 
+    [Fact]
+    public void Official_openai_responses_requests_carry_a_stable_opaque_prompt_cache_key()
+    {
+        var session = new SessionId("0123456789abcdef0123456789abcdef");
+        var otherSession = new SessionId("fedcba9876543210fedcba9876543210");
+        var bootstrap = new ProviderBootstrapData("openai", ProviderProtocols.OpenAiResponses,
+            new Uri("https://api.openai.com/v1/responses"), "gpt-test", "synthetic");
+        var service = new ModelStepService(new OpenAiResponsesModelProvider(new HttpClient()));
+
+        var first = service.PrepareRequest(Request(bootstrap: bootstrap, sessionId: session));
+        var second = service.PrepareRequest(Request(bootstrap: bootstrap, sessionId: session));
+        var other = service.PrepareRequest(Request(bootstrap: bootstrap, sessionId: otherSession));
+        var anonymous = service.PrepareRequest(Request(bootstrap: bootstrap));
+
+        var key = JsonNode.Parse(first.Request.PreparedBodyJson!)!["prompt_cache_key"]!.GetValue<string>();
+        Assert.InRange(key.Length, 16, 64);
+        Assert.DoesNotContain(session.Value, key, StringComparison.Ordinal);
+        Assert.Equal(key, JsonNode.Parse(second.Request.PreparedBodyJson!)!["prompt_cache_key"]!.GetValue<string>());
+        Assert.NotEqual(key, JsonNode.Parse(other.Request.PreparedBodyJson!)!["prompt_cache_key"]!.GetValue<string>());
+        Assert.False(JsonNode.Parse(anonymous.Request.PreparedBodyJson!)!.AsObject().ContainsKey("prompt_cache_key"));
+    }
+
+    [Fact]
+    public void Official_openai_chat_requests_cache_key_while_gateways_get_no_unknown_field()
+    {
+        var session = new SessionId("0123456789abcdef0123456789abcdef");
+        var official = new ProviderBootstrapData("openai", ProviderProtocols.ChatCompletions,
+            new Uri("https://api.openai.com/v1/chat/completions"), "gpt-test", "synthetic");
+        var gateway = new ProviderBootstrapData("gateway", ProviderProtocols.ChatCompletions,
+            new Uri("https://gateway.example/v1/chat/completions"), "gpt-test", "synthetic");
+        var service = new ModelStepService(new OpenAiCompatibleModelProvider(new HttpClient()));
+
+        var cached = JsonNode.Parse(service.PrepareRequest(Request(bootstrap: official, sessionId: session))
+            .Request.PreparedBodyJson!)!.AsObject();
+        var plain = JsonNode.Parse(service.PrepareRequest(Request(bootstrap: gateway, sessionId: session))
+            .Request.PreparedBodyJson!)!.AsObject();
+
+        Assert.True(cached.ContainsKey("prompt_cache_key"));
+        Assert.False(plain.ContainsKey("prompt_cache_key"));
+    }
+
     private sealed class ContextUsageHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

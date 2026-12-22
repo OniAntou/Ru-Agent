@@ -210,6 +210,10 @@ distinct and is rejected with a bounded size error rather than prefix-clipped.
 
 `RequestContextEstimator` also partitions that prepared JSON into system/developer
 instructions, tool declarations and conversation input for the context popup.
+It walks the prepared UTF-8 bytes once with a JSON token reader instead of
+re-parsing strings per message. The same encoded bytes supply the prepared
+body size, SHA-256 receipt and section breakdown used by admission, compaction
+and the context popup; the body is not encoded or hashed again for each consumer.
 Optional `context_tokens` metadata (`request-bytes-v1`) carries only bounded counts
 on existing usage estimates and durable model usage. It uses UTF-8 bytes/4 and the
 same image allowance, without altering admission, calibration or provider billing.
@@ -233,6 +237,13 @@ gateway (`https://opencode.ai`) caches only marked requests, so it gets block
 markers instead: the system text block and the last block of the last message.
 Without them its Anthropic route cached nothing; with them a Claude Haiku 5.5
 probe read 82% of its input from cache.
+For the first-party OpenAI endpoints (`https://api.openai.com` on port 443),
+both Responses and Chat Completions requests carry a bounded opaque
+`prompt_cache_key` derived from the pinned protocol, backend and session id, so
+successive turns route equal prefixes to the same cache shard. The key is a
+one-way hash and never contains the session id. OpenAI-compatible gateways do
+not receive this field, since an endpoint that rejects it would fail the run
+instead of merely running uncached.
 
 ### Client image attachments
 

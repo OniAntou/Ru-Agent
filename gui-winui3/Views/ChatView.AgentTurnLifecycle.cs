@@ -42,6 +42,7 @@ namespace RuApp.Views
                 return;
             }
 
+            _activeTurnTiming?.MarkRunAccepted();
             StartNewAgentActivityRun();
             BeginAgentReply(text, attachments, displayUserText, addUserMessage);
             ClearComposerStatus();

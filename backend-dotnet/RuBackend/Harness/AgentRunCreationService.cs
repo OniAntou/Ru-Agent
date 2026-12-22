@@ -7,6 +7,7 @@ using Microsoft.Data.Sqlite;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Approval;
 using RuAgent.Harness.Core.Context;
+using RuAgent.Harness.Core.Diagnostics;
 using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Core.Policy;
 using RuAgent.Harness.Core.Workspace;
@@ -69,6 +70,7 @@ public sealed class AgentRunCreationService
     // Run creation
     public async Task<AgentServiceResult> CreateRunAsync(CreateAgentRunRequest request, CancellationToken cancellationToken)
     {
+        using var timing = HarnessPerformance.Measure(HarnessPhase.RunAccept);
         if (request is null)
         {
             return BoundedError(400, "invalid_request", "Request body required.");

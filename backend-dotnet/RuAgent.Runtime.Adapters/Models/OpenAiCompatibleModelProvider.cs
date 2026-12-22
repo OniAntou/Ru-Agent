@@ -300,6 +300,8 @@ public sealed class OpenAiCompatibleModelProvider : IModelProvider, IModelReques
             ["stream"] = true,
             ["stream_options"] = new JsonObject { ["include_usage"] = true },
         };
+        if (request.PromptCacheKey is { } cacheKey)
+            body["prompt_cache_key"] = cacheKey;
         if (request.MaximumOutputTokens is { } outputCap)
             body[request.UseMaxCompletionTokens ? "max_completion_tokens" : "max_tokens"] = outputCap;
         // OpenRouter-style gateways strip reasoning blocks from the response
@@ -315,7 +317,8 @@ public sealed class OpenAiCompatibleModelProvider : IModelProvider, IModelReques
         {
             // provider_web_search is a Ru request field (ADR 0033), never a provider option.
             if (property.Key is not ("model" or "messages" or "stream" or "stream_options" or "model_tools"
-                or "max_tokens" or "max_completion_tokens" or "max_output_tokens" or ModelRequest.ProviderWebSearchSetting))
+                or "max_tokens" or "max_completion_tokens" or "max_output_tokens" or "prompt_cache_key"
+                or ModelRequest.ProviderWebSearchSetting))
             {
                 body[property.Key] = property.Value?.DeepClone();
             }

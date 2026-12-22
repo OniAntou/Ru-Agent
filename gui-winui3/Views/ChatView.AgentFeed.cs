@@ -53,6 +53,7 @@ namespace RuApp.Views
         private DispatcherQueueTimer? _activityFlushTimer;
         private DispatcherQueueTimer? _replyTextApplyTimer;
         private readonly Services.ReplyTextPacing _replyPacing = new();
+        private AgentTurnTiming? _activeTurnTiming;
 
         private void OnAgentActivityReceived(object? sender, AgentRunActivityEventArgs activity)
         {
@@ -467,6 +468,8 @@ namespace RuApp.Views
             if (!accepted) return;
 
             _activeAgentReplyReceived = true;
+            if (!delta.IsReset && !string.IsNullOrEmpty(delta.Text))
+                _activeTurnTiming?.MarkFirstDelta();
             _replyRenderScheduler.Schedule();
         }
 
@@ -795,6 +798,11 @@ namespace RuApp.Views
             message.Content = text;
             UpdateLiveTailText(message);
             ScrollChatToBottom();
+            if (!string.IsNullOrEmpty(text) && _activeTurnTiming is { } timing)
+            {
+                _activeTurnTiming = null;
+                timing.MarkFirstText();
+            }
         }
 
         private void SchedulePendingReplyText(long delayMilliseconds)
@@ -842,6 +850,7 @@ namespace RuApp.Views
         private void SuspendAgentFeedUpdates()
         {
             StopAllTextSweeps();
+            _activeTurnTiming = null;
             _runningTerminalItem = null;
             _activityFlushTimer?.Stop();
             _replyTextApplyTimer?.Stop();

@@ -30,5 +30,9 @@ public sealed class HarnessPerformanceTests
         using (HarnessPerformance.Measure(HarnessPhase.ContextRead)) { }
         Assert.Equal("ContextRead", Assert.Single(samples).Phase);
         Assert.True(samples[0].Value >= 0);
+
+        samples.Clear();
+        using (HarnessPerformance.Measure(HarnessPhase.RunAccept)) { }
+        Assert.Equal("RunAccept", Assert.Single(samples).Phase);
     }
 }

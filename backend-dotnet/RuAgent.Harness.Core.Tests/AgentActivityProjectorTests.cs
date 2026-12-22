@@ -144,6 +144,93 @@ public sealed partial class AgentActivityProjectorTests
     }
 
     [Fact]
+    public void Read_file_projection_uses_the_returned_line_range_from_its_receipt()
+    {
+        var proposal = Proposal(
+            "read_file",
+            "{\"path\":\"D:\\\\LLM\\\\ChatView.xaml.cs\",\"start_line\":40,\"line_count\":20}");
+
+        var started = AgentActivityProjector.ProjectTool(proposal, AgentActivityState.Started);
+        Assert.Equal(AgentActivityKind.Analyze, started.Kind);
+        Assert.Null(started.LineStart);
+        Assert.Null(started.LineEnd);
+
+        var completed = AgentActivityProjector.ProjectTool(
+            proposal,
+            AgentActivityState.Completed,
+            Receipt("{\"path\":\"ChatView.xaml.cs\",\"start_line\":40,\"line_count\":20,\"has_more\":false}"));
+
+        Assert.Equal(40, completed.LineStart);
+        Assert.Equal(59, completed.LineEnd);
+    }
+
+    [Fact]
+    public void Read_file_projection_reports_only_the_lines_actually_returned()
+    {
+        var proposal = Proposal(
+            "read_file",
+            "{\"path\":\"notes.txt\",\"start_line\":40,\"line_count\":20}");
+
+        var completed = AgentActivityProjector.ProjectTool(
+            proposal,
+            AgentActivityState.Completed,
+            Receipt("{\"path\":\"notes.txt\",\"start_line\":40,\"line_count\":5,\"has_more\":false}"));
+
+        Assert.Equal(40, completed.LineStart);
+        Assert.Equal(44, completed.LineEnd);
+    }
+
+    [Fact]
+    public void Read_file_projection_omits_the_range_when_the_page_returned_no_lines()
+    {
+        var proposal = Proposal(
+            "read_file",
+            "{\"path\":\"notes.txt\",\"start_line\":500,\"line_count\":20}");
+
+        var completed = AgentActivityProjector.ProjectTool(
+            proposal,
+            AgentActivityState.Completed,
+            Receipt("{\"path\":\"notes.txt\",\"start_line\":500,\"line_count\":0,\"has_more\":false}"));
+
+        Assert.Null(completed.LineStart);
+        Assert.Null(completed.LineEnd);
+    }
+
+    [Theory]
+    [InlineData("{\"start_line\":0,\"line_count\":5}")]
+    [InlineData("{\"start_line\":1000000,\"line_count\":2}")]
+    [InlineData("{\"start_line\":10}")]
+    [InlineData("{\"line_count\":5}")]
+    public void Read_file_projection_ignores_unusable_returned_line_counts(string output)
+    {
+        var proposal = Proposal(
+            "read_file",
+            "{\"path\":\"notes.txt\",\"start_line\":10,\"line_count\":5}");
+
+        var completed = AgentActivityProjector.ProjectTool(
+            proposal,
+            AgentActivityState.Completed,
+            Receipt(output));
+
+        Assert.Null(completed.LineStart);
+        Assert.Null(completed.LineEnd);
+    }
+
+    [Fact]
+    public void Read_projection_keeps_the_legacy_receipt_line_range()
+    {
+        var proposal = Proposal("read", "{\"op\":\"read\",\"path\":\"notes.txt\"}");
+
+        var completed = AgentActivityProjector.ProjectTool(
+            proposal,
+            AgentActivityState.Completed,
+            Receipt("{\"line_start\":10,\"line_end\":20}"));
+
+        Assert.Equal(10, completed.LineStart);
+        Assert.Equal(20, completed.LineEnd);
+    }
+
+    [Fact]
     public void Edit_projection_reports_only_bounded_line_counts()
     {
         var proposal = Proposal(

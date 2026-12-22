@@ -1054,7 +1054,10 @@ host, tool) and a mono tail of numbers (line range, result count, duration, line
 delta), with an `exit N` badge for a non-zero terminal exit. A running verb sweeps;
 failed rows turn danger-coloured and waiting rows warning-coloured. Thinking items may show only their elapsed
 duration after completion. File edits and analysis show a basename and optional
-line range; search and exploration show bounded symbols or counts. The temporary
+line range; a line-addressed `read_file` row derives its range from the returned
+`start_line`/`line_count` page, while a zero-line page carries none. A grouped
+`Read N files` summary omits the range; only each individual and expanded read row
+shows it. Search and exploration show bounded symbols or counts. The temporary
 user prompt and activity items use separate collections, so durable assistant
 history remains unchanged when the feed is cleared.
 

@@ -1039,9 +1039,29 @@ public static class AgentActivityProjector
 
             var receiptStart = ReadReceiptInt(receipt, "line_start");
             var receiptEnd = ReadReceiptInt(receipt, "line_end");
-            return IsLineRange(receiptStart, receiptEnd)
-                ? (receiptStart, receiptEnd)
-                : (null, null);
+            if (IsLineRange(receiptStart, receiptEnd))
+            {
+                return (receiptStart, receiptEnd);
+            }
+
+            // Line-addressed read_file pages report the returned page as start_line +
+            // line_count rather than line_start/line_end. Derive the actual inclusive
+            // range; a zero-line page (empty file or start past EOF) has none.
+            return ReadReturnedLineRange(receipt);
+        }
+
+        private static (int? Start, int? End) ReadReturnedLineRange(ToolExecutionReceipt? receipt)
+        {
+            var start = ReadReceiptInt(receipt, "start_line");
+            var count = ReadReceiptInt(receipt, "line_count");
+            if (start is not { } first || first < 1 || first > MaximumLine
+                || count is not { } lines || lines <= 0)
+            {
+                return (null, null);
+            }
+
+            var last = (long)first + lines - 1;
+            return last <= MaximumLine ? (first, (int)last) : (null, null);
         }
 
         private static string? ReadSafeFileName(JsonElement arguments, string propertyName)

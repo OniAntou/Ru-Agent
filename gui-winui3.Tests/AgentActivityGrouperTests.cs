@@ -349,6 +349,9 @@ public sealed class AgentActivityGrouperTests
 
         AgentActivityGrouper.Reconcile(items);
 
+        // The group header stays range-free; only individual read rows carry the range.
+        Assert.Equal("Read 2 files", items[0].DisplayText);
+        Assert.Equal(string.Empty, items[0].RowMeta);
         Assert.Equal(new[] { "Read a.cs \u00B7 L1\u201320", "Read b.cs \u00B7 L5\u20137" },
             items[0].FeedGroupDetails.Select(detail => detail.DisplayText));
     }

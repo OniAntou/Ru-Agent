@@ -314,6 +314,9 @@ waiting and failed rows, rows carrying a tool image, `help` docs and `glob`
 searches stay visible and break the run. The first row stays the group header when
 more rows join and carries every original row as `FeedGroupDetails` (each with its
 source row, ungrouped verb, subject and metadata, e.g. `Read a.cs · L1–20`). The
+summary header itself carries no range; only an individual read row and its opened
+detail line show `Lx–y` from the returned `read_file` page, and a zero-line page
+shows none. The
 group is folded by default: its `FeedGroupToggle` or a tap on the header line opens
 an inset list of all original rows, each drawn with its original activity glyph
 (`ActivityRowGlyph`), including repeated targets and the header's own row. The open

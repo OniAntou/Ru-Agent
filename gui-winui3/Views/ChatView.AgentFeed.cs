@@ -468,7 +468,7 @@ namespace RuApp.Views
             if (!accepted) return;
 
             _activeAgentReplyReceived = true;
-            if (!delta.IsReset && !string.IsNullOrEmpty(delta.Text))
+            if (!delta.IsReset && !string.IsNullOrWhiteSpace(delta.Text))
                 _activeTurnTiming?.MarkFirstDelta();
             _replyRenderScheduler.Schedule();
         }
@@ -798,7 +798,7 @@ namespace RuApp.Views
             message.Content = text;
             UpdateLiveTailText(message);
             ScrollChatToBottom();
-            if (!string.IsNullOrEmpty(text) && _activeTurnTiming is { } timing)
+            if (!string.IsNullOrWhiteSpace(text) && _activeTurnTiming is { } timing)
             {
                 _activeTurnTiming = null;
                 timing.MarkFirstText();

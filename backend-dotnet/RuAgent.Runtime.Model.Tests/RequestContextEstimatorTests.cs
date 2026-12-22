@@ -75,6 +75,16 @@ public sealed class RequestContextEstimatorTests
     }
 
     [Fact]
+    public void Duplicate_system_properties_keep_the_last_value_like_json_document()
+    {
+        const string last = "\"bb\"";
+        var counts = RequestContextEstimator.Measure(
+            "{\"system\":\"aaaaaaaa\",\"system\":" + last + ",\"messages\":[{\"role\":\"user\",\"content\":\"x\"}]}")!;
+
+        Assert.Equal((Encoding.UTF8.GetByteCount(last) + 3) / 4, counts.SystemPrompt);
+    }
+
+    [Fact]
     public void Messages_property_takes_precedence_over_input_like_json_document_order()
     {
         var counts = RequestContextEstimator.Measure(

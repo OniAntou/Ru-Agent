@@ -63,4 +63,13 @@ public sealed class AgentTurnTimingTests
     {
         Assert.Equal("RuAgent.Gui.Performance", AgentTurnTimingMetrics.MeterName);
     }
+
+    [Fact]
+    public void Whitespace_only_deltas_or_text_do_not_complete_the_first_token_timer()
+    {
+        var feed = GuiSource.Text("Views", "ChatView.AgentFeed.cs");
+
+        Assert.Contains("!string.IsNullOrWhiteSpace(delta.Text)", feed);
+        Assert.Contains("!string.IsNullOrWhiteSpace(text)", feed);
+    }
 }

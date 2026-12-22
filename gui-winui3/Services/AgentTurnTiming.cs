@@ -44,10 +44,10 @@ internal sealed class AgentTurnTiming
     /// <summary>The Host accepted the run and the accepted-turn callback reached the view.</summary>
     internal void MarkRunAccepted() => _acceptedAt ??= _clockMs();
 
-    /// <summary>The first non-empty assistant text delta for this turn was accepted by the view.</summary>
+    /// <summary>The first non-whitespace assistant text delta for this turn was accepted by the view.</summary>
     internal void MarkFirstDelta() => _firstDeltaAt ??= _clockMs();
 
-    /// <summary>First non-empty streaming assistant text was handed to the reply renderer.</summary>
+    /// <summary>First non-whitespace streaming assistant text was handed to the reply renderer.</summary>
     internal void MarkFirstText()
     {
         if (_emitted) return;
@@ -81,11 +81,11 @@ internal static class AgentTurnTimingMetrics
     private static readonly Histogram<double> SubmitToAccepted = Meter.CreateHistogram<double>(
         "ru.gui.turn.submit_to_accepted", "ms", "Submit action to accepted run response handled by the view.");
     private static readonly Histogram<double> AcceptedToFirstDelta = Meter.CreateHistogram<double>(
-        "ru.gui.turn.accepted_to_first_delta", "ms", "Accepted run to first non-empty assistant text delta accepted by the view.");
+        "ru.gui.turn.accepted_to_first_delta", "ms", "Accepted run to first non-whitespace assistant text delta accepted by the view.");
     private static readonly Histogram<double> FirstDeltaToText = Meter.CreateHistogram<double>(
-        "ru.gui.turn.first_delta_to_text", "ms", "First accepted assistant delta to non-empty streaming text handed to the renderer.");
+        "ru.gui.turn.first_delta_to_text", "ms", "First accepted assistant delta to non-whitespace streaming text handed to the renderer.");
     private static readonly Histogram<double> SubmitToFirstText = Meter.CreateHistogram<double>(
-        "ru.gui.turn.submit_to_first_text", "ms", "Submit action to non-empty streaming assistant text handed to the renderer.");
+        "ru.gui.turn.submit_to_first_text", "ms", "Submit action to non-whitespace streaming assistant text handed to the renderer.");
 
     internal static void Record(AgentTurnTimingSample sample)
     {

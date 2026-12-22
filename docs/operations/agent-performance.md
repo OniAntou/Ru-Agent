@@ -33,9 +33,9 @@ The desktop client measures the user-visible half in its own
 | Histogram | What is measured |
 | --- | --- |
 | `ru.gui.turn.submit_to_accepted` | Send action to the accepted run response reaching the view |
-| `ru.gui.turn.accepted_to_first_delta` | Accepted run to the first non-empty assistant text delta accepted by the view |
-| `ru.gui.turn.first_delta_to_text` | First accepted delta to non-empty streaming text handed to the reply renderer |
-| `ru.gui.turn.submit_to_first_text` | Send action to non-empty streaming assistant text handed to the reply renderer (client-side time to first visible token) |
+| `ru.gui.turn.accepted_to_first_delta` | Accepted run to the first non-whitespace assistant text delta accepted by the view |
+| `ru.gui.turn.first_delta_to_text` | First accepted delta to non-whitespace streaming text handed to the reply renderer |
+| `ru.gui.turn.submit_to_first_text` | Send action to non-whitespace streaming assistant text handed to the reply renderer (client-side time to first visible token) |
 
 Each completed turn also appends one fixed numeric line to `gui-trace.jsonl`
 under the GUI log root (`[ttft] submit_to_first_text_ms=... accepted_ms=...

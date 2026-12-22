@@ -34,7 +34,7 @@ internal static class RequestContextEstimator
         });
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return null;
 
-        long systemBytes = 0, toolBytes = 0;
+        long instructionsBytes = 0, systemBytes = 0, toolBytes = 0;
         ConversationParts messageParts = default, inputParts = default;
         var sawEnd = false;
         while (reader.Read())
@@ -51,8 +51,10 @@ internal static class RequestContextEstimator
             switch (name)
             {
                 case "instructions":
+                    instructionsBytes = RawLength(ref reader);
+                    break;
                 case "system":
-                    systemBytes += RawLength(ref reader);
+                    systemBytes = RawLength(ref reader);
                     break;
                 case "tools":
                     if (reader.TokenType == JsonTokenType.StartArray)
@@ -84,7 +86,7 @@ internal static class RequestContextEstimator
         if (!sawEnd || reader.Read()) return null;
         var chosen = messageParts.Seen ? messageParts : inputParts;
         if (!chosen.Seen || !chosen.Valid) return null;
-        systemBytes += chosen.SystemBytes;
+        systemBytes += instructionsBytes + chosen.SystemBytes;
         long messages = (Math.Max(0, chosen.MessageBytes - imageBase64Bytes) + 3) / 4
             + (long)imageCount * ImageInputTokenAllowance;
         long systemTokens = (systemBytes + 3) / 4, toolTokens = (toolBytes + 3) / 4;

@@ -482,19 +482,6 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
     {
         var runId = new RunId(runIdValue);
         AgentRunCoordinator? coordinator = null;
-        // Resolve the pinned provider snapshot while workspace membership, the
-        // coordinator and its context load get ready. The runner reuses this
-        // in-flight/cached snapshot, so credential, catalog and pin reads overlap
-        // the pre-provider work instead of serializing after it. A failure is
-        // observed here and retried by the runner under its normal error path.
-        if (workspaceRun.State == HarnessRunState.Running && _providerSnapshots is not null)
-        {
-            var warm = _providerSnapshots.GetAsync(runId, cancellationToken);
-            _ = warm.ContinueWith(static completed => _ = completed.Exception,
-                CancellationToken.None,
-                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
-        }
         WorkspaceWatchLease? workspaceWatcher = null;
         WorkspaceRunMembershipRecord? membership = null;
         WorkspaceMembershipHeartbeat? membershipHeartbeat = null;
@@ -703,6 +690,22 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
                         return;
                     }
                 }
+            }
+
+            // Resolve the pinned provider snapshot while context loading and request
+            // preparation run. The runner reuses the same in-flight or cached snapshot,
+            // so credential, catalog and pin reads overlap the pre-provider work instead
+            // of serializing after it. Starting here, after any retained approval/input
+            // resume returned, avoids speculatively pinning or refreshing credentials for
+            // a run no model step will use, and runs once per drive rather than once per
+            // step so a ChatGPT-plan token refresh is not duplicated on every loop.
+            if (_providerSnapshots is not null)
+            {
+                var warm = _providerSnapshots.GetAsync(runId, cancellationToken);
+                _ = warm.ContinueWith(static completed => _ = completed.Exception,
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
             }
 
             while (!cancellationToken.IsCancellationRequested)

@@ -328,8 +328,13 @@ public sealed partial class ModelStepService
                     _tail = string.Empty;
                     _tailActive = false;
                 }
-                else if (_structured)
+                else if (_held.Count > 0)
                 {
+                    // Either a held tool-keyed candidate that final parsing did not
+                    // consume, or a prefix such as an opening fence/backtick that was
+                    // still ambiguous when the provider stream ended. The final parse
+                    // already accepted this text as the step result; flush it so no
+                    // tail is silently lost at end of stream.
                     foreach (var held in _held)
                     {
                         await _sink(held).ConfigureAwait(false);

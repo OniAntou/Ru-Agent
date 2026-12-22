@@ -719,6 +719,51 @@ public sealed partial class ModelStepServiceTests
     }
 
     [Theory]
+    [InlineData("`")]
+    [InlineData("``")]
+    [InlineData("```")]
+    [InlineData("<tool_")]
+    public async Task Step_service_flushes_a_prefix_still_ambiguous_at_end_of_stream(string only)
+    {
+        var provider = new FakeModelProvider(
+            new ModelDelta(only, Array.Empty<ModelToolFragment>(), true, "stop"));
+        var deltas = new List<string>();
+
+        var result = await new ModelStepService(provider).RunAsync(
+            Request(includeTool: true),
+            text =>
+            {
+                deltas.Add(text);
+                return ValueTask.CompletedTask;
+            },
+            CancellationToken.None);
+
+        Assert.Equal(only, result.Text);
+        Assert.Equal(only, string.Concat(deltas));
+    }
+
+    [Fact]
+    public async Task Step_service_flushes_a_split_prefix_still_ambiguous_at_end_of_stream()
+    {
+        var provider = new FakeModelProvider(
+            new ModelDelta("``", Array.Empty<ModelToolFragment>(), false, null),
+            new ModelDelta("`", Array.Empty<ModelToolFragment>(), true, "stop"));
+        var deltas = new List<string>();
+
+        var result = await new ModelStepService(provider).RunAsync(
+            Request(includeTool: true),
+            text =>
+            {
+                deltas.Add(text);
+                return ValueTask.CompletedTask;
+            },
+            CancellationToken.None);
+
+        Assert.Equal("```", result.Text);
+        Assert.Equal("```", string.Concat(deltas));
+    }
+
+    [Theory]
     [InlineData("{\"status\":", "\"ok\",\"count\":2}")]
     [InlineData("\n  {\"name\":", "\"ru\"}")]
     [InlineData("[{\"file\":\"a.cs\"},", "{\"file\":\"b.cs\"}]")]

@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(gui)**: The turn summary header draws the terminal kind as the literal monospaced `>_` prompt in the same font and optical size as compact activity rows, instead of the heavy boxed CommandPrompt glyph; finished recaps keep the same minimal mark.
 - **fix(gui)**: The transcript no longer draws the separate three-dot typing placeholder under the active `Thinking` activity row; the pulsing `TypingDotsControl` and its unused `ShowTypingDots`/`ShowContent` model properties are removed.
 - **fix(gui)**: The context meter now shows a context budget during a freshly started run. `CreateAgentRunResponse` arrives before the provider pin resolves and carries no `context_window_tokens`, so the meter treated the retained run as having an unknown window (`Context size unknown`) until the run finished or was reloaded; it now falls back to the selected model's catalog window while the run has not published a pinned window, keeping the pinned window authoritative whenever one exists.
 - **feat(agent)**: Bundled tool documentation and the `help` tool are upgraded together: `agent-tools.md` gains a 32-row tool quick reference plus a guide to bundled docs, while `help` now accepts optional `doc_id` and `section` selectors, scoped searches, full-section `content` results for direct lookups and exact-heading queries, opening-section document browse, a 64 KiB output cap, and synchronized schema/golden contracts and docs tests.

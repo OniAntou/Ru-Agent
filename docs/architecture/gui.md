@@ -893,7 +893,8 @@ image card on demand (`x:Load`) and keeps the first two once created.
 its header reads the step in progress (see the summary projection above),
 `Worked for 1m 5s`, `Took 1m 5s · failed` or `Worked`, and its body animates between the
 compact answer and the full process. The header uses the compact activity row's visual
-language — kind glyph, activity type size and a `· recap` meta tail that trims in
+language — kind glyph (the terminal kind is the literal mono `>_` prompt, not the
+boxed CommandPrompt symbol), activity type size and a `· recap` meta tail that trims in
 a narrow column — with the glyph turning into the chevron
 on hover, focus or while open. A closed turn auto-collapses, a click reopens it,
 and lost content height is re-measured after the binding changes so the fold

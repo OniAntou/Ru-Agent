@@ -202,7 +202,10 @@ public sealed partial class TurnProcessDisclosure : UserControl
         }
         MetaText.Text = meta;
         MetaText.Visibility = string.IsNullOrEmpty(HeaderMeta) ? Visibility.Collapsed : Visibility.Visible;
-        LeadingIcon.Glyph = string.IsNullOrEmpty(HeaderGlyph) ? "\uE945" : HeaderGlyph;
+        // Use the same font and optical size the compact activity rows give each glyph:
+        // the terminal prompt is literal mono text, not a boxed symbol.
+        var glyph = string.IsNullOrEmpty(HeaderGlyph) ? "\uE945" : HeaderGlyph;
+        ActivityRowGlyphs.Apply(LeadingIcon, glyph, Typography.ActivityFontSize);
         ChevronIcon.Glyph = IsExpanded ? "\uE70E" : "\uE70D";
         ApplyLeadingState();
         ApplyTone();

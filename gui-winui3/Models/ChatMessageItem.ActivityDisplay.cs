@@ -114,7 +114,9 @@ public partial class ChatMessageItem
         AgentActivityKind.Explore => "\uE8A5",
         AgentActivityKind.Search => "\uE721",
         AgentActivityKind.Edit => "\uE70F",
-        AgentActivityKind.Terminal => "\uE756",
+        // The literal prompt, in the app's mono font: the boxed CommandPrompt glyph
+        // is the heaviest mark the compact summary could carry.
+        AgentActivityKind.Terminal => RuApp.Controls.ActivityRowGlyphs.TerminalPrompt,
         AgentActivityKind.Todo => "\uE9D5",
         AgentActivityKind.Compaction => "\uE73F",
         AgentActivityKind.Retry => "\uE72C",

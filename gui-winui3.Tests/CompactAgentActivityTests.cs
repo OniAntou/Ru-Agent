@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Xml.Linq;
 using RuAgent.Client;
 using RuAgent.Protocol.Harness;
+using RuApp.Controls;
 using RuApp.Models;
 using RuApp.Services;
 using Xunit;
@@ -411,6 +412,25 @@ public sealed class CompactAgentActivityTests
         Assert.Equal("Transparent", GuiSource.Require(control, "HeaderButton").Attribute("Background")?.Value);
         Assert.Equal("CharacterEllipsis", GuiSource.Require(control, "MetaText").Attribute("TextTrimming")?.Value);
         Assert.Contains("AnimationsEnabled", GuiSource.Text("Controls", "TurnProcessDisclosure.xaml.cs"));
+    }
+
+    [Fact]
+    public void The_terminal_summary_glyph_is_the_minimal_mono_prompt_not_the_boxed_symbol()
+    {
+        var message = new ChatMessageItem
+        {
+            Role = "assistant",
+            AgentActivities = new()
+            {
+                Activity("test", AgentActivityKind.Terminal, AgentActivityState.Started)
+            }
+        };
+
+        Assert.Equal(ActivityRowGlyphs.TerminalPrompt, message.ProcessGlyph);
+        Assert.Equal(ActivityRowGlyphs.TerminalPrompt, AgentActivitySummaryProjection.KindGlyph(AgentActivityKind.Terminal));
+        Assert.DoesNotContain("\uE756", GuiSource.Text("Models", "ChatMessageItem.ActivityDisplay.cs"), StringComparison.Ordinal);
+        var header = GuiSource.MethodBody(GuiSource.Text("Controls", "TurnProcessDisclosure.xaml.cs"), "UpdateHeader");
+        Assert.Contains("ActivityRowGlyphs.Apply(LeadingIcon, glyph", header, StringComparison.Ordinal);
     }
 
     [Fact]

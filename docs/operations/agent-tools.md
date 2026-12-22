@@ -1,7 +1,8 @@
 # Agent tools and truthful execution
 
 This document is the operating contract for Ru's in-process tool authority,
-session policy and headless Agent surfaces, updated 2026-10-31.
+session policy and headless Agent surfaces, updated 2026-12-22. It is also
+embedded read-only as the `agent-tools` document returned by the `help` tool.
 It distinguishes a Broker binding that can execute from a capability the model
 is actually allowed to select. Those states are not interchangeable.
 
@@ -14,6 +15,69 @@ This checkpoint includes declarative Skills, bounded headless terminal execution
 compaction. MCP servers the user
 declares in `~/.ru/mcp.json` are reached through one `mcp` tool (see
 [MCP servers](#mcp-servers)); connector libraries are not advertised Agent tools.
+
+## Tool reference
+
+This table is the short index of the 32 model-visible definitions. A tool appears
+in a run only when its profile, role and pin make it available; the sections below
+own the exact authority, approval, paging and failure rules.
+
+| Tool | Purpose | Key arguments |
+| --- | --- | --- |
+| `read` | Read one workspace file: text bytes, PDF/Office text, or an image when the model accepts images. | `path`; optional `offset`, `limit`, `pages` |
+| `list` | List one existing directory with entry metadata. | `path`; optional `max_entries` (default 512) |
+| `help` | Search or read Ru's five bundled offline documents. Never reads workspace files. | optional `query`, `doc_id`, `section`, `max_results` (at least one selector) |
+| `todo_write` | Replace the session task list; use it to plan and show progress. | `todos` (complete list; `content`, `status`) |
+| `grep` | Search workspace file contents with glob filter, regex, context lines and paged modes. | `query`; optional `path`, `file_glob`, `is_regex`, `case_sensitive`, `context_lines`, `output_mode`, `offset`, `max_results` |
+| `glob` | Find workspace files by name/path pattern. | `pattern`; optional `path`, `max_results` |
+| `web_search` | Public web search; snippets are previews, fetch sources before relying on them. | `query`; optional `max_results` |
+| `web_fetch` | Fetch one public URL as readable bounded text; page with `offset`. | `url`; optional `offset`, `limit` |
+| `skill` | Search skill metadata or load a named `SKILL.md` (untrusted guidance). | optional `name`, `query`, `expected_revision`, `expected_body_sha256` |
+| `ask_user` | Ask the user the one question only they can answer; the run parks for the reply. | `question`; optional `options` |
+| `mcp` | List the user's MCP servers/tools or call one MCP tool. | `op` (`list_servers`, `list_tools`, `call`); optional `server`, `tool`, `arguments` |
+| `computer` | Operate desktop apps in the background: inspect, click, type, wait, batch; not for websites. | `action` plus action-specific fields |
+| `agent_spawn` | Delegate a focused task to a new child in a private workspace copy. | `task` plus role/model options where offered |
+| `agent_send` | Send a follow-up to an owned subagent. | `agent_id`, `message` |
+| `agent_wait` | Wait for owned children without polling model calls. | `agent_ids`; optional `timeout_ms` |
+| `agent_cancel` | Cancel an owned or earlier-turn detached child and its active execution. | `agent_id` |
+| `agent_apply` | Apply one subagent result's file changes through guarded mutations. | `agent_id`, `result_version` |
+| `run_code` | Run bounded synchronous JavaScript that calls the tool SDK and returns selected JSON. | `code`; optional `timeout_ms` |
+| `apply_patch` | Apply a bounded unified diff to workspace files. | `patch` |
+| `read_file` | Read line-addressed text from one workspace file (up to 1,000 lines per call). | `path`; optional `start_line`, `line_count` |
+| `write_file` | Create a file or deliberately overwrite one after reading it. | `path`, `content`; optional `overwrite` |
+| `edit_file` | Replace exact strings in one file; no fuzzy matching. | `path`, `edits` (`old_string`, `new_string`, optional `expected_occurrences`) |
+| `file_delete` | Delete one workspace file through the reversible mutation log. | `path` |
+| `file_restore` | Restore a previous file change by recovery id. | `recovery_id` |
+| `powershell` | Run Windows PowerShell 5.1 command text in the workspace; use for pipelines/redirection. | `script`; optional working directory, timeout, background, network/purpose fields |
+| `run_process` | Run one executable with literal argv (no shell parsing). | `executable`; optional `arguments`, working directory, timeout, background, purpose fields |
+| `terminal_read` | Read or wait on retained output of a background task. | `execution_id`; optional `offset`, `limit`, `wait_ms` |
+| `terminal_stop` | Stop a running terminal task by execution id. | `execution_id` |
+| `advisor` | Consult the configured advisor; advertised only when the run is pinned for it. | optional `model`, `effort` (only values the user named) |
+| `browser` | Drive the locked-down browser: open, snapshots, click/type, evaluate, screenshots, batch. | `action` plus action-specific fields |
+| `goal` | Set, complete or clear the one durable session goal. | `action` (`set`, `complete`, `clear`); `objective` for `set` |
+| `present` | Show the user a workspace file as a presented artifact. | `path`; optional `description` |
+
+### Reading bundled documentation with `help`
+
+`help` searches the five documents embedded in the Host: `ru-overview`,
+`architecture`, `runtime`, `agent-tools` (this document) and `provider-catalog`.
+It reads only that snapshot and never workspace files or the network.
+
+- Pass `query` (1–256 characters) for ranked heading/body matches and excerpts.
+- Add `doc_id` to restrict results to one embedded document.
+- Pass `section` (1–160 characters) to match a heading: its full path, its final
+  segment after `>`, or a partial heading. Matching sections return their full
+  text in `content`; a `query` that exactly matches a heading also includes it.
+- With only `doc_id`, results are that document's opening sections with full
+  content. With neither `query` nor `section`, `doc_id` is required.
+- `max_results` is 1–5 (default 3). `excerpt` is at most 2,000 characters;
+  `truncated` is true when more matches exist, an excerpt was shortened, or the
+  64 KiB output bound removed trailing results. Every result carries `doc_id`,
+  `title`, `section` and `excerpt`; full-section results add `content`.
+
+Example calls: `{"query":"approval reasons"}`,
+`{"doc_id":"agent-tools","section":"Session goal"}`,
+`{"doc_id":"runtime"}`.
 
 ## Coding profiles
 
@@ -153,8 +217,11 @@ Returned JSON is fitted into 4 MiB, including escaping and metadata;
 `offset + bytes_read` continues a truncated Broker page. The Host adjusts
 `next_offset` to the visible page when model context clips it.
 `list` takes `path` with optional
-`max_entries` (1–2048, default 512); `help` takes `query` (1–256) with optional `max_results`
-(1–5) and searches the five bundled offline documents; `todo_write` replaces the
+`max_entries` (1–2048, default 512); `help` takes optional `query` (1–256),
+`doc_id` (one of the five embedded documents), `section` (1–160) and
+`max_results` (1–5, default 3), requiring at least one of `query`, `doc_id` or
+`section`; it searches the bundled offline documents and returns full `content`
+for section lookups; `todo_write` replaces the
 session task list (at most 64 rows of `content` plus a `status` of `pending`,
 `in_progress` or `completed`) and touches neither disk nor network. For a coding
 request with several explicit requirements, record each one as its own row before
@@ -648,13 +715,15 @@ mutation outcome stops later work until reconciliation. A model cannot claim
 success before durable receipts.
 
 Use the `help` tool when the user asks how Ru's own features, architecture,
-configuration, tools, providers, or operating boundaries work. It returns
-bounded excerpts from the five current bundled documents (`ru-overview`,
-`architecture`, `runtime`, `agent-tools`, and `provider-catalog`). Use runtime
-context or an advertised terminal tool for live machine, process, device, and
-workspace state. There is no second docs alias or fallback tool; the only
-model-visible bundled-help contract is `help` on tool
-`1.0.0`.
+configuration, tools, providers, or operating boundaries work. It searches the
+five current bundled documents (`ru-overview`, `architecture`, `runtime`,
+`agent-tools`, and `provider-catalog`) and returns bounded excerpts. Narrow with
+`doc_id`; add `section` — or query an exact heading — to receive the full matching
+section text in `content`; `doc_id` alone lists its opening sections. Excerpts
+never exceed 2,000 characters and the whole output is bounded to 64 KiB. Use
+runtime context or an advertised terminal tool for live machine, process,
+device, and workspace state. There is no second docs alias or fallback tool;
+the only model-visible bundled-help contract is `help` on tool `1.0.0`.
 
 ## One execution path
 

@@ -130,11 +130,17 @@ public sealed class AgentToolDefinitionCatalogTests
         Assert.Equal(1, list["max_entries"]!["minimum"]!.GetValue<int>());
         Assert.Equal(2048, list["max_entries"]!["maximum"]!.GetValue<int>());
 
-        // help keeps read op=help's argument shape.
+        // help accepts a search query or a direct document/section selector; the tool
+        // enforces the cross-field rule that at least one selector is present.
         var help = Properties("help");
-        Assert.Equal(["query"], Required("help"));
+        Assert.Empty(Required("help"));
+        Assert.Equal(["doc_id", "max_results", "query", "section"], help.Select(item => item.Key).OrderBy(key => key, StringComparer.Ordinal));
+        Assert.Equal(["ru-overview", "architecture", "runtime", "agent-tools", "provider-catalog"],
+            help["doc_id"]!["enum"]!.AsArray().Select(value => value!.GetValue<string>()));
         Assert.Equal(1, help["query"]!["minLength"]!.GetValue<int>());
         Assert.Equal(256, help["query"]!["maxLength"]!.GetValue<int>());
+        Assert.Equal(1, help["section"]!["minLength"]!.GetValue<int>());
+        Assert.Equal(160, help["section"]!["maxLength"]!.GetValue<int>());
         Assert.Equal(1, help["max_results"]!["minimum"]!.GetValue<int>());
         Assert.Equal(5, help["max_results"]!["maximum"]!.GetValue<int>());
 

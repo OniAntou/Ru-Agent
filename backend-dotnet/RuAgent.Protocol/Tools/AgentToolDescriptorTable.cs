@@ -42,7 +42,7 @@ public static class AgentToolDescriptorTable
             Risk = AgentToolRisk.Read, RequiresApproval = false, Adapter = AgentToolAdapter.Builtin, WorkspaceRequired = false,
             Access = AgentToolAccess.ReadOnly, MaxOutputBytes = null,
             PolicyFamily = null,
-            Description = "Search Ru's bundled offline documentation for product behavior, architecture, configuration, tools, providers, and operating boundaries. Returns stable document IDs and excerpts only; it never reads workspace files. Call it for questions about how Ru itself works or is configured, not about the user's code.",
+            Description = "Search Ru's bundled offline documentation for product behavior, architecture, configuration, tools, providers, and operating boundaries. Pass query for ranked excerpts, or doc_id and section to read a section's full text in content; doc_id alone lists that document's opening sections. Returns stable document IDs; it never reads workspace files. Call it for questions about how Ru itself works or is configured, not about the user's code.",
             InputSchema = AgentToolDefinitionCatalog.HelpDocsSchema,
             ExampleArguments = () => new JsonObject { ["query"] = "approval reasons" },
         },

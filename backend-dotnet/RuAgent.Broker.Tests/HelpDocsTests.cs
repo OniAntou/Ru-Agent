@@ -137,6 +137,99 @@ public sealed class HelpDocsTests
     }
 
     [Fact]
+    public void Section_selector_returns_the_full_matching_section()
+    {
+        var tool = HelpDocsTool.CreateDefault();
+
+        var output = tool.Execute(new JsonObject { ["doc_id"] = "agent-tools", ["section"] = "Session goal" });
+
+        var result = Assert.Single(output["results"]!.AsArray());
+        Assert.Equal("agent-tools", result!["doc_id"]!.GetValue<string>());
+        Assert.Equal("Session goal", result["section"]!.GetValue<string>());
+        Assert.Contains("The `goal` tool keeps one session goal", result["content"]!.GetValue<string>());
+        Assert.Equal("", output["query"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Child_heading_selector_matches_its_section_under_the_parent_heading()
+    {
+        var tool = HelpDocsTool.CreateDefault();
+
+        var output = tool.Execute(new JsonObject { ["doc_id"] = "agent-tools", ["section"] = "programmatic coding calls" });
+
+        var result = Assert.Single(output["results"]!.AsArray());
+        Assert.Equal("Coding profiles > Programmatic coding calls", result!["section"]!.GetValue<string>());
+        Assert.Contains("run_code", result["content"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Document_browse_returns_opening_sections_with_full_content_and_marks_more()
+    {
+        var tool = HelpDocsTool.CreateDefault();
+
+        var output = tool.Execute(new JsonObject { ["doc_id"] = "architecture", ["max_results"] = 2 });
+
+        var results = output["results"]!.AsArray();
+        Assert.Equal(2, results.Count);
+        Assert.All(results, result => Assert.NotNull(result!["content"]));
+        Assert.True(output["truncated"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Scoped_search_stays_in_the_document_and_an_exact_heading_query_returns_content()
+    {
+        var tool = HelpDocsTool.CreateDefault();
+
+        var scoped = tool.Execute(new JsonObject { ["query"] = "approval", ["doc_id"] = "agent-tools", ["max_results"] = 5 });
+        var scopedResults = scoped["results"]!.AsArray();
+        Assert.NotEmpty(scopedResults);
+        Assert.All(scopedResults, result => Assert.Equal("agent-tools", result!["doc_id"]!.GetValue<string>()));
+
+        var exact = tool.Execute(new JsonObject { ["query"] = "Session goal" });
+        var first = exact["results"]![0]!;
+        Assert.Equal("Session goal", first["section"]!.GetValue<string>());
+        Assert.Contains("The `goal` tool keeps one session goal", first["content"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Selector_validation_rejects_missing_unknown_and_blank_values()
+    {
+        var tool = HelpDocsTool.CreateDefault();
+
+        Assert.Contains("invalid_query", Assert.Throws<ArgumentException>(() => tool.Execute(new JsonObject())).Message);
+        Assert.Contains("invalid_doc_id", Assert.Throws<ArgumentException>(() =>
+            tool.Execute(new JsonObject { ["doc_id"] = "missing-doc" })).Message);
+        Assert.Contains("invalid_section", Assert.Throws<ArgumentException>(() =>
+            tool.Execute(new JsonObject { ["doc_id"] = "runtime", ["section"] = "   " })).Message);
+        Assert.Contains("invalid_section", Assert.Throws<ArgumentException>(() =>
+            tool.Execute(new JsonObject { ["doc_id"] = "runtime", ["section"] = new string('x', 161) })).Message);
+        Assert.Throws<ArgumentException>(() => tool.Execute(new JsonObject { ["query"] = "   " }));
+    }
+
+    [Fact]
+    public void Help_schema_document_ids_match_the_embedded_catalog()
+    {
+        var schema = RuAgent.Protocol.AgentToolDefinitionCatalog.Find("help", "1.0.0")!.InputSchema;
+        var ids = schema["properties"]!["doc_id"]!["enum"]!.AsArray().Select(value => value!.GetValue<string>()).ToArray();
+
+        Assert.Equal(BundledHelpDocsCatalog.DefaultSources.Select(source => source.DocumentId), ids);
+    }
+
+    [Fact]
+    public void Excerpt_searches_omit_content_and_full_document_browse_respects_the_output_cap()
+    {
+        var tool = HelpDocsTool.CreateDefault();
+
+        var excerpts = tool.Execute(new JsonObject { ["query"] = "approval reasons" });
+        Assert.NotEmpty(excerpts["results"]!.AsArray());
+        Assert.All(excerpts["results"]!.AsArray(), result => Assert.False(result!.AsObject().ContainsKey("content")));
+
+        var broad = tool.Execute(new JsonObject { ["doc_id"] = "agent-tools", ["max_results"] = 5 });
+        Assert.True(System.Text.Encoding.UTF8.GetByteCount(broad.ToJsonString()) <= HelpDocsTool.MaxOutputBytes);
+        Assert.True(broad["truncated"]!.GetValue<bool>());
+    }
+
+    [Fact]
     public void Tool_rejects_blank_query_and_out_of_range_max_results()
     {
         var tool = new HelpDocsTool(BundledHelpDocsCatalog.LoadDefault());

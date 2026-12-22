@@ -34,3 +34,13 @@ def test_current_tool_documentation_matches_the_catalog_and_profiles():
     assert f"Broker has {bindings} executable bindings" in tool_doc
     assert f"contain {current} definitions in `coding_v3` and {minimal} in `coding_v2`" in tool_doc
     assert f"catalog has {definitions} definitions and the Broker {bindings} bindings" in broker_doc
+
+
+def test_tool_reference_table_lists_every_catalog_definition_in_model_order():
+    descriptor = DESCRIPTOR.read_text(encoding="utf-8")
+    expected = re.findall(r'Ordinal = \d+, Id = "([^"]+)"', descriptor)
+    tool_doc = TOOL_DOC.read_text(encoding="utf-8")
+    reference = tool_doc.split("## Tool reference", 1)[1].split("## Coding profiles", 1)[0]
+    listed = re.findall(r"^\| `([^`]+)` \|", reference, re.MULTILINE)
+
+    assert listed == expected

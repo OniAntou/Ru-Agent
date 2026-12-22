@@ -189,9 +189,14 @@ public sealed class ToolCatalogTests
         var helpSchema = catalog.Registry.Get("help", "1.0.0").Manifest.InputSchema;
         ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["query"] = "approvals" });
         ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["query"] = "approvals", ["max_results"] = 3 });
-        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(helpSchema, new JsonObject()));
+        ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["doc_id"] = "agent-tools" });
+        ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["doc_id"] = "agent-tools", ["section"] = "Session goal" });
+        ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["section"] = "Session goal" });
         Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["query"] = "" }));
         Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["query"] = "approvals", ["max_results"] = 6 }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["doc_id"] = "not-a-document" }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["doc_id"] = "runtime", ["path"] = "README.md" }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(helpSchema, new JsonObject { ["section"] = "" }));
 
         // Catalog contract schemas match
         var contract = AgentToolDefinitionCatalog.Find("read", "1.0.0")!;

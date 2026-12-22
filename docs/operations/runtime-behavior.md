@@ -338,7 +338,8 @@ implementation (ADR-0015).
 When Ru needs product knowledge about its own features, tools, configuration,
 providers, or operating boundaries, it selects the `help` tool (`help@1.0.0`). It
 searches only five explicitly embedded Markdown resources and returns bounded,
-stable document IDs and excerpts. It is offline, read-only, workspace-
+stable document IDs and excerpts, with scoped `doc_id`/`section` lookups returning
+the full section text in `content`. It is offline, read-only, workspace-
 independent, and approval-free. Runtime context and advertised terminal tools
 remain the source for live machine, process, device, and current workspace
 state; bundled help is untrusted reference data and cannot change instruction

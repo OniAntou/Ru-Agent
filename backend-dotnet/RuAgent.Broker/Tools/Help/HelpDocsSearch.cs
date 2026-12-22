@@ -1,5 +1,5 @@
-using System.Text;
 using System.Text.RegularExpressions;
+using System.Text;
 
 namespace RuAgent.Broker.Tools.Help;
 
@@ -8,10 +8,12 @@ public sealed record HelpDocsSearchResult(
     string Title,
     string Section,
     string Excerpt,
-    bool WasExcerptTruncated);
+    bool WasExcerptTruncated,
+    string? Content = null);
 
 public sealed class HelpDocsSearch
 {
+    private const int MaxExcerptChars = 2_000;
     private static readonly Regex TokenPattern = new("[\\p{L}\\p{N}]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private readonly IReadOnlyList<BundledHelpSection> _sections;
 
@@ -19,14 +21,61 @@ public sealed class HelpDocsSearch
     {
         ArgumentNullException.ThrowIfNull(catalog);
         _sections = catalog.Sections;
+        DocumentIds = _sections.Select(section => section.DocumentId).Distinct(StringComparer.Ordinal).ToArray();
     }
 
-    public IReadOnlyList<HelpDocsSearchResult> Search(string query, int maxResults, out bool moreResults)
+    /// <summary>Bundled document ids in catalog order, for selector validation and guidance.</summary>
+    public IReadOnlyList<string> DocumentIds { get; }
+
+    public IReadOnlyList<HelpDocsSearchResult> Search(string query, int maxResults, out bool moreResults) =>
+        Search(query, maxResults, documentId: null, section: null, out moreResults);
+
+    /// <summary>
+    /// Ranks matching sections, optionally narrowed to one document or heading. A call
+    /// without query text returns the selected sections in document order with their full
+    /// text; a section selector or an exact heading query also includes full content so
+    /// the caller does not have to recover the rest of a 2,000-character excerpt.
+    /// </summary>
+    public IReadOnlyList<HelpDocsSearchResult> Search(
+        string? query,
+        int maxResults,
+        string? documentId,
+        string? section,
+        out bool moreResults)
     {
-        var normalizedQuery = Normalize(query);
+        if (maxResults < 1)
+        {
+            moreResults = false;
+            return [];
+        }
+
+        var normalizedQuery = Normalize(query ?? string.Empty);
         var queryTokens = Tokens(normalizedQuery).Distinct(StringComparer.Ordinal).ToArray();
-        var candidates = _sections
-            .Select(section => Rank(section, normalizedQuery, queryTokens))
+        IEnumerable<BundledHelpSection> scoped = _sections;
+        if (!string.IsNullOrWhiteSpace(documentId))
+        {
+            scoped = scoped.Where(item => string.Equals(item.DocumentId, documentId, StringComparison.Ordinal));
+        }
+
+        if (!string.IsNullOrWhiteSpace(section))
+        {
+            scoped = SelectSectionMatches(scoped, NormalizeHeading(section));
+        }
+
+        var candidates = scoped.ToArray();
+        if (queryTokens.Length == 0)
+        {
+            moreResults = candidates.Length > maxResults;
+            return candidates
+                .OrderBy(item => item.DocumentOrdinal)
+                .ThenBy(item => item.SectionOrdinal)
+                .Take(maxResults)
+                .Select(item => ToResult(item, normalizedQuery, queryTokens, headingPhrase: false, includeContent: true))
+                .ToArray();
+        }
+
+        var ranked = candidates
+            .Select(item => Rank(item, normalizedQuery, queryTokens))
             .Where(item => item is not null)
             .Select(item => item!)
             .OrderByDescending(item => item.HeadingPhrase)
@@ -37,16 +86,72 @@ public sealed class HelpDocsSearch
             .ThenBy(item => item.Section.SectionOrdinal)
             .ToArray();
 
-        moreResults = candidates.Length > maxResults;
-        return candidates
+        moreResults = ranked.Length > maxResults;
+        var normalizedSelector = NormalizeHeading(query ?? string.Empty);
+        return ranked
             .Take(maxResults)
-            .Select(item => new HelpDocsSearchResult(
-                item.Section.DocumentId,
-                item.Section.Title,
-                item.Section.Section,
-                Excerpt(item.Section.Text, normalizedQuery, queryTokens, item.HeadingPhrase, out var truncated),
-                truncated))
+            .Select(item =>
+            {
+                var includeContent = !string.IsNullOrWhiteSpace(section)
+                    || HeadingExact(item.Section, normalizedSelector);
+                return ToResult(item.Section, normalizedQuery, queryTokens, item.HeadingPhrase, includeContent);
+            })
             .ToArray();
+    }
+
+    private static HelpDocsSearchResult ToResult(
+        BundledHelpSection section,
+        string normalizedQuery,
+        IReadOnlyList<string> queryTokens,
+        bool headingPhrase,
+        bool includeContent)
+    {
+        var excerpt = Excerpt(section.Text, normalizedQuery, queryTokens, headingPhrase, out var truncated);
+        return new(
+            section.DocumentId,
+            section.Title,
+            section.Section,
+            excerpt,
+            truncated,
+            includeContent ? section.Text : null);
+    }
+
+    private static IReadOnlyList<BundledHelpSection> SelectSectionMatches(
+        IEnumerable<BundledHelpSection> sections,
+        string normalizedSelector)
+    {
+        var all = sections.ToArray();
+        var exact = all.Where(item => HeadingExact(item, normalizedSelector)).ToArray();
+        if (exact.Length > 0)
+        {
+            return exact;
+        }
+
+        var tokens = Tokens(normalizedSelector).Distinct(StringComparer.Ordinal).ToArray();
+        return all.Where(item =>
+        {
+            var heading = NormalizeHeading(item.Section);
+            return heading.Contains(normalizedSelector, StringComparison.Ordinal)
+                || (tokens.Length > 0 && tokens.All(token => heading.Contains(token, StringComparison.Ordinal)));
+        }).ToArray();
+    }
+
+    private static bool HeadingExact(BundledHelpSection section, string normalizedSelector)
+    {
+        var full = NormalizeHeading(section.Section);
+        if (full.Length == 0 || normalizedSelector.Length == 0)
+        {
+            return false;
+        }
+
+        if (string.Equals(full, normalizedSelector, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var separator = full.LastIndexOf('>');
+        return separator >= 0
+            && string.Equals(full[(separator + 1)..].Trim(), normalizedSelector, StringComparison.Ordinal);
     }
 
     private static Ranked? Rank(BundledHelpSection section, string query, IReadOnlyList<string> tokens)
@@ -69,7 +174,7 @@ public sealed class HelpDocsSearch
         bool headingPhrase,
         out bool truncated)
     {
-        const int maxChars = 2_000;
+        const int maxChars = MaxExcerptChars;
         truncated = false;
         if (text.Length <= maxChars)
         {
@@ -77,7 +182,7 @@ public sealed class HelpDocsSearch
         }
 
         var index = 0;
-        if (!headingPhrase)
+        if (!headingPhrase && query.Length > 0)
         {
             var normalized = Normalize(text);
             index = normalized.IndexOf(query, StringComparison.Ordinal);
@@ -120,6 +225,9 @@ public sealed class HelpDocsSearch
     }
 
     private static string Normalize(string value) => value.Normalize(NormalizationForm.FormKC).ToUpperInvariant();
+
+    private static string NormalizeHeading(string value) =>
+        string.Join(' ', Normalize(value).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static IEnumerable<string> Tokens(string value) => TokenPattern.Matches(value).Select(match => match.Value);
 

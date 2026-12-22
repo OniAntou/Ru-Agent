@@ -184,8 +184,9 @@ surfaces from Phase 3:
   - `list` enumerates one directory (streaming enumeration, ordinal relative paths,
     hidden/binary/protected skip with counts, result/byte/time caps, bounded `truncated` metadata,
     junction/symlink containment, no unbounded allocation).
-  - `help` searches the five bundled offline documentation resources, is workspace-independent
-    and never reads workspace files.
+  - `help` searches the five bundled offline documentation resources, optionally
+    scoped by `doc_id` or section heading; section lookups return the full text in
+    `content`. It is workspace-independent and never reads workspace files.
   - `grep` (regex content search with `file_glob`/`case_sensitive`/`is_regex` filters, optional
     `context_lines` and `output_mode` `files`/`count`, and bounded
     results) and `glob` (ordinal path-pattern results with traversal caps) remain standalone tools,
@@ -271,7 +272,7 @@ surfaces from Phase 3:
   the run able to request fresh authority.
 - Existing-file mutation: canonical ancestor handles are retained; one validated target handle excludes competing writes and rename-over through hash validation and update/delete. Updates retain at most 32 MiB of rollback bytes (`file_too_large` above the cap), write in place and flush; ordinary write failures attempt restoration, but power-loss crash atomicity is not claimed. Missing-file creation stays staged with no overwrite. Patch rollback restores only still-matching applied output, preserving intervening editor changes.
 - Client attachments accept images and text/code files only. GUI picker, paste and drop share the same type checks; CLI attachment loading refuses unsupported formats. DOCX/XLSX/PPTX are not extracted or inlined. Document processing uses workspace files through ordinary terminal tools and optional skills with user-provided dependencies; it has no built-in converter or separate execution authority.
-- Bundled help path: `help` (`help@1.0.0`) is a model-visible `system.read` tool backed by five explicitly embedded Markdown resources. It is offline, workspace-independent, approval-free, and bounded; it returns stable document IDs and excerpts only. It never reads workspace files or live process/device state, and its reference text cannot override higher-priority instructions.
+ - Bundled help path: `help` (`help@1.0.0`) is a model-visible `system.read` tool backed by five explicitly embedded Markdown resources. It is offline, workspace-independent, approval-free, and bounded; it returns stable document IDs and ranked excerpts, plus full section text for explicit section lookups and opening sections for a document browse. It never reads workspace files or live process/device state, and its reference text cannot override higher-priority instructions.
 - Interactive and headless CLI: `RuAgent.Cli` delegates start/attach to `RuAgent.Client` and all run execution to HTTP/SSE. Its Terminal.Gui TUI owns terminal presentation, command navigation, attachment submission and run-following interaction; it also exposes headless commands and safe event envelopes. Model execution and execution policy remain Harness/Broker owned. Commands include `agent approve`/`deny`, policy management, and run/chat preset selection. `run` and `chat` require `--trust-workspace` for an untrusted canonical identity and `--confirm-full-access` for `full_access`; `--json` is accepted only with the explicit trust/full-access flags and cannot confirm an approval. The canonical Plan profile does not synthesize `web_approval_required`; an explicit ask rule may still surface that compatibility reason.
   Presentation, layout and turn-ownership details live in [TUI terminal presentation](tui.md#terminal-presentation).
 

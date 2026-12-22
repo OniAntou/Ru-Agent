@@ -159,7 +159,21 @@ public static partial class AgentToolDefinitionCatalog
     ];
     internal static JsonObject FileListSchema() => ObjectSchema(properties: [("path", StringSchema()), ("max_entries", IntegerSchema(1, 2048))]);
     internal static JsonObject FileReadSchema() => ObjectSchema(["path"], [("path", StringSchema()), ("offset", IntegerSchema(0)), ("limit", IntegerSchema(1, 4 * 1024 * 1024)), ("pages", StringSchema(maxLength: 32))]);
-    internal static JsonObject HelpDocsSchema() => ObjectSchema(["query"], [("query", StringSchema(minLength: 1, maxLength: 256)), ("max_results", IntegerSchema(1, 5))]);
+    /// <summary>
+    /// The help tool's argument shapes: full-text search, optionally narrowed to one
+    /// document or heading; or a direct section lookup. Every field is optional so a
+    /// section heading or document id can be supplied without a query; the tool
+    /// rejects a call that supplies none of query, doc_id and section.
+    /// </summary>
+    internal static JsonObject HelpDocsSchema() => ObjectSchema([],
+        ("query", WithDescription(StringSchema(minLength: 1, maxLength: 256),
+            "Keywords to search for, or an exact section heading when doc_id is supplied. Required unless section or doc_id is supplied.")),
+        ("doc_id", WithDescription(EnumSchema("ru-overview", "architecture", "runtime", "agent-tools", "provider-catalog"),
+            "Optional: restrict results to one bundled document.")),
+        ("section", WithDescription(StringSchema(minLength: 1, maxLength: 160),
+            "Optional: exact or partial section heading; matching sections return their full text in content.")),
+        ("max_results", WithDescription(IntegerSchema(1, 5),
+            "Optional: maximum results to return, 1-5 (default 3).")));
 
     // The catalog declares its own bounds, as every other schema here does. Sharing the
     // activity wire's constants would tie the model-visible contract to a display

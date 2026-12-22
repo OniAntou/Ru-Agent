@@ -17,7 +17,7 @@ public sealed class ActivityChevronHoverSourceContractTests
     {
         var document = GuiSource.Xml("Views", "ChatView.xaml");
 
-        foreach (var name in new[] { "ThinkingToggle", "EditPreviewToggle" })
+        foreach (var name in new[] { "ThinkingToggle", "EditPreviewToggle", "FeedGroupToggle" })
         {
             var toggle = GuiSource.Require(document, name);
             Assert.Equal("OnActivityTogglePointerEntered", GuiSource.AttributeValue(toggle, "PointerEntered"));
@@ -35,7 +35,7 @@ public sealed class ActivityChevronHoverSourceContractTests
                     .Contains("ChevronGlyph", StringComparison.Ordinal))
             .ToList();
 
-        Assert.Equal(2, chevrons.Count);
+        Assert.Equal(3, chevrons.Count);
 
         // Hidden by collapsing the glyph, never by dimming a muted brush further, and the box
         // it sits in keeps its width so the label beside it does not jump when it appears.
@@ -63,6 +63,7 @@ public sealed class ActivityChevronHoverSourceContractTests
         Assert.Contains("IsInsideToggle", tapped, StringComparison.Ordinal);
         Assert.Contains("IsEditPreviewExpanded", tapped, StringComparison.Ordinal);
         Assert.Contains("IsThinkingExpanded", tapped, StringComparison.Ordinal);
+        Assert.Contains("IsFeedGroupExpanded", tapped, StringComparison.Ordinal);
     }
 
     [Fact]

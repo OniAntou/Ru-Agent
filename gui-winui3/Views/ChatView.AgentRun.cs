@@ -775,7 +775,11 @@ namespace RuApp.Views
                 return;
             }
 
-            if (item.ShowRowDetailToggle)
+            if (item.IsFeedGrouped)
+            {
+                item.IsFeedGroupExpanded = !item.IsFeedGroupExpanded;
+            }
+            else if (item.ShowRowDetailToggle)
             {
                 item.IsEditPreviewExpanded = !item.IsEditPreviewExpanded;
             }

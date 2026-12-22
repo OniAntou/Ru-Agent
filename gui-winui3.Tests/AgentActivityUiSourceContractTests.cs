@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using RuAgent.Client;
 using RuAgent.Protocol.Harness;
 using RuApp.Models;
+using RuApp.Services;
 using RuApp.Views;
 using Xunit;
 
@@ -95,7 +96,7 @@ public sealed class AgentActivityUiSourceContractTests
 
         // Subject and numbers are read from the item by the tail, never from raw payload.
         Assert.Contains(template.Descendants(), element => element.Name.LocalName == "ActivityRowTail");
-        Assert.Equal(3, template.Descendants().Count(element => element.Name.LocalName == "ActivityRowGlyph"));
+        Assert.Equal(5, template.Descendants().Count(element => element.Name.LocalName == "ActivityRowGlyph"));
 
         // The pill is words only. It used to open with a document glyph, which said
         // nothing the file name beside it did not — and it was the one mark the row
@@ -132,6 +133,47 @@ public sealed class AgentActivityUiSourceContractTests
         Assert.True(Binds(template, "TerminalPanelText"));
         Assert.True(Binds(template, "ShowTerminalOutput"));
         Assert.True(Binds(template, "ShowRowDetailToggle"));
+
+        // A group summary row unfolds its original read/list rows in an inset list.
+        Assert.True(Binds(template, "ShowFeedGroupToggle"));
+        Assert.True(Binds(template, "IsFeedGroupExpanded"));
+        Assert.True(Binds(template, "ShowFeedGroupDetails"));
+        Assert.True(Binds(template, "FeedGroupDetails"));
+        Assert.True(Binds(template, "FeedGroupToggleLabel"));
+    }
+
+    [Fact]
+    public void A_group_summary_row_opens_its_rows_with_their_original_icons()
+    {
+        var template = ActivityTemplate();
+        var toggle = GuiSource.Require(template.Document!, "FeedGroupToggle");
+        Assert.Equal("ToggleButton", toggle.Name.LocalName);
+        Assert.Equal("OnActivityTogglePointerEntered", GuiSource.AttributeValue(toggle, "PointerEntered"));
+        Assert.Equal("OnActivityTogglePointerExited", GuiSource.AttributeValue(toggle, "PointerExited"));
+        Assert.Equal("OnActivityToggleGotFocus", GuiSource.AttributeValue(toggle, "GotFocus"));
+        Assert.Equal("OnActivityToggleLostFocus", GuiSource.AttributeValue(toggle, "LostFocus"));
+        Assert.Equal("{x:Bind ShowFeedGroupToggle, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}",
+            GuiSource.AttributeValue(toggle, "Visibility"));
+        Assert.Equal("{x:Bind IsFeedGroupExpanded, Mode=TwoWay}", GuiSource.AttributeValue(toggle, "IsChecked"));
+        Assert.Equal("{x:Bind FeedGroupToggleLabel, Mode=OneWay}",
+            GuiSource.AttributeValue(toggle, "AutomationProperties.Name"));
+
+        var detailsHost = GuiSource.Require(template.Document!, "FeedGroupDetailsHost");
+        Assert.Equal("1", GuiSource.AttributeValue(detailsHost, "Grid.Row"));
+        Assert.Equal("{x:Bind ShowFeedGroupDetails, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}",
+            GuiSource.AttributeValue(detailsHost, "Visibility"));
+        Assert.Contains(detailsHost.Descendants(), element =>
+            GuiSource.AttributeValue(element, "ItemsSource") == "{x:Bind FeedGroupDetails, Mode=OneWay}");
+        Assert.Contains(detailsHost.Descendants(), element =>
+            element.Name.LocalName == "DataTemplate"
+            && element.Attribute(GuiSource.Xaml + "DataType")?.Value == "models:AgentActivityFeedGroupDetail");
+        // Each opened line carries the glyph of the original activity it names.
+        Assert.Contains(detailsHost.Descendants(), element =>
+            element.Name.LocalName == "ActivityRowGlyph"
+            && GuiSource.AttributeValue(element, "Item") == "{x:Bind Source}");
+        Assert.Contains(detailsHost.Descendants(), element =>
+            element.Name.LocalName == "TextBlock"
+            && GuiSource.AttributeValue(element, "Text") == "{x:Bind DisplayText}");
     }
 
     [Fact]
@@ -151,6 +193,14 @@ public sealed class AgentActivityUiSourceContractTests
         Assert.Equal(
             "AgentActivityText",
             ChatView.ActivityLabelElementName(Item(AgentActivityState.Started)));
+
+        var grouped = new List<AgentActivityItem>
+        {
+            Item(AgentActivityState.Completed, fileName: "a.cs", toolDisplay: "View"),
+            Item(AgentActivityState.Completed, fileName: "b.cs", toolDisplay: "View"),
+        };
+        AgentActivityGrouper.Reconcile(grouped);
+        Assert.Equal("FeedGroupLabel", ChatView.ActivityLabelElementName(grouped[0]));
     }
 
     [Fact]
@@ -160,7 +210,7 @@ public sealed class AgentActivityUiSourceContractTests
         // search by grid column, which broke silently when the header was
         // restructured and every Thinking row went static with no error.
         var template = ActivityTemplate();
-        foreach (var name in new[] { "AgentActivityText", "ThinkingLabel", "EditPreviewLabel", "ThinkingPreviewLine" })
+        foreach (var name in new[] { "AgentActivityText", "ThinkingLabel", "EditPreviewLabel", "FeedGroupLabel", "ThinkingPreviewLine" })
         {
             Assert.Contains(
                 template.Descendants(),
@@ -177,7 +227,7 @@ public sealed class AgentActivityUiSourceContractTests
         // metadata: its labels keep the ink color at the message's own size,
         // and stay regular weight so the message remains the visual focus.
         var template = ActivityTemplate();
-        foreach (var name in new[] { "AgentActivityText", "ThinkingLabel", "EditPreviewLabel" })
+        foreach (var name in new[] { "AgentActivityText", "ThinkingLabel", "EditPreviewLabel", "FeedGroupLabel" })
         {
             var label = template.Descendants().First(element =>
                 element.Name.LocalName == "TextBlock"
@@ -626,12 +676,13 @@ public sealed class AgentActivityUiSourceContractTests
         AgentActivityState state,
         string? detail = null,
         string? toolDisplay = null,
-        AgentActivityKind kind = AgentActivityKind.Analyze) =>
+        AgentActivityKind kind = AgentActivityKind.Analyze,
+        string? fileName = "ChatView.xaml.cs") =>
         new(new AgentActivityModel(
             "act_11111111111111111111111111111111",
             kind,
             state,
-            FileName: "ChatView.xaml.cs",
+            FileName: fileName,
             LineStart: 1,
             LineEnd: 2,
             Symbol: null,

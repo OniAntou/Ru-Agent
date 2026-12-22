@@ -337,6 +337,44 @@
                            </StackPanel>
                        </ToggleButton>
                       <!--
+                        A grouped run of reads or lists is one summary line. Its
+                        header is the fold toggle; the inset list below names every
+                        original row, folded until the reader opens it.
+                      -->
+                      <ToggleButton Grid.Column="0"
+                                    x:Name="FeedGroupToggle"
+                                    Visibility="{x:Bind ShowFeedGroupToggle, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    IsChecked="{x:Bind IsFeedGroupExpanded, Mode=TwoWay}"
+                                    Style="{StaticResource RowDetailToggleStyle}"
+                                    VerticalAlignment="Center"
+                                    PointerEntered="OnActivityTogglePointerEntered"
+                                    PointerExited="OnActivityTogglePointerExited"
+                                    GotFocus="OnActivityToggleGotFocus"
+                                    LostFocus="OnActivityToggleLostFocus"
+                                    AutomationProperties.Name="{x:Bind FeedGroupToggleLabel, Mode=OneWay}">
+                          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                              <Grid Width="14" VerticalAlignment="Center">
+                                  <FontIcon Glyph="{x:Bind FeedGroupChevronGlyph, Mode=OneWay}"
+                                            FontFamily="Segoe MDL2 Assets"
+                                            FontSize="{StaticResource RuFontSize12}"
+                                            Visibility="Collapsed"
+                                            Foreground="{StaticResource RuMutedBrush}"
+                                            VerticalAlignment="Center" />
+                              </Grid>
+                              <controls:ActivityRowGlyph Item="{x:Bind}" />
+                              <TextBlock x:Name="FeedGroupLabel"
+                                         Text="{x:Bind RowVerb, Mode=OneWay}"
+                                         FontFamily="{StaticResource RuUiFontFamily}"
+                                         Foreground="{StaticResource RuInkBrush}"
+                                         TextWrapping="NoWrap"
+                                         TextTrimming="CharacterEllipsis"
+                                         MaxLines="1"
+                                         MaxWidth="240"
+                                         ToolTipService.ToolTip="{x:Bind DisplayTooltip, Mode=OneWay}"
+                                         VerticalAlignment="Center" />
+                          </StackPanel>
+                      </ToggleButton>
+                      <!--
                         Everything after the verb: the subject it acted on, then the
                         numbers (range, results, time), the line delta and a failing
                         exit code. One line; only the subject trims.
@@ -395,6 +433,47 @@
                                          AutomationProperties.Name="Show more of this thinking"
                                          Visibility="{x:Bind HasMoreThinking, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                     </StackPanel>
+                </Border>
+                <!--
+                  An opened read/list group lists every original row with its own
+                  kind glyph under the summary, in the same inset the thinking
+                  block uses. Folded by default; clicking the summary line or its
+                  chevron closes it again.
+                -->
+                <Border Grid.Row="1"
+                        x:Name="FeedGroupDetailsHost"
+                        Visibility="{x:Bind ShowFeedGroupDetails, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        Background="{StaticResource RuBackdropInsetBrush}"
+                        CornerRadius="{StaticResource AppCardCornerRadius}"
+                        Padding="12,8"
+                        Margin="0,6,0,0"
+                        HorizontalAlignment="Stretch">
+                    <ItemsControl ItemsSource="{x:Bind FeedGroupDetails, Mode=OneWay}"
+                                  AutomationProperties.Name="Grouped activity details">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Vertical" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:AgentActivityFeedGroupDetail">
+                                <Grid Margin="0,2" ColumnDefinitions="Auto,*" ColumnSpacing="6"
+                                      HorizontalAlignment="Stretch">
+                                    <controls:ActivityRowGlyph Item="{x:Bind Source}" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{x:Bind DisplayText}"
+                                               ToolTipService.ToolTip="{x:Bind DisplayText}"
+                                               FontFamily="{StaticResource RuUiFontFamily}"
+                                               FontSize="{StaticResource RuFontSize12_5}"
+                                               Foreground="{StaticResource RuMutedBrush}"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"
+                                               MaxLines="1"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </Border>
                   <controls:FileEditPreviewControl x:Name="RowEditPreview" x:Load="{x:Bind LoadEditPreview, Mode=OneWay}"
                                                     Grid.Row="2"

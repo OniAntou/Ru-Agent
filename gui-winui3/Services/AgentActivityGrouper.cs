@@ -10,6 +10,11 @@ namespace RuApp.Services;
 ///   while the model worked, unlike Codex/OpenCode.
 /// - Consecutive identical completed rows (same kind and target) keep the
 ///   last one.
+/// - Consecutive completed reads (or lists) of different targets keep one
+///   summary row at the first row ("Read 3 files", "Listed 2 folders"), hide
+///   the following rows and carry their original lines as expandable details.
+///   Running, waiting, failed and image-bearing rows stay visible and break
+///   the run.
 /// - A long run of screenshots (computer use takes one per step) keeps only the
 ///   newest at card size; the older ones draw as one compact line each.
 /// Running, waiting and failed rows are never collapsed.
@@ -33,6 +38,9 @@ internal static class AgentActivityGrouper
         var durations = new int[items.Count];
         var repeated = new bool[items.Count];
         var compact = new bool[items.Count];
+        var groupKinds = new AgentActivityFeedGroupKind[items.Count];
+        var groupCounts = new int[items.Count];
+        var groupDetails = new List<AgentActivityFeedGroupDetail>?[items.Count];
         for (int i = 0; i < items.Count; i++)
         {
             // Narration is the model's own sentence, and the same sentence
@@ -41,6 +49,7 @@ internal static class AgentActivityGrouper
             visible[i] = items[i].Kind != AgentActivityKind.Narration;
         }
 
+        CollapseConsecutiveReadsAndLists(items, visible, durations, groupKinds, groupCounts, groupDetails);
         CollapseIdenticalCompleted(items, visible, durations, repeated);
         CompactOlderScreenshots(items, visible, compact);
         // Publish only final derived values. Resetting bindings first briefly
@@ -49,6 +58,11 @@ internal static class AgentActivityGrouper
         {
             items[i].IsVisibleInFeed = visible[i];
             items[i].CollapsedDurationMs = durations[i];
+            // Publish the final membership in one pass: a row leaving a group clears
+            // its summary only after its visibility is settled.
+            items[i].SetFeedGroup(visible[i] ? groupKinds[i] : AgentActivityFeedGroupKind.None,
+                visible[i] ? groupCounts[i] : 0,
+                visible[i] ? groupDetails[i] : null);
             items[i].SetDetailRepeated(repeated[i]);
             items[i].SetToolImageCompact(compact[i]);
         }
@@ -99,6 +113,88 @@ internal static class AgentActivityGrouper
             item.SettleInterruptedRun();
         }
     }
+
+    /// <summary>
+    /// Folds a run of consecutive completed read rows (or list rows) into its first
+    /// row, which stays the stable header when more rows join. The count is distinct
+    /// targets: reading the same file twice counts once, and a row without a target
+    /// name counts as its own. The original lines become the expandable details. A
+    /// one-target run falls through to the identical-row collapse; image rows are
+    /// content and never fold.
+    /// </summary>
+    private static void CollapseConsecutiveReadsAndLists(
+        IList<AgentActivityItem> items, bool[] visible, int[] durations,
+        AgentActivityFeedGroupKind[] groupKinds, int[] groupCounts,
+        List<AgentActivityFeedGroupDetail>?[] groupDetails)
+    {
+        int index = 0;
+        while (index < items.Count)
+        {
+            var kind = GroupKindFor(items[index]);
+            if (kind == AgentActivityFeedGroupKind.None || !CanJoinGroup(items[index], visible[index]))
+            {
+                index++;
+                continue;
+            }
+
+            int start = index;
+            var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (index < items.Count
+                && GroupKindFor(items[index]) == kind
+                && CanJoinGroup(items[index], visible[index]))
+            {
+                identities.Add(GroupIdentity(items[index]));
+                index++;
+            }
+
+            int end = index - 1;
+            if (end - start + 1 < 2 || identities.Count < 2)
+            {
+                continue;
+            }
+
+            var details = new List<AgentActivityFeedGroupDetail>(end - start + 1);
+            for (int member = start; member <= end; member++)
+            {
+                details.Add(items[member].BuildFeedGroupDetail());
+            }
+
+            for (int member = start + 1; member <= end; member++)
+            {
+                durations[start] += (items[member].DurationMs ?? 0) + durations[member];
+                visible[member] = false;
+            }
+
+            groupKinds[start] = kind;
+            groupCounts[start] = identities.Count;
+            groupDetails[start] = details;
+        }
+    }
+
+    private static bool CanJoinGroup(AgentActivityItem item, bool visible) =>
+        visible
+        && item.State == AgentActivityState.Completed
+        && item.ImagePayloadId is null;
+
+    /// <summary>
+    /// The read/list families the separate summary already recognizes: regular
+    /// reads (including legacy Explore rows that name a file), tool lists and
+    /// legacy unnamed Explore rows. Help-docs and glob searches stay their own rows.
+    /// </summary>
+    private static AgentActivityFeedGroupKind GroupKindFor(AgentActivityItem item) => item.Kind switch
+    {
+        AgentActivityKind.Analyze when item.ToolDisplay != "Docs" => AgentActivityFeedGroupKind.Read,
+        AgentActivityKind.Explore when item.ToolDisplay == "List" => AgentActivityFeedGroupKind.List,
+        AgentActivityKind.Explore when item.ToolDisplay == "Glob" => AgentActivityFeedGroupKind.None,
+        AgentActivityKind.Explore when !string.IsNullOrWhiteSpace(item.FileName) => AgentActivityFeedGroupKind.Read,
+        AgentActivityKind.Explore => AgentActivityFeedGroupKind.List,
+        _ => AgentActivityFeedGroupKind.None,
+    };
+
+    private static string GroupIdentity(AgentActivityItem item) =>
+        !string.IsNullOrWhiteSpace(item.FileName)
+            ? "file:" + item.FileName!.Trim()
+            : "activity:" + item.ActivityId;
 
     private static void CollapseIdenticalCompleted(
         IList<AgentActivityItem> items, bool[] visible, int[] durations, bool[] repeated)

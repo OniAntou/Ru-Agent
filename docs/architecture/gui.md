@@ -303,6 +303,24 @@ subject trims, to whatever width the other parts leave of the header's remaining
 size, sets them apart. `ChatMessageItem.UpdateActivityGaps` gives each displayed prose
 slice 12px on the side where an activity row sits.
 
+Consecutive completed `read` rows or `list` rows fold into their first row, which
+reads `Read 3 files` or `Listed 2 folders` instead of repeating one row per target.
+`AgentActivityGrouper.Reconcile` hides the following rows (they keep their data and
+wording for history and rebuilds), counts distinct target names in the run (a row
+without a name counts once, so reading one file twice reads `Read 1 file`) and folds
+their durations into the first row. Reads and lists group separately; a run of one
+distinct target falls through to the existing identical-row collapse. Running,
+waiting and failed rows, rows carrying a tool image, `help` docs and `glob`
+searches stay visible and break the run. The first row stays the group header when
+more rows join and carries every original row as `FeedGroupDetails` (each with its
+source row, ungrouped verb, subject and metadata, e.g. `Read a.cs · L1–20`). The
+group is folded by default: its `FeedGroupToggle` or a tap on the header line opens
+an inset list of all original rows, each drawn with its original activity glyph
+(`ActivityRowGlyph`), including repeated targets and the header's own row. The open
+state survives more rows joining and clears when the group dissolves (or the
+transcript is rebuilt). The group is derived on every reconcile, so a run that
+stops being consecutive clears its header back to its own row.
+
 Rows the live feed watched happen also move and keep time
 (`AgentActivityItem.Live.cs`). Only `AgentActivityFeedPresenter` marks a row as
 watched: it records when the row arrived and, when the feed saw it start running,

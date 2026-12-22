@@ -5,6 +5,14 @@ using RuAgent.Protocol.Harness;
 
 namespace RuApp.Models;
 
+/// <summary>What a collapsed run of consecutive completed rows reads as.</summary>
+internal enum AgentActivityFeedGroupKind
+{
+    None,
+    Read,
+    List,
+}
+
 public sealed partial class AgentActivityItem : INotifyPropertyChanged
 {
     private AgentActivityKind _kind;
@@ -145,6 +153,148 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
     }
 
     private bool _detailRepeats;
+    private AgentActivityFeedGroupKind _feedGroupKind;
+    private int _feedGroupCount;
+    private IReadOnlyList<AgentActivityFeedGroupDetail> _feedGroupDetails = Array.Empty<AgentActivityFeedGroupDetail>();
+    private bool _isFeedGroupExpanded;
+
+    /// <summary>True when this row stands in for a run of read or list rows.</summary>
+    internal bool IsFeedGrouped => _feedGroupKind != AgentActivityFeedGroupKind.None && _feedGroupCount > 0;
+
+    /// <summary>Whether the group header replaces this row's plain header with a fold toggle.</summary>
+    public bool ShowFeedGroupToggle => IsFeedGrouped;
+
+    /// <summary>The original row lines an expanded group lists under its summary.</summary>
+    public IReadOnlyList<AgentActivityFeedGroupDetail> FeedGroupDetails => _feedGroupDetails;
+
+    /// <summary>Whether an expanded group is showing its original rows.</summary>
+    public bool ShowFeedGroupDetails => IsFeedGrouped && _isFeedGroupExpanded;
+
+    /// <summary>Chevron for the group fold: down when open, right when closed.</summary>
+    public string FeedGroupChevronGlyph => _isFeedGroupExpanded ? "\uE70D" : "\uE76C";
+
+    /// <summary>The group toggle's accessible name, naming the count it unfolds.</summary>
+    public string FeedGroupToggleLabel => IsFeedGrouped
+        ? $"{(IsFeedGroupExpanded ? "Collapse" : "Show")} details for {FeedGroupText}"
+        : string.Empty;
+
+    internal string FeedGroupVerb => _feedGroupKind switch
+    {
+        AgentActivityFeedGroupKind.Read => "Read",
+        AgentActivityFeedGroupKind.List => "Listed",
+        _ => string.Empty,
+    };
+
+    internal string FeedGroupSubject => _feedGroupKind switch
+    {
+        AgentActivityFeedGroupKind.Read => _feedGroupCount == 1 ? "1 file" : $"{_feedGroupCount} files",
+        AgentActivityFeedGroupKind.List => _feedGroupCount == 1 ? "1 folder" : $"{_feedGroupCount} folders",
+        _ => string.Empty,
+    };
+
+    internal string FeedGroupText => IsFeedGrouped
+        ? $"{FeedGroupVerb} {FeedGroupSubject}"
+        : string.Empty;
+
+    /// <summary>
+    /// Whether the group's original rows are open under its summary. Folded by
+    /// default; the setting survives more rows joining the same group and clears
+    /// once the group dissolves.
+    /// </summary>
+    public bool IsFeedGroupExpanded
+    {
+        get => _isFeedGroupExpanded;
+        set
+        {
+            if (!IsFeedGrouped || !SetProperty(ref _isFeedGroupExpanded, value))
+            {
+                return;
+            }
+
+            OnPropertyChanged(nameof(ShowFeedGroupDetails));
+            OnPropertyChanged(nameof(FeedGroupChevronGlyph));
+            OnPropertyChanged(nameof(FeedGroupToggleLabel));
+        }
+    }
+
+    /// <summary>
+    /// Applies the derived summary a feed reconciliation assigns to the first row of a
+    /// run of consecutive completed reads or lists. Hidden members and non-leaders
+    /// clear it; details carry every original row, including the surviving one.
+    /// </summary>
+    internal void SetFeedGroup(AgentActivityFeedGroupKind kind, int count,
+        IReadOnlyList<AgentActivityFeedGroupDetail>? details = null)
+    {
+        if (kind == AgentActivityFeedGroupKind.None || count <= 0)
+        {
+            kind = AgentActivityFeedGroupKind.None;
+            count = 0;
+            details = null;
+        }
+
+        details ??= Array.Empty<AgentActivityFeedGroupDetail>();
+        if (_feedGroupKind == kind && _feedGroupCount == count
+            && SameFeedGroupDetails(_feedGroupDetails, details))
+        {
+            return;
+        }
+
+        bool wasGrouped = IsFeedGrouped;
+        _feedGroupKind = kind;
+        _feedGroupCount = count;
+        _feedGroupDetails = details;
+        bool expansionChanged = false;
+        if ((!IsFeedGrouped || !wasGrouped) && _isFeedGroupExpanded)
+        {
+            _isFeedGroupExpanded = false;
+            expansionChanged = true;
+        }
+
+        OnPropertyChanged(nameof(IsFeedGrouped));
+        OnPropertyChanged(nameof(ShowFeedGroupToggle));
+        OnPropertyChanged(nameof(ShowFeedGroupDetails));
+        OnPropertyChanged(nameof(ShowPlainHeader));
+        OnPropertyChanged(nameof(FeedGroupDetails));
+        OnPropertyChanged(nameof(FeedGroupVerb));
+        OnPropertyChanged(nameof(FeedGroupSubject));
+        OnPropertyChanged(nameof(FeedGroupText));
+        OnPropertyChanged(nameof(FeedGroupToggleLabel));
+        OnPropertyChanged(nameof(RowVerb));
+        OnPropertyChanged(nameof(RowSubject));
+        OnPropertyChanged(nameof(HasRowSubject));
+        OnPropertyChanged(nameof(RowMeta));
+        OnPropertyChanged(nameof(HasRowMeta));
+        OnPropertyChanged(nameof(CompletedText));
+        OnPropertyChanged(nameof(DisplayText));
+        OnPropertyChanged(nameof(DisplayTooltip));
+        OnPropertyChanged(nameof(HasDetail));
+        OnPropertyChanged(nameof(ShowPlainDetail));
+        if (expansionChanged)
+        {
+            OnPropertyChanged(nameof(IsFeedGroupExpanded));
+            OnPropertyChanged(nameof(FeedGroupChevronGlyph));
+        }
+    }
+
+    private static bool SameFeedGroupDetails(
+        IReadOnlyList<AgentActivityFeedGroupDetail> left,
+        IReadOnlyList<AgentActivityFeedGroupDetail> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < left.Count; i++)
+        {
+            if (!Equals(left[i], right[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Marks this row's detail as a repeat of the row above.
@@ -184,7 +334,7 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
     /// Thinking rows never use the plain line: their detail lives in the collapsible
     /// quote block below, so a long deliberation does not push the answer off screen.
     /// </summary>
-    public bool HasDetail => !_detailRepeats && !string.IsNullOrWhiteSpace(Detail) && !IsEditPreview;
+    public bool HasDetail => !IsFeedGrouped && !_detailRepeats && !string.IsNullOrWhiteSpace(Detail) && !IsEditPreview;
 
     public bool IsThinking => Kind == AgentActivityKind.Thinking;
 
@@ -195,7 +345,7 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
     /// other row keeps the plain label, and a second clickable header would leave the
     /// row looking interactive without being so.
     /// </summary>
-    public bool ShowPlainHeader => !HasThinkingDetail && !ShowRowDetailToggle;
+    public bool ShowPlainHeader => !HasThinkingDetail && !ShowRowDetailToggle && !IsFeedGrouped;
 
     public bool ShowPlainDetail => HasDetail
         && !IsThinking
@@ -488,7 +638,9 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
         _ => "Waiting",
     };
 
-    public string CompletedText => Kind switch
+    public string CompletedText => IsFeedGrouped ? FeedGroupText : CompletedKindText;
+
+    private string CompletedKindText => Kind switch
     {
         AgentActivityKind.Thinking => DurationText(),
         AgentActivityKind.Todo => Count is { } planned
@@ -697,7 +849,9 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
         }
     }
 
-    public string DisplayText => Kind == AgentActivityKind.Narration
+    public string DisplayText => IsFeedGrouped
+        ? FeedGroupText
+        : Kind == AgentActivityKind.Narration
         ? NarrationText
         : Kind == AgentActivityKind.Steer
         ? SteerRowText

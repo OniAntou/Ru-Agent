@@ -2,6 +2,7 @@ using RuAgent.Client;
 using RuAgent.Protocol.Harness;
 using RuApp.Models;
 using RuApp.Services;
+using RuApp.Views;
 using Xunit;
 
 namespace RuApp.Tests;
@@ -45,9 +46,9 @@ public sealed class AgentActivityGrouperTests
     {
         var items = new List<AgentActivityItem>
         {
-            Item(AgentActivityState.Completed, AgentActivityKind.Explore, fileName: "LLM", durationMs: 19),
-            Item(AgentActivityState.Completed, AgentActivityKind.Explore, fileName: "LLM", durationMs: 21),
-            Item(AgentActivityState.Completed, AgentActivityKind.Explore, fileName: "Docs", durationMs: 9),
+            Item(AgentActivityState.Completed, AgentActivityKind.Edit, fileName: "LLM", durationMs: 19),
+            Item(AgentActivityState.Completed, AgentActivityKind.Edit, fileName: "LLM", durationMs: 21),
+            Item(AgentActivityState.Completed, AgentActivityKind.Edit, fileName: "Docs", durationMs: 9),
         };
 
         AgentActivityGrouper.Reconcile(items);
@@ -250,6 +251,281 @@ public sealed class AgentActivityGrouperTests
         Assert.All(items, item => Assert.False(item.IsToolImageCompact));
     }
 
+    [Fact]
+    public void Consecutive_completed_reads_collapse_into_one_summary_row()
+    {
+        var items = new List<AgentActivityItem>
+        {
+            Read("a.cs", 10),
+            Read("b.cs", 20),
+            Read("c.cs", 30),
+        };
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.True(items[0].IsVisibleInFeed);
+        Assert.False(items[1].IsVisibleInFeed);
+        Assert.False(items[2].IsVisibleInFeed);
+        Assert.Equal("Read", items[0].RowVerb);
+        Assert.Equal("3 files", items[0].RowSubject);
+        Assert.Equal("Read 3 files", items[0].DisplayText);
+        Assert.Equal("Read 3 files", items[0].CompletedText);
+        Assert.Equal(string.Empty, items[0].RowMeta);
+        Assert.Equal(60, items[0].EffectiveDurationMs);
+        Assert.Equal("FeedGroupLabel", ChatView.ActivityLabelElementName(items[0]));
+        Assert.Equal(new[] { "Read a.cs", "Read b.cs", "Read c.cs" },
+            items[0].FeedGroupDetails.Select(detail => detail.DisplayText));
+        Assert.Same(items[0], items[0].FeedGroupDetails[0].Source);
+        Assert.Same(items[1], items[0].FeedGroupDetails[1].Source);
+        Assert.Same(items[2], items[0].FeedGroupDetails[2].Source);
+        // Hidden members keep their own data for history and later rebuilds.
+        Assert.Equal("Read b.cs", items[1].CompletedText);
+        Assert.Equal("Read c.cs", items[2].CompletedText);
+    }
+
+    [Fact]
+    public void A_group_starts_folded_and_opens_its_original_rows()
+    {
+        var items = new List<AgentActivityItem> { Read("a.cs"), Read("b.cs") };
+        AgentActivityGrouper.Reconcile(items);
+        var leader = items[0];
+
+        Assert.True(leader.ShowFeedGroupToggle);
+        Assert.False(leader.IsFeedGroupExpanded);
+        Assert.False(leader.ShowFeedGroupDetails);
+        Assert.Equal("\uE76C", leader.FeedGroupChevronGlyph);
+        Assert.Equal("Show details for Read 2 files", leader.FeedGroupToggleLabel);
+        Assert.False(leader.ShowPlainHeader);
+
+        var changes = new List<string?>();
+        leader.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+        leader.IsFeedGroupExpanded = true;
+
+        Assert.True(leader.IsFeedGroupExpanded);
+        Assert.True(leader.ShowFeedGroupDetails);
+        Assert.Equal("\uE70D", leader.FeedGroupChevronGlyph);
+        Assert.Equal("Collapse details for Read 2 files", leader.FeedGroupToggleLabel);
+        Assert.Contains(nameof(AgentActivityItem.ShowFeedGroupDetails), changes);
+        Assert.Contains(nameof(AgentActivityItem.FeedGroupChevronGlyph), changes);
+        Assert.Contains(nameof(AgentActivityItem.FeedGroupToggleLabel), changes);
+        Assert.Equal(new[] { "Read a.cs", "Read b.cs" },
+            leader.FeedGroupDetails.Select(detail => detail.DisplayText));
+    }
+
+    [Fact]
+    public void An_open_group_keeps_its_state_and_header_when_more_rows_join()
+    {
+        var items = new List<AgentActivityItem> { Read("a.cs"), Read("b.cs") };
+        AgentActivityGrouper.Reconcile(items);
+        var leader = items[0];
+        leader.IsFeedGroupExpanded = true;
+
+        items.Add(Read("c.cs"));
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.True(ReferenceEquals(leader, items[0]));
+        Assert.True(leader.IsVisibleInFeed);
+        Assert.False(items[1].IsVisibleInFeed);
+        Assert.False(items[2].IsVisibleInFeed);
+        Assert.True(leader.IsFeedGroupExpanded);
+        Assert.True(leader.ShowFeedGroupDetails);
+        Assert.Equal("Read 3 files", leader.DisplayText);
+        Assert.Equal("Collapse details for Read 3 files", leader.FeedGroupToggleLabel);
+        Assert.Equal(new[] { "Read a.cs", "Read b.cs", "Read c.cs" },
+            leader.FeedGroupDetails.Select(detail => detail.DisplayText));
+        Assert.Same(items[2], leader.FeedGroupDetails[2].Source);
+    }
+
+    [Fact]
+    public void Expanded_details_keep_each_rows_line_range_as_meta()
+    {
+        var items = new List<AgentActivityItem>
+        {
+            Item(AgentActivityState.Completed, AgentActivityKind.Analyze, fileName: "a.cs",
+                toolDisplay: "View", lineStart: 1, lineEnd: 20),
+            Item(AgentActivityState.Completed, AgentActivityKind.Analyze, fileName: "b.cs",
+                toolDisplay: "View", lineStart: 5, lineEnd: 7),
+        };
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.Equal(new[] { "Read a.cs \u00B7 L1\u201320", "Read b.cs \u00B7 L5\u20137" },
+            items[0].FeedGroupDetails.Select(detail => detail.DisplayText));
+    }
+
+    [Fact]
+    public void Reads_of_the_same_file_count_once_in_the_summary()
+    {
+        var items = new List<AgentActivityItem>
+        {
+            Read("a.cs"),
+            Read("a.cs"),
+            Read("b.cs"),
+        };
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.True(items[0].IsVisibleInFeed);
+        Assert.False(items[1].IsVisibleInFeed);
+        Assert.False(items[2].IsVisibleInFeed);
+        Assert.Equal("Read 2 files", items[0].DisplayText);
+        Assert.Equal(3, items[0].FeedGroupDetails.Count);
+    }
+
+    [Fact]
+    public void Consecutive_completed_lists_collapse_into_one_summary_row()
+    {
+        var items = new List<AgentActivityItem>
+        {
+            ListRow("src", 5),
+            ListRow("tests", 7),
+        };
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.True(items[0].IsVisibleInFeed);
+        Assert.False(items[1].IsVisibleInFeed);
+        Assert.Equal("Listed", items[0].RowVerb);
+        Assert.Equal("2 folders", items[0].RowSubject);
+        Assert.Equal("Listed 2 folders", items[0].DisplayText);
+        Assert.Equal(12, items[0].EffectiveDurationMs);
+        Assert.Equal(new[] { "Listed src", "Listed tests" },
+            items[0].FeedGroupDetails.Select(detail => detail.DisplayText));
+    }
+
+    [Fact]
+    public void Reads_and_lists_are_grouped_separately()
+    {
+        var items = new List<AgentActivityItem>
+        {
+            Read("a.cs"),
+            Read("b.cs"),
+            ListRow("src"),
+            ListRow("tests"),
+        };
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.True(items[0].IsVisibleInFeed);
+        Assert.False(items[1].IsVisibleInFeed);
+        Assert.True(items[2].IsVisibleInFeed);
+        Assert.False(items[3].IsVisibleInFeed);
+        Assert.Equal("Read 2 files", items[0].DisplayText);
+        Assert.Equal("Listed 2 folders", items[2].DisplayText);
+    }
+
+    [Fact]
+    public void Running_failed_and_image_rows_stay_visible_and_break_runs()
+    {
+        var items = new List<AgentActivityItem>
+        {
+            Read("a.cs"),
+            Read("running.cs", state: AgentActivityState.Started),
+            Read("b.cs"),
+            Read("c.cs"),
+            Read("failed.cs", state: AgentActivityState.Failed),
+            Read("d.cs"),
+            Read("image.png", imagePayloadId: "payload_0123456789abcdef0123456789abcdef"),
+            Read("e.cs"),
+        };
+
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.True(items[0].IsVisibleInFeed);
+        Assert.True(items[1].IsVisibleInFeed);
+        Assert.True(items[2].IsVisibleInFeed);
+        Assert.False(items[3].IsVisibleInFeed);
+        Assert.Equal("Read 2 files", items[2].DisplayText);
+        Assert.True(items[4].IsVisibleInFeed);
+        Assert.True(items[5].IsVisibleInFeed);
+        Assert.True(items[6].IsVisibleInFeed);
+        Assert.True(items[7].IsVisibleInFeed);
+    }
+
+    [Fact]
+    public void A_group_is_recomputed_when_the_run_no_longer_exists()
+    {
+        var items = new List<AgentActivityItem>
+        {
+            Read("a.cs"),
+            Read("b.cs"),
+        };
+        AgentActivityGrouper.Reconcile(items);
+        var leader = items[0];
+        leader.IsFeedGroupExpanded = true;
+        Assert.Equal("Read 2 files", leader.DisplayText);
+
+        items.RemoveAt(1);
+        AgentActivityGrouper.Reconcile(items);
+
+        Assert.True(leader.IsVisibleInFeed);
+        Assert.False(leader.IsFeedGrouped);
+        Assert.False(leader.IsFeedGroupExpanded);
+        Assert.False(leader.ShowFeedGroupToggle);
+        Assert.False(leader.ShowFeedGroupDetails);
+        Assert.True(leader.ShowPlainHeader);
+        Assert.Empty(leader.FeedGroupDetails);
+        Assert.Equal("Read", leader.RowVerb);
+        Assert.Equal("a.cs", leader.RowSubject);
+        Assert.Equal("Read a.cs", leader.DisplayText);
+    }
+
+    [Fact]
+    public void Reconciling_an_unchanged_group_publishes_nothing()
+    {
+        var items = new List<AgentActivityItem>
+        {
+            Read("a.cs"),
+            Read("b.cs"),
+        };
+        AgentActivityGrouper.Reconcile(items);
+        items[0].IsFeedGroupExpanded = true;
+        var changes = new List<string?>();
+        foreach (var row in items) row.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+
+        for (int i = 0; i < 10; i++) AgentActivityGrouper.Reconcile(items);
+
+        Assert.Empty(changes);
+        Assert.Equal("Read 2 files", items[0].DisplayText);
+        Assert.Equal(2, items[0].FeedGroupDetails.Count);
+    }
+
+    [Fact]
+    public void Help_docs_and_glob_rows_are_not_read_or_list_groups()
+    {
+        var docs = new List<AgentActivityItem>
+        {
+            Item(AgentActivityState.Completed, AgentActivityKind.Analyze, fileName: "a",
+                detail: "approval reasons", toolDisplay: "Docs"),
+            Item(AgentActivityState.Completed, AgentActivityKind.Analyze, fileName: "b",
+                detail: "tool policy", toolDisplay: "Docs"),
+        };
+        var globs = new List<AgentActivityItem>
+        {
+            Item(AgentActivityState.Completed, AgentActivityKind.Explore, detail: "*.cs", toolDisplay: "Glob"),
+            Item(AgentActivityState.Completed, AgentActivityKind.Explore, detail: "*.md", toolDisplay: "Glob"),
+        };
+
+        AgentActivityGrouper.Reconcile(docs);
+        AgentActivityGrouper.Reconcile(globs);
+
+        Assert.All(docs, item => Assert.True(item.IsVisibleInFeed));
+        Assert.All(globs, item => Assert.True(item.IsVisibleInFeed));
+    }
+
+    private static AgentActivityItem Read(
+        string fileName, int? durationMs = null,
+        AgentActivityState state = AgentActivityState.Completed,
+        string? imagePayloadId = null) =>
+        Item(state, AgentActivityKind.Analyze, fileName: fileName, durationMs: durationMs,
+            imagePayloadId: imagePayloadId, toolDisplay: "View");
+
+    private static AgentActivityItem ListRow(
+        string folder, int? durationMs = null,
+        AgentActivityState state = AgentActivityState.Completed) =>
+        Item(state, AgentActivityKind.Explore, fileName: folder, durationMs: durationMs,
+            toolDisplay: "List");
+
     private static List<AgentActivityItem> ScreenshotRun(int count)
     {
         var items = new List<AgentActivityItem>();
@@ -274,21 +550,24 @@ public sealed class AgentActivityGrouperTests
         int? count = null,
         int? added = null,
         string? detail = null,
-        string? imagePayloadId = null) =>
+        string? imagePayloadId = null,
+        string? toolDisplay = null,
+        int? lineStart = null,
+        int? lineEnd = null) =>
         new(new AgentActivityModel(
             "act_11111111111111111111111111111111",
             kind,
             state,
             fileName,
-            null,
-            null,
+            lineStart,
+            lineEnd,
             symbol,
             count,
             added,
             null,
             durationMs,
             "succeeded",
-            null,
+            toolDisplay,
             null,
             null,
             detail,

@@ -978,7 +978,8 @@ namespace RuApp.Views
         /// cannot drift apart again without a test going red.
         /// </remarks>
         internal static string ActivityLabelElementName(AgentActivityItem item) =>
-            item.HasThinkingDetail ? "ThinkingLabel"
+            item.IsFeedGrouped ? "FeedGroupLabel"
+            : item.HasThinkingDetail ? "ThinkingLabel"
             : item.ShowRowDetailToggle ? "EditPreviewLabel"
             : "AgentActivityText";
 

@@ -28,7 +28,9 @@ public sealed partial class AgentActivityItem
     /// once it settled. Rows that exist to explain themselves (status, a failed model
     /// call) keep their whole sentence here and have no subject.
     /// </summary>
-    public string RowVerb
+    public string RowVerb => IsFeedGrouped ? FeedGroupVerb : UngroupedRowVerb;
+
+    internal string UngroupedRowVerb
     {
         get
         {
@@ -85,7 +87,9 @@ public sealed partial class AgentActivityItem
     }
 
     /// <summary>What the row acted on: a file, a command, a query, a host, a tool.</summary>
-    public string RowSubject => Kind switch
+    public string RowSubject => IsFeedGrouped ? FeedGroupSubject : UngroupedRowSubject;
+
+    internal string UngroupedRowSubject => Kind switch
     {
         AgentActivityKind.Explore when ToolDisplay == "Glob" && Detail is { Length: > 0 } pattern =>
             FoundNothing ? $"for {pattern}" : pattern,
@@ -112,6 +116,10 @@ public sealed partial class AgentActivityItem
         // Rows that name no subject of their own still show the short context they carry.
         _ => ShowPlainDetail ? CommandLine(Detail) : string.Empty,
     };
+
+    /// <summary>One original row line for the group's expanded detail list, keeping its icon source.</summary>
+    internal AgentActivityFeedGroupDetail BuildFeedGroupDetail() =>
+        new(this, UngroupedRowVerb, UngroupedRowSubject, UngroupedRowMeta);
 
     public bool HasRowSubject => RowSubject.Length > 0;
 
@@ -168,7 +176,9 @@ public sealed partial class AgentActivityItem
     /// The numbers after the subject: a line range, a result count, how long it took.
     /// Line deltas have their own coloured pair and are not repeated here.
     /// </summary>
-    public string RowMeta
+    public string RowMeta => IsFeedGrouped ? string.Empty : UngroupedRowMeta;
+
+    internal string UngroupedRowMeta
     {
         get
         {

@@ -14,6 +14,8 @@ namespace RuApp.Services
     /// transcript is not compressed; the rail draws only a rolling window of
     /// the newest messages up to the reader's viewport, at the normal pitch.
     /// Messages outside that window have no tick until they scroll into it.
+    /// A wheel over the ticks scrolls the rail's own window through history;
+    /// any transcript viewport change brings the window back to the reader.
     /// </summary>
     public static partial class MessageRailPolicy
     {
@@ -21,7 +23,7 @@ namespace RuApp.Services
         public const double MinPitch = 4;
         public const double RailWidth = 28;
         public const int WindowSize = 10;
-        public const double WheelStep = 60;
+        public const double WheelStep = 45;
         public const int TitleMaxLength = 120;
         public const int BodyMaxLength = 280;
 
@@ -75,14 +77,25 @@ namespace RuApp.Services
             return tick >= 0 && tick < tickCount ? tick : -1;
         }
 
-        /// <summary>
-        /// Target transcript offset for a mouse wheel over the rail. One
-        /// 120-unit notch scrolls <see cref="WheelStep"/> pixels; a positive
-        /// delta scrolls up, and the result is clamped to the transcript.
-        /// </summary>
-        public static double WheelOffset(double offset, double maximum, int wheelDelta)
+        /// <summary>The furthest the rail's tick content can scroll: its overflow past the window.</summary>
+        public static double ScrollMaximum(int messageCount, int tickCount, double pitch)
         {
-            if (!ChatScrollPolicy.IsConsistent(offset, maximum) || wheelDelta == 0) return offset;
+            if (messageCount <= 0 || tickCount <= 0 || !double.IsFinite(pitch) || pitch <= 0) return 0;
+            return Math.Max(0, (messageCount - Math.Min(messageCount, tickCount)) * pitch);
+        }
+
+        /// <summary>
+        /// Target offset of the rail's tick content for a mouse wheel over it.
+        /// The offset is measured in rail pixels from the oldest message; one
+        /// 120-unit notch scrolls <see cref="WheelStep"/> pixels, positive delta
+        /// scrolls up to older messages, and the result is clamped to the
+        /// content's range so the scroll can never leave the rail window empty.
+        /// </summary>
+        public static double ScrollOffset(double offset, int messageCount, int tickCount, double pitch, int wheelDelta)
+        {
+            if (messageCount <= 0 || tickCount <= 0 || !double.IsFinite(offset) || !double.IsFinite(pitch) || pitch <= 0 || wheelDelta == 0)
+                return offset;
+            var maximum = ScrollMaximum(messageCount, tickCount, pitch);
             return Math.Clamp(offset - wheelDelta / 120.0 * WheelStep, 0, maximum);
         }
 

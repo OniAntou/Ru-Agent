@@ -1238,26 +1238,30 @@ ends at the last visible message, so at the bottom it holds the ten newest messa
 and near the top it keeps a full window of the first ten; scrolling up slides it to
 older messages. Messages outside the window have no tick until they scroll into view,
 and the window shrinks to the host on very short rails. Ticks are shapes on one
-hit-test surface; the pointer's Y picks the nearest tick. Ticks for the visible message
-range are brighter, with its last message emphasized most; hovering lifts the tick
-under the pointer and tapers its neighbours, through a composition scale rather than
-a relayout. The hover card reads the message's current `Content` when shown, strips
-Markdown, and never takes hit tests, so it cannot steal the pointer from the rail. A
-click stops following output before jumping (the click lands outside the list, so the
-list's own input hooks never see it) and settles the jump again after layout.
+hit-test surface inside a clipped viewport as tall as the tick count at the current
+pitch (normally 100 px, centred in the rail); the pointer's Y picks the tick under it.
+Ticks for the visible message range are brighter, with its last message emphasized
+most; hovering lifts the tick under the pointer and tapers its neighbours, through a
+composition scale rather than a relayout. The hover card reads the message's current
+`Content` when shown, strips Markdown, and never takes hit tests, so it cannot steal
+the pointer from the rail. A mouse wheel over the tick window scrolls the rail's own
+tick content through history in `WheelStep` (45 px) per 120-unit notch, clamped to
+the content range, without moving the transcript; ticks clip at the viewport edges and
+an open preview card follows the tick that passes under the pointer. A transcript
+viewport change takes the window back: `ViewChanged` calls `FollowViewport` before
+refreshing the selection, and `SetViewport` snaps a manually scrolled window to the
+new viewport, so the rail still follows ordinary transcript scrolling. A click stops
+following output before jumping (the click lands outside the list, so the list's own
+input hooks never see it) and settles the jump again after layout.
 `MessageRailPolicy.SelectViewport` uses both `FirstVisibleIndex` and
 `LastVisibleIndex`. At the actual bottom, including a transcript that fits without
 scrolling, it emphasizes the final message; the looser follow-output threshold never
 highlights a still-offscreen tail. `LayoutUpdated` refreshes the selection after
 opening, resizing or streaming layout changes even without `ViewChanged`; both
 handlers are released on disposal. Unchanged selections do not restyle ticks, and the
-existing reduced-motion scale policy is preserved. A mouse wheel over the tick window
-is forwarded to the transcript as `WheelStep` (60 px) per 120-unit notch, stops
-following output, and is clamped to the scrollable range, so the window slides without
-moving the pointer off the rail. When a slide changes which message a tick stands for,
-an open hover card is refreshed. The rail hides below two messages or when the host is
-narrower than the reading column plus both gutters. Messages not yet paged in from
-history have no tick until loaded.
+existing reduced-motion scale policy is preserved. The rail hides below two messages
+or when the host is narrower than the reading column plus both gutters. Messages not
+yet paged in from history have no tick until loaded.
 
 ## Conversation Session
 

@@ -51,6 +51,8 @@ public sealed class MessageRailViewportTests
         var start = MessageRailPolicy.WindowStart(264, ticks, selection);
         Assert.Equal(new MessageRailSelection(259, 263), selection);
         Assert.Equal(254, start);
+        Assert.True(MessageRailPolicy.IsVisibleMessage(259, selection));
+        Assert.False(MessageRailPolicy.IsVisibleMessage(258, selection));
         var lit = Enumerable.Range(0, ticks).Where(tick => MessageRailPolicy.IsVisibleTick(tick, ticks, start, 264, selection));
         Assert.Equal(new[] { 5, 6, 7, 8, 9 }, lit);
         Assert.Equal(9, MessageRailPolicy.TickOfMessage(selection.LastMessage, start, ticks, 264));

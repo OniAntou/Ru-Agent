@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using Microsoft.UI.Dispatching;
@@ -13,8 +12,8 @@ namespace RuApp.Views
     /// <summary>
     /// The message rail in the transcript gutter: ticks for a rolling window of
     /// the newest loaded messages, a hover preview, and a click that jumps to
-    /// the message. Scrolling slides the window; wheel input over the rail
-    /// scrolls the transcript.
+    /// the message. Scrolling the transcript slides the window; a wheel over the
+    /// ticks browses the rail's own window without moving the transcript.
     /// </summary>
     public sealed partial class ChatView
     {
@@ -28,7 +27,6 @@ namespace RuApp.Views
         {
             Messages.CollectionChanged += OnMessageRailMessagesChanged;
             MessageRail.MessageInvoked += OnMessageRailInvoked;
-            MessageRail.WheelScrolled += OnMessageRailWheelScrolled;
             ChatContentGrid.SizeChanged += OnMessageRailHostSizeChanged;
             ChatListView.LayoutUpdated += OnMessageRailLayoutUpdated;
             AppearanceState.Instance.Changed += OnMessageRailAppearanceChanged;
@@ -94,7 +92,13 @@ namespace RuApp.Views
             scroller.ViewChanged += OnMessageRailViewChanged;
         }
 
-        private void OnMessageRailViewChanged(object? sender, ScrollViewerViewChangedEventArgs e) => UpdateMessageRailCurrent();
+        private void OnMessageRailViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+        {
+            // Any transcript scroll takes the rail back from manual browsing to the
+            // reader's viewport, even when the visible row range itself is unchanged.
+            MessageRail.FollowViewport();
+            UpdateMessageRailCurrent();
+        }
 
         private void OnMessageRailLayoutUpdated(object? sender, object e)
         {
@@ -114,21 +118,6 @@ namespace RuApp.Views
             var selection = MessageRailPolicy.SelectViewport(Messages.Count, panel.FirstVisibleIndex, panel.LastVisibleIndex,
                 _messageRailScroller?.VerticalOffset ?? double.NaN, _messageRailScroller?.ScrollableHeight ?? double.NaN);
             MessageRail.SetViewport(selection);
-        }
-
-        /// <summary>
-        /// A wheel over the tick window scrolls the transcript instead of being
-        /// swallowed by the rail overlay. The target is clamped to the transcript
-        /// and the same follow rules as a wheel over the list apply.
-        /// </summary>
-        private void OnMessageRailWheelScrolled(object? sender, int wheelDelta)
-        {
-            if (_scrollingDisposed || ChatScrollViewer is not { } scroller) return;
-            var offset = scroller.VerticalOffset;
-            var target = MessageRailPolicy.WheelOffset(offset, scroller.ScrollableHeight, wheelDelta);
-            if (Math.Abs(target - offset) < 0.5) return;
-            StopFollowingTranscript();
-            scroller.ChangeView(null, target, null, disableAnimation: true);
         }
 
         /// <summary>
@@ -152,7 +141,6 @@ namespace RuApp.Views
         {
             Messages.CollectionChanged -= OnMessageRailMessagesChanged;
             MessageRail.MessageInvoked -= OnMessageRailInvoked;
-            MessageRail.WheelScrolled -= OnMessageRailWheelScrolled;
             ChatContentGrid.SizeChanged -= OnMessageRailHostSizeChanged;
             ChatListView.LayoutUpdated -= OnMessageRailLayoutUpdated;
             Loaded -= OnMessageRailLoaded;

@@ -133,24 +133,37 @@ public sealed class MessageRailPolicyTests
         Assert.Equal(expected, MessageRailPolicy.HasRoom(width, 820, messages));
     }
 
-    [Theory]
-    [InlineData(500, 1000, 120, 440)]
-    [InlineData(500, 1000, 240, 380)]
-    [InlineData(500, 1000, -120, 560)]
-    [InlineData(30, 1000, 120, 0)]
-    [InlineData(970, 1000, -120, 1000)]
-    [InlineData(500, 1000, 0, 500)]
-    public void Wheel_notches_scroll_the_transcript_by_sixty_pixels_and_clamp(double offset, double maximum, int delta, double expected)
+    [Fact]
+    public void Rail_scroll_range_is_its_content_overflow_past_the_window()
     {
-        Assert.Equal(expected, MessageRailPolicy.WheelOffset(offset, maximum, delta), 6);
+        Assert.Equal(2540, MessageRailPolicy.ScrollMaximum(264, 10, 10));
+        Assert.Equal(0, MessageRailPolicy.ScrollMaximum(7, 7, 10));
+        Assert.Equal(1036, MessageRailPolicy.ScrollMaximum(264, 5, 4));
+        Assert.Equal(0, MessageRailPolicy.ScrollMaximum(0, 10, 10));
+        Assert.Equal(0, MessageRailPolicy.ScrollMaximum(20, 10, 0));
+    }
+
+    [Theory]
+    [InlineData(2540, 264, 10, 10, 120, 2495)]
+    [InlineData(2495, 264, 10, 10, 120, 2450)]
+    [InlineData(2540, 264, 10, 10, -120, 2540)]
+    [InlineData(0, 264, 10, 10, 120, 0)]
+    [InlineData(0, 264, 10, 10, -120, 45)]
+    [InlineData(2540, 264, 10, 10, 60, 2517.5)]
+    [InlineData(2540, 264, 10, 10, 0, 2540)]
+    public void Wheel_notches_scroll_the_rail_content_by_forty_five_pixels_and_clamp(double offset, int messages, int ticks, double pitch, int delta, double expected)
+    {
+        Assert.Equal(expected, MessageRailPolicy.ScrollOffset(offset, messages, ticks, pitch, delta), 6);
     }
 
     [Fact]
-    public void Wheel_input_is_ignored_when_the_transcript_metrics_are_not_consistent()
+    public void Rail_wheel_is_ignored_when_the_rail_metrics_are_not_usable()
     {
-        Assert.True(double.IsNaN(MessageRailPolicy.WheelOffset(double.NaN, 1000, 120)));
-        Assert.Equal(500, MessageRailPolicy.WheelOffset(500, double.NaN, 120));
-        Assert.Equal(500, MessageRailPolicy.WheelOffset(500, 100, 120));
+        Assert.True(double.IsNaN(MessageRailPolicy.ScrollOffset(double.NaN, 264, 10, 10, 120)));
+        Assert.Equal(100, MessageRailPolicy.ScrollOffset(100, 0, 10, 10, 120));
+        Assert.Equal(100, MessageRailPolicy.ScrollOffset(100, 264, 0, 10, 120));
+        Assert.Equal(100, MessageRailPolicy.ScrollOffset(100, 264, 10, 0, 120));
+        Assert.Equal(100, MessageRailPolicy.ScrollOffset(100, 264, 10, 10, 0));
     }
 
     [Fact]
@@ -202,8 +215,11 @@ public sealed class MessageRailPolicyTests
         var list = GuiSource.Require(document, "ChatListView");
         Assert.Same(list.Parent, rail.Parent);
         Assert.Equal("ChatContentGrid", (string?)rail.Parent?.Attribute(GuiSource.Xaml + "Name"));
-        Assert.Contains("IsHitTestVisible = false", GuiSource.Text("Controls", "MessageRailControl.cs"));
-        Assert.Contains("WheelScrolled", GuiSource.Text("Controls", "MessageRailControl.cs"));
-        Assert.Contains("MessageRail.WheelScrolled += OnMessageRailWheelScrolled", GuiSource.Text("Views", "ChatView.MessageRail.cs"));
+        var control = GuiSource.Text("Controls", "MessageRailControl.cs");
+        var view = GuiSource.Text("Views", "ChatView.MessageRail.cs");
+        Assert.Contains("IsHitTestVisible = false", control);
+        Assert.Contains("PointerWheelChanged", control);
+        Assert.Contains("MessageRailPolicy.ScrollOffset", control);
+        Assert.Contains("MessageRail.FollowViewport", view);
     }
 }

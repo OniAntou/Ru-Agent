@@ -1,6 +1,7 @@
 ---
 date: 2026-12-18
-description: How to work out whether a local LLM fits in 8, 12 or 16 GB of video memory, why the context window can take more memory than the model, and how to check with ollama ps.
+seo_title: "Will This Model Fit on My GPU? The Math for Local LLMs"
+description: "How to tell whether a local LLM fits in 8, 12 or 16 GB of VRAM, why context can cost more memory than the model, and how to check in Ollama."
 ---
 
 # Will this model fit on my GPU? The math for local LLMs

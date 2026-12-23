@@ -1,5 +1,7 @@
 ---
 date: 2026-12-14
+updated: 2026-12-18
+seo_title: "What's New in Ru Agent 0.1.7 Preview"
 description: Ru 0.1.7 Preview adds model fallback, local model detection, OpenRouter browser sign-in, a new desktop theme and improved prompt caching.
 ---
 

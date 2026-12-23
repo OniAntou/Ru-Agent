@@ -1,6 +1,8 @@
 ---
 date: 2026-12-18
-description: A plain explanation of the Model Context Protocol - what an MCP server is, what happens when a model calls one, and how to decide whether you need one at all.
+updated: 2026-12-24
+seo_title: "What Is MCP? The Model Context Protocol, Explained"
+description: "A plain explanation of the Model Context Protocol: what an MCP server is, what happens when a model calls one, and how to decide whether you need one at all."
 ---
 
 # What is MCP, and do you actually need it?
@@ -83,6 +85,11 @@ Ru reads MCP servers from your own `%USERPROFILE%\.ru\mcp.json`, or from a plugi
 approved. It never reads them from the project folder, so cloning a repository cannot add one. `plan`
 mode refuses MCP calls. Once a server is running, Ru does not confine what it does. Details are in
 [Agent tools and policy](../operations/agent-tools.md#mcp-servers).
+
+## Read more
+
+- [Permissions and approvals](../guide/permissions.md), what Ru asks before it acts and where approvals stop
+- [Download Ru](https://github.com/OniAntou/Ru-Agent/releases), for Windows x64
 
 ## Sources
 

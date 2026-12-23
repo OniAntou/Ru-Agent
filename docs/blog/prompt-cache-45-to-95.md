@@ -1,5 +1,7 @@
 ---
 date: 2026-12-14
+updated: 2026-12-18
+seo_title: "How Prompt Caching Rose From 45–49% to 95% on Later Turns"
 description: How Ru 0.1.7 keeps its provider's prompt cache warm across turns, including a measured move from 45-49% to 95% cached input on later turns.
 ---
 

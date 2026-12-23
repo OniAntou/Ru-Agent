@@ -5,8 +5,8 @@
   Material header, rail and footer with its own, keeps MkDocs search and metadata, and loads its own
   stylesheet, replay script and the optional React bundle from docs-site/web. The body comes from docs-site/home.md; the contents list is generated.
 #}
-{# Material appends the site name to the page title, which is already the site name here. #}
-{% block htmltitle %}<title>{{ config.site_name }}</title>{% endblock %}
+{# The cover uses its explicit search title; Material would otherwise append the site name again. #}
+{% block htmltitle %}<title>{% if page.meta.seo_title %}{{ page.meta.seo_title }}{% else %}{{ config.site_name }}{% endif %}</title>{% endblock %}
 
 {% block extrahead %}
   {{ super() }}

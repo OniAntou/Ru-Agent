@@ -1,6 +1,8 @@
 ---
 date: 2026-12-17
-description: Ru once ran terminal commands inside a Windows AppContainer sandbox, and then removed it. What the sandbox took to run, what we gave up by removing it, and what to do if you need isolation.
+updated: 2026-12-18
+seo_title: "We Built a Sandbox for Our Coding Agent, Then Removed It"
+description: "Ru once ran commands in a Windows AppContainer sandbox, then removed it: what the sandbox took to run, what we gave up, and how to get isolation now."
 ---
 
 # We built a sandbox for our coding agent, then removed it

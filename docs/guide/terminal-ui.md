@@ -80,3 +80,6 @@ stop it with `ru agent cancel <run-id>`.
 
 The [terminal UI reference](../../backend-dotnet/RuAgent.Cli/README.md) covers every command and
 limit.
+
+New to Ru? [Your first 10 minutes with a coding agent on Windows](../blog/your-first-10-minutes-with-ru.md)
+walks through a first session, in the terminal or the desktop app.

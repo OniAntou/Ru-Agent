@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import gzip
 import html
 import json
 import os
@@ -24,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import yaml
@@ -60,6 +62,29 @@ FONTS = (
 )
 WORK_MARKER = ".ru-docs-work"
 OUT_MARKER = ".ru-docs-out"
+SEO_FILE = HERE / "seo.yml"
+
+# Public search landing pages. Everything else stays crawlable and linkable but is noindex,follow:
+# ADRs, contributor and operator references, and implementation chapters are for people already
+# working on Ru, not for search results. Add a source path here only together with real metadata.
+INDEXABLE_PAGES = frozenset({
+    "README.md",
+    "docs/README.md",
+    "docs/privacy.md",
+    "docs/architecture.md",
+    "backend-dotnet/RuAgent.Cli/README.md",
+    "sdk/ru-agent/README.md",
+})
+INDEXABLE_PREFIXES = ("docs/guide/", "docs/blog/")
+NOINDEX_ROBOTS = "noindex, follow"
+SEO_KEYS = frozenset({"seo_title", "seo_name", "description", "seo_schema"})
+SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
+HASHED_ASSET = re.compile(r"^assets/.*\.[0-9a-f]{8}\.min\.(?:css|js)$")
+TRACKING_ENV = {
+    "google_site_verification": ("RU_GOOGLE_SITE_VERIFICATION", r"[A-Za-z0-9_-]{8,128}"),
+    "bing_site_verification": ("RU_BING_SITE_VERIFICATION", r"[A-Za-z0-9_-]{8,128}"),
+    "cloudflare_analytics_token": ("RU_CF_ANALYTICS_TOKEN", r"[A-Za-z0-9_-]{16,128}"),
+}
 
 LINK = re.compile(r"(?<!\!)\]\(([^)\s]+?)(\s+\"[^\"]*\")?\)")
 IMAGE = re.compile(r"\!\[[^\]]*\]\(([^)\s]+?)\)")
@@ -212,11 +237,14 @@ def stage(destination: Path) -> dict[str, int]:
     if destination.exists():
         shutil.rmtree(destination)
     files = collect()
+    seo = load_seo_pages()
+    applied: set[str] = set()
     staged = {path.relative_to(ROOT).as_posix() for path in files}
     report = {"files": len(files), "to_github": 0, "missing": 0, "outside": 0}
     for path in files:
         relative = path.relative_to(ROOT)
-        target = destination / ALIASES.get(relative.as_posix(), relative.as_posix())
+        source_name = relative.as_posix()
+        target = destination / ALIASES.get(source_name, source_name)
         target.parent.mkdir(parents=True, exist_ok=True)
         if path.suffix.lower() == ".md":
             text = path.read_text(encoding="utf-8")
@@ -226,11 +254,18 @@ def stage(destination: Path) -> dict[str, int]:
             to_download = os.path.relpath("download.md", start=path.relative_to(ROOT).parent.as_posix() or ".")
             text = text.replace(f"]({REPOSITORY}/releases)", "](" + to_download.replace("\\", "/") + ")")
             text = convert_alerts(text)
+            if source_name in seo:
+                applied.add(source_name)
             target.write_text(
-                with_description(rewrite_links(text, path, staged, report)), encoding="utf-8", newline="\n"
+                with_metadata(rewrite_links(text, path, staged, report), source_name, seo),
+                encoding="utf-8",
+                newline="\n",
             )
         else:
             shutil.copy2(path, target)
+    unused = sorted(set(seo) - applied)
+    if unused:
+        raise ValueError("docs-site/seo.yml names pages that are not staged: " + ", ".join(unused))
     manual = destination / "_manual"
     shutil.copytree(THEME / "assets", manual)
     shutil.copy2(ROOT / "docs" / "assets" / "wordmark-clean.svg", manual / "wordmark.svg")
@@ -391,7 +426,18 @@ def navigation(staged_root: Path) -> list:
     return nav
 
 
-def write_config(staged_root: Path, config_path: Path, nav: list) -> None:
+def tracking_settings() -> dict[str, str]:
+    """Public verification and analytics ids from the deploy environment; empty when not configured."""
+    settings: dict[str, str] = {}
+    for key, (env_name, pattern) in TRACKING_ENV.items():
+        value = os.environ.get(env_name, "").strip()
+        if value and not re.fullmatch(pattern, value):
+            raise ValueError(f"{env_name} has an unexpected format")
+        settings[key] = value
+    return settings
+
+
+def write_config(staged_root: Path, config_path: Path, nav: list, release: dict | None = None) -> None:
     base = yaml.safe_load((HERE / "mkdocs.yml").read_text(encoding="utf-8"))
     base["docs_dir"] = str(staged_root)
     base["nav"] = nav
@@ -406,6 +452,8 @@ def write_config(staged_root: Path, config_path: Path, nav: list) -> None:
         "cover_bundle": (WEB_DIST / "cover.js").is_file(),
         "adsense_client": client,
         "adsense_slot": slot,
+        "software_version": release["tag"] if release else "",
+        **tracking_settings(),
     }
     config_path.write_text(yaml.safe_dump(base, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
@@ -473,14 +521,78 @@ def describe(text: str, limit: int = 160) -> str:
     return flat
 
 
-def with_description(text: str) -> str:
-    """Give a page without front matter a ``description`` so each page carries its own meta description."""
-    if FRONT_MATTER.match(text):
-        return text
-    summary = describe(text)
-    if not summary:
-        return text
-    return f"---\ndescription: {yaml.safe_dump(summary, allow_unicode=True, width=10000).strip()}\n---\n\n{text}"
+def is_indexable(relative: str) -> bool:
+    """Whether a source document is a public search landing page (see INDEXABLE_PAGES)."""
+    if not relative.endswith(".md"):
+        return False
+    return relative in INDEXABLE_PAGES or relative.startswith(INDEXABLE_PREFIXES)
+
+
+def load_seo_pages() -> dict[str, dict[str, str]]:
+    """Search overrides from docs-site/seo.yml, keyed by repository-relative source path."""
+    document = yaml.safe_load(SEO_FILE.read_text(encoding="utf-8"))
+    if not isinstance(document, dict) or not document:
+        raise ValueError("docs-site/seo.yml must map source paths to metadata")
+    pages: dict[str, dict[str, str]] = {}
+    for relative, values in document.items():
+        if not isinstance(relative, str) or not isinstance(values, dict):
+            raise ValueError("docs-site/seo.yml must map source paths to metadata mappings")
+        unknown = set(values) - SEO_KEYS
+        if unknown:
+            raise ValueError(f"docs-site/seo.yml: {relative} has unsupported keys {sorted(unknown)}")
+        cleaned: dict[str, str] = {}
+        for key, value in values.items():
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"docs-site/seo.yml: {relative}.{key} must be a non-empty string")
+            cleaned[key] = value.strip()
+        pages[relative] = cleaned
+    return pages
+
+
+def iso_date(value: object, relative: str, key: str) -> str:
+    """Normalise a YAML date or ISO string for JSON-LD and Open Graph."""
+    if isinstance(value, datetime.datetime):
+        value = value.date()
+    if isinstance(value, datetime.date):
+        return value.isoformat()
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        return value
+    raise ValueError(f"{relative}: '{key}' must be a YYYY-MM-DD date")
+
+
+def with_metadata(text: str, relative: str, seo: dict[str, dict[str, str]]) -> str:
+    """Merge search metadata into the staged copy's front matter; the repository source stays untouched."""
+    match = FRONT_MATTER.match(text)
+    meta: dict = {}
+    if match:
+        front_matter = match.group(0).splitlines()[1:-1]
+        loaded = yaml.safe_load("\n".join(front_matter))
+        if loaded is not None and not isinstance(loaded, dict):
+            raise ValueError(f"{relative}: front matter must be a mapping")
+        meta.update(loaded or {})
+        body = text[match.end():]
+    else:
+        body = text
+        summary = describe(text)
+        if summary:
+            meta["description"] = summary
+    meta.update(seo.get(relative, {}))
+    if is_indexable(relative):
+        if not meta.get("seo_title") or not meta.get("description"):
+            raise ValueError(f"{relative}: an indexable page needs seo_title and description")
+        blog_post = relative.startswith("docs/blog/") and relative != "docs/blog/README.md"
+        if blog_post:
+            if not meta.get("date"):
+                raise ValueError(f"{relative}: a blog post needs a date for structured data")
+            published = iso_date(meta["date"], relative, "date")
+            modified = iso_date(meta.get("updated", published), relative, "updated")
+            meta["seo_date_published"] = published
+            meta["seo_date_modified"] = modified
+        meta.setdefault("seo_schema", "BlogPosting" if blog_post else "TechArticle")
+    else:
+        meta["seo_robots"] = NOINDEX_ROBOTS
+    dumped = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True, width=10000).strip()
+    return f"---\n{dumped}\n---\n\n{body.lstrip(chr(10))}"
 
 
 def strip_front_matter(text: str) -> str:
@@ -628,11 +740,14 @@ def megabytes(size: int) -> str:
     return f"{size / 1_048_576:.0f} MB"
 
 
-def write_download(staged_root: Path) -> None:
+def write_download(staged_root: Path) -> dict | None:
     release = latest_release()
     head = (
-        "---\ntitle: Download Ru\ndescription: Download the Ru desktop app or terminal UI for Windows x64, "
-        "with checksums and the one-line CLI installer.\n---\n\n# Download Ru\n\n"
+        "---\ntitle: Download Ru Agent for Windows\n"
+        "seo_title: Download Ru Agent for Windows — Desktop App & Terminal UI\n"
+        "seo_schema: WebPage\n"
+        'description: "Download Ru Agent for Windows x64: the native desktop app or terminal UI, with SHA-256 checksums and a one-line CLI installer."\n'
+        "---\n\n# Download Ru Agent for Windows\n\n"
     )
     notice = (
         '!!! warning "Preview, unsigned installers"\n'
@@ -673,6 +788,52 @@ def write_download(staged_root: Path) -> None:
     body += "Setup steps and first run: [Install Ru](docs/guide/install.md). Older versions: " \
             f"[all releases on GitHub]({REPOSITORY}/releases).\n"
     (staged_root / "download.md").write_text(head + body, encoding="utf-8", newline="\n")
+    return release
+
+
+def write_sitemap(out: Path) -> int:
+    """Drop noindex pages from MkDocs' sitemap and refresh the gzipped copy next to it."""
+    sitemap = out / "sitemap.xml"
+    if not sitemap.is_file():
+        raise FileNotFoundError(f"MkDocs did not write {sitemap}")
+    ET.register_namespace("", SITEMAP_NS)
+    tree = ET.parse(sitemap)
+    root = tree.getroot()
+    entries = root.findall(f"{{{SITEMAP_NS}}}url")
+    kept = 0
+    for entry in entries:
+        loc = (entry.findtext(f"{{{SITEMAP_NS}}}loc") or "").strip()
+        if not loc.startswith(SITE_ORIGIN):
+            raise ValueError(f"sitemap entry is not under {SITE_ORIGIN}: {loc}")
+        relative = loc[len(SITE_ORIGIN):]
+        page = out / relative / "index.html" if relative == "" or relative.endswith("/") else out / relative
+        if not page.is_file():
+            raise FileNotFoundError(f"sitemap entry has no built page: {loc}")
+        page_html = page.read_text(encoding="utf-8")
+        if re.search(r'<meta\s+name="robots"\s+content="[^"]*\bnoindex\b', page_html):
+            root.remove(entry)
+        else:
+            kept += 1
+    ET.indent(root, space="    ")
+    tree.write(sitemap, encoding="utf-8", xml_declaration=True)
+    (out / "sitemap.xml.gz").write_bytes(gzip.compress(sitemap.read_bytes(), mtime=0))
+    return kept
+
+
+def write_host_headers(out: Path) -> int:
+    """Cache only content-hashed Material assets for a year; unhashed files keep revalidating."""
+    hashed = sorted(
+        path.relative_to(out).as_posix()
+        for path in (out / "assets").rglob("*")
+        if path.is_file() and HASHED_ASSET.match(path.relative_to(out).as_posix())
+    )
+    if not hashed:
+        return 0
+    lines: list[str] = []
+    for relative in hashed:
+        lines += [f"/{relative}", "  Cache-Control: public, max-age=31536000, immutable", ""]
+    (out / "_headers").write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    return len(hashed)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -689,11 +850,11 @@ def main(argv: list[str] | None = None) -> int:
     work = Path(args.work).resolve()
     staged_root = prepare_work_directory(work)
     report = stage(staged_root)
-    write_download(staged_root)
+    release = write_download(staged_root)
     nav = navigation(staged_root)
     write_cover(staged_root, nav)
     config_path = work / "mkdocs.yml"
-    write_config(staged_root, config_path, nav)
+    write_config(staged_root, config_path, nav, release)
     print(
         f"staged {report['files']} files; {report['to_github']} links point at GitHub, "
         f"{report['missing']} links target a missing file, {report['outside']} leave the repository"
@@ -708,7 +869,10 @@ def main(argv: list[str] | None = None) -> int:
     if result.returncode != 0:
         return result.returncode
     count = write_agent_files(staged_root, out, nav + [{"Decisions": adr_navigation(staged_root)}])
-    print(f"wrote llms.txt, llms-full.txt, robots.txt and {count} Markdown mirrors")
+    indexed = write_sitemap(out)
+    cached = write_host_headers(out)
+    print(f"wrote llms.txt, llms-full.txt, robots.txt and {count} Markdown mirrors; "
+          f"sitemap.xml lists {indexed} indexable URLs; _headers caches {cached} hashed assets")
     if args.redirect_out:
         print(f"wrote {write_redirects(out, Path(args.redirect_out))} redirect pages")
     return 0

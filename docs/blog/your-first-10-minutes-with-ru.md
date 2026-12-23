@@ -1,6 +1,8 @@
 ---
 date: 2026-12-17
-description: A step-by-step first session with Ru, a coding agent for Windows - connect a model, open a folder, decide whether to trust it, and ask a question that changes nothing.
+updated: 2026-12-18
+seo_title: "Your First 10 Minutes With a Coding Agent on Windows"
+description: "Your first session with Ru Agent on Windows: connect a model, open a folder, decide whether to trust it and ask a question that changes nothing."
 ---
 
 # Your first 10 minutes with a coding agent on Windows

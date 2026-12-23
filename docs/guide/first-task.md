@@ -77,3 +77,5 @@ When Ru asks for permission, read the command or path before you approve.
 - [Permissions and approvals](permissions.md)
 - [Using the terminal UI](terminal-ui.md)
 - [Teach Ru your project](teach-ru.md)
+- [Your first 10 minutes with a coding agent on Windows](../blog/your-first-10-minutes-with-ru.md)
+- [Run a coding agent on Windows with Ollama or LM Studio](../blog/local-models-ollama-lm-studio.md)

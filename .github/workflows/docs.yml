@@ -94,6 +94,10 @@ jobs:
           RU_SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL }}
           RU_ADSENSE_CLIENT: ${{ vars.ADSENSE_CLIENT }}
           RU_ADSENSE_SLOT: ${{ vars.ADSENSE_SLOT }}
+          # Optional public ids. Empty variables render nothing; see docs-site/README.md.
+          RU_GOOGLE_SITE_VERIFICATION: ${{ vars.GSC_VERIFICATION }}
+          RU_BING_SITE_VERIFICATION: ${{ vars.BING_VERIFICATION }}
+          RU_CF_ANALYTICS_TOKEN: ${{ vars.CLOUDFLARE_ANALYTICS_TOKEN }}
       - run: npx --yes wrangler@4.175.0 pages deploy site --project-name "$PROJECT" --branch dev
         env:
           PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}

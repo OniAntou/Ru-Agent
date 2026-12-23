@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{# The search title is separate from the visible chapter title. Pages without an explicit one fall
+   back to Material's usual pattern. #}
+{% block htmltitle %}<title>{% if page and page.meta.seo_title %}{{ page.meta.seo_title }}{% elif page and page.is_homepage %}{{ config.site_name }}{% elif page %}{{ page.title | striptags }} · {{ config.site_name }}{% else %}{{ config.site_name }}{% endif %}</title>{% endblock %}
+
 {#
   Every page under a chapter opens with a plate line: "CHAPTER 2 · HOW IT WORKS ......... 2-1".
   Chapters are the top-level sections of the navigation; the section number is the page's

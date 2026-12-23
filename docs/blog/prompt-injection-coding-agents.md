@@ -1,6 +1,7 @@
 ---
 date: 2026-12-18
-description: What prompt injection looks like when the AI can run commands on your computer, why asking the model to be careful does not fix it, and what actually reduces the risk.
+seo_title: "Prompt Injection in Coding Agents: What You Need to Know"
+description: "What prompt injection looks like when an AI can run commands on your PC, why telling the model to be careful does not fix it, and what actually helps."
 ---
 
 # Prompt injection, for people who let an AI run commands

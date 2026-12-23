@@ -50,3 +50,5 @@ write an extra log to `%TEMP%\ru-tui-debug.log`.
 
 - [What the terminal UI cannot do yet](../operations/tui-known-limitations.md)
 - [Logging and diagnostics](../operations/logging.md)
+- [Out of quota mid-task? Switch models without surprises](../blog/model-fallback-without-surprises.md)
+- [Run a coding agent on Windows with Ollama or LM Studio](../blog/local-models-ollama-lm-studio.md)

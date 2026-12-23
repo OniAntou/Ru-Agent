@@ -1,5 +1,7 @@
 ---
 date: 2026-12-14
+updated: 2026-12-18
+seo_title: "Teach a Coding Agent Your Project: AGENTS.md, Skills, Hooks"
 description: Stop repeating yourself to your coding agent. Use AGENTS.md, skills and custom commands to teach Ru how your project works.
 ---
 

@@ -1,6 +1,8 @@
 ---
 date: 2026-12-18
-description: Why a coding agent sends hundreds of thousands of tokens for one small task, how prompt caching changes the bill, and six habits that lower it.
+updated: 2026-12-24
+seo_title: "Why Coding With AI Burns So Many Tokens — and How to Pay Less"
+description: "Why a coding agent sends hundreds of thousands of tokens for one small task, how prompt caching changes the bill, and six habits that lower it."
 ---
 
 # Why coding with AI burns so many tokens, and how to pay for fewer
@@ -78,6 +80,11 @@ something is changing the prefix.
 
 We went hunting for exactly this in our own agent and wrote up what we found:
 [how we got later turns from 45–49% to 95% cached input](prompt-cache-45-to-95.md).
+
+## Try it on Windows
+
+Ru Agent is the coding agent we build for Windows. It keeps the provider's prompt cache warm on later
+turns. Bring your own API key and try it: [Download Ru](https://github.com/OniAntou/Ru-Agent/releases).
 
 ## Sources
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import datetime
+import gzip
 import importlib.util
 import sys
 import types
@@ -200,7 +202,7 @@ def test_stage_only_does_not_validate_or_touch_out(tmp_path, monkeypatch):
     monkeypatch.setattr(build, "write_download", lambda _staged_root: None)
     monkeypatch.setattr(build, "navigation", lambda _staged_root: [])
     monkeypatch.setattr(build, "write_cover", lambda _staged_root, _nav: None)
-    monkeypatch.setattr(build, "write_config", lambda _staged_root, _config_path, _nav: None)
+    monkeypatch.setattr(build, "write_config", lambda _staged_root, _config_path, _nav, _release=None: None)
 
     assert build.main(["--work", str(tmp_path / "work"), "--out", str(victim), "--stage-only"]) == 0
 
@@ -298,3 +300,128 @@ def test_redirects_send_every_built_page_to_the_same_path_on_the_new_host(tmp_pa
     assert 'location.replace("https://ru.example/docs/blog/post/" + location.search + location.hash)' in post
     assert "noindex" not in post
     assert 'r = "/Ru-Agent"' in (out / "404.html").read_text(encoding="utf-8")
+
+
+def test_only_public_landing_pages_are_indexable():
+    build = _load_build()
+
+    for relative in [
+        "README.md",
+        "docs/README.md",
+        "docs/privacy.md",
+        "docs/architecture.md",
+        "docs/guide/install.md",
+        "docs/blog/what-is-mcp.md",
+        "docs/blog/README.md",
+        "backend-dotnet/RuAgent.Cli/README.md",
+        "sdk/ru-agent/README.md",
+    ]:
+        assert build.is_indexable(relative), relative
+
+    for relative in [
+        "AGENTS.md",
+        "CONTEXT.md",
+        "CONTRIBUTING.md",
+        "docs/assets/README.md",
+        "docs/adr/0001-aspnet-core-public-host.md",
+        "docs/architecture/broker.md",
+        "docs/operations/agent-tools.md",
+        "tools/coding-benchmark/README.md",
+        "docs/blog/images/first-prompt.png",
+    ]:
+        assert not build.is_indexable(relative), relative
+
+
+def test_sitemap_drops_noindex_pages_and_refreshes_the_gzip(tmp_path, monkeypatch):
+    monkeypatch.setenv("RU_SITE_URL", "https://ru.example")
+    build = _load_build()
+    out = tmp_path / "site"
+    pages = {
+        "index.html": "<title>Home</title>",
+        "docs/guide/install/index.html": "<title>Install</title>",
+        "docs/adr/0001-example/index.html": '<meta name="robots" content="noindex, follow">',
+    }
+    for relative, html in pages.items():
+        target = out / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(html, encoding="utf-8")
+    locations = ["https://ru.example/", "https://ru.example/docs/guide/install/", "https://ru.example/docs/adr/0001-example/"]
+    urls = "".join(f"<url><loc>{loc}</loc></url>" for loc in locations)
+    (out / "sitemap.xml").write_text(f'<urlset xmlns="{build.SITEMAP_NS}">{urls}</urlset>', encoding="utf-8")
+    (out / "sitemap.xml.gz").write_bytes(b"stale")
+
+    assert build.write_sitemap(out) == 2
+
+    sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
+    assert "https://ru.example/" in sitemap
+    assert "https://ru.example/docs/guide/install/" in sitemap
+    assert "0001-example" not in sitemap
+    assert gzip.decompress((out / "sitemap.xml.gz").read_bytes()) == (out / "sitemap.xml").read_bytes()
+
+
+def test_sitemap_refuses_an_entry_without_a_built_page(tmp_path, monkeypatch):
+    monkeypatch.setenv("RU_SITE_URL", "https://ru.example")
+    build = _load_build()
+    out = tmp_path / "site"
+    out.mkdir()
+    (out / "sitemap.xml").write_text(
+        f'<urlset xmlns="{build.SITEMAP_NS}"><url><loc>https://ru.example/missing/</loc></url></urlset>', encoding="utf-8"
+    )
+
+    with pytest.raises(FileNotFoundError, match="no built page"):
+        build.write_sitemap(out)
+
+
+def test_host_headers_cache_only_content_hashed_assets(tmp_path):
+    build = _load_build()
+    out = tmp_path / "site"
+    for relative in [
+        "assets/stylesheets/main.ec1eaa64.min.css",
+        "assets/javascripts/bundle.d7400e89.min.js",
+        "assets/images/favicon.png",
+        "assets/javascripts/lunr/lunr.vi.min.js",
+        "assets/javascripts/bundle.d7400e89.min.js.map",
+        "_manual/cover/cover.js",
+    ]:
+        target = out / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("x", encoding="utf-8")
+
+    assert build.write_host_headers(out) == 2
+
+    headers = (out / "_headers").read_text(encoding="utf-8")
+    assert headers.count("Cache-Control: public, max-age=31536000, immutable") == 2
+    assert "/assets/stylesheets/main.ec1eaa64.min.css" in headers
+    assert "/assets/javascripts/bundle.d7400e89.min.js" in headers
+    assert "favicon" not in headers
+    assert "lunr" not in headers
+    assert ".map" not in headers
+    assert "cover.js" not in headers
+
+
+def test_tracking_settings_are_optional_and_validate_their_format(monkeypatch):
+    build = _load_build()
+    for env_name, _pattern in build.TRACKING_ENV.values():
+        monkeypatch.delenv(env_name, raising=False)
+    assert build.tracking_settings() == dict.fromkeys(build.TRACKING_ENV, "")
+
+    monkeypatch.setenv("RU_GOOGLE_SITE_VERIFICATION", "gsc_token-1234")
+    monkeypatch.setenv("RU_BING_SITE_VERIFICATION", "A1B2C3D4E5F60718293A4B5C6D7E8F90")
+    monkeypatch.setenv("RU_CF_ANALYTICS_TOKEN", "0123456789abcdef0123456789abcdef")
+    assert build.tracking_settings() == {
+        "google_site_verification": "gsc_token-1234",
+        "bing_site_verification": "A1B2C3D4E5F60718293A4B5C6D7E8F90",
+        "cloudflare_analytics_token": "0123456789abcdef0123456789abcdef",
+    }
+
+    monkeypatch.setenv("RU_CF_ANALYTICS_TOKEN", '"><script>alert(1)</script>')
+    with pytest.raises(ValueError, match="RU_CF_ANALYTICS_TOKEN"):
+        build.tracking_settings()
+
+
+def test_iso_date_normalises_yaml_dates_and_refuses_other_values():
+    build = _load_build()
+    assert build.iso_date(datetime.date(2026, 12, 18), "post.md", "date") == "2026-12-18"
+    assert build.iso_date("2026-12-24", "post.md", "updated") == "2026-12-24"
+    with pytest.raises(ValueError, match="YYYY-MM-DD"):
+        build.iso_date("18 December 2026", "post.md", "date")

@@ -1,5 +1,7 @@
 ---
 date: 2026-12-14
+updated: 2026-12-18
+seo_title: "Run a Coding Agent on Windows With Ollama or LM Studio"
 description: Run a coding agent on Windows against a local model with Ollama or LM Studio, and avoid the short default context window that silently drops your history.
 ---
 

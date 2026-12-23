@@ -17,10 +17,12 @@ still builds and the cover shows its static fallback.
 
 - The menu is generated from the sections listed in `build.py`. Decision records (`docs/adr`) are left
   out of the menu; their pages are still built, linkable and listed in `llms.txt`.
-- `docs/blog/` holds the blog, the last section of the menu. Each post needs `date:` and `description:` front
-  matter and a line in `docs/blog/README.md`; posts are ordered newest first. A post states only what the
-  repository can back up about Ru, links a primary source for facts about anything else, and keeps the
-  stated scope of any measured number.
+- `docs/blog/` holds the blog, the last section of the menu. Each post needs `date:`, `description:` and
+  `seo_title:` front matter and a line in `docs/blog/README.md`; posts are ordered newest first. Add
+  `updated: YYYY-MM-DD` when the visible article changes materially, so structured data and the shared
+  metadata report the right modification date. A post states only what the repository can back up about
+  Ru, links a primary source for facts about anything else, and keeps the stated scope of any measured
+  number.
 - `docs/guide/` holds the task-oriented user guides (install, first task, permissions, terminal UI,
   teaching Ru, subagents, troubleshooting). They are written for users and must stay short and true to the
   behaviour documented in `docs/operations/` and the CLI README; the reference chapters keep the detail.
@@ -31,7 +33,8 @@ still builds and the cover shows its static fallback.
   `SHA256SUMS.txt`); links to the repository's Releases page are rewritten to it. If GitHub is unreachable the
   page falls back to a link to Releases. Set `GITHUB_TOKEN` to avoid API rate limits in CI.
 - After the build, `llms.txt`, `llms-full.txt`, `robots.txt` and a Markdown mirror (`<page>/index.md`) of every
-  page are written into the output.
+  page are written into the output. The sitemap is reduced to indexable pages (see below), and `_headers`
+  gives Cloudflare Pages a one-year immutable cache for the content-hashed Material assets only.
 - `docs/plans` and `docs/superpowers` are never published (open drafts).
 - MkDocs and its theme are pinned in `docs-site/requirements.txt`. They belong to this site only
   and are not part of the project's Python tooling set.
@@ -55,6 +58,39 @@ still builds and the cover shows its static fallback.
   or marked once with `.ru-docs-out` before it can be reused. `--stage-only` never reads or
   validates `--out`.
 
+## Search, indexing and verification
+
+Search engines index public landing pages, not the whole engineering manual. `INDEXABLE_PAGES` and
+`INDEXABLE_PREFIXES` in `build.py` allowlist the cover, overview, download, documentation hub,
+privacy policy, architecture overview, user guides, blog posts and index, terminal UI reference and
+TypeScript SDK. Every other built page (ADRs, contributor guidance, operator references and component
+implementation chapters) carries `<meta name="robots" content="noindex, follow">`: it stays reachable,
+searchable on the site and listed in `llms.txt` for agents. After MkDocs builds, `build.py` reads the
+rendered robots meta of each sitemap entry, drops noindex pages, and rewrites `sitemap.xml.gz` from
+the filtered XML. Adding a new public guide or blog post under those folders makes it indexable; any
+other new document stays out of search until it is deliberately added to the allowlist.
+
+- Indexable documents shared with GitHub carry their search metadata in `seo.yml`, keyed by source path.
+  The build merges it into the staged copy only, so the source keeps its GitHub layout. Website-only
+  pages carry it in their own front matter: `home.md`, the generated download page and blog posts.
+- Keys are `seo_title` (`<title>` and social title), `description` (meta and social description),
+  optional `seo_schema` (schema.org type) and optional `seo_name` (short structured-data name). Titles
+  should stay unique and concise; descriptions read best around 120-160 characters. The build refuses
+  an indexable page without `seo_title` and `description`, or a blog post without a valid `date`.
+- `seo.html` writes Open Graph, Twitter cards and JSON-LD. The cover gets `SoftwareApplication` with the
+  version from the newest GitHub release; blog posts get `BlogPosting` with published/modified dates;
+  the blog index gets `Blog`; reference pages get `TechArticle` or the type named in their metadata;
+  indexable pages also get a `BreadcrumbList` for Home, Docs or Blog, and the page. Do not invent
+  ratings, reviews, authors or measurements to fill schema fields.
+- Optional public identifiers come from the deploy environment and render nothing when empty:
+  `RU_GOOGLE_SITE_VERIFICATION` (Google Search Console HTML verification content),
+  `RU_BING_SITE_VERIFICATION` (Bing `msvalidate.01`) and `RU_CF_ANALYTICS_TOKEN` (Cloudflare Web
+  Analytics beacon token). The Cloudflare job in `.github/workflows/docs.yml` reads them from the
+  repository variables `GSC_VERIFICATION`, `BING_VERIFICATION` and `CLOUDFLARE_ANALYTICS_TOKEN`.
+- `_headers` is generated from the files present in the build. Only `assets/` files with a content
+  hash are cached for a year; unhashed files such as the cover bundle, site search index, favicon and
+  `_manual/` assets keep revalidating.
+
 ## Look and feel
 
 The site is "The Service Manual": numbered chapters (the rail, each page's plate line and the
@@ -66,7 +102,8 @@ NOTE / CAUTION / WARNING plates, Ru green as the only brand ink, dark by default
 | `PRODUCT.md`, `DESIGN.md` | Product truth and the visual system (tokens, rules). Read them before changing the look. |
 | `theme/assets/manual.css` | The whole stylesheet; the direction contract is at its top. |
 | `theme/assets/manual.js` | Tick-off steps (state kept in localStorage). |
-| `theme/overrides/main.html` | The per-page plate line with the chapter and section number. |
+| `theme/overrides/main.html` | The search title and the per-page plate line with the chapter and section number. |
+| `theme/overrides/seo.html`, `seo.yml` | Robots, social cards, JSON-LD, breadcrumbs, optional verification/analytics tags and website-only metadata for shared documents. |
 | `theme/overrides/home.html`, `home.md` | The cover ("plain"): its own header and footer, with `home.md` holding the landing markup. The chapter list lives in the site navigation, not on the cover. |
 | `web/` | Vite and React source for the cover's islands; builds to `web/dist` (ignored), which `build.py` copies to `_manual/cover`. |
 | `theme/assets/landing.css`, `landing.js` | The cover's stylesheet and behaviour (replay beats, reveals, copy button); the manual pages never load them. |

@@ -1,5 +1,7 @@
 ---
 date: 2026-12-14
+updated: 2026-12-18
+seo_title: "What Can a Coding Agent Do on Your PC? Ru's Honest Answer"
 description: What a coding agent may do on your computer, how Ru's permission modes and approvals work, and where they stop. Ru has no operating-system sandbox.
 ---
 

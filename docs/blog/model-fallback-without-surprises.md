@@ -1,5 +1,7 @@
 ---
 date: 2026-12-14
+updated: 2026-12-18
+seo_title: "Out of Quota Mid-Task? Switch AI Models Without Surprises"
 description: When a model runs out of quota or credit, Ru 0.1.7 can repeat your request on the next model you chose, and the chat shows that it switched.
 ---
 

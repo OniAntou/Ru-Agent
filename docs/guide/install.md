@@ -63,3 +63,5 @@ Your chats, settings and API keys stay on your PC when you update or uninstall. 
 ## Next
 
 [Connect a provider and run your first task](first-task.md).
+
+Running a model on your own PC instead? [Use a coding agent on Windows with Ollama or LM Studio](../blog/local-models-ollama-lm-studio.md).

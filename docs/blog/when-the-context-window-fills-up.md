@@ -1,6 +1,8 @@
 ---
 date: 2026-12-17
-description: What happens when a long coding session no longer fits in the model's context window, how Ru compacts older history into a structured summary, and how to work so it matters less.
+updated: 2026-12-18
+seo_title: "What Happens When a Coding Agent Runs Out of Context?"
+description: "What happens when a coding session fills the model's context window, how Ru compacts older history into a summary, and how to work so it matters less."
 ---
 
 # What happens when your coding agent runs out of context

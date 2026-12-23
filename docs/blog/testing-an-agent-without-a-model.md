@@ -1,6 +1,8 @@
 ---
 date: 2026-12-17
-description: How we test a coding agent's real interface without calling an LLM - a scripted model that replays fixed steps through the real app and the real tools, for free and the same way every time.
+updated: 2026-12-18
+seo_title: "How We Test a Coding Agent's UI Without Calling a Model"
+description: "How we test a coding agent's real interface without calling an LLM: a scripted model replays fixed steps through the real app and tools, free and repeatable."
 ---
 
 # How we test a coding agent's UI without calling a model

@@ -97,3 +97,9 @@ mode.
 ## Next
 
 [Using the terminal UI](terminal-ui.md)
+
+## Related reading
+
+- [What can a coding agent do on your PC? Ru's answer, limits included](../blog/what-ru-can-do-on-your-pc.md)
+- [Prompt injection, for people who let an AI run commands](../blog/prompt-injection-coding-agents.md)
+- [We built a sandbox for our coding agent, then removed it](../blog/why-we-removed-our-sandbox.md)

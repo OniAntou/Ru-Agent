@@ -125,3 +125,5 @@ Your project's hooks run only after you trust the folder, and never in `plan` mo
 ## More
 
 [Agent tools and policy](../operations/agent-tools.md) covers skills, instructions and hooks in full.
+
+For the reasoning behind these files, read [Stop repeating yourself: teach your coding agent the project](../blog/teach-ru-your-project.md).

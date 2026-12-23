@@ -1,6 +1,6 @@
 # Database maintenance
 
-Ru keeps business state and Harness state in one SQLite WAL database. Schema v44
+Ru keeps business state and Harness state in one SQLite WAL database. Schema v47
 upgrades the released v18 floor and retained development versions atomically;
 retain a backup before upgrading. The migration retains messages still present
 in old session documents, not messages already removed by older builds.
@@ -10,17 +10,14 @@ an older installation has no maintenance command, stop every Ru Host before
 making a pre-upgrade raw copy of the database, any outstanding `-wal` file and
 `harness_key.dat` together. Keep that raw snapshot separate from manifest bundles;
 restore it offline with its original build before retrying an upgrade. The new
-Host migrates supported v18–v43 data to v44 on startup, including durable
-provider/model intent for explicit run submissions. The v33 upgrade accepts
-both development v32 shapes (execution-provenance index or provider-intent table)
-and preserves already recorded intents. The v34 migration backfills delivery
-provenance and image receipt counts from retained records. Later upgrades raise the
-subagent family budget bounds (v35), make those counters unbounded (v36),
-remove the default workspace concurrency ceiling (v37), store each
-session's advisor (v38), record run failure fingerprints (v39), store run
-steers and their images (v40–v41), retain a steer its first run never read for
-the session's next root run (v42), record detached subagents (v43), and keep
-encrypted file checkpoints so a rewind can restore files (v44).
+Host migrates supported v18–v46 data to v47 on startup, including durable
+provider/model intent for explicit run submissions. Upgrades preserve existing
+rows; v44 adds encrypted file checkpoints for rewind, v45 records each fallback
+root run's failed source run, source code, hop and remaining candidates, v46
+stores a user's chosen model and reasoning effort for one subagent's next
+attempt, and v47 records the name of the reasoning effort a run pin carries.
+See [Harness implementation](../architecture/harness.md) for the per-version
+schema history.
 
 Run these commands from a matching Ru installation:
 

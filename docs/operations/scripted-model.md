@@ -40,13 +40,19 @@ A JSON array of steps. The model returns them in order, one per model step.
 | Field | Meaning |
 | --- | --- |
 | `text` | Assistant text for this step. Optional. |
-| `tool` | A tool to call. Optional; **its presence is what makes the step a tool step.** |
-| `tool.id` | Tool id, for example `todo_write`, `list`, `read`. Required inside `tool`. |
+| `tool` | One tool to call. Optional; **`tool` or `tools` is what makes the step a tool step.** |
+| `tools` | 1 to 8 tool calls run in one step, each shaped like `tool`. Optional; cannot be combined with `tool`. |
+| `tool.id` | Tool id, for example `todo_write`, `list`, `read`. Required inside a tool entry. |
 | `tool.version` | Tool version. Defaults to `1.0.0`. |
 | `tool.arguments` | Argument object. Defaults to `{}`. |
+| `tool.provider_call_id` | Optional call id (at most 128 characters); unique within the step. Generated when omitted. |
+| `reasoning` | Optional reasoning text streamed before the step's answer, at most 4,000 characters. |
+| `reasoning_delay_ms` | Optional pause per reasoning line, 0 to 2,000 ms. Requires `reasoning`. |
+| `cursor_from_call_id` | Optional earlier scripted call id whose paged result resolves `$next_offset` and `$projection_spool_id` placeholders in this step's arguments. Defaults to the previous step's last call. |
+| `context_oracle` | Optional fixture assertion over the assembled model context: `source_id` with `contains`/`also_contains`/`not_contains`/`current_prompt`, or the exact projected-cursor fields (`projection_source_call_id`, `projection_field`, `projection_excludes`, `projection_cursor_matches_visible_bytes`, optional `projection_result_call_id`). A malformed oracle stops the Host at startup. |
 
-A step with a `tool` finishes as tool calls, so the runtime executes it and hands the result
-to the next step. A step without one finishes the turn.
+A step with `tool` or `tools` finishes as tool calls, so the runtime executes them and hands
+the results to the next step. A step with neither finishes the turn.
 
 Running out of script ends the turn with a short message rather than failing the run, so a
 script one step short leaves a finished turn to inspect instead of a crash.

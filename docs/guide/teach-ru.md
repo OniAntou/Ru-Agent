@@ -54,11 +54,11 @@ See [Skills](../operations/skills.md) for every folder Ru searches and all the o
 
 A plugin bundles skills and instructions so you can switch them on and off together, or share them.
 
-**Make one:** open **Customize → Plugins → Add plugin → New plugin…**, or ask Ru, for example "make
+**Make one:** open **Customize → Plugins → Add → New plugin…**, or ask Ru, for example "make
 me a plugin with our review checklist". Ru writes a draft in your project under `ru-plugin-drafts\`.
-Check it, then choose **Add plugin → Add from folder…**.
+Check it, then choose **Add → Add from folder…**.
 
-**Install one:** choose **Add plugin → Install from GitHub…** and paste a folder link that includes
+**Install one:** choose **Add → Install from GitHub…** and paste a folder link that includes
 the full commit:
 
 ```text
@@ -69,7 +69,7 @@ A new plugin stays off until you turn it on.
 
 > [!WARNING]
 > A plugin can include commands that run on your PC with your access. Ru shows them and asks before
-> running any. Read them, or choose **Turn on without commands**.
+> running any. Read them, or choose **Without commands**.
 
 The file format is described in [ADR 0044](../adr/0044-user-plugins.md).
 
@@ -97,10 +97,10 @@ A hook is your own command that Ru runs before or after it does something. Add i
 {
   "hooks": {
     "PreToolUse": [
-      { "matcher": "bash", "command": "scripts\\check-command.cmd", "timeout_seconds": 10 }
+      { "matcher": "powershell|run_process|edit_file", "command": "scripts\\check-command.cmd", "timeout_seconds": 10 }
     ],
     "PostToolUse": [
-      { "matcher": "edit|write", "command": "scripts\\format-changed.cmd" }
+      { "matcher": "write_file|edit_file|apply_patch", "command": "scripts\\format-changed.cmd" }
     ]
   }
 }

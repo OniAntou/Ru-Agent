@@ -57,10 +57,12 @@ process that owns model generation, the tool execution authority and the
 durable Harness. `RuApp` (WinUI) and the headless `RuAgent.Cli` start-or-attach
 the Public Host through the shared `RuAgent.Client` (`PublicHostStarter`/
 `PublicHostLocator` with ACL-restricted loopback descriptor and bearer probe).
-On first start the Public Host creates a per-run desktop secret, binds ASP.NET
-Core to an available loopback port, and publishes its descriptor only after
-Kestrel reports the bound address. Clients discover that address from the
-descriptor. Model
+The shared `RuAgent.Client` starter generates a 256-bit desktop secret and
+passes it as `RU_DESKTOP_TOKEN` when it launches the Host; the Host generates
+one itself only when that variable is absent. The Host binds ASP.NET Core to
+an available loopback port and publishes its descriptor only after Kestrel
+reports the bound address. Clients discover that address from the descriptor
+and probe readiness with the bearer. Model
 generation and tool execution run in the Host process itself (ADR-0012,
 ADR-0014): the retired Broker child, its authenticated WebSocket lease and
 `RuAgentBroker.exe` are gone, so the Host starts no managed child. Managed
@@ -131,7 +133,7 @@ host-status, session, run, subagent and policy handles.
 
 The Agent harness supports end-to-end multimodal image input across WinUI 3, ASP.NET Core Public Host, the in-process model step, and LLM providers:
 - **Client preparation:** WinUI 3 `ImageAttachmentResizer` accepts a source image file up to 100 MB, rejects a source canvas above 64 megapixels, scales pixels exceeding 2576px on their longest dimension down proportionally, and compresses them to JPEG (quality 0.85) or PNG (if alpha present) with a 4 MiB encoded bound; when the first encode exceeds that bound it retries with lower quality and then a smaller long edge instead of rejecting a valid photo. The larger input cap decides only what the client may read and decode; the normalized image is still bounded by the client's 2576 px long edge and the 4 MiB wire bound enforced by the Host, payload store and provider adapters. Up to 10 images can be attached per user turn or steer (ADR 0056). The CLI mirrors the same input cap in `CliImagePolicy`.
-- **Backend validation & persistence:** `POST /agent/v1/runs` has a 24 MiB JSON request-body bound for encoded `image_attachments` data URLs, distinct from decoded image bounds. ASP.NET Core validates MIME types (`image/png`, `image/jpeg`, `image/webp`), canonical decodable Base64 (including padding and trailing bits), actual decoded per-image size (<=4 MiB), total decoded size (<=16 MiB), and retains valid images even when the selected model accepts only text. Validation is bounded before allocation and is repeated by `ModelImage` at the adapter boundary. Image data URLs are persisted as AES-GCM encrypted `agent_payloads` of kind `UserImage` (value 11) with audience `AuthenticatedClient | ModelContext`. `GET /agent/v1/runs/{runId}` lists them in `image_payloads`, each with the steer that brought it (null for the run's own prompt), and the payload route returns an image up to the 5.6M-character data URL bound so a reopened chat can show it. Prompts may be empty when images are attached.
+- **Backend validation & persistence:** The run-create routes (and the run steer route) share a 26 MiB JSON request-body bound for encoded `image_attachments` data URLs, distinct from decoded image bounds. ASP.NET Core validates MIME types (`image/png`, `image/jpeg`, `image/webp`), canonical decodable Base64 (including padding and trailing bits), actual decoded per-image size (<=4 MiB), total decoded size (<=16 MiB), and retains valid images even when the selected model accepts only text. Validation is bounded before allocation and is repeated by `ModelImage` at the adapter boundary. Image data URLs are persisted as AES-GCM encrypted `agent_payloads` of kind `UserImage` (value 11) with audience `AuthenticatedClient | ModelContext`. `GET /agent/v1/runs/{runId}` lists them in `image_payloads`, each with the steer that brought it (null for the run's own prompt), and the payload route returns an image up to the 5.6M-character data URL bound so a reopened chat can show it. Prompts may be empty when images are attached.
   An empty `workspace_path` is also valid after the session is verified to exist: the Host allocates its scratch workspace under the data root (`workspaces/<session id>`). A folderless chat that attaches a file before its first run asks `POST /sessions/{sessionId}/workspace/scratch` for the same Host-owned path, so the client can stage the file there; the run then sends that path and still gets `workspace_kind: "scratch"` from the ownership marker. Existing directories require a matching ownership marker; the Host does not adopt unmarked or foreign folders. Because the agent's own file tools can rewrite anything inside the workspace, including that marker, each allocation is also recorded outside it (`workspaces/.owners/<session id>.json`, naming the session and the exact workspace path): allocation accepts a folder either witness proves, repairs the lost one, and still refuses a folder neither claims or a marker naming another session. A path a client echoes back is resolved through the session's recorded allocation before classification, so the repair happens first. Run responses and session listings return `workspace_kind: "scratch"` only when the canonical workspace matches the same session's marked non-reparse directory. A session delete removes that folder only after successful or confirmed-absent primary deletion, and a startup sweeper reclaims folders whose session is gone. A folder without any witness is never deleted, and a failed allocation answers `scratch_workspace_unavailable` with bounded copy naming the cause rather than a raw response body ([ADR 0041](../adr/0041-scratch-workspaces.md), [ADR 0054](../adr/0054-folderless-attachments-use-scratch-workspace.md)).
 - **Model step integration:** the typed `ModelGenerationRequest.Images` carries decrypted `UserImage` payloads. `ModelStepService` projects these into `ModelRequest.Images` (`IReadOnlyList<ModelImage>`).
 - **Provider projection:** Model adapters project images into provider-native payloads:
@@ -260,16 +262,6 @@ characters and the same chronological merge; over budget drops only that page's
 narration. Payload audience checks, read failures,
 live/interrupted tool state and durable sequence ordering keep their existing
 behavior. No decrypted replay cache is retained between requests.
-
-## Multimodal Image Payload
-
-A client-attached image (`image/png`, `image/jpeg`, `image/webp`) resized to at
-most 2576px on client, validated against strict MIME and size bounds (max 4
-images, 4 MB decoded per image, 16 MB total decoded), persisted atomically in
-SQLite `agent_payloads` under kind `UserImage` (value 11) with dual audience
-`AuthenticatedClient | ModelContext`, and projected to vision-capable model
-providers through the typed model step and `ModelRequest.Images`. Text-only models receive an explicit unavailable-image notice while the original payload remains stored.
-_Avoid_: Unbounded base64 uploads, client-side raw file passthrough
 
 ## Protected User Data
 

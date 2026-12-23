@@ -63,19 +63,12 @@ Host/Broker responsibilities.
 Implementation: [shared chat controller](docs/architecture/tui.md#shared-chat-controller).
 _Avoid_: second model engine, client-side execution authority, separate classic chat loop
 
-**TUI Session Tab**:
-A retained presentation/runtime for one Conversation Session in the current
-terminal workspace. Its draft, queue and run ownership survive view switching;
-closing an idle tab does not delete the conversation or transfer permissions.
-Implementation: [concurrent session tabs](docs/architecture/tui.md#concurrent-session-tabs).
-_Avoid_: extra execution authority, automatic worktree, inherited grants
-
 **Run Provider Intent**:
 The provider identifier and model captured by an explicit run submission and
 stored atomically with that run. It fixes the initial selection even if shared
 defaults change before provider snapshot resolution. It contains no credentials
 and confers no tool permission; the full resolved provider pin remains immutable.
-Implementation: [GUI submission](docs/architecture/gui.md#model-picker-loading) · [TUI admission](docs/architecture/tui.md#concurrent-session-tabs).
+Implementation: [GUI submission](docs/architecture/gui.md#model-picker-loading) · [TUI admission](docs/architecture/tui.md#shared-chat-controller).
 
 **Provider Key Status**:
 What the Host last learned about one stored provider key: `verified`,
@@ -177,13 +170,12 @@ _Avoid_: hand-maintained tool lists, name-based scope or access defaults
 
 **Tool Profile**:
 The run-pinned selection of Protocol tool definitions shown to the model.
-Supported profiles select simple file/Windows-terminal operations, unified
-patches or bounded programs. Persisted provider selections require an explicit
-supported pin; retired surfaces are not executable. This does not select an
-execution authority or grant permission. See [ADR 0029](docs/adr/0029-retire-legacy-tool-surface.md).
+`coding_v3` (default) and the legacy `coding_v2` are the only supported
+profiles; a run pinned to a retired or unknown profile fails closed. This does
+not select an execution authority or grant permission. See [ADR 0029](docs/adr/0029-retire-legacy-tool-surface.md).
 
 **Program Invocation**:
-A run-bound `run_code` invocation in the experimental coding profile. Pure
+A run-bound `run_code` invocation in the default `coding_v3` profile. Pure
 computation selects data; every nested coding tool still uses Broker authority.
 Its durable intent/receipt journal is keyed by run and invocation, and an intent
 without a receipt remains uncertain. This is not a child agent or a permission
@@ -424,7 +416,7 @@ _Avoid_: replaying transient frames as durable history or hiding callback errors
 
 
 **Session Side Surface**:
-The GUI session summary and detail surfaces for edit history, processes, subagents and a user-owned terminal. Presentation state never changes workspace identity or execution permission.
+The GUI session summary and detail surfaces for edit history, background tasks, subagents and a user-owned terminal. Presentation state never changes workspace identity or execution permission.
 Implementation: [gui](docs/architecture/gui.md#session-side-surface).
 _Avoid_: treating the background-task list as the agent's todo plan
 
@@ -442,7 +434,7 @@ _Avoid_: mixing session-wide edits or current filesystem content into an older t
 
 **Multimodal Image Payload**:
 A validated bounded client image persisted encrypted for authenticated-client and model-context audiences. A vision-capable pinned model receives image content; a text-only model receives an explicit notice that the attached image contents are unavailable, so the conversation can continue without dropping the stored attachment.
-Implementation: [host](docs/architecture/host.md#multimodal-image-payload).
+Implementation: [host](docs/architecture/host.md#multimodal-image-attachments).
 _Avoid_: Unbounded base64 uploads, client-side raw file passthrough
 
 

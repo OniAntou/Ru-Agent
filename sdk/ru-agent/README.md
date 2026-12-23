@@ -6,8 +6,11 @@ typed session, run, policy and subagent handles, including streaming run events.
 
 The package version is maintained independently of the product release line:
 `package.json` and `SDK_VERSION` in `src/client.ts` are the source of truth for
-the current value. It covers every method the v1 bridge advertises; the handshake
-rejects a bridge that is missing any method the wrapper can call.
+the current value. The wrapper covers the session, run, subagent, host-status
+and policy methods it exposes; the bridge serves more methods than the SDK
+wraps (for example `session.delete`, `settings.*`, `provider.*`, `image.*`,
+`advisor.set` and `run.usage`). The handshake rejects a bridge that is missing
+any method the wrapper requires.
 
 ## Requirements
 
@@ -67,7 +70,7 @@ that is not working rejects it with `run_not_steerable`. The bridge no longer ha
 
 `RuAgent.start` accepts `command`, `args`, `agentArgs`, `cwd`, and `env` to
 control how the bridge process is spawned, and rejects the handshake if the
-bridge does not advertise every method the wrapper can call. `run.events()` can
+bridge does not advertise every method the wrapper requires. `run.events()` can
 also stream transient events (`{ includeTransient: true }`) and replay from a
 sequence number (`{ afterSequence: n }`). It ends on a terminal event; if the
 bridge detaches the subscription first (`run.detached`) or shuts down, the
@@ -106,10 +109,11 @@ This does not send `run.cancel` to the shared Host.
 
 ## Protocol
 
-This SDK targets RPC protocol **v1** and wraps its full method surface:
-sessions, runs, subagents, host status and policy rules. The wire contract
-(methods, notifications, and error codes) is documented in
-[`docs/operations/rpc.md`](../../docs/operations/rpc.md).
+This SDK targets RPC protocol **v1** and wraps the session, run, subagent,
+host-status and policy surfaces. The bridge also serves settings, provider
+sign-in, advisor, image and run-usage methods that this wrapper does not
+expose. The wire contract (methods, notifications, and error codes) is
+documented in [`docs/operations/rpc.md`](../../docs/operations/rpc.md).
 
 ## Development
 

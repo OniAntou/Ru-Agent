@@ -64,7 +64,7 @@ implementation](https://github.com/dotnet/efcore/blob/v10.0.11/src/Microsoft.Dat
 disposes the reader in `ExecuteNonQuery`, which can suppress errors from later
 batch statements. Release migration tests build the original released v18 DDL and frozen
 development DDL independently of current schema creation. The selected upgrade suffix commits atomically
-at v44. Version 29 consolidated earlier development changes; v30
+at v47. Version 29 consolidated earlier development changes; v30
 normalizes retained conversation history and source receipts. Version 31 adds
 context mutation fences and indexed compaction/intent lookup; v32 indexes exact
 execution-request provenance. The schema keeps this index, but verification no longer reads the
@@ -90,9 +90,16 @@ unbound encrypted payload until delivery at a step boundary (ADR 0056). Version 
 and the next root run that reads it records itself here so a reopened chat still attributes
 the steer's images to it (ADR 0056 amendment). Version 43 adds `agent_subagent_detached`:
 a child that keeps running after its creating root ends normally (ADR 0045).
+Version 44 adds the encrypted file checkpoints described under [File checkpoints](#file-checkpoints)
+(ADR 0059). Version 45 adds `agent_run_model_fallbacks`: a fallback root run names
+the failed run it continues, its hop and the remaining candidate chain (ADR 0066).
+Version 46 adds `agent_subagent_model_overrides`: a user-chosen model and reasoning
+effort resolved for one child's next attempt and consumed when that attempt is
+created (ADR 0022 amendment). Version 47 adds `agent_run_reasoning_efforts`, the
+reasoning effort name a run pin records; runs pinned before v47 have no row.
 Versions below v18 fail with
 `harness_schema_incompatible` before any owned data is changed. Development
-v19-v42 databases remain eligible sources; adding a migration extends one ordered
+v19-v46 databases remain eligible sources; adding a migration extends one ordered
 catalog instead of every historical branch. Fresh installs use the same released
 baseline and upgrade batch. Tests cover every retained source, identical schema,
 rollback/retry, restored FKs and two simultaneous initializer processes.
@@ -309,7 +316,7 @@ prompt guidance only and never execute tools or grant anything; subagent
 orchestration uses the existing Harness coordinator and Broker gateway, as recorded in
 [`docs/operations/subagents.md`](../operations/subagents.md).
 The root catalog includes five subagent tools; child role projections omit delegation.
-Root-owned read-only list/detail HTTP routes back Client, RPC/SDK, CLI and the WinUI task tree.
+Root-owned read-only list/detail/change HTTP routes back Client, RPC/SDK, CLI and the WinUI task tree.
 Schema v29 consolidates the former development migrations for internal ownership, attempts, encrypted scope/message/result references,
 admission deadlines, family budgets, waits and integration journals. A separate
 root-bound internal-run marker survives loss of child relation metadata: restart
@@ -371,13 +378,15 @@ existing proof. Cancellation of unknown runs retains no history. Control and app
 intent hashes include a lease generation identifier. A closed root denies apply;
 an old token presented after a fresh trusted lease open returns `decision_stale`
 and requires a new authorization before any journal or file mutation.
-Children inherit the parent's entire pinned model/provider/protocol selection. There
-is no subagent setting; legacy role preferences are retired. An explicit model
-request in the authenticated root prompt may select another signed-in provider's
-current catalog model. Workspace/tool output cannot opt in. Model absence, catalog
-failure and unresolved ambiguity are named refusals before workspace preparation;
-no provider/model/protocol substitution occurs. Existing attempts and continuations
-keep their pins. See [operations](../operations/subagents.md) for errors and matching.
+Children inherit the parent's entire pinned model/provider/protocol selection. Legacy
+role preferences are retired. An explicit model request in the authenticated root
+prompt may select another signed-in provider's current catalog model; workspace/tool
+output cannot opt in. The user may also choose the model and reasoning effort for one
+child's next attempt (schema v46), resolved against signed-in provider catalogs; the
+choice never changes a running attempt's pin. Model absence, catalog failure and
+unresolved ambiguity are named refusals before workspace preparation; no
+provider/model/protocol substitution occurs. Existing attempts retain their pins.
+See [operations](../operations/subagents.md) for errors and matching.
 Public root creation rejects an internal session even if a matching conversation
 document exists; ordinary session-run history also excludes that session before
 pagination. Durable internal markers preserve the boundary after relation loss.
@@ -473,12 +482,15 @@ history path, and reply lifecycle remain the same. Harness mode never takes over
 an existing RuApp instance and drives only the `agent-*` scenarios.
 
 
-Only the parent model's Broker-authorized tools interact with children. Public
-HTTP exposes two GET snapshots/result-page endpoints; RPC/SDK and CLI/WinUI expose
-observation/export only. Generic run mutation endpoints also reject internal
-children (including marker-only ownership). A child tool requiring approval is
-denied with `subagent_parent_action_required` so the parent can handle the blocker
-under its own normal policy; no child approval is auto-granted.
+The parent model's Broker-authorized tools are the only way to message, apply or
+answer for a child. Public HTTP exposes read-only list/detail/changes views and two
+user controls: stop one child (`POST /agent/v1/runs/{runId}/subagents/{agentId}/cancel`)
+and choose its next attempt's model and reasoning effort
+(`PUT`/`DELETE /agent/v1/runs/{runId}/subagents/{agentId}/model`). Neither control
+messages or starts the child, and neither grants authority. Generic run mutation
+endpoints reject internal children (including marker-only ownership). A child tool
+requiring approval is denied with `subagent_parent_action_required` so the parent can
+handle the blocker under its own normal policy; no child approval is auto-granted.
 
 Historical user-action rows, retained in v29, keep immutable root/agent/result bindings
 and uncertain-write proof. Unexecuted queued/approval-waiting actions are cancelled;
@@ -502,8 +514,8 @@ from ChatView. AgentSidePanelControl bridges its snapshots into the session summ
 and hosts a closable Subagents tab. SubagentPresentation supplies grouped task labels;
 SubagentTreeModel binds root/selection/version read tickets. Detail and export have separate
 partials, and the existing MarkdownBlock renders a bounded 256 KiB preview. A compact
-ChatView entry opens the same reader as an overlay at narrow widths. Users can inspect
-and export only; no child mutation controls or additional public endpoints are introduced.
+ChatView entry opens the same reader as an overlay at narrow widths. The Stop and
+next-attempt model/effort controls above are the only child mutations offered to users.
 
 
 
@@ -604,10 +616,11 @@ WinUI gives Creating its own cancellation lifetime, including the period before
 a run ID arrives. A late accepted response is canceled rather than attached to
 a different session. Composer text and attachments clear only after acceptance
 for the matching session/draft. Unsent drafts retain at most eight sessions and
-32 MiB of estimated serialized content (1 MiB text and 24 MiB attachments per
-session); exceeding a cap refuses the switch and leaves the active draft intact.
+64 MiB of retained content (1 MiB text and 32 MiB attachments per session);
+exceeding a cap refuses the switch and leaves the active draft intact.
 Picker and clipboard image intake share validation and normalization before
-the four-image/4 MiB decoded-per-image request boundary.
+the request's ten-image/4 MiB decoded-per-image/16 MiB decoded-total boundary
+(at most four images for a model on this machine or the local network).
 
 The canonical data-location contract is documented in
 [ADR 0004](../adr/0004-canonical-ru-data-location.md).
@@ -755,11 +768,12 @@ lease generation so tokens from a closed lease cannot authorize a new one.
 Harness orchestrates them
 through the existing coordinator; Broker owns delegated authority and integration.
 Model selection is pinned per attempt and defaults to the parent's exact provider/model/protocol.
-There is no subagent setting. Only an explicit user request in the owning root's authenticated
-prompt may opt into another model; workspace/tool/child content cannot opt in. Overrides
-resolve exact model identities in current catalogs of signed-in providers. Unavailable,
-ambiguous or unreadable catalogs fail by name, with no substitute. Existing attempts and
-continuations retain their pins.
+Only an explicit user request in the owning root's authenticated prompt may opt an `agent_spawn`
+into another model; workspace/tool/child content cannot opt in. The user may also choose the
+model and reasoning effort for a child's next attempt (schema v46). That choice resolves against
+signed-in provider catalogs, applies only if the parent sends a follow-up, and never changes the
+running attempt's pin. Unavailable, ambiguous or unreadable catalogs fail by name, with no
+substitute. Existing attempts retain their pins.
 A durable root-bound internal-run marker preserves classification and cleanup ownership if
 child relation metadata is lost; it never grants execution authority. Public
 session deletion reclaims prepared coding artifacts through Broker after cancellation
@@ -802,9 +816,10 @@ never replays the batch. Internal
 native control dispatch requires an exact call-bound Broker callback permission that
 expires when dispatch returns; metadata validation alone grants no authority.
 The root catalog exposes `agent_spawn`, `agent_send`, `agent_wait`, `agent_cancel`
-and `agent_apply`; child projections exclude them. Two read-only HTTP endpoints provide
-list/detail and version-bound UTF-8 result paging. CLI `/subagents`, RPC/SDK and the WinUI
-panel expose observation/export only. The session card and narrow-window button open a
+and `agent_apply`; child projections exclude them. HTTP serves read-only list, detail
+and change pages plus the two user controls above: stop one child and choose its next
+attempt's model and effort. CLI `/subagents` and RPC/SDK expose observation/export only;
+the WinUI panel also offers those controls. The session card and narrow-window button open a
 Subagents tab with grouped tasks, stable branch glyphs and a version-bound Markdown reader.
 Stopped work remains distinct from successful completion. Generic run mutations also reject internal children.
 Approval-required child tools are denied with `subagent_parent_action_required`; the parent

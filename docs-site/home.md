@@ -192,7 +192,7 @@ hide:
 <li><b>Models.dev catalog</b><span>OpenRouter, OpenCode and the rest</span></li>
 <li><b>Custom endpoint</b><span>Any OpenAI-compatible server, keyless works</span></li>
 </ul>
-<p class="providers__note">Ru never switches provider, model, key or reasoning effort on its own. If a request fails, the run ends with a named error.</p>
+<p class="providers__note">Ru never switches provider, model, key or reasoning effort on its own. A failed request ends the run with a named error; only a fallback chain you configure can start a new run on the next model, and the transcript shows it.</p>
 </div>
 </section>
 
@@ -258,7 +258,7 @@ hide:
 <details><summary>Do commands run in a sandbox?</summary><p>No. Terminal commands run as your Windows user, without an operating-system filesystem or network sandbox, in every mode that allows them. Use the Plan mode when commands must not run.</p></details>
 <details><summary>Why does Windows warn about the installer?</summary><p>Ru is a Preview and its installers are unsigned, so Windows may warn before they run.</p></details>
 <details><summary>Do I need an account, or a local model?</summary><p>No Ru account. You bring your own key or sign in with your ChatGPT plan. Local-first here means your project and history stay local; it does not mean offline inference or a bundled model.</p></details>
-<details><summary>Will it quietly switch models if a request fails?</summary><p>No. Provider, model, key and reasoning effort stay as you set them for the whole run, and a failure ends the run with a named error.</p></details>
+<details><summary>Will it quietly switch models if a request fails?</summary><p>No. Provider, model, key and reasoning effort stay pinned for the whole run, and a failure ends that run with a named error. The one exception is a model fallback chain you configure yourself: after a limit failure Ru may start a new, separately pinned run on the next model in that chain, and the transcript shows it.</p></details>
 </div>
 </section>
 

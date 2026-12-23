@@ -3,11 +3,16 @@
 Ru always uses `shared` workspace coordination. Different sessions can run in
 one workspace without a toggle or an extra approval; each session still owns
 at most one non-terminal run. `PUT /agent/v1/workspaces/{workspaceId}/concurrency`
-accepts only shared mode, with a membership capacity from 2 to 32 (default 32).
-The Host's global worker limit remains four concurrent drive passes; additional
-work waits for worker/membership capacity without cancelling other sessions.
+accepts only shared mode, with `max_concurrent_runs` of 0 (no cap, the default)
+or any cap of two or more. The runtime loop has no Host-wide drive-worker limit:
+every registered run gets its own worker. `RU_MAX_CONCURRENT_MODEL_STEPS`
+remains an optional cap on concurrent provider model steps; without it,
+provider, process and memory use are not bounded by the scheduler. See
+[ADR 0020](../adr/0020-always-parallel-workspace-sessions.md).
 The consolidated v18-to-v29 upgrade converts existing exclusive or single-slot coordinators in place,
-preserving runs, trust, grants, lease settings and shared capacities above one.
+preserving runs, trust, grants, lease settings and shared capacities above one;
+schema v37 later moves rows at the old 32 ceiling to no cap while keeping smaller
+user caps.
 The coordinator persists a monotonic commit sequence in SQLite and uses a
 renewable membership lease for each active Ru run.
 

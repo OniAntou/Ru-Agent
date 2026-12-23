@@ -9,23 +9,25 @@ reports back. Ru decides when this helps, or you can ask for it:
 
 It can research, search the web, review code or change files.
 
-- It works on a private copy of your project. Changes reach your project only when the main agent
-  applies them, and nothing is committed or pushed.
-- Git must be installed.
-- In `plan` mode it can only read.
+- Outside `plan` mode it works on a private copy of your project, and Git must be installed. Changes
+  reach your project only when the main agent applies them, and nothing is committed or pushed.
+- In `plan` mode it reads your workspace directly and can only read; it does not need Git.
 
 ## Follow its progress
 
-- **Desktop:** open the **Subagents** panel on the side.
+- **Desktop:** open the **Subagents** panel on the side. A working child can be stopped from its
+  detail view.
 - **Terminal:** type `/subagents` to list them, or `/subagents <agent-id> result` to read a result.
 
-To message or stop a subagent, or to use its changes, ask the main agent. Stopping the main task also
-stops its subagents.
+To message a subagent or apply its changes, ask the main agent. Children run as detached background
+tasks: when the main task finishes normally they keep running, and a later message in the same chat
+can wait for, stop or apply them. Stopping the main task stops its subagents.
 
 ## Which model it uses
 
 The same as the main agent. To use another, name it in your message: "use Claude Opus for the
-subagent". If you do not have access to that model, Ru tells you instead of picking another.
+subagent"; the child's detail view also lets you pick the model and reasoning effort for its next
+attempt. If you do not have access to that model, Ru tells you instead of picking another.
 
 ## Limits
 

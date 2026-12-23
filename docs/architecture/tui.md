@@ -411,8 +411,8 @@ first encode exceeds the byte cap.
 
 Attachment handlers are registered to their session before starting. Shutdown
 stops new handlers, cancels the session lifetime and awaits the registered work
-before clearing pending attachments or disposing views. An idle tab can be closed,
-or an inactive deleted-session page removed, only after its attachments finish.
+before clearing pending attachments or disposing views. An idle conversation can be
+closed, or an inactive deleted-session page removed, only after its attachments finish.
 Image and dropped-text reads propagate the caller's cancellation token; image
 decode, resize, encoding and base64 conversion check cancellation between stages.
 GDI+ calls are synchronous and finish the current native call before cancellation

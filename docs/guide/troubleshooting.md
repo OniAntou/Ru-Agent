@@ -9,7 +9,7 @@ Find the message you see, then try the fix.
 | The folder asks to be trusted again | It was moved or recreated. Trust it again. |
 | `workspace_trust_required` (in scripts) | Add `--trust-workspace`, or run `ru agent trust <run-id> --approve`. |
 | `full_access_confirmation_required` | Add `--confirm-full-access`, if you accept that commands run with your full access. |
-| A message naming `ru agent cancel <run-id>` | Another task is using this folder. Finish or cancel it. |
+| A message naming `ru agent cancel <run-id>` | Another run still owns this session. Finish or cancel it. |
 
 ## The model does not answer
 
@@ -33,7 +33,7 @@ the error code and the `(at …)` text shown on screen.
 
 - **Only plain text:** make the window at least 80 × 24. Redirected output, `NO_COLOR` and
   `TERM=dumb` also turn on plain text.
-- **Cannot paste:** the text is too long (over 1,000,000 characters or 1 MiB). Save it to a file and attach the file.
+- **Cannot paste:** the draft would exceed 16,000 characters. Save it to a file and attach the file.
 
 ## Updates
 

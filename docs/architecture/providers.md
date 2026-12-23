@@ -52,8 +52,7 @@ provider's code (ADR 0048); retries never dispatch a partial tool call.
 
 `ProviderRetryPolicy` owns the pure retry admission and delay decisions. The
 runner measures accepted cooldowns separately as `ProviderRetryWait`; this is
-not provider inference latency. The five-attempt and 60-second automatic wait
-bounds, longer server hints and cancellation behavior remain unchanged.
+not provider inference latency.
 
 Responses `response.incomplete` is a terminal event: `max_output_tokens`
 preserves usage and returns `length` without parsing partial function arguments;
@@ -463,7 +462,7 @@ Public message metadata is bounded to 32 messages and 512 KiB serialized JSON
 (the existing stricter SSE event/stream bounds still apply),
 leaving room for its duplicated display text within the existing 2 MiB
 AssistantStep payload limit. The private tool-batch continuation keeps its
-128 KiB cap; exceeding it yields non-retryable
+4 MiB cap; exceeding it yields non-retryable
 `provider_continuation_too_large` before dispatch. Oversized public messages
 are non-retryable `protocol_failure`; invalid message shapes use the existing
 bounded malformed-response recovery. No storage migration or provider fallback

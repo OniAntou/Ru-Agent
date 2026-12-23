@@ -177,7 +177,7 @@ the system prompt lists only each tool's purpose. Native history holds up to 4,0
 128 Ki-character result pages; encoded prompt context has an 8 MiB cap and
 128 KiB references fitted collectively. Broker tool output now has a 4 MiB ceiling; adapter-specific result, time and network bounds still apply. One model tool call's argument JSON is bounded to 1 MiB end to end
 (`AgentToolArgumentLimits.MaximumArgumentBytes`), and the write/edit/patch text fields are
-capped at 480,000 characters so JSON escaping keeps a schema-valid call inside that bound;
+capped at 163,840 characters (`AgentToolArgumentLimits.MaximumContentChars`) so JSON escaping keeps a schema-valid call inside that bound;
 these are memory ceilings; exact
 provider-token preflight and compaction decide how much fits the selected model.
 Existing instruction files omitted for invalid encoding, size or containment
@@ -266,7 +266,7 @@ runs the repository's hooks.
 Every running terminal task reserves a per-session slot when launched, including
 foreground tasks that may later move to background. Promotion keeps that slot;
 it does not admit another process. `RU_MAX_BACKGROUND_TERMINAL_TASKS` sets this
-Broker capacity at initialization (default 8, valid 1–64). Invalid explicit values
+Broker capacity at initialization (default 16, valid 1–64). Invalid explicit values
 fail initialization. When full, a new launch returns
 `background_task_limit_reached`; existing tasks keep running. Lifetime, output,
 spool quotas and approval rules still apply, and model arguments cannot raise
@@ -746,7 +746,7 @@ continues to reject concurrent owners with `session_conflict`.
 
 The desktop session switch also waits for the previous Harness run's
 cancellation commit before creating a run for the replacement session. A
-workspace-trust run that was abandoned past its ten-minute trust window is
+workspace-trust run that was abandoned past its 24-hour trust window is
 cancelled (startup recovery and the running host's drive loop, safe code
 `workspace_trust_expired`), so an interrupted prompt cannot keep the
 session's active-run ownership indefinitely. The drive loop covers the long-lived
@@ -1065,14 +1065,14 @@ basename, the last one equal to `file_name`. Rooted, drive, UNC and `..` paths g
 History replay re-derives it from the recorded proposal, so older sessions show it too. It does not advance the durable event
 cursor, append to the Harness event store, or enter session history.
 
-The feed projects fifteen kinds: `thinking`, `explore`, `search`, `analyze`, `edit`,
+The feed projects sixteen kinds: `thinking`, `explore`, `search`, `analyze`, `edit`,
 `terminal`, `compaction`, `retry`, `todo`, `web` (`web_search` query, `web_fetch`
 host, or a `browser` action as `action subject`: the host it opened, the element ref it
 clicked, the key it pressed, how many characters it typed; never typed text, `eval`
 source, a query or a URL's path), `mcp` ("server › tool"), `computer` (the action, never typed text), `skill`
 (a loaded skill's name or a catalog search), `program` (`run_code`, never its source),
 `advisor` (a consultation, naming only a model or effort the user's request asked for;
-the transcript and the advice never cross), and a generic `status` fallback for unknown tools. `tool_display` tells apart
+the transcript and the advice never cross), `deliverable` (`present`), and a generic `status` fallback for unknown tools. `tool_display` tells apart
 listing from globbing (`List`, `Glob`), tool docs (`Docs`), terminal follow-ups
 (`Output` for `terminal_read`, `Stop` for `terminal_stop`), the `Browser` among web rows,
 `Search files` for a `grep` over `files` or `count` (whose `count` then names
@@ -1131,7 +1131,7 @@ user prompt and activity items use separate collections, so durable assistant
 history remains unchanged when the feed is cleared.
 
 The desktop surface renders every kind. The TUI prints the newer tool kinds
-(`web`, `mcp`, `computer`, `skill`, `program`, `advisor`) as tool rows. It renders `thinking` through the
+(`web`, `mcp`, `computer`, `skill`, `program`, `advisor`, `deliverable`) as tool rows. It renders `thinking` through the
 live status row and `compaction`, `retry` and non-`frames_dropped` `status` kinds
 as transient status lines; tool kinds are settled by the durable tool events,
 which remain authoritative when transient frames are dropped. Because the
@@ -1179,9 +1179,10 @@ by creating a replacement session and retrying at most once before a run exists.
 
 ## Approval, privacy, and diagnostics
 
-External-folder and dangerous-terminal requests use a short-lived approval bound to
+External-folder and dangerous-terminal requests use a pending approval bound to
 session, request, tool version, canonical path/executable/argv/cwd/operation/
-network, snapshot version, and intent hash with 30-min expiry. Consumption is
+network, snapshot version, and intent hash with a 24-hour lifetime
+(`ApprovalLimits.PendingApprovalLifetime`). Consumption is
 first-writer-wins `approval_stale` (including `PendingApprovalStore` and the Host
 approval ledger). A first deny keeps the run alive with a repair hint so
 the model can adjust; only a repeated identical deny terminates the current
@@ -1785,7 +1786,7 @@ tool work and runs with no advisor selected are never held.
 
 ```json
 {"hooks":{"PreToolUse":[{"matcher":"powershell|run_process|edit_file","command":"scripts\\check.cmd","timeout_seconds":30}],
-          "PostToolUse":[{"matcher":"write|edit","command":"scripts\\after-edit.cmd"}]}}
+          "PostToolUse":[{"matcher":"write_file|edit_file|apply_patch","command":"scripts\\after-edit.cmd"}]}}
 ```
 
 `matcher` is a case-insensitive regular expression over the whole tool id (omit or `*` for all tools); `timeout_seconds` is 1-120 (default 30). The Host decorates the tool gateway: a **PreToolUse** hook runs before policy evaluation, and exit code `2` rejects the call with the code `hook_blocked` and its stderr (first 200 characters) as the model-visible hint, so no approval is requested. Any other non-zero exit, a timeout or a start failure never blocks. A **PostToolUse** hook runs after the receipt and cannot change it.

@@ -29,10 +29,7 @@ The Public Host is one process with no managed child; RuApp/CLI only own the
 Public Host descriptor lease and long-lived SSE client leases.
 
 There is no public Python HTTP server, forwarding catch-all, WebSocket relay, or
-automatic fallback. Managed startup is unconditional; the retired runtime
-selector and its diagnostic were hard-deleted. The current Harness uses a
-dependency-free test fixture. Git commit
-`e023fd3` remains a historical recovery checkpoint, not a supported runtime.
+automatic fallback. Managed startup is unconditional.
 
 Desktop and CLI release packages each carry the matching Host; an installed
 client requires an exact software-version match before attaching. The update
@@ -53,10 +50,6 @@ application envelope. Only `status: "ok"` means that the deletion coordinator
 removed the session and its owned Harness artifacts; missing or failed deletes
 return a bounded `status: "error"` envelope even when the HTTP status is 200.
 
-- runtime transitions (Agent model steps use the typed in-process step service);
-- `GET /status` and `GET /models` served directly from the host settings store
-  and the provider catalog.
-
 The model runner is private implementation code, not another public framework. Agent
 replies, history,
 activity, and logs keep private marker metadata out of visible and
@@ -69,15 +62,17 @@ persistent text.
 | `RU_DESKTOP_TOKEN` | required per run | Authenticates public REST clients. |
 | `RuBackend__BindUrl` | `http://127.0.0.1:8010` standalone | Public ASP.NET bind URL; managed desktop startup uses `http://127.0.0.1:0` unless explicitly configured. |
 | `RU_DATA_ROOT` | project/user data default | Isolates settings, sessions, and activity for tests. |
-| `RU_MAX_BACKGROUND_TERMINAL_TASKS` | `8` | Per-session running terminal capacity (1–64), including foreground reservations. Invalid explicit values fail initialization; a full session refuses new launches without stopping existing tasks. |
+| `RU_MAX_BACKGROUND_TERMINAL_TASKS` | `16` | Per-session running terminal capacity (1–64), including foreground reservations. Invalid explicit values fail initialization; a full session refuses new launches without stopping existing tasks. |
 
-Public Host (`RuBackend.exe --managed-runtime`) generates a 256-bit
-desktop secret, binds loopback, then publishes an ACL-restricted descriptor for
-`RuAgent.Client` start-or-attach, and probes public readiness before serving.
-`RuApp` and `RuAgent.Cli` never start an execution process; they validate the
-descriptor and `GET /status` bearer, and poll for a valid descriptor if
-stale/absent. Agent v2 (in-process
-one-step model generation, `/agent/v1/*` 36 routes, SSE reconnect with durable
+The shared `RuAgent.Client` starter generates a 256-bit desktop secret and
+passes it as `RU_DESKTOP_TOKEN` when it launches `RuBackend.exe
+--managed-runtime`; the Host generates one itself only when the variable is
+absent. The Host binds loopback and, after bind, publishes an ACL-restricted
+descriptor for start-or-attach. `RuApp` and `RuAgent.Cli` never start an
+execution process; they validate the descriptor and the bearer on `GET
+/settings` (with the installed software version checked on `GET /status`), and
+poll for a valid descriptor if stale/absent. Agent v2 (in-process
+one-step model generation, `/agent/v1/*` 39 routes, SSE reconnect with durable
 `id:<sequence>`
 and `Last-Event-ID`/`after_sequence` cursors, durable Core + SQLite
 `agent_harness.db` + AES-GCM payloads, workspace trust, session permissions,
@@ -126,21 +121,15 @@ filesystem/network sandbox (ADR 0015); Standard authorizes the canonical
 launch directory (ADR 0017). Hard timeout, output cap,
 cancellation, redaction, and process-tree cleanup still apply. Web is automatic in all canonical
 profiles; `web_approval_required` remains available only to an explicit ask
-rule. `files.apply_patch` is not advertised or model-usable. Ru has no Git tool:
-Git commands are ordinary terminal requests governed by Broker policy.
+rule. `apply_patch` is advertised only by `coding_v3` (the default profile). Ru
+has no Git tool: Git commands are ordinary terminal requests governed by Broker
+policy.
 
 Background terminal tasks are session-scoped and Broker-owned: `background: true`
 returns immediately with an `execution_id` and `state=running`, a foreground
 command that outlives its approved timeout is moved to the background instead of
 being killed, and the `/tasks` command lists the session's tasks or stops one by
 id.
-
-The retired Python deterministic Harness is not used for route verification,
-so managed route tests run directly against the published C# composition. The
-managed composition binds the Agent step route to the in-process model runner
-and serves `GET /status`/`GET /models` directly from the host settings store
-and the provider catalog; the media adapters (voice, STT, VTS, observation)
-and the raw route fallback no longer exist.
 
 ## Conversation sessions
 
@@ -162,9 +151,6 @@ The canonical public surface is
 validates its schema/source ownership, and `PublicRouteContractTests` compares
 it with ASP.NET's live `EndpointDataSource` so a missing route cannot be hidden
 by a forwarder.
-
-The retired Python deterministic Harness is no longer a supported contract
-gate. Use the managed .NET test suites and `build.bat`.
 
 Removing the HTTP proxy eliminates its measured local hop, but it does not make
 model inference or cloud providers themselves

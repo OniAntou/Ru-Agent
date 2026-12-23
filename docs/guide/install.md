@@ -12,7 +12,7 @@ the **terminal UI** (CLI). Install either one, or both.
 1. Download `Ru-Desktop-VERSION-win-x64-Setup.exe` from the
    [Releases page](https://github.com/OniAntou/Ru-Agent/releases).
 2. Run it. You do not need administrator rights.
-3. Open **Ru** from the Start menu.
+3. Open **Ru Agent** from the Start menu.
 
 ## Terminal UI
 

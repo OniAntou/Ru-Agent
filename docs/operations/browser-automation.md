@@ -1,10 +1,9 @@
 # Browser DOM and DevTools automation through MCP
 
 Ru's built-in `browser` tool ([ADR 0055](../adr/0055-built-in-browser-tool-through-the-broker.md),
-[Agent tools](agent-tools.md#browser)) already drives an isolated page in an installed Chromium
-browser (Edge, Chrome, Brave, Vivaldi, Opera, Chromium, Arc) over CDP, or in Firefox over
-WebDriver BiDi: `open`, `navigate`, `snapshot`, `click`, `type`, `fill`, `press`, `eval`,
-`console`, `network` and `close`. It needs no external program beyond the browser itself. Use
+[Agent tools](agent-tools.md#browser)) already drives an installed Chromium browser (Edge, Chrome,
+Brave, Vivaldi, Opera, Chromium, Arc) over CDP, or Firefox over WebDriver BiDi, with no external
+program beyond the browser itself. Use
 this page when you need capabilities it does not offer, such as Playwright's full API, Chrome
 performance traces or Lighthouse audits: attach a third-party browser automation MCP server. It
 is reached through the existing `mcp` tool
@@ -35,11 +34,11 @@ browser.
   on disk; either way it is not your own Edge profile, so the Agent has none of your cookies
   or sign-ins.
 - `--headless` hides the window. Remove it to watch the browser.
-- `--image-responses omit` matches what Ru can return: MCP results carry text, structured
-  content and resource links, and images are counted but not returned. The built-in `browser`
-  tool returns text snapshots for the same reason. The Agent verifies a
+- `--image-responses omit` matches what the `mcp` tool returns: MCP results carry text, structured
+  content and resource links, and images are counted but not returned. The Agent verifies a
   page with `browser_snapshot`, `browser_console_messages` and `browser_network_requests`,
-  not with screenshots.
+  not with MCP images; the built-in `browser` tool has its own `screenshot` action for models
+  that accept images.
 - Replace `@latest` with a version you have reviewed. `npx -y` otherwise runs whatever the
   registry serves at the next start.
 - The Broker bounds server startup to 20 seconds. The first `npx -y` run downloads the
@@ -66,8 +65,9 @@ they attach to a browser that is already running, which may be your own profile.
 
 ## What the Agent can do, and what approves it
 
-`plan` denies every MCP call. In `standard` each call asks, and the card names the server and
-the tool; `full_access` does not ask. Subagents never receive the `mcp` tool.
+`plan` denies `list_tools` and `call`; `list_servers` only reads your own `mcp.json` and is
+automatic. In `standard`, `list_tools` and `call` ask, and the card names the server and the
+tool; `full_access` does not ask. Subagents never receive the `mcp` tool.
 
 "Always allow" saves a rule for one server and one tool, which is how to get a usable flow
 without giving up the prompts that matter:
@@ -83,8 +83,9 @@ without giving up the prompts that matter:
 - **Navigation is not scoped per site.** The approval card shows the server and tool, not the
   arguments, so approving `browser_navigate` does not show the URL, and an "Always allow" rule
   covers every URL. The arguments are still bound to the single-use approval and recorded in
-  the run. The built-in `browser` tool has the same limitation at a different point: only
-  `open` asks, and later navigation in that session is not prompted again.
+  the run. The built-in `browser` tool is different: in `standard`, `open` and later page
+  actions are allowed without asking (it runs Ru's own ephemeral profile); only `upload` asks,
+  on every call.
 - **`WebPolicy` does not apply.** `web_fetch` refuses loopback and private addresses
   (`web_private_host`). A browser started by an MCP server is a separate program running as
   you: it can open `http://localhost:…` (which is what makes it useful for a dev server) and

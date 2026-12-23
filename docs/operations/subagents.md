@@ -5,8 +5,9 @@ attempts, pinned model/provider/protocol, reported usage and versioned results. 
 page or export results; the main agent remains the only actor allowed to call `agent_apply`,
 and Ru never pushes, commits or opens a pull request automatically. The Host's read-only
 change review (below) has no desktop control. Send, Apply and child approval controls are not
-exposed to users; the one user control is Stop for a working child (below). Ask the main agent
-to change a child task. Stopping the parent still stops its family, including detached children.
+exposed to users. The user controls are Stop for a working child and the next attempt's
+model/reasoning choice (below). Ask the main agent to change a child task. Stopping the parent
+still stops its family, including detached children.
 
 ## Detached background children
 
@@ -268,7 +269,8 @@ list collapses the panel. Closing a tab or switching sessions does not stop chil
 One root-bound observer supplies both summary and browser, rejects stale responses,
 and retains the selected immutable version as newer results arrive. Markdown preview
 is capped at 256 KiB; Export saves the full selected result. No user send, apply or child
-approval controls are exposed; Stop for a working child is the one control. The observer re-reads the snapshot when the root's
+approval controls are exposed; Stop for a working child and the next-attempt model/reasoning
+picker are the user controls. The observer re-reads the snapshot when the root's
 `subagent.changed` hint arrives; otherwise it polls every 2 seconds while a child is
 working, collecting or preparing, every 10 seconds while the root can still delegate, and
 stops once the root and every attempt are terminal (Refresh still works).

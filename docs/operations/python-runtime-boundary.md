@@ -6,10 +6,12 @@ plus the persistence/policy/system mirrors) were removed together with the
 voice/STT, VTS, and screen-observation media surfaces: the OmniVoice server,
 the Python benchmarks, the `[voice]` optional extra, and the `mypy src` gate no
 longer exist. Python in this repository is tooling — verification scripts,
-maintenance helpers, and their tests. Amendment (2026-10-08): Python may also
-back optional product capabilities (skills declaring `requires: python`); the
-default path stays in-process .NET and a missing interpreter fails the
-capability closed with a named code. Bundling an interpreter requires an ADR.
+maintenance helpers, and their tests — and the product does not ship or run a
+Python interpreter. Amendment (2026-10-08): a user skill may declare
+`requires: python`; the skill loader only checks whether Python is on PATH (it
+does not spawn it) and fails closed with `python_unavailable` when it is absent.
+That is a user-installed prerequisite, not a product runtime; bundling an
+interpreter requires an ADR.
 
 The deterministic inventory is generated from `%RU_ROOT%` with:
 
@@ -43,11 +45,14 @@ The scan roots are `scripts`, `tools`, `tests`, `backend-dotnet`, `gui-winui3`,
 
 The interpreter rule is enforced, not just inventoried: the scanner exits 1 when a
 file with an interpreter suffix (`.py`, `.js`, `.ts`, …) appears under a product
-root, and CI runs that check directly. The pinned exception is the GUI's vendored
-browser assets, `gui-winui3/Assets/terminal/xterm.js` and `addon-fit.js`: WebView2
-parses them for the interactive terminal, they are not a shipped runtime, and
-`InteractiveTerminalContractTests` pins their presence. The allowlist is exact
-paths, so any other `.js`, `.ts`, or `.py` under a product root still fails.
+root, and CI runs that check directly. The pinned exceptions are the GUI's
+vendored browser assets: `gui-winui3/Assets/terminal/xterm.js` and `addon-fit.js`
+for the interactive terminal (pinned by `InteractiveTerminalContractTests`), and
+`gui-winui3/Assets/render/mermaid.min.js`, `tex-svg.js`, `render.js` and
+`render-config.js` for the picture renderer (pinned by
+`SandboxRendererContractTests`, ADR 0057). WebView2 parses them; they are not a
+shipped runtime. The allowlist is exact paths, so any other `.js`, `.ts`, or
+`.py` under a product root still fails.
 
 The managed model runtime is the Host's in-process typed model step
 (`ModelStepService` behind `IModelStepRunner`): there is no worker process,

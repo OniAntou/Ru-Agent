@@ -364,7 +364,7 @@ of the row template, so in Compact mode they show only inside an expanded turn.
 
 ## Compact agent activity
 
-Settings › Agent activity offers a two-part **Verbose / Compact** choice
+Settings › General › Agent activity offers a two-part **Verbose / Compact** choice
 (`SettingsView.ActivityStyle.cs`) rather than an on/off switch, so neither style reads
 as "off". Compact (one grouped process line per turn) is the default for a new
 install; an existing preference file keeps the user's last choice. The device-local
@@ -448,9 +448,11 @@ reserved names a template cannot replace. The page has three tabs:
   scratch session or borrowing another project's roots/preferences. Search,
   reload and Use in chat work there; changing availability and Add require an
   explicit workspace, with the corresponding controls disabled until it exists.
-- **Plugins** holds computer use ([ADR 0031](../adr/0031-computer-use-through-the-broker.md)),
-  moved out of Settings. The switch saves the Host setting and reverts when the
-  save fails; it applies to new runs.
+- **Plugins** holds the **Keep browser sign-ins** switch ([ADR 0055](../adr/0055-built-in-browser-tool-through-the-broker.md)),
+  web search keys, and user plugins ([ADR 0044](../adr/0044-user-plugins.md)) in Installed and
+  Marketplace views. The switch saves the Host setting and reverts when the save fails; it
+  applies to new runs. Computer use has no switch: it is always available to new runs
+  ([ADR 0031](../adr/0031-computer-use-through-the-broker.md)).
 - **Instructions** edits the user's own instruction files directly, not through the
   Host: `%USERPROFILE%\.ru\AGENTS.md` (all projects) and `<workspace>\.ru\AGENTS.md`
   (the open chat's workspace; disabled without one). The project's shared root
@@ -462,7 +464,7 @@ reserved names a template cannot replace. The page has three tabs:
   user confirms the overwrite. The Host reads these files when it composes each
   prompt, so a save applies from the next message.
 
-The page reloads both tabs each time it is shown. `CustomizeSkillsLoader` owns the
+The page reloads its tabs each time it is shown. `CustomizeSkillsLoader` owns the
 visible skill snapshot, loading/error feedback and cancellation. It also reloads
 when an open page is rebound to a reconnected Host, or the chat's workspace becomes
 available or changes. The native Loaded handler reapplies the current snapshot after
@@ -568,7 +570,7 @@ to until they repaint; the Settings rail re-highlights on every appearance chang
 
 ## Custom model API editor
 
-Settings › Providers › "Add custom model API" opens `CustomProviderEditorView`
+Settings › Models & Providers › "Add custom model API" opens `CustomProviderEditorView`
 (view model `CustomProviderEditorViewModel`) for a named custom provider
 ([ADR 0034](../adr/0034-named-custom-providers.md)): Provider ID (fixed once
 saved), display name, base URL, API protocol (OpenAI Chat Completions or
@@ -721,7 +723,7 @@ answer belongs to the chat that sent it: if the reader switched chats while the 
 flight, a steer the Host holds is not redrawn or re-drafted there (it is recovered when that
 chat reopens, ADR 0056), and an unsent message returns only to the sending chat's stored
 draft. Waiting copies are scoped to their chat for display, counting and placement. Commands, an
-image still being prepared, and a message over the 1,000,000-character or 1 MiB-UTF-8 prompt bound queue. Settings → "Sending while Ru is working"
+image still being prepared, and a message over the 1,000,000-character or 1 MiB-UTF-8 prompt bound queue. Settings → General → "Sending while Ru is working"
 (`ComposerSendPreferenceStore`, `composer.json`) can make Enter queue instead. After a turn, steers the run ended without
 reading go back to the composer.
 `ChatComposerViewModel` owns the composer's unsent content: attachments, the
@@ -1130,7 +1132,7 @@ tab or fullscreen selection. A tab menu opens or reopens every view. Changes joi
 replayed message activities with the live run by activity identity; unchanged diff
 rows retain expansion state. Visibility storyboards are owned and cancelled when
 superseded. Background tasks offer an explicit refresh action and refresh every two
-seconds while the surface is visible and the run or a background process is active.
+seconds while the surface is visible and the run or a background task is active.
 Their optional `command` metadata is bounded
 and credential-redacted by the existing terminal redactor before retention; it does
 not change execution authority. Each row also offers Log: one bounded page of that
@@ -1393,15 +1395,16 @@ It uses recorded data only, with no file writes, new endpoint or permission chan
 ## Session Side Surface
 
 The WinUI floating summary card and adjacent details panel share session Changes
-and background-process data. Changes includes replayed and live edits once per
-activity identity; it is an edit history, not a Git working-tree diff. Background
-tasks are processes, distinct from the todo plan. Panel mode, active tab and
+and background-task data. Changes includes replayed and live edits once per
+activity identity; it is an edit history, not a Git working-tree diff. The Tasks
+tab lists the session's background terminal tasks, distinct from the todo plan.
+Panel mode, active tab and
 fullscreen selection survive temporary hiding on narrow windows. The interactive
 terminal is one user-owned shell that follows the selected workspace, restarting
 on a workspace change; background refreshes do not take input focus.
-The summary card previews at most three processes, prioritizing running ones, with
-an explicit action for the complete list. Files and Terminal open from the panel's
-views menu rather than separate summary-card shortcuts.
+The summary card previews at most three background tasks, prioritizing running
+ones, with an explicit action for the complete list. Files and Terminal open from
+the panel's views menu rather than separate summary-card shortcuts.
 Its change count names recorded edits, not unique files: activities carry safe
 basenames, which cannot distinguish identically named files in different folders.
 The selected panel tab retains its label and close action; inactive tabs keep their
@@ -1419,8 +1422,8 @@ last listing with retry guidance; switching workspace clears it immediately.
 Individual branch reads check both refresh generation and expansion version, so a
 collapse/reopen cannot insert an older result. Status messages occupy a separate row
 from the tree. An unreadable branch retains one collapsible error note rather than
-appending another on every retry. Background-process refresh has a busy indicator; Stop disables that
-process's action until the command settles, and duplicate in-flight stops are ignored.
+appending another on every retry. Background-task refresh has a busy indicator; Stop disables that
+task's action until the command settles, and duplicate in-flight stops are ignored.
 `BackgroundTaskObservation` retains last known task identities through read
 failures, labels them stale and retries at 4/8/16/30-second intervals while the
 surface remains visible. An authoritative successful response resets the delay

@@ -1,6 +1,6 @@
 # Ru current architecture
 
-The coding product consists of native Windows Desktop, terminal CLI/TUI, a loopback Public Host and one in-process Broker execution authority. Component implementation details live in the references below; a rendered [visual system map](architecture/system-map.html) shows the same topology, run lifecycle and module layers. [CONTEXT.md](../CONTEXT.md) defines domain language.
+The coding product consists of native Windows Desktop, terminal CLI/TUI, a loopback Public Host and one in-process Broker execution authority. Component implementation details live in the references below. [CONTEXT.md](../CONTEXT.md) defines domain language.
 
 ## Process topology
 
@@ -31,7 +31,7 @@ flowchart LR
 
 ## Coding core and plugins
 
-The default product is .NET 10. Media surfaces and the private Runtime Worker are retired. Repository Python is tooling; optional workflow requirements produce a named failure when unavailable. The opt-in programmatic coding profile uses a bounded managed JavaScript interpreter inside Broker ([ADR 0028](adr/0028-bounded-programmatic-coding-tools.md)), without a second execution authority. See [Host implementation](architecture/host.md#coding-core-and-plugins), [runtime boundary](operations/python-runtime-boundary.md) and [ADR 0012](adr/0012-in-process-model-runner.md).
+The default product is .NET 10. Media surfaces and the private Runtime Worker are retired. Repository Python is tooling; optional workflow requirements produce a named failure when unavailable. The default `coding_v3` profile includes `run_code` and `apply_patch`; `run_code` uses a bounded managed JavaScript interpreter inside Broker ([ADR 0028](adr/0028-bounded-programmatic-coding-tools.md)), without a second execution authority. See [Host implementation](architecture/host.md#coding-core-and-plugins), [runtime boundary](operations/python-runtime-boundary.md) and [ADR 0012](adr/0012-in-process-model-runner.md).
 
 
 ## Contracts and transport
@@ -55,7 +55,7 @@ The Host orchestrates; Harness state machines own ordering/durability; Broker ow
 
 ## Data ownership
 
-The canonical profile keeps the shared SQLite WAL store and encrypted payloads; credentials remain in Windows Credential Manager. Schema initialization uses an ordered catalog and one atomic selected upgrade batch ending in v44 (relational history/search, context mutation fences, indexed execution-request provenance, explicit run provider intents, retained delivery and image receipt facts, subagent family budgets, unbounded workspace membership, the session advisor, run failure fingerprints, run steers and their images, the run that retains a steer its first run never read, detached subagents, and file checkpoints for rewind). The released v18 schema is the supported floor; earlier versions are rejected without mutation. Development v19-v43 sources still upgrade through the catalog. Fresh and upgraded shape, rollback and concurrent initialization are checked against frozen original DDL. See [Harness persistence](architecture/harness.md#data-ownership), [ADR 0013](adr/0013-consolidate-business-persistence-in-sqlite.md) and [data location](adr/0004-canonical-ru-data-location.md).
+The canonical profile keeps the shared SQLite WAL store and encrypted payloads; credentials remain in Windows Credential Manager. Schema initialization uses an ordered catalog and one atomic selected upgrade batch ending at v47; [Harness persistence](architecture/harness.md#data-ownership) owns the per-version changes. The released v18 schema is the supported floor; earlier versions are rejected without mutation. Development v19-v46 sources still upgrade through the catalog. Fresh and upgraded shape, rollback and concurrent initialization are checked against frozen original DDL. See [Harness persistence](architecture/harness.md#data-ownership), [ADR 0013](adr/0013-consolidate-business-persistence-in-sqlite.md) and [data location](adr/0004-canonical-ru-data-location.md).
 
 ## Privacy boundary
 

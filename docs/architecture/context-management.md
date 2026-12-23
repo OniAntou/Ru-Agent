@@ -22,8 +22,7 @@ are neutralized so summarized history cannot close or reopen its own frame.
 The auxiliary prompt keeps only pinned tool definitions referenced by selected
 native call/result history, omitting unrelated schemas and duplicate tool-result
 references. Only current nested instruction references may remain beside the source.
-The auxiliary request has a 60-second deadline and an output cap of at most
-4,096 tokens (never above the pinned cap). Exact request preflight still applies.
+The auxiliary request has a 60-second deadline. Exact request preflight still applies.
 It uses the model's declared lowest reasoning effort when available for this
 auxiliary request; ordinary task requests retain their selected effort.
 Empty, malformed, truncated, filtered or tool-producing responses return named

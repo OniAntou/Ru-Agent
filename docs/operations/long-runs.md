@@ -16,7 +16,7 @@ request reaching the history window.
 | Bound | Value | At the bound | Where to change it |
 |---|---|---|---|
 | Provider retries for one step | 10 attempts, 2 s to 5 min backoff (about 12 min) | The run fails with the provider code; there is no Continue gate | `ProviderRetryPolicy`, `InProcessModelStepRunner.ModelStepRetryBackoffs` |
-| Server `Retry-After` honored automatically | 5 min | Longer hints park the step at once | `ProviderRetryPolicy.MaximumAutomaticDelay` |
+| Server `Retry-After` honored automatically | 5 min | Longer hints are not retried; the run fails with the provider code | `ProviderRetryPolicy.MaximumAutomaticDelay` |
 | Pending approval | 24 h | The run fails as `approval_expired` | `ApprovalLimits.PendingApprovalLifetimeMinutes` (Protocol), shared by the Host and the Broker |
 | Remembered session approval | 24 h, 64 per session | The same intent asks again | `SessionApprovalLedger.EntryLifetime` (follows `ApprovalLimits`) |
 | Workspace trust challenge | 24 h (the approval lifetime) | The pending run is cancelled; trust again | `HarnessRecoveryScanner.WorkspaceTrustTimeout`, `WorkspaceTrustService` |
@@ -35,7 +35,7 @@ bounds stay), so the run rarely waits on the 24-hour approval lifetime.
 | Replayed reasoning (provider continuations) | the history window's rows and bytes | Follows the window | `SqliteProviderContinuationReader` |
 | One request's memory | 64 MiB | Request is refused by name | `ModelInputLimits.MaxRequestBytes` |
 | Activity replay when a run is reopened | pages of 500 rows, newest first | Older pages load on demand (`before_sequence`); nothing is cut | `AgentActivitiesService.MaxReplayedActivities` |
-| GUI live feed reconnects | 3 in a row without new events | Any delivered event refills the budget | `AgentRunClientAdapter` (`ResetResumeBudgetOnProgress`) |
+| GUI live feed reconnects | 3 consecutive reconnects without durable progress | An event that advances the durable cursor refills the budget | `AgentRunFeedOptions.MaxResumeAttempts`, `AgentRunClientAdapter` (`ResetResumeBudgetOnProgress`) |
 | Host idle shutdown | 10 min without requests | Every registered run, parked ones included, keeps the Host up | `RuAgent.Hosting` idle policy |
 
 ## Per-call bounds (each call, not the run)
@@ -43,11 +43,11 @@ bounds stay), so the run rarely waits on the 24-hour approval lifetime.
 | Bound | Value | Where to change it |
 |---|---|---|
 | Foreground terminal call | 30 min hard maximum, no duration prompt in Standard (longer work goes to the background, up to 24 h) | `TerminalLimits.HardMaxTimeoutMs`, `StandardApprovalThresholdMs` |
-| Background terminal task | 30 min default, 24 h maximum, 8 concurrent per session | `TerminalLimits.BackgroundDefaultLifetimeMs`, `BackgroundMaxLifetimeMs`, `MaxBackgroundTasksPerSession` |
+| Background terminal task | 30 min default, 24 h maximum, 16 concurrent per session by default (configurable 1–64) | `TerminalLimits.BackgroundDefaultLifetimeMs`, `BackgroundMaxLifetimeMs`, `MaxBackgroundTasksPerSession`, `TerminalConcurrencyOptions` |
 | Retained terminal output | 256 Ki characters in memory, older spools evicted past 32 per session | `TerminalLimits.MaxSpoolChars`, `TerminalOutputSpool.MaxSpoolsPerSession` |
-| One structured file mutation | 64 files / 16 MiB per atomic call | `FileMutationJournal` |
+| One structured file mutation | 64 files / 32 MiB per atomic call | `FileMutationJournal` |
 | MCP tool call | 60 s default, up to 30 min per server entry | `McpConfiguration.MaxCallTimeout` |
-| Subagents | 3 runnable, 3 attempts, 10 min per wait (the root parks, it does not fail) | `SubagentLimits` |
+| Subagents | No runnable ceiling by default (optional `RU_MAX_RUNNABLE_SUBAGENTS`), 3 attempts, 10 min per wait (the root parks, it does not fail) | `SubagentLimits`, `SubagentConcurrencyOptions` |
 
 `TerminalLimits` values appear in tool schemas, so changing one also updates
 `AgentToolGoldenLockTests` (schema JSON and digest).

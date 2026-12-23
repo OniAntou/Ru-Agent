@@ -84,8 +84,8 @@ logo. The welcome decoration disappears when chat starts.
 The selected workspace is not repeated in the header; removing that label does
 not change workspace selection, tool cwd or permissions. The composer
 grows from one to six visible input rows, leaving room for
-the transcript on short screens. It shows “Ask anything…” when empty and uses
-a steady block cursor. Enter sends; Ctrl+J, Shift+Enter where the terminal
+the transcript on short screens. It shows “Ask anything…” when empty. Enter
+sends; Ctrl+J, Shift+Enter where the terminal
 distinguishes it, or a trailing backslash followed by Enter inserts a newline.
 Up/Down move within a multiline draft before navigating history at its edges.
 Text paste preserves line breaks and indentation and replaces selected text or
@@ -97,8 +97,9 @@ Esc visible. The busy colour wave uses five medium block cells (`▬▬▬▬▬
 whose colours sweep aurora green, mint, brand blue, brand2 violet and warn
 amber once every 0.8 s, so the row carries more than two hues at any phase
 without reading as a slab. Other shortcuts remain available through help.
-The header puts the session title (without a product-name prefix)
-title/known usage on the first row and workspace on the second. Live activity
+The header puts the session title (without a product-name prefix) and known
+usage on the first row; live subagent chips sit right-aligned on the second
+row. Live activity
 occupies a row at the end of the transcript. A colored glyph precedes the readable action; targets
 are emphasized and elapsed/tool count align right. Waiting for the model, reported
 thinking, response streaming, compaction and tool/request retries have distinct
@@ -230,10 +231,10 @@ agent acp [--preset plan|standard|full_access] [--confirm-full-access] [--trust-
   NDJSON frames only; every human line goes to stderr.
 - `chat` (or `repl`) uses Terminal.Gui for interactive streaming, tool/diff rows, approvals, command history and slash completion. `/new` creates a session; `/sessions [query]` searches a bounded list; `/sessions id:<session-id>` switches explicitly and preserves the current session on failure. Reopening a session redraws the turns of its newest 200 messages from their activity records, as they looked live, and discovers retained running, approval and question runs. Typing `Continue` reopens a tracked running/input/approval run; `/follow` is removed. Use `ru agent attach <run-id>` from another terminal for an explicit run target, and `ru agent cancel <run-id>` outside chat to abandon a run. Native session switching restores the recorded workspace. The line/JSON adapter keeps the operator-selected workspace and warns when retained history belongs elsewhere; reopen with `--workspace PATH --session ID` to select that root explicitly.
 - Request skills in ordinary chat prompts, for example `Use the review skill to inspect this change`. `/skills` and `/skill` are removed from terminal chat handling, suggestions and help. Skill discovery and model-side loading retain their existing invocation policy.
-- While a turn streams, Enter sends the prompt, with its pending files and images, into the working run as a steer (ADR 0056); Tab or a command queues instead. The queue holds up to eight immutable submissions. Each owns the prompt, session/workspace/preset/model intent, attachment contents and idempotency key captured at admission. The queue retains at most 32 MiB of estimated UTF-16 content; a composed prompt is capped at 16,000 UTF-16 units. Refusal leaves the draft and attachments intact. State-changing commands are refused while busy or queued. Rejected submissions are never automatically resubmitted; queued work remains paused until the chat is closed or an existing explicit run continuation settles it. Escape/Ctrl+C interrupts through the existing run-cancel endpoint; pending tool approval takes over the composer with explicit approve/deny choices.
+- While a turn streams, Enter sends the prompt, with its pending files and images, into the working run as a steer (ADR 0056); Tab or a command queues instead. The queue holds up to eight immutable submissions. Each owns the prompt, session/workspace/preset/model intent, attachment contents and idempotency key captured at admission. The queue retains at most 32 MiB of estimated UTF-16 content; a typed submission is capped at 16,000 UTF-16 units, and the composed prompt (submission plus inlined attachments) at 1,000,000 characters and 1 MiB of UTF-8. Refusal leaves the draft and attachments intact. State-changing commands are refused while busy or queued. Rejected submissions are never automatically resubmitted; queued work remains paused until the chat is closed or an existing explicit run continuation settles it. Escape/Ctrl+C interrupts through the existing run-cancel endpoint; pending tool approval takes over the composer with explicit approve/deny choices.
 - All `agent chat` input uses one `ChatSessionEngine` for admission, queues, turn cancellation and the latest 100 prompt submissions. Terminal.Gui is its only interactive screen adapter. Windows uses the .NET console driver to preserve emoji across split input packets. Bracketed paste targets the active command palette, secret prompt or composer without changing a hidden draft. `--classic` retains append-only text with line input between turns; the same adapter serves redirected stdin/stdout, `--json`, any `NO_COLOR`, `TERM=dumb` and startup terminals below 80×24. It writes directly without a second transcript buffer, cursor positioning, screen clearing, resize rebuild, arrow-key picker or framed composer. Bare picker commands show options; select with an explicit argument. A trailing backslash continues the prompt on the next line; ordinary prompt quotes are preserved. Native resize stays native and never starts a separate text chat loop.
-- Attachments travel with the next turn. Images: `--image PATH` (repeatable, max 10), a dropped path, or `Ctrl+V` (clipboard file drop, a screenshot via DIB → temp PNG, a text path, and plain-text paste when no image is present). Images are validated, resized (longest side 2048, `>4MB` re-encoded, BMP/GIF normalised to JPEG, PNG alpha kept, EXIF orientation applied; WebP passes through only when its header proves it fits) and capped exactly like the GUI: 10MB read, 4MB decoded per image, 16MB per turn, 5.6M-char data URL. Text/code files (5MB) inline as fenced blocks ahead of the prompt; a composed prompt over 16k chars is refused before the run is POSTed. The composer shows the pending attachment summary; the list clears when the run owns it and a declined workspace-trust challenge restores it intact. Temp clipboard files (`%TEMP%\ru-img-*`) are deleted on send or chat exit. A vision-name pre-check only warns; the backend remains the source of truth and sends an explicit unavailable-image notice to text-only models while keeping the chat and stored attachments.
-- Office documents (`.docx`, `.xlsx`, `.pptx`) are unsupported as attachments. Keep them in the workspace and ask Ru to process them through installed terminal tools or optional skills. Ru does not bundle an Office converter or authoring suite; tool permissions still apply.
+- Attachments travel with the next turn. Images: `--image PATH` (repeatable, max 10), a dropped path, or `Ctrl+V` (clipboard file drop, a screenshot via DIB → temp PNG, a text path, and plain-text paste when no image is present). Images are validated, resized (longest side 2576, `>4MB` re-encoded, BMP/GIF/TIFF normalised to JPEG, PNG alpha kept, EXIF orientation applied; WebP passes through only when its header proves it fits) and capped exactly like the GUI: 100MB source read, 4MB decoded per image, 16MB per turn, 5.6M-char data URL. Small UTF-8 text/code files (at most 8 KiB) inline as fenced blocks ahead of the prompt; larger text/code files and any other file are sent as workspace paths the model reads with `read`, and a file outside the workspace is copied to `.ru/attachments` first; a composed prompt over 1,000,000 characters or 1 MiB of UTF-8 is refused before the run is POSTed. The composer shows the pending attachment summary; the list clears when the run owns it and a declined workspace-trust challenge restores it intact. Temp clipboard files (`%TEMP%\ru-img-*`) are deleted on send or chat exit. A catalog `accepts_images` pre-check warns when the active model may not read images; the backend remains the source of truth and sends an explicit unavailable-image notice to text-only models while keeping the chat and stored attachments.
+- Any workspace file attaches as a path, including Office documents (`.docx`, `.xlsx`, `.pptx`) and archives; the model reads it with `read`. Ru does not bundle an Office converter or authoring suite; tool permissions still apply.
 - The pinned header shows the usage cluster (`39,413  20%  ($0.29)`) when context/rate metadata is available. Its percentage tracks the largest request input seen this turn, and its running cost uses input/output rates for the currently open chat. It describes this request and running cost, not an all-time invoice.
 - The backend `chat`/`run` start is a **managed host** shared by CLI, GUI and RPC: it stops itself after 10 minutes with no request in flight, no recent request and no registered run (`RU_HOST_IDLE_MINUTES`, default `10`, `0` disables), so exiting the terminal no longer leaves a detached backend running. The next command starts it again automatically; a run still in progress (even parked) keeps it alive.
 - An untrusted workspace requires an explicit trust decision before execution. Terminal.Gui shows trust/cancel in the composer with cancel selected by default; Enter or Escape never grants access implicitly. Declining cancels the run, so it stops holding its session. Trust is scoped to the canonical workspace identity; moved or recreated roots require a new decision. Redirected/JSON output reports `workspace_trust_required`; resolve it explicitly with `ru agent trust <run> --approve` or `--deny`.
@@ -270,7 +271,7 @@ agent acp [--preset plan|standard|full_access] [--confirm-full-access] [--trust-
 - `session list`, `session rewind` and `session delete` provide explicit command-line controls for listing sessions, time-travel rewinds, and deletion. `session rewind --files` also restores the files the rewound turns changed through structured file tools and lists each file it restored or left unchanged (ADR 0059). `session delete <session-id>` asks for a `y/N` confirmation (default No) and only `--yes` skips it; a partial cleanup from the backend (`Session đã xoá nhưng artifacts còn sót…`) surfaces as `session_delete_failed` bounded to one line instead of reading as success.
 - `rpc` runs the stdio JSON-RPC 2.0 bridge for external tools (`ru agent rpc` takes no further arguments); it reuses the same loopback host and bearer as every other command and adds no HTTP route. See [the RPC bridge contract](../../docs/operations/rpc.md).
 - `acp` runs an Agent Client Protocol (v1) server on stdio for clients that speak ACP (ADR 0072). Its runs' preset and workspace trust come only from its own flags; it refuses client MCP servers, images and a second prompt in a session by name, asks permission once per call (allow once or reject), and adds no HTTP route. See [the ACP server](../../docs/operations/acp.md).
-- `run` creates a single-shot Agent run. If `--session` is omitted, the tracer creates one dedicated session via `POST /sessions/new`, prints `session_id` and `run_id`, and sends a fresh `idempotency_key` (32-char hex GUID). Workspace is canonicalized and bounded to 512 chars; prompt is bounded to 16,000 characters; max argument count is 64.
+- `run` creates a single-shot Agent run. If `--session` is omitted, the tracer creates one dedicated session via `POST /sessions/new`, prints `session_id` and `run_id`, and sends a fresh `idempotency_key` (32-char hex GUID). Workspace is canonicalized and bounded to 512 chars; prompt is bounded to 1,000,000 characters and 1 MiB of UTF-8; max argument count is 64.
 - `--preset` selects one canonical, session-scoped profile: `plan` is read-only — workspace read/Web auto, terminal/mutation denied outright, external structured access asks; `standard` auto-allows workspace mutation and executable/shell launches from a workspace cwd; external structured paths and external launch directories ask; `full_access` (alias `full`) is the skip-all mode — external structured files, arbitrary terminal, and structured protected paths (harness key/database files and runtime descriptors) are automatic, while hard-invalid requests remain denied. Repository cleanliness is not an input.
 - Workspace trust is explicit once per canonical identity. `--trust-workspace` approves the returned identity and continues the same run; without it, an untrusted identity returns `workspace_trust_required` without prompting, and the notice names both recovery options. A moved or recreated identity requires trust again: `--trust-workspace` re-approves the new identity in one step, so unattended runs recover the same way.
 - `--preset full_access` requires `--confirm-full-access`; without it the command returns `full_access_confirmation_required` before session creation or preset mutation. With it, the existing policy route receives `X-Interactive-Confirmed: true`. Terminal children run as the current Windows user, can access data outside the workspace and network resources, and have no OS filesystem/network confinement; timeout, output, cancellation, and process-tree controls remain.
@@ -333,10 +334,9 @@ The Agent model-step advertisement selects Protocol definitions from its pinned
 [current tool inventory](../../docs/operations/agent-tools.md#current-capability-matrix)
 for explicit file, Windows terminal, Web, question and orchestration tools.
 A provider-native model step may return
-optional narration and one or more ordered calls; the compatibility text path
-still emits exactly one JSON selection. The shared budget is 256 tool calls per
-window, read-only concurrency is capped at eight, and mutation/terminal calls
-remain sequential. Durable approval resume re-evaluates retained proposals
+optional narration and one or more ordered calls. The shared budget is 256 tool
+calls per window, read-only concurrency is capped at eight, and
+mutation/terminal calls remain sequential. Durable approval resume re-evaluates retained proposals
 without a new model proposal, and an `ask_user` park resumes the same way once
 `ru agent answer` completes the asked call.
 
@@ -346,14 +346,15 @@ Terminal children run as the current Windows user without an OS filesystem or
 network sandbox. Timeout, output, cancellation and process-tree bounds remain.
 Time, machine status, app discovery,
 and optional volume commands use the terminal; notes use `write_file`.
-`apply_patch` is available in the patch and programmatic profiles; `app.open`
+`apply_patch` is advertised only by `coding_v3`; `app.open`
 is not model-usable. Managed
 Web results are bounded and marked untrusted. Workspace SKILL.md bodies are
 prompt guidance only and grant nothing; a `requires: python` frontmatter entry
 fails the model's `skill` load closed with `python_unavailable` when Python is
-not on PATH. LSP, extensions, plugin management
-and MCP are not part of this CLI surface; plugins enabled in the desktop app still
-apply to CLI runs through the Host. All commands ensure the Public Host
+not on PATH. `/customize` manages Skills, Plugins and Instructions (the plugin
+pane is `/customize plugins`), and plugins enabled there apply to CLI runs
+through the Host. LSP, extensions and MCP management are not part of this CLI
+surface. All commands ensure the Public Host
 is running through `PublicHostStarter.GetOrStartAsync` and authenticated
 `PublicHostSession`.
 
@@ -369,15 +370,15 @@ Interrupting a chat turn is server-side, not just a local detach: Escape during 
 
 ## Bounds
 
-- Running terminal tasks: default 8 per session, configurable from 1–64 with
+- Running terminal tasks: default 16 per session, configurable from 1–64 with
   `RU_MAX_BACKGROUND_TERMINAL_TASKS` before Host startup. Foreground launches
   reserve a slot and keep it on background promotion; a full session refuses
   new launches without stopping existing tasks.
 - Max arguments: 64
 - Workspace path: 1..512
-- Prompt: 1..16,000 (the composed prompt with inlined attachments uses the same bound)
-- Image attachments: max 10, 10MB per file, 4MB decoded each, 16MB per turn, png/jpeg/webp/bmp
-- Text/code attachments: 5MB per file; Office/binary documents are unsupported
+- Prompt: 1..1,000,000 characters and at most 1 MiB of UTF-8; a chat submission is capped at 16,000 typed characters, and the composed prompt with inlined attachments must still fit the Host bounds
+- Image attachments: max 10, 100MB source image per file, 4MB decoded each, 16MB per turn, png/jpeg/webp/bmp/gif/tiff (normalized to png/jpeg/webp)
+- Text/code attachments: small UTF-8 text/code up to 8 KiB inlined; larger text/code and any other file attached by workspace path (a file outside the workspace is copied to `.ru/attachments`, 64 MiB copy cap)
 - Session id: 1..64 (alphanum, `_`, `-`)
 - Run id: `run_` + 32 lower hex (36 total)
 - Approval id: `apr_` + 32 lower hex
@@ -465,7 +466,7 @@ Use `/subagents [run-id]` to inspect subagents (read-only ones are marked) and t
 results and usage. Add `agent-id result [version]` to read a versioned result.
 Only the main agent can send, cancel or integrate child work. Generic child run
 mutations and approvals are refused. RPC exposes `subagent.list` and `subagent.get`.
-In the Terminal.Gui chat a live strip on the header's workspace row lists the root's children (`◐` running, `◇` waiting, `✓` finished, `✗` failed, `○` stopped; active ones first, `+N` for those that do not fit), and the transcript gets one line when a child starts, finishes, fails or is stopped. Sequential chat prints the same lines; `--json` stays silent. Both follow the loss-tolerant `subagent.changed` hints, so a missed hint only skips an intermediate line; `/subagents` reads the durable list.
+In the Terminal.Gui chat a live strip on the header's second row lists the root's children (`◐` running, `◇` waiting, `✓` finished, `✗` failed, `○` stopped; active ones first, `+N` for those that do not fit), and the transcript gets one line when a child starts, finishes, fails or is stopped. Sequential chat prints the same lines; `--json` stays silent. Both follow the loss-tolerant `subagent.changed` hints, so a missed hint only skips an intermediate line; `/subagents` reads the durable list.
 See [subagent operations](../../docs/operations/subagents.md).
 
 ## Custom slash commands

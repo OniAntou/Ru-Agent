@@ -13,18 +13,21 @@ follow [SECURITY.md](SECURITY.md). For the repository wordmark, see
 
 Ru is a native Windows coding agent with a WinUI 3 app, terminal TUI, and
 ASP.NET Core Public Host that runs the Broker execution authority in process.
-The default product is .NET 10 and its
-published runtime is self-contained. Python may back optional skills/document
-capabilities when the default path remains in-process .NET; a missing
-interpreter produces a named failure. Bundling one requires an ADR.
+The default product is .NET 10 and its published runtime is self-contained.
+Python is repository tooling only (verification scripts, maintenance helpers
+and their tests); no interpreter ships in or runs as part of the product.
+Optional user skills may declare `requires: python`; the skill loader checks
+for Python on PATH without spawning it and fails closed with
+`python_unavailable` when it is absent. That is a user-installed prerequisite,
+not a product runtime dependency; bundling an interpreter requires an ADR.
 
 ## Development environment
 
 - Windows 10 or 11, 64-bit
 - .NET SDK 10.0 (x64)
-- Python 3.11–3.13 for repository tooling/guards; optional Python-based
-  capabilities document their own requirements
-- VS 2022 C++ Build Tools when building native components from source
+- Python 3.11–3.13 for repository tooling/guards; optional user skills that
+  declare `requires: python` need Python on PATH, which is not a product runtime
+  dependency
 
 ## Build and run
 
@@ -123,8 +126,9 @@ failure, investigate it, then rerun after a fix or justified environment
 correction. Report both outcomes and suspected flakiness; a later green run does
 not erase the original failure.
 
-Python guards check README counts, manifest digests, permission vocabulary and
-the endpoint list against `public-route-contract.json`. CI keeps
+Python guards check documentation links and ADR metadata, the current permission
+vocabulary and tool counts, and the route matrix totals and endpoint list against
+`public-route-contract.json`. CI keeps
 both full matrices on `windows-latest`; focused local checks do not remove CI
 gates. Report commands, outcomes and material gaps. Deterministic tests do not
 establish real-provider quality or native UI acceptance.

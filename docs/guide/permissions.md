@@ -7,7 +7,8 @@ can stop it at any time.
 > **Commands Ru runs have the same access as your Windows user. There is no sandbox.** A command can
 > reach files outside your project and use the network, even in `standard`.
 >
-> It could also approve its own requests, because the key for that is stored in your Windows profile.
+> It could also approve its own requests, because the Host's bearer token is stored in
+> `%LOCALAPPDATA%\Ru\runtime_descriptor.json` in your Windows profile.
 > So in `standard`, approval prompts protect you from mistakes, not from a harmful command. Use
 > `plan` when no commands should run.
 
@@ -19,7 +20,7 @@ can stop it at any time.
 | `standard` | Work in your project. It edits and runs commands without asking. It asks before using files or starting commands outside the project. |
 | `full_access` | Do anything without asking, including outside your project and in protected files. |
 
-Choose a mode in **Settings → General → Permission Preset** (desktop), or with `--preset` in the
+Choose a mode in **Settings → Permissions → Permission preset** (desktop), or with `--preset` in the
 terminal. In the terminal, `full_access` also needs you to confirm:
 
 ```text
@@ -81,7 +82,7 @@ More in [Browser](../operations/agent-tools.md#browser).
 
 When Ru is in the background, it flashes its taskbar button and plays a sound when a run finishes or
 needs your answer. To get pop-up banners too, turn on **Windows notifications** in **Settings →
-Notifications**.
+General → Notifications**.
 
 ## Instructions do not grant permission
 

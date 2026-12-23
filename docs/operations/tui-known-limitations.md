@@ -185,11 +185,11 @@ client may resolve the approval first; no approval is granted automatically.
 
 ### Session delete and `--session` replay have limits
 
-`/delete [session-id]` refuses the **current** session — switch first, then
-delete it — because the transcript, status card, and parked-run tracking all
-point at it. With `--json` or no interactive picker it reports
-`interactive_required` and deletes nothing; the non-interactive route is the CLI
-`agent session delete <session-id> --yes`. Opening `chat --session <id>` redraws
+`/delete` is removed from terminal chat and refused by the removed-command
+guard before dispatch (the same guard covers `/resume`, `/retry`, `/release`,
+`/clear`, `/skills`, `/skill`, `/follow`, `/changes`, `/history`, `/rewind` and
+`/status`); delete a session with the CLI `agent session delete <session-id>`
+(add `--yes` to skip its y/N prompt). Opening `chat --session <id>` redraws
 every turn of the newest history page (up to 200 messages, as the Desktop opens it)
 through the live renderer, within the transcript's 2,000-row retention: prompt, narration, thought, plan
 and tool rows from each finished run's activity record, then its footer with the

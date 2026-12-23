@@ -1,6 +1,6 @@
 # Current runtime behavior
 
-Status: operating contract for the current development branch, updated 2026-10-17.
+Status: operating contract for the current development branch, updated 2026-12-23.
 
 This document keeps current runtime decisions separate from implementation
 history. Where automated and live evidence differ, the narrower claim wins.
@@ -307,7 +307,7 @@ requests. Existing files nearest to touched paths receive priority
 under the instruction-count bound. Root-selected
 instructions and skills are followed only as guidance; they cannot
 grant tools, permissions, approvals, paths, network access, or preset changes.
-The `allowed-tools` field is descriptive only; the optional `requires:` field is enforced on every body load — the model's `skill` tool and the Host's `/skill` command (only `python` is recognized: absent Python fails closed with `python_unavailable`). Runtime
+The `allowed-tools` field is descriptive only; the optional `requires:` field is enforced on every body load — the model's `skill` tool and the Host's `/skill` command (`requires` accepts `python`, `node`, `dotnet` and `git`: a missing capability fails closed with `<capability>_unavailable`, and an unknown token with `unsupported_skill_requirement`). Runtime
 references and tool/search results remain explicitly untrusted.
 
 The Host's `/skills` run command lists workspace skill name + description and `/skill <name>`
@@ -330,7 +330,7 @@ exposure.
 
 Prompt composition is not a security boundary: execution-authority policy,
 workspace trust, approvals, protected paths, external-directory grants, and
-cancellation remain authoritative. Subagent orchestration, LSP,
+cancellation remain authoritative. LSP,
 project-level plugin discovery, workspace-declared MCP servers, arbitrary system overrides, Chat compatibility,
 UI redesign, and OS filesystem/network confinement are outside this
 implementation (ADR-0015).
@@ -440,8 +440,8 @@ driven by typed `agent.activity` SSE frames. It renders only safe state,
 basename/line-range, symbol/count,
 edit-count, duration, and safe-code fields; it is cleared on terminal,
 cancellation, failure, disconnect, session replacement, or reset. Activity
-frames do not enter durable history or audit. The projector covers fourteen kinds
-(see [agent tools](agent-tools.md)), including `compaction` (bounded covered-entry count and elapsed time) and
+frames do not enter durable history or audit. The projector covers the activity kinds
+listed in [agent tools](agent-tools.md#agent-activity-shown-in-winui), including `compaction` (bounded covered-entry count and elapsed time) and
 `retry` (bounded tool transport retry attempt, any access kind, at most once
 per call), plus a generic
 `status` fallback (status rows can carry a bounded plain-text `detail`). Agent payloads and raw tool output
@@ -658,8 +658,8 @@ repeated `policy_denied` tool receipt followed by prose is not an approval
 decision: it may still take the bounded `unverified_after_tool_failure` notes,
 with the denial code as the terminal code.
 
-External-folder requests and terminal deletion or unknown-executable requests
-use bounded approval cards. The Public Host opens
+External-folder requests and approval-gated terminal launches use bounded
+approval cards. The Public Host opens
 one profile-scoped execution session per turn loop, and the in-process
 authority executes and verifies adapters. Tool-class successes require an
 invoked adapter. Python does not own desktop side effects.
@@ -686,8 +686,7 @@ searches only bundled Ru documentation. Unbound connectors and `app.open`
 remain outside the model-visible catalog.
 Git commands are ordinary terminal requests governed by Broker policy. The
 GUI renders the actual `agent.session` grant received from the Host. Managed
-startup enables the bounded WebOptions instance with Google HTML as its primary
-search engine, so standalone `web_search` and `web_fetch` are advertised as
+startup enables the bounded WebOptions instance, so standalone `web_search` and `web_fetch` are advertised as
 read-only managed capabilities without a settings flag or separate deployment
 switch; Broker
 policy remains authoritative for each call. MCP servers declared in the user's
@@ -703,8 +702,9 @@ fail closed without that session's page, and no user profile or cookie store is 
 ### Typed commands
 
 The authenticated `POST /agent/v1/runs/{runId}/commands` route handles
-`/compact normal|aggressive`, `/help`, `/skills`, and
-`/skill <name>`. `AgentActionRouter` is shared by Public Host and
+`/compact normal|aggressive`, `/help`, `/skills`, `/skill <name>`,
+`/tasks [kill <execution_id> | read <execution_id> [offset] [limit]]`, and
+`/goal`. `AgentActionRouter` is shared by Public Host and
 CLI, bounds input, rejects unknown or malformed slash commands with stable
 codes, and prevents command text from entering prompts, history, or the
 conversation outbox. `/compact` uses the durable context-compaction contract;
@@ -828,7 +828,9 @@ remain explicit user-run checks and must be reported as pending until performed.
 Generation providers classify HTTP 402 as `provider_payment_required`, non-retryable.
 Responses stream errors with code `402` or `payment_required` use the same outcome.
 Client copy directs the user to billing/credit; it does not claim that every 402
-means an empty balance or promise that another model cannot work. No automatic
-provider/model switch is introduced. Diagnostic category inference no longer
+means an empty balance or promise that another model cannot work. The run keeps
+its pinned provider and model and never switches inside the run; a user-configured
+model fallback chain ([ADR 0066](../adr/0066-user-configured-model-fallback.md))
+may start a new, separately pinned run from this eligible limit failure. Diagnostic category inference no longer
 maps any category containing `runtime` to `worker.unavailable`; explicit event
 codes retain precedence and genuinely worker-named categories keep compatibility.

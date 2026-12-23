@@ -156,8 +156,8 @@ catalog and an available, supported selected model.
 ## Grouped Chat model picker
 
 The Chat selector shows every provider group from a fixed presentation list
-(OpenAI, Anthropic, Custom
-OpenAI) in that stable order, plus one group per Models.dev provider, but only when the group has at least one
+(Custom OpenAI and the ChatGPT plan) in that stable order, plus one group per Models.dev
+provider (OpenAI and Anthropic arrive through the catalog like any other provider), but only when the group has at least one
 selectable conversational/Agent model. Each catalog is refreshed independently, so one failed or
 slow provider never hides another provider's group. A failed group without
 retained data is hidden; same-identity stale data is kept and labeled
@@ -198,8 +198,8 @@ unknown ids fail closed and the URL is never guessed. Stored `opencode`/`kilo`
 choices migrate to `models.dev:opencode`/`models.dev:kilo`; their old keys and
 model fields are retired and must be re-entered. `GET
 /settings/models-dev-keys` lists the ids with a stored `<id>_api_key` so the
-Settings provider dropdown can mark signed-in rows and pin them above the
-groups; it probes each catalog id once per Settings load.
+Settings Add Provider catalog can mark signed-in rows and list them first; it
+probes each catalog id once per Settings load.
 
 Provider halves merge by model id: the live `GET /models` list supplies ids, and
 the Models.dev entry supplies reasoning options, price, context window and output

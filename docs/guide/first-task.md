@@ -7,7 +7,8 @@ a change.
 
 **Desktop app:** open **Settings → Models & Providers**.
 
-1. Pick the **Active Provider**.
+1. Choose **Add Provider** and pick your provider (or **Add custom model API** for an
+   OpenAI-compatible server).
 2. Paste your **API key**. Windows stores it safely, and Ru sends it only to that provider.
 3. Select **Test connection**.
 4. Close Settings and pick a model next to the message box.
@@ -61,7 +62,7 @@ Try something that changes nothing:
 > Find where this project handles configuration. Explain it before changing anything.
 
 For extra safety, use the `plan` mode: Ru can read, but cannot edit or run commands. Set it in
-**Settings → General → Permission Preset**, or start the terminal with `ru agent chat --preset plan`.
+**Settings → Permissions → Permission preset**, or start the terminal with `ru agent chat --preset plan`.
 See [Permissions](permissions.md).
 
 ## Watch what Ru does

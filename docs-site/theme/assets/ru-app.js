@@ -194,7 +194,12 @@
     }
 
     function bottom() {
-      scroll.scrollTop = scroll.scrollHeight;
+      // Nothing to scroll to while the prompt is still being typed. Once steps exist, scroll on the
+      // next frame: touching scrollTop during mount forced a synchronous layout of the rebuilt window.
+      if (!rendered) return;
+      window.requestAnimationFrame(function () {
+        scroll.scrollTop = 1e9; // clamped to the real maximum; no scrollHeight read is needed
+      });
     }
 
     if (!options || options.mode !== "play") {

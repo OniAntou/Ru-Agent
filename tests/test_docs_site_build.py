@@ -372,7 +372,7 @@ def test_sitemap_refuses_an_entry_without_a_built_page(tmp_path, monkeypatch):
         build.write_sitemap(out)
 
 
-def test_host_headers_cache_only_content_hashed_assets(tmp_path):
+def test_host_headers_cache_only_content_hashed_assets_and_versioned_fonts(tmp_path):
     build = _load_build()
     out = tmp_path / "site"
     for relative in [
@@ -382,21 +382,57 @@ def test_host_headers_cache_only_content_hashed_assets(tmp_path):
         "assets/javascripts/lunr/lunr.vi.min.js",
         "assets/javascripts/bundle.d7400e89.min.js.map",
         "_manual/cover/cover.js",
+        "_manual/fonts/inter-latin-v21-wght.woff2",
+        "_manual/fonts/jetbrains-mono-latin-v24-wght.woff2",
+        "_manual/fonts/unversioned.woff2",
+        "_manual/fonts/Inter-OFL.txt",
     ]:
         target = out / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("x", encoding="utf-8")
 
-    assert build.write_host_headers(out) == 2
+    assert build.write_host_headers(out) == 4
 
     headers = (out / "_headers").read_text(encoding="utf-8")
-    assert headers.count("Cache-Control: public, max-age=31536000, immutable") == 2
+    assert headers.count("Cache-Control: public, max-age=31536000, immutable") == 4
     assert "/assets/stylesheets/main.ec1eaa64.min.css" in headers
     assert "/assets/javascripts/bundle.d7400e89.min.js" in headers
+    assert "/_manual/fonts/inter-latin-v21-wght.woff2" in headers
+    assert "/_manual/fonts/jetbrains-mono-latin-v24-wght.woff2" in headers
     assert "favicon" not in headers
     assert "lunr" not in headers
     assert ".map" not in headers
     assert "cover.js" not in headers
+    assert "unversioned" not in headers
+    assert "OFL" not in headers
+
+
+def test_cover_is_a_standalone_lightweight_document_with_lazy_islands():
+    template = (ROOT / "docs-site" / "theme" / "overrides" / "home.html").read_text(encoding="utf-8")
+
+    assert "{% extends" not in template
+    assert "super()" not in template
+    for own in ["fonts.css", "ru-app.css", "landing.css", "ru-app.js", "landing.js"]:
+        assert own in template
+    assert "assets/stylesheets/main." not in template
+    assert "bundle." not in template
+    assert template.count("defer src=") == 2
+    assert "IntersectionObserver" in template
+    assert "new URL(" in template and "import(src)" in template
+
+
+def test_cover_fonts_are_self_hosted_and_versioned():
+    assets = ROOT / "docs-site" / "theme" / "assets"
+    css = (assets / "fonts.css").read_text(encoding="utf-8")
+
+    for name in ["inter-latin-v21-wght.woff2", "jetbrains-mono-latin-v24-wght.woff2"]:
+        assert f'url("fonts/{name}")' in css
+        font = assets / "fonts" / name
+        assert font.is_file()
+        assert font.read_bytes()[:4] == b"wOF2"
+    assert "fonts.googleapis.com" not in css
+    assert (assets / "fonts" / "Inter-OFL.txt").is_file()
+    assert (assets / "fonts" / "JetBrainsMono-OFL.txt").is_file()
 
 
 def test_tracking_settings_are_optional_and_validate_their_format(monkeypatch):

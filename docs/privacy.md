@@ -14,7 +14,9 @@ browser and are not sent to us.
 ## Third parties
 
 - The host that serves the site receives ordinary request data, such as your IP address and browser type.
-- Fonts load from Google Fonts, so Google receives a request from your browser.
+- The manual pages load fonts from Google Fonts, so Google receives a request from your browser. The
+  cover uses copies of Inter and JetBrains Mono served from this site, so it does not contact Google
+  Fonts to render.
 - Download links point to GitHub.
 
 ## Ads

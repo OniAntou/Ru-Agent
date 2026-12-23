@@ -80,6 +80,7 @@ NOINDEX_ROBOTS = "noindex, follow"
 SEO_KEYS = frozenset({"seo_title", "seo_name", "description", "seo_schema"})
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 HASHED_ASSET = re.compile(r"^assets/.*\.[0-9a-f]{8}\.min\.(?:css|js)$")
+VERSIONED_FONT = re.compile(r"^(?:inter|jetbrains-mono)-latin-v\d+-wght\.woff2$")
 TRACKING_ENV = {
     "google_site_verification": ("RU_GOOGLE_SITE_VERIFICATION", r"[A-Za-z0-9_-]{8,128}"),
     "bing_site_verification": ("RU_BING_SITE_VERIFICATION", r"[A-Za-z0-9_-]{8,128}"),
@@ -821,19 +822,27 @@ def write_sitemap(out: Path) -> int:
 
 
 def write_host_headers(out: Path) -> int:
-    """Cache only content-hashed Material assets for a year; unhashed files keep revalidating."""
+    """Cache content-hashed Material assets and versioned self-hosted fonts for a year; the rest revalidates."""
     hashed = sorted(
         path.relative_to(out).as_posix()
         for path in (out / "assets").rglob("*")
         if path.is_file() and HASHED_ASSET.match(path.relative_to(out).as_posix())
     )
-    if not hashed:
+    # The cover's woff2 files carry their upstream font version in the name (v21, v24). A font
+    # upgrade renames the file, so a year-long immutable cache cannot serve stale bytes.
+    fonts = sorted(
+        path.relative_to(out).as_posix()
+        for path in (out / "_manual" / "fonts").glob("*.woff2")
+        if VERSIONED_FONT.match(path.name)
+    )
+    policy = [*hashed, *fonts]
+    if not policy:
         return 0
     lines: list[str] = []
-    for relative in hashed:
+    for relative in policy:
         lines += [f"/{relative}", "  Cache-Control: public, max-age=31536000, immutable", ""]
     (out / "_headers").write_text("\n".join(lines), encoding="utf-8", newline="\n")
-    return len(hashed)
+    return len(policy)
 
 
 def main(argv: list[str] | None = None) -> int:

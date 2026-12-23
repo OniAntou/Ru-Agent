@@ -13,7 +13,9 @@ python -m venv .venv-docs
 
 The cover's interactive parts (permission prompt, mode switch) come from a small Vite
 bundle. Build it first with `npm ci && npm run build` in `docs-site/web` (Node 22); without it the site
-still builds and the cover shows its static fallback.
+still builds and the cover shows its static fallback. With the bundle present, `home.html` keeps that
+static fallback until an island is near the viewport (or receives keyboard focus), then imports the
+bundle. The hero replay is local DOM and does not wait for React.
 
 - The menu is generated from the sections listed in `build.py`. Decision records (`docs/adr`) are left
   out of the menu; their pages are still built, linkable and listed in `llms.txt`.
@@ -87,9 +89,9 @@ other new document stays out of search until it is deliberately added to the all
   `RU_BING_SITE_VERIFICATION` (Bing `msvalidate.01`) and `RU_CF_ANALYTICS_TOKEN` (Cloudflare Web
   Analytics beacon token). The Cloudflare job in `.github/workflows/docs.yml` reads them from the
   repository variables `GSC_VERIFICATION`, `BING_VERIFICATION` and `CLOUDFLARE_ANALYTICS_TOKEN`.
-- `_headers` is generated from the files present in the build. Only `assets/` files with a content
-  hash are cached for a year; unhashed files such as the cover bundle, site search index, favicon and
-  `_manual/` assets keep revalidating.
+- `_headers` is generated from the files present in the build. `assets/` files with a content hash and
+  the cover's versioned self-hosted woff2 fonts (`*-vNN-wght.woff2`) are cached for a year. Unhashed
+  files such as the cover bundle, site search index, favicon and other `_manual/` assets revalidate.
 
 ## Look and feel
 
@@ -104,13 +106,15 @@ NOTE / CAUTION / WARNING plates, Ru green as the only brand ink, dark by default
 | `theme/assets/manual.js` | Tick-off steps (state kept in localStorage). |
 | `theme/overrides/main.html` | The search title and the per-page plate line with the chapter and section number. |
 | `theme/overrides/seo.html`, `seo.yml` | Robots, social cards, JSON-LD, breadcrumbs, optional verification/analytics tags and website-only metadata for shared documents. |
-| `theme/overrides/home.html`, `home.md` | The cover ("plain"): its own header and footer, with `home.md` holding the landing markup. The chapter list lives in the site navigation, not on the cover. |
+| `theme/overrides/home.html`, `home.md` | The cover ("plain") is a standalone document that does not extend Material's base template, so it loads none of Material's CSS or bundle. It has its own header and footer, with `home.md` holding the landing markup. The chapter list lives in the site navigation, not on the cover. |
+| `theme/assets/fonts.css`, `fonts/` | Self-hosted Inter and JetBrains Mono variable fonts (latin subset, versioned filenames) for the cover, with their SIL OFL licence texts. Other pages use the Google Fonts families configured in `build.py`. |
 | `web/` | Vite and React source for the cover's islands; builds to `web/dist` (ignored), which `build.py` copies to `_manual/cover`. |
 | `theme/assets/landing.css`, `landing.js` | The cover's stylesheet and behaviour (replay beats, reveals, copy button); the manual pages never load them. |
-| `theme/assets/ru-app.css`, `ru-app.js` | The HTML rebuild of the desktop window that the cover shows and plays, measured against real captures of the app. |
+| `theme/assets/ru-app.css`, `ru-app.js` | The HTML rebuild of the desktop window that the cover shows and plays, measured against real captures of the app. The replay scripts are deferred. Autoscroll waits for the next frame and writes a clamped offset only once steps exist, and `landing.js` measures the scrolled header in an animation frame; reading layout during startup forced a synchronous layout of the rebuilt window. |
 | `theme/assets/shots/` | Real captures of the desktop app: the no-script fallback and the social preview image. |
 
 The cover repeats the install command, the permission modes and facts from the README, so keep `home.md`
 in step when those change. When the desktop app's look changes, re-measure `ru-app.css` against a fresh
-capture. Fonts (Barlow Condensed, Atkinson Hyperlegible, Inter, JetBrains Mono) load from Google Fonts
-at view time.
+capture. The cover self-hosts only the Inter and JetBrains Mono latin variable fonts it uses and preloads
+Inter for the hero headline. Manual pages load their full family set (Barlow Condensed, Atkinson
+Hyperlegible, Inter, JetBrains Mono) from Google Fonts at view time.

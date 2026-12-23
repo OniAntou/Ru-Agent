@@ -128,7 +128,9 @@
       bar.classList.toggle("is-scrolled", window.scrollY > 8);
     }
     window.addEventListener("scroll", sync, { passive: true });
-    sync();
+    // Run after the first rendering opportunity: reading scrollY right after the replay mounts would
+    // force the whole rebuilt window to lay out synchronously during startup.
+    window.requestAnimationFrame(sync);
   }
 
   function initCopy() {

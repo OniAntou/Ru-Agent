@@ -70,6 +70,7 @@ html[data-ru-theme="dark"] body:has(.desk) {
 .desk {
   --serif: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --ru-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
 
   --desk-pad: clamp(1.25rem, 4vw, 3rem);
   --desk-max: 76rem;

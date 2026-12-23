@@ -5,6 +5,7 @@ Windows. Posts may show ads; see the [website privacy policy](../privacy.md).
 
 - [What's new in Ru Agent 0.1.8 Preview](ru-0-1-8-preview.md) (24 December 2026)
 - [What is a coding agent?](what-is-a-coding-agent.md) (24 December 2026)
+- [Plan, standard or full access? Choosing how much an AI coding agent may do](ai-coding-agent-permissions.md) (24 December 2026)
 - [How to choose a coding agent for Windows](coding-agent-for-windows.md) (24 December 2026)
 - [Bring your own API key: what BYOK means for a coding agent](bring-your-own-api-key-coding-agent.md) (24 December 2026)
 - [Prompt injection, for people who let an AI run commands](prompt-injection-coding-agents.md) (18 December 2026)

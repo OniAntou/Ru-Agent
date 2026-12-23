@@ -1,19 +1,20 @@
 ---
 date: 2026-12-14
-updated: 2026-12-18
+updated: 2026-12-24
 seo_title: "Out of Quota Mid-Task? Switch AI Models Without Surprises"
-description: When a model runs out of quota or credit, Ru 0.1.7 can repeat your request on the next model you chose, and the chat shows that it switched.
+description: "When a model runs out of quota or credit, Ru Agent can repeat your request on the next model you chose, and the chat shows that it switched."
 ---
 
 # Out of quota mid-task? Switch models without surprises
 
-*14 December 2026 · Ru 0.1.7 Preview*
+*14 December 2026 · Updated 24 December 2026 · AI coding*
 
 A turn that hits a quota, an empty balance or a lasting rate limit used to just end. You picked
 another model and sent the same message again. Silently switching for you would be worse: you would
 not know which model answered.
 
-Ru 0.1.7 adds a fallback chain that you write yourself.
+Ru 0.1.7 added a fallback chain that you write yourself, and it works the same way in 0.1.8
+Preview.
 
 ## Set it up
 
@@ -46,6 +47,27 @@ after Ru's retries. Timeouts, server errors, network errors and policy failures 
 
 A fallback model is a separate provider request, billed by that provider. Order your list with cost in
 mind.
+
+## When a fallback helps, and when it does not
+
+Fallback is for one specific interruption: the model you picked stopped because its quota, balance or
+a lasting rate limit ran out. It is a resilience feature, not an automatic model chooser or a cost
+optimizer.
+
+- **Useful when** you have a second model or provider you are willing to pay for the same task, and
+  you would rather keep the chat moving than retype the prompt after topping up. Later turns stay on
+  the fallback model, so you can finish the task there or switch back deliberately.
+- **No help for other failures.** Timeouts, server errors, network errors and policy refusals do not
+  trigger it. If the provider is down rather than out of quota, you still choose what to do.
+- **Check capabilities first.** A new run on another model can behave differently. If the failed
+  model had read images, Ru skips a fallback that cannot view them. A backup that cannot call the
+  tools your task needs will not get far either.
+- **Expect a separate bill and a cooler cache.** The fallback request is billed by its own provider.
+  A different model also cannot reuse the previous model's prompt cache, so the first run on it pays
+  the normal uncached input price.
+
+Keep the chain short and ordered by what you actually want to pay for and trust, not by what is
+cheapest at 3 a.m.
 
 ## Read more
 

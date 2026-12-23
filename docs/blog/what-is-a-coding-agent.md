@@ -140,6 +140,7 @@ sandbox. Our [buyer's guide](coding-agent-for-windows.md) covers those trade-off
 ## Read more
 
 - [How to choose a coding agent for Windows](coding-agent-for-windows.md)
+- [Plan, standard or full access? Choosing how much an AI coding agent may do](ai-coding-agent-permissions.md)
 - [What is MCP, and do you actually need it?](what-is-mcp.md)
 - [Prompt injection, for people who let an AI run commands](prompt-injection-coding-agents.md)
 - [Teach Ru your project](../guide/teach-ru.md)

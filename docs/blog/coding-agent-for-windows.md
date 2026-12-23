@@ -86,6 +86,7 @@ write-up explains [why we removed our sandbox](why-we-removed-our-sandbox.md) an
 [how prompt injection applies to a coding agent](prompt-injection-coding-agents.md).
 
 - [Permissions and approvals](../guide/permissions.md)
+- [Plan, standard or full access? Choosing how much an AI coding agent may do](ai-coding-agent-permissions.md)
 
 ## 5. Can you teach it how your project works?
 

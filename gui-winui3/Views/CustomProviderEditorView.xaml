@@ -49,6 +49,7 @@
             <TextBox x:Name="DisplayNameBox"
                      Text="{x:Bind ViewModel.DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                      PlaceholderText="Ollama at home" MaxLength="64"
+                     IsSpellCheckEnabled="False"
                      AutomationProperties.LabeledBy="{Binding ElementName=DisplayNameLabel}" />
         </StackPanel>
 
@@ -123,6 +124,7 @@
                                      AutomationProperties.Name="Model ID" />
                             <TextBox Grid.Column="1" Text="{x:Bind ContextWindow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      PlaceholderText="Context (optional)" InputScope="Number"
+                                     IsSpellCheckEnabled="False"
                                      ToolTipService.ToolTip="The context window in tokens the server really serves. For Ollama this is its num_ctx or OLLAMA_CONTEXT_LENGTH."
                                      AutomationProperties.Name="Context window in tokens" />
                             <Button Grid.Column="2" Click="OnRemoveModelClick" Tag="{x:Bind}"

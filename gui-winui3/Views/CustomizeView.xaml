@@ -87,6 +87,7 @@
             </StackPanel>
             <TextBox x:Name="SearchBox" Grid.Column="1" MinWidth="96" MaxWidth="260" HorizontalAlignment="Right" VerticalAlignment="Center" MinHeight="32"
                      FontFamily="{StaticResource RuUiFontFamily}" PlaceholderText="Search skills"
+                     IsSpellCheckEnabled="False"
                      TextChanged="OnSearchChanged" AutomationProperties.Name="Search skills" />
             <Button x:Name="RefreshButton" Grid.Column="2" Click="OnRefreshClick" Padding="8,6"
                     Style="{StaticResource RuToolbarButtonStyle}"
@@ -133,7 +134,9 @@
                          Marketplace / Installed switch, then one of two views. -->
                     <Grid x:Name="PluginsToolbar" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                         <TextBox x:Name="PluginsSearchBox" MinHeight="32" PlaceholderText="Search plugins"
-                                 FontFamily="{StaticResource RuUiFontFamily}" TextChanged="OnPluginsSearchChanged"
+                                 FontFamily="{StaticResource RuUiFontFamily}"
+                                 IsSpellCheckEnabled="False"
+                                 TextChanged="OnPluginsSearchChanged"
                                  AutomationProperties.Name="Search plugins" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Padding="4"
                                     Background="{StaticResource RuSurfaceBrush}" CornerRadius="{StaticResource AppControlCornerRadius}">
@@ -323,6 +326,7 @@
                             </Grid>
                             <TextBox x:Name="GlobalInstructionsBox" AcceptsReturn="True" TextWrapping="Wrap"
                                      MinHeight="120" MaxHeight="360"
+                                     IsSpellCheckEnabled="False"
                                      FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13_5}"
                                      ScrollViewer.VerticalScrollBarVisibility="Auto"
                                      PlaceholderText="e.g. Reply in Vietnamese. Prefer pytest for Python tests. Never commit unless I ask."
@@ -370,6 +374,7 @@
                                        Text="Open a session in a project folder to add rules that apply to that project only." />
                             <TextBox x:Name="WorkspaceInstructionsBox" AcceptsReturn="True" TextWrapping="Wrap"
                                      MinHeight="120" MaxHeight="360"
+                                     IsSpellCheckEnabled="False"
                                      FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13_5}"
                                      ScrollViewer.VerticalScrollBarVisibility="Auto"
                                      PlaceholderText="Rules for this project only. Read after the ones above, so they win where both disagree."

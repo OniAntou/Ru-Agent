@@ -1738,6 +1738,7 @@
                              Grid.Row="2"
                              Visibility="Collapsed"
                              IsReadOnly="True"
+                             IsSpellCheckEnabled="False"
                              IsTabStop="False"
                              IsHitTestVisible="False"
                              AutomationProperties.AccessibilityView="Raw"

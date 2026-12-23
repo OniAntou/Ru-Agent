@@ -626,8 +626,14 @@
             <x:Double x:Key="SliderHorizontalThumbHeight">12</x:Double>
             <x:Double x:Key="ProgressBarMinHeight">3</x:Double>
 
+            <!-- WinUI underlines Vietnamese, other languages and code as misspelled; no Ru text box wants that. -->
             <Style TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
                 <Setter Property="services:RuTextMenu.Enabled" Value="True" />
+                <Setter Property="IsSpellCheckEnabled" Value="False" />
+            </Style>
+            <!-- The editable text inside ComboBox uses its own template style, not the implicit one. -->
+            <Style x:Key="RuComboBoxTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource ComboBoxTextBoxStyle}">
+                <Setter Property="IsSpellCheckEnabled" Value="False" />
             </Style>
             <Style TargetType="PasswordBox" BasedOn="{StaticResource DefaultPasswordBoxStyle}">
                 <Setter Property="services:RuTextMenu.Enabled" Value="True" />

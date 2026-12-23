@@ -57,6 +57,7 @@
                  right edge, where a centred page number would disappear. -->
             <TextBox x:Name="PageInput" Width="52" Height="26" MinWidth="0" MinHeight="0" Padding="6,0"
                      FontSize="{StaticResource RuFontSize11}" TextAlignment="Left" VerticalContentAlignment="Center"
+                     IsSpellCheckEnabled="False"
                      KeyDown="OnPageInputKeyDown" LostFocus="OnPageInputLostFocus"
                      AutomationProperties.Name="Preview page number" />
             <TextBlock x:Name="PageTotalLabel" VerticalAlignment="Center" FontSize="{StaticResource RuFontSize11}"

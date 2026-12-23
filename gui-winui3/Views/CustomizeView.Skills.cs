@@ -160,7 +160,7 @@ public sealed partial class CustomizeView
     /// <summary>A one-line prompt; null when cancelled or left empty.</summary>
     private async Task<string?> AskAsync(string title, string placeholder, string confirm)
     {
-        var input = new TextBox { PlaceholderText = placeholder, MinWidth = 420 };
+        var input = new TextBox { PlaceholderText = placeholder, MinWidth = 420, IsSpellCheckEnabled = false };
         var dialog = new ContentDialog
         {
             Title = title,

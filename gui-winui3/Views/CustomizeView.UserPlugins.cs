@@ -545,9 +545,9 @@ public sealed partial class CustomizeView
     {
         try
         {
-            var name = new TextBox { Header = "Name", PlaceholderText = "My team rules", MaxLength = 64 };
-            var id = new TextBox { Header = "Id", PlaceholderText = "my-team-rules", MaxLength = 24 };
-            var description = new TextBox { Header = "Description (optional)", MaxLength = 512, TextWrapping = TextWrapping.Wrap };
+            var name = new TextBox { Header = "Name", PlaceholderText = "My team rules", MaxLength = 64, IsSpellCheckEnabled = false };
+            var id = new TextBox { Header = "Id", PlaceholderText = "my-team-rules", MaxLength = 24, IsSpellCheckEnabled = false };
+            var description = new TextBox { Header = "Description (optional)", MaxLength = 512, TextWrapping = TextWrapping.Wrap, IsSpellCheckEnabled = false };
             var instructions = new CheckBox { Content = "Instructions (AGENTS.md)", IsChecked = true };
             var skill = new CheckBox { Content = "An example skill", IsChecked = true };
             var error = Text(string.Empty, 12, "RuDangerBrush", wrap: true);
@@ -601,6 +601,7 @@ public sealed partial class CustomizeView
                 Header = "GitHub folder URL, pinned to a commit",
                 PlaceholderText = "https://github.com/owner/repo/tree/<40-character commit>/plugins/my-plugin",
                 MinWidth = 460,
+                IsSpellCheckEnabled = false,
             };
             var form = new StackPanel { Spacing = 12 };
             form.Children.Add(url);

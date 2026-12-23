@@ -219,6 +219,7 @@
                     <Grid RowDefinitions="Auto,Auto">
                         <TextBox x:Name="SubagentComposerInput" services:RuTextMenu.Enabled="False"
                                  IsReadOnly="True"
+                                 IsSpellCheckEnabled="False"
                                  IsTabStop="False"
                                  AutomationProperties.Name="Subagent message, read-only"
                                  AutomationProperties.HelpText="Only the main agent can message a subagent."

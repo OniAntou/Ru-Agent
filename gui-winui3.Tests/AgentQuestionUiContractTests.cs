@@ -77,6 +77,17 @@ public sealed class AgentQuestionUiContractTests
     }
 
     [Fact]
+    public void The_answer_box_does_not_spell_check_multilingual_answers()
+    {
+        // WinUI's spell checker underlines Vietnamese and code-heavy answers as misspelled.
+        var answer = GuiSource.Require(
+            GuiSource.Xml("Controls", "AgentQuestionPanelControl.xaml"),
+            "AnswerTextBox");
+
+        Assert.Equal("False", GuiSource.AttributeValue(answer, "IsSpellCheckEnabled"));
+    }
+
+    [Fact]
     public void Each_option_names_itself_for_screen_readers()
     {
         // A repeated "Answer with this option" tells a screen reader nothing;

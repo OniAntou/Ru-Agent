@@ -777,6 +777,7 @@
                                  Grid.Column="1"
                                  Text="{x:Bind Palette.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  PlaceholderText="Type a command or a session name"
+                                 IsSpellCheckEnabled="False"
                                  FontFamily="{StaticResource RuUiFontFamily}"
                                  FontSize="{StaticResource RuFontSize15}"
                                  Background="Transparent"

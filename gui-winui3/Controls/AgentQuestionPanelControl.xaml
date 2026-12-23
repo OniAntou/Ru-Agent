@@ -80,6 +80,7 @@
                          VerticalContentAlignment="Center"
                          TextWrapping="Wrap"
                          AcceptsReturn="False"
+                         IsSpellCheckEnabled="False"
                          KeyDown="OnAnswerKeyDown"
                          FontFamily="{StaticResource RuUiFontFamily}"
                          FontSize="{StaticResource RuFontSize13}"

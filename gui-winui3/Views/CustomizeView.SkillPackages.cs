@@ -21,6 +21,7 @@ public sealed partial class CustomizeView
             Header = "GitHub skill folder at a full commit SHA",
             PlaceholderText = "https://github.com/owner/repo/tree/<40-character SHA>/skills/name",
             MinWidth = 420,
+            IsSpellCheckEnabled = false,
         };
         var body = new StackPanel { Spacing = 12 };
         body.Children.Add(input);

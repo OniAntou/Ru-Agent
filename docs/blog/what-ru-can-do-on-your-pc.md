@@ -1,13 +1,13 @@
 ---
 date: 2026-12-14
-updated: 2026-12-18
+updated: 2026-12-24
 seo_title: "What Can a Coding Agent Do on Your PC? Ru's Honest Answer"
 description: What a coding agent may do on your computer, how Ru's permission modes and approvals work, and where they stop. Ru has no operating-system sandbox.
 ---
 
 # What can a coding agent do on your PC? Ru's answer, limits included
 
-*14 December 2026 · Ru 0.1.7 Preview*
+*14 December 2026 · Updated 24 December 2026 · AI coding*
 
 A coding agent edits files and runs commands on your machine. Before you give one that job, you should
 know what stops it and what does not.
@@ -39,6 +39,25 @@ written to get around it. Use `plan` when commands must not run at all.
 `full_access` means what it says. A model that is compromised or misled by text it reads could change
 Ru's own records and rules, with no undo. The desktop app and the terminal both ask for explicit
 confirmation before turning it on.
+
+## Computer use follows the same rule
+
+With a model that can read images, Ru can also click and type in other apps. In `plan` it never
+controls apps. In `standard` it asks before controlling an app, and your answer lasts for the
+session. With `full_access` it does not ask.
+
+- **Screenshots show your whole screen.** Close anything private before you let Ru look.
+- **Ru cannot reach its own windows, terminals, or Windows sign-in and administrator prompts.** It
+  can still reach ordinary files and apps with your user's access.
+- **Since 0.1.8, background control is the default.** Ru reaches an app's window without taking over
+  your pointer and keyboard, and a glowing border marks the window it controls. Foreground actions
+  must be requested explicitly.
+- **Your input wins.** If you have typed or clicked in an app since Ru last took a screenshot or
+  inspected it, input to that app is refused with `computer_user_in_window` until Ru looks again.
+  Press **Ctrl+Alt+Backspace** (or **Ctrl+Alt+Pause**) to stop at once.
+
+The border makes control visible. It is not an isolation boundary: the [permissions guide](../guide/permissions.md)
+lists the current rules for computer use and the browser.
 
 ## What does hold
 

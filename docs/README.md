@@ -17,6 +17,9 @@ Task-oriented pages for people using Ru; start here before the reference materia
 - [Subagents](guide/subagents.md)
 - [Troubleshooting](guide/troubleshooting.md)
 
+Evaluating Ru or another coding agent? [How to choose a coding agent for Windows](blog/coding-agent-for-windows.md)
+covers the questions worth asking about native support, provider keys, data and permissions.
+
 ## Current system
 
 - [Windows distributions and updates](operations/distribution-and-updates.md)

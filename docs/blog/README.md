@@ -3,6 +3,8 @@
 Notes on coding with AI agents, running models, and building Ru, a local-first coding agent for
 Windows. Posts may show ads; see the [website privacy policy](../privacy.md).
 
+- [How to choose a coding agent for Windows](coding-agent-for-windows.md) (24 December 2026)
+- [Bring your own API key: what BYOK means for a coding agent](bring-your-own-api-key-coding-agent.md) (24 December 2026)
 - [Prompt injection, for people who let an AI run commands](prompt-injection-coding-agents.md) (18 December 2026)
 - [What is MCP, and do you actually need it?](what-is-mcp.md) (18 December 2026)
 - [Why coding with AI burns so many tokens, and how to pay for fewer](cut-ai-coding-api-costs.md) (18 December 2026)

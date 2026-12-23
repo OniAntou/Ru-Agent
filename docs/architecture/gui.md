@@ -1230,10 +1230,14 @@ follows the side surface's workspace and each run's resolved folder; the label f
 ### Message rail
 
 `MessageRailControl` sits in `ChatContentGrid` beside, not inside, `ChatListView`, so it
-stays put while the transcript scrolls. It draws ticks for a rolling window of at most
-ten messages at the reader's position, at `MaxPitch` (10 px), spaced by index rather
-than by row geometry, because the list virtualizes and unrealized rows have no
-trustworthy position. A long transcript is never compressed or grouped: the window
+stays put while the transcript scrolls. Its WinUI-independent `MessageRailPresenter`
+owns the rolling window, scroll offset, viewport-follow latch, pointer hit testing, tick
+placements and preview-card placement; the control only draws those placements and hosts
+the card, and `MessageRailPolicy` keeps the pure geometry and preview text. The rail
+draws ticks for a rolling window of at most ten messages at the reader's position, at
+`MaxPitch` (10 px), spaced by index rather than by row geometry, because the list
+virtualizes and unrealized rows have no trustworthy position. A long transcript is never
+compressed or grouped: the window
 ends at the last visible message, so at the bottom it holds the ten newest messages
 and near the top it keeps a full window of the first ten; scrolling up slides it to
 older messages. Messages outside the window have no tick until they scroll into view,
@@ -1261,7 +1265,10 @@ opening, resizing or streaming layout changes even without `ViewChanged`; both
 handlers are released on disposal. Unchanged selections do not restyle ticks, and the
 existing reduced-motion scale policy is preserved. The rail hides below two messages
 or when the host is narrower than the reading column plus both gutters. Messages not
-yet paged in from history have no tick until loaded.
+yet paged in from history have no tick until loaded. Scrolling, viewport re-sync, edge
+clipping, hover tapering and card clamping are covered directly by
+`MessageRailPresenterTests`; the control-layer checks stay on hit-test visibility, wheel
+wiring and the outside-the-list placement.
 
 ## Conversation Session
 

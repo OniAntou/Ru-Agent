@@ -21,41 +21,24 @@ namespace RuApp.Controls
     /// <summary>
     /// A scrollable window of ticks in the transcript gutter for the newest
     /// messages at the viewport, that previews a message on hover and jumps
-    /// to it on click.
+    /// to it on click. Its state and placement live in
+    /// <see cref="MessageRailPresenter"/>; this control only draws them and hosts
+    /// the preview card.
     /// </summary>
-    /// <remarks>
-    /// The window normally follows the transcript: it ends at the last visible
-    /// message, so scrolling the transcript slides it along. A mouse wheel over
-    /// the ticks scrolls the rail's own content instead, clipping ticks at the
-    /// top and bottom of the window, so older messages can be browsed without
-    /// moving the transcript. Changing the transcript viewport (or clicking a
-    /// tick) snaps the window back to the reader's position.
-    ///
-    /// The ticks are drawn shapes on one hit-test surface rather than buttons:
-    /// the pointer's Y picks the nearest tick, so a dense rail stays steady to
-    /// hover. The card never takes hit tests, so it cannot steal the pointer
-    /// from the rail and set off a show/hide loop.
-    ///
-    /// Visible messages are brighter and the last visible message is emphasized.
-    /// Hovering lifts the tick under the pointer and, less, its neighbours, by
-    /// scaling toward the transcript rather than relaying out.
-    /// </remarks>
     public sealed partial class MessageRailControl : Grid
     {
         private const double TickWidth = 8;
-        private const double TickThickness = 2;
         private const double TickLeft = 6;
         private const double RestingOpacity = 0.4;
         private const double CardWidth = 300;
         private const double CardGap = 8;
-        private const double EdgeInset = 8;
-        private const double VerticalInset = 24;
 
         private static readonly SolidColorBrush FallbackInkBrush = new(Color.FromArgb(255, 241, 245, 249));
         private static readonly SolidColorBrush FallbackMutedBrush = new(Color.FromArgb(255, 148, 163, 184));
         private static readonly SolidColorBrush FallbackSurfaceBrush = new(Color.FromArgb(255, 38, 38, 38));
         private static readonly SolidColorBrush FallbackLineBrush = new(Color.FromArgb(255, 64, 64, 64));
 
+        private readonly MessageRailPresenter _presenter = new();
         private readonly Canvas _ticks = new()
         {
             Background = new SolidColorBrush(Colors.Transparent),
@@ -69,15 +52,6 @@ namespace RuApp.Controls
         private readonly TextBlock _cardBody;
         private readonly List<Rectangle> _tickShapes = new();
         private IReadOnlyList<MessageRailEntry> _entries = Array.Empty<MessageRailEntry>();
-        private int _tickCount;
-        private double _pitch = MessageRailPolicy.MaxPitch;
-        private MessageRailSelection _selection = MessageRailSelection.Empty;
-        private int _currentMessage = -1;
-        private int _hoverMessage = -1;
-        private double _scrollOffset;
-        private double _pointerY;
-        private bool _pointerInside;
-        private bool _browsing;
 
         /// <summary>Raised with the index of the message the clicked tick stands for.</summary>
         public event EventHandler<int>? MessageInvoked;
@@ -154,23 +128,16 @@ namespace RuApp.Controls
         public void SetEntries(IReadOnlyList<MessageRailEntry> entries)
         {
             _entries = entries ?? Array.Empty<MessageRailEntry>();
-            _selection = MessageRailSelection.Empty;
-            _browsing = false;
-            _pointerInside = false;
-            _hoverMessage = -1;
+            _presenter.Reset(_entries.Count, ActualHeight);
+            SyncViewportGeometry();
             HideCard();
-            Layout();
+            RenderTicks();
         }
 
         /// <summary>Highlights the messages in view and slides the tick window to follow them.</summary>
         public void SetViewport(MessageRailSelection selection)
         {
-            if (_selection == selection) return;
-            _selection = selection;
-            _browsing = false;
-            _scrollOffset = SyncedScrollOffset();
-            _currentMessage = selection.IsEmpty ? -1 : selection.LastMessage;
-            _hoverMessage = _pointerInside ? MessageAt(_pointerY) : -1;
+            if (!_presenter.SetViewport(selection)) return;
             RenderTicks();
             ShowHoverCard();
         }
@@ -178,72 +145,42 @@ namespace RuApp.Controls
         /// <summary>Drops a manual rail scroll and brings the window back to the transcript viewport.</summary>
         public void FollowViewport()
         {
-            if (!_browsing) return;
-            _browsing = false;
-            _scrollOffset = SyncedScrollOffset();
-            _hoverMessage = _pointerInside ? MessageAt(_pointerY) : -1;
+            if (!_presenter.FollowViewport()) return;
             RenderTicks();
             ShowHoverCard();
         }
 
-        private double SyncedScrollOffset()
-            => MessageRailPolicy.WindowStart(_entries.Count, _tickCount, _selection) * _pitch;
-
-        private void ShowHoverCard()
-        {
-            if (_hoverMessage >= 0) ShowCard(_hoverMessage);
-            else HideCard();
-        }
-
         private void Layout()
         {
-            var available = Math.Max(0, ActualHeight - 2 * VerticalInset);
-            var tickCount = MessageRailPolicy.TickCount(_entries.Count, available);
-            var pitch = MessageRailPolicy.Pitch(tickCount, available);
-            _tickCount = tickCount;
-            _pitch = pitch;
-            var viewportHeight = Math.Max(0, tickCount * pitch);
-            _ticks.Height = viewportHeight;
-            _ticks.Clip = new RectangleGeometry { Rect = new Rect(0, 0, MessageRailPolicy.RailWidth, viewportHeight) };
-            var synced = SyncedScrollOffset();
-            if (_browsing)
-            {
-                _scrollOffset = Math.Clamp(_scrollOffset, 0, MessageRailPolicy.ScrollMaximum(_entries.Count, tickCount, pitch));
-                if (Math.Abs(_scrollOffset - synced) < 0.01) _browsing = false;
-            }
-            else
-            {
-                _scrollOffset = synced;
-            }
-            _currentMessage = _selection.IsEmpty ? -1 : _selection.LastMessage;
-            _pointerInside = false;
-            _hoverMessage = -1;
+            _presenter.Layout(_entries.Count, ActualHeight);
+            SyncViewportGeometry();
             HideCard();
             RenderTicks();
         }
 
+        private void SyncViewportGeometry()
+        {
+            var viewportHeight = Math.Max(0, _presenter.ViewportHeight);
+            _ticks.Height = viewportHeight;
+            _ticks.Clip = new RectangleGeometry { Rect = new Rect(0, 0, MessageRailPolicy.RailWidth, viewportHeight) };
+        }
+
         private void RenderTicks()
         {
-            if (_entries.Count == 0 || _tickCount <= 0 || _pitch <= 0)
+            var ticks = _presenter.Ticks();
+            for (var i = 0; i < ticks.Count; i++)
             {
-                for (var i = 0; i < _tickShapes.Count; i++) _tickShapes[i].Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            var viewportHeight = _tickCount * _pitch;
-            var first = Math.Max(0, (int)Math.Floor(_scrollOffset / _pitch));
-            var last = Math.Min(_entries.Count - 1, (int)Math.Ceiling((_scrollOffset + viewportHeight) / _pitch) - 1);
-            var shapeIndex = 0;
-            for (var message = first; message <= last; message++)
-            {
-                var top = message * _pitch - _scrollOffset + (_pitch - TickThickness) / 2;
-                if (top + TickThickness <= 0 || top >= viewportHeight) continue;
-                var shape = ShapeAt(shapeIndex++);
+                var tick = ticks[i];
+                var shape = ShapeAt(i);
                 shape.Visibility = Visibility.Visible;
-                Canvas.SetTop(shape, top);
-                StyleTick(shape, message);
+                Canvas.SetTop(shape, tick.Top);
+                shape.Scale = new Vector3((float)tick.Scale, 1, 1);
+                shape.Fill = tick.Emphasized || tick.Visible
+                    ? Brush("RuInkBrush", FallbackInkBrush)
+                    : Brush("RuMutedBrush", FallbackMutedBrush);
+                shape.Opacity = tick.Emphasized ? 1 : tick.Visible ? 0.75 : RestingOpacity;
             }
-            for (var i = shapeIndex; i < _tickShapes.Count; i++) _tickShapes[i].Visibility = Visibility.Collapsed;
+            for (var i = ticks.Count; i < _tickShapes.Count; i++) _tickShapes[i].Visibility = Visibility.Collapsed;
         }
 
         private Rectangle ShapeAt(int index)
@@ -253,12 +190,12 @@ namespace RuApp.Controls
                 var shape = new Rectangle
                 {
                     Width = TickWidth,
-                    Height = TickThickness,
+                    Height = MessageRailPresenter.TickThickness,
                     RadiusX = 1,
                     RadiusY = 1,
                     IsHitTestVisible = false,
                     // Grow from the left end, toward the transcript.
-                    CenterPoint = new Vector3(0, (float)(TickThickness / 2), 0),
+                    CenterPoint = new Vector3(0, (float)(MessageRailPresenter.TickThickness / 2), 0),
                 };
                 if (UiTiming.AnimationsEnabled)
                     shape.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(120) };
@@ -269,44 +206,23 @@ namespace RuApp.Controls
             return _tickShapes[index];
         }
 
-        private void StyleTick(Rectangle shape, int message)
-        {
-            var emphasized = message == _currentMessage || message == _hoverMessage;
-            var visible = MessageRailPolicy.IsVisibleMessage(message, _selection);
-            shape.Scale = new Vector3((float)MessageRailPolicy.TickScale(message, _hoverMessage, _currentMessage), 1, 1);
-            shape.Fill = emphasized || visible ? Brush("RuInkBrush", FallbackInkBrush) : Brush("RuMutedBrush", FallbackMutedBrush);
-            shape.Opacity = emphasized ? 1 : visible ? 0.75 : RestingOpacity;
-        }
-
-        private int MessageAt(double y)
-        {
-            if (_entries.Count == 0 || _pitch <= 0 || !double.IsFinite(y)) return -1;
-            var message = (int)Math.Floor((y + _scrollOffset) / _pitch);
-            return message >= 0 && message < _entries.Count ? message : -1;
-        }
-
         private void OnTicksPointerMoved(object sender, PointerRoutedEventArgs e)
         {
-            _pointerInside = true;
-            _pointerY = e.GetCurrentPoint(_ticks).Position.Y;
-            var message = MessageAt(_pointerY);
-            if (message == _hoverMessage) return;
-            _hoverMessage = message;
+            if (!_presenter.PointerMoved(e.GetCurrentPoint(_ticks).Position.Y)) return;
             RenderTicks();
             ShowHoverCard();
         }
 
         private void OnTicksPointerExited(object sender, PointerRoutedEventArgs e)
         {
-            _pointerInside = false;
-            _hoverMessage = -1;
+            _presenter.PointerExited();
             RenderTicks();
             HideCard();
         }
 
         private void OnTicksTapped(object sender, TappedRoutedEventArgs e)
         {
-            var message = MessageAt(e.GetPosition(_ticks).Y);
+            var message = _presenter.MessageAt(e.GetPosition(_ticks).Y);
             if (message < 0) return;
             e.Handled = true;
             MessageInvoked?.Invoke(this, message);
@@ -317,15 +233,16 @@ namespace RuApp.Controls
             var delta = e.GetCurrentPoint(this).Properties.MouseWheelDelta;
             if (delta == 0) return;
             e.Handled = true;
-            var next = MessageRailPolicy.ScrollOffset(_scrollOffset, _entries.Count, _tickCount, _pitch, delta);
-            if (Math.Abs(next - _scrollOffset) < 0.0001) return;
-            _scrollOffset = next;
-            _browsing = Math.Abs(_scrollOffset - SyncedScrollOffset()) > 0.01;
-            _pointerInside = true;
-            _pointerY = e.GetCurrentPoint(_ticks).Position.Y;
-            _hoverMessage = MessageAt(_pointerY);
+            if (!_presenter.Wheel(e.GetCurrentPoint(_ticks).Position.Y, delta)) return;
             RenderTicks();
             ShowHoverCard();
+        }
+
+        private void ShowHoverCard()
+        {
+            var message = _presenter.HoverMessage;
+            if (message >= 0) ShowCard(message);
+            else HideCard();
         }
 
         private void ShowCard(int message)
@@ -344,13 +261,7 @@ namespace RuApp.Controls
             _cardBody.Visibility = preview.Body.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             _card.Visibility = Visibility.Visible;
             _card.Measure(new Size(CardWidth, double.PositiveInfinity));
-
-            // Centre the card on the tick, kept inside the transcript area.
-            var ticksTop = (ActualHeight - _ticks.Height) / 2;
-            var tickY = ticksTop + message * _pitch - _scrollOffset + _pitch / 2;
-            var top = tickY - _card.DesiredSize.Height / 2;
-            var maxTop = Math.Max(EdgeInset, ActualHeight - _card.DesiredSize.Height - EdgeInset);
-            Canvas.SetTop(_card, Math.Clamp(top, EdgeInset, maxTop));
+            Canvas.SetTop(_card, _presenter.CardTop(message, _card.DesiredSize.Height, ActualHeight));
         }
 
         private void HideCard() => _card.Visibility = Visibility.Collapsed;

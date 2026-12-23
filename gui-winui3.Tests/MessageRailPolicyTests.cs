@@ -4,7 +4,7 @@ using Xunit;
 
 namespace RuApp.Tests;
 
-/// <summary>The transcript's message rail: tick window, geometry and hover previews.</summary>
+/// <summary>The transcript's message rail: tick geometry, scroll range and hover previews.</summary>
 public sealed class MessageRailPolicyTests
 {
     [Theory]
@@ -80,34 +80,6 @@ public sealed class MessageRailPolicyTests
         // A tiny rail caps the tick count below the window size; the window shrinks with it.
         Assert.Equal(259, MessageRailPolicy.WindowStart(264, 5, new MessageRailSelection(263, 263)));
         Assert.Equal(199, MessageRailPolicy.WindowStart(264, 5, new MessageRailSelection(200, 203)));
-    }
-
-    [Fact]
-    public void Each_window_tick_names_one_consecutive_message()
-    {
-        const int messages = 264;
-        var ticks = MessageRailPolicy.TickCount(messages, 792);
-        var start = MessageRailPolicy.WindowStart(messages, ticks, new MessageRailSelection(259, 263));
-
-        Assert.Equal(Enumerable.Range(254, 10), Enumerable.Range(0, ticks).Select(tick => MessageRailPolicy.MessageOfTick(tick, start, ticks, messages)));
-        Assert.Equal(0, MessageRailPolicy.TickOfMessage(254, start, ticks, messages));
-        Assert.Equal(9, MessageRailPolicy.TickOfMessage(263, start, ticks, messages));
-        Assert.Equal(-1, MessageRailPolicy.TickOfMessage(253, start, ticks, messages));
-        Assert.Equal(-1, MessageRailPolicy.TickOfMessage(264, start, ticks, messages));
-        Assert.Equal(-1, MessageRailPolicy.MessageOfTick(10, start, ticks, messages));
-        Assert.Equal(-1, MessageRailPolicy.MessageOfTick(-1, start, ticks, messages));
-    }
-
-    [Theory]
-    [InlineData(-5, 0)]
-    [InlineData(0, 0)]
-    [InlineData(9.9, 0)]
-    [InlineData(10, 1)]
-    [InlineData(55, 5)]
-    [InlineData(10_000, 9)]
-    public void The_pointer_picks_the_tick_under_it_clamped_to_the_rail(double y, int expected)
-    {
-        Assert.Equal(expected, MessageRailPolicy.TickAt(y, 10, 10));
     }
 
     [Fact]
@@ -216,10 +188,11 @@ public sealed class MessageRailPolicyTests
         Assert.Same(list.Parent, rail.Parent);
         Assert.Equal("ChatContentGrid", (string?)rail.Parent?.Attribute(GuiSource.Xaml + "Name"));
         var control = GuiSource.Text("Controls", "MessageRailControl.cs");
+        var presenter = GuiSource.Text("Services", "MessageRailPresenter.cs");
         var view = GuiSource.Text("Views", "ChatView.MessageRail.cs");
         Assert.Contains("IsHitTestVisible = false", control);
         Assert.Contains("PointerWheelChanged", control);
-        Assert.Contains("MessageRailPolicy.ScrollOffset", control);
+        Assert.Contains("MessageRailPolicy.ScrollOffset", presenter);
         Assert.Contains("MessageRail.FollowViewport", view);
     }
 }

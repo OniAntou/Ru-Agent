@@ -1,4 +1,3 @@
-using System.Linq;
 using RuApp.Services;
 using Xunit;
 
@@ -44,70 +43,14 @@ public sealed class MessageRailViewportTests
         => Assert.Equal(MessageRailSelection.Empty, MessageRailPolicy.SelectViewport(count, first, last, offset, maximum));
 
     [Fact]
-    public void At_the_bottom_the_window_holds_the_ten_newest_messages_and_lights_the_visible_tail()
+    public void Visible_message_membership_follows_the_selected_range()
     {
-        var selection = MessageRailPolicy.SelectViewport(264, 259, 263, 100, 100);
-        var ticks = MessageRailPolicy.TickCount(264, 792);
-        var start = MessageRailPolicy.WindowStart(264, ticks, selection);
-        Assert.Equal(new MessageRailSelection(259, 263), selection);
-        Assert.Equal(254, start);
+        var selection = new MessageRailSelection(259, 263);
         Assert.True(MessageRailPolicy.IsVisibleMessage(259, selection));
+        Assert.True(MessageRailPolicy.IsVisibleMessage(263, selection));
         Assert.False(MessageRailPolicy.IsVisibleMessage(258, selection));
-        var lit = Enumerable.Range(0, ticks).Where(tick => MessageRailPolicy.IsVisibleTick(tick, ticks, start, 264, selection));
-        Assert.Equal(new[] { 5, 6, 7, 8, 9 }, lit);
-        Assert.Equal(9, MessageRailPolicy.TickOfMessage(selection.LastMessage, start, ticks, 264));
-    }
-
-    [Fact]
-    public void Reading_the_middle_lights_only_the_visible_messages_in_the_window()
-    {
-        var selection = MessageRailPolicy.SelectViewport(1000, 505, 523, 5000, 10000);
-        var ticks = MessageRailPolicy.TickCount(1000, 792);
-        var start = MessageRailPolicy.WindowStart(1000, ticks, selection);
-        Assert.Equal(514, start);
-        var lit = Enumerable.Range(0, ticks).Where(tick => MessageRailPolicy.IsVisibleTick(tick, ticks, start, 1000, selection));
-        Assert.Equal(Enumerable.Range(0, 10), lit);
-        Assert.False(MessageRailPolicy.IsVisibleTick(0, ticks, start, 1000, MessageRailSelection.Empty));
-    }
-
-    [Fact]
-    public void Scrolling_up_slides_the_window_and_hides_messages_outside_it()
-    {
-        var selection = MessageRailPolicy.SelectViewport(264, 142, 145, 300, 1000);
-        var ticks = MessageRailPolicy.TickCount(264, 792);
-        var start = MessageRailPolicy.WindowStart(264, ticks, selection);
-        Assert.Equal(136, start);
-        var lit = Enumerable.Range(0, ticks).Where(tick => MessageRailPolicy.IsVisibleTick(tick, ticks, start, 264, selection));
-        Assert.Equal(new[] { 6, 7, 8, 9 }, lit);
-        Assert.Equal(-1, MessageRailPolicy.TickOfMessage(135, start, ticks, 264));
-        Assert.Equal(-1, MessageRailPolicy.TickOfMessage(146, start, ticks, 264));
-        Assert.Equal(9, MessageRailPolicy.TickOfMessage(selection.LastMessage, start, ticks, 264));
-    }
-
-    [Fact]
-    public void Near_the_start_the_window_stays_full_and_lights_only_visible_messages()
-    {
-        var selection = MessageRailPolicy.SelectViewport(264, 0, 5, 0, 1000);
-        var ticks = MessageRailPolicy.TickCount(264, 792);
-        var start = MessageRailPolicy.WindowStart(264, ticks, selection);
-        Assert.Equal(0, start);
-        var lit = Enumerable.Range(0, ticks).Where(tick => MessageRailPolicy.IsVisibleTick(tick, ticks, start, 264, selection));
-        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5 }, lit);
-        Assert.Equal(6, MessageRailPolicy.TickOfMessage(6, start, ticks, 264));
-        Assert.False(MessageRailPolicy.IsVisibleTick(6, ticks, start, 264, selection));
-        Assert.Equal(-1, MessageRailPolicy.TickOfMessage(10, start, ticks, 264));
-        Assert.Equal(5, MessageRailPolicy.TickOfMessage(selection.LastMessage, start, ticks, 264));
-    }
-
-    [Fact]
-    public void A_short_transcript_shows_all_of_its_messages_in_the_window()
-    {
-        var selection = MessageRailPolicy.SelectViewport(7, 0, 6, 0, 0);
-        var ticks = MessageRailPolicy.TickCount(7, 792);
-        var start = MessageRailPolicy.WindowStart(7, ticks, selection);
-        Assert.Equal(7, ticks);
-        Assert.Equal(0, start);
-        Assert.All(Enumerable.Range(0, ticks), tick => Assert.True(MessageRailPolicy.IsVisibleTick(tick, ticks, start, 7, selection)));
+        Assert.False(MessageRailPolicy.IsVisibleMessage(264, selection));
+        Assert.False(MessageRailPolicy.IsVisibleMessage(259, MessageRailSelection.Empty));
     }
 
     [Fact]

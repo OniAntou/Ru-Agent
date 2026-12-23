@@ -61,21 +61,6 @@ namespace RuApp.Services
             return end - tickCount + 1;
         }
 
-        /// <summary>The message a tick stands for in the window; each tick is exactly one message.</summary>
-        public static int MessageOfTick(int tick, int windowStart, int tickCount, int messageCount)
-        {
-            if (tickCount <= 0 || messageCount <= 0 || windowStart < 0 || tick < 0 || tick >= tickCount) return -1;
-            var message = windowStart + tick;
-            return message < messageCount ? message : -1;
-        }
-
-        /// <summary>The tick standing for <paramref name="message"/> in the window, or -1 when the message is outside it.</summary>
-        public static int TickOfMessage(int message, int windowStart, int tickCount, int messageCount)
-        {
-            if (tickCount <= 0 || messageCount <= 0 || windowStart < 0 || message < 0 || message >= messageCount) return -1;
-            var tick = message - windowStart;
-            return tick >= 0 && tick < tickCount ? tick : -1;
-        }
 
         /// <summary>The furthest the rail's tick content can scroll: its overflow past the window.</summary>
         public static double ScrollMaximum(int messageCount, int tickCount, double pitch)
@@ -99,12 +84,6 @@ namespace RuApp.Services
             return Math.Clamp(offset - wheelDelta / 120.0 * WheelStep, 0, maximum);
         }
 
-        /// <summary>The tick nearest a pointer at <paramref name="y"/> on a rail whose ticks start at zero.</summary>
-        public static int TickAt(double y, int tickCount, double pitch)
-        {
-            if (tickCount <= 0 || !double.IsFinite(y) || pitch <= 0) return -1;
-            return Math.Clamp((int)Math.Floor(y / pitch), 0, tickCount - 1);
-        }
 
         /// <summary>
         /// How far a tick sticks out. At rest every tick is the same length and

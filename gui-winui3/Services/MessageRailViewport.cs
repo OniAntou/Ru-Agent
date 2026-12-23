@@ -27,10 +27,4 @@ public static partial class MessageRailPolicy
     public static bool IsVisibleMessage(int message, MessageRailSelection selection)
         => !selection.IsEmpty && message >= selection.FirstMessage && message <= selection.LastMessage;
 
-    public static bool IsVisibleTick(int tick, int tickCount, int windowStart, int messageCount, MessageRailSelection selection)
-    {
-        if (selection.IsEmpty || tickCount <= 0 || messageCount <= 0) return false;
-        var message = MessageOfTick(tick, windowStart, tickCount, messageCount);
-        return message >= 0 && IsVisibleMessage(message, selection);
-    }
 }

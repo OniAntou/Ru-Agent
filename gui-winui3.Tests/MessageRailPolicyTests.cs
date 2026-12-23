@@ -4,23 +4,42 @@ using Xunit;
 
 namespace RuApp.Tests;
 
-/// <summary>The transcript's message rail: tick geometry, grouping and hover previews.</summary>
+/// <summary>The transcript's message rail: tick window, geometry and hover previews.</summary>
 public sealed class MessageRailPolicyTests
 {
-    [Fact]
-    public void A_short_transcript_gets_one_tick_per_message_at_full_pitch()
+    [Theory]
+    [InlineData(2, 2)]
+    [InlineData(8, 8)]
+    [InlineData(10, 10)]
+    [InlineData(11, 10)]
+    [InlineData(12, 10)]
+    public void Up_to_one_window_of_messages_gets_a_tick_each_at_full_pitch(int messages, int expected)
     {
-        var ticks = MessageRailPolicy.TickCount(12, 600);
-        Assert.Equal(12, ticks);
+        var ticks = MessageRailPolicy.TickCount(messages, 600);
+        Assert.Equal(expected, ticks);
         Assert.Equal(MessageRailPolicy.MaxPitch, MessageRailPolicy.Pitch(ticks, 600));
     }
 
     [Fact]
-    public void A_long_transcript_groups_messages_so_the_rail_fits_its_host()
+    public void A_long_transcript_is_not_compressed_into_a_dashed_column()
     {
-        var ticks = MessageRailPolicy.TickCount(1000, 400);
-        Assert.Equal(100, ticks);
-        Assert.True(ticks * MessageRailPolicy.Pitch(ticks, 400) <= 400);
+        var ticks = MessageRailPolicy.TickCount(1000, 792);
+        Assert.Equal(MessageRailPolicy.WindowSize, ticks);
+        Assert.Equal(10, ticks);
+        Assert.Equal(MessageRailPolicy.MaxPitch, MessageRailPolicy.Pitch(ticks, 792));
+        Assert.True(ticks * MessageRailPolicy.Pitch(ticks, 792) <= 792);
+    }
+
+    [Theory]
+    [InlineData(12, 3, 4)]
+    [InlineData(20, 5, 4)]
+    [InlineData(55, 10, 5.5)]
+    public void A_host_shorter_than_ten_ticks_fits_the_window_without_overlap(double height, int expectedTicks, double expectedPitch)
+    {
+        var ticks = MessageRailPolicy.TickCount(1000, height);
+        Assert.Equal(expectedTicks, ticks);
+        Assert.Equal(expectedPitch, MessageRailPolicy.Pitch(ticks, height), 6);
+        Assert.True(ticks * MessageRailPolicy.Pitch(ticks, height) <= height + 1e-9);
     }
 
     [Theory]
@@ -32,24 +51,51 @@ public sealed class MessageRailPolicyTests
         Assert.Equal(0, MessageRailPolicy.TickCount(messages, height));
     }
 
-    [Theory]
-    [InlineData(10, 4)]
-    [InlineData(10, 10)]
-    [InlineData(1000, 37)]
-    [InlineData(7, 3)]
-    public void Every_message_maps_to_the_tick_whose_range_holds_it(int messages, int ticks)
+    [Fact]
+    public void The_window_ends_at_the_last_visible_message_and_follows_scrolling()
     {
-        for (var message = 0; message < messages; message++)
-        {
-            var tick = MessageRailPolicy.TickOfMessage(message, ticks, messages);
-            Assert.InRange(tick, 0, ticks - 1);
-            Assert.True(MessageRailPolicy.FirstMessageOfTick(tick, ticks, messages) <= message);
-            if (tick + 1 < ticks)
-                Assert.True(message < MessageRailPolicy.FirstMessageOfTick(tick + 1, ticks, messages));
-        }
+        const int messages = 264;
+        var ticks = MessageRailPolicy.TickCount(messages, 792);
+        Assert.Equal(10, ticks);
 
-        Assert.All(Enumerable.Range(0, ticks), tick =>
-            Assert.Equal(tick, MessageRailPolicy.TickOfMessage(MessageRailPolicy.FirstMessageOfTick(tick, ticks, messages), ticks, messages)));
+        // At the bottom the window is the ten newest messages; the visible tail is 259–263.
+        Assert.Equal(254, MessageRailPolicy.WindowStart(messages, ticks, new MessageRailSelection(259, 263)));
+        // Scrolled up, the window ends at the last visible message (145) instead of the newest message.
+        Assert.Equal(136, MessageRailPolicy.WindowStart(messages, ticks, new MessageRailSelection(142, 145)));
+        // Near the start it still holds a full window of the first ten messages.
+        Assert.Equal(0, MessageRailPolicy.WindowStart(messages, ticks, new MessageRailSelection(0, 5)));
+        // A stale single-message selection at the bottom still shows the newest window.
+        Assert.Equal(254, MessageRailPolicy.WindowStart(messages, ticks, new MessageRailSelection(263, 263)));
+        // Before a viewport is known, the rail defaults to the newest window.
+        Assert.Equal(254, MessageRailPolicy.WindowStart(messages, ticks, MessageRailSelection.Empty));
+    }
+
+    [Fact]
+    public void Window_start_stays_in_bounds_for_short_sessions_and_small_rails()
+    {
+        Assert.Equal(0, MessageRailPolicy.WindowStart(7, 7, new MessageRailSelection(0, 6)));
+        Assert.Equal(0, MessageRailPolicy.WindowStart(7, 7, new MessageRailSelection(4, 6)));
+        Assert.Equal(0, MessageRailPolicy.WindowStart(1, 1, new MessageRailSelection(0, 0)));
+        Assert.Equal(0, MessageRailPolicy.WindowStart(0, 0, MessageRailSelection.Empty));
+        // A tiny rail caps the tick count below the window size; the window shrinks with it.
+        Assert.Equal(259, MessageRailPolicy.WindowStart(264, 5, new MessageRailSelection(263, 263)));
+        Assert.Equal(199, MessageRailPolicy.WindowStart(264, 5, new MessageRailSelection(200, 203)));
+    }
+
+    [Fact]
+    public void Each_window_tick_names_one_consecutive_message()
+    {
+        const int messages = 264;
+        var ticks = MessageRailPolicy.TickCount(messages, 792);
+        var start = MessageRailPolicy.WindowStart(messages, ticks, new MessageRailSelection(259, 263));
+
+        Assert.Equal(Enumerable.Range(254, 10), Enumerable.Range(0, ticks).Select(tick => MessageRailPolicy.MessageOfTick(tick, start, ticks, messages)));
+        Assert.Equal(0, MessageRailPolicy.TickOfMessage(254, start, ticks, messages));
+        Assert.Equal(9, MessageRailPolicy.TickOfMessage(263, start, ticks, messages));
+        Assert.Equal(-1, MessageRailPolicy.TickOfMessage(253, start, ticks, messages));
+        Assert.Equal(-1, MessageRailPolicy.TickOfMessage(264, start, ticks, messages));
+        Assert.Equal(-1, MessageRailPolicy.MessageOfTick(10, start, ticks, messages));
+        Assert.Equal(-1, MessageRailPolicy.MessageOfTick(-1, start, ticks, messages));
     }
 
     [Theory]
@@ -85,6 +131,26 @@ public sealed class MessageRailPolicyTests
     public void The_rail_shows_only_with_a_gutter_and_more_than_one_message(double width, int messages, bool expected)
     {
         Assert.Equal(expected, MessageRailPolicy.HasRoom(width, 820, messages));
+    }
+
+    [Theory]
+    [InlineData(500, 1000, 120, 440)]
+    [InlineData(500, 1000, 240, 380)]
+    [InlineData(500, 1000, -120, 560)]
+    [InlineData(30, 1000, 120, 0)]
+    [InlineData(970, 1000, -120, 1000)]
+    [InlineData(500, 1000, 0, 500)]
+    public void Wheel_notches_scroll_the_transcript_by_sixty_pixels_and_clamp(double offset, double maximum, int delta, double expected)
+    {
+        Assert.Equal(expected, MessageRailPolicy.WheelOffset(offset, maximum, delta), 6);
+    }
+
+    [Fact]
+    public void Wheel_input_is_ignored_when_the_transcript_metrics_are_not_consistent()
+    {
+        Assert.True(double.IsNaN(MessageRailPolicy.WheelOffset(double.NaN, 1000, 120)));
+        Assert.Equal(500, MessageRailPolicy.WheelOffset(500, double.NaN, 120));
+        Assert.Equal(500, MessageRailPolicy.WheelOffset(500, 100, 120));
     }
 
     [Fact]
@@ -129,7 +195,7 @@ public sealed class MessageRailPolicyTests
     }
 
     [Fact]
-    public void The_rail_sits_outside_the_scrolling_list()
+    public void The_rail_sits_outside_the_scrolling_list_and_forwards_wheel_input()
     {
         var document = GuiSource.Xml("Views", "ChatView.xaml");
         var rail = GuiSource.Require(document, "MessageRail");
@@ -137,5 +203,7 @@ public sealed class MessageRailPolicyTests
         Assert.Same(list.Parent, rail.Parent);
         Assert.Equal("ChatContentGrid", (string?)rail.Parent?.Attribute(GuiSource.Xaml + "Name"));
         Assert.Contains("IsHitTestVisible = false", GuiSource.Text("Controls", "MessageRailControl.cs"));
+        Assert.Contains("WheelScrolled", GuiSource.Text("Controls", "MessageRailControl.cs"));
+        Assert.Contains("MessageRail.WheelScrolled += OnMessageRailWheelScrolled", GuiSource.Text("Views", "ChatView.MessageRail.cs"));
     }
 }

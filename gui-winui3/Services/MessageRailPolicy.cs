@@ -10,24 +10,31 @@ namespace RuApp.Services
     /// <summary>
     /// Geometry and text for the transcript's message rail. The transcript
     /// virtualizes, so unrealized rows have no trustworthy pixel position:
-    /// ticks are spaced by message index, never by scroll geometry. A
-    /// transcript too long for one tick per message groups neighbours into
-    /// one tick, so the rail never grows past its host.
+    /// ticks are spaced by message index, never by scroll geometry. A long
+    /// transcript is not compressed; the rail draws only a rolling window of
+    /// the newest messages up to the reader's viewport, at the normal pitch.
+    /// Messages outside that window have no tick until they scroll into it.
     /// </summary>
     public static partial class MessageRailPolicy
     {
         public const double MaxPitch = 10;
         public const double MinPitch = 4;
         public const double RailWidth = 28;
+        public const int WindowSize = 10;
+        public const double WheelStep = 60;
         public const int TitleMaxLength = 120;
         public const int BodyMaxLength = 280;
 
-        /// <summary>Ticks drawn for <paramref name="messageCount"/> messages in <paramref name="height"/> pixels.</summary>
+        /// <summary>
+        /// Ticks drawn for one window of <paramref name="messageCount"/> messages
+        /// in <paramref name="height"/> pixels: one per message, at most
+        /// <see cref="WindowSize"/>, and never more than fit at <see cref="MinPitch"/>.
+        /// </summary>
         public static int TickCount(int messageCount, double height)
         {
             if (messageCount <= 0 || !double.IsFinite(height) || height <= 0) return 0;
             var fit = (int)Math.Floor(height / MinPitch);
-            return Math.Max(1, Math.Min(messageCount, fit));
+            return Math.Max(1, Math.Min(messageCount, Math.Min(WindowSize, fit)));
         }
 
         public static double Pitch(int tickCount, double height)
@@ -36,20 +43,47 @@ namespace RuApp.Services
             return Math.Min(MaxPitch, height / tickCount);
         }
 
-        /// <summary>The first message a tick stands for; tick t covers [first(t), first(t + 1)).</summary>
-        public static int FirstMessageOfTick(int tick, int tickCount, int messageCount)
+        /// <summary>
+        /// The first message in the tick window. The window ends at the last
+        /// visible message, so at the bottom it holds the newest messages and
+        /// while scrolling up it follows the reader. Near the start of a long
+        /// transcript it keeps a full window of the first messages; before any
+        /// viewport is known it shows the newest window.
+        /// </summary>
+        public static int WindowStart(int messageCount, int tickCount, MessageRailSelection selection)
         {
-            if (tickCount <= 0 || messageCount <= 0) return -1;
-            tick = Math.Clamp(tick, 0, tickCount - 1);
-            return (int)((long)tick * messageCount / tickCount);
+            if (messageCount <= 0 || tickCount <= 0) return 0;
+            tickCount = Math.Min(tickCount, messageCount);
+            var last = selection.IsEmpty ? messageCount - 1 : Math.Clamp(selection.LastMessage, 0, messageCount - 1);
+            var end = Math.Min(messageCount - 1, Math.Max(last, tickCount - 1));
+            return end - tickCount + 1;
         }
 
-        /// <summary>The tick whose range contains <paramref name="message"/>; inverse of <see cref="FirstMessageOfTick"/>.</summary>
-        public static int TickOfMessage(int message, int tickCount, int messageCount)
+        /// <summary>The message a tick stands for in the window; each tick is exactly one message.</summary>
+        public static int MessageOfTick(int tick, int windowStart, int tickCount, int messageCount)
         {
-            if (tickCount <= 0 || messageCount <= 0) return -1;
-            message = Math.Clamp(message, 0, messageCount - 1);
-            return (int)(((long)(message + 1) * tickCount - 1) / messageCount);
+            if (tickCount <= 0 || messageCount <= 0 || windowStart < 0 || tick < 0 || tick >= tickCount) return -1;
+            var message = windowStart + tick;
+            return message < messageCount ? message : -1;
+        }
+
+        /// <summary>The tick standing for <paramref name="message"/> in the window, or -1 when the message is outside it.</summary>
+        public static int TickOfMessage(int message, int windowStart, int tickCount, int messageCount)
+        {
+            if (tickCount <= 0 || messageCount <= 0 || windowStart < 0 || message < 0 || message >= messageCount) return -1;
+            var tick = message - windowStart;
+            return tick >= 0 && tick < tickCount ? tick : -1;
+        }
+
+        /// <summary>
+        /// Target transcript offset for a mouse wheel over the rail. One
+        /// 120-unit notch scrolls <see cref="WheelStep"/> pixels; a positive
+        /// delta scrolls up, and the result is clamped to the transcript.
+        /// </summary>
+        public static double WheelOffset(double offset, double maximum, int wheelDelta)
+        {
+            if (!ChatScrollPolicy.IsConsistent(offset, maximum) || wheelDelta == 0) return offset;
+            return Math.Clamp(offset - wheelDelta / 120.0 * WheelStep, 0, maximum);
         }
 
         /// <summary>The tick nearest a pointer at <paramref name="y"/> on a rail whose ticks start at zero.</summary>

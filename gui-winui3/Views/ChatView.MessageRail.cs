@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using Microsoft.UI.Dispatching;
@@ -10,8 +11,10 @@ using RuApp.Services;
 namespace RuApp.Views
 {
     /// <summary>
-    /// The message rail in the transcript gutter: a tick per loaded message,
-    /// a hover preview, and a click that jumps to the message.
+    /// The message rail in the transcript gutter: ticks for a rolling window of
+    /// the newest loaded messages, a hover preview, and a click that jumps to
+    /// the message. Scrolling slides the window; wheel input over the rail
+    /// scrolls the transcript.
     /// </summary>
     public sealed partial class ChatView
     {
@@ -25,6 +28,7 @@ namespace RuApp.Views
         {
             Messages.CollectionChanged += OnMessageRailMessagesChanged;
             MessageRail.MessageInvoked += OnMessageRailInvoked;
+            MessageRail.WheelScrolled += OnMessageRailWheelScrolled;
             ChatContentGrid.SizeChanged += OnMessageRailHostSizeChanged;
             ChatListView.LayoutUpdated += OnMessageRailLayoutUpdated;
             AppearanceState.Instance.Changed += OnMessageRailAppearanceChanged;
@@ -113,6 +117,21 @@ namespace RuApp.Views
         }
 
         /// <summary>
+        /// A wheel over the tick window scrolls the transcript instead of being
+        /// swallowed by the rail overlay. The target is clamped to the transcript
+        /// and the same follow rules as a wheel over the list apply.
+        /// </summary>
+        private void OnMessageRailWheelScrolled(object? sender, int wheelDelta)
+        {
+            if (_scrollingDisposed || ChatScrollViewer is not { } scroller) return;
+            var offset = scroller.VerticalOffset;
+            var target = MessageRailPolicy.WheelOffset(offset, scroller.ScrollableHeight, wheelDelta);
+            if (Math.Abs(target - offset) < 0.5) return;
+            StopFollowingTranscript();
+            scroller.ChangeView(null, target, null, disableAnimation: true);
+        }
+
+        /// <summary>
         /// Jumps to a message's first line. The click lands outside the list,
         /// so it stops following explicitly; otherwise the follow anchor would
         /// pull the view straight back to the newest reply. Reaching the
@@ -133,6 +152,7 @@ namespace RuApp.Views
         {
             Messages.CollectionChanged -= OnMessageRailMessagesChanged;
             MessageRail.MessageInvoked -= OnMessageRailInvoked;
+            MessageRail.WheelScrolled -= OnMessageRailWheelScrolled;
             ChatContentGrid.SizeChanged -= OnMessageRailHostSizeChanged;
             ChatListView.LayoutUpdated -= OnMessageRailLayoutUpdated;
             Loaded -= OnMessageRailLoaded;

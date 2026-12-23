@@ -24,8 +24,10 @@ public static partial class MessageRailPolicy
         return new(firstVisible, last);
     }
 
-    public static bool IsVisibleTick(int tick, int tickCount, int messageCount, MessageRailSelection selection)
-        => !selection.IsEmpty && tick >= 0 && tick < tickCount && messageCount > 0
-            && tick >= TickOfMessage(selection.FirstMessage, tickCount, messageCount)
-            && tick <= TickOfMessage(selection.LastMessage, tickCount, messageCount);
+    public static bool IsVisibleTick(int tick, int tickCount, int windowStart, int messageCount, MessageRailSelection selection)
+    {
+        if (selection.IsEmpty || tickCount <= 0 || messageCount <= 0) return false;
+        var message = MessageOfTick(tick, windowStart, tickCount, messageCount);
+        return message >= 0 && message >= selection.FirstMessage && message <= selection.LastMessage;
+    }
 }

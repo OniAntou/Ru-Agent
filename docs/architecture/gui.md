@@ -1230,26 +1230,34 @@ follows the side surface's workspace and each run's resolved folder; the label f
 ### Message rail
 
 `MessageRailControl` sits in `ChatContentGrid` beside, not inside, `ChatListView`, so it
-stays put while the transcript scrolls. It draws one tick per loaded message, spaced by index rather than by row geometry, because
-the list virtualizes and unrealized rows have no trustworthy position. When the ticks
-do not fit, `MessageRailPolicy` groups neighbouring messages into one tick. Ticks are
-shapes on one hit-test surface; the pointer's Y picks the nearest tick. Ticks for
-the visible message range are brighter, with its last message emphasized most; hovering lifts
-the tick under the pointer and tapers its neighbours, through a composition scale
-rather than a relayout. The hover card
-reads the message's current `Content` when shown, strips Markdown, and never takes hit
-tests, so it cannot steal the pointer from the rail. A click stops following output
-before jumping (the click lands outside the list, so the list's own input hooks never
-see it) and settles the jump again after layout. `MessageRailPolicy.SelectViewport`
-uses both `FirstVisibleIndex` and `LastVisibleIndex`. At the actual bottom, including
-a transcript that fits without scrolling, it emphasizes the final message; the looser
-follow-output threshold never highlights a still-offscreen tail. `LayoutUpdated`
-refreshes the selection after opening, resizing or streaming layout changes even
-without `ViewChanged`; both handlers are released on disposal. Unchanged selections
-do not restyle ticks, and the existing reduced-motion scale policy is preserved.
-The rail hides below two
-messages or when the host is narrower than the reading column plus both gutters.
-Messages not yet paged in from history have no tick until loaded.
+stays put while the transcript scrolls. It draws ticks for a rolling window of at most
+ten messages at the reader's position, at `MaxPitch` (10 px), spaced by index rather
+than by row geometry, because the list virtualizes and unrealized rows have no
+trustworthy position. A long transcript is never compressed or grouped: the window
+ends at the last visible message, so at the bottom it holds the ten newest messages
+and near the top it keeps a full window of the first ten; scrolling up slides it to
+older messages. Messages outside the window have no tick until they scroll into view,
+and the window shrinks to the host on very short rails. Ticks are shapes on one
+hit-test surface; the pointer's Y picks the nearest tick. Ticks for the visible message
+range are brighter, with its last message emphasized most; hovering lifts the tick
+under the pointer and tapers its neighbours, through a composition scale rather than
+a relayout. The hover card reads the message's current `Content` when shown, strips
+Markdown, and never takes hit tests, so it cannot steal the pointer from the rail. A
+click stops following output before jumping (the click lands outside the list, so the
+list's own input hooks never see it) and settles the jump again after layout.
+`MessageRailPolicy.SelectViewport` uses both `FirstVisibleIndex` and
+`LastVisibleIndex`. At the actual bottom, including a transcript that fits without
+scrolling, it emphasizes the final message; the looser follow-output threshold never
+highlights a still-offscreen tail. `LayoutUpdated` refreshes the selection after
+opening, resizing or streaming layout changes even without `ViewChanged`; both
+handlers are released on disposal. Unchanged selections do not restyle ticks, and the
+existing reduced-motion scale policy is preserved. A mouse wheel over the tick window
+is forwarded to the transcript as `WheelStep` (60 px) per 120-unit notch, stops
+following output, and is clamped to the scrollable range, so the window slides without
+moving the pointer off the rail. When a slide changes which message a tick stands for,
+an open hover card is refreshed. The rail hides below two messages or when the host is
+narrower than the reading column plus both gutters. Messages not yet paged in from
+history have no tick until loaded.
 
 ## Conversation Session
 

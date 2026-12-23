@@ -1,12 +1,13 @@
 ---
 date: 2026-12-18
+updated: 2026-12-24
 seo_title: "Will This Model Fit on My GPU? The Math for Local LLMs"
 description: "How to tell whether a local LLM fits in 8, 12 or 16 GB of VRAM, why context can cost more memory than the model, and how to check in Ollama."
 ---
 
 # Will this model fit on my GPU? The math for local LLMs
 
-*18 December 2026 · AI coding*
+*18 December 2026 · Updated 24 December 2026 · AI coding*
 
 You have a 12 GB card. The model is a 4.9 GB download. It should fit with room to spare, and then you
 raise the context window for coding and everything slows to a crawl.
@@ -63,6 +64,23 @@ suggest at least 64,000 tokens for agents and coding tools.
   still calls tools reliably; a model that fits and cannot use tools is no use as an agent.
 
 ![The same model at 64k context drawn against 8, 12 and 16 GB cards, with a 16-bit cache and an 8-bit cache. The 8-bit version fits on 12 GB](images/vram-fit.svg)
+
+### What that means for 8, 12 and 16 GB cards
+
+Stay with Llama 3.1 8B at 64k for a moment. The weights take 4.6 GiB. A 16-bit KV cache adds 8 GiB,
+and halving the cache to 8 bits brings it to about 4 GiB. These totals are before runtime overhead
+and whatever else is using the GPU:
+
+| Card memory | 16-bit KV cache at 64k | 8-bit KV cache at 64k | What the arithmetic suggests |
+| ---: | ---: | ---: | --- |
+| 8 GB | about 12.6 GiB | about 8.6 GiB | Too big at 64k. Try a shorter window, a smaller model or a smaller quantization. |
+| 12 GB | about 12.6 GiB | about 8.6 GiB | Tight at 16 bits before overhead; the 8-bit cache leaves room for the rest. |
+| 16 GB | about 12.6 GiB | about 8.6 GiB | The 16-bit cache may fit if the rest of the desktop leaves enough free; 8-bit is the safer choice. |
+
+Those are estimates for one model, not a buying guide for every GPU. Larger models have more weights
+and often a larger cache per token; smaller models or more aggressive weight quantization reduce the
+first number. The only trustworthy answer for your machine is still `ollama ps` after loading the
+model and sending it a request.
 
 ## Don't trust the math, check
 

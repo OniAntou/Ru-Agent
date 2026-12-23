@@ -46,6 +46,7 @@ Ru is still a Preview, and the installers are unsigned, so Windows may warn befo
 
 ## Read more
 
+- [Newer: What's new in Ru Agent 0.1.8 Preview](ru-0-1-8-preview.md)
 - [Full changelog](../../CHANGELOG.md)
 - [Install Ru](../guide/install.md)
 - [Download Ru](https://github.com/OniAntou/Ru-Agent/releases)

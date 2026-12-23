@@ -152,6 +152,7 @@ or [install the terminal UI](../guide/install.md), then [run your first task](..
 
 ## Read more
 
+- [What is a coding agent?](what-is-a-coding-agent.md)
 - [Your first 10 minutes with a coding agent on Windows](your-first-10-minutes-with-ru.md)
 - [What is MCP, and do you actually need it?](what-is-mcp.md)
 - [Ru Agent architecture](../architecture.md), for how the desktop app, terminal and local Host fit together

@@ -30,6 +30,7 @@ namespace RuApp.Views
         private const string SteerNeedsTurnStatus = "Commands cannot steer a run; queued as the next turn.";
         private const string SteerTooLongWithFilesStatus = "The message and its files are too long to steer the run; queued as the next turn.";
         private const string SteerImagesNotReadyStatus = "An image is still being prepared, so the message was queued as the next turn.";
+        private const string SteerReferencesNeedTurnStatus = "Referenced chats are added when a new turn starts, so this message was queued as the next turn.";
 
         /// <summary>
         /// Messages sent into a run and not yet read by it, scoped to the chat that sent them.
@@ -52,6 +53,14 @@ namespace RuApp.Views
             if (controller is null || sent.IsEmpty)
             {
                 QueueCurrentComposerTurn();
+                return;
+            }
+
+            // The Host reads @session mentions only when a new run starts (ADR 0071); a steer
+            // is never resolved. Keep the attached chats and hand the message over as the next turn.
+            if (sent.HasReferences)
+            {
+                if (QueueCurrentComposerTurn()) ShowAgentInlineStatus(SteerReferencesNeedTurnStatus);
                 return;
             }
 
@@ -208,7 +217,7 @@ namespace RuApp.Views
                 return;
             }
 
-            if (!Composer.ReturnToDraft(sessionId, sent.Text, sent.Attachments))
+            if (!Composer.ReturnToDraft(sessionId, sent.Text, sent.Attachments, sent.References))
             {
                 GuiDiagnosticWriter.AppendTraceLine("[ChatView] a steer's text could not be kept in its session draft.");
             }

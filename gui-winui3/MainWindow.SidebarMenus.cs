@@ -12,6 +12,15 @@ public sealed partial class MainWindow
     {
         if (sender is not MenuFlyout menu) return;
         SetSessionMenuOpen(menu, true);
+        // Starting a new chat with a reference only makes sense when the source already
+        // has a completed exchange to snapshot; the Host would otherwise hand over no turns.
+        foreach (var item in menu.Items.OfType<MenuFlyoutItem>().Where(item => item.Text == "Reference in new chat"))
+        {
+            var source = item.Tag is string id
+                ? Sidebar.Sessions.FirstOrDefault(session => string.Equals(session.Id, id, StringComparison.OrdinalIgnoreCase))
+                : null;
+            item.IsEnabled = SessionReferenceComposer.CanReference(source);
+        }
         foreach (var subMenu in menu.Items.OfType<MenuFlyoutSubItem>())
         {
             if (subMenu.Tag is not string id) continue;

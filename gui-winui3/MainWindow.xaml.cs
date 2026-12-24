@@ -317,6 +317,7 @@ namespace RuApp
                 _chatView.AddWorkspaceRequested += OnChatAddWorkspaceRequested;
                 _chatView.SessionOpened += OnChatSessionOpened;
                 _chatView.SessionStarted += OnChatSessionStarted;
+                _chatView.SessionReferenceOpenRequested += OnChatSessionReferenceOpenRequested;
                 _chatView.SessionPresetAdopted += OnChatSessionPresetAdopted;
                 // A failure message that offers to open provider settings needs the
                 // window: the settings surface belongs to it, not to the transcript.
@@ -806,6 +807,7 @@ namespace RuApp
                 _chatView.AddWorkspaceRequested -= OnChatAddWorkspaceRequested;
                 _chatView.SessionOpened -= OnChatSessionOpened;
                 _chatView.SessionStarted -= OnChatSessionStarted;
+                _chatView.SessionReferenceOpenRequested -= OnChatSessionReferenceOpenRequested;
                 _chatView.SessionPresetAdopted -= OnChatSessionPresetAdopted;
                 DisposeSafely("chat view", _chatView.Dispose);
             }
@@ -924,18 +926,19 @@ namespace RuApp
         /// open chat both land here, so the caller awaits it and a failure stays a
         /// bounded status instead of a window that closes.
         /// </summary>
-        private async Task StartNewChatAsync()
+        private async Task<bool> StartNewChatAsync()
         {
-            if (_apiService == null || _chatView == null) return;
+            if (_apiService == null || _chatView == null) return false;
             try
             {
                 var (target, path) = Sidebar.NewChatTarget();
-                await CreateDraftSessionAsync(target, path);
+                return await CreateDraftSessionAsync(target, path);
             }
             catch (Exception ex)
             {
                 GuiDiagnosticWriter.AppendTraceLine($"[MainWindow] New chat failed: {ex.Message}");
                 Shell.ReportError("Could not create a new chat session");
+                return false;
             }
         }
 

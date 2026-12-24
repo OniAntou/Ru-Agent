@@ -266,6 +266,9 @@
                                     <MenuFlyoutItem Text="Copy reference"
                                                     Click="OnSessionCopyReferenceClick"
                                                     Tag="{x:Bind Id}" />
+                                    <MenuFlyoutItem Text="Reference in new chat"
+                                                    Click="OnSessionReferenceInNewChatClick"
+                                                    Tag="{x:Bind Id}" />
                                     <MenuFlyoutItem x:Name="SessionUsageItem"
                                                     Text="Session usage"
                                                     Click="OnSessionUsageClick"

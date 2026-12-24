@@ -8,6 +8,8 @@ namespace RuBackend.Tests.Business;
 
 public sealed class SessionStoreTests
 {
+    private const string ReferencedSessionId = "0123456789abcdef0123456789abcdef";
+
     [Fact]
     public async Task Client_source_survives_append_and_reopening_without_reclassifying_legacy_sessions()
     {
@@ -51,6 +53,32 @@ public sealed class SessionStoreTests
         Assert.True(await store.AppendAsync(sessionId, [new("user", prompt)], CancellationToken.None));
 
         Assert.Equal(title, (await store.GetAsync(sessionId, CancellationToken.None))!.Title);
+    }
+
+    [Theory]
+    [InlineData("So sánh giúp anh\n\n@session:" + ReferencedSessionId, "So sánh giúp anh")]
+    [InlineData("Nhờ @session:" + ReferencedSessionId + " xem giúp", "Nhờ xem giúp")]
+    [InlineData("@session:" + ReferencedSessionId + "\n\nKiểm tra giúp anh", "Kiểm tra giúp anh")]
+    public async Task Title_of_a_prompt_with_session_mentions_is_the_typed_question_not_an_id(string prompt, string title)
+    {
+        var (store, _) = CreateStore();
+        var sessionId = (await store.CreateAsync(CancellationToken.None))!;
+
+        Assert.True(await store.AppendAsync(sessionId, [new("user", prompt)], CancellationToken.None));
+
+        Assert.Equal(title, (await store.GetAsync(sessionId, CancellationToken.None))!.Title);
+        Assert.DoesNotContain("@session:", (await store.GetAsync(sessionId, CancellationToken.None))!.Title, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_prompt_holding_only_a_session_mention_keeps_the_default_title()
+    {
+        var (store, _) = CreateStore();
+        var sessionId = (await store.CreateAsync(CancellationToken.None))!;
+
+        Assert.True(await store.AppendAsync(sessionId, [new("user", "@session:" + ReferencedSessionId)], CancellationToken.None));
+
+        Assert.Equal("Cuộc trò chuyện mới", (await store.GetAsync(sessionId, CancellationToken.None))!.Title);
     }
 
     [Fact]

@@ -446,6 +446,185 @@ public sealed class ChatComposerViewModelTests
         Assert.Empty(_replaced);
     }
 
+    private static InlineReferenceEdit InsertReference(string text, int caret, string id, string title) =>
+        SessionReferenceSpans.InsertInline(text, caret, id, title);
+
+    [Fact]
+    public void Inline_title_links_live_in_the_draft_text_and_restore_with_the_session()
+    {
+        const string id = "11111111111111111111111111111111";
+        const string title = "Kế hoạch ra mắt";
+        var edit = InsertReference(string.Empty, 0, id, title);
+        _composer.ApplyInlineEdit(string.Empty, edit);
+        _composer.EditDraft("sess-a", edit.Text);
+
+        Assert.Equal("Kế hoạch ra mắt ", edit.Text);
+        Assert.True(_composer.HasReferences);
+        var span = Assert.Single(_composer.References);
+        Assert.Equal(new SessionReferenceSpan(id, title, 0, title.Length), span);
+        Assert.DoesNotContain("@session:", _composer.References[0].Title, StringComparison.Ordinal);
+        Assert.DoesNotContain(id, edit.Text, StringComparison.Ordinal);
+        Assert.Empty(_replaced);
+
+        _composer.RestoreDraft("sess-b");
+        Assert.Empty(_composer.References);
+        Assert.False(_composer.HasReferences);
+
+        _composer.RestoreDraft("sess-a");
+        Assert.Equal("Kế hoạch ra mắt ", _replaced[^1]);
+        Assert.Equal(span, Assert.Single(_composer.References));
+        Assert.DoesNotContain("@session:", _replaced[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Typing_before_a_title_moves_its_link_and_editing_the_title_detaches_only_its_id()
+    {
+        const string id = "22222222222222222222222222222222";
+        const string title = "Kế hoạch ra mắt";
+        var edit = InsertReference("So sánh nhé", "So sánh".Length, id, title);
+        Assert.Equal("So sánh Kế hoạch ra mắt nhé", edit.Text);
+        _composer.ApplyInlineEdit("So sánh nhé", edit);
+        _composer.EditDraft("sess-a", edit.Text);
+        Assert.Equal("So sánh ".Length, Assert.Single(_composer.References).Start);
+
+        var prefixed = "Hãy " + edit.Text;
+        Assert.True(_composer.AdjustReferences(edit.Text, prefixed));
+        var shifted = Assert.Single(_composer.References);
+        Assert.Equal(edit.Span.Start + "Hãy ".Length, shifted.Start);
+        Assert.Equal(title, prefixed.Substring(shifted.Start, shifted.Length));
+
+        var editedTitle = prefixed.Replace("Kế hoạch ra mắt", "Kế hoạc ra mắt");
+        Assert.True(_composer.AdjustReferences(prefixed, editedTitle));
+        Assert.Empty(_composer.References);
+        Assert.False(_composer.HasReferences);
+        Assert.Contains("Kế hoạc ra mắt", editedTitle, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_snapshot_keeps_the_inline_span_frozen_while_the_composer_can_detach_it()
+    {
+        const string id = "33333333333333333333333333333333";
+        const string title = "Recent plan";
+        var edit = InsertReference("same words", "same words".Length, id, title);
+        _composer.ApplyInlineEdit("same words", edit);
+        var linked = _composer.TakeSnapshot(edit.Text);
+        Assert.True(_composer.IsUnchangedSince(linked, edit.Text));
+        Assert.Equal(id, Assert.Single(linked.References).SessionId);
+
+        var removal = SessionReferenceSpans.RemoveAtCaret(edit.Text, edit.CaretIndex, backspace: true, [edit.Span]);
+        Assert.NotNull(removal);
+        _composer.ApplyInlineRemoval(edit.Text, removal.Value);
+        Assert.Empty(_composer.References);
+        Assert.False(_composer.IsUnchangedSince(linked, removal.Value.Text));
+        Assert.Equal(edit.Span, Assert.Single(linked.References));
+    }
+
+    [Fact]
+    public void Removing_one_inline_link_leaves_the_other_and_sending_clears_everything()
+    {
+        const string keep = "44444444444444444444444444444444";
+        const string drop = "55555555555555555555555555555555";
+        var first = InsertReference(string.Empty, 0, keep, "Giữ lại");
+        _composer.ApplyInlineEdit(string.Empty, first);
+        var second = InsertReference(first.Text, first.Text.Length, drop, "Bỏ ra");
+        _composer.ApplyInlineEdit(first.Text, second);
+        _composer.EditDraft("sess-a", second.Text);
+        Assert.Equal(2, _drafts.RestoreReferences("sess-a").Count);
+
+        var removal = SessionReferenceSpans.RemoveAtCaret(second.Text, second.CaretIndex, backspace: true, _composer.References.ToList());
+        Assert.NotNull(removal);
+        _composer.ApplyInlineRemoval(second.Text, removal.Value);
+        _composer.EditDraft("sess-a", removal.Value.Text);
+        Assert.Equal("Giữ lại", removal.Value.Text);
+        Assert.Equal(keep, Assert.Single(_composer.References).SessionId);
+        Assert.Equal(keep, Assert.Single(_drafts.RestoreReferences("sess-a")).SessionId);
+
+        var snapshot = _composer.TakeSnapshot(removal.Value.Text);
+        _composer.ClearAfterSend("sess-a", snapshot);
+        Assert.Empty(_composer.References);
+        Assert.False(_composer.HasReferences);
+        Assert.Empty(_drafts.RestoreReferences("sess-a"));
+        Assert.False(_drafts.HasDraft("sess-a"));
+        Assert.Equal(string.Empty, _replaced[^1]);
+    }
+
+    [Fact]
+    public void A_declined_send_brings_back_the_message_with_its_inline_title_link()
+    {
+        const string id = "66666666666666666666666666666666";
+        const string title = "Thiết kế hệ thống";
+        var edit = InsertReference("kiểm tra giúp anh", "kiểm tra giúp anh".Length, id, title);
+        _composer.ApplyInlineEdit("kiểm tra giúp anh", edit);
+        _composer.EditDraft("sess-a", edit.Text);
+        var snapshot = _composer.TakeSnapshot(edit.Text);
+        _composer.ClearAfterSend("sess-a", snapshot);
+        Assert.Empty(_composer.References);
+
+        Assert.True(_composer.RestoreDeclinedSend("sess-a", liveText: string.Empty));
+
+        var restoredText = _replaced[^1];
+        Assert.Equal(edit.Text, restoredText);
+        Assert.Contains(title, restoredText, StringComparison.Ordinal);
+        Assert.DoesNotContain("@session:", restoredText, StringComparison.Ordinal);
+        Assert.DoesNotContain(id, restoredText, StringComparison.Ordinal);
+        Assert.Equal(edit.Span, Assert.Single(_composer.References));
+        Assert.Equal(edit.Text, _drafts.Restore("sess-a"));
+        Assert.Equal(edit.Span, Assert.Single(_drafts.RestoreReferences("sess-a")));
+        Assert.False(_composer.RestoreDeclinedSend("sess-a", liveText: string.Empty));
+    }
+
+    [Fact]
+    public void A_queued_turn_puts_canonical_mentions_where_titles_were_and_keeps_titles_in_its_label()
+    {
+        const string first = "77777777777777777777777777777777";
+        const string second = "88888888888888888888888888888888";
+        var one = InsertReference("So sánh hai chat", "So sánh hai chat".Length, first, "Kế hoạch ra mắt");
+        _composer.ApplyInlineEdit("So sánh hai chat", one);
+        var two = InsertReference(one.Text, one.Text.Length, second, "Thiết kế hệ thống");
+        _composer.ApplyInlineEdit(one.Text, two);
+        _composer.EditDraft("sess-a", two.Text);
+        Assert.True(_composer.AdjustReferences(two.Text, " " + two.Text));
+        _composer.AdjustReferences(" " + two.Text, " " + two.Text + " ");
+
+        Assert.True(_composer.QueueCurrent("sess-a", " " + two.Text + " ", Selection));
+
+        var turn = Assert.Single(_composer.Queue.Items);
+        Assert.Equal($"So sánh hai chat @session:{first} @session:{second}", turn.Text);
+        Assert.Equal(two.Text.Trim(), turn.DisplayText);
+        Assert.StartsWith("So sánh hai chat Kế hoạch ra mắt", turn.Label, StringComparison.Ordinal);
+        Assert.Contains("Kế hoạch ra mắt", turn.Label, StringComparison.Ordinal);
+        Assert.Contains("Thiết kế hệ thống", turn.DisplayText, StringComparison.Ordinal);
+        Assert.DoesNotContain("@session:", turn.Label, StringComparison.Ordinal);
+        Assert.DoesNotContain(first, turn.DisplayText, StringComparison.Ordinal);
+        Assert.Empty(_composer.References);
+        Assert.Empty(_drafts.RestoreReferences("sess-a"));
+        Assert.False(_composer.HasReferences);
+    }
+
+    [Fact]
+    public void A_message_with_inline_links_waiting_with_a_left_chat_keeps_its_text_and_spans_in_that_draft_only()
+    {
+        const string id = "99999999999999999999999999999999";
+        const string title = "Kế hoạch ra mắt";
+        var edit = InsertReference("việc còn dang dở", "việc còn dang dở".Length, id, title);
+        _composer.ApplyInlineEdit("việc còn dang dở", edit);
+        _composer.EditDraft("sess-a", edit.Text);
+        var sent = _composer.TakeSnapshot(edit.Text);
+        _composer.ClearAfterSend("sess-a");
+        _replaced.Clear();
+        _composer.EditDraft("sess-b", "b work");
+        Assert.Empty(_replaced);
+
+        Assert.True(_composer.ReturnToDraft("sess-a", sent.Text, sent.Attachments, sent.References));
+
+        Assert.Empty(_composer.References);
+        Assert.Equal("b work", _drafts.Restore("sess-b"));
+        Assert.Equal(sent.Text, _drafts.Restore("sess-a"));
+        Assert.Equal(sent.Text, edit.Text.TrimEnd());
+        Assert.Equal(edit.Span, Assert.Single(_drafts.RestoreReferences("sess-a")));
+    }
+
+
     private static ImageAttachmentItem Image(string name) => new() { FileName = name, IsImage = true };
 }
 
@@ -481,6 +660,21 @@ public sealed class SteerAttachmentWiringTests
         // closed app or a switched chat.
         Assert.Contains("RestoreRetainedSteersAsync(sessionId, generation, openToken);", code, StringComparison.Ordinal);
         Assert.Contains("ListSessionReturnedSteersAsync", GuiSource.MethodBody(code, "RestoreRetainedSteersAsync"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_message_with_referenced_chats_queues_as_the_next_turn_instead_of_steering()
+    {
+        // The Host resolves @session mentions only when a run is created, never on a steer.
+        string code = GuiSource.ViewText("ChatView");
+        string steer = GuiSource.MethodBody(code, "SteerOrQueueCurrentComposerTurnAsync");
+        int references = steer.IndexOf("if (sent.HasReferences)", StringComparison.Ordinal);
+        int images = steer.IndexOf("ChatComposerViewModel.TryBuildImagePayloads(sent.Attachments", StringComparison.Ordinal);
+        int clear = steer.IndexOf("Composer.ClearAfterSend(", StringComparison.Ordinal);
+        Assert.True(references >= 0, "a steer carrying a referenced chat must take the queue path");
+        Assert.True(references < images && references < clear, "references must be routed before steering or clearing");
+        Assert.Contains("if (QueueCurrentComposerTurn()) ShowAgentInlineStatus(SteerReferencesNeedTurnStatus);", steer, StringComparison.Ordinal);
+        Assert.Contains("Referenced chats are added when a new turn starts", code, StringComparison.Ordinal);
     }
 }
 

@@ -461,15 +461,8 @@ namespace RuApp.Views
             }
         }
 
-        /// <summary>Writes text the composer view model replaced (a restore or a clear) into the box.</summary>
-        private void OnComposerTextReplaced(string text)
-        {
-            if (ChatInputTextBox is not null
-                && !string.Equals(ChatInputTextBox.Text, text, StringComparison.Ordinal))
-            {
-                ChatInputTextBox.Text = text;
-            }
-        }
+        // OnComposerTextReplaced lives in ChatView.SessionReferences.cs with the inline reference
+        // spans it must not treat as an ordinary edit.
 
         private async Task DetachAgentForSessionSwitchAsync()
         {
@@ -1318,6 +1311,12 @@ namespace RuApp.Views
             AgentActivityDisplayPreferences.Instance.PropertyChanged -= OnActivityDisplayPreferenceChanged;
             Composer.Queue.Items.CollectionChanged -= OnQueuedTurnsChanged;
             Composer.TextReplaced -= OnComposerTextReplaced;
+            Composer.ReferencesChanged -= OnComposerReferencesChanged;
+            if (_composerReferenceScrollViewer is not null)
+            {
+                _composerReferenceScrollViewer.ViewChanged -= OnComposerReferenceScrollChanged;
+                _composerReferenceScrollViewer = null;
+            }
             Messages.CollectionChanged -= OnMessagesChanged;
             RootGrid.SizeChanged -= OnRootGridSizeChanged;
             ChatListView.ContainerContentChanging -= OnChatContainerContentChanging;

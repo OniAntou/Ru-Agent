@@ -455,10 +455,16 @@ namespace RuApp.Views
 
             ChatInputTextBox.TextChanged += OnChatInputTyping;
             ChatInputTextBox.TextChanged += OnSlashDraftChanged;
+            ChatInputTextBox.TextChanged += OnSessionReferenceDraftChanged;
+            ChatInputTextBox.SelectionChanged += OnChatInputCaretMoved;
+            ChatInputTextBox.Loaded += OnComposerReferenceInputLoaded;
+            ChatInputTextBox.SizeChanged += OnComposerReferenceInputSizeChanged;
             ChatInputTextBox.LostFocus += OnSlashComposerLostFocus;
+            ChatInputTextBox.LostFocus += OnSessionReferenceComposerLostFocus;
 
             Messages.CollectionChanged += (_, __) => UpdateContextUsage();
             Composer.Attachments.CollectionChanged += (_, __) => UpdateContextUsage();
+            Composer.ReferencesChanged += OnComposerReferencesChanged;
 
             _ = LoadChatModelsAsync();
         }

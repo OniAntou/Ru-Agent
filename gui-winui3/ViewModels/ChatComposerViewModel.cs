@@ -8,11 +8,16 @@ using RuApp.Services;
 namespace RuApp.ViewModels;
 
 /// <summary>What the composer held when a send began.</summary>
-public sealed record ComposerSnapshot(string RawText, IReadOnlyList<ImageAttachmentItem> Attachments)
+public sealed record ComposerSnapshot(
+    string RawText,
+    IReadOnlyList<ImageAttachmentItem> Attachments,
+    IReadOnlyList<SessionReferenceSpan> References)
 {
     public string Text => RawText.Trim();
 
-    public bool IsEmpty => Text.Length == 0 && Attachments.Count == 0;
+    public bool IsEmpty => Text.Length == 0 && Attachments.Count == 0 && References.Count == 0;
+
+    public bool HasReferences => References.Count > 0;
 
     public int ImageCount => Attachments.Count(static attachment => attachment.IsImage);
 }
@@ -44,6 +49,11 @@ public sealed partial class ChatComposerViewModel : ObservableObject
         _drafts = drafts ?? new ComposerDraftStore();
         Queue = queue ?? new AgentTurnQueue();
         Attachments.CollectionChanged += (_, _) => HasAttachments = Attachments.Count > 0;
+        References.CollectionChanged += (_, _) =>
+        {
+            HasReferences = References.Count > 0;
+            ReferencesChanged?.Invoke();
+        };
         Queue.Items.CollectionChanged += (_, _) => RefreshQueue();
         RefreshQueue();
     }
@@ -51,9 +61,20 @@ public sealed partial class ChatComposerViewModel : ObservableObject
     /// <summary>The composer text must become this value (a restored draft, or empty after a send).</summary>
     internal event Action<string>? TextReplaced;
 
+    /// <summary>Inline chat references changed: a title was placed, moved, detached, restored or cleared.</summary>
+    internal event Action? ReferencesChanged;
+
     public ObservableCollection<ImageAttachmentItem> Attachments { get; } = new();
 
+    /// <summary>
+    /// Chats referenced by this draft as title runs inside the visible text. Each span maps
+    /// its inline title to a chat id; canonical @session mentions exist only in the Host prompt.
+    /// </summary>
+    public ObservableCollection<SessionReferenceSpan> References { get; } = new();
+
     [ObservableProperty] public partial bool HasAttachments { get; private set; }
+
+    [ObservableProperty] public partial bool HasReferences { get; private set; }
 
     public int ImageCount => Attachments.Count(static attachment => attachment.IsImage);
 
@@ -86,18 +107,55 @@ public sealed partial class ChatComposerViewModel : ObservableObject
 
     /// <summary>Typing: keeps the session's draft in step with the box.</summary>
     internal void EditDraft(string? sessionId, string text) =>
-        ReportRetention(_drafts.TrySave(sessionId, text, Attachments));
+        ReportRetention(_drafts.TrySave(sessionId, text, Attachments, References.ToList()));
 
-    /// <summary>Puts a session's unsent text and attachments back in the composer.</summary>
+    /// <summary>
+    /// Follows an ordinary edit: spans shift with text around them, and a reference detaches
+    /// when its visible title is edited through. Returns whether the reference set changed.
+    /// </summary>
+    internal bool AdjustReferences(string oldText, string newText)
+    {
+        var adjusted = SessionReferenceSpans.Adjust(References.ToList(), oldText, newText);
+        if (adjusted.SequenceEqual(References)) return false;
+        ReplaceReferences(adjusted);
+        return true;
+    }
+
+    /// <summary>Records an inline title placement or raw-mention adoption as the new reference set.</summary>
+    internal void ApplyInlineEdit(string oldText, InlineReferenceEdit edit)
+    {
+        var next = SessionReferenceSpans.Adjust(References.ToList(), oldText, edit.Text).ToList();
+        next.RemoveAll(span => span.Start == edit.Span.Start && span.Length == edit.Span.Length);
+        next.Add(edit.Span);
+        ReplaceReferences(next);
+    }
+
+    /// <summary>Backspace or Delete at a title boundary detaches that whole inline reference.</summary>
+    internal void ApplyInlineRemoval(string oldText, InlineReferenceRemoval removal) =>
+        ReplaceReferences(SessionReferenceSpans.Adjust(References.ToList(), oldText, removal.Text));
+
+    internal void ReplaceReferences(IReadOnlyList<SessionReferenceSpan> references)
+    {
+        var ordered = references.OrderBy(item => item.Start).ToArray();
+        if (ordered.SequenceEqual(References)) return;
+        References.Clear();
+        foreach (var reference in ordered) References.Add(reference);
+    }
+
+    /// <summary>Puts a session's unsent text, referenced chats and attachments back in the composer.</summary>
     /// <remarks>The view prepares previews for the restored attachments; decoding them needs WinUI.</remarks>
     internal void RestoreDraft(string sessionId)
     {
-        TextReplaced?.Invoke(_drafts.Restore(sessionId));
+        var text = _drafts.Restore(sessionId);
+        var attachments = _drafts.RestoreAttachments(sessionId);
+        var references = _drafts.RestoreReferences(sessionId);
+        TextReplaced?.Invoke(text);
         Attachments.Clear();
-        foreach (var attachment in _drafts.RestoreAttachments(sessionId))
+        foreach (var attachment in attachments)
         {
             Attachments.Add(attachment);
         }
+        ReplaceReferences(references);
     }
 
     /// <summary>
@@ -107,9 +165,10 @@ public sealed partial class ChatComposerViewModel : ObservableObject
     /// </summary>
     internal bool RetainDraft(string? sessionId, string text, bool checkOnly)
     {
+        var references = References.ToList();
         bool retained = checkOnly
-            ? _drafts.CanSave(sessionId, text, Attachments.ToList())
-            : _drafts.TrySave(sessionId, text, Attachments);
+            ? _drafts.CanSave(sessionId, text, Attachments.ToList(), references)
+            : _drafts.TrySave(sessionId, text, Attachments, references);
         if (!retained) _runPanel.ShowLocalStatus(ComposerDraftStore.RetentionLimitStatus);
         return retained;
     }
@@ -139,7 +198,7 @@ public sealed partial class ChatComposerViewModel : ObservableObject
         if (attachment.IsImage && !CanAcceptImage()) return false;
 
         var next = Attachments.Append(attachment).ToList();
-        if (!_drafts.TrySave(sessionId, text, next))
+        if (!_drafts.TrySave(sessionId, text, next, References.ToList()))
         {
             _runPanel.ShowLocalStatus(ComposerDraftStore.RetentionLimitStatus);
             return false;
@@ -166,24 +225,27 @@ public sealed partial class ChatComposerViewModel : ObservableObject
         var attachment = Attachments.FirstOrDefault(item => item.Id == attachmentId);
         if (attachment is null) return;
         Attachments.Remove(attachment);
-        ReportRetention(_drafts.TrySave(sessionId, text, Attachments));
+        ReportRetention(_drafts.TrySave(sessionId, text, Attachments, References.ToList()));
     }
 
-    internal ComposerSnapshot TakeSnapshot(string text) => new(text, Attachments.ToList());
+    internal ComposerSnapshot TakeSnapshot(string text) =>
+        new(text, Attachments.ToList(), References.ToList());
 
     /// <summary>
     /// Whether the composer still holds exactly what was sent. A send that is accepted
-    /// clears the composer only then, so text typed while it awaited the Host survives.
+    /// clears the composer only then, so content typed or linked while it awaited the Host survives.
     /// </summary>
     internal bool IsUnchangedSince(ComposerSnapshot snapshot, string liveText) =>
         string.Equals(liveText, snapshot.RawText, StringComparison.Ordinal)
-        && Attachments.SequenceEqual(snapshot.Attachments);
+        && Attachments.SequenceEqual(snapshot.Attachments)
+        && References.SequenceEqual(snapshot.References);
 
     /// <summary>The turn was accepted: the composer and the session's draft are emptied.</summary>
     internal void ClearAfterSend(string? sessionId)
     {
         TextReplaced?.Invoke(string.Empty);
         Attachments.Clear();
+        References.Clear();
         _drafts.Clear(sessionId);
     }
 
@@ -213,11 +275,12 @@ public sealed partial class ChatComposerViewModel : ObservableObject
     internal bool RestoreDeclinedSend(string sessionId, string liveText)
     {
         if (!_acceptedSends.Remove(sessionId, out var sent)) return false;
-        if (!string.IsNullOrWhiteSpace(liveText) || Attachments.Count > 0) return false;
+        if (!string.IsNullOrWhiteSpace(liveText) || Attachments.Count > 0 || References.Count > 0) return false;
 
         TextReplaced?.Invoke(sent.RawText);
         foreach (var attachment in sent.Attachments) Attachments.Add(attachment);
-        _drafts.TrySave(sessionId, sent.RawText, Attachments);
+        ReplaceReferences(sent.References);
+        _drafts.TrySave(sessionId, sent.RawText, Attachments, References.ToList());
         return true;
     }
 
@@ -237,7 +300,7 @@ public sealed partial class ChatComposerViewModel : ObservableObject
             Attachments.Insert(index++, attachment);
         }
 
-        if (index > 0) ReportRetention(_drafts.TrySave(sessionId, liveText, Attachments));
+        if (index > 0) ReportRetention(_drafts.TrySave(sessionId, liveText, Attachments, References.ToList()));
     }
 
     /// <summary>
@@ -248,15 +311,25 @@ public sealed partial class ChatComposerViewModel : ObservableObject
     /// for the live composer.
     /// </summary>
     /// <returns>False when the draft store refused the content at its retention bound.</returns>
-    internal bool ReturnToDraft(string sessionId, string text, IEnumerable<ImageAttachmentItem> attachments)
+    internal bool ReturnToDraft(string sessionId, string text, IEnumerable<ImageAttachmentItem> attachments,
+        IReadOnlyList<SessionReferenceSpan>? references = null)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         var merged = new List<ImageAttachmentItem>();
         foreach (var attachment in attachments) AddDraftAttachment(merged, attachment);
         foreach (var attachment in _drafts.RestoreAttachments(sessionId)) AddDraftAttachment(merged, attachment);
+        var mergedReferences = new List<SessionReferenceSpan>();
+        if (references is not null) mergedReferences.AddRange(references);
         string retained = _drafts.Restore(sessionId);
         string mergedText = string.IsNullOrEmpty(retained) ? text : text + Environment.NewLine + retained;
-        return _drafts.TrySave(sessionId, mergedText, merged);
+        if (!string.IsNullOrEmpty(retained))
+        {
+            // The retained draft sits after the returned message, so its inline title spans move too.
+            var offset = text.Length + Environment.NewLine.Length;
+            foreach (var span in _drafts.RestoreReferences(sessionId))
+                mergedReferences.Add(span with { Start = span.Start + offset });
+        }
+        return _drafts.TrySave(sessionId, mergedText, merged, mergedReferences);
     }
 
     /// <summary>A draft attachment is the same chip when the id or the file matches.</summary>
@@ -284,8 +357,11 @@ public sealed partial class ChatComposerViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(providerSelection);
         var snapshot = TakeSnapshot(text);
         if (snapshot.IsEmpty) return false;
-
-        if (!Queue.TryEnqueue(snapshot.Text, snapshot.Text, snapshot.Attachments, providerSelection))
+        // The queued turn becomes a new run after this one ends, so the Host resolves the
+        // mentions there. Its label still comes from the typed text and chat titles, never ids.
+        var prompt = SessionReferenceComposer.ComposeHostPrompt(snapshot.RawText, snapshot.References).Trim();
+        if (!Queue.TryEnqueue(prompt, snapshot.Text, snapshot.Attachments, providerSelection,
+                snapshot.References.Select(reference => reference.Title).ToArray()))
         {
             _runPanel.ShowLocalStatus(AgentComposerPresentation.QueueFullStatus);
             return false;

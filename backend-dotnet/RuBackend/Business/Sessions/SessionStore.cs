@@ -425,10 +425,12 @@ public sealed partial class SessionStore : ISessionStore
 
             // A prompt with inlined attachments is titled by what the user typed (or the
             // first file name), not by the "[Attached file: …]" envelope and file text.
+            // Canonical @session mentions are transport, not typed words: the desktop composer
+            // appends them for the Host, and the title should read as the question alone.
+            var typed = TitleSessionMention().Replace(RuAgent.Protocol.AttachedPromptText.SummaryText(message.Content), " ");
             var normalized = string.Join(
                 " ",
-                RuAgent.Protocol.AttachedPromptText.SummaryText(message.Content)
-                    .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                typed.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             if (normalized.Length > 0)
             {
                 return normalized[..Math.Min(normalized.Length, MaximumTitleCharacters)];
@@ -443,4 +445,8 @@ public sealed partial class SessionStore : ISessionStore
 
     [GeneratedRegex("^[a-zA-Z0-9_-]{1,64}$", RegexOptions.CultureInvariant)]
     private static partial Regex SessionIdPattern();
+
+    // The same canonical mention the Host resolves (ADR 0071); only for deriving a readable title.
+    [GeneratedRegex(@"(?<![\w@])@session:[0-9a-f]{32}(?![\w-])", RegexOptions.CultureInvariant)]
+    private static partial Regex TitleSessionMention();
 }

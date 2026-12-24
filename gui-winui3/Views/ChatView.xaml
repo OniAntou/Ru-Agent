@@ -14,6 +14,23 @@
     VerticalAlignment="Stretch">
 
     <UserControl.Resources>
+        <!-- Invisible pointer target laid over an inline referenced-chat title. The TextBox paints
+             the words; this only gives the already-underlined title a click, tooltip and hand cursor. -->
+        <Style x:Key="ComposerInlineReferenceHitStyle" TargetType="HyperlinkButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="UseSystemFocusVisuals" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="HyperlinkButton">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <!--
           Row-detail toggle: an activity row's header with none of the button
           chrome in any state. Hover and press change nothing; the chevron flip is
@@ -1610,10 +1627,148 @@
                         </ItemsControl>
                     </ScrollViewer>
 
+                    <!-- Session picker: same raised-card family as the slash menu, anchored above
+                         the composer. The text box keeps focus; the caret's @query narrows the list.
+                         Rows lead with what differs between chats (title, workspace, time, run state),
+                         and the footer carries the keys plus the Host's three-chat bound. -->
+                    <Popup x:Name="SessionReferencePopup" Grid.Row="2" IsLightDismissEnabled="False">
+                        <Border x:Name="SessionReferenceCard"
+                                Background="{StaticResource RuSurfaceBrush}"
+                                BorderBrush="{StaticResource RuHairlineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource AppCardCornerRadius}"
+                                Translation="0,0,24"
+                                Shadow="{StaticResource RuRaisedShadow}"
+                                SizeChanged="OnSessionReferenceCardSizeChanged">
+                            <Grid RowDefinitions="Auto,Auto,Auto">
+                                <Grid Padding="16,12,14,8" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Reference a chat"
+                                                   FontFamily="{StaticResource RuUiFontFamily}"
+                                                   FontSize="{StaticResource RuFontSize13}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource RuInkBrush}" />
+                                        <TextBlock Text="Read-only background from its latest Q&amp;A."
+                                                   FontFamily="{StaticResource RuUiFontFamily}"
+                                                   FontSize="{StaticResource RuFontSize11}"
+                                                   Foreground="{StaticResource RuMutedBrush}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1"
+                                            VerticalAlignment="Top"
+                                            Padding="7,3"
+                                            CornerRadius="{StaticResource AppMicroPillCornerRadius}"
+                                            Background="{StaticResource RuBackdropInsetBrush}"
+                                            BorderBrush="{StaticResource RuHairlineBrush}"
+                                            BorderThickness="1">
+                                        <TextBlock x:Name="SessionReferenceQuotaText"
+                                                   Text="0 of 3 referenced"
+                                                   FontFamily="{StaticResource RuUiFontFamily}"
+                                                   FontSize="{StaticResource RuFontSize11}"
+                                                   Foreground="{StaticResource RuMutedBrush}" />
+                                    </Border>
+                                </Grid>
+                                <ListView x:Name="SessionReferenceList"
+                                          Grid.Row="1"
+                                          Padding="6,0,6,6"
+                                          SelectionMode="Single"
+                                          IsItemClickEnabled="True"
+                                          ItemClick="OnSessionReferenceClick"
+                                          AllowFocusOnInteraction="False"
+                                          IsTabStop="False"
+                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                          AutomationProperties.Name="Chats to reference">
+                                    <ListView.Resources>
+                                        <x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
+                                    </ListView.Resources>
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem">
+                                            <Setter Property="MinHeight" Value="52" />
+                                            <Setter Property="Margin" Value="0" />
+                                            <Setter Property="Padding" Value="10,6" />
+                                            <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="IsTabStop" Value="False" />
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="services:SessionReferenceCandidate">
+                                            <Grid ColumnDefinitions="Auto,*,Auto"
+                                                  ColumnSpacing="12"
+                                                  Opacity="{x:Bind RowOpacity}"
+                                                  AutomationProperties.Name="{x:Bind AutomationName}">
+                                                <Border Width="28" Height="28"
+                                                        CornerRadius="{StaticResource AppControlCornerRadius}"
+                                                        Background="{StaticResource RuBackdropInsetBrush}"
+                                                        BorderBrush="{StaticResource RuHairlineBrush}"
+                                                        BorderThickness="1"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="@"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
+                                                               FontFamily="{StaticResource RuMonoFontFamily}"
+                                                               FontSize="{StaticResource RuFontSize13}"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource RuAccentBrush}"
+                                                               Margin="0,-2,0,0" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{x:Bind Title}"
+                                                               FontFamily="{StaticResource RuUiFontFamily}"
+                                                               FontSize="{StaticResource RuFontSize13}"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource RuInkBrush}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               MaxLines="1" />
+                                                    <TextBlock Text="{x:Bind ContextLine}"
+                                                               FontFamily="{StaticResource RuUiFontFamily}"
+                                                               FontSize="{StaticResource RuFontSize11}"
+                                                               Foreground="{StaticResource RuMutedBrush}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               MaxLines="1" />
+                                                </StackPanel>
+                                                <FontIcon Grid.Column="2"
+                                                          Glyph="&#xE73E;"
+                                                          FontSize="{StaticResource RuFontSize12}"
+                                                          Foreground="{StaticResource RuAccentBrush}"
+                                                          VerticalAlignment="Center"
+                                                          Visibility="{x:Bind AlreadyReferenced, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                          AutomationProperties.AccessibilityView="Raw" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                                <TextBlock x:Name="SessionReferenceEmptyText"
+                                           Grid.Row="1"
+                                           Visibility="Collapsed"
+                                           Margin="20,6,20,18"
+                                           HorizontalAlignment="Center"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           FontFamily="{StaticResource RuUiFontFamily}"
+                                           FontSize="{StaticResource RuFontSize12}"
+                                           Foreground="{StaticResource RuMutedBrush}" />
+                                <Border Grid.Row="2"
+                                        Height="30"
+                                        BorderBrush="{StaticResource RuHairlineBrush}"
+                                        BorderThickness="0,1,0,0"
+                                        Padding="16,0">
+                                    <TextBlock x:Name="SessionReferenceHintText"
+                                               Text="&#x2191;&#x2193; select  &#xB7;  Enter or Tab add  &#xB7;  Esc close"
+                                               VerticalAlignment="Center"
+                                               FontFamily="{StaticResource RuUiFontFamily}"
+                                               FontSize="{StaticResource RuFontSize11}"
+                                               Foreground="{StaticResource RuMutedBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Popup>
+
                     <!-- Slash menu: .ru/commands templates. A Popup keeps the keyboard in the text box.
                          Same family as the command palette: raised card, one dense line per
                          command, quiet group labels and the keys that drive it. -->
-                    <Popup x:Name="SlashCommandPopup" Grid.Row="2" IsLightDismissEnabled="False">
+                    <Popup x:Name="SlashCommandPopup" Grid.Row="3" IsLightDismissEnabled="False">
                         <Border x:Name="SlashCommandCard"
                                 Background="{StaticResource RuSurfaceBrush}"
                                 BorderBrush="{StaticResource RuHairlineBrush}"
@@ -1788,6 +1943,15 @@
                         </TextBox.Resources>
                     </TextBox>
 
+                    <!-- Inline referenced chats: the TextBox itself holds the visible session titles,
+                         underlined here as links in place, with no separate row, capsule, badge or id.
+                         Only the title glyphs are overlaid; every other click reaches the text box. -->
+                    <Canvas x:Name="ComposerReferenceLayer"
+                            Grid.Row="2"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            IsHitTestVisible="True" />
+
                     <Grid Grid.Row="3"
                           ColumnDefinitions="Auto,Auto,*,Auto"
                           Margin="0,4,0,0">
@@ -1811,6 +1975,7 @@
                                       FontSize="{StaticResource RuFontSize14}"
                                       Foreground="{StaticResource RuMutedBrush}" />
                         </Button>
+
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
                             <Button x:Name="ChatModelButton"

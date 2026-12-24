@@ -283,7 +283,7 @@ public sealed class ChatSteerWiringTests
 
         // The other chat's share of the outcome keeps text and files in its own draft.
         string draft = GuiSource.MethodBody(code, "RestoreSteerToDraft");
-        Assert.Contains("Composer.ReturnToDraft(sessionId, sent.Text, sent.Attachments)", draft, StringComparison.Ordinal);
+        Assert.Contains("Composer.ReturnToDraft(sessionId, sent.Text, sent.Attachments, sent.References)", draft, StringComparison.Ordinal);
         Assert.DoesNotContain("ChatInputTextBox", draft, StringComparison.Ordinal);
     }
 
@@ -398,6 +398,6 @@ public sealed class ChatSteerWiringTests
             StringComparison.Ordinal);
         Assert.Contains("RestoreUnsentSteer(sessionId, sent);", draft, StringComparison.Ordinal);
         // A chat that is still away keeps its message in its own draft only.
-        Assert.Contains("Composer.ReturnToDraft(sessionId, sent.Text, sent.Attachments)", draft, StringComparison.Ordinal);
+        Assert.Contains("Composer.ReturnToDraft(sessionId, sent.Text, sent.Attachments, sent.References)", draft, StringComparison.Ordinal);
     }
 }

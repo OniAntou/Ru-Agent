@@ -220,7 +220,11 @@ namespace RuApp.Views
 
         private void OnChatInputTyping(object sender, TextChangedEventArgs e)
         {
-            Composer.EditDraft(_activeSessionId, ChatInputTextBox.Text);
+            // A programmatic restore or inline reference edit saves its own coherent text + spans.
+            if (!_replacingComposerText && !_applyingReferenceEdit)
+            {
+                Composer.EditDraft(_activeSessionId, ChatInputTextBox.Text);
+            }
             ScheduleContextMeterUpdate();
         }
 

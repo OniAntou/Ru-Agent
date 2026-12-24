@@ -14,14 +14,16 @@ namespace RuApp.Services;
 /// <param name="DisplayText">The text the user typed, shown on the user bubble.</param>
 /// <param name="Attachments">The attachments that travel with this turn.</param>
 /// <param name="ProviderSelection">The displayed provider/model captured when the turn was queued.</param>
+/// <param name="ReferenceTitles">Titles of chats attached to the turn, for a label when no text was typed; never ids.</param>
 public sealed record QueuedAgentTurn(
     string Text,
     string DisplayText,
     IReadOnlyList<ImageAttachmentItem> Attachments,
-    CreateRunProviderSelection ProviderSelection)
+    CreateRunProviderSelection ProviderSelection,
+    IReadOnlyList<string>? ReferenceTitles = null)
 {
     /// <summary>The single-line chip label.</summary>
-    public string Label => AgentTurnQueuePolicy.PreviewLabel(DisplayText, Text);
+    public string Label => AgentTurnQueuePolicy.PreviewLabel(DisplayText, Text, ReferenceTitles);
 
     /// <summary>Whether the chip should mention that this turn carries files.</summary>
     public bool HasAttachments => Attachments.Count > 0;
@@ -57,9 +59,23 @@ public static class AgentTurnQueuePolicy
     /// The one-line chip label: the first line of what the user typed, trimmed to
     /// the chip width, falling back to the attachment-only wording.
     /// </summary>
-    public static string PreviewLabel(string? displayText, string? text = null)
+    public static string PreviewLabel(string? displayText, string? text = null, IReadOnlyList<string>? referenceTitles = null)
     {
-        string source = !string.IsNullOrWhiteSpace(displayText) ? displayText : text ?? string.Empty;
+        string source;
+        if (!string.IsNullOrWhiteSpace(displayText))
+        {
+            source = displayText;
+        }
+        else if (referenceTitles is { Count: > 0 })
+        {
+            // A reference-only turn names its chats, never the canonical ids in its prompt.
+            var titles = referenceTitles.Where(title => !string.IsNullOrWhiteSpace(title)).Select(title => title.Trim()).ToArray();
+            source = titles.Length > 0 ? string.Join(" · ", titles) : "Referenced chat";
+        }
+        else
+        {
+            source = text ?? string.Empty;
+        }
         string flattened = string.Join(
             " ",
             source.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
@@ -101,7 +117,8 @@ public sealed class AgentTurnQueue
         string text,
         string displayText,
         IReadOnlyList<ImageAttachmentItem>? attachments,
-        CreateRunProviderSelection providerSelection)
+        CreateRunProviderSelection providerSelection,
+        IReadOnlyList<string>? referenceTitles = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(providerSelection);
@@ -113,7 +130,7 @@ public sealed class AgentTurnQueue
             return false;
         }
 
-        Items.Add(new QueuedAgentTurn(text, displayText, carried.ToArray(), providerSelection));
+        Items.Add(new QueuedAgentTurn(text, displayText, carried.ToArray(), providerSelection, referenceTitles?.ToArray()));
         return true;
     }
 

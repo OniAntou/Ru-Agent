@@ -23,11 +23,14 @@ public sealed class ComposerDraftStore
     public const string RetentionLimitStatus = "This draft exceeds the bounded session storage limit. Remove some text or attachments before switching sessions.";
     private const int AttachmentMetadataAllowanceBytes = 512;
 
+    private const int ReferenceMetadataAllowanceBytes = 96;
+
     private readonly Dictionary<string, string> _drafts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ImageAttachmentItem>> _attachments = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<SessionReferenceSpan>> _references = new(StringComparer.Ordinal);
 
-    /// <summary>Number of sessions currently holding draft text or attachments.</summary>
-    public int Count => _drafts.Keys.Concat(_attachments.Keys).Distinct(StringComparer.Ordinal).Count();
+    /// <summary>Number of sessions currently holding draft text, attachments or referenced chats.</summary>
+    public int Count => _drafts.Keys.Concat(_attachments.Keys).Concat(_references.Keys).Distinct(StringComparer.Ordinal).Count();
 
     /// <summary>
     /// Records what the user has typed for a session. A blank value drops the entry
@@ -41,7 +44,7 @@ public sealed class ComposerDraftStore
             return true;
         }
 
-        return TrySave(sessionId, text, RestoreAttachments(sessionId));
+        return TrySave(sessionId, text, RestoreAttachments(sessionId), RestoreReferences(sessionId));
     }
 
     /// <summary>The draft for a session, or empty when the user has typed nothing.</summary>
@@ -57,9 +60,10 @@ public sealed class ComposerDraftStore
 
     public bool HasDraft(string? sessionId) =>
         IsUsableSessionId(sessionId)
-        && (_drafts.ContainsKey(sessionId!) || _attachments.ContainsKey(sessionId!));
+        && (_drafts.ContainsKey(sessionId!) || _attachments.ContainsKey(sessionId!) || _references.ContainsKey(sessionId!));
 
-    public bool CanSave(string? sessionId, string? text, IEnumerable<ImageAttachmentItem> attachments)
+    public bool CanSave(string? sessionId, string? text, IEnumerable<ImageAttachmentItem> attachments,
+        IReadOnlyList<SessionReferenceSpan>? references = null)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         if (!IsUsableSessionId(sessionId))
@@ -68,11 +72,13 @@ public sealed class ComposerDraftStore
         }
 
         var snapshot = attachments.Take(MaxAttachmentsPerSession + 1).ToList();
+        var referenced = CloneReferences(references);
         return snapshot.Count <= MaxAttachmentsPerSession
-            && CanRetain(sessionId!, text, snapshot);
+            && CanRetain(sessionId!, text, snapshot, referenced);
     }
 
-    public bool TrySave(string? sessionId, string? text, IEnumerable<ImageAttachmentItem> attachments)
+    public bool TrySave(string? sessionId, string? text, IEnumerable<ImageAttachmentItem> attachments,
+        IReadOnlyList<SessionReferenceSpan>? references = null)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         if (!IsUsableSessionId(sessionId))
@@ -82,7 +88,8 @@ public sealed class ComposerDraftStore
 
         string sessionKey = sessionId!;
         var candidates = attachments.Take(MaxAttachmentsPerSession + 1).ToList();
-        if (candidates.Count > MaxAttachmentsPerSession || !CanRetain(sessionKey, text, candidates))
+        var referenced = CloneReferences(references);
+        if (candidates.Count > MaxAttachmentsPerSession || !CanRetain(sessionKey, text, candidates, referenced))
         {
             return false;
         }
@@ -97,6 +104,14 @@ public sealed class ComposerDraftStore
         {
             _attachments[sessionKey] = snapshot;
         }
+        if (referenced.Count == 0)
+        {
+            _references.Remove(sessionKey);
+        }
+        else
+        {
+            _references[sessionKey] = referenced;
+        }
 
         return true;
     }
@@ -106,6 +121,12 @@ public sealed class ComposerDraftStore
             ? attachments.Select(CloneAttachment).ToList()
             : Array.Empty<ImageAttachmentItem>();
 
+    /// <summary>The chats attached to a session's unsent draft, in attachment order.</summary>
+    public IReadOnlyList<SessionReferenceSpan> RestoreReferences(string? sessionId) =>
+        IsUsableSessionId(sessionId) && _references.TryGetValue(sessionId!, out var references)
+            ? references.Select(CloneReference).ToList()
+            : Array.Empty<SessionReferenceSpan>();
+
     /// <summary>Drops a session's draft, for example once the message has been sent.</summary>
     public void Clear(string? sessionId)
     {
@@ -113,6 +134,7 @@ public sealed class ComposerDraftStore
         {
             _drafts.Remove(sessionId!);
             _attachments.Remove(sessionId!);
+            _references.Remove(sessionId!);
         }
     }
 
@@ -128,7 +150,8 @@ public sealed class ComposerDraftStore
 
         string draft = Restore(fromSessionId);
         var attachments = RestoreAttachments(fromSessionId);
-        if (!TrySave(toSessionId, draft, attachments))
+        var references = RestoreReferences(fromSessionId);
+        if (!TrySave(toSessionId, draft, attachments, references))
         {
             return false;
         }
@@ -137,10 +160,12 @@ public sealed class ComposerDraftStore
         return true;
     }
 
-    private bool CanRetain(string sessionId, string? text, IReadOnlyList<ImageAttachmentItem> attachments)
+    private bool CanRetain(string sessionId, string? text, IReadOnlyList<ImageAttachmentItem> attachments,
+        IReadOnlyList<SessionReferenceSpan> references)
     {
         long textBytes = GetTextBytes(text);
         long attachmentBytes = attachments.Sum(GetAttachmentBytes);
+        long referenceBytes = references.Sum(GetReferenceBytes);
         if (textBytes > MaxTextBytesPerSession
             || attachments.Count > MaxAttachmentsPerSession
             || attachmentBytes > MaxAttachmentBytesPerSession)
@@ -149,18 +174,18 @@ public sealed class ComposerDraftStore
         }
 
         bool alreadyStored = HasDraft(sessionId);
-        bool hasContent = textBytes > 0 || attachments.Count > 0;
+        bool hasContent = textBytes > 0 || attachments.Count > 0 || references.Count > 0;
         if (hasContent && !alreadyStored && Count >= MaxRetainedSessions)
         {
             return false;
         }
 
-        long retainedBytes = GetRetainedBytes() - GetSessionBytes(sessionId) + textBytes + attachmentBytes;
+        long retainedBytes = GetRetainedBytes() - GetSessionBytes(sessionId) + textBytes + attachmentBytes + referenceBytes;
         return retainedBytes <= MaxRetainedBytes;
     }
 
     private long GetRetainedBytes() =>
-        _drafts.Keys.Concat(_attachments.Keys).Distinct(StringComparer.Ordinal).Sum(GetSessionBytes);
+        _drafts.Keys.Concat(_attachments.Keys).Concat(_references.Keys).Distinct(StringComparer.Ordinal).Sum(GetSessionBytes);
 
     private long GetSessionBytes(string sessionId)
     {
@@ -168,11 +193,39 @@ public sealed class ComposerDraftStore
         long attachmentBytes = _attachments.TryGetValue(sessionId, out var attachments)
             ? attachments.Sum(GetAttachmentBytes)
             : 0;
-        return textBytes + attachmentBytes;
+        long referenceBytes = _references.TryGetValue(sessionId, out var references)
+            ? references.Sum(GetReferenceBytes)
+            : 0;
+        return textBytes + attachmentBytes + referenceBytes;
     }
 
     private static long GetTextBytes(string? text) =>
         string.IsNullOrEmpty(text) ? 0 : Encoding.UTF8.GetByteCount(text);
+
+    private static long GetReferenceBytes(SessionReferenceSpan reference) =>
+        ReferenceMetadataAllowanceBytes
+        + Encoding.UTF8.GetByteCount(reference.SessionId)
+        + GetTextBytes(reference.Title);
+
+    private static List<SessionReferenceSpan> CloneReferences(IReadOnlyList<SessionReferenceSpan>? references)
+    {
+        if (references is null) return [];
+        var copies = new List<SessionReferenceSpan>();
+        var lastEnd = 0;
+        foreach (var reference in references.OrderBy(item => item.Start))
+        {
+            var id = reference.SessionId?.Trim();
+            var title = reference.Title ?? string.Empty;
+            if (!SessionReferenceText.IsCanonicalId(id)
+                || reference.Start < lastEnd || reference.Length <= 0 || title.Length != reference.Length) continue;
+            copies.Add(new SessionReferenceSpan(id!, title, reference.Start, reference.Length, reference.IsResolved));
+            lastEnd = reference.End;
+        }
+        return copies;
+    }
+
+    private static SessionReferenceSpan CloneReference(SessionReferenceSpan reference) =>
+        new(reference.SessionId, reference.Title, reference.Start, reference.Length, reference.IsResolved);
 
     private static long GetAttachmentBytes(ImageAttachmentItem attachment) =>
         AttachmentMetadataAllowanceBytes

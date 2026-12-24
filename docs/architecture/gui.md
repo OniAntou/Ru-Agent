@@ -751,6 +751,44 @@ terminal, before the send and before a turn is queued; an
 oversized prompt stays in the composer with a named status instead of failing the
 Host's create call. Picker, drop and clipboard images share the same bounded
 preparation path.
+Session references add no composer button, no separate references row and no id in the visible
+text. Typing `@` at a word boundary opens the session picker
+(`SessionReferenceComposer.cs`, `ChatView.SessionReferences.cs`): a non-light-dismiss popup,
+like the slash menu, anchored above the composer and sized to the rows that fit above it (at
+most six of up to seven matches, scrollable). The text box keeps focus; arrows move, Enter or
+Tab places the highlighted chat's title, and Escape closes the picker without touching the
+query. The picker offers other root chats only, skips drafts without a stored exchange,
+searches titles and real workspace names rather than display placeholders, and puts recent
+chats from the current workspace first.
+
+Choosing a chat replaces the typed `@query` with its **title inline in the sentence at the
+caret**, underlined in place. For example the draft reads `So sánh Kế hoạch ra mắt giúp anh`
+with only the session name styled as a link: there is no `Referencing` label, capsule, hover
+detach button or raw id. `SessionReferenceSpan` records the UTF-16 range of each visible title
+and its chat id; `ChatComposerViewModel` adjusts spans with ordinary edits, detaches a
+reference when its title itself is edited, and removes a whole link plus one adjacent space on
+Backspace just after it or Delete just before it. `ComposerDraftStore` bounds, moves, restores
+and clears the spans with the per-session draft, and they travel in `ComposerSnapshot` for
+queue and declined-send restoration. A title link opens its source through the normal
+session-open path. A self, unavailable or fourth distinct chat keeps its visible words but is
+painted as a danger-underlined warning with an explanatory tooltip instead of an active link.
+
+The TextBox remains the real editor and paints the title characters. A separate stretched
+`ComposerReferenceLayer` canvas draws only a hairline underline and transparent
+`HyperlinkButton` pointer targets over the title's measured character rectangles, grouped per
+wrapped line and refreshed on edits, resize and the TextBox's own scroll; the targets expose
+accessible names and tooltips without ids. At send or queue time `ComposeHostPrompt` replaces
+each valid title span **in place** with its canonical `@session:<id>` for the Host; it never
+appends or reorders mentions, so a leading explicit `/skill ...` command still begins the
+prompt. The text box and drafts hold only the readable titles. A canonical mention pasted from
+**Copy reference** or typed by hand becomes an inline title link and its id is removed from the
+visible text. A known title is used at once; an id whose title is still being looked up shows a
+neutral placeholder and then resolves in place to the title or `Chat unavailable`, never the
+raw id. Because a steer is never resolved for references, a message with inline links takes the
+queue path while a run is in hand. The session menu's **Reference in new chat** places the
+title link inline at the caret in a fresh draft. The client never resolves or copies a session:
+the Host still reads the final prompt text and owns every refusal. The terminal UI and SDK keep
+passing the mention as ordinary text.
 
 Any file can be attached ([ADR 0053](../adr/0053-attachments-reach-the-model-as-paths.md)).
 Small UTF-8 text/code files (at most 8 KiB) are inlined, and an image goes to a model

@@ -222,6 +222,29 @@ single JSON line. The payload binds to the user role, is model-only and is froze
 run; the text handoff does not carry it, a native continuation replays it, and a model fallback
 copies the failed run's references instead of reading the sources again.
 
+The desktop composer has no dedicated reference button and no separate references row.
+Typing `@` at a word boundary opens a picker of other root chats with a stored exchange; it
+reads the session listing for titles, workspaces and run state, refreshes that listing when it
+opens, filters by title or workspace ignoring case and Vietnamese diacritics, and leads with
+recent chats from the current workspace. Choosing a row replaces the `@query` with that chat's
+title inline at the caret, painted as an ordinary underlined link inside the sentence. No
+capsule, label, badge or session id is shown. The text box holds those visible titles;
+structured `SessionReferenceSpan` entries record each title's range and chat id beside the
+draft text. A link opens its source chat. Typing around it moves its span, editing through the
+title detaches the id, and Backspace or Delete at a link boundary removes the whole inline
+link and its adjacent space. A self, unknown or fourth distinct chat is underlined as a
+warning in place instead of acting as a link. Canonical mentions exist only in the outgoing
+prompt: at send or queue time each valid title span is replaced in place by its
+`@session:<id>`, so the model sees every mention where the user wrote it. Repeating one chat
+inline resolves to the same source, which counts once toward the limit. Text, spans and
+attachments survive a declined send and are restored with the session draft. A raw canonical
+mention pasted or typed into the composer becomes an inline title link and is removed from the
+visible text; an id still being looked up shows a neutral placeholder, then its title or a
+warning, never the raw id. While a run is in hand a message with inline references is queued as
+the next turn, because a steer is never parsed for references. The session menu's **Reference
+in new chat** places a title link at the caret in a fresh draft and sends nothing by itself.
+Session titles are derived from the typed text after canonical mentions are removed.
+
 ## Provider usage anchors
 
 The Generation Kernel may increase a heuristic input estimate using observed

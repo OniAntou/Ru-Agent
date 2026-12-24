@@ -424,7 +424,8 @@ namespace RuApp.Views
         {
             var attachments = Composer.Attachments.ToList();
             attachments.Add(attachment);
-            string prompt = ChatComposerViewModel.BuildEffectivePrompt(ChatInputTextBox.Text, attachments);
+            string promptText = SessionReferenceComposer.ComposeHostPrompt(ChatInputTextBox.Text ?? string.Empty, Composer.References.ToList()).Trim();
+            string prompt = ChatComposerViewModel.BuildEffectivePrompt(promptText, attachments);
             if (ChatComposerViewModel.PromptLimitStatus(prompt) is not { } status)
             {
                 return true;

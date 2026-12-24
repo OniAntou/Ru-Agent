@@ -62,6 +62,30 @@ conversation, framed as untrusted background, and records that copy with the mes
 7. **Clients send the mention as text.** The desktop session menu gains **Copy reference**,
    which copies `@session:<id>`. No slash command is added. The user's message shows the
    mention as typed; clients never receive the copy.
+8. **The desktop composer shows referenced chats as inline title links and composes mentions
+   at send time (amended 2026-12-24).** Typing `@` at a word boundary opens a picker of other
+   root chats that have a stored exchange; the composer adds no button. The picker filters by
+   title or workspace, puts recent chats from the current workspace first, and leaves the
+   current chat out. Choosing one replaces the typed `@query` with that chat's title **in the
+   sentence at the caret**, styled as an underlined link. There is no separate reference row,
+   capsule, badge or session id: the user reads and edits the actual message, for example
+   `So sánh Kế hoạch ra mắt giúp anh`. Structured spans map each visible title run to its chat
+   id; inserting or deleting text around it moves the span, editing through the title detaches
+   the id, and Backspace or Delete beside a link removes that whole link and its adjacent
+   space. A title link opens its source chat. A self, unavailable or over-limit chat is shown
+   in place as a warning instead of a clickable link, while the Host remains the authority on
+   refusal. The outgoing prompt is still ordinary text: only at send or queue time is each valid
+   title span replaced **in place** by its canonical
+   `@session:<id>` mention. A `/skill` command still begins the prompt when it was typed first,
+   and a span whose visible title no longer matches the draft is left as plain words. A raw
+   mention pasted from **Copy reference** or typed by hand becomes an inline title link and is
+   removed from the visible text; an id still being looked up shows a neutral placeholder,
+   never the raw id. Titles, anchors and attachments belong to the session draft, queue snapshot
+   and declined-send restoration. Because the Host reads mentions only when it creates a run, a
+   message with inline references is queued as the next turn when a run is in hand, never sent
+   as a steer. The session menu also gains **Reference in new chat**, which places the title
+   link inline at the caret in a fresh draft and sends nothing until the user asks. Prompt
+   titles omit canonical mentions so a session is named by the typed question, not by an id.
 
 ## Consequences
 
@@ -69,5 +93,7 @@ conversation, framed as untrusted background, and records that copy with the mes
   it, and the run's record shows exactly what the model was given.
 - A reference adds up to 64 KiB per source to the run's context; ordinary compaction can
   summarize it later.
-- There is no picker yet: the user pastes the mention. The terminal UI and SDK pass it like
-  any other prompt text.
+- The desktop picker and inline title links are presentation over the same protocol: the
+  terminal UI and SDK pass the mention like any other prompt text. Inline links are readable
+  labels and warnings only; the Host still resolves the canonical mention at its position in
+  the prompt and takes the frozen copy at run creation.

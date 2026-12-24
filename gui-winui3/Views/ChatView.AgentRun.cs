@@ -419,8 +419,23 @@ namespace RuApp.Views
         {
             try
             {
-                // The slash menu owns its navigation keys before paste, Escape or send.
+                // Open composer menus own their navigation keys before paste, Escape or send.
+                // The @ picker is checked first because it is anchored to the caret and only
+                // ever open while its query is being typed; the two never stack.
+                if (TryHandleSessionReferenceMenuKey(e))
+                {
+                    e.Handled = true;
+                    return;
+                }
+
                 if (TryHandleSlashMenuKey(e))
+                {
+                    e.Handled = true;
+                    return;
+                }
+
+                // Backspace or Delete beside an inline chat link detaches the whole link.
+                if (TryHandleInlineReferenceRemoval(e))
                 {
                     e.Handled = true;
                     return;
@@ -602,11 +617,19 @@ namespace RuApp.Views
                 var attachments = snapshot.Attachments.ToList();
 
                 if (snapshot.IsEmpty) return;
+                if (text.Length == 0 && attachments.Count == 0 && snapshot.HasReferences)
+                {
+                    ShowAgentInlineStatus("Add a question or instruction for the referenced chats.");
+                    return;
+                }
 
+                // Each inline title link becomes its canonical @session:<id> mention only here,
+                // in place in the sentence, before any inlined document. The text box never held ids.
+                string promptText = SessionReferenceComposer.ComposeHostPrompt(snapshot.RawText, snapshot.References).Trim();
                 // The Host rejects a prompt over its bound after the run request is
-                // already in flight, so check the composed text (typed text plus every
-                // inlined document) before the composer enters its sending face.
-                string effectivePrompt = ChatComposerViewModel.BuildEffectivePrompt(text, attachments);
+                // already in flight, so check the composed text (typed text, referenced chats
+                // and every inlined document) before the composer enters its sending face.
+                string effectivePrompt = ChatComposerViewModel.BuildEffectivePrompt(promptText, attachments);
                 if (ChatComposerViewModel.PromptLimitStatus(effectivePrompt) is { } promptLimit)
                 {
                     ShowAgentInlineStatus(promptLimit);
@@ -730,14 +753,20 @@ namespace RuApp.Views
 
             if (ChatInputTextBox is not null) ExpandCustomCommandInComposer();
             var snapshot = Composer.TakeSnapshot(ChatInputTextBox?.Text ?? string.Empty);
-            string effectivePrompt = ChatComposerViewModel.BuildEffectivePrompt(snapshot.Text, snapshot.Attachments);
+            if (snapshot.Text.Length == 0 && snapshot.Attachments.Count == 0 && snapshot.HasReferences)
+            {
+                ShowAgentInlineStatus("Add a question or instruction for the referenced chats.");
+                return false;
+            }
+            string promptText = SessionReferenceComposer.ComposeHostPrompt(snapshot.RawText, snapshot.References).Trim();
+            string effectivePrompt = ChatComposerViewModel.BuildEffectivePrompt(promptText, snapshot.Attachments);
             if (ChatComposerViewModel.PromptLimitStatus(effectivePrompt) is { } promptLimit)
             {
                 ShowAgentInlineStatus(promptLimit);
                 return false;
             }
 
-            return Composer.QueueCurrent(_activeSessionId, snapshot.Text, providerSelection);
+            return Composer.QueueCurrent(_activeSessionId, snapshot.RawText, providerSelection);
         }
 
         /// <summary>

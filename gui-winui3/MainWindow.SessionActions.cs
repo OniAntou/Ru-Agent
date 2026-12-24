@@ -218,6 +218,54 @@ namespace RuApp
             }
         }
 
+        /// <summary>
+        /// Opens a fresh chat with this session already referenced in its composer, ready for
+        /// the user's question. It only prefills the text: nothing is sent until they press Send.
+        /// </summary>
+        private async void OnSessionReferenceInNewChatClick(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if ((sender as FrameworkElement)?.Tag is not string id || string.IsNullOrWhiteSpace(id)) return;
+                var source = Sidebar.Sessions.FirstOrDefault(session => string.Equals(session.Id, id, StringComparison.OrdinalIgnoreCase));
+                if (!SessionReferenceComposer.CanReference(source))
+                {
+                    SetSessionActionError("That chat has no finished exchange to reference yet");
+                    return;
+                }
+                if (!await StartNewChatAsync() || _chatView is null) return;
+                _chatView.AddSessionReference(id, SessionReferenceComposer.TitleOf(source!));
+            }
+            catch (Exception ex)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[MainWindow] Reference in new chat failed: {ex.GetType().Name}");
+                SetSessionActionError("Could not start a new chat with that reference");
+            }
+        }
+
+        /// <summary>
+        /// Opens the chat a composer title link names, through the same path the sidebar and
+        /// command palette use. The draft being left stays with its own session.
+        /// </summary>
+        private async void OnChatSessionReferenceOpenRequested(string sessionId)
+        {
+            try
+            {
+                var target = Sidebar.Sessions.FirstOrDefault(session => string.Equals(session.Id, sessionId, StringComparison.OrdinalIgnoreCase));
+                if (target is null)
+                {
+                    SetSessionActionError("That referenced chat is no longer available");
+                    return;
+                }
+                await OpenSessionFromPaletteAsync(target);
+            }
+            catch (Exception ex)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[MainWindow] Open referenced chat failed: {ex.GetType().Name}");
+                SetSessionActionError("Could not open the referenced chat");
+            }
+        }
+
         private async void OnSessionUsageClick(object sender, RoutedEventArgs e)
         {
             try

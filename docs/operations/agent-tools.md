@@ -1603,7 +1603,7 @@ subagents and `run_code` never receive it.
   `%LOCALAPPDATA%\Ru\browser` (Chromium family) or `-profile` under the same root (Firefox) and,
   optionally, navigates to `url`. The profile holds no cookies or sign-ins and is deleted on
   `close` and on Host exit. One browser process serves the Host, and each agent session has
-  its own tabs. With **Customize → Plugins → Keep browser sign-ins** (or `/browser keep`) on,
+  its own tabs. With **Customize → Plugins → Keep browser sign-ins** on,
   new runs use Ru's persistent profile under `%LOCALAPPDATA%\Ru\browser-profile\<family>`
   instead: Ru's own profile, never your browser's, kept between sessions so sites signed in
   there stay signed in. `open` then reports `profile: persistent`. To sign in yourself, ask Ru to

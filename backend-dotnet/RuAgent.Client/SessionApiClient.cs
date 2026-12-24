@@ -205,6 +205,38 @@ public sealed partial class SessionApiClient
         return root;
     }
 
+    /// <summary>
+    /// Removes a session only if it still has no messages (<c>DELETE /sessions/{id}?if_empty=true</c>).
+    /// The Host returns <c>status:"ok"</c> both when it deleted an empty row and when it
+    /// preserved a populated session, so this reports request acceptance, not deletion.
+    /// </summary>
+    public async Task<bool> CleanupEmptySessionAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        var url = new Uri(_session.BaseUri, $"sessions/{Uri.EscapeDataString(sessionId)}?if_empty=true");
+        using var request = new HttpRequestMessage(HttpMethod.Delete, url);
+        PublicHostHttp.Authorize(request, _session);
+        if (_clientSource is not null) request.Headers.Add("X-Ru-Client-Source", _clientSource);
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+        PublicHostHttp.ThrowIfUnauthorized(response);
+        if (!response.IsSuccessStatusCode) return false;
+
+        var content = await BoundedHttpResponseReader.ReadAsync(response.Content, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var doc = JsonDocument.Parse(content);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("status", out var status)
+                && status.ValueKind == JsonValueKind.String
+                && string.Equals(status.GetString(), "ok", StringComparison.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     private static void EnsureOkEnvelope(JsonElement root, string operation)
     {
         if (root.ValueKind != JsonValueKind.Object

@@ -128,6 +128,39 @@ public sealed class SessionApiClientTests
         Assert.Equal("session_delete_failed", ex.ErrorCode);
     }
 
+    [Fact]
+    public async Task CleanupEmptySessionAsyncUsesIfEmptyQueryAndReportsEnvelopeStatus()
+    {
+        var session = CreateSession();
+        HttpRequestMessage? seen = null;
+        var handler = new FakeHandler(req =>
+        {
+            seen = req;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"status\":\"ok\"}") };
+        });
+        var client = new SessionApiClient(session, new HttpClient(handler), clientSource: "cli");
+
+        Assert.True(await client.CleanupEmptySessionAsync("sess_1"));
+
+        Assert.Equal(HttpMethod.Delete, seen!.Method);
+        Assert.EndsWith("/sessions/sess_1?if_empty=true", seen.RequestUri!.ToString(), StringComparison.Ordinal);
+        Assert.Equal("cli", Assert.Single(seen.Headers.GetValues("X-Ru-Client-Source")));
+    }
+
+    [Fact]
+    public async Task CleanupEmptySessionAsyncReportsRejectionAndHttpFailure()
+    {
+        var session = CreateSession();
+        var rejected = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"status\":\"error\"}"),
+        });
+        Assert.False(await new SessionApiClient(session, new HttpClient(rejected)).CleanupEmptySessionAsync("sess_1"));
+
+        var missing = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{}") });
+        Assert.False(await new SessionApiClient(session, new HttpClient(missing)).CleanupEmptySessionAsync("sess_1"));
+    }
+
     private sealed class FakeHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _func;

@@ -161,7 +161,17 @@ closed; one session's full-access choice does not become another session's defau
 
 Deleting the open session returns to the empty landing; it never opens another saved
 conversation on its own, and the next prompt creates a session lazily, so no
-empty replacement conversation is left behind. A refused session or model change names
+empty replacement conversation is left behind. When that lazy session's first prompt
+fails before the Host accepts a run, the CLI best-effort deletes it with
+`DELETE /sessions/{id}?if_empty=true` and clears the local session binding only when no
+run POST was attempted; the Host deletes an empty row atomically, so an uncertain create
+cannot lose a live chat. A fresh TUI also sweeps empty `client_source = "cli"` sessions
+older than its own startup, bounded to 32 deletions and leaving GUI drafts, populated
+chats, active runs and forked sessions untouched. The session picker and line-mode list
+hide every row with an explicit `message_count = 0`, so `/new` and the lazy create never
+show blank "New Session" rows; the legacy Vietnamese default title
+`"Cuộc trò chuyện mới"` is projected as `"New Session"`, matching the Host's English
+default and the desktop placeholder. A refused session or model change names
 the actual blocker (a running turn, queued prompts, or a paused approval/question), and
 a stray submit while a local panel owns the input is dropped instead of being reported
 as a queue failure.
@@ -559,22 +569,17 @@ refreshes the run before opening the editor. Missing/stale questions fail visibl
 uncertain POSTs never trigger an automatic retry. Line/JSON adapters retain the
 out-of-band answer command and do not consume stdin on behalf of the question.
 
-`ChatTaskWorkflow` implements `/tasks [run-id]` and `/tasks kill <execution-id>` using
-the existing typed Host command API, with no execution or policy logic in the UI.
-It captures session/run identity before awaiting, verifies membership before each
-command, filters foreground entries, sanitizes labels and refuses malformed lists.
-Interactive stop defaults to keep; after confirmation a fresh list must still show
-the exact background execution running. A stop acknowledgement is reported as a
-request, never fabricated final completion. Errors and uncertain POSTs do not retry
-automatically. Broker absence is an explicit failure, not an empty success.
-
-Terminal.Gui has one bounded task-control operation independent of the model turn
-and submission queue. It bypasses attachment snapshot/admission, blocks overlapping
-submissions until finished, and cancels/drains on shutdown. Escape during its fetch
-cancels task control rather than the model. It adds no timer or periodic network
-traffic: refresh is an explicit picker action. Modal request serialization is shared
-with native questions and approval/trust prompts, preventing one panel's response
-from resolving another panel's waiter. Line and JSON I/O remain nonmodal adapters.
+The terminal chat no longer exposes `/tasks` or `/browser`. Both are absent from the
+command catalog, help, slash dropdown, command palette and completion, and an explicit
+removed-command guard refuses them before snapshot/admission, paused-queue control or
+custom prompt-command lookup. The dedicated task-control lane and `ChatTaskWorkflow`
+are removed, so the terminal adds no background-task polling or inspection panels
+and `/browser` no longer writes the persistent browser-profile setting; that setting
+remains reachable through **Customize → Plugins → Keep browser sign-ins**. The Host's
+typed `/tasks` command channel, the desktop app's task and plugins surfaces, and the
+headless CLI command adapter are unchanged. Modal request serialization remains shared
+between native choice pickers and question/approval prompts, preventing one panel's
+response from resolving another panel's waiter.
 
 The TUI has no recorded-change inspector or turn-branching controls.
 `/changes`, `/history` and the legacy `/rewind` alias are removed from the catalog,

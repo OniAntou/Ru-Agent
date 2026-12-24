@@ -68,7 +68,7 @@ public partial class ChatSessionEngine
     internal bool IsBusy => _busy;
     internal bool HasCancelableWork
     {
-        get { lock (_queueGate) return _busy || _taskControlCancellation is not null; }
+        get { lock (_queueGate) return _busy; }
     }
     internal void SetImmediateCommandHandler(Func<string, bool> handler) => _immediateCommand = handler;
 
@@ -94,7 +94,7 @@ public partial class ChatSessionEngine
             Task pending;
             lock (_queueGate)
             {
-                pending = Task.WhenAll(_turnDone?.Task ?? Task.CompletedTask, _taskControlDone?.Task ?? Task.CompletedTask);
+                pending = _turnDone?.Task ?? Task.CompletedTask;
                 if (pending.IsCompleted) return;
             }
             await pending.WaitAsync(ct).ConfigureAwait(false);
@@ -276,7 +276,6 @@ public partial class ChatSessionEngine
             _view.ShowFeedback($"unknown command {command} · type /help for the command list", true);
             return;
         }
-        if (TrySubmitTaskControl(line)) return;
         if (_dropHandler is not null)
         {
             var candidate = line.Trim();
@@ -475,11 +474,6 @@ public partial class ChatSessionEngine
         // late cancellation can never hit a disposed source.
         lock (_queueGate)
         {
-            if (_taskControlCancellation is { } taskControl)
-            {
-                taskControl.Cancel();
-                return;
-            }
             if (_turn is { } turn)
             {
                 turn.Cancel();
@@ -512,14 +506,13 @@ public partial class ChatSessionEngine
             // executing the run server-side until the run itself is cancelled,
             // and the caller exits the process right after this returns.
             _turn?.Cancel();
-            _taskControlCancellation?.Cancel();
             while (_queued.TryDequeue(out var submission))
             {
                 _queuedSubmissionBytes -= submission.OwnedBytes;
                 discardedSubmissions.Add(submission);
             }
 
-            turnDone = Task.WhenAll(_turnDone?.Task ?? Task.CompletedTask, _taskControlDone?.Task ?? Task.CompletedTask);
+            turnDone = _turnDone?.Task ?? Task.CompletedTask;
         }
 
         // Release runs temp-file I/O; doing it under the lock blocked the UI thread's key

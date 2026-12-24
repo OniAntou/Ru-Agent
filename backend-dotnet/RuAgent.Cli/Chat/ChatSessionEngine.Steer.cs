@@ -67,7 +67,7 @@ public partial class ChatSessionEngine
         lock (_queueGate)
         {
             // A paused queue or an open local surface (picker, report) is not a working run.
-            return _busy && !_queuePaused && !_localCommandActive && _taskControlCancellation is null ? text : null;
+            return _busy && !_queuePaused && !_localCommandActive ? text : null;
         }
     }
 

@@ -86,7 +86,9 @@ public sealed partial class TuiSingleSessionTests
         }, session: startup ? "session_2" : "");
 
         Assert.Equal(4, stage);
-        Assert.Equal(startup ? 0 : 1, host.SessionListReads);
+        // A fresh TUI reads the session list once at startup to sweep empty CLI drafts,
+        // plus once when /sessions id:<id> switches into the saved chat.
+        Assert.Equal(startup ? 0 : 2, host.SessionListReads);
         Assert.Equal(1, runListReads);
         Assert.Equal(0, terminalReads);
     }

@@ -283,6 +283,33 @@ public sealed partial class AgentCommands
         }
 
         /// <summary>
+        /// Tidies empty CLI sessions an earlier TUI process left behind: a lazy session whose
+        /// first prompt never reached the Host, or one abandoned when the terminal closed.
+        /// The Host deletes a row only if it still has no messages, so a chat whose first
+        /// prompt is landing concurrently is preserved.
+        /// </summary>
+        private async Task SweepLeftoverCliSessionsAsync(DateTimeOffset startedAt)
+        {
+            try
+            {
+                var root = await _sessionClient.ListAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var id in CliEmptySessionSweeper.Select(root, startedAt, sessionId)
+                             .Take(CliEmptySessionSweeper.MaxCleanupsPerStartup))
+                {
+                    await _sessionClient.CleanupEmptySessionAsync(id, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                // Best effort: an unreachable Host must never block opening the chat.
+            }
+        }
+
+        /// <summary>
         /// Binds session commands to the selected presentation's picker capabilities.
         /// </summary>
         ChatSessionCommands CreateSessionCommands() =>
@@ -292,7 +319,7 @@ public sealed partial class AgentCommands
                 () => sessionId,
                 ct => _sessionClient.CreateAsync(ct),
                 async (query, ct) => ChatSessionWorkflow.Filter(
-                    await _sessionClient.ListAsync(ct).ConfigureAwait(false), query),
+                    await _sessionClient.ListAsync(ct).ConfigureAwait(false), query, hideEmpty: true),
                 SwitchSessionAsync,
                 _slashCommands.Picker,
                 // The session card (switch + delete) and the delete call exist only where a panel

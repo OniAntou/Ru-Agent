@@ -69,7 +69,7 @@ More in [Computer use](../operations/agent-tools.md#computer-use).
 Ru has its own browser, separate from yours. It uses a browser already installed on your PC.
 
 - By default it starts with no cookies or sign-ins. To stay signed in, turn on **Customize →
-  Plugins → Keep browser sign-ins**, or type `/browser keep` in the terminal. Then ask Ru to open the
+  Plugins → Keep browser sign-ins** in the desktop app or terminal chat. Then ask Ru to open the
   browser in a visible window and sign in there.
 - In `standard`, Ru opens pages, clicks, types and runs scripts on them without asking. It does ask
   before uploading a file.

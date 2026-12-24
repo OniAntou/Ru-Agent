@@ -25,7 +25,7 @@ public sealed class RemovedTuiCommandsTests
         if (paused) loop.PauseQueuedSubmissions();
         app.AddTimeout(TimeSpan.FromMilliseconds(100), () =>
         {
-            foreach (var command in new[] { "/delete", "/resume", "/retry", "/release", "/clear", "/follow", "/FOLLOW", "/follow run_example", "/changes", "/CHANGES run_example", "/history", "/HISTORY 2 edit", "/history cancel", "/rewind", "/rewind 1 --yes" })
+            foreach (var command in new[] { "/delete", "/resume", "/retry", "/release", "/clear", "/follow", "/FOLLOW", "/follow run_example", "/changes", "/CHANGES run_example", "/history", "/HISTORY 2 edit", "/history cancel", "/rewind", "/rewind 1 --yes", "/browser", "/BROWSER keep", "/browser fresh", "/tasks", "/TASKS kill exec_bg_1", "/tasks read exec_bg_1" })
             {
                 window.Composer.Input.Text = command; loop.Submit();
                 Assert.Equal(command, window.Composer.Input.Text); Assert.True(window.Hints.FeedbackIsError);

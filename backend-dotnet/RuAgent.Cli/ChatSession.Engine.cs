@@ -12,7 +12,6 @@ public sealed partial class AgentCommands
         private void ConfigureChatEngine(Chat.ChatSessionEngine loop)
         {
             chatEngine = loop;
-            loop.SetTaskCommandHandler((argument, token) => RunCommandControlAsync("tasks", () => ShowTasksAsync(argument, token), token));
             loop.SetRetainedContinuationClassifier(IsRetainedContinuation);
             loop.SetSteerHandler((text, submission) => SteerActiveRunAsync(text, submission.Images));
             // A paused queue left by a failed submission resumes only when the operator

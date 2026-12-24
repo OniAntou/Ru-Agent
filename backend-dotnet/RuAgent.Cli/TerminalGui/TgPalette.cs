@@ -21,9 +21,11 @@ public static class TgPalette
         new(Math.Clamp(rgb.R, 0, 255), Math.Clamp(rgb.G, 0, 255), Math.Clamp(rgb.B, 0, 255), 255);
 
     /// <summary>
-    /// The floating card's cool neutral fill separates it from the prompt surface.
+    /// The floating card's neutral gray fill. Lighter than <see cref="Tui.TuiPalette.SurfaceRgb"/>
+    /// (20,20,20) on purpose: that value is the terminal background, so a card painted in it
+    /// would have no edge at all.
     /// </summary>
-    public static (int R, int G, int B) CardBgRgb() => (25, 32, 32);
+    public static (int R, int G, int B) CardBgRgb() => (38, 38, 38);
 
     /// <summary>The filled bar behind the chosen card entry, with dark text on top of it.</summary>
     public static (int R, int G, int B) CardSelectionRgb() => (154, 199, 177);

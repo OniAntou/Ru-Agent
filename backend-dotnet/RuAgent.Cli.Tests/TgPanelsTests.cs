@@ -488,6 +488,44 @@ public sealed class TgPanelsTests
         app.Run(window);
     }
 
+    [Fact]
+    public void Choice_and_model_question_are_serialized_and_cannot_consume_each_others_answer()
+    {
+        using IApplication app = Application.Create(); app.Init(DriverRegistry.Names.ANSI);
+        using var window = TgChatWindow.Build();
+        Task<string?>? first = null; Task<string?>? second = null;
+        var stage = 0;
+        app.AddTimeout(TimeSpan.FromMilliseconds(100), () =>
+        {
+            if (stage == 0)
+            {
+                first = TgPanelRequests.RequestChoiceAsync(window, new ChoiceList("Customize", [new ChoiceItem("Refresh", "", "refresh")]), default);
+                second = TgPanelRequests.RequestQuestionAsync(window, ChatInputWorkflowTests.Question, default);
+                stage++; return true;
+            }
+            if (stage == 1 && window.IsModalPanelOpen)
+            {
+                Assert.False(second!.IsCompleted);
+                app.InjectKey(Key.Enter); stage++; return true;
+            }
+            if (stage == 2 && window.IsModalPanelOpen && first!.IsCompleted)
+            {
+                Assert.Equal("refresh", first.Result);
+                Assert.False(second!.IsCompleted);
+                window.TryPasteText("manual answer"); app.InjectKey(Key.Enter); stage++; return true;
+            }
+            if (stage == 3 && second!.IsCompleted)
+            {
+                Assert.Equal("manual answer", second.Result);
+                stage++; app.RequestStop(); return false;
+            }
+            return true;
+        });
+        app.AddTimeout(TimeSpan.FromSeconds(5), () => { app.RequestStop(); return false; });
+        app.Run(window);
+        Assert.Equal(4, stage);
+    }
+
     /// <summary>
     /// Drives the ANSI test driver to an exact cell size before opening a panel. The driver can
     /// briefly reject a requested size while its resize settles, so assertions run only after

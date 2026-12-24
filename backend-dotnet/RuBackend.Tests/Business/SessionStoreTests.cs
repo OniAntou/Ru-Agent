@@ -36,7 +36,7 @@ public sealed class SessionStoreTests
         Assert.Matches(new Regex("^[a-f0-9]{32}$"), sessionId!);
         Assert.NotNull(session);
         Assert.Equal(sessionId, session!.Id);
-        Assert.Equal("Cuộc trò chuyện mới", session.Title);
+        Assert.Equal("New Session", session.Title);
         Assert.Equal(TimeSpan.Zero, session.CreatedAt.Offset);
         Assert.Equal(TimeSpan.Zero, session.UpdatedAt.Offset);
         Assert.Empty(session.Messages);
@@ -78,7 +78,7 @@ public sealed class SessionStoreTests
 
         Assert.True(await store.AppendAsync(sessionId, [new("user", "@session:" + ReferencedSessionId)], CancellationToken.None));
 
-        Assert.Equal("Cuộc trò chuyện mới", (await store.GetAsync(sessionId, CancellationToken.None))!.Title);
+        Assert.Equal("New Session", (await store.GetAsync(sessionId, CancellationToken.None))!.Title);
     }
 
     [Fact]

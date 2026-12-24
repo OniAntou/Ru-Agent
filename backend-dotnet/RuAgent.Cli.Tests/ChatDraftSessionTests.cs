@@ -47,7 +47,7 @@ public sealed class ChatDraftSessionTests
     [Theory]
     [InlineData("")]
     [InlineData("/exit\n")]
-    [InlineData("/model\n/provider\n/help\n/preset plan\n/tasks\n/changes\n/rewind\n/subagents\n/follow\n/exit\n")]
+    [InlineData("/model\n/provider\n/help\n/preset plan\n/changes\n/rewind\n/subagents\n/follow\n/exit\n")]
     public async Task Opening_chat_and_local_slash_commands_create_no_saved_session(string input)
     {
         using var host = new Host(); using var http = new HttpClient(host);
@@ -58,13 +58,14 @@ public sealed class ChatDraftSessionTests
     }
 
     [Fact]
-    public async Task First_real_prompt_materializes_once_before_preset_and_reuses_that_session()
+    public async Task Failed_preset_update_cleans_its_empty_session_instead_of_leaving_an_orphan()
     {
         using var host = new Host(); using var http = new HttpClient(host);
         using var commands = new AgentCommands(ChatTestSession.Value, http, new StringWriter(), new StringWriter(),
             new StringReader("/model\nfirst task\nsecond task\n/exit\n"));
         Assert.Equal(0, await commands.ChatAsync(new ChatCommand(Path.GetTempPath(), null, "standard", false), default));
-        Assert.Single(host.Requests, request => request == "POST /sessions/new");
+        Assert.Equal(2, host.Requests.Count(request => request == "POST /sessions/new"));
+        Assert.Equal(2, host.Requests.Count(request => request == "DELETE /sessions/sess_first"));
         var create = host.Requests.IndexOf("POST /sessions/new");
         Assert.Contains(host.Requests.Skip(create + 1), request => request.Contains("/policies"));
         Assert.NotEmpty(host.PolicySessions); Assert.All(host.PolicySessions, id => Assert.Equal("sess_first", id));

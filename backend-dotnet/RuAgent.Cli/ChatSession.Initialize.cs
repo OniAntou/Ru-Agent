@@ -52,6 +52,10 @@ public sealed partial class AgentCommands
             var reopening = !string.IsNullOrWhiteSpace(cmd.SessionId);
             var openingGeneration = tgMode && reopening ? CancelSessionEnrichment() : 0;
             ChatSessionReplayResult? nativeReplay = null;
+            // An empty CLI session created by an earlier TUI process belongs to no open chat.
+            // Tidy it before the session picker can show another "Cuộc trò chuyện mới" row.
+            if (!cmd.Json && !reopening)
+                await SweepLeftoverCliSessionsAsync(DateTimeOffset.UtcNow).ConfigureAwait(false);
             if (!tgMode || !reopening)
                 await RefreshModelSelectionAsync().ConfigureAwait(false);
 

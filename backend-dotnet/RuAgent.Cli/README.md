@@ -296,23 +296,20 @@ run/input endpoint and never create a new prompt or change the run's model/prese
 Line and JSON chat keep the external `agent answer`
 flow; JSON never opens an input panel.
 
-`/tasks` opens the session's background terminal task list, including while a model
-turn streams. Rows show the process label, execution ID, state and available exit
-code. Select a running row, choose **Stop task** (the default is **Keep running**),
-and refresh to observe its final state. Finished rows have no stop action. **Refresh**
-reloads on demand; there is no background polling. Escape closes the current panel.
-`/tasks kill <execution-id>` targets one task directly with the same interactive
-confirmation; `/tasks <run-id>` selects a run in the current session, useful after
-reopening a session. With no retained target, Ru discovers the newest session run.
-Missing Broker/gateway state is reported as unavailable, not an empty task list.
-The task control lane preserves pending attachments and the active model run/queue.
-While task control is open, finish it before submitting another command or prompt.
-Line/JSON chat lists tasks as text/JSON; an explicit `kill` argument sends the
-stop without reading stdin. All operations use the existing Host command endpoint
-and Broker session registry; the CLI never kills local process IDs itself.
+An unused welcome screen creates no session: the first prompt creates one lazily. If that
+first prompt fails before the Host accepts a run, the CLI best-effort deletes the empty
+session with `DELETE /sessions/{id}?if_empty=true` and clears the local binding only when
+no run POST was attempted; a fresh TUI also sweeps empty `client_source = "cli"` sessions
+left by earlier processes (at most 32), leaving GUI drafts and populated chats alone.
+`/sessions` hides every row with `message_count = 0`, so an empty session from `/new` or
+a failed first prompt never appears in the picker; the legacy Vietnamese default title
+is shown as `New Session`.
 
-The chat surface omits `/changes`, `/history` and the legacy `/rewind` alias.
-They are rejected before attachment admission or command dispatch. Saved-session
+The chat surface omits `/browser` and `/tasks` alongside `/changes`, `/history` and
+the legacy `/rewind` alias. They are absent from help, the command palette and
+completion, and are rejected before attachment admission or command dispatch. Keep
+browser sign-ins through `/customize → Plugins`; the desktop app's background-task
+surface and the Host's typed `/tasks` command route remain unchanged. Saved-session
 browsing and replay remain under `/sessions`; Up/Down still recalls typed prompts.
 The separate headless session history/fork/rewind operations remain available.
 

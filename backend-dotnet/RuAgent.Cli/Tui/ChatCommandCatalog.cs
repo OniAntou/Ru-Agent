@@ -11,21 +11,19 @@ public static class ChatCommandCatalog
         new("/provider", "Choose a provider, enter its key, then pick a model", "/provider [name] | /provider remove <name>"),
         new("/reasoning", "Show or set the active model's reasoning effort", "/reasoning [effort]"),
         new("/advisor", "Choose a model the agent may consult in new runs", "/advisor [off | <model> | <provider> <model>]"),
-        new("/browser", "Keep or clear browser sign-ins for new turns", "/browser [keep|fresh]"),
         new("/preset", "Choose permissions or manage remembered rules", "/preset [plan|standard|full_access|rules]"),
         new("/customize", "Open Skills, Plugins and Instructions", "/customize [skills|plugins|instructions]"),
         new("/new", "Start a new session", "/new"),
         new("/sessions", "Browse saved sessions and reopen by id", "/sessions [query|id:<session-id>]"),
         new("/subagents", "View child tasks and results", "/subagents [run-id] [agent result [version]]"),
         new("/goal", "Show the session goal; ask Ru to set or clear it", "/goal"),
-        new("/tasks", "View, stop and read background terminal tasks", "/tasks [run-id] | /tasks kill <execution-id> | /tasks read <execution-id> [offset] [limit]"),
         new("/help", "Show every command", "/help"),
         new("/update", "Check or install a Ru update", "/update [--yes] [--channel stable|preview]"),
         new("/exit", "Quit", "/exit"),
     ];
 
     private static readonly HashSet<string> RemovedCommands = new(StringComparer.OrdinalIgnoreCase)
-        { "/delete", "/resume", "/retry", "/release", "/clear", "/skills", "/skill", "/follow", "/changes", "/history", "/rewind", "/status" };
+        { "/delete", "/resume", "/retry", "/release", "/clear", "/skills", "/skill", "/follow", "/changes", "/history", "/rewind", "/status", "/browser", "/tasks" };
 
     internal static bool IsRemovedCommand(string line) => RemovedCommands.Contains(
         line.TrimStart().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "");

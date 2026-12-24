@@ -8,7 +8,7 @@ namespace RuBackend.Business.Sessions;
 
 public sealed partial class SessionStore : ISessionStore
 {
-    private const string DefaultTitle = "Cuộc trò chuyện mới";
+    private const string DefaultTitle = "New Session";
     private const int MaximumTitleCharacters = 50;
     private const int MaximumMessageBytes = 1024 * 1024;
     private const long MaximumSessionFileBytes = 16 * 1024 * 1024;

@@ -16,7 +16,7 @@ namespace RuBackend.Business;
 
 public static partial class BusinessEndpoints
 {
-    private const string DefaultSessionTitle = "Cuộc trò chuyện mới";
+    private const string DefaultSessionTitle = "New Session";
 
     public static void Map(WebApplication app)
     {

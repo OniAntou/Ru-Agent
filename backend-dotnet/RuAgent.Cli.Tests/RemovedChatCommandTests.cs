@@ -31,6 +31,13 @@ public sealed class RemovedChatCommandTests
     [InlineData("/SKILL review inspect src/main.cs")]
     [InlineData("/status")]
     [InlineData("/status overview")]
+    [InlineData("/browser")]
+    [InlineData("/browser keep")]
+    [InlineData("/browser fresh")]
+    [InlineData("/BROWSER keep")]
+    [InlineData("/tasks")]
+    [InlineData("/tasks kill exec_bg_1")]
+    [InlineData("/TASKS read exec_bg_1 0 4000")]
     public async Task RemovedCommands_AreUndiscoverableAndCannotExecute(string command)
     {
         var slashCommand = command.Split(' ', 2)[0].ToLowerInvariant();

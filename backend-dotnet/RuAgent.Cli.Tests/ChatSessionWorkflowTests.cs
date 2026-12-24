@@ -417,4 +417,29 @@ public sealed class ChatSessionWorkflowTests
         Assert.DoesNotContain('\u001b', choice.Display);
         Assert.DoesNotContain('\u0007', choice.Display);
     }
+
+    [Fact]
+    public void SessionChoices_HideExplicitlyEmptySessionsAndUseEnglishDefaultTitle()
+    {
+        using var document = System.Text.Json.JsonDocument.Parse("""
+        {"sessions":[
+          {"id":"sess_empty_cli","title":"Cuộc trò chuyện mới","message_count":0},
+          {"id":"sess_empty_gui","title":"New Session","message_count":0},
+          {"id":"sess_legacy_populated","title":"Cuộc trò chuyện mới","message_count":2},
+          {"id":"sess_started","title":"Hello em","message_count":4},
+          {"id":"sess_unspecified_count","title":"Old format"}
+        ]}
+        """);
+
+        var choices = ChatSessionWorkflow.Filter(document.RootElement, null, hideEmpty: true);
+
+        Assert.Equal(["sess_legacy_populated", "sess_started", "sess_unspecified_count"],
+            choices.Select(choice => choice.Id));
+        Assert.Equal("New Session", choices[0].Title);
+        Assert.DoesNotContain("Cuộc trò chuyện mới", string.Join('\n', choices.Select(choice => choice.Display)));
+
+        var all = ChatSessionWorkflow.Filter(document.RootElement, null);
+        Assert.Equal(5, all.Count);
+        Assert.Equal("New Session", all[0].Title);
+    }
 }

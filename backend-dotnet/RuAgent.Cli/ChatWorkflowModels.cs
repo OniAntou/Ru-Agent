@@ -200,7 +200,15 @@ internal static class ChatSessionWorkflow
         return (recordedPath, label);
     }
 
-    public static IReadOnlyList<ChatSessionChoice> Filter(JsonElement root, string? query)
+    private const string LegacyDefaultTitle = "Cuộc trò chuyện mới";
+    private const string DefaultTitle = "New Session";
+
+    /// <summary>
+    /// Projects the Host's session list into picker choices. <paramref name="hideEmpty"/>
+    /// hides sessions whose <c>message_count</c> is explicitly 0, so `/new` and the TUI's
+    /// lazy session creation never leave blank "New Session" rows in the session panel.
+    /// </summary>
+    public static IReadOnlyList<ChatSessionChoice> Filter(JsonElement root, string? query, bool hideEmpty = false)
     {
         if (root.ValueKind != JsonValueKind.Object
             || !root.TryGetProperty("sessions", out var sessions)
@@ -222,6 +230,15 @@ internal static class ChatSessionWorkflow
             if (scanned++ >= MaxScannedSessions || choices.Count >= MaxListedSessions)
             {
                 break;
+            }
+
+            if (hideEmpty
+                && item.TryGetProperty("message_count", out var rawCount)
+                && rawCount.ValueKind == JsonValueKind.Number
+                && rawCount.TryGetInt32(out var rawMessages)
+                && rawMessages == 0)
+            {
+                continue;
             }
 
             if (!TryRead(item, out var choice))
@@ -307,6 +324,11 @@ internal static class ChatSessionWorkflow
             && titleElement.ValueKind == JsonValueKind.String
                 ? ChatDisplayText.Sanitize(titleElement.GetString(), MaxTitleChars)
                 : string.Empty;
+        // Older Host rows still carry the Vietnamese default title; show the English one.
+        if (string.Equals(title, LegacyDefaultTitle, StringComparison.Ordinal))
+        {
+            title = DefaultTitle;
+        }
 
         var messageCount = item.TryGetProperty("message_count", out var countElement)
             && countElement.ValueKind == JsonValueKind.Number

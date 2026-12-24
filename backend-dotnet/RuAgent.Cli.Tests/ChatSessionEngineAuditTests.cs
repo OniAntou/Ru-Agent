@@ -14,7 +14,6 @@ public sealed class ChatSessionEngineAuditTests
         var view = new PlainChatView(TextWriter.Null, "workspace") { InputText = "late draft" };
         var engine = new ChatSessionEngine(view);
         var admitted = 0;
-        engine.SetTaskCommandHandler((_, _) => Task.CompletedTask); // Match production inspection wiring.
         engine.SetSubmissionSnapshotFactory(line =>
         {
             var snapshot = pending.CreateSnapshot(line, "session", "workspace", "standard", "OpenAI", "model-a", false);

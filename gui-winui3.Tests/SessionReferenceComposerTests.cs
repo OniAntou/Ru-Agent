@@ -50,7 +50,6 @@ public sealed class SessionReferenceComposerTests
         Assert.StartsWith("alpha · ", recent.ContextLine);
         Assert.True(recent.CanAdd);
         Assert.False(recent.AlreadyReferenced);
-        Assert.Equal(1, recent.RowOpacity);
         Assert.Contains("Recent plan", recent.AutomationName);
     }
 
@@ -113,11 +112,10 @@ public sealed class SessionReferenceComposerTests
         var next = full.Single(row => row.SessionId == PlanC);
         Assert.False(next.AlreadyReferenced);
         Assert.False(next.CanAdd);
-        Assert.InRange(next.RowOpacity, 0.0, 0.5);
         Assert.Contains("reference limit reached", next.AutomationName);
         var existing = full.Single(row => row.SessionId == PlanA);
         Assert.True(existing.AlreadyReferenced);
-        Assert.Equal(1, existing.RowOpacity);
+        Assert.DoesNotContain("limit reached", existing.AutomationName);
     }
 
     [Fact]

@@ -64,10 +64,13 @@ conversation, framed as untrusted background, and records that copy with the mes
    mention as typed; clients never receive the copy.
 8. **The desktop composer shows referenced chats as inline title links and composes mentions
    at send time (amended 2026-12-24).** Typing `@` at a word boundary opens a picker of other
-   root chats that have a stored exchange; the composer adds no button. The picker filters by
+   root chats that have a stored exchange; the composer adds no button. The picker is a compact
+   one-line list like the slash menu — title only, no header, quota pill, icon, context line or
+   dimmed rows — with a short key/limit hint in its footer. It filters by
    title or workspace, puts recent chats from the current workspace first, and leaves the
    current chat out. Choosing one replaces the typed `@query` with that chat's title **in the
-   sentence at the caret**, styled as an underlined link. There is no separate reference row,
+   sentence at the caret**, styled as a tinted inline link with a two-pixel accent rule aligned
+   to the text box's border and padding. There is no separate reference row,
    capsule, badge or session id: the user reads and edits the actual message, for example
    `So sánh Kế hoạch ra mắt giúp anh`. Structured spans map each visible title run to its chat
    id; inserting or deleting text around it moves the span, editing through the title detaches
@@ -86,6 +89,11 @@ conversation, framed as untrusted background, and records that copy with the mes
    as a steer. The session menu also gains **Reference in new chat**, which places the title
    link inline at the caret in a fresh draft and sends nothing until the user asks. Prompt
    titles omit canonical mentions so a session is named by the typed question, not by an id.
+   Stored user prompts still carry the canonical mentions for later runs and native
+   continuations, but the desktop transcript renders a known mention as an <c>@</c>-prefixed,
+   underlined chat-title link that opens the source chat, and drops an unknown one with an
+   adjacent space, so reloading a finished run never exposes a raw id. Copy and rail preview
+   keep the readable sentence.
 
 ## Consequences
 

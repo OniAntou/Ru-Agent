@@ -18,15 +18,17 @@ namespace RuApp.Views;
 /// </summary>
 public sealed partial class ChatView
 {
-    private const double SessionReferenceRowHeight = 52;
-    private const double SessionReferenceHeaderEstimate = 58;
+    // The same compact card geometry as the slash menu: one line per chat, no header or badges.
+    private const double SessionReferenceRowHeight = 32;
     private const double SessionReferenceFooterHeight = 30;
-    private const double SessionReferenceListChrome = 8; // border plus the list's bottom padding
+    private const double SessionReferenceListChrome = 12; // border plus the list's top and bottom padding
     private const double SessionReferenceGapAboveComposer = 8;
     private const double SessionReferenceMinWidth = 360;
-    private const int SessionReferenceVisibleRows = 6;
+    private const int SessionReferenceVisibleRows = 7;
 
     private IReadOnlyList<SessionInfo> _sessionReferenceSessions = [];
+    private IReadOnlyDictionary<string, string> _sessionReferenceTitles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    private Task? _sessionReferenceLoadTask;
     private bool _sessionReferenceLoaded;
     private bool _sessionReferenceLoading;
     private bool _sessionReferenceLoadFailed;
@@ -37,6 +39,9 @@ public sealed partial class ChatView
     private bool _replacingComposerText;
     private ScrollViewer? _composerReferenceScrollViewer;
     private bool _composerReferenceLayerQueued;
+
+    /// <summary>Id-to-title map used to render canonical mentions in reloaded history.</summary>
+    private IReadOnlyDictionary<string, string> ReferenceTitles => _sessionReferenceTitles;
 
     /// <summary>A referenced chat's inline title link was clicked; the shell opens that session.</summary>
     public event Action<string>? SessionReferenceOpenRequested;
@@ -282,6 +287,9 @@ public sealed partial class ChatView
 
     private void OnComposerReferenceInputSizeChanged(object sender, SizeChangedEventArgs e) => ScheduleComposerMentionLayerUpdate();
 
+    /// <summary>Conversation text size changes the font metrics the inline segments were measured with.</summary>
+    private void OnComposerReferenceAppearanceChanged(object? sender, EventArgs e) => ScheduleComposerMentionLayerUpdate();
+
     private void ScheduleComposerMentionLayerUpdate()
     {
         if (_scrollingDisposed || _composerReferenceLayerQueued) return;
@@ -294,10 +302,11 @@ public sealed partial class ChatView
     }
 
     /// <summary>
-    /// Paints only the link affordance over the already-visible titles in the text box: a
-    /// hairline underline and a transparent pointer target per wrapped title line. The TextBox
-    /// keeps caret, selection, IME and scrolling; this layer is cleared and re-measured from
-    /// the real character rectangles after an edit, resize or scroll.
+    /// Paints only the link affordance over the already-visible titles in the text box: a soft
+    /// tint and a two-pixel accent rule per wrapped title line, plus a transparent pointer target
+    /// per line. The TextBox keeps caret, selection, IME and scrolling; this layer is cleared and
+    /// re-measured from the real character rectangles after an edit, resize, appearance change or
+    /// scroll.
     /// </summary>
     private void UpdateComposerReferenceLayer()
     {
@@ -312,59 +321,104 @@ public sealed partial class ChatView
         var height = ChatInputTextBox.ActualHeight;
         if (width <= 0 || height <= 0) return;
         layer.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, width, height) };
-        var normal = BrushOf("RuLineBrush");
+        var accent = BrushOf("RuAccentBrush");
+        var hover = BrushOf("RuAccentHoverBrush");
         var danger = BrushOf("RuDangerBrush");
-        var ink = BrushOf("RuInkBrush");
+        var fill = BrushOf("RuMentionFillBrush");
+        var hoverFill = BrushOf("RuMentionHoverFillBrush");
+        var warningFill = BrushOf("RuMentionWarningFillBrush");
         var hitStyle = (Style)Resources["ComposerInlineReferenceHitStyle"];
 
+        var painted = new List<(SessionReferenceInlineView View, double Left, double Right, double Top, double Bottom)>();
         foreach (var view in views)
         {
             if (view.Start < 0 || view.Length <= 0 || view.Start + view.Length > text.Length) continue;
-            var segments = MeasureReferenceSegments(view.Start, view.Length);
-            foreach (var segment in segments)
+            foreach (var segment in MeasureReferenceSegments(view.Start, view.Length))
             {
-                var underline = new Border
-                {
-                    Width = Math.Max(1, segment.Right - segment.Left),
-                    Height = 1,
-                    Background = view.HasWarning ? danger : normal,
-                    IsHitTestVisible = false,
-                };
-                Canvas.SetLeft(underline, segment.Left);
-                Canvas.SetTop(underline, segment.Bottom - 1);
-                layer.Children.Add(underline);
-
-                var hit = new HyperlinkButton
-                {
-                    Style = hitStyle,
-                    Width = Math.Max(1, segment.Right - segment.Left),
-                    Height = segment.Bottom - segment.Top,
-                    Tag = view,
-                    IsTabStop = false,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Top,
-                };
-                ToolTipService.SetToolTip(hit, view.Tooltip);
-                AutomationProperties.SetName(hit, view.CanOpen ? view.OpenAutomationName : $"Reference warning: {view.Tooltip}");
-                hit.Click += OnInlineSessionReferenceClick;
-                hit.PointerEntered += (_, _) => { if (view.CanOpen) underline.Background = ink; };
-                hit.PointerExited += (_, _) => underline.Background = view.HasWarning ? danger : normal;
-                Canvas.SetLeft(hit, segment.Left);
-                Canvas.SetTop(hit, segment.Top);
-                layer.Children.Add(hit);
+                var left = Math.Max(0, segment.Left - 2);
+                var right = Math.Min(width, segment.Right + 2);
+                var top = Math.Max(0, segment.Top - 1);
+                var bottom = Math.Min(height, segment.Bottom + 1);
+                if (right > left && bottom > top) painted.Add((view, left, right, top, bottom));
             }
+        }
+
+        // Highlights first, then rules, then pointer targets: one wrapped line's highlight
+        // can never cover a neighbouring line's underline.
+        var highlights = new Border[painted.Count];
+        var underlines = new Border[painted.Count];
+        for (var index = 0; index < painted.Count; index++)
+        {
+            var (view, left, right, top, bottom) = painted[index];
+            var highlight = new Border
+            {
+                Width = right - left,
+                Height = bottom - top,
+                CornerRadius = UiCornerRadius.MicroPill,
+                Background = view.HasWarning ? warningFill : fill,
+                IsHitTestVisible = false,
+            };
+            Canvas.SetLeft(highlight, left);
+            Canvas.SetTop(highlight, top);
+            highlights[index] = highlight;
+            layer.Children.Add(highlight);
+
+            var underline = new Border
+            {
+                Width = right - left,
+                Height = 2,
+                Background = view.HasWarning ? danger : accent,
+                IsHitTestVisible = false,
+            };
+            Canvas.SetLeft(underline, left);
+            Canvas.SetTop(underline, Math.Min(height - 2, Math.Max(top, bottom - 3)));
+            underlines[index] = underline;
+        }
+        foreach (var underline in underlines) layer.Children.Add(underline);
+
+        for (var index = 0; index < painted.Count; index++)
+        {
+            var (view, left, right, top, bottom) = painted[index];
+            var highlight = highlights[index];
+            var underline = underlines[index];
+            var hit = new HyperlinkButton
+            {
+                Style = hitStyle,
+                Width = right - left,
+                Height = bottom - top,
+                Tag = view,
+                IsTabStop = false,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+            };
+            ToolTipService.SetToolTip(hit, view.Tooltip);
+            AutomationProperties.SetName(hit, view.CanOpen ? view.OpenAutomationName : $"Reference warning: {view.Tooltip}");
+            hit.Click += OnInlineSessionReferenceClick;
+            hit.PointerEntered += (_, _) =>
+            {
+                if (view.HasWarning) return;
+                highlight.Background = hoverFill;
+                underline.Background = hover;
+            };
+            hit.PointerExited += (_, _) =>
+            {
+                highlight.Background = view.HasWarning ? warningFill : fill;
+                underline.Background = view.HasWarning ? danger : accent;
+            };
+            Canvas.SetLeft(hit, left);
+            Canvas.SetTop(hit, top);
+            layer.Children.Add(hit);
         }
     }
 
-    private readonly record struct ReferenceSegment(double Left, double Right, double Top, double Bottom);
-
-    /// <summary>Character rectangles of one title run grouped into contiguous pieces per wrapped line.</summary>
-    private List<ReferenceSegment> MeasureReferenceSegments(int start, int length)
+    /// <summary>Character rectangles of one title run, grouped per wrapped line and aligned to the TextBox.</summary>
+    private List<ReferenceLineSegment> MeasureReferenceSegments(int start, int length)
     {
-        var segments = new List<ReferenceSegment>();
+        var text = ChatInputTextBox.Text ?? string.Empty;
+        var characters = new List<ReferenceCharRect>(length);
         for (var index = start; index < start + length; index++)
         {
-            if (index < 0 || index >= (ChatInputTextBox.Text ?? string.Empty).Length) break;
+            if (index < 0 || index >= text.Length) break;
             Windows.Foundation.Rect leading;
             Windows.Foundation.Rect trailing;
             try
@@ -376,23 +430,19 @@ public sealed partial class ChatView
             {
                 continue;
             }
-            var left = leading.X;
-            var right = trailing.X > left ? trailing.X : leading.X + leading.Width;
-            if (right <= left) continue;
+            var left = Math.Min(leading.X, trailing.X);
+            var right = Math.Max(trailing.X > leading.X ? trailing.X : 0, leading.X + leading.Width);
             var top = Math.Min(leading.Y, trailing.Y);
             var bottom = Math.Max(leading.Y + leading.Height, trailing.Y + trailing.Height);
-            if (segments.Count > 0)
-            {
-                var last = segments[^1];
-                if (Math.Abs(last.Top - top) < 2 && Math.Abs(last.Bottom - bottom) < 2 && left <= last.Right + 1.5)
-                {
-                    segments[^1] = last with { Right = Math.Max(last.Right, right), Bottom = Math.Max(last.Bottom, bottom) };
-                    continue;
-                }
-            }
-            segments.Add(new ReferenceSegment(left, right, top, bottom));
+            characters.Add(new ReferenceCharRect(left, right, top, bottom));
         }
-        return segments;
+
+        // TextBox character rects start at the text content origin, not the control's edge.
+        var originX = ChatInputTextBox.BorderThickness.Left + ChatInputTextBox.Padding.Left;
+        var originY = ChatInputTextBox.BorderThickness.Top + ChatInputTextBox.Padding.Top;
+        return SessionReferenceLayout.Group(characters)
+            .Select(segment => SessionReferenceLayout.Shift(segment, originX, originY))
+            .ToList();
     }
 
     private static Brush BrushOf(string key) => (Brush)Application.Current.Resources[key];
@@ -467,7 +517,6 @@ public sealed partial class ChatView
         var matches = SessionReferenceComposer.Suggest(
             _sessionReferenceSessions, _activeSessionId, _agentWorkspace, trigger.Query, existing, DateTimeOffset.UtcNow);
         bool atLimit = existing.Count >= SessionReferenceText.MaximumReferences;
-        SessionReferenceQuotaText.Text = $"{existing.Count} of {SessionReferenceText.MaximumReferences} referenced";
         SessionReferenceHintText.Text = atLimit
             ? "3-chat limit reached  ·  remove a link to add another"
             : "↑↓ select  ·  Enter or Tab add  ·  Esc close";
@@ -496,11 +545,11 @@ public sealed partial class ChatView
         SessionReferenceCard.Width = Math.Max(InputBorder.ActualWidth, SessionReferenceMinWidth);
         var bodyHeight = matches.Count > 0
             ? visibleRows * SessionReferenceRowHeight + SessionReferenceListChrome
-            : 58;
-        PlaceSessionReferenceCard(SessionReferenceHeaderEstimate + bodyHeight + SessionReferenceFooterHeight + 2);
+            : 46;
+        PlaceSessionReferenceCard(bodyHeight + SessionReferenceFooterHeight + 2);
     }
 
-    /// <summary>How many 52px rows fit above the composer without pushing the card header off-screen.</summary>
+    /// <summary>How many 32px rows fit above the composer without pushing the card off-screen.</summary>
     private int SessionReferencePickerRows()
     {
         if (!VisualTransforms.TryTransformPoint(ChatInputTextBox, this, new Windows.Foundation.Point(0, 0), out var input)
@@ -508,7 +557,7 @@ public sealed partial class ChatView
             return 4;
         var composerTop = input.Y - inset.Y;
         var availableCardHeight = composerTop - SessionReferenceGapAboveComposer - 10;
-        var fixedHeight = SessionReferenceHeaderEstimate + SessionReferenceFooterHeight + SessionReferenceListChrome + 2;
+        var fixedHeight = SessionReferenceFooterHeight + SessionReferenceListChrome + 2;
         var rows = (int)Math.Floor((availableCardHeight - fixedHeight) / SessionReferenceRowHeight);
         return Math.Clamp(rows, 1, SessionReferenceVisibleRows);
     }
@@ -642,22 +691,44 @@ public sealed partial class ChatView
 
     /// <summary>
     /// Reads the root-session listing for titles, workspaces and eligibility. The picker opens
-    /// immediately from the last list (when there is one); this refresh then updates rows and
-    /// resolves inline title placeholders in place. The Host's own resolution stays authoritative
-    /// even if the list is stale.
+    /// immediately from the last list (when there is one); this refresh then updates rows,
+    /// resolves inline title placeholders in place and updates the transcript's title map. The
+    /// Host's own resolution stays authoritative even if the list is stale.
     /// </summary>
-    private void StartSessionReferenceRefresh()
+    private Task StartSessionReferenceRefresh()
     {
-        if (_sessionReferenceLoading) return;
+        if (_sessionReferenceLoadTask is not null) return _sessionReferenceLoadTask;
         if (_apiService is null)
         {
             _sessionReferenceLoadFailed = true;
             ResolveInlineReferenceTitles();
-            return;
+            return Task.CompletedTask;
         }
         _sessionReferenceLoading = true;
         _sessionReferenceLoadFailed = false;
-        _ = LoadSessionReferenceSessionsAsync();
+        _sessionReferenceLoadTask = LoadSessionReferenceSessionsAsync();
+        return _sessionReferenceLoadTask;
+    }
+
+    /// <summary>
+    /// Ensures the id-to-title listing is ready before rebuilding transcript history, so a
+    /// persisted <c>@session:&lt;id&gt;</c> renders as its chat title rather than a raw id.
+    /// </summary>
+    private async Task EnsureSessionReferenceTitlesAsync(CancellationToken cancellationToken)
+    {
+        if (_sessionReferenceLoaded || _sessionReferenceLoadFailed || _apiService is null) return;
+        try
+        {
+            await StartSessionReferenceRefresh().WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            GuiDiagnosticWriter.AppendTraceLine($"[Composer] Session titles for transcript failed: {error.GetType().Name}");
+        }
     }
 
     private async Task LoadSessionReferenceSessionsAsync()
@@ -671,6 +742,12 @@ public sealed partial class ChatView
                 _sessionReferenceSessions = loaded.Sessions
                     .Where(session => !string.IsNullOrWhiteSpace(session.Id))
                     .ToArray();
+                _sessionReferenceTitles = _sessionReferenceSessions
+                    .GroupBy(session => session.Id, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => SessionReferenceSpans.NormalizeTitle(SessionReferenceComposer.TitleOf(group.First())),
+                        StringComparer.OrdinalIgnoreCase);
                 _sessionReferenceLoaded = true;
                 _sessionReferenceLoadFailed = false;
             }
@@ -687,6 +764,7 @@ public sealed partial class ChatView
         finally
         {
             _sessionReferenceLoading = false;
+            _sessionReferenceLoadTask = null;
         }
 
         if (_scrollingDisposed || SessionReferencePopup is null) return;

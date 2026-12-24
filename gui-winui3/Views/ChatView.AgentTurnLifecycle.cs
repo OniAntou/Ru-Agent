@@ -34,6 +34,7 @@ namespace RuApp.Views
             string text,
             List<ImageAttachmentItem>? attachments,
             string? displayUserText,
+            IReadOnlyList<SessionReferencePresentationSpan>? sessionReferences,
             bool addUserMessage,
             Action? onAccepted)
         {
@@ -44,7 +45,7 @@ namespace RuApp.Views
 
             _activeTurnTiming?.MarkRunAccepted();
             StartNewAgentActivityRun();
-            BeginAgentReply(text, attachments, displayUserText, addUserMessage);
+            BeginAgentReply(text, attachments, displayUserText, addUserMessage, sessionReferences);
             ClearComposerStatus();
             JumpToLatestForNewTurn();
             ScrollChatToBottom();
@@ -54,7 +55,8 @@ namespace RuApp.Views
             onAccepted?.Invoke();
         }
 
-        private void BeginAgentReply(string text, List<ImageAttachmentItem>? attachments = null, string? displayUserText = null, bool addUserMessage = true)
+        private void BeginAgentReply(string text, List<ImageAttachmentItem>? attachments = null, string? displayUserText = null,
+            bool addUserMessage = true, IReadOnlyList<SessionReferencePresentationSpan>? sessionReferences = null)
         {
             _activeAgentRunId = null;
             // CurrentRun can request trust before the accepted-turn callback
@@ -77,6 +79,7 @@ namespace RuApp.Views
                     Role = "user",
                     ArrivesLive = true,
                     Content = ChatComposerViewModel.UserMessageContent(displayUserText, text),
+                    SessionReferences = sessionReferences ?? [],
                     SessionId = _activeSessionId,
                     Attachments = attachments != null && attachments.Count > 0
                         ? new ObservableCollection<ImageAttachmentItem>(attachments)

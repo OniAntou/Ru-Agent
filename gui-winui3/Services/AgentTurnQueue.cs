@@ -15,12 +15,14 @@ namespace RuApp.Services;
 /// <param name="Attachments">The attachments that travel with this turn.</param>
 /// <param name="ProviderSelection">The displayed provider/model captured when the turn was queued.</param>
 /// <param name="ReferenceTitles">Titles of chats attached to the turn, for a label when no text was typed; never ids.</param>
+/// <param name="ReferenceSpans">Readable reference title ranges inside <see cref="DisplayText"/> for the sent bubble.</param>
 public sealed record QueuedAgentTurn(
     string Text,
     string DisplayText,
     IReadOnlyList<ImageAttachmentItem> Attachments,
     CreateRunProviderSelection ProviderSelection,
-    IReadOnlyList<string>? ReferenceTitles = null)
+    IReadOnlyList<string>? ReferenceTitles = null,
+    IReadOnlyList<SessionReferencePresentationSpan>? ReferenceSpans = null)
 {
     /// <summary>The single-line chip label.</summary>
     public string Label => AgentTurnQueuePolicy.PreviewLabel(DisplayText, Text, ReferenceTitles);
@@ -118,7 +120,8 @@ public sealed class AgentTurnQueue
         string displayText,
         IReadOnlyList<ImageAttachmentItem>? attachments,
         CreateRunProviderSelection providerSelection,
-        IReadOnlyList<string>? referenceTitles = null)
+        IReadOnlyList<string>? referenceTitles = null,
+        IReadOnlyList<SessionReferencePresentationSpan>? referenceSpans = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(providerSelection);
@@ -130,7 +133,8 @@ public sealed class AgentTurnQueue
             return false;
         }
 
-        Items.Add(new QueuedAgentTurn(text, displayText, carried.ToArray(), providerSelection, referenceTitles?.ToArray()));
+        Items.Add(new QueuedAgentTurn(text, displayText, carried.ToArray(), providerSelection,
+            referenceTitles?.ToArray(), referenceSpans?.ToArray()));
         return true;
     }
 

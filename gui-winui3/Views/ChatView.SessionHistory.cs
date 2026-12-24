@@ -150,6 +150,7 @@ namespace RuApp.Views
             var runId = _activeAgentRunId;
             // The reload compares and carries over the streamed text, so show all of it first.
             FlushPendingReplyText();
+            await EnsureSessionReferenceTitlesAsync(cancellationToken);
             bool OwnsReload() => !_scrollingDisposed && !cancellationToken.IsCancellationRequested
                 && sessionGeneration == _sessionOpenGeneration
                 && string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal)
@@ -253,7 +254,8 @@ namespace RuApp.Views
                         history,
                         replayedRuns,
                         sessionId,
-                        completeHistory: IsCompleteHistory(pages));
+                        completeHistory: IsCompleteHistory(pages),
+                        referenceTitles: ReferenceTitles);
                     if (preserveLiveTurn && runId is not null && AgentActivities.Count > 0)
                     {
                         var current = restored.LastOrDefault(item => item.Role == "assistant"
@@ -672,6 +674,8 @@ namespace RuApp.Views
                 if (!await _apiService.ActivateSessionAsync(sessionId, openToken))
                     throw new InvalidOperationException("Session activation is unavailable.");
                 if (!IsCurrentOpen(generation)) return;
+                await EnsureSessionReferenceTitlesAsync(openToken);
+                if (!IsCurrentOpen(generation)) return;
                 var historyPage = await _apiService.GetSessionHistoryPageAsync(
                     sessionId,
                     cancellationToken: openToken);
@@ -701,7 +705,8 @@ namespace RuApp.Views
                         replayedRuns,
                         sessionId,
                         completeHistory: historyPage.StartIndex == 0
-                            && historyPage.RawMessageCount == historyPage.TotalMessages);
+                            && historyPage.RawMessageCount == historyPage.TotalMessages,
+                        referenceTitles: ReferenceTitles);
                     // No await between clearing the old feed and replacing its rows:
                     // the outgoing transcript remains intact throughout history I/O.
                     ClearAgentActivities();
@@ -1026,6 +1031,11 @@ namespace RuApp.Views
                 // The row's template is realised by now, so its text elements exist and
                 // can take the conversation size.
                 ApplyTranscriptTypography(column);
+                if (column.FindName("UserTextBlock") is MarkdownBlock userText)
+                {
+                    userText.SessionReferenceOpened -= OnBubbleSessionReferenceOpened;
+                    userText.SessionReferenceOpened += OnBubbleSessionReferenceOpened;
+                }
                 if (column.DataContext is ChatMessageItem pending) StartPendingReveal(pending);
                 // A subagent's conversation fills the column its own view caps at the shared
                 // reading width; the main transcript's slot and reserve do not apply.
@@ -1037,6 +1047,8 @@ namespace RuApp.Views
                 LayoutMessageColumn(column);
             }
         }
+
+        private void OnBubbleSessionReferenceOpened(string sessionId) => SessionReferenceOpenRequested?.Invoke(sessionId);
 
         /// <summary>
         /// Sizes the message column before its first arrange. Loaded fires after the

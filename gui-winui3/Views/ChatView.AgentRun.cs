@@ -692,6 +692,7 @@ namespace RuApp.Views
                         expectedSubmission: submission,
                         attachments: attachments,
                         displayUserText: text,
+                        sessionReferences: SessionReferenceDisplay.FromComposerSpans(snapshot.References),
                         onAccepted: onAccepted),
                     () => submittedGeneration == _agentTurnGeneration
                         && string.Equals(_activeSessionId, submittedSessionId, StringComparison.Ordinal)
@@ -911,6 +912,7 @@ namespace RuApp.Views
             bool allowSessionRecovery = true,
             List<ImageAttachmentItem>? attachments = null,
             string? displayUserText = null,
+            IReadOnlyList<SessionReferencePresentationSpan>? sessionReferences = null,
             bool addUserMessage = true,
             Action? onAccepted = null,
             string? fallbackOfRunId = null)
@@ -1015,6 +1017,7 @@ namespace RuApp.Views
                         text,
                         attachments,
                         displayUserText,
+                        sessionReferences,
                         addUserMessage,
                         onAccepted));
                 if (!string.Equals(_activeSessionId, submittedSessionId, StringComparison.Ordinal))

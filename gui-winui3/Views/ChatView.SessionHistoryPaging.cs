@@ -136,7 +136,8 @@ namespace RuApp.Views
                     page.Messages,
                     _historyReplay,
                     sessionId,
-                    completeHistory: false);
+                    completeHistory: false,
+                    referenceTitles: ReferenceTitles);
                 if (!_historyPageCursor.TryPrepend(page, sessionId, generation))
                 {
                     var refreshed = await ReloadSessionHistoryAsync(cancellationToken, preserveLiveTurn: true);

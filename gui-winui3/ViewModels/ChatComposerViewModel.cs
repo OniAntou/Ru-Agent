@@ -361,7 +361,8 @@ public sealed partial class ChatComposerViewModel : ObservableObject
         // mentions there. Its label still comes from the typed text and chat titles, never ids.
         var prompt = SessionReferenceComposer.ComposeHostPrompt(snapshot.RawText, snapshot.References).Trim();
         if (!Queue.TryEnqueue(prompt, snapshot.Text, snapshot.Attachments, providerSelection,
-                snapshot.References.Select(reference => reference.Title).ToArray()))
+                snapshot.References.Select(reference => reference.Title).ToArray(),
+                SessionReferenceDisplay.FromComposerSpans(snapshot.References)))
         {
             _runPanel.ShowLocalStatus(AgentComposerPresentation.QueueFullStatus);
             return false;

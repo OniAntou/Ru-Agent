@@ -755,14 +755,16 @@ Session references add no composer button, no separate references row and no id 
 text. Typing `@` at a word boundary opens the session picker
 (`SessionReferenceComposer.cs`, `ChatView.SessionReferences.cs`): a non-light-dismiss popup,
 like the slash menu, anchored above the composer and sized to the rows that fit above it (at
-most six of up to seven matches, scrollable). The text box keeps focus; arrows move, Enter or
+most seven of up to seven matches, scrollable). It is a compact one-line list showing only each
+chat's title, with no header, quota pill, icon, workspace/time line or dimmed rows; a short
+key/limit hint sits in the footer. The text box keeps focus; arrows move, Enter or
 Tab places the highlighted chat's title, and Escape closes the picker without touching the
 query. The picker offers other root chats only, skips drafts without a stored exchange,
 searches titles and real workspace names rather than display placeholders, and puts recent
 chats from the current workspace first.
 
 Choosing a chat replaces the typed `@query` with its **title inline in the sentence at the
-caret**, underlined in place. For example the draft reads `So sánh Kế hoạch ra mắt giúp anh`
+caret**, tinted and underlined in place. For example the draft reads `So sánh Kế hoạch ra mắt giúp anh`
 with only the session name styled as a link: there is no `Referencing` label, capsule, hover
 detach button or raw id. `SessionReferenceSpan` records the UTF-16 range of each visible title
 and its chat id; `ChatComposerViewModel` adjusts spans with ordinary edits, detaches a
@@ -774,10 +776,12 @@ session-open path. A self, unavailable or fourth distinct chat keeps its visible
 painted as a danger-underlined warning with an explanatory tooltip instead of an active link.
 
 The TextBox remains the real editor and paints the title characters. A separate stretched
-`ComposerReferenceLayer` canvas draws only a hairline underline and transparent
-`HyperlinkButton` pointer targets over the title's measured character rectangles, grouped per
-wrapped line and refreshed on edits, resize and the TextBox's own scroll; the targets expose
-accessible names and tooltips without ids. At send or queue time `ComposeHostPrompt` replaces
+`ComposerReferenceLayer` canvas draws a soft accent tint and a two-pixel accent rule (danger
+tone for warnings) plus transparent `HyperlinkButton` pointer targets over the title's measured
+character rectangles. `SessionReferenceLayout` groups those per-character rectangles into one
+stable segment per wrapped line and shifts them by the TextBox's border and padding; the layer
+is refreshed on edits, resize, appearance changes and the TextBox's own scroll. The targets
+expose accessible names and tooltips without ids. At send or queue time `ComposeHostPrompt` replaces
 each valid title span **in place** with its canonical `@session:<id>` for the Host; it never
 appends or reorders mentions, so a leading explicit `/skill ...` command still begins the
 prompt. The text box and drafts hold only the readable titles. A canonical mention pasted from
@@ -786,9 +790,15 @@ visible text. A known title is used at once; an id whose title is still being lo
 neutral placeholder and then resolves in place to the title or `Chat unavailable`, never the
 raw id. Because a steer is never resolved for references, a message with inline links takes the
 queue path while a run is in hand. The session menu's **Reference in new chat** places the
-title link inline at the caret in a fresh draft. The client never resolves or copies a session:
-the Host still reads the final prompt text and owns every refusal. The terminal UI and SDK keep
-passing the mention as ordinary text.
+title link inline at the caret in a fresh draft. Stored user prompts keep the canonical mentions,
+but `SessionReferenceDisplay` renders a known id as an `@`-prefixed, link-coloured, semibold
+and underlined chat-title link (`@Hello em`) that opens the source chat, and drops an unknown
+one with one adjacent space when rebuilding the transcript, so both the live turn and a reloaded
+run show the same styled reference and never a raw id. Only `UserTextBlock` enables those links;
+assistant Markdown never can. `Content` stays the plain readable sentence for Copy and the rail
+preview, while `StyledContent` supplies the bubble's Markdown link. The client never resolves or copies a
+session: the Host still reads the final prompt text and owns every refusal. The terminal UI and
+SDK keep passing the mention as ordinary text.
 
 Any file can be attached ([ADR 0053](../adr/0053-attachments-reach-the-model-as-paths.md)).
 Small UTF-8 text/code files (at most 8 KiB) are inlined, and an image goes to a model

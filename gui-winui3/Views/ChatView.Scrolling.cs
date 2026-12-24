@@ -366,6 +366,7 @@ namespace RuApp.Views
         {
             _scrollingDisposed = true;
             AppearanceState.Instance.Changed -= OnMessageRailAppearanceChanged;
+            AppearanceState.Instance.Changed -= OnComposerReferenceAppearanceChanged;
             ChatListView.LayoutUpdated -= OnTranscriptLayoutUpdated;
             if (_chatScrollViewer is not null) _chatScrollViewer.ViewChanged -= OnChatScrollViewChanged;
             ChatListView.RemoveHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnTranscriptScrollInput));

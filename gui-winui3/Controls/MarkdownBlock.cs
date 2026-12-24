@@ -1,3 +1,4 @@
+using System.Text;
 using Markdig.Extensions.TaskLists;
 using Markdig.Extensions.Footnotes;
 using Markdig.Extensions.Mathematics;
@@ -45,6 +46,33 @@ namespace RuApp.Controls
             get => (string)GetValue(MarkdownTextProperty);
             set => SetValue(MarkdownTextProperty, value);
         }
+
+        /// <summary>
+        /// Set only on the user's sent bubble: renders <c>ru-session:id</c> links as styled
+        /// references that open the source chat. Model output never enables this.
+        /// </summary>
+        public static readonly DependencyProperty AllowSessionReferenceLinksProperty =
+            DependencyProperty.Register(
+                nameof(AllowSessionReferenceLinks),
+                typeof(bool),
+                typeof(MarkdownBlock),
+                new PropertyMetadata(false, (d, _) =>
+                {
+                    var block = (MarkdownBlock)d;
+                    block._lastRenderedText = null;
+                    block.RenderMarkdown();
+                }));
+
+        public bool AllowSessionReferenceLinks
+        {
+            get => (bool)GetValue(AllowSessionReferenceLinksProperty);
+            set => SetValue(AllowSessionReferenceLinksProperty, value);
+        }
+
+        /// <summary>The user clicked a styled session reference in their own bubble.</summary>
+        public event Action<string>? SessionReferenceOpened;
+
+        internal static string SessionReferenceLinkLabel(LinkInline link) => BlockRenderer.SessionReferenceLinkLabel(link);
 
         public static readonly DependencyProperty IsStreamingProperty =
             DependencyProperty.Register(
@@ -478,7 +506,9 @@ namespace RuApp.Controls
             Action<string>? openLocalLink,
             MarkdownPictureContext? pictures = null,
             List<QuoteSpan>? quotes = null,
-            ReplyWidgets? widgets = null)
+            ReplyWidgets? widgets = null,
+            bool allowSessionReferenceLinks = false,
+            Action<string>? openSessionReference = null)
         {
             /// <summary>Line height tracks the reader's size choice (22px at 14).</summary>
             private double TextLineHeight => LineHeightFor(bodySize);
@@ -851,6 +881,18 @@ namespace RuApp.Controls
                     labelText = link.Url;
                 }
 
+                if (allowSessionReferenceLinks
+                    && link.Url is { } referenceUrl
+                    && referenceUrl.StartsWith(Services.SessionReferenceDisplay.LinkScheme, StringComparison.Ordinal))
+                {
+                    var referenceId = referenceUrl[Services.SessionReferenceDisplay.LinkScheme.Length..];
+                    if (Services.SessionReferenceText.IsCanonicalId(referenceId))
+                    {
+                        AddSessionReferenceLink(target, SessionReferenceLinkLabel(link), referenceId, size, weight, fontFamily);
+                        return;
+                    }
+                }
+
                 var hyperlink = new Hyperlink { Foreground = LinkBrush() };
                 string? destination = !string.IsNullOrEmpty(link.Url) ? link.Url : labelText;
                 if (Uri.TryCreate(destination, UriKind.Absolute, out var uri)
@@ -874,6 +916,72 @@ namespace RuApp.Controls
                     hyperlink.FontWeight = weight.Value;
                 }
 
+                target.Add(hyperlink);
+            }
+
+            /// <summary>
+            /// Visible words of a Markdown link. Markdig stores an inline link's text in its
+            /// child inlines, not in <see cref="LinkInline.Label"/> (which is for reference
+            /// labels), so the bubble must read the children rather than fall back to the URL.
+            /// </summary>
+            public static string SessionReferenceLinkLabel(LinkInline link)
+            {
+                var builder = new StringBuilder();
+                void Walk(ContainerInline container)
+                {
+                    foreach (var inline in container)
+                    {
+                        switch (inline)
+                        {
+                            case LiteralInline literal:
+                                builder.Append(literal.Content.ToString());
+                                break;
+                            case CodeInline code:
+                                builder.Append(code.Content);
+                                break;
+                            case LineBreakInline:
+                                builder.Append(' ');
+                                break;
+                            case HtmlEntityInline entity:
+                                builder.Append(entity.Transcoded.ToString());
+                                break;
+                            case ContainerInline child:
+                                Walk(child);
+                                break;
+                        }
+                    }
+                }
+                Walk(link);
+                return builder.ToString();
+            }
+
+            /// <summary>
+            /// A referenced chat's title inside a sent user bubble: an <c>@</c>-prefixed,
+            /// link-coloured, semibold and underlined mention with a tooltip and click to open
+            /// the source chat. Only the user bubble enables these links; model prose cannot
+            /// mint one.
+            /// </summary>
+            private void AddSessionReferenceLink(InlineCollection target, string label, string sessionId,
+                double size, FontWeight? weight, FontFamily fontFamily)
+            {
+                var linkColor = ThemeBrush("RuInfoBrush", 7, 89, 133);
+                var hyperlink = new Hyperlink
+                {
+                    Foreground = linkColor,
+                    FontWeight = weight ?? FontWeights.SemiBold,
+                    TextDecorations = TextDecorations.Underline,
+                };
+                hyperlink.Inlines.Add(new Run
+                {
+                    Text = "@" + label,
+                    FontSize = size,
+                    FontFamily = fontFamily,
+                    Foreground = linkColor,
+                });
+                ToolTipService.SetToolTip(hyperlink, $"Open referenced chat: {label}");
+                AutomationProperties.SetName(hyperlink, $"Open referenced chat: {label}");
+                var captured = sessionId;
+                hyperlink.Click += (_, _) => openSessionReference?.Invoke(captured);
                 target.Add(hyperlink);
             }
 

@@ -223,11 +223,12 @@ run; the text handoff does not carry it, a native continuation replays it, and a
 copies the failed run's references instead of reading the sources again.
 
 The desktop composer has no dedicated reference button and no separate references row.
-Typing `@` at a word boundary opens a picker of other root chats with a stored exchange; it
-reads the session listing for titles, workspaces and run state, refreshes that listing when it
-opens, filters by title or workspace ignoring case and Vietnamese diacritics, and leads with
-recent chats from the current workspace. Choosing a row replaces the `@query` with that chat's
-title inline at the caret, painted as an ordinary underlined link inside the sentence. No
+Typing `@` at a word boundary opens a compact one-line picker of other root chats with a
+stored exchange (title only, no header, quota pill, icon, context line or dimmed rows, like the
+slash menu); it reads the session listing, refreshes that listing when it opens, filters by
+title or workspace ignoring case and Vietnamese diacritics, and leads with recent chats from
+the current workspace. Choosing a row replaces the `@query` with that chat's title inline at
+the caret, painted as a tinted link with a two-pixel accent rule inside the sentence. No
 capsule, label, badge or session id is shown. The text box holds those visible titles;
 structured `SessionReferenceSpan` entries record each title's range and chat id beside the
 draft text. A link opens its source chat. Typing around it moves its span, editing through the
@@ -243,7 +244,10 @@ visible text; an id still being looked up shows a neutral placeholder, then its 
 warning, never the raw id. While a run is in hand a message with inline references is queued as
 the next turn, because a steer is never parsed for references. The session menu's **Reference
 in new chat** places a title link at the caret in a fresh draft and sends nothing by itself.
-Session titles are derived from the typed text after canonical mentions are removed.
+Session titles are derived from the typed text after canonical mentions are removed. Stored
+user prompts keep those mentions for later runs; the desktop transcript replaces a known mention
+with an `@`-prefixed, underlined chat-title link that opens the source chat and removes an
+unknown one, so live and reloaded history show the same styled reference, never a raw id.
 
 ## Provider usage anchors
 

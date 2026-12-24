@@ -459,6 +459,7 @@ namespace RuApp.Views
             ChatInputTextBox.SelectionChanged += OnChatInputCaretMoved;
             ChatInputTextBox.Loaded += OnComposerReferenceInputLoaded;
             ChatInputTextBox.SizeChanged += OnComposerReferenceInputSizeChanged;
+            AppearanceState.Instance.Changed += OnComposerReferenceAppearanceChanged;
             ChatInputTextBox.LostFocus += OnSlashComposerLostFocus;
             ChatInputTextBox.LostFocus += OnSessionReferenceComposerLostFocus;
 

@@ -281,6 +281,10 @@
             <!-- The fill behind an inline code span in a reply (MarkdownBlock.CodeChips). -->
             <SolidColorBrush x:Key="RuInlineCodeBrush" Color="{ThemeResource RuInkColor}" Opacity="0.1" />
             <SolidColorBrush x:Key="RuInlineCodeEdgeBrush" Color="{ThemeResource RuInkColor}" Opacity="0.12" />
+            <!-- Inline @session titles in the composer: a soft readable tint plus a stronger accent rule. -->
+            <SolidColorBrush x:Key="RuMentionFillBrush" Color="{ThemeResource RuAccentColor}" Opacity="0.10" />
+            <SolidColorBrush x:Key="RuMentionHoverFillBrush" Color="{ThemeResource RuAccentColor}" Opacity="0.18" />
+            <SolidColorBrush x:Key="RuMentionWarningFillBrush" Color="{ThemeResource RuDangerColor}" Opacity="0.12" />
             <SolidColorBrush x:Key="RuAccentBrush" Color="{ThemeResource RuAccentColor}" />
             <SolidColorBrush x:Key="RuAccentSoftBrush" Color="{ThemeResource RuAccentSoftColor}" />
             <SolidColorBrush x:Key="RuAccentHoverBrush" Color="{ThemeResource RuAccentHoverColor}" />

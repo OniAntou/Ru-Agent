@@ -67,7 +67,7 @@ namespace RuApp.Views
                     ChatComposerViewModel.BuildEffectivePrompt(next.Text, next.Attachments), cancellationToken,
                     next.ProviderSelection,
                     attachments: next.Attachments.ToList(), displayUserText: next.DisplayText,
-                    onAccepted: accepted));
+                    sessionReferences: next.ReferenceSpans, onAccepted: accepted));
             }
             catch (Exception exception)
             {

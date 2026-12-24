@@ -132,7 +132,8 @@ internal static class SessionTranscriptBuilder
         IReadOnlyList<SessionHistoryEntry> history,
         IReadOnlyList<SessionRunReplay> runs,
         string? sessionId = null,
-        bool completeHistory = true)
+        bool completeHistory = true,
+        IReadOnlyDictionary<string, string>? referenceTitles = null)
     {
         var byId = runs.ToDictionary(run => run.RunId, StringComparer.Ordinal);
         var projected = SessionHistoryProjection.Project(history.Select(row => (row.Role, row.Content)));
@@ -186,7 +187,16 @@ internal static class SessionTranscriptBuilder
             }
             if (!projected[i].Render) continue;
             var item = Timed(row.Role, row.SourceRunId);
-            item.Content = projected[i].Content;
+            if (row.Role == "user")
+            {
+                var (displayText, spans) = SessionReferenceDisplay.UserMessageWithSpans(projected[i].Content, referenceTitles);
+                item.Content = displayText;
+                item.SessionReferences = spans;
+            }
+            else
+            {
+                item.Content = projected[i].Content;
+            }
             item.SourceMessageIndex = row.MessageIndex ?? i;
             item.SessionId = sessionId;
             if (row.Role == "user") AttachedPromptDisplay.Apply(item);

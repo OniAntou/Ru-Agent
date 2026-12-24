@@ -5,7 +5,7 @@ using RuApp.Models;
 
 namespace RuApp.Services;
 
-/// <summary>One row of the composer's @ picker.</summary>
+/// <summary>One row of the composer's @ picker; only <see cref="Title"/> is drawn, the rest is state and accessibility.</summary>
 public sealed record SessionReferenceCandidate(
     string SessionId,
     string Title,
@@ -13,11 +13,7 @@ public sealed record SessionReferenceCandidate(
     string AutomationName,
     bool AlreadyReferenced,
     bool CanAdd,
-    bool IsRunning)
-{
-    /// <summary>Rows that cannot be added yet stay readable but recede; the footer says why.</summary>
-    public double RowOpacity => CanAdd || AlreadyReferenced ? 1.0 : 0.45;
-}
+    bool IsRunning);
 
 /// <summary>One inline title span as the composer paints it: a link, a lookup, or a warning.</summary>
 public sealed record SessionReferenceInlineView(

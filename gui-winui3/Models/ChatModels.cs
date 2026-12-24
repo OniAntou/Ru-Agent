@@ -77,6 +77,7 @@ namespace RuApp.Models
                 {
                     OnPropertyChanged(nameof(HasText));
                     OnPropertyChanged(nameof(ShowReplyMeta));
+                    OnPropertyChanged(nameof(StyledContent));
                     AutoCollapseCompletedTurn();
                 }
             }

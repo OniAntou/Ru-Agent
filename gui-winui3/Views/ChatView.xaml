@@ -158,7 +158,8 @@
                                 CornerRadius="18,18,6,18" Padding="16,12"
                                 Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                             <controls:MarkdownBlock x:Name="UserTextBlock"
-                                                    MarkdownText="{x:Bind Content, Mode=OneWay}"
+                                                    MarkdownText="{x:Bind StyledContent, Mode=OneWay}"
+                                                    AllowSessionReferenceLinks="True"
                                                     Foreground="{StaticResource RuInkBrush}"
                                                     FontFamily="{StaticResource RuUiFontFamily}" />
                         </Border>
@@ -1627,10 +1628,8 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <!-- Session picker: same raised-card family as the slash menu, anchored above
-                         the composer. The text box keeps focus; the caret's @query narrows the list.
-                         Rows lead with what differs between chats (title, workspace, time, run state),
-                         and the footer carries the keys plus the Host's three-chat bound. -->
+                    <!-- Session picker: the slash menu's compact card, anchored above the composer.
+                         The text box keeps focus; the caret's @query narrows the one-line list. -->
                     <Popup x:Name="SessionReferencePopup" Grid.Row="2" IsLightDismissEnabled="False">
                         <Border x:Name="SessionReferenceCard"
                                 Background="{StaticResource RuSurfaceBrush}"
@@ -1640,37 +1639,9 @@
                                 Translation="0,0,24"
                                 Shadow="{StaticResource RuRaisedShadow}"
                                 SizeChanged="OnSessionReferenceCardSizeChanged">
-                            <Grid RowDefinitions="Auto,Auto,Auto">
-                                <Grid Padding="16,12,14,8" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="Reference a chat"
-                                                   FontFamily="{StaticResource RuUiFontFamily}"
-                                                   FontSize="{StaticResource RuFontSize13}"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{StaticResource RuInkBrush}" />
-                                        <TextBlock Text="Read-only background from its latest Q&amp;A."
-                                                   FontFamily="{StaticResource RuUiFontFamily}"
-                                                   FontSize="{StaticResource RuFontSize11}"
-                                                   Foreground="{StaticResource RuMutedBrush}"
-                                                   TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <Border Grid.Column="1"
-                                            VerticalAlignment="Top"
-                                            Padding="7,3"
-                                            CornerRadius="{StaticResource AppMicroPillCornerRadius}"
-                                            Background="{StaticResource RuBackdropInsetBrush}"
-                                            BorderBrush="{StaticResource RuHairlineBrush}"
-                                            BorderThickness="1">
-                                        <TextBlock x:Name="SessionReferenceQuotaText"
-                                                   Text="0 of 3 referenced"
-                                                   FontFamily="{StaticResource RuUiFontFamily}"
-                                                   FontSize="{StaticResource RuFontSize11}"
-                                                   Foreground="{StaticResource RuMutedBrush}" />
-                                    </Border>
-                                </Grid>
+                            <Grid RowDefinitions="Auto,Auto">
                                 <ListView x:Name="SessionReferenceList"
-                                          Grid.Row="1"
-                                          Padding="6,0,6,6"
+                                          Padding="6,6,6,4"
                                           SelectionMode="Single"
                                           IsItemClickEnabled="True"
                                           ItemClick="OnSessionReferenceClick"
@@ -1683,9 +1654,10 @@
                                     </ListView.Resources>
                                     <ListView.ItemContainerStyle>
                                         <Style TargetType="ListViewItem">
-                                            <Setter Property="MinHeight" Value="52" />
+                                            <Setter Property="MinHeight" Value="32" />
+                                            <Setter Property="Height" Value="32" />
                                             <Setter Property="Margin" Value="0" />
-                                            <Setter Property="Padding" Value="10,6" />
+                                            <Setter Property="Padding" Value="10,0" />
                                             <Setter Property="CornerRadius" Value="{StaticResource AppControlCornerRadius}" />
                                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                             <Setter Property="IsTabStop" Value="False" />
@@ -1693,62 +1665,27 @@
                                     </ListView.ItemContainerStyle>
                                     <ListView.ItemTemplate>
                                         <DataTemplate x:DataType="services:SessionReferenceCandidate">
-                                            <Grid ColumnDefinitions="Auto,*,Auto"
-                                                  ColumnSpacing="12"
-                                                  Opacity="{x:Bind RowOpacity}"
-                                                  AutomationProperties.Name="{x:Bind AutomationName}">
-                                                <Border Width="28" Height="28"
-                                                        CornerRadius="{StaticResource AppControlCornerRadius}"
-                                                        Background="{StaticResource RuBackdropInsetBrush}"
-                                                        BorderBrush="{StaticResource RuHairlineBrush}"
-                                                        BorderThickness="1"
-                                                        VerticalAlignment="Center">
-                                                    <TextBlock Text="@"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"
-                                                               FontFamily="{StaticResource RuMonoFontFamily}"
-                                                               FontSize="{StaticResource RuFontSize13}"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{StaticResource RuAccentBrush}"
-                                                               Margin="0,-2,0,0" />
-                                                </Border>
-                                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{x:Bind Title}"
-                                                               FontFamily="{StaticResource RuUiFontFamily}"
-                                                               FontSize="{StaticResource RuFontSize13}"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{StaticResource RuInkBrush}"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               MaxLines="1" />
-                                                    <TextBlock Text="{x:Bind ContextLine}"
-                                                               FontFamily="{StaticResource RuUiFontFamily}"
-                                                               FontSize="{StaticResource RuFontSize11}"
-                                                               Foreground="{StaticResource RuMutedBrush}"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               MaxLines="1" />
-                                                </StackPanel>
-                                                <FontIcon Grid.Column="2"
-                                                          Glyph="&#xE73E;"
-                                                          FontSize="{StaticResource RuFontSize12}"
-                                                          Foreground="{StaticResource RuAccentBrush}"
-                                                          VerticalAlignment="Center"
-                                                          Visibility="{x:Bind AlreadyReferenced, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                          AutomationProperties.AccessibilityView="Raw" />
-                                            </Grid>
+                                            <TextBlock Text="{x:Bind Title}"
+                                                       FontFamily="{StaticResource RuUiFontFamily}"
+                                                       FontSize="{StaticResource RuFontSize12}"
+                                                       Foreground="{StaticResource RuInkBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxLines="1"
+                                                       AutomationProperties.Name="{x:Bind AutomationName}" />
                                         </DataTemplate>
                                     </ListView.ItemTemplate>
                                 </ListView>
                                 <TextBlock x:Name="SessionReferenceEmptyText"
-                                           Grid.Row="1"
+                                           Grid.Row="0"
                                            Visibility="Collapsed"
-                                           Margin="20,6,20,18"
+                                           Margin="20,14,20,14"
                                            HorizontalAlignment="Center"
                                            TextAlignment="Center"
                                            TextWrapping="Wrap"
                                            FontFamily="{StaticResource RuUiFontFamily}"
                                            FontSize="{StaticResource RuFontSize12}"
                                            Foreground="{StaticResource RuMutedBrush}" />
-                                <Border Grid.Row="2"
+                                <Border Grid.Row="1"
                                         Height="30"
                                         BorderBrush="{StaticResource RuHairlineBrush}"
                                         BorderThickness="0,1,0,0"

@@ -35,7 +35,9 @@ public sealed partial class MarkdownBlock
                 (element, inset) => FitEmbeddedBlock(element, inset, embedded), OpenLocalLink, pictures, quotes,
                 AllowReplyWidgets
                     ? new ReplyWidgets(label => ChoiceSelected?.Invoke(this, new ReplyChoiceEventArgs(label)), () => ChoicesOpen)
-                    : null);
+                    : null,
+                AllowSessionReferenceLinks,
+                id => SessionReferenceOpened?.Invoke(id));
             var paragraphs = renderer.BuildBlocks(document[index], 0).ToArray();
             bool choices = document[index] is FencedCodeBlock { Parent: MarkdownDocument } fence
                 && Services.ReplyChoices.IsChoices(fence.Info);

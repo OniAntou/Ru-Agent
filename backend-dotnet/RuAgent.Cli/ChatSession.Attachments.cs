@@ -229,7 +229,9 @@ public sealed partial class AgentCommands
 
             submissions.Add(attachment);
             RefreshAttachmentLabels();
-            await WriteDiagnosticLineAsync(humanOut, $"attached [{submissions.Count}] {attachment.Label}").ConfigureAwait(false);
+            // The TUI preview already shows pending attachments; no transcript line here.
+            if (!tgMode)
+                await WriteDiagnosticLineAsync(humanOut, $"attached [{submissions.Count}] {attachment.Label}").ConfigureAwait(false);
         }
 
         /// <summary>

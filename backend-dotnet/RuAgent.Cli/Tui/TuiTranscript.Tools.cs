@@ -341,8 +341,7 @@ public sealed partial class TuiTranscript
         {
             UpdateGroupWork(previous, detail);
             presentation.UpdateActivityPresentation(activity.ActivityId, TuiToolRow.ComposePresentation(status,
-                ActionLabel(detail, status), detail.Target, InspectorMetrics(detail), Width,
-                actionColumnWidth: ActivityActionColumnWidth), null);
+                ActionLabel(detail, status), detail.Target, InspectorMetrics(detail), Width), null);
             // A late failure on a row that first settled as a compact success names its reason.
             if (_surface.Writer is ITranscriptToolResultFilter && status == ToolLineStatus.Failed
                 && ToolStatus(previous) == ToolLineStatus.Ok && ResultLine(status, detail.SafeCode) is { } reason)
@@ -635,9 +634,21 @@ public sealed partial class TuiTranscript
             return null;
         }
 
-        return text.ToLowerInvariant() is "failed" or "error" or "tool failed" or "succeeded" or "ok"
-            ? null
-            : text;
+        var lower = text.ToLowerInvariant();
+        if (lower is "failed" or "error" or "tool failed" or "succeeded" or "ok"
+            or "process exit nonzero" or "process failed" or "exit nonzero")
+        {
+            return null;
+        }
+
+        // A bare exit code repeats the failed row's red paint and proposes no next move.
+        if (lower.StartsWith("exit ", StringComparison.Ordinal)
+            && int.TryParse(lower[5..].Trim(), out _))
+        {
+            return null;
+        }
+
+        return text;
     }
 
     private void WriteResultLine(string text)

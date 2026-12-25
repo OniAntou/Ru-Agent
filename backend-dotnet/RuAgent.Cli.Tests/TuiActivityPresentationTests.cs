@@ -13,11 +13,11 @@ public sealed class TuiActivityPresentationTests
     [InlineData(160)]
     public void LayoutStaysWithinViewportAndPreservesMetricsWhenSpaceAllows(int width)
     {
-        var row = new TuiActivityPresentation("⠋", "Reading", "src/very/long/directory/AgentCoordinator.cs", "12.4s · 3 tools", TuiToken.Brand);
+        var row = new TuiActivityPresentation("⠋", "Reading", "src/very/long/directory/AgentCoordinator.cs", "12.4s", TuiToken.Brand);
         var spans = row.Fit(width);
         var text = string.Concat(spans.Select(span => span.Text));
         Assert.True(TuiText.VisibleWidth(text) <= width);
-        if (width >= 40) Assert.EndsWith("12.4s · 3 tools", text);
+        if (width >= 40) Assert.EndsWith("12.4s", text);
         if (width >= 80) Assert.Contains("AgentCoordinator.cs", text);
     }
 
@@ -63,7 +63,8 @@ public sealed class TuiActivityPresentationTests
         using var palette = TuiPalette.PinLevel(TuiColorLevel.None);
         var text = TuiToolRow.Compose(ToolLineStatus.Failed, "bash", new string('x', 200), "exit 1", 40);
         Assert.StartsWith("  ✗ Run", text);
-        Assert.EndsWith("failed · exit 1", text);
+        Assert.DoesNotContain("failed", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("exit 1", text, StringComparison.Ordinal);
         Assert.True(TuiText.VisibleWidth(text) <= 40);
     }
 

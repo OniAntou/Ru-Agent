@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace RuAgent.Cli.Tui;
 
 internal sealed record TranscriptToolRow(ToolLineStatus Status, string Display, string? Target, string? Metrics,
-    int Indent, int ActionColumnWidth);
+    int Indent);
 
 /// <summary>
 /// The inline tool row: the tool display name, its target and right-aligned metrics, indented
@@ -34,10 +34,9 @@ public static class TuiToolRow
             Math.Max(MinWidth, width));
 
     public static TranscriptLine ComposePresentation(
-        ToolLineStatus status, string display, string? target, string? meta, int width, int indent = Indent,
-        int actionColumnWidth = 0)
+        ToolLineStatus status, string display, string? target, string? meta, int width, int indent = Indent)
     {
-        var tool = new TranscriptToolRow(status, display, target, meta, indent, actionColumnWidth);
+        var tool = new TranscriptToolRow(status, display, target, meta, indent);
         return LayoutPresentation(tool, width) with { Tool = tool };
     }
 
@@ -45,7 +44,7 @@ public static class TuiToolRow
     {
         var builder = new TranscriptRunBuilder();
         foreach (var segment in Layout(tool.Status, tool.Display, tool.Target, tool.Metrics, width,
-            tool.Indent, tool.ActionColumnWidth, screen: true))
+            tool.Indent, screen: true))
         {
             builder.Append(segment.Text, segment.Token);
         }
@@ -55,7 +54,7 @@ public static class TuiToolRow
 
     private static IReadOnlyList<(string Text, TuiToken Token)> Layout(
         ToolLineStatus status, string display, string? target, string? meta, int width, int indent,
-        int actionColumnWidth = 0, bool screen = false)
+        bool screen = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(display);
         var w = Math.Max(MinWidth, width);
@@ -80,34 +79,35 @@ public static class TuiToolRow
         var glyphWidth = screen ? 0 : 2;
         var failedRow = screen && status == ToolLineStatus.Failed;
         var label = DisplayLabel(display);
-        var metrics = status == ToolLineStatus.Failed
-            ? string.IsNullOrWhiteSpace(meta) ? "failed" : "failed · " + meta
-            : status == ToolLineStatus.Unknown ? string.IsNullOrWhiteSpace(meta)
-                ? "outcome unavailable" : "outcome unavailable · " + meta
-            : meta ?? string.Empty;
-
-        if (glyphWidth + TuiText.VisibleWidth(label) + TuiText.VisibleWidth(metrics) + 3 > usable)
+        // A failed row is already painted red across its width; repeating "failed" and its
+        // exit code as a suffix added noise without changing what the reader decides.
+        var metrics = status switch
         {
-            // Keep outcome/exit evidence ahead of the shortcut and secondary metrics.
-            var shortcut = metrics.IndexOf(" · ctrl+o", StringComparison.Ordinal);
-            if (shortcut >= 0) metrics = metrics[..shortcut];
-            if (glyphWidth + TuiText.VisibleWidth(label) + TuiText.VisibleWidth(metrics) + 3 > usable)
-            {
-                var metricStart = metrics.StartsWith("failed · ", StringComparison.Ordinal) ? "failed · ".Length : 0;
-                var firstMetric = metrics.IndexOf(" · ", metricStart, StringComparison.Ordinal);
-                if (firstMetric >= 0) metrics = metrics[..firstMetric];
-            }
-            if (glyphWidth + TuiText.VisibleWidth(label) + TuiText.VisibleWidth(metrics) + 3 > usable)
-                metrics = status == ToolLineStatus.Failed ? "failed" : status == ToolLineStatus.Unknown ? "unknown" : string.Empty;
-        }
+            ToolLineStatus.Failed => string.Empty,
+            ToolLineStatus.Unknown => string.IsNullOrWhiteSpace(meta)
+                ? "outcome unavailable"
+                : "outcome unavailable · " + meta,
+            _ => meta ?? string.Empty,
+        };
 
-        var rightWidth = TuiText.VisibleWidth(metrics);
-        var leftRoom = Math.Max(1, usable - rightWidth - (rightWidth > 0 ? 3 : 0));
-        label = TuiText.Truncate(label, Math.Max(1, leftRoom - glyphWidth));
+        var contentWidth = Math.Max(1, usable - glyphWidth);
+        label = TuiText.Truncate(label, contentWidth);
         var labelWidth = TuiText.VisibleWidth(label);
-        var padding = w >= 60 ? Math.Max(0, Math.Min(actionColumnWidth, leftRoom - glyphWidth - 2) - labelWidth) : 0;
-        var used = indentWidth + glyphWidth + TuiText.VisibleWidth(label);
-        used += padding;
+        var remaining = Math.Max(0, contentWidth - labelWidth);
+
+        var targetText = string.IsNullOrWhiteSpace(target) ? null : ChatDisplayText.Sanitize(target, 512);
+        var hasTarget = targetText is not null;
+        var metricsWidth = TuiText.VisibleWidth(metrics);
+        // The target outranks secondary metrics: drop the metrics before eating the target.
+        if (metricsWidth > 0 && remaining < 2 + metricsWidth + (hasTarget ? 6 : 0))
+        {
+            metrics = string.Empty;
+            metricsWidth = 0;
+        }
+        if (metricsWidth > 0)
+        {
+            remaining -= 2 + metricsWidth;
+        }
 
         var segments = new List<(string Text, TuiToken Token)>(8);
         if (indentWidth > 0)
@@ -121,23 +121,22 @@ public static class TuiToolRow
             segments.Add((" ", TuiToken.Line));
         }
 
-        segments.Add((label + new string(' ', padding), failedRow ? TuiToken.Err : TuiToken.Meta));
+        segments.Add((label, failedRow ? TuiToken.Err : TuiToken.Meta));
 
-        var targetRoom = leftRoom - glyphWidth - labelWidth - padding - 2;
-        if (!string.IsNullOrWhiteSpace(target) && targetRoom > 2)
+        var targetRoom = remaining > 2 ? remaining - 2 : 0;
+        if (hasTarget && targetRoom > 2)
         {
-            var clipped = TuiText.MiddleTruncate(ChatDisplayText.Sanitize(target, 512), targetRoom);
+            var clipped = TuiText.MiddleTruncate(targetText!, targetRoom);
             if (clipped.Length > 0)
             {
                 segments.Add(("  ", TuiToken.Line));
                 segments.Add((clipped, failedRow ? TuiToken.Err : screen ? TuiToken.Soft : TuiToken.Ink));
-                used += 2 + TuiText.VisibleWidth(clipped);
             }
         }
 
-        if (rightWidth > 0)
+        if (metricsWidth > 0 && metrics.Length > 0)
         {
-            segments.Add((new string(' ', Math.Max(1, w - used - rightWidth)), TuiToken.Line));
+            segments.Add(("  ", TuiToken.Line));
             if (status == ToolLineStatus.Failed) segments.Add((metrics, TuiToken.Err));
             else if (screen) AddScreenMetrics(segments, metrics);
             else segments.Add((metrics, TuiToken.Meta));

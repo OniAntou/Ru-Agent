@@ -24,7 +24,7 @@ public sealed class TuiActivityFlowTests
     [Theory]
     [InlineData(0, AgentActivityState.Completed)]
     [InlineData(2, AgentActivityState.Failed)]
-    public void Command_result_reports_actual_exit_code_inline_without_an_inspector(int exit, AgentActivityState state)
+    public void Command_result_reports_no_exit_code_inline_without_an_inspector(int exit, AgentActivityState state)
     {
         var (renderer, view) = Create();
         var command = "dotnet test " + new string('a', 180) + " --filter SessionTests";
@@ -32,12 +32,13 @@ public sealed class TuiActivityFlowTests
         { Detail = command, ExitCode = exit, SafeCode = exit == 0 ? "succeeded" : "process_failed" });
         Settle(renderer);
 
-        Assert.Equal(state == AgentActivityState.Failed,
-            view.Activities["command"].Text.Contains($"exit {exit}", StringComparison.Ordinal));
+        var row = view.Activities["command"];
+        Assert.DoesNotContain($"exit {exit}", row.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("failed", row.Text, StringComparison.Ordinal);
         Assert.Empty(view.Details["command"]);
         if (state == AgentActivityState.Failed)
         {
-            Assert.Contains("failed", view.Activities["command"].Text);
+            Assert.Contains(row.Runs, run => run.Text.Trim().Length > 0 && run.Token == TuiToken.Err);
         }
     }
 
@@ -55,7 +56,8 @@ public sealed class TuiActivityFlowTests
         Assert.Contains("Edited", view.Activities["ok"].Text);
         Assert.Contains("+12", view.Activities["ok"].Text);
         Assert.DoesNotContain("Edited", view.Activities["bad"].Text);
-        Assert.Contains("failed", view.Activities["bad"].Text);
+        Assert.DoesNotContain("failed", view.Activities["bad"].Text, StringComparison.Ordinal);
+        Assert.Contains(view.Activities["bad"].Runs, run => run.Text.Trim().Length > 0 && run.Token == TuiToken.Err);
         Assert.Contains(view.Rows, row => row.Text.Contains("permission", StringComparison.Ordinal));
         Assert.Empty(view.Details["bad"]);
     }
@@ -74,7 +76,8 @@ public sealed class TuiActivityFlowTests
 
         Assert.Single(view.Activities);
         Assert.Equal(1, renderer.Transcript.ToolsSettled);
-        Assert.Contains("exit 1", view.Activities["command"].Text);
+        Assert.DoesNotContain("exit 1", view.Activities["command"].Text, StringComparison.Ordinal);
+        Assert.Contains(view.Activities["command"].Runs, run => run.Text.Trim().Length > 0 && run.Token == TuiToken.Err);
         Assert.Empty(view.Details["command"]);
     }
 
@@ -137,13 +140,14 @@ public sealed class TuiActivityFlowTests
     }
 
     [Fact]
-    public void A_narrow_failed_command_prioritizes_exit_code_over_secondary_metrics()
+    public void A_narrow_failed_command_keeps_the_red_row_without_an_exit_suffix()
     {
         var row = TuiToolRow.ComposePresentation(ToolLineStatus.Failed, "Run", "dotnet test",
             "exit 2 · 12 lines · 1.2s", 40);
-        Assert.Contains("failed", row.Text);
-        Assert.Contains("exit 2", row.Text);
+        Assert.Equal("  Run  dotnet test", row.Text);
         Assert.True(TuiText.VisibleWidth(row.Text) <= 40);
+        Assert.All(row.Runs.Where(run => run.Text.Trim().Length > 0),
+            run => Assert.Equal(TuiToken.Err, run.Token));
     }
 
     [Fact]
@@ -189,7 +193,7 @@ public sealed class TuiActivityFlowTests
     [Theory]
     [InlineData(80)]
     [InlineData(120)]
-    public void Common_actions_align_their_targets_and_do_not_wrap(int width)
+    public void Common_actions_keep_targets_close_and_do_not_wrap(int width)
     {
         var (renderer, view) = Create();
         renderer.Width = width;
@@ -197,13 +201,13 @@ public sealed class TuiActivityFlowTests
         Settle(renderer);
         renderer.Transcript.ApplyActivity(Activity("edit", AgentActivityKind.Edit, "Edit") with { FileName = "second.cs" });
         Settle(renderer, 2);
-        Assert.Equal(view.Activities["read"].Text.IndexOf("first.cs", StringComparison.Ordinal),
-            view.Activities["edit"].Text.IndexOf("second.cs", StringComparison.Ordinal));
+        Assert.StartsWith("  Read  first.cs", view.Activities["read"].Text, StringComparison.Ordinal);
+        Assert.StartsWith("  Edited  second.cs", view.Activities["edit"].Text, StringComparison.Ordinal);
         Assert.All(view.Activities.Values, row => Assert.True(TuiText.VisibleWidth(row.Text) <= width));
     }
 
     [Fact]
-    public void A_live_action_and_its_finished_row_keep_the_target_in_the_same_column()
+    public void A_live_action_and_its_finished_row_keep_the_target_right_after_the_verb()
     {
         var (renderer, view) = Create();
         var activity = Activity("read", AgentActivityKind.Explore, "Read", AgentActivityState.Started) with { FileName = "src/Session.cs" };
@@ -211,8 +215,8 @@ public sealed class TuiActivityFlowTests
         var live = string.Concat(renderer.PresentActivity(120).Fit(120).Select(span => span.Text));
         renderer.Transcript.ApplyActivity(activity with { State = AgentActivityState.Completed, SafeCode = "succeeded" });
         Settle(renderer);
-        Assert.Equal(live.IndexOf("src/Session.cs", StringComparison.Ordinal),
-            view.Activities["read"].Text.IndexOf("src/Session.cs", StringComparison.Ordinal));
+        Assert.Contains("Reading  src/Session.cs", live, StringComparison.Ordinal);
+        Assert.StartsWith("  Read  src/Session.cs", view.Activities["read"].Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -291,7 +295,8 @@ public sealed class TuiActivityFlowTests
         { Detail = "sleep 999", SafeCode = "timeout_exceeds_hard_max" });
         Settle(renderer, 2);
 
-        Assert.Contains("exit 1", view.Activities["exit"].Text);
+        Assert.StartsWith("  Run  dotnet test", view.Activities["exit"].Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("exit 1", view.Activities["exit"].Text, StringComparison.Ordinal);
         Assert.DoesNotContain(view.Rows, row => row.Text.Contains("process exit nonzero"));
         Assert.Contains(view.Rows, row => row.Text.Contains("timeout exceeds hard max"));
     }

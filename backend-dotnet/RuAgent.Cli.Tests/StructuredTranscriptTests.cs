@@ -264,10 +264,10 @@ public sealed class StructuredTranscriptTests
     }
 
     [Theory]
-    [InlineData(ToolLineStatus.Ok, 60, "  Read  folder/README.md                          18 matches")]
-    [InlineData(ToolLineStatus.Ok, 44, "  Read  folder/README.md          18 matches")]
-    [InlineData(ToolLineStatus.Failed, 60, "  Read  folder/README.md                 failed · 18 matches")]
-    public void Native_tool_layout_keeps_name_target_and_right_aligned_metrics(ToolLineStatus status, int width, string expected) =>
+    [InlineData(ToolLineStatus.Ok, 60, "  Read  folder/README.md  18 matches")]
+    [InlineData(ToolLineStatus.Ok, 44, "  Read  folder/README.md  18 matches")]
+    [InlineData(ToolLineStatus.Failed, 60, "  Read  folder/README.md")]
+    public void Native_tool_layout_keeps_name_target_and_inline_metrics(ToolLineStatus status, int width, string expected) =>
         Assert.Equal(expected, TuiToolRow.ComposePresentation(status, "Read", "folder/README.md", "18 matches", width).Text);
 
     [Fact]

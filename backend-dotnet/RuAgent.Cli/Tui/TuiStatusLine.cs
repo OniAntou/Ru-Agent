@@ -96,7 +96,6 @@ public sealed class TuiStatusLine
         var metrics = new List<string>();
         if (IsWorking || _elapsedSeconds > 0)
             metrics.Add(FormatElapsed(_elapsedSeconds));
-        if (_tools > 0 && width >= 64) metrics.Add(_tools == 1 ? "1 tool" : $"{_tools} tools");
         var target = _state == TuiRunState.Tool ? _activityTarget
             : _state == TuiRunState.Retrying ? _activityTarget ?? _detail
             : _state is TuiRunState.WaitingTrust or TuiRunState.Paused or TuiRunState.Idle ? _detail : null;

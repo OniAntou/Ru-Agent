@@ -98,14 +98,17 @@ footer counts all tools and successful edits. This applies to live and replayed 
 without changing stored evidence. Common actions align their targets in a shared column on wide terminals;
 narrow terminals reclaim that space. These rows use neutral action names and explicit
 outcomes rather than claiming an edit succeeded. Units follow the actual tool:
-read counts are lines, search counts are matches, and terminal exit codes appear
-only when supplied by typed activity metadata. Exit/failure evidence takes priority
-when space is limited.
+read counts are lines and search counts are matches. A failed row drops the `failed`
+and exit-code suffix entirely: the row is red across its width, and only a concrete
+reason (such as permission denied) keeps its result line. Targets and bounded metrics
+follow the verb inline with two separating spaces instead of a fixed action column or
+a right-edge metric flush.
 
 A native tool row is self-contained: display name, target, and bounded metrics stay
 inline, and the row keeps no hidden inspector. The screen draws no state glyph: a
 success is quiet text (added lines green, removed lines red, no `exit 0` and no
-sub-second duration) and a failed row is red across its whole width. Append-only
+sub-second duration) and a failed row is red across its whole width with no
+`failed`/exit suffix. Append-only
 output keeps its leading glyph. Diffs are bounded and the overflow is summarized as a
 line count rather than hidden behind a key. Late metadata updates a row in place by activity identity,
 preserving semantic colors: a late success settles an unknown row into its compact form,
@@ -116,7 +119,8 @@ history from stale updates.
 
 A command row names the script's first real statement, skipping preference, encoding,
 environment and location setup, and counts the remaining statements (`(+3 more)`). A
-failed row's reason line is omitted when it only repeats the exit code. A status row
+failed row's reason line is omitted when it only repeats a bare exit code or generic
+failure word. A status row
 that only reports `ok`, or a bare lifecycle code such as `in_progress`, is hidden, as in
 the Desktop feed; a known code is worded (`started a subagent`) and a code with no
 wording earns no row. A failed status always shows, worded from its code when it has no
@@ -128,17 +132,19 @@ step streams rather than under it: `Thought 31.0s`, `Thought briefly` under a se
 `Thought stopped` when the step fails. A settled thought with reasoning text brightens under the pointer
 and opens or closes that text on a click; there is no key for it. A thought with no text
 takes no row. A plain output surface cannot rewrite a row, so it keeps the completion-only
-form and announces only thoughts of at least one second. Metrics stay right-aligned to the
-terminal's edge, and a duration of an hour or more reads `1h 50m`. A completed turn's
+form and announces only thoughts of at least one second. Metrics sit inline after the
+verb and target rather than right-aligned to the terminal's edge, and a duration of an
+hour or more reads `1h 50m`. A completed turn's
 footer on a screen is its duration alone (`2m13s`), printed only for a turn of five seconds
 or more: no tool, edit or failure counts and no generation speed. A cancelled turn ends in
 a plain `cancelled · 4.2s` note, not a failure mark, and a failure with no cataloged cause
 prints its title and the way forward without a filler sentence. The header meter reads the
 context share as a whole percentage (`24%`, or `<1%`). Plain output keeps its fuller footer. A discovery row's
 count lives in the metrics column only. Unknown outcomes stay explicit; run completion
-never proves tool success. The live row distinguishes waiting for the model,
-provider-reported thinking, response streaming, tool execution, compaction and
-tool/request retry. Approval, trust and parked states keep their nonspinning
+never proves tool success. The native live row shows elapsed time alone (the cumulative
+tool counter is gone there; plain output keeps its fuller counters) and distinguishes
+waiting for the model, provider-reported thinking, response streaming, tool execution,
+compaction and tool/request retry. Approval, trust and parked states keep their nonspinning
 presentation. This adds no animation timer, Host protocol or execution authority.
 Line/JSON adapters retain their output ownership and plain tool layout.
 

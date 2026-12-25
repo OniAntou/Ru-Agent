@@ -37,11 +37,11 @@ public sealed class TuiToolRowTests
     {
         using (TuiPalette.PinLevel(TuiColorLevel.TrueColor))
         {
-            var row = TuiToolRow.Compose(ToolLineStatus.Failed, "Edit", "app.cs", null, 60);
+            var row = TuiToolRow.Compose(ToolLineStatus.Failed, "Edit", "app.cs", "exit 1", 60);
 
             Assert.Contains(TuiPalette.Code(TuiToken.Err), row);
-            Assert.Contains("  ✗ Edit  app.cs", TuiText.Strip(row), StringComparison.Ordinal);
-            Assert.EndsWith("failed", TuiText.Strip(row), StringComparison.Ordinal);
+            Assert.Equal("  ✗ Edit  app.cs", TuiText.Strip(row));
+            Assert.DoesNotContain("failed", TuiText.Strip(row), StringComparison.Ordinal);
         }
     }
 

@@ -32,7 +32,10 @@ public sealed class TuiFeedContinuityTests
             renderer.Transcript.ApplyActivity(activity with { State = state, DurationMs = 120 });
             var settled = Assert.Single(window.Transcript.Lines, row => row.Style == TranscriptStyle.Tool && row.Text.StartsWith("  Read", StringComparison.Ordinal));
             Assert.DoesNotContain("outcome unavailable", settled.Text);
-            Assert.Equal(state == AgentActivityState.Failed, settled.Text.Contains("failed", StringComparison.Ordinal));
+            Assert.DoesNotContain("failed", settled.Text, StringComparison.Ordinal);
+            Assert.Equal(state == AgentActivityState.Failed,
+                settled.Spans?.Any(span => span.Text.Trim().Length > 0
+                    && span.Attr.Foreground == TgPalette.ToColor(TuiToken.Err)) == true);
             Assert.Contains(window.Transcript.Lines, row => row.Text == "Here is the result.");
             Assert.Equal(1, renderer.Transcript.ToolsSettled);
             app.RequestStop();

@@ -105,7 +105,7 @@ public sealed class TgTranscriptWrapCacheTests
         {
             view.Frame = new Rectangle(0, 0, width, 12);
             var row = Assert.Single(view.WrappedLines, entry => entry.Style == TranscriptStyle.Tool);
-            Assert.Equal(width, TuiText.VisibleWidth(row.Text));
+            Assert.True(TuiText.VisibleWidth(row.Text) <= width);
             Assert.EndsWith("2.5s", row.Text);
             if (width == 160) Assert.Contains(tool.FileName!, row.Text);
         }

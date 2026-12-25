@@ -72,7 +72,8 @@ public sealed partial class StructuredTranscriptWorkflowTests
                 var row = Assert.Single(ui.View.Lines, line => line.Style == TranscriptStyle.Tool);
                 Assert.True(TuiText.VisibleWidth(row.Text) <= 40);
                 Assert.Equal(row.Text, string.Concat(row.Spans!.Select(span => span.Text)));
-                Assert.Contains("exit 1", row.Text);
+                Assert.DoesNotContain("exit 1", row.Text, StringComparison.Ordinal);
+                Assert.DoesNotContain("failed", row.Text, StringComparison.Ordinal);
                 Assert.Empty(ui.View.CollapsedRows);
             });
         });

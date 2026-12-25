@@ -77,8 +77,10 @@ public sealed partial class StructuredTranscriptWorkflowTests
             {
                 var row = Assert.Single(ui.View.Lines, row => row.Style == TranscriptStyle.Tool);
                 Assert.Contains("dotnet test", row.Text);
-                Assert.Contains("exit 1", row.Text);
-                Assert.Contains("failed", row.Text);
+                Assert.DoesNotContain("exit 1", row.Text, StringComparison.Ordinal);
+                Assert.DoesNotContain("failed", row.Text, StringComparison.Ordinal);
+                Assert.Contains(row.Spans!, span => span.Text.Trim().Length > 0
+                    && span.Attr.Foreground == TgPalette.ToColor(TuiToken.Err));
                 AssertDurationFooter(ui.View.Lines);
             });
         });
@@ -125,7 +127,7 @@ public sealed partial class StructuredTranscriptWorkflowTests
                 var row = Assert.Single(ui.View.Lines, row => row.Style == TranscriptStyle.Tool);
                 Assert.Contains(row.Spans!, span => span.Attr.Foreground == TgPalette.ToColor(TuiToken.Err));
                 Assert.Contains(ui.View.Lines, row => row.Text.Contains("verification failed", StringComparison.Ordinal));
-                Assert.Contains("failed", row.Text);
+                Assert.DoesNotContain("failed", row.Text, StringComparison.Ordinal);
             });
         });
 
@@ -146,7 +148,9 @@ public sealed partial class StructuredTranscriptWorkflowTests
                 Assert.Contains("success.cs", rows[0].Text);
                 Assert.Contains("failure.cs", rows[1].Text);
                 Assert.Contains(ui.View.Lines, row => row.Text == "Saved answer.");
-                Assert.Contains("failed", rows[1].Text);
+                Assert.DoesNotContain("failed", rows[1].Text, StringComparison.Ordinal);
+                Assert.Contains(rows[1].Spans!, span => span.Text.Trim().Length > 0
+                    && span.Attr.Foreground == TgPalette.ToColor(TuiToken.Err));
                 AssertDurationFooter(ui.View.Lines);
             });
         });

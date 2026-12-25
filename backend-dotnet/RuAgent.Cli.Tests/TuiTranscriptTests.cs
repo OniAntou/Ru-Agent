@@ -694,7 +694,7 @@ public sealed class TuiTranscriptTests
     }
 
     [Fact]
-    public void FailedToolShowsItsSafeResultLine()
+    public void FailedToolDoesNotPrintABareExitCodeResultLine()
     {
         var (transcript, output) = Create();
         transcript.BeginTurn();
@@ -703,7 +703,10 @@ public sealed class TuiTranscriptTests
         transcript.ApplyDurable(Durable("tool.execution_completed", "failed", "exit_1"));
         transcript.EndTurn(TuiTurnOutcome.Completed, null);
 
-        Assert.Contains("└ exit 1", TuiText.Strip(output.ToString()), StringComparison.Ordinal);
+        var text = TuiText.Strip(output.ToString());
+        Assert.Contains("✗ Run", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("└", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("exit 1", text, StringComparison.Ordinal);
     }
 
     [Fact]

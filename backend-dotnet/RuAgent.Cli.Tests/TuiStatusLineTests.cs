@@ -135,6 +135,22 @@ public sealed class TuiStatusLineTests
     }
 
     [Fact]
+    public void Presentation_KeepsOnlyElapsedAndDropsTheToolCounter()
+    {
+        var status = Create();
+        status.SetState(TuiRunState.Tool);
+        status.SetActivity("reading", "app.cs");
+        status.SetElapsed(12.4);
+        status.SetCounters(12_400, 3);
+
+        var phase = status.Presentation(120);
+
+        Assert.Equal("12.4s", phase.Metrics);
+        Assert.DoesNotContain("3 tools", string.Join(string.Empty,
+            phase.Fit(120).Select(span => span.Text)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Compose_ToolStateShowsTheActivityLabel()
     {
         var status = Create();

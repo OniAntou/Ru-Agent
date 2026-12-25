@@ -5,7 +5,6 @@ namespace RuAgent.Cli.Tui;
 
 public sealed partial class TuiTranscript
 {
-    private const int ActivityActionColumnWidth = TuiActivityPresentation.ActionColumnWidth;
     private sealed record ToolDetail(
         string ActivityId, AgentActivityState State, string Verb, string LiveVerb,
         string? Display, string? Target, int? Count, int? Added, int? Removed, int? DurationMs,
@@ -73,8 +72,7 @@ public sealed partial class TuiTranscript
         // it will show inline; it no longer opens an inspector block, and it must not
         // suppress the footer hint for reasoning retained earlier in the turn.
         SeparateBlock(TranscriptBlock.Tool);
-        var row = TuiToolRow.ComposePresentation(status, ActionLabel(detail, status), target, InspectorMetrics(detail), Width,
-            actionColumnWidth: ActivityActionColumnWidth);
+        var row = TuiToolRow.ComposePresentation(status, ActionLabel(detail, status), target, InspectorMetrics(detail), Width);
         if (detail is null) _surface.AppendPresentation(row);
         else
         {

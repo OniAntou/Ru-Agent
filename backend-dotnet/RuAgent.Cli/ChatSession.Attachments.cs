@@ -119,13 +119,10 @@ public sealed partial class AgentCommands
                         $"model_vision_unsupported: {activeModel} may not read images; switch to a vision model with /model").ConfigureAwait(false);
                 }
 
-                var attachedMessage = $"attached [{submissions.Count}] {attachment.Label}";
-                if (tgMode)
-                {
-                    ShowPasteFeedback(attachedMessage, false);
-                }
-
-                await WriteDiagnosticLineAsync(humanOut, attachedMessage).ConfigureAwait(false);
+                // The composer preview already shows pending images; printing an
+                // "attached [n]" line on every paste only cluttered the TUI transcript.
+                if (!tgMode)
+                    await WriteDiagnosticLineAsync(humanOut, $"attached [{submissions.Count}] {attachment.Label}").ConfigureAwait(false);
             }
             finally
             {

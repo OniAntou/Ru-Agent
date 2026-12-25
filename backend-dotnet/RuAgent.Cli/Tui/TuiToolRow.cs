@@ -121,7 +121,7 @@ public static class TuiToolRow
             segments.Add((" ", TuiToken.Line));
         }
 
-        segments.Add((label + new string(' ', padding), failedRow ? TuiToken.Err : TuiToken.Meta));
+        segments.Add((label + new string(' ', padding), failedRow ? TuiToken.Err : screen ? TuiToken.Brand2 : TuiToken.Meta));
 
         var targetRoom = leftRoom - glyphWidth - labelWidth - padding - 2;
         if (!string.IsNullOrWhiteSpace(target) && targetRoom > 2)
@@ -152,15 +152,15 @@ public static class TuiToolRow
         var diff = Regex.Match(metrics, @"(\+\d+) (\u2212\d+)");
         if (!diff.Success)
         {
-            segments.Add((metrics, TuiToken.Meta));
+            segments.Add((metrics, TuiToken.Brand));
             return;
         }
 
-        if (diff.Index > 0) segments.Add((metrics[..diff.Index], TuiToken.Meta));
+        if (diff.Index > 0) segments.Add((metrics[..diff.Index], TuiToken.Brand));
         segments.Add((diff.Groups[1].Value, TuiToken.Ok));
-        segments.Add((" ", TuiToken.Meta));
+        segments.Add((" ", TuiToken.Brand));
         segments.Add((diff.Groups[2].Value, TuiToken.Err));
-        if (diff.Index + diff.Length < metrics.Length) segments.Add((metrics[(diff.Index + diff.Length)..], TuiToken.Meta));
+        if (diff.Index + diff.Length < metrics.Length) segments.Add((metrics[(diff.Index + diff.Length)..], TuiToken.Brand));
     }
 
     /// <summary>Icon for a provider tool display name (OpenCode's glyph vocabulary).</summary>

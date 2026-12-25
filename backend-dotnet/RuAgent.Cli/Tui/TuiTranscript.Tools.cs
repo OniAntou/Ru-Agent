@@ -222,10 +222,14 @@ public sealed partial class TuiTranscript
     {
         if (_surface.Presentation is null || !_thinkingRows.Add(activity.ActivityId)) return;
         SeparateBlock(TranscriptBlock.Thought);
+        // The live row already names this phase "Thinking" with its spinner and elapsed
+        // clock. Keep the opening placeholder hidden so the transcript does not stack a
+        // second plain "Thinking" line above it; on settlement this row is replaced in
+        // place with the timed "Thought ..." above the answer it introduced.
         var row = new TranscriptRunBuilder()
             .Append("  ")
             .Append("Thinking", TuiToken.Meta)
-            .Line(TranscriptRole.Meta);
+            .Line(TranscriptRole.Meta) with { Hidden = true };
         _surface.AppendActivityPresentation(activity.ActivityId, row, null);
     }
 

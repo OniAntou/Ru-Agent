@@ -964,8 +964,8 @@ public sealed partial class TgTranscriptView : View
     private static Terminal.Gui.Drawing.Attribute StyleAttribute(TranscriptStyle style) => style switch
     {
         TranscriptStyle.User => TgPalette.Attr(TuiToken.Ink, TuiPalette.ElementRgb()),
-        TranscriptStyle.Tool => TgPalette.Attr(TuiToken.Brand2),
-        TranscriptStyle.Meta => TgPalette.Attr(TuiToken.Brand2),
+        TranscriptStyle.Tool => TgPalette.Attr(TuiToken.Meta),
+        TranscriptStyle.Meta => TgPalette.Attr(TuiToken.Meta),
         TranscriptStyle.Error => TgPalette.Attr(TuiToken.Err),
         _ => TgPalette.Attr(TuiToken.Ink),
     };

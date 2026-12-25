@@ -626,7 +626,7 @@ public sealed partial class TuiTranscript
                 break;
             case TuiTurnOutcome.Cancelled:
                 WriteLines(
-                    TuiPalette.Paint($"  cancelled · {TuiStatusLine.FormatElapsed(seconds)}", TuiToken.Brand));
+                    TuiPalette.Paint($"  cancelled · {TuiStatusLine.FormatElapsed(seconds)}", TuiToken.Meta));
                 break;
             default:
                 _surface.WriteBlock(ComposeFailure(seconds, errorCode ?? _terminalCode ?? "run_failed"));
@@ -672,7 +672,7 @@ public sealed partial class TuiTranscript
         }
 
         return TuiPalette.Paint("  ✓ ", TuiToken.Ok)
-            + TuiPalette.Paint(string.Join(" · ", parts), TuiToken.Brand);
+            + TuiPalette.Paint(string.Join(" · ", parts), TuiToken.Meta);
     }
 
     /// <summary>Failure card: title plus cause and fix lines from the shared failure catalog.</summary>
@@ -688,7 +688,7 @@ public sealed partial class TuiTranscript
         var lines = new List<string>(3)
         {
             TuiPalette.Paint("  ✗ ", TuiToken.Err)
-            + TuiPalette.Paint($"{TuiStatusLine.FormatElapsed(seconds)} · ", TuiToken.Brand)
+            + TuiPalette.Paint($"{TuiStatusLine.FormatElapsed(seconds)} · ", TuiToken.Meta)
             + TuiPalette.Paint(info.Title, TuiToken.Err),
         };
         if (info.Cause.Length > 0) lines.Add(TuiPalette.Paint("    " + info.Cause, TuiToken.Line));

@@ -41,7 +41,7 @@ public sealed record TuiActivityPresentation(
             spans.Add(new(glyph, Tone));
             if (head.Length > glyph.Length)
             {
-                spans.Add(new(head[glyph.Length..], TuiToken.Brand2));
+                spans.Add(new(head[glyph.Length..], TuiToken.Meta));
             }
         }
         else
@@ -64,7 +64,7 @@ public sealed record TuiActivityPresentation(
         if (rightWidth > 0)
         {
             spans.Add(new(new string(' ', Math.Max(1, w - used - rightWidth)), TuiToken.Line));
-            spans.Add(new(metrics, TuiToken.Brand));
+            spans.Add(new(metrics, TuiToken.Meta));
         }
 
         return spans;

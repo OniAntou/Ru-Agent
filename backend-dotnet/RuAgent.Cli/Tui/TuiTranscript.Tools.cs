@@ -258,7 +258,7 @@ public sealed partial class TuiTranscript
             var details = ReasoningLines(activity.Detail);
             var row = new TranscriptRunBuilder()
                 .Append("  ")
-                .Append(text, failed ? TuiToken.Err : TuiToken.Brand2)
+                .Append(text, failed ? TuiToken.Err : TuiToken.Meta)
                 .Line(TranscriptRole.Meta) with { Hidden = details.Length == 0 && !failed };
             if (opened) presentation.UpdateActivityPresentation(activity.ActivityId, row, details);
             else if (details.Length > 0)

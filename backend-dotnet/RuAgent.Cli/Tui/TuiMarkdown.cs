@@ -146,7 +146,7 @@ public sealed partial class TuiMarkdown
             _codeLine++;
             if (HighlightCode)
             {
-                return TuiCodeHighlight.RenderLine(line, _codeLine, width, TuiPalette.Level);
+                return TuiCodeHighlight.RenderLine(line, _codeLine, width, TuiPalette.Level, _fenceLanguage);
             }
 
             return [CodeRow(line, width)];

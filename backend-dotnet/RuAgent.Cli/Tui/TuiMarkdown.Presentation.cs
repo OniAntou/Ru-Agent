@@ -108,7 +108,7 @@ public sealed partial class TuiMarkdown
             _codeLine++;
             if (HighlightCode)
                 return [code.Append($"{_codeLine,3} ", TuiToken.Line).Append("│ ", TuiToken.Line)
-                    .Append(TuiCodeHighlight.Tokenize(line)).Line()];
+                    .Append(TuiCodeHighlight.Tokenize(line, _fenceLanguage)).Line()];
             return [code.Append(Gutter, TuiToken.Line).Append(line, TuiToken.Ink).Line()];
         }
         if (IsFenceLine(line))

@@ -177,11 +177,13 @@ public sealed partial class AgentCommands
             }
 
             RefreshAttachmentLabels();
+            // The live TUI updates its pending preview in place; a detach notice in the
+            // hint row only crowded the prompt.
+            if (tgMode) return;
             var remaining = submissions.Count;
             var message = remaining == 0
                 ? $"detached {removed}"
                 : $"detached {removed} · Backspace again removes the next ({remaining} left)";
-            if (tgMode) ShowPasteFeedback(message);
             await WriteDiagnosticLineAsync(humanOut, message).ConfigureAwait(false);
         }
 

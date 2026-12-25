@@ -49,6 +49,7 @@ public sealed partial class AgentCommands
         private string backendName => modelSelection.Backend;
         private string activeModel => modelSelection.Model;
         private string activeReasoningEffort = string.Empty;
+        private int reasoningOptionCount = -1;
         private string? modelWarning = default!;
         private TgChatLoop? tgLoop = null;
         private Tui.TuiSessionRenderer sessionRenderer = default!;

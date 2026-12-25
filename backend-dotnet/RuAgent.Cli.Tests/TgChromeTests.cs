@@ -376,7 +376,7 @@ public sealed class TgChromeTests
             Assert.Equal(
                 TgPalette.Attr(TuiToken.Ink, TuiPalette.SurfaceRgb()).Background,
                 TgSnapshot.CellAttribute(app, window.Composer.Frame.Y, window.Composer.Frame.X + 1).Background);
-            Assert.Contains("ctrl+p commands", rows[^1]);
+            Assert.DoesNotContain("ctrl+p commands", rows[^1]);
             app.RequestStop();
             return false;
         });
@@ -411,7 +411,7 @@ public sealed class TgChromeTests
                     Assert.Equal(
                         TgPalette.Attr(TuiToken.Ink, TuiPalette.SurfaceRgb()).Background,
                         TgSnapshot.CellAttribute(app, window.Composer.Frame.Y, window.Composer.Frame.X + 1).Background);
-                    Assert.Contains("ctrl+p commands", rows[^1]);
+                    Assert.DoesNotContain("ctrl+p commands", rows[^1]);
                     app.RequestStop();
                 }));
             return false;
@@ -450,7 +450,7 @@ public sealed class TgChromeTests
                 Assert.Equal(
                     TgPalette.Attr(TuiToken.Ink, TuiPalette.SurfaceRgb()).Background,
                     TgSnapshot.CellAttribute(app, window.Composer.Frame.Y, window.Composer.Frame.X + 1).Background);
-                Assert.Contains("ctrl+p commands", rows[^1]);
+                Assert.DoesNotContain("ctrl+p commands", rows[^1]);
                 app.RequestStop();
             });
             return false;
@@ -465,7 +465,7 @@ public sealed class TgChromeTests
         using IApplication app = Application.Create();
         app.Init(DriverRegistry.Names.ANSI);
         using var window = new Window { BorderStyle = LineStyle.None };
-        var hints = new TgHintsView { X = 0, Y = 0, Width = Dim.Fill() };
+        var hints = new TgHintsView { X = 0, Y = 0, Width = Dim.Fill(), Compact = true };
         hints.SetIdle("C:/Users/USER");
         window.Add(hints);
         app.AddTimeout(TimeSpan.FromMilliseconds(200), () =>

@@ -20,8 +20,7 @@ public static class TgStatusPresentation
         int queuedCount,
         string? feedback = null,
         bool isError = false,
-        string? action = null,
-        string idleLabel = "")
+        string? action = null)
     {
         var queueSuffix = queuedCount > 0 ? $" · {queuedCount} queued" : string.Empty;
         if (!string.IsNullOrWhiteSpace(feedback))
@@ -43,21 +42,11 @@ public static class TgStatusPresentation
             TgHintsState.WaitingForApproval => string.Empty,
             TgHintsState.Paused => "Ⅱ Paused",
             _ when queuedCount > 0 => "Queue waiting",
-            _ => idleLabel,
+            _ => string.Empty,
         };
         return text.Length == 0 && queueSuffix.StartsWith(" · ", StringComparison.Ordinal)
             ? queueSuffix[3..]
             : text + queueSuffix;
-    }
-
-    public static string IdleLabel(string workspace)
-    {
-        var safeWorkspace = ChatDisplayText.Sanitize(workspace, 200);
-        var bracket = safeWorkspace.IndexOf("] ", StringComparison.Ordinal);
-        return bracket > 1
-            && safeWorkspace[1..bracket].Contains("attachment", StringComparison.OrdinalIgnoreCase)
-                ? safeWorkspace
-                : string.Empty;
     }
 
     private static string StateLabel(TgHintsState state, int queuedCount) => state switch
@@ -70,9 +59,11 @@ public static class TgStatusPresentation
     };
 
     /// <summary>
-    /// The keys the right of the footer names. A conversation shows the palette key alone; the
-    /// compact welcome row also names newline, the key a new user cannot guess, when it fits.
+    /// The keys the right of the footer names. Only the compact welcome row shows them; a
+    /// conversation keeps the footer clear because the palette stays one keystroke away.
     /// </summary>
     public static IReadOnlyList<string> KeyHints(int width, bool compact) =>
-        compact && width >= 80 ? ["shift+enter newline", "ctrl+p commands"] : ["ctrl+p commands"];
+        !compact ? []
+        : width >= 80 ? ["shift+enter newline", "ctrl+p commands"]
+        : ["ctrl+p commands"];
 }

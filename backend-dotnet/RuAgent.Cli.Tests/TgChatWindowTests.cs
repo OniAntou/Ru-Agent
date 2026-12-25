@@ -31,7 +31,7 @@ public sealed class TgChatWindowTests
             Assert.Equal(
                 TgPalette.Attr(TuiToken.Ink, TuiPalette.SurfaceRgb()).Background,
                 TgSnapshot.CellAttribute(app, window.Composer.Frame.Y, window.Composer.Frame.X + 1).Background);
-            Assert.Contains("ctrl+p commands", rows[^1]);
+            Assert.DoesNotContain("ctrl+p commands", rows[^1]);
             app.RequestStop();
             return false;
         });

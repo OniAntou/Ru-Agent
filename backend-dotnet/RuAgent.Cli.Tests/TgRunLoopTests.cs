@@ -520,7 +520,7 @@ public sealed class TgRunLoopTests
     }
 
     [Fact]
-    public void AttachmentLabel_ShowsInHintsRow()
+    public void AttachmentLabel_IsNotShownInHintsRow()
     {
         using IApplication app = Application.Create();
         app.Init(DriverRegistry.Names.ANSI);
@@ -533,11 +533,10 @@ public sealed class TgRunLoopTests
             loop.RefreshAttachmentLabel();
             return false;
         });
-        // The label is asserted on the next frame: SetIdle only marks the view dirty, and
-        // the snapshot reads the driver's last drawn cells.
+        // Pending attachments live in the composer preview, not in a footer notice.
         app.AddTimeout(TimeSpan.FromMilliseconds(350), () =>
         {
-            Assert.Contains("[2 attachments] C:/Users/USER", string.Join('\n', TgSnapshot.Capture(app)));
+            Assert.DoesNotContain("[2 attachments]", string.Join('\n', TgSnapshot.Capture(app)));
             app.RequestStop();
             return false;
         });

@@ -200,12 +200,14 @@ return keep a non-blinking vertical caret. The composer does not override it wit
 a block. Existing drivers emit the terminal cursor style; no extra timer or
 render loop is introduced.
 
-The composer metadata can display the selected effort alone (for example `max` or `high`) between model and provider.
-Startup and existing selection refreshes use the settings response's selected
-reasoning value, with no extra catalog call or polling. Model/provider changes
-clear the old display until refreshed; preset-only changes preserve it. Missing
-values and retained-run summaries without a pinned effort show `—`. This is a
-configuration label, not a claim of reasoning support or proof of provider-side
+The composer metadata shows the reasoning effort between model and provider. A model
+whose catalog publishes no level or only one level reads `Default`, as do an unset
+selection and retained-run summaries without a pinned effort; a model with at least
+two levels shows the selected effort. Startup and selection refreshes read the
+selected reasoning value from settings and fetch the catalog's level count
+best-effort (bounded, no polling) so the label can stay `Default`. Model/provider
+changes clear the old display until refreshed; preset-only changes preserve it. This
+is a configuration label, not a claim of reasoning support or proof of provider-side
 application. Narrow layouts bound the label and hide it at the smallest widths,
 preserving the input editor. `/reasoning` remains the existing selection command.
 
@@ -605,8 +607,7 @@ Composer preset changes forward to the header through one presentation event, so
 startup, selection, session replay and retained-run updates share the same path.
 The header remains blank on the empty welcome screen; session title, preset and
 usage appear when conversation content is present. The workspace/path heading
-is removed. Header chrome is drawn above the landing sky. Idle footer text is empty instead of `Ready`; explicit feedback,
-attachments, approvals and queued/running states remain visible. Narrow headers retain the preset
+is removed. Header chrome is drawn above the landing sky. Idle footer text is empty instead of `Ready`, and pending attachment counts or detach notices are not printed there: the footer keeps explicit feedback, approvals and queued/running states. The standing `ctrl+p commands` hint appears only on the compact welcome row, never inside a conversation. Narrow headers retain the preset
 and compact token count before optional percentage/cost details. No policy,
 approval, token accounting or command behavior changes.
 

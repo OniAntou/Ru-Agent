@@ -460,7 +460,6 @@ public partial class ChatSessionEngine
         {
             TuiDebug.Log("submit", $"queued ({_queued.Count})");
             _view.SetQueueCount(QueuedCount);
-            _view.ShowFeedback("prompt queued");
             return;
         }
 

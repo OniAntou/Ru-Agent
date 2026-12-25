@@ -23,6 +23,7 @@ public sealed class TgComposerView : View
     private int _maxInputRows = 6;
     private int _inputWidth = 70;
     private string _imagePreview = string.Empty;
+    private int _reasoningOptionCount = -1;
     public int InputHeight { get; private set; } = 1;
 
     /// <summary>Blank row, input rows, images/spacer row, meta row, blank row.</summary>
@@ -32,6 +33,17 @@ public sealed class TgComposerView : View
     public event Action<string>? PresetChanged;
     public string Model { get; private set; } = string.Empty;
     public string ReasoningEffort { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// The visible effort: a model that publishes no level or only one level has nothing to
+    /// choose, so the slot reads <c>Default</c> instead of a stale or placeholder token.
+    /// </summary>
+    public string ReasoningEffortLabel =>
+        ReasoningEffort.Length == 0
+        || ReasoningEffort.Equals("default", StringComparison.OrdinalIgnoreCase)
+        || _reasoningOptionCount is 0 or 1
+            ? "Default"
+            : ReasoningEffort;
     public string Provider { get; private set; } = string.Empty;
 
     public TgComposerView()
@@ -108,17 +120,23 @@ public sealed class TgComposerView : View
         const string prefix = "models.dev:";
         var safeProvider = ChatDisplayText.Sanitize(provider.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
             ? provider[prefix.Length..] : provider, 128);
-        if (Model != safeModel || Provider != safeProvider) ReasoningEffort = string.Empty;
+        if (Model != safeModel || Provider != safeProvider)
+        {
+            ReasoningEffort = string.Empty;
+            _reasoningOptionCount = -1;
+        }
         Model = safeModel;
         Provider = safeProvider;
         SetNeedsDraw();
     }
 
-    public void SetReasoningEffort(string? effort)
+    public void SetReasoningEffort(string? effort, int optionCount = -1)
     {
-        var safe = string.IsNullOrWhiteSpace(effort) ? "—" : ChatDisplayText.Sanitize(effort, 32);
-        if (ReasoningEffort == safe) return;
+        var safe = string.IsNullOrWhiteSpace(effort) ? string.Empty : ChatDisplayText.Sanitize(effort, 32);
+        var count = optionCount < 0 ? -1 : optionCount;
+        if (ReasoningEffort == safe && _reasoningOptionCount == count) return;
         ReasoningEffort = safe;
+        _reasoningOptionCount = count;
         SetNeedsDraw();
     }
 
@@ -136,8 +154,9 @@ public sealed class TgComposerView : View
         if (row >= Viewport.Height) return true;
         var column = Inset;
         var remaining = Math.Max(0, width - Inset - column);
-        var effort = remaining >= 24 && ReasoningEffort.Length > 0
-            ? TuiText.Truncate(ReasoningEffort, Math.Max(0, remaining - 10)) : string.Empty;
+        var effortLabel = ReasoningEffortLabel;
+        var effort = remaining >= 24 && effortLabel.Length > 0
+            ? TuiText.Truncate(effortLabel, Math.Max(0, remaining - 10)) : string.Empty;
         var effortWidth = TuiText.VisibleWidth(effort);
         var afterEffort = remaining - effortWidth - (effortWidth > 0 ? 2 : 0);
         var providerWidth = afterEffort >= 28 ? Math.Min(18, afterEffort / 3) : 0;

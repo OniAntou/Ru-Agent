@@ -99,13 +99,13 @@ public sealed class TgHintsViewTests
     }
 
     [Fact]
-    public void IdleAttachmentLabelKeepsPendingCountAndWorkspace()
+    public void IdleAttachmentLabelIsNotShownInTheFooter()
     {
         var hints = new TgHintsView();
 
         hints.SetIdle("[2 attachments] C:/Users/USER");
 
-        Assert.Equal("[2 attachments] C:/Users/USER", hints.StatusText);
+        Assert.Empty(hints.StatusText);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class TgHintsViewTests
             var row = TgSnapshot.Capture(app)[0];
             Assert.Contains("Paused", row, StringComparison.Ordinal);
             Assert.Contains("3 queued", row, StringComparison.Ordinal);
-            Assert.Contains("ctrl+p commands", row, StringComparison.Ordinal);
+            Assert.DoesNotContain("ctrl+p commands", row, StringComparison.Ordinal);
             Assert.DoesNotContain("▬", row, StringComparison.Ordinal);
             app.RequestStop();
             return false;
@@ -173,7 +173,7 @@ public sealed class TgHintsViewTests
         app.Init(DriverRegistry.Names.ANSI);
         using var window = new Window { BorderStyle = LineStyle.None };
         var open = true;
-        var hints = new TgHintsView { X = 0, Y = 0, Width = Dim.Fill(), KeysHidden = () => open };
+        var hints = new TgHintsView { X = 0, Y = 0, Width = Dim.Fill(), Compact = true, KeysHidden = () => open };
         window.Add(hints);
 
         app.AddTimeout(TimeSpan.FromMilliseconds(200), () =>
@@ -196,21 +196,15 @@ public sealed class TgHintsViewTests
     public void FooterHintsScaleWithWidthAndKeepCommandsVisibleInCompactMode()
     {
         var compact = TgStatusPresentation.KeyHints(80, compact: true);
-        var narrow = TgStatusPresentation.KeyHints(45, compact: false);
-        var standard = TgStatusPresentation.KeyHints(80, compact: false);
-        var wide = TgStatusPresentation.KeyHints(160, compact: false);
+        var compactNarrow = TgStatusPresentation.KeyHints(45, compact: true);
+        var conversation = TgStatusPresentation.KeyHints(80, compact: false);
+        var wideConversation = TgStatusPresentation.KeyHints(160, compact: false);
 
         Assert.Contains("ctrl+p commands", compact);
-        Assert.Contains("ctrl+p commands", narrow);
-        Assert.DoesNotContain("enter send", standard);
-        Assert.DoesNotContain("ctrl+j newline", standard);
         Assert.Contains("shift+enter newline", compact);
-        Assert.DoesNotContain("shift+enter newline", standard);
-        Assert.DoesNotContain("shift+enter newline", narrow);
-        Assert.Contains("ctrl+p commands", standard);
-        Assert.DoesNotContain("ctrl+o details", standard);
-        Assert.DoesNotContain("ctrl+shift+c copy", standard);
-        Assert.DoesNotContain("ctrl+o details", wide);
-        Assert.DoesNotContain("ctrl+shift+c copy", wide);
+        Assert.Contains("ctrl+p commands", compactNarrow);
+        Assert.DoesNotContain("shift+enter newline", compactNarrow);
+        Assert.Empty(conversation);
+        Assert.Empty(wideConversation);
     }
 }

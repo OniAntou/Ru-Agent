@@ -272,10 +272,6 @@ public sealed partial class AgentCommands
                                 else
                                 {
                                     await _agentClient.ApproveAsync(targetRunId, envelope.ApprovalId, decision, frameCt).ConfigureAwait(false);
-                                    var scope = decision == Tui.ApprovalPrompt.AllowDirectory ? "folder for this session"
-                                        : decision == Tui.ApprovalPrompt.AllowAlways ? "remembered for this project"
-                                        : "once";
-                                    sessionRenderer.Note("approved · " + scope, Tui.TuiToken.Ok);
                                 }
 
                                 await _out.FlushAsync().ConfigureAwait(false);
@@ -597,10 +593,6 @@ public sealed partial class AgentCommands
                     else
                     {
                         await _agentClient.ApproveAsync(targetRunId, pendingApproval.ApprovalId!, decision, runSession.Token).ConfigureAwait(false);
-                        var scope = decision == Tui.ApprovalPrompt.AllowDirectory ? "folder for this session"
-                            : decision == Tui.ApprovalPrompt.AllowAlways ? "remembered for this project"
-                            : "once";
-                        sessionRenderer.Note("approved · " + scope, Tui.TuiToken.Ok);
                     }
                 }
 

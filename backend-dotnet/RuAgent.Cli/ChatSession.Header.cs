@@ -157,9 +157,12 @@ public sealed partial class AgentCommands
                     if (selection != modelSelection)
                     {
                         modelSelection = selection;
+                        reasoningOptionCount = -1;
                         if (refreshUsage)
                             await RefreshModelUsageInfoAsync(cancellationToken).ConfigureAwait(false);
                     }
+                    if (tgMode && reasoningOptionCount < 0)
+                        reasoningOptionCount = await ReadReasoningOptionCountAsync(backend).ConfigureAwait(false);
                 }
             }
             catch (Exception)
@@ -174,8 +177,33 @@ public sealed partial class AgentCommands
                 RunOnTgUi(() =>
                 {
                     tgWindow!.Composer.SetMeta(cmd.Preset, activeModel, backendName);
-                    tgWindow.Composer.SetReasoningEffort(activeReasoningEffort);
+                    tgWindow.Composer.SetReasoningEffort(activeReasoningEffort, reasoningOptionCount);
                 });
+            }
+        }
+
+        /// <summary>
+        /// How many reasoning levels the active model publishes; -1 when the catalog cannot be
+        /// read. The composer labels a model with none or one level as <c>Default</c>.
+        /// </summary>
+        async Task<int> ReadReasoningOptionCountAsync(string backend)
+        {
+            try
+            {
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                deadline.CancelAfter(TimeSpan.FromSeconds(3));
+                var snapshot = await _settingsClient.GetReasoningAsync(backend, deadline.Token).ConfigureAwait(false);
+                return snapshot.Options.Count;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or AgentApiException or IOException
+                or UnauthorizedAccessException or OperationCanceledException)
+            {
+                Tui.TuiDebug.Log("reasoning", $"effort options unavailable: {ex.GetType().Name}");
+                return -1;
             }
         }
     }

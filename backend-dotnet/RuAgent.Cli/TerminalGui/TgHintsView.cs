@@ -13,7 +13,6 @@ public sealed class TgHintsView : View
     private double _waveSeconds;
     private const int BusyBarCells = 5;
     private const string BusyBarGlyph = "▬";
-    private string _idleLabel = string.Empty;
     private string? _busyHint;
     private string? _feedbackMessage;
     private bool _feedbackIsError;
@@ -44,13 +43,11 @@ public sealed class TgHintsView : View
         _queuedCount,
         _feedbackMessage,
         _feedbackIsError,
-        _busyHint,
-        _idleLabel);
+        _busyHint);
 
     public void SetIdle(string workspace)
     {
         Workspace = ChatDisplayText.Sanitize(workspace, 200);
-        _idleLabel = TgStatusPresentation.IdleLabel(Workspace);
         _activeState = TgHintsState.Idle;
         _queuedCount = 0;
         _waveBucket = 0;
@@ -307,9 +304,8 @@ public sealed class TgHintsView : View
     private string GetRightHints(int width)
     {
         var keys = string.Join("  ", VisibleKeyHints(width));
-        return _hasUnseenTranscript && !Compact && width >= 80
-            ? "↓ new output  ctrl+end tail  " + keys
-            : keys;
+        if (!_hasUnseenTranscript || Compact || width < 80) return keys;
+        return keys.Length == 0 ? "↓ new output  ctrl+end tail" : "↓ new output  ctrl+end tail  " + keys;
     }
 
     private IReadOnlyList<(string Text, TuiToken Token)> GetRightHintSegments(int width)
@@ -350,9 +346,7 @@ public sealed class TgHintsView : View
             ? ["esc interrupt"]
             : Compact
                 ? TgStatusPresentation.KeyHints(width, compact: true)
-                : width < 128 && _hasUnseenTranscript
-                    ? ["ctrl+p commands"]
-                    : TgStatusPresentation.KeyHints(width, compact: false);
+                : [];
 
     private void Draw(int column, IReadOnlyList<(string Text, TuiToken Token)> segments, int maxWidth)
     {

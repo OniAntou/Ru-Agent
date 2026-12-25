@@ -83,7 +83,7 @@ public sealed class TgCopyParityTests
         var rows = Render(idle, busy);
 
         Assert.DoesNotContain("Ready", rows[0], StringComparison.Ordinal);
-        Assert.Contains("ctrl+p commands", rows[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("ctrl+p commands", rows[0], StringComparison.Ordinal);
         Assert.Contains("▬▬▬▬▬ Working", rows[1], StringComparison.Ordinal);
     }
 

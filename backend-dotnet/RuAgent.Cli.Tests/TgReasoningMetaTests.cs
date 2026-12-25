@@ -8,12 +8,12 @@ namespace RuAgent.Cli.Tests;
 public sealed class TgReasoningMetaTests
 {
     [Theory]
-    [InlineData("default")]
-    [InlineData("high")]
-    [InlineData("xhigh")]
-    [InlineData("max")]
-    [InlineData(null)]
-    public void Reasoning_selection_renders_beside_model_without_changing_permission(string? effort)
+    [InlineData("default", "Default")]
+    [InlineData("high", "high")]
+    [InlineData("xhigh", "xhigh")]
+    [InlineData("max", "max")]
+    [InlineData(null, "Default")]
+    public void Reasoning_selection_renders_beside_model_without_changing_permission(string? effort, string expected)
     {
         using IApplication app = Application.Create(); app.Init(DriverRegistry.Names.ANSI);
         using var window = TgChatWindow.Build();
@@ -22,13 +22,29 @@ public sealed class TgReasoningMetaTests
         app.AddTimeout(TimeSpan.FromMilliseconds(180), () =>
         {
             var row = TgSnapshot.Capture(app)[window.Composer.Frame.Y + TgComposerView.MetadataRow];
-            Assert.Contains("my-model", row); Assert.Contains(effort ?? "—", row);
+            Assert.Contains("my-model", row); Assert.Contains(expected, row);
             Assert.DoesNotContain("reasoning:", row);
-            Assert.True(row.IndexOf(effort ?? "—", StringComparison.Ordinal) > row.IndexOf("my-model", StringComparison.Ordinal));
+            Assert.True(row.IndexOf(expected, StringComparison.Ordinal) > row.IndexOf("my-model", StringComparison.Ordinal));
             Assert.Equal("standard", window.Composer.Preset); Assert.True(window.Header.Visible);
             checkedRow = true; app.RequestStop(); return false;
         });
         app.Run(window); Assert.True(checkedRow);
+    }
+
+    [Fact]
+    public void Model_with_no_or_one_effort_reads_Default()
+    {
+        using var composer = new TgComposerView();
+        composer.SetMeta("standard", "model-a", "provider");
+        Assert.Equal("Default", composer.ReasoningEffortLabel);
+        composer.SetReasoningEffort("high", optionCount: 1);
+        Assert.Equal("Default", composer.ReasoningEffortLabel);
+        composer.SetReasoningEffort("high", optionCount: 0);
+        Assert.Equal("Default", composer.ReasoningEffortLabel);
+        composer.SetReasoningEffort("high", optionCount: 2);
+        Assert.Equal("high", composer.ReasoningEffortLabel);
+        composer.SetReasoningEffort("default", optionCount: 2);
+        Assert.Equal("Default", composer.ReasoningEffortLabel);
     }
 
     [Fact]

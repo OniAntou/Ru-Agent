@@ -1583,7 +1583,13 @@
                                               ToolTipService.ToolTip="{x:Bind FormattedSize, Mode=OneWay}">
                                              <Border CornerRadius="{StaticResource AppControlCornerRadius}" Background="{StaticResource RuBackdropInsetBrush}"
                                                      BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1">
-                                                 <Image Source="{x:Bind PreviewImage, Mode=OneWay}" Stretch="UniformToFill" AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}"/>
+                                                 <HyperlinkButton Click="OnImageAttachmentClick" Tag="{x:Bind}"
+                                                                  AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}"
+                                                                  Padding="0" Background="Transparent" BorderThickness="0"
+                                                                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                                  HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                                                     <Image Source="{x:Bind PreviewImage, Mode=OneWay}" Stretch="UniformToFill"/>
+                                                 </HyperlinkButton>
                                              </Border>
                                             <Button HorizontalAlignment="Right" VerticalAlignment="Top"
                                                     Width="28" Height="28" Padding="0" Margin="2"

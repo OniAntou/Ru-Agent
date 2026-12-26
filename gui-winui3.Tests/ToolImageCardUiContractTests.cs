@@ -218,6 +218,21 @@ public sealed class ToolImageCardUiContractTests
     }
 
     [Fact]
+    public void Clicking_a_composer_image_thumbnail_opens_the_same_preview()
+    {
+        var attachments = GuiSource.Require(GuiSource.Xml("Views", "ChatView.xaml"), "AttachmentPreviewList");
+        var preview = Assert.Single(attachments.Descendants(), element =>
+            element.Name.LocalName == "HyperlinkButton"
+            && (string?)element.Attribute("Click") == "OnImageAttachmentClick");
+
+        Assert.Equal("{x:Bind}", (string?)preview.Attribute("Tag"));
+        Assert.Contains(preview.Descendants(), element => element.Name.LocalName == "Image");
+        Assert.Contains(attachments.Descendants(), element =>
+            element.Name.LocalName == "Button"
+            && (string?)element.Attribute("Click") == "OnRemoveAttachmentClick");
+    }
+
+    [Fact]
     public void The_viewer_is_window_sized_and_offers_zoom_copy_save_and_stepping()
     {
         string viewer = GuiSource.Text("Controls", "ToolImageViewerDialog.cs");

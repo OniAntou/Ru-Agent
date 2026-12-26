@@ -208,7 +208,11 @@ public sealed partial class DocumentPreviewControl : UserControl, IDisposable
         }
     }
 
-    private void OnPreviewLayoutUpdated(object? sender, object e) => UpdateNativeBounds();
+    private void OnPreviewLayoutUpdated(object? sender, object e)
+    {
+        if (_disposed || !IsLoaded || !_active || !_nativeReady || _office is null) return;
+        UpdateNativeBounds();
+    }
     private void OnNativeMonitorTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args) => UpdateNativeBounds();
     private void OnPreviewViewportSizeChanged(object sender, SizeChangedEventArgs e) =>
         PreviewContent.Width = Math.Max(1, ContentScroll.ActualWidth - 16);

@@ -36,12 +36,14 @@ namespace RuApp
             AppTitleBar.SizeChanged += (_, _) => UpdateTitleBarToggleLayout();
             // Position-only layout changes need a fresh hit region; cache physical
             // bounds so unrelated chat layout does not re-register the region.
-            AppTitleBar.LayoutUpdated += (_, _) =>
-            {
-                if (AppTitleBar.XamlRoot is { } root)
-                    ApplySidePanelToggleRegion(root.RasterizationScale);
-            };
+            AppTitleBar.LayoutUpdated += OnTitleBarLayoutUpdated;
             Activated += OnWindowActivatedForSidePanelToggle;
+        }
+
+        private void OnTitleBarLayoutUpdated(object? sender, object e)
+        {
+            if (_closed || AppTitleBar?.XamlRoot is not { } root) return;
+            ApplySidePanelToggleRegion(root.RasterizationScale);
         }
 
         private void UpdateTitleBarToggleLayout()

@@ -34,10 +34,6 @@ public sealed class ChatFollowContractTests
         // A lone frame skips the window entirely and renders on the next dispatcher
         // turn. There is deliberately no minimum hold on a completion: holding a
         // finished row is what made the feed stand still and then jump.
-        Assert.True(
-            UiTiming.WaveFrame < TimeSpan.FromMilliseconds(47),
-            $"WaveFrame {UiTiming.WaveFrame} must be shorter than one tool-call burst.");
-
         Assert.InRange(UiTiming.ActivityWavePeriodSeconds, 0.1, 5.0);
     }
 

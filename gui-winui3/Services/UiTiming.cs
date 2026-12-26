@@ -11,7 +11,6 @@ public static class UiTiming
     public static readonly TimeSpan ReconnectPoll = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan ModelSaveFailure = TimeSpan.FromSeconds(5);
     public static readonly TimeSpan AgentRetryDelay = TimeSpan.FromSeconds(1);
-    public static readonly TimeSpan WaveFrame = TimeSpan.FromMilliseconds(40);
 
     /// <summary>
     /// Coalescing window for a burst of activity frames.

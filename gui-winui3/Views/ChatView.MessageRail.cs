@@ -21,6 +21,7 @@ namespace RuApp.Views
         private const double MessageRailJumpInset = 12;
 
         private bool _messageRailRefreshQueued;
+        private bool _messageRailLayoutWired;
         private ScrollViewer? _messageRailScroller;
 
         private void InitializeMessageRail()
@@ -28,7 +29,6 @@ namespace RuApp.Views
             Messages.CollectionChanged += OnMessageRailMessagesChanged;
             MessageRail.MessageInvoked += OnMessageRailInvoked;
             ChatContentGrid.SizeChanged += OnMessageRailHostSizeChanged;
-            ChatListView.LayoutUpdated += OnMessageRailLayoutUpdated;
             AppearanceState.Instance.Changed += OnMessageRailAppearanceChanged;
             Loaded += OnMessageRailLoaded;
         }
@@ -77,13 +77,26 @@ namespace RuApp.Views
         }
 
         private void UpdateMessageRailVisibility()
+        {
             // The side card or panel takes its reserve from the column's right, which
             // moves the column left: the gutter is what remains without that reserve.
-            => MessageRail.Visibility = AppearanceState.Instance.Current.ShowMessageRail
+            bool visible = AppearanceState.Instance.Current.ShowMessageRail
                 && MessageRailPolicy.HasRoom(
-                    ChatContentGrid.ActualWidth - _sidePanelReserveWidth, ConversationWidthState.Instance.ContentWidth, MessageRail.MessageCount)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+                    ChatContentGrid.ActualWidth - _sidePanelReserveWidth,
+                    ConversationWidthState.Instance.ContentWidth,
+                    MessageRail.MessageCount);
+            MessageRail.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            SetMessageRailLayoutSubscription(visible);
+        }
+
+        private void SetMessageRailLayoutSubscription(bool wanted)
+        {
+            bool shouldWire = wanted && !_scrollingDisposed;
+            if (_messageRailLayoutWired == shouldWire) return;
+            _messageRailLayoutWired = shouldWire;
+            if (shouldWire) ChatListView.LayoutUpdated += OnMessageRailLayoutUpdated;
+            else ChatListView.LayoutUpdated -= OnMessageRailLayoutUpdated;
+        }
 
         private void EnsureMessageRailScrollWired()
         {
@@ -102,7 +115,7 @@ namespace RuApp.Views
 
         private void OnMessageRailLayoutUpdated(object? sender, object e)
         {
-            if (_scrollingDisposed || MessageRail.Visibility != Visibility.Visible) return;
+            if (_scrollingDisposed || !_messageRailLayoutWired || MessageRail.Visibility != Visibility.Visible) return;
             EnsureMessageRailScrollWired();
             UpdateMessageRailCurrent();
         }
@@ -141,7 +154,11 @@ namespace RuApp.Views
             Messages.CollectionChanged -= OnMessageRailMessagesChanged;
             MessageRail.MessageInvoked -= OnMessageRailInvoked;
             ChatContentGrid.SizeChanged -= OnMessageRailHostSizeChanged;
-            ChatListView.LayoutUpdated -= OnMessageRailLayoutUpdated;
+            if (_messageRailLayoutWired)
+            {
+                ChatListView.LayoutUpdated -= OnMessageRailLayoutUpdated;
+                _messageRailLayoutWired = false;
+            }
             Loaded -= OnMessageRailLoaded;
             if (_messageRailScroller is not null) _messageRailScroller.ViewChanged -= OnMessageRailViewChanged;
             _messageRailScroller = null;

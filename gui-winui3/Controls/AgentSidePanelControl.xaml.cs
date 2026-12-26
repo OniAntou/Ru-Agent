@@ -20,8 +20,8 @@ namespace RuApp.Controls
     /// </summary>
     public sealed partial class AgentSidePanelControl : UserControl
     {
-        public ObservableCollection<AgentTaskRow> Tasks { get; } = new();
-        public ObservableCollection<AgentTaskRow> CardTasks { get; } = new();
+        public BatchObservableCollection<AgentTaskRow> Tasks { get; } = new();
+        public BatchObservableCollection<AgentTaskRow> CardTasks { get; } = new();
 
         public ObservableCollection<ChangesTabRow> Changes { get; } = new();
 
@@ -113,7 +113,6 @@ namespace RuApp.Controls
                 if (existing.IsExpanded) expanded[existing.ExecutionId] = existing;
             }
 
-            Tasks.Clear();
             foreach (var row in rows)
             {
                 row.IsStopping = _stoppingTaskIds.Contains(row.ExecutionId);
@@ -122,11 +121,12 @@ namespace RuApp.Controls
                     row.IsExpanded = true;
                     row.OutputText = previous.OutputText;
                 }
-
-                Tasks.Add(row);
             }
-            CardTasks.Clear();
-            foreach (var row in SidePanelSummary.PreviewTasks(rows)) CardTasks.Add(row);
+
+            // One reset for the rebuilt rows and the card preview: adding each
+            // task raised its own collection change and list invalidation.
+            Tasks.ReplaceAll(rows);
+            CardTasks.ReplaceAll(SidePanelSummary.PreviewTasks(rows));
             int remaining = rows.Count - CardTasks.Count;
             CardMoreTasksButton.Content = $"View all {rows.Count} tasks";
             CardMoreTasksButton.Visibility = remaining > 0 ? Visibility.Visible : Visibility.Collapsed;

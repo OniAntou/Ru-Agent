@@ -623,6 +623,10 @@ namespace RuApp.Views
                 if (openedSession is not { } open) return;
                 generation = open.Generation;
                 _isSessionHistoryLoading = true;
+                // The outgoing transcript stays on screen until the next one replaces
+                // it. Edits projection waits for that commit instead of walking rows
+                // that are about to be thrown away.
+                DeferSidePanelEdits();
                 var openToken = open.Cancellation;
                 _historyOpenCancellation = openToken;
                 _isLoadingEarlierHistory = false;
@@ -717,6 +721,7 @@ namespace RuApp.Views
                     ForgetChatNotices();
                     Messages.ReplaceAll(opened);
                     HydrateReplayedImages();
+                    EndSidePanelEditsDeferral();
                     EndSidePanelLayoutDeferral();
                     RefreshSidePanelEdits();
 
@@ -796,7 +801,12 @@ namespace RuApp.Views
                 if (IsCurrentOpen(generation))
                 {
                     _isSessionHistoryLoading = false;
+                    // Error and new-session paths settle here. The incoming panel layout
+                    // ends before the rows are projected so the Changes list is measured
+                    // against the transcript that stays on screen.
+                    EndSidePanelEditsDeferral();
                     EndSidePanelLayoutDeferral();
+                    RefreshSidePanelEdits();
                     UpdateContextUsage(force: true);
                 }
             }
@@ -812,7 +822,9 @@ namespace RuApp.Views
             JumpToLatestForNewTurn();
             ForgetChatNotices();
             Messages.ReplaceAll(Array.Empty<ChatMessageItem>());
+            EndSidePanelEditsDeferral();
             EndSidePanelLayoutDeferral();
+            RefreshSidePanelEdits();
         }
 
         /// <summary>
@@ -973,14 +985,17 @@ namespace RuApp.Views
                     ? MediumHorizontalInset
                     : WideHorizontalInset;
 
-        private void ApplyInputWidth()
+        private void ApplyInputWidth(bool refreshSidePanelState = true)
         {
             if (RootGrid == null || RootGrid.ActualWidth <= 0) return;
             TodoPanelScroll.MaxHeight = AgentTodoPanelPresentation.Create(_latestTodos, RootGrid.ActualHeight).ListHeight;
             // A long draft wraps and grows with the window before it scrolls.
             ChatInputTextBox.MaxHeight = ComposerInputHeightPolicy.MaxHeightFor(RootGrid.ActualHeight);
 
-            UpdateSidePanelLayout();
+            // A caller that just laid the side panel out (a visibility change) already
+            // refreshed its state and reserve; repeating the whole panel pass here is
+            // the same work twice in one click.
+            if (refreshSidePanelState) UpdateSidePanelLayout();
 
             ApplyComposerWidth();
 

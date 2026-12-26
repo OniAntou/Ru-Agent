@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using RuApp.Models;
 using RuApp.Services;
 using Windows.ApplicationModel.DataTransfer;
@@ -29,6 +30,11 @@ public sealed partial class AgentSidePanelControl
         {
             if (generation != _changeRevealGeneration || !Changes.Contains(row)
                 || _mode != AgentSidePanelMode.Panel || _activeTab != SidePanelTabKind.Changes) return;
+            // The list virtualizes its rows, so a revealed file may have no container
+            // yet. Measure first when the tab is first shown; a scroll requested on a
+            // list that never laid out can be dropped before containers exist.
+            ChangesList.UpdateLayout();
+            ChangesList.ScrollIntoView(row, ScrollIntoViewAlignment.Leading);
             ChangesList.UpdateLayout();
             if (ChangesList.ContainerFromItem(row) is FrameworkElement container)
                 container.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = 0 });
@@ -118,6 +124,22 @@ public sealed partial class AgentSidePanelControl
         UiMotion.FadeOpacity(actions, active ? 1 : 0);
         if (row.Children.Count > 2 && row.Children[2] is FrameworkElement counts)
             UiMotion.SlideX(counts, active ? -ChangeRowActionsWidth : 0);
+    }
+
+    private void OnChangeContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (!args.InRecycleQueue
+            || args.ItemContainer?.ContentTemplateRoot is not FrameworkElement root
+            || root.FindName("ChangeRowSurface") is not Grid row)
+        {
+            return;
+        }
+
+        // A reused container otherwise keeps the previous row's imperative hover
+        // state: the actions were shown or the counts stayed shifted by a pointer
+        // that has already left the recycled row.
+        row.Tag = false;
+        SetChangeRowActive(row, false);
     }
 
     // The row's Tag remembers whether the pointer is over it, so losing keyboard focus

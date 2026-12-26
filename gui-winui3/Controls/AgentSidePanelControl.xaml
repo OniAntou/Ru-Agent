@@ -164,6 +164,29 @@
             </Setter>
         </Style>
 
+        <Style x:Key="ChangesRowContainerStyle" TargetType="ListViewItem">
+            <!-- Rows draw their own hover and action surface. The container only
+                 supplies the virtualized list slot, without selection chrome or a
+                 focus rectangle adding a second surface around the row. -->
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Border Background="Transparent">
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalContentAlignment="Stretch"
+                                              VerticalContentAlignment="Stretch" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="SidePanelCardRowStyle" TargetType="Button">
             <!-- A summary-card row is one click target: the whole row hovers and
                  opens its details tab, Codex-style. -->
@@ -878,11 +901,19 @@
                                        Foreground="{StaticResource RuMutedBrush}" />
                         </StackPanel>
 
-                        <ScrollViewer Grid.Row="1"
-                                      HorizontalScrollBarVisibility="Disabled"
-                                      VerticalScrollBarVisibility="Auto">
-                            <ItemsControl x:Name="ChangesList" ItemsSource="{x:Bind Changes, Mode=OneWay}">
-                                <ItemsControl.ItemTemplate>
+                        <ListView x:Name="ChangesList"
+                                  Grid.Row="1"
+                                  ItemsSource="{x:Bind Changes, Mode=OneWay}"
+                                  SelectionMode="None"
+                                  IsItemClickEnabled="False"
+                                  ItemContainerStyle="{StaticResource ChangesRowContainerStyle}"
+                                  ContainerContentChanging="OnChangeContainerContentChanging"
+                                  HorizontalContentAlignment="Stretch"
+                                  Background="Transparent"
+                                  BorderThickness="0"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="models:ChangesTabRow">
                                         <!-- One row per file; expanding it compares the file's
                                              oldest recorded version with its newest, not one
@@ -893,7 +924,8 @@
                                                  surface: the name, then the counts flush at the right edge.
                                                  While the row is hovered or focused the counts glide left and
                                                  the actions button appears after them, at the edge. -->
-                                            <Grid ColumnDefinitions="*,Auto"
+                                            <Grid x:Name="ChangeRowSurface"
+                                                  ColumnDefinitions="*,Auto"
                                                   Background="Transparent"
                                                   CornerRadius="{StaticResource AppControlCornerRadius}"
                                                   PointerEntered="OnChangeRowPointerEntered"
@@ -981,8 +1013,12 @@
                                             </Border>
                                             </Grid>
                                             <!-- The newest recorded edit of this file, drawn whole
-                                                 over the file on disk when the view could read it. -->
-                                            <controls:FileEditPreviewControl
+                                                 over the file on disk when the view could read it.
+                                                 Created only while expanded: the diff, syntax runs
+                                                 and line visuals are built on the click, not for
+                                                 every visible collapsed row. -->
+                                            <controls:FileEditPreviewControl x:Name="ChangeEditPreview"
+                                                x:Load="{x:Bind IsExpanded, Mode=OneWay}"
                                                 Margin="0,2,0,6"
                                                 Visibility="{x:Bind IsExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                                                 BeforeText="{x:Bind PreviewBeforeText, Mode=OneWay}"
@@ -992,9 +1028,8 @@
                                                 SyntaxFile="{x:Bind FileName}" />
                                         </StackPanel>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
+                                </ListView.ItemTemplate>
+                            </ListView>
                     </Grid>
 
                     <Grid x:Name="TasksBody" Visibility="Collapsed" RowDefinitions="Auto,Auto,*">

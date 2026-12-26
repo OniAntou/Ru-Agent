@@ -134,7 +134,7 @@ public sealed partial class ChatView
         UpdateSidePanelLayout();
         if (Math.Abs(previousReserve - _sidePanelReserveWidth) > 0.5)
         {
-            ApplyInputWidth();
+            ApplyInputWidth(refreshSidePanelState: false);
         }
     }
 

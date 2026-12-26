@@ -1169,7 +1169,14 @@ the item minimum height and expanded their templates on later frames, so the ope
 session grew and jumped under the reader. Lists inside a row use a plain `StackPanel`
 rather than a nested virtualizing panel. The side panel and task shelf of the incoming
 session are laid out in the dispatcher turn that replaces the rows, so the outgoing rows
-never reflow first.
+never reflow first. The side panel's edit projection waits while that open's outgoing
+transcript is still on screen, bound to its open generation: the open clears the
+deferral and refreshes the Changes rows once as soon as the incoming transcript is
+committed, before the post-history reads (a session switch or deleting the open chat
+pays the same deferral). Error and new-session paths settle in the open's finally,
+after the incoming panel layout ends. Each side-panel state pass lays the panel out
+once; the reserve reflow inside it does not repeat the panel's own state pass. Hiding
+fades out first and runs a final state pass when the fade completes.
 Persisted transcript rows retain their raw server message index independently
 of hidden or synthetic display rows. Rewind uses that index, then reloads only
 while the requesting session still owns the view, without restoring live text
@@ -1186,6 +1193,7 @@ replayed message activities with the live run by activity identity; unchanged di
 rows retain expansion state. Visibility storyboards are owned and cancelled when
 superseded. Background tasks offer an explicit refresh action and refresh every two
 seconds while the surface is visible and the run or a background task is active.
+Rebuilt task rows and the card preview replace their bound collections in one reset.
 Their optional `command` metadata is bounded
 and credential-redacted by the existing terminal redactor before retention; it does
 not change execution authority. Each row also offers Log: one bounded page of that
@@ -1448,6 +1456,13 @@ bare basename never opens a file. Agent scratch files (`.tmp*`, `tmp_*`, `_tmp*`
 and dimmed when shown; totals still count them. The header carries the file count
 instead of repeating the tab's name. Edit and write line counts
 count lines, not line breaks, so a one-line edit reads `+1 −1` instead of `+0 −0`.
+
+The session-wide Changes list is a virtualizing ListView: the tab's cap of 100 file
+rows is realized as the panel scrolls rather than all at once when the panel first
+opens, a row creates its edit preview only while expanded (collapsed rows build no
+diff, syntax runs or line visuals), and recycled containers reset their hover and
+actions state. Revealing a row off screen measures the list first, then scrolls it
+into place.
 
 Every tab chip shares one shape. The active chip shows its label and close button,
 and a hovered chip shows its close button too. The mouse wheel over the strip

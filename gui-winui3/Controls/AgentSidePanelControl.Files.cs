@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -19,7 +18,7 @@ namespace RuApp.Controls
     {
         private const int MaxFileTreeRows = FileTreeSnapshotLoader.MaxRows;
 
-        public ObservableCollection<FileTreeRow> Files { get; } = new();
+        public BatchObservableCollection<FileTreeRow> Files { get; } = new();
 
         private string? _workspacePath;
         private FileTreeRefreshController? _filesRefresh;
@@ -81,13 +80,15 @@ namespace RuApp.Controls
                 ShowFilesStatus("Refresh failed. Showing the previous listing; refresh to retry.");
                 return;
             }
-            Files.Clear();
             if (listing is null)
             {
+                Files.Clear();
                 ShowFilesStatus(failed ? "Cannot read this folder." : "No workspace open.");
                 return;
             }
-            foreach (var row in listing.Rows) Files.Add(row);
+            // One reset for the whole directory listing: adding rows one by one raises
+            // a collection change and layout invalidation for every file.
+            Files.ReplaceAll(listing.Rows);
             if (listing.Truncated && Files.Count < MaxFileTreeRows) Files.Add(FileTreeRow.Note("… more entries not listed", 0));
             ShowFilesStatus(listing.InstallationFilesHidden
                 ? "Application files hidden. Your files remain visible."

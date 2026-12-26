@@ -107,6 +107,7 @@ namespace RuApp.Controls
         }
 
         private readonly StackPanel _previewLinesPanel;
+        private bool _isLoaded;
 
         public FileEditPreviewControl()
         {
@@ -136,12 +137,17 @@ namespace RuApp.Controls
             // diff sits on the panel, so the numbers start at the panel's left edge instead
             // of after a tinted block. Added/removed rows still carry their own tint.
             Content = scrollViewer;
-            Loaded += (_, _) => RefreshAll();
+            Loaded += (_, _) =>
+            {
+                _isLoaded = true;
+                RefreshAll();
+            };
+            Unloaded += (_, _) => _isLoaded = false;
         }
 
         private static void OnPreviewPropertiesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            if (d is FileEditPreviewControl control)
+            if (d is FileEditPreviewControl control && control._isLoaded)
             {
                 control.RefreshAll();
             }
@@ -149,6 +155,10 @@ namespace RuApp.Controls
 
         private void RefreshAll()
         {
+            // The row template defers this control until its diff is expanded, and
+            // x:Bind sets its properties before Loaded. Rebuilding on each of those
+            // writes would highlight and build the same diff several times.
+            if (!_isLoaded) return;
             RebuildPreviewLines();
         }
 

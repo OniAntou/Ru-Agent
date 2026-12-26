@@ -27,8 +27,11 @@ public sealed partial class ChatView
 
     private void ClearChangeNavigation()
     {
+        // Clearing an absent focus changes neither the rows nor their order; forcing
+        // a refresh there projected the whole session on every Changes-tab open.
+        bool hadFocusedChange = _focusedChangeActivityId is not null;
         _focusedChangeActivityId = null;
-        _sidePanelEditsDirty = true;
+        if (hadFocusedChange) _sidePanelEditsDirty = true;
         SidePanel.RevealChange(null);
     }
 

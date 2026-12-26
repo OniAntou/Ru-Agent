@@ -22,6 +22,16 @@ public sealed partial class ChatView
 {
     private bool? _sidePanelRunRunning;
     private bool _sidePanelEditsDirty = true;
+    // The open whose outgoing transcript is still on screen, when its Changes
+    // projection must wait. Bound to the generation so any newer activation ends
+    // a stale deferral instead of leaving it behind.
+    private long? _sidePanelEditsDeferredFor;
+
+    private bool IsSidePanelEditsDeferred => _sidePanelEditsDeferredFor == _sessionOpenGeneration;
+
+    private void DeferSidePanelEdits() => _sidePanelEditsDeferredFor = _sessionOpenGeneration;
+
+    private void EndSidePanelEditsDeferral() => _sidePanelEditsDeferredFor = null;
     private string? _sidePanelTasksRunId;
     private bool _taskRefreshInProgress;
     private readonly UiRequestLifetime _taskRefreshRequests = new();
@@ -77,7 +87,11 @@ public sealed partial class ChatView
     /// <summary>Rebuilds the Changes tab rows and the shared +added −removed totals.</summary>
     private void RefreshSidePanelEdits()
     {
-        if (SidePanel is null || !_sidePanelEditsDirty)
+        // Opening a session keeps the outgoing transcript on screen until the incoming
+        // history is ready. Projecting it here would walk every old message and its
+        // activities on the UI thread only to throw those rows away; the open clears
+        // the deferral and refreshes once over the transcript that stays on screen.
+        if (SidePanel is null || !_sidePanelEditsDirty || IsSidePanelEditsDeferred)
         {
             return;
         }

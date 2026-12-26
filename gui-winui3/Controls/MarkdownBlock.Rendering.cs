@@ -1,3 +1,4 @@
+using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Documents;
@@ -8,7 +9,7 @@ public sealed partial class MarkdownBlock
 {
     private sealed record RenderedBlock(MarkdownRenderKey Key, Paragraph[] Paragraphs,
         List<(FrameworkElement Element, double Inset)> Embedded, bool Settled, List<QuoteSpan> Quotes,
-        Run[] CodeRuns, bool IsChoices);
+        Run[] CodeRuns, bool IsChoices, CodeCardState? CodeCard);
 
     private readonly List<RenderedBlock> _renderedBlocks = [];
 
@@ -16,15 +17,34 @@ public sealed partial class MarkdownBlock
     {
         var document = MarkdownEngine.Parse(source);
         var keys = MarkdownRenderPlan.Keys(document, source);
-        int retained = Math.Abs(bodySize - _lastRenderedSize) < 0.01
+        bool sameSize = Math.Abs(bodySize - _lastRenderedSize) < 0.01;
+        int retained = sameSize
             ? MarkdownRenderPlan.RetainedPrefix(_renderedBlocks.Select(row => row.Key).ToArray(), keys) : 0;
         retained = MarkdownPictures.Retained(retained,
             _renderedBlocks.Select(row => (row.Settled, row.Key.Source)).ToArray(),
             index => MarkdownPictures.IsSettled(index, document.Count, IsStreaming));
+        var style = PictureStyle(bodySize);
+        // A streaming code card changes its block key on every delta. Keep the card
+        // (and its paragraph) in place when this exact position still renders as a
+        // code card in the same language, instead of rebuilding the control and
+        // losing wrap, line numbers, scroll offset and selection.
+        if (sameSize && retained < _renderedBlocks.Count && retained < document.Count
+            && _renderedBlocks[retained] is { CodeCard: { } card, Paragraphs.Length: 1 } previous
+            && previous.Key.Kind == document[retained].GetType())
+        {
+            bool retainedSettled = MarkdownPictures.IsSettled(retained, document.Count, IsStreaming);
+            var retainedPictures = new MarkdownPictureContext(retainedSettled, style);
+            if (BlockRenderer.TryGetReusableCodeCard(document[retained], retainedPictures, AllowReplyWidgets,
+                    card.Language, out var cardSource, out var complete))
+            {
+                card.Update(cardSource, complete);
+                _renderedBlocks[retained] = previous with { Key = keys[retained], Settled = retainedSettled };
+                retained++;
+            }
+        }
         var staged = new List<RenderedBlock>();
         // Construct the changed suffix before touching the visible tree. Each
         // paragraph/InlineUIContainer keeps exactly one native parent.
-        var style = PictureStyle(bodySize);
         for (int index = retained; index < document.Count; index++)
         {
             var embedded = new List<(FrameworkElement Element, double Inset)>();
@@ -41,7 +61,9 @@ public sealed partial class MarkdownBlock
             var paragraphs = renderer.BuildBlocks(document[index], 0).ToArray();
             bool choices = document[index] is FencedCodeBlock { Parent: MarkdownDocument } fence
                 && Services.ReplyChoices.IsChoices(fence.Info);
-            staged.Add(new(keys[index], paragraphs, embedded, settled, quotes, InlineCodeRuns(paragraphs), choices));
+            var builtCard = document[index] is CodeBlock ? renderer.BuiltCodeCard : null;
+            staged.Add(new(keys[index], paragraphs, embedded, settled, quotes, InlineCodeRuns(paragraphs),
+                choices, builtCard));
         }
 
         int paragraphCount = _renderedBlocks.Take(retained).Sum(row => row.Paragraphs.Length);

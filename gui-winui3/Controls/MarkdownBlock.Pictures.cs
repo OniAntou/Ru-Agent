@@ -21,10 +21,10 @@ namespace RuApp.Controls
 
             private Paragraph MathCard(MathBlock math, int indent)
             {
-                string source = math.Lines.ToString();
-                return math.ClosingFencedCharCount > 0 && CanDraw(SandboxRenderKind.Math, source)
-                    ? PictureCard(source, SandboxRenderKind.Math, "math", indent)
-                    : CodeCard(source, "math", indent, complete: false);
+                var plan = PlanMath(math, pictures);
+                return plan.Presentation == CodeBlockPresentation.Picture
+                    ? PictureCard(plan.Source, plan.RenderKind, plan.Label, indent)
+                    : CodeCard(plan.Source, plan.Language, indent, plan.Complete);
             }
 
             /// <summary>

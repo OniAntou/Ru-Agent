@@ -382,8 +382,8 @@ with no surface or border of its own. A finished turn reads as a sentence of its
 three most frequent kinds of work, ranked by count with ties in first-appearance
 order and no counts ("Edited files, ran commands and read files", "… and more" past
 three); thinking, status and narration rows do not rank. A live turn shows the
-running activity's own text under a sweeping shimmer (off when Windows animations
-are off), holds each title at least 150 ms so fast tool bursts do not flicker, and
+running activity's own text under a Composition opacity pulse (off when Windows
+animations are off, with a static ink tint), holds each title at least 150 ms so fast tool bursts do not flicker, and
 ends in an elapsed clock measured from the reply's creation. Waits add a tail
 ("waiting for you · 1 failed") and tint the line warning. Only a failed turn tints
 the shared summary line danger; a failed activity row keeps its own danger tone and
@@ -405,9 +405,9 @@ the run's payload route (the row's owning run comes from replay, the live feed o
 subagent view) and `AgentActivityItem` shows it 20,000 characters at a time behind
 "Show more", with a note while it loads or if it could not be read. The live thinking
 line keeps its paragraph rule: preview frames are coalesced into one dispatcher turn
-(the activity batch is flushed only for a row the feed has not seen), a new line fades
-in on the row and in the folded header's tail, and its shimmer is measured in pixels so
-a line of another length does not move or speed up the beam.
+(the activity batch is flushed only for a row the feed has not seen), the row's live
+thinking line pulses on Composition, and the folded header's transient tail keeps its
+short paragraph fade.
 
 `AgentActivitySummaryProjection` owns the process header's wording for live runs,
 replay and the subagent view alike. While a turn streams the header names the step in
@@ -627,7 +627,7 @@ catalog flow. Back navigation restores keyboard focus to Add Provider.
 `SessionSidebarViewModel` owns the sidebar's session list (server rows merged in
 place with local drafts), workspace grouping, pins, manual organization,
 refresh and the create, select and delete workflows. `MainWindow` keeps native
-list selection, drag visuals, title waves and dialogs; it re-syncs selection on
+list selection, drag visuals, running-title opacity pulses and dialogs; it re-syncs selection on
 `Rendered` and supplies the delete confirmations through `ISessionDeletionPrompts`.
 A delete removes the row as soon as the Host confirms it, then refreshes with
 `RefreshLatestAsync`, which supersedes a poll that may hold the pre-delete list.
@@ -1012,6 +1012,15 @@ is off. Copy always takes the whole source, folded or not. Lines are highlighted
 once over the whole block (`CodeHighlighter.HighlightLines`), so a comment opened
 above the fold keeps its color below it.
 
+While streaming, a code card at the same block position and language is reused:
+`CodeCardState` re-highlights the source and updates only the changed tail of the
+body's inline tokens (`CodeCardContent`), keeping wrap, line numbers, horizontal
+scroll and selection in place. The changed block switches to a fresh paragraph when
+it becomes a picture, choices, math or another language, so the settled render
+matches a one-shot render. Parsing was measured on 5k/20k/50k-character replies in
+the GUI test host and left unchanged because the pure render work stayed below the
+50 ms streaming cadence at the largest sample.
+
 Mermaid fences and TeX are drawn as pictures by `SandboxRenderer` (ADR 0057): one
 hidden, locked-down WebView2 loads the vendored Mermaid and MathJax page from
 `Assets/render` and returns PNGs that native `Image` controls show. Model text goes
@@ -1095,17 +1104,20 @@ transitions, so a bulk reset cannot animate every removed/added row. Sends and
 rewind are ignored during loading, and load errors replace rather than append
 to the outgoing history. Superseded loads cannot reset the new load's state.
 Opening positions the last row synchronously after flushing replacement layout,
-before yielding for further I/O or first paint. `ItemsStackPanel` switches from
-`KeepScrollOffset` to `KeepLastItemInView` for that jump, preserving the actual
-last row as virtualized height estimates change without a `ViewChanged` event.
-Pointer and scroll-key input restore `KeepScrollOffset` and invalidate deferred
-follow work. A guarded, constant-work `LayoutUpdated` handler anchors measured
-tail geometry, covering nested activity templates that complete after the first
-positioning pass. It never forces recursive layout or polls a timer, and detaches
-on disposal. All programmatic follow scrolls are unanimated: a native animation
-can otherwise outlive the layout/session it targeted. Reader scrolling resumes
-follow only at the actual bottom, after intermediate view changes finish, rather
-than anywhere inside streaming's 100-pixel proximity allowance.
+before yielding for further I/O or first paint. `TranscriptScrollController`
+(`Services/TranscriptScrollController.cs`) owns follow, the `KeepLastItemInView`
+tail pin and the reading anchor. Its only automatic follow path runs from
+`CompositionTarget.Rendering`: an exponential approach with a 60 ms time constant,
+frame-rate independent, and the rendering subscription is released on reaching the
+bottom, changing session or disposal. With Windows animations off, or on session
+open and pill clicks, the view jumps directly instead. Upward wheel, scrollbar drag,
+touch pan and Up/PageUp/Home detach follow; clicks and wheel-down at the bottom do
+not. Reaching the actual bottom, the new-messages pill, a new turn or a session
+open re-enables it. While transcript text is selected, content updates leave the
+viewport alone. Load earlier messages and the message rail restore the reading
+anchor, and message rail, older-activity paging and history paging keep their
+explicit stops. Follow decisions live in the controller and are tested without a
+window.
 A message a send just added live carries `ChatMessageItem.ArrivesLive`; its container plays one
 `UiMotion.Enter` when first realized and clears the flag, so history loads, reconciles and recycled
 rows never animate. The approval and question cards enter the same way when they appear. Sidebar
@@ -1113,7 +1125,9 @@ session rows fade hover/press/selection layers over 140 ms instead of swapping b
 carries a 1 px hairline that fades to the muted ink while its text box has focus (`ChatView.ComposerFocus.cs`).
 Activity row attachment only binds typography, status and live announcements;
 it does not fade or translate the row. Visual realization/recycling is not a new
-agent event. Running label sweeps still respect the OS animation setting.
+agent event. Running labels pulse through CompositionPulse (scalar opacity keyframes
+on the composition thread) and fall back to a static ink tint when the OS animation
+setting is off.
 The shell renders sidebar sections and persisted workspace pins before Host
 startup, independently of session polling. An unchanged poll retains rendered
 rows, but rebuilds them if the sidebar has not been populated.
@@ -1122,9 +1136,9 @@ session set through the existing active-session SQLite index, and `last_run_stat
 (how the newest run ended: `completed`, `failed`, `cancelled`, `interrupted`, else null). `SessionInfo.SetAgentState`
 stores both before notifying, so observers never see a half-updated pair. Working-state
 and wait changes notify existing session rows without changing their layout fingerprint. The
-sidebar's color wave shares one timer across realized running titles and
-releases row subscriptions on recycling/window close; reduced motion uses a
-static tint and the Running accessibility label remains available.
+sidebar's running titles pulse through the same Composition opacity helper, with
+per-title animations released on recycling/window close; reduced motion uses the
+static info tint and the Running accessibility label remains available.
 Windows animation preference changes are dispatched to the window and refresh
 that static/animated state without restarting Ru. Windows builds before 19041
 use a one-second preference poll because they lack the change event. Window close
@@ -1317,8 +1331,9 @@ input hooks never see it) and settles the jump again after layout.
 `LastVisibleIndex`. At the actual bottom, including a transcript that fits without
 scrolling, it emphasizes the final message; the looser follow-output threshold never
 highlights a still-offscreen tail. `LayoutUpdated` refreshes the selection after
-opening, resizing or streaming layout changes even without `ViewChanged`; both
-handlers are released on disposal. Unchanged selections do not restyle ticks, and the
+opening, resizing or streaming layout changes even without `ViewChanged`; it is
+attached only while the rail is visible and both handlers are released when the
+rail is hidden or disposed. Unchanged selections do not restyle ticks, and the
 existing reduced-motion scale policy is preserved. The rail hides below two messages
 or when the host is narrower than the reading column plus both gutters. Messages not
 yet paged in from history have no tick until loaded. Scrolling, viewport re-sync, edge

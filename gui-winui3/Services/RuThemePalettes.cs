@@ -49,15 +49,16 @@ public static class RuThemePalettes
         C(0x1E, 0x29, 0x3B), C(0x33, 0x41, 0x55),
         C(0x1E, 0x29, 0x3B), C(0x33, 0x41, 0x55));
 
+    // Default dark (Graphite): cool neutral grays with a periwinkle accent.
     public static readonly ThemePalette StudioDark = new(
-        C(0x1A, 0x1A, 0x1A), C(0x14, 0x14, 0x14), C(0x24, 0x24, 0x24),
-        C(0xEE, 0xEE, 0xEE), C(0xAA, 0xAA, 0xAA), C(0x3C, 0x3C, 0x3C),
-        C(0xE2, 0xE8, 0xF0), C(0x2E, 0x2E, 0x2E), C(0xF1, 0xF5, 0xF9), C(0xCB, 0xD5, 0xE1),
+        C(0x15, 0x16, 0x19), C(0x0D, 0x0E, 0x10), C(0x24, 0x26, 0x2C),
+        C(0xE3, 0xE5, 0xE9), C(0x9D, 0xA3, 0xAE), C(0x3A, 0x3E, 0x47),
+        C(0x7A, 0xA2, 0xF7), C(0x30, 0x33, 0x3B), C(0x93, 0xB4, 0xF9), C(0x5F, 0x87, 0xDB),
         C(0x34, 0xD3, 0x99), C(0xFB, 0xBF, 0x24), C(0xF8, 0x71, 0x71),
         C(0x38, 0xBD, 0xF8), C(0xC0, 0x84, 0xFC), C(0xF4, 0x72, 0xB6),
-        C(0xE2, 0xE8, 0xF0), C(0xF8, 0xFA, 0xFC), C(0xFF, 0xFF, 0xFF),
-        C(0xE2, 0xE8, 0xF0), C(0xF8, 0xFA, 0xFC),
-        C(0xE2, 0xE8, 0xF0), C(0xF8, 0xFA, 0xFC));
+        C(0x7A, 0xA2, 0xF7), C(0x93, 0xB4, 0xF9), C(0x5F, 0x87, 0xDB),
+        C(0x7A, 0xA2, 0xF7), C(0x93, 0xB4, 0xF9),
+        C(0x7A, 0xA2, 0xF7), C(0x93, 0xB4, 0xF9));
 
     // Meteor retains its original slate palette independently of default Dark.
     /// <summary>Deep navy that sits on the Nebula sky; semantic colors match Meteor.</summary>
@@ -232,6 +233,31 @@ public static class RuThemePalettes
         SetBrush(controls, "ComboBoxItemBackgroundSelectedPressed", p.Line);
         SetBrush(controls, "ComboBoxDropDownBackgroundPointerOver", p.AccentSoft);
         SetBrush(controls, "ComboBoxDropDownBackgroundPointerPressed", p.Line);
+
+        // Graphite Dark lays dropdown/flyout rows on Surface, so hover and press need
+        // their own steps above it; other packs keep their existing flyout steps.
+        if (theme == UiTheme.Dark)
+        {
+            SetBrush(controls, "ComboBoxItemBackgroundPointerOver", p.AccentSoft);
+            SetBrush(controls, "ComboBoxItemBackgroundPressed", p.Line);
+            SetBrush(controls, "MenuFlyoutItemBackgroundPointerOver", p.AccentSoft);
+            SetBrush(controls, "MenuFlyoutItemBackgroundPressed", p.Line);
+            SetBrush(controls, "MenuFlyoutSubItemBackgroundPointerOver", p.AccentSoft);
+            SetBrush(controls, "MenuFlyoutSubItemBackgroundPressed", p.Line);
+            SetBrush(controls, "MenuFlyoutSubItemBackgroundSubMenuOpened", p.AccentSoft);
+        }
+        else if (IsDark(theme))
+        {
+            foreach (var key in new[]
+                     {
+                         "MenuFlyoutItemBackgroundPointerOver", "MenuFlyoutItemBackgroundPressed",
+                         "MenuFlyoutSubItemBackgroundPointerOver", "MenuFlyoutSubItemBackgroundPressed",
+                         "MenuFlyoutSubItemBackgroundSubMenuOpened",
+                     })
+            {
+                controls.Remove(key);
+            }
+        }
 
         foreach (var (key, color) in RuControlColors.For(p)) SetBrush(controls, key, color);
     }

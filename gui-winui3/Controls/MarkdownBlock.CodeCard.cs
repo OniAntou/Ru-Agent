@@ -41,7 +41,7 @@ namespace RuApp.Controls
             button.SetValue(AutomationProperties.ItemStatusProperty, on ? "On" : "Off");
             if (button.Content is TextBlock glyph)
             {
-                if (on) glyph.Foreground = ThemeBrush("RuAccentBrush", 59, 130, 246);
+                if (on) glyph.Foreground = ThemeBrush("RuAccentBrush", 122, 162, 247);
                 else glyph.ClearValue(TextBlock.ForegroundProperty);
             }
         }

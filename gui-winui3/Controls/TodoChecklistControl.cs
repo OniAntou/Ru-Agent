@@ -37,15 +37,15 @@ namespace RuApp.Controls
         private static readonly FontFamily UiFont = new("ms-appx:///Assets/Fonts/Inter-Variable.ttf#Inter, Segoe UI Variable, Segoe UI, Segoe UI Emoji");
 
         private static readonly SolidColorBrush FallbackInkBrush =
-            new(Color.FromArgb(255, 241, 245, 249));
+            new(Color.FromArgb(255, 227, 229, 233));
         private static readonly SolidColorBrush FallbackMutedBrush =
-            new(Color.FromArgb(255, 148, 163, 184));
+            new(Color.FromArgb(255, 157, 163, 174));
         private static readonly SolidColorBrush FallbackAccentBrush =
-            new(Color.FromArgb(255, 226, 232, 240));
+            new(Color.FromArgb(255, 122, 162, 247));
         private static readonly SolidColorBrush FallbackSuccessBrush =
             new(Color.FromArgb(255, 52, 211, 153));
         private static readonly SolidColorBrush FallbackInsetBrush =
-            new(Color.FromArgb(255, 46, 46, 46));
+            new(Color.FromArgb(255, 48, 51, 59));
 
         private readonly StackPanel _rows = new() { Spacing = 2 };
         private readonly List<TodoRowView> _rowViews = new();

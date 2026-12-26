@@ -10,7 +10,7 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Studio Minimalist palette (Clean Light & Comfortable Warm Charcoal Dark) -->
+            <!-- Studio Minimalist palette (Clean Light & Graphite Dark) -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <Color x:Key="RuCanvasColor">#ECECEC</Color>
@@ -116,16 +116,16 @@
                     <CornerRadius x:Key="ComboBoxItemCornerRadius">6</CornerRadius>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <Color x:Key="RuCanvasColor">#1A1A1A</Color>
-                    <Color x:Key="RuSidebarColor">#141414</Color>
-                    <Color x:Key="RuSurfaceColor">#242424</Color>
-                    <Color x:Key="RuInkColor">#EEEEEE</Color>
-                    <Color x:Key="RuMutedColor">#AAAAAA</Color>
-                    <Color x:Key="RuLineColor">#3C3C3C</Color>
-                    <Color x:Key="RuAccentColor">#E2E8F0</Color>
-                    <Color x:Key="RuAccentSoftColor">#2E2E2E</Color>
-                    <Color x:Key="RuAccentHoverColor">#F1F5F9</Color>
-                    <Color x:Key="RuAccentPressedColor">#CBD5E1</Color>
+                    <Color x:Key="RuCanvasColor">#151619</Color>
+                    <Color x:Key="RuSidebarColor">#0D0E10</Color>
+                    <Color x:Key="RuSurfaceColor">#24262C</Color>
+                    <Color x:Key="RuInkColor">#E3E5E9</Color>
+                    <Color x:Key="RuMutedColor">#9DA3AE</Color>
+                    <Color x:Key="RuLineColor">#3A3E47</Color>
+                    <Color x:Key="RuAccentColor">#7AA2F7</Color>
+                    <Color x:Key="RuAccentSoftColor">#30333B</Color>
+                    <Color x:Key="RuAccentHoverColor">#93B4F9</Color>
+                    <Color x:Key="RuAccentPressedColor">#5F87DB</Color>
                     <Color x:Key="RuSuccessColor">#34D399</Color>
                     <Color x:Key="RuWarningColor">#FBBF24</Color>
                     <Color x:Key="RuDangerColor">#F87171</Color>
@@ -134,86 +134,92 @@
                     <Color x:Key="RuVioletColor">#C084FC</Color>
                     <Color x:Key="RuPinkColor">#F472B6</Color>
 
-                    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#E2E8F0" />
-                    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#F8FAFC" />
-                    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#E2E8F0" />
-                    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#F8FAFC" />
-                    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#E2E8F0" />
-                    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#F8FAFC" />
-                    <SolidColorBrush x:Key="SliderThumbBackground" Color="#E2E8F0" />
-                    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#F8FAFC" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{ThemeResource RuAccentColor}" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="{ThemeResource RuAccentHoverColor}" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="{ThemeResource RuAccentPressedColor}" />
+                    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="{ThemeResource RuAccentColor}" />
+                    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="{ThemeResource RuAccentHoverColor}" />
+                    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="{ThemeResource RuAccentPressedColor}" />
+                    <SolidColorBrush x:Key="SliderTrackValueFill" Color="{ThemeResource RuAccentColor}" />
+                    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="{ThemeResource RuAccentHoverColor}" />
+                    <SolidColorBrush x:Key="SliderThumbBackground" Color="{ThemeResource RuAccentColor}" />
+                    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="{ThemeResource RuAccentHoverColor}" />
 
                     <!-- Universal Button & Control Hover/Pressed Theme Resources (Clean & Flicker-free) -->
-                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#242424" />
-                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#2E2E2E" />
-                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#EEEEEE" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource RuSurfaceColor}" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource RuAccentSoftColor}" />
+                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="{ThemeResource RuInkColor}" />
                     <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
 
-                    <SolidColorBrush x:Key="SubtleFillColorSecondary" Color="#242424" />
-                    <SolidColorBrush x:Key="SubtleFillColorTertiary" Color="#2E2E2E" />
+                    <SolidColorBrush x:Key="SubtleFillColorSecondary" Color="{ThemeResource RuSurfaceColor}" />
+                    <SolidColorBrush x:Key="SubtleFillColorTertiary" Color="{ThemeResource RuAccentSoftColor}" />
 
                     <!-- ListViewItem Hover & Selected -->
-                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#242424" />
-                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#2E2E2E" />
-                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#2E2E2E" />
-                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#3C3C3C" />
-                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#3C3C3C" />
-                    <SolidColorBrush x:Key="ListViewItemForegroundPointerOver" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ListViewItemForegroundSelectedPointerOver" Color="#EEEEEE" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="{ThemeResource RuSurfaceColor}" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="{ThemeResource RuAccentSoftColor}" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="{ThemeResource RuAccentSoftColor}" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="ListViewItemForegroundPointerOver" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ListViewItemForegroundSelectedPointerOver" Color="{ThemeResource RuInkColor}" />
 
                     <!-- ComboBox (Ru theme: Canvas input-well on Surface cards) -->
-                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#1A1A1A" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#2E2E2E" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#3C3C3C" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#1A1A1A" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#1A1A1A" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#1A1A1A" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="#3C3C3C" />
-                    <SolidColorBrush x:Key="ComboBoxForeground" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxForegroundPointerOver" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxForegroundPressed" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#AAAAAA" />
-                    <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#3C3C3C" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#AAAAAA" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#E2E8F0" />
-                    <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#3C3C3C" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#AAAAAA" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundDisabled" Color="#AAAAAA" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownForeground" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#242424" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#3C3C3C" />
-                    <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#AAAAAA" />
-                    <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPointerOver" Color="#AAAAAA" />
-                    <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPressed" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundDisabled" Color="#AAAAAA" />
-                    <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocused" Color="#AAAAAA" />
-                    <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#EEEEEE" />
-                    <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#AAAAAA" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="{ThemeResource RuCanvasColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="{ThemeResource RuAccentSoftColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="{ThemeResource RuCanvasColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="{ThemeResource RuCanvasColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="{ThemeResource RuCanvasColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="ComboBoxForeground" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxForegroundPointerOver" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxForegroundPressed" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="{ThemeResource RuMutedColor}" />
+                    <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="{ThemeResource RuMutedColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="{ThemeResource RuAccentColor}" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="{ThemeResource RuMutedColor}" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundDisabled" Color="{ThemeResource RuMutedColor}" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownForeground" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{ThemeResource RuSurfaceColor}" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="{ThemeResource RuMutedColor}" />
+                    <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPointerOver" Color="{ThemeResource RuMutedColor}" />
+                    <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPressed" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundDisabled" Color="{ThemeResource RuMutedColor}" />
+                    <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocused" Color="{ThemeResource RuMutedColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemForeground" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="{ThemeResource RuInkColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="{ThemeResource RuMutedColor}" />
                     <SolidColorBrush x:Key="ComboBoxItemBackground" Color="Transparent" />
-                    <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#242424" />
-                    <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#2E2E2E" />
-                    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#2E2E2E" />
-                    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" Color="#2E2E2E" />
-                    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#3C3C3C" />
-                    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#3C3C3C" />
+                    <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="{ThemeResource RuAccentSoftColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="{ThemeResource RuAccentSoftColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" Color="{ThemeResource RuAccentSoftColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="{ThemeResource RuLineColor}" />
                     <SolidColorBrush x:Key="ComboBoxItemBackgroundDisabled" Color="Transparent" />
                     <!-- Pill + popup hover: unmistakably Ru (not default blue accent) -->
-                    <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#E2E8F0" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#2E2E2E" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerPressed" Color="#3C3C3C" />
+                    <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="{ThemeResource RuAccentColor}" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="{ThemeResource RuAccentSoftColor}" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerPressed" Color="{ThemeResource RuLineColor}" />
+                    <!-- Flyout rows sit on RuSurfaceBrush: hover and press step up to Raised and Line in Dark. -->
+                    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="{ThemeResource RuAccentSoftColor}" />
+                    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundPointerOver" Color="{ThemeResource RuAccentSoftColor}" />
+                    <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundPressed" Color="{ThemeResource RuLineColor}" />
+                    <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundSubMenuOpened" Color="{ThemeResource RuAccentSoftColor}" />
                     <CornerRadius x:Key="ComboBoxHighlightBorderCornerRadius">6</CornerRadius>
                     <CornerRadius x:Key="ComboBoxDropDownButtonBackgroundCornerRadius">6</CornerRadius>
                     <CornerRadius x:Key="ComboBoxItemCornerRadius">6</CornerRadius>

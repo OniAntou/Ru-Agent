@@ -722,7 +722,7 @@ namespace RuApp.Controls
             private Brush MutedOrDefault() =>
                 Application.Current?.Resources.TryGetValue("RuMutedBrush", out object? muted) == true && muted is Brush brush
                     ? brush
-                    : foreground ?? new SolidColorBrush(Windows.UI.Color.FromArgb(255, 148, 163, 184));
+                    : foreground ?? new SolidColorBrush(Windows.UI.Color.FromArgb(255, 157, 163, 174));
 
             private void AddInlines(InlineCollection target, ContainerInline? parent, double size, FontWeight? weight, FontFamily fontFamily)
             {

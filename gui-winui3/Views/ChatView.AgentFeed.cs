@@ -1308,7 +1308,7 @@ namespace RuApp.Views
         private static Windows.UI.Color ResolveWaveBaseColor()
         {
             var mutedBrush = Application.Current.Resources["RuMutedBrush"] as SolidColorBrush;
-            return mutedBrush?.Color ?? Windows.UI.Color.FromArgb(255, 148, 163, 184);
+            return mutedBrush?.Color ?? Windows.UI.Color.FromArgb(255, 157, 163, 174);
         }
 
         /// <summary>The width a thinking line's shimmer travels, whatever the line's own length.</summary>

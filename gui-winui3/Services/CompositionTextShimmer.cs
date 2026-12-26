@@ -164,7 +164,7 @@ public sealed class CompositionTextShimmer : IDisposable
         var brush = Application.Current?.Resources.TryGetValue("RuMutedBrush", out var value) == true
             ? value as SolidColorBrush
             : null;
-        return brush?.Color ?? Windows.UI.Color.FromArgb(255, 148, 163, 184);
+        return brush?.Color ?? Windows.UI.Color.FromArgb(255, 157, 163, 174);
     }
 
     private static Brush ResolveBaseBrush(Windows.UI.Color fallback) =>

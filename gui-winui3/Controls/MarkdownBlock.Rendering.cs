@@ -106,7 +106,7 @@ public sealed partial class MarkdownBlock
         bool dark = ActualTheme == ElementTheme.Dark;
         string ink = Foreground is Microsoft.UI.Xaml.Media.SolidColorBrush { Color: var color } && color.A == 255
             ? MarkdownPictures.Ink(color.R, color.G, color.B)
-            : dark ? "#e5e7eb" : "#0f172a";
+            : dark ? "#e3e5e9" : "#0f172a";
         return new Services.SandboxRenderStyle(dark, ink, bodySize);
     }
 

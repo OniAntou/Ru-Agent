@@ -33,10 +33,10 @@ namespace RuApp.Controls
         private const double CardWidth = 300;
         private const double CardGap = 8;
 
-        private static readonly SolidColorBrush FallbackInkBrush = new(Color.FromArgb(255, 241, 245, 249));
-        private static readonly SolidColorBrush FallbackMutedBrush = new(Color.FromArgb(255, 148, 163, 184));
-        private static readonly SolidColorBrush FallbackSurfaceBrush = new(Color.FromArgb(255, 38, 38, 38));
-        private static readonly SolidColorBrush FallbackLineBrush = new(Color.FromArgb(255, 64, 64, 64));
+        private static readonly SolidColorBrush FallbackInkBrush = new(Color.FromArgb(255, 227, 229, 233));
+        private static readonly SolidColorBrush FallbackMutedBrush = new(Color.FromArgb(255, 157, 163, 174));
+        private static readonly SolidColorBrush FallbackSurfaceBrush = new(Color.FromArgb(255, 36, 38, 44));
+        private static readonly SolidColorBrush FallbackLineBrush = new(Color.FromArgb(255, 58, 62, 71));
 
         private readonly MessageRailPresenter _presenter = new();
         private readonly Canvas _ticks = new()

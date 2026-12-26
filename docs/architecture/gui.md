@@ -541,6 +541,11 @@ like paths or URIs, and background names Ru did not generate fall back to defaul
   text at 4.5:1 against canvas, cards and sidebar, secondary text and accent at 3:1 against
   the canvas. The result is written through `RuThemePalettes.Apply(theme, palette)`, so the
   theme toggle, title bar, Meteor backdrop and Nebula sky still key off the `UiTheme` enum.
+  The stock Dark pack is Graphite: cool neutral gray surfaces with a periwinkle accent.
+  Its stock control resources reference the `Ru*` color tokens, so they move with an
+  appearance override; dropdown, menu and flyout rows that sit on Surface step to Raised
+  for hover and Line for press. Light, Meteor Shower and Nebula keep their own palettes
+  and interaction steps.
 - **Nebula sky.** `NebulaSky` sits under the whole window and draws with Direct3D 11
   (`NebulaRenderer`, `NebulaShader`; the meteor motion is `NebulaMeteors`). The shell shows
   it only for an empty conversation under the Nebula theme with no user background, and

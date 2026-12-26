@@ -70,6 +70,54 @@ public sealed class VisualPolishContractTests
     }
 
     [Fact]
+    public void Dark_body_copy_clears_aa_on_the_surfaces_it_is_painted_on()
+    {
+        var dark = ThemeBlock("Dark");
+        string ink = ColorValue(dark, "RuInkColor");
+        string muted = ColorValue(dark, "RuMutedColor");
+        string canvas = ColorValue(dark, "RuCanvasColor");
+        string sidebar = ColorValue(dark, "RuSidebarColor");
+        string surface = ColorValue(dark, "RuSurfaceColor");
+        string raised = ColorValue(dark, "RuAccentSoftColor");
+        string line = ColorValue(dark, "RuLineColor");
+
+        foreach (var background in new[] { canvas, sidebar, surface, raised, line })
+            Assert.True(Contrast(ink, background) >= 4.5, $"Dark ink must clear 4.5:1 on {background}.");
+        foreach (var background in new[] { canvas, sidebar, surface, raised })
+            Assert.True(Contrast(muted, background) >= 4.5, $"Dark muted prose must clear 4.5:1 on {background}.");
+        // Muted on Line (#9DA3AE on #3A3E47) measures 4.23:1; the palette's Line token is a
+        // border and pressed/selected fill that carries Ink prose and only muted UI glyphs.
+        Assert.True(Contrast(muted, line) >= 3, "Dark muted glyphs on Line must clear the 3:1 UI floor.");
+        Assert.True(Contrast(ColorValue(dark, "RuAccentColor"), surface) >= 4.5,
+            "Dark accent text must clear 4.5:1 on surface.");
+        foreach (var background in new[]
+                 {
+                     ColorValue(dark, "RuAccentColor"), ColorValue(dark, "RuAccentHoverColor"),
+                     ColorValue(dark, "RuAccentPressedColor"),
+                 })
+        {
+            Assert.True(Contrast(canvas, background) >= 4.5, $"Dark on-accent ink must clear 4.5:1 on {background}.");
+        }
+    }
+
+    [Fact]
+    public void Dark_semantic_text_passes_aa_on_surface()
+    {
+        var dark = ThemeBlock("Dark");
+        string surface = ColorValue(dark, "RuSurfaceColor");
+
+        foreach (var token in new[]
+                 {
+                     "RuSuccessColor", "RuWarningColor", "RuDangerColor", "RuInfoColor",
+                     "RuVioletColor", "RuPinkColor",
+                 })
+        {
+            Assert.True(Contrast(ColorValue(dark, token), surface) >= 4.5,
+                $"Dark {token} must clear 4.5:1 on surface.");
+        }
+    }
+
+    [Fact]
     public void Accent_hue_tokens_pass_aa_on_light_surfaces()
     {
         var light = ThemeBlock("Light");

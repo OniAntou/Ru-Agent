@@ -24,6 +24,34 @@ public sealed class UserMessageAttachmentLayoutTests
     }
 
     [Fact]
+    public void Hydrating_attachments_after_the_row_is_bound_notifies_the_view()
+    {
+        var message = new RuApp.Models.ChatMessageItem();
+        var changed = new List<string?>();
+        message.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        Assert.False(message.HasAttachments);
+
+        // Reopened chats add the loaded thumbnail to the existing collection once the
+        // restored row is already on screen, so the flag derived from its count must change.
+        message.Attachments.Add(new RuApp.Models.ImageAttachmentItem { FileName = "photo.png" });
+        Assert.True(message.HasAttachments);
+        Assert.Contains(nameof(RuApp.Models.ChatMessageItem.HasAttachments), changed);
+
+        changed.Clear();
+        message.Attachments.Clear();
+        Assert.False(message.HasAttachments);
+        Assert.Contains(nameof(RuApp.Models.ChatMessageItem.HasAttachments), changed);
+
+        changed.Clear();
+        message.Attachments = new System.Collections.ObjectModel.ObservableCollection<RuApp.Models.ImageAttachmentItem>
+        {
+            new() { FileName = "other.png" }
+        };
+        Assert.True(message.HasAttachments);
+        Assert.Contains(nameof(RuApp.Models.ChatMessageItem.HasAttachments), changed);
+    }
+
+    [Fact]
     public void A_long_message_bubble_leaves_a_fifth_of_the_column_free_and_follows_its_width()
     {
         var message = new RuApp.Models.ChatMessageItem { ContentWidth = 1000 };

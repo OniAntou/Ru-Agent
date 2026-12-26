@@ -374,17 +374,31 @@ namespace RuApp.Models
 
         private System.Collections.ObjectModel.ObservableCollection<ImageAttachmentItem> _attachments = new();
 
+        public ChatMessageItem()
+        {
+            _attachments.CollectionChanged += OnAttachmentsChanged;
+        }
+
         public System.Collections.ObjectModel.ObservableCollection<ImageAttachmentItem> Attachments
         {
             get => _attachments;
             set
             {
-                if (SetProperty(ref _attachments, value))
-                {
-                    OnPropertyChanged(nameof(HasAttachments));
-                }
+                var next = value ?? new System.Collections.ObjectModel.ObservableCollection<ImageAttachmentItem>();
+                if (ReferenceEquals(_attachments, next)) return;
+                _attachments.CollectionChanged -= OnAttachmentsChanged;
+                _attachments = next;
+                _attachments.CollectionChanged += OnAttachmentsChanged;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasAttachments));
             }
         }
+
+        // Hydration adds replayed thumbnails to the existing collection after the bubble is
+        // bound, so the count-derived flag has to follow the collection and not only the
+        // reference: otherwise the attachment row stays collapsed and the count label goes too.
+        private void OnAttachmentsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+            OnPropertyChanged(nameof(HasAttachments));
 
         public bool HasAttachments => Attachments != null && Attachments.Count > 0;
 

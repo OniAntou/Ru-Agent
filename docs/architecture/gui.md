@@ -382,8 +382,9 @@ with no surface or border of its own. A finished turn reads as a sentence of its
 three most frequent kinds of work, ranked by count with ties in first-appearance
 order and no counts ("Edited files, ran commands and read files", "… and more" past
 three); thinking, status and narration rows do not rank. A live turn shows the
-running activity's own text under a Composition opacity pulse (off when Windows
-animations are off, with a static ink tint), holds each title at least 150 ms so fast tool bursts do not flicker, and
+running activity's own text under the aurora shimmer (activity rows use a
+Composition gradient-mask prototype with the legacy timer/brush fallback; off when
+Windows animations are off, with a static ink tint), holds each title at least 150 ms so fast tool bursts do not flicker, and
 ends in an elapsed clock measured from the reply's creation. Waits add a tail
 ("waiting for you · 1 failed") and tint the line warning. Only a failed turn tints
 the shared summary line danger; a failed activity row keeps its own danger tone and
@@ -405,9 +406,9 @@ the run's payload route (the row's owning run comes from replay, the live feed o
 subagent view) and `AgentActivityItem` shows it 20,000 characters at a time behind
 "Show more", with a note while it loads or if it could not be read. The live thinking
 line keeps its paragraph rule: preview frames are coalesced into one dispatcher turn
-(the activity batch is flushed only for a row the feed has not seen), the row's live
-thinking line pulses on Composition, and the folded header's transient tail keeps its
-short paragraph fade.
+(the activity batch is flushed only for a row the feed has not seen), a new line fades
+in on the row and in the folded header's tail, and its shimmer is measured in pixels so
+a line of another length does not move or speed up the beam.
 
 `AgentActivitySummaryProjection` owns the process header's wording for live runs,
 replay and the subagent view alike. While a turn streams the header names the step in
@@ -1125,9 +1126,12 @@ session rows fade hover/press/selection layers over 140 ms instead of swapping b
 carries a 1 px hairline that fades to the muted ink while its text box has focus (`ChatView.ComposerFocus.cs`).
 Activity row attachment only binds typography, status and live announcements;
 it does not fade or translate the row. Visual realization/recycling is not a new
-agent event. Running labels pulse through CompositionPulse (scalar opacity keyframes
-on the composition thread) and fall back to a static ink tint when the OS animation
-setting is off.
+agent event. Activity-row labels prototype a Composition shimmer (CompositionTextShimmer):
+a translating CompositionLinearGradientBrush is masked by the label's rendered glyphs
+through a CompositionVisualSurface, keeping the existing aurora palette, 0.65 s
+period and beam geometry with no UI-thread timer. The legacy 40 ms timer/gradient-brush
+path remains the fallback and still drives the thinking preview and session titles;
+reduced motion keeps a static ink tint.
 The shell renders sidebar sections and persisted workspace pins before Host
 startup, independently of session polling. An unchanged poll retains rendered
 rows, but rebuilds them if the sidebar has not been populated.
@@ -1136,9 +1140,9 @@ session set through the existing active-session SQLite index, and `last_run_stat
 (how the newest run ended: `completed`, `failed`, `cancelled`, `interrupted`, else null). `SessionInfo.SetAgentState`
 stores both before notifying, so observers never see a half-updated pair. Working-state
 and wait changes notify existing session rows without changing their layout fingerprint. The
-sidebar's running titles pulse through the same Composition opacity helper, with
-per-title animations released on recycling/window close; reduced motion uses the
-static info tint and the Running accessibility label remains available.
+sidebar's color wave shares one timer across realized running titles and
+releases row subscriptions on recycling/window close; reduced motion uses a
+static tint and the Running accessibility label remains available.
 Windows animation preference changes are dispatched to the window and refresh
 that static/animated state without restarting Ru. Windows builds before 19041
 use a one-second preference poll because they lack the change event. Window close

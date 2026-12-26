@@ -942,9 +942,12 @@ namespace RuApp.Views
         }
 
         // ── Activity text wave animation ──────────────────────────────
-        private readonly HashSet<TextBlock> _activePulseTextBlocks = new();
+        private readonly Dictionary<TextBlock, AgentActivityItem> _activeWaveTextBlocks = new();
+        private readonly Dictionary<TextBlock, CompositionTextShimmer> _compositionShimmers = new();
         // Verb labels mid-way through their settle fade (see ApplyActivityTextStyle).
         private readonly HashSet<TextBlock> _settlingLabels = new();
+        private DispatcherQueueTimer? _waveTimer;
+        private readonly System.Diagnostics.Stopwatch _waveStopwatch = new();
 
         private void OnActivityItemLoaded(object sender, RoutedEventArgs e)
         {
@@ -1020,7 +1023,8 @@ namespace RuApp.Views
             ApplyActivityLiveSetting(grid, item);
             if (item.IsRunning && grid.FindName(ThinkingPreviewElementName) is TextBlock thinkingPreview)
             {
-                StartTextSweep(thinkingPreview);
+                UseFixedScaleSweep(thinkingPreview);
+                StartTextSweep(thinkingPreview, item, fixedSpan: true);
             }
             var wasRunning = item.IsRunning;
 
@@ -1048,8 +1052,10 @@ namespace RuApp.Views
 
                 // A new paragraph line fades in instead of replacing the last one in a frame.
                 if (args.PropertyName == nameof(AgentActivityItem.ThinkingPreview)
-                    && s is AgentActivityItem { HasThinkingPreview: true })
+                    && s is AgentActivityItem { HasThinkingPreview: true }
+                    && grid.FindName(ThinkingPreviewElementName) is TextBlock line)
                 {
+                    FadeInThinkingLine(line);
                     return;
                 }
 
@@ -1202,7 +1208,7 @@ namespace RuApp.Views
 
             if (item.IsRunning)
             {
-                StartTextSweep(textBlock);
+                StartTextSweep(textBlock, item);
             }
             else
             {
@@ -1213,7 +1219,7 @@ namespace RuApp.Views
                 if (settledInView && Services.UiTiming.AnimationsEnabled
                     && Application.Current.Resources[Services.ActivityRowTone.Ink] is SolidColorBrush ink)
                 {
-                    // The pulse left plain ink; start the fade from it.
+                    // The sweep left a gradient behind; start the fade from plain ink.
                     textBlock.Foreground = ink;
                     Services.UiMotion.FadeBrush(textBlock, TextBlock.ForegroundProperty, targetBrush,
                         Controls.ActivityRowGlyph.SettlePopMilliseconds);
@@ -1244,45 +1250,213 @@ namespace RuApp.Views
             }
         }
 
-        private void StartTextSweep(TextBlock textBlock)
+        private void StartTextSweep(TextBlock textBlock, AgentActivityItem item, bool fixedSpan = false)
         {
-            // Reduced motion: a static ink tint instead of the pulse. Settled rows are
+            // Reduced motion: a static ink tint instead of the 25fps wave. Settled rows are
             // muted (ActivityRowTone), so a running row must not be muted too, or the
             // reader cannot tell which step is still working.
-            if (Application.Current?.Resources.TryGetValue(Services.ActivityRowTone.Ink, out var ink) == true
-                && ink is Brush inkBrush)
-            {
-                textBlock.Foreground = inkBrush;
-            }
-
             if (!Services.UiTiming.AnimationsEnabled)
             {
                 StopTextSweep(textBlock);
+                if (Application.Current?.Resources.TryGetValue(Services.ActivityRowTone.Ink, out var ink) == true
+                    && ink is Brush inkBrush)
+                {
+                    textBlock.Foreground = inkBrush;
+                }
+
                 return;
             }
 
-            if (_activePulseTextBlocks.Add(textBlock))
+            // Prototype: activity-row labels use the Composition gradient-mask shimmer.
+            // The thinking preview keeps its fixed-span legacy brush, and any setup
+            // failure falls back to the legacy timer path.
+            if (!fixedSpan && StartCompositionSweep(textBlock))
             {
-                Services.CompositionPulse.Start(
-                    textBlock, TimeSpan.FromSeconds(Services.UiTiming.ActivityWavePeriodSeconds));
+                return;
             }
+
+            _activeWaveTextBlocks[textBlock] = item;
+
+            if (_waveTimer == null)
+            {
+                _waveTimer = DispatcherQueue.CreateTimer();
+                _waveTimer.Interval = Services.UiTiming.WaveFrame; // 25 FPS
+                _waveTimer.Tick += OnWaveTimerTick;
+            }
+
+            if (!_waveTimer.IsRunning)
+            {
+                _waveStopwatch.Restart();
+                _waveTimer.Start();
+            }
+
+            UpdateWaveTextBlock(textBlock, 0.0, ResolveWaveBaseColor());
+        }
+
+        private bool StartCompositionSweep(TextBlock textBlock)
+        {
+            if (_compositionShimmers.ContainsKey(textBlock)) return true;
+            if (!CompositionTextShimmer.TryStart(textBlock, out var shimmer) || shimmer is null) return false;
+            if (_activeWaveTextBlocks.Remove(textBlock) && _activeWaveTextBlocks.Count == 0)
+            {
+                _waveTimer?.Stop();
+                _waveStopwatch.Reset();
+            }
+            _compositionShimmers[textBlock] = shimmer;
+            return true;
+        }
+        private static Windows.UI.Color ResolveWaveBaseColor()
+        {
+            var mutedBrush = Application.Current.Resources["RuMutedBrush"] as SolidColorBrush;
+            return mutedBrush?.Color ?? Windows.UI.Color.FromArgb(255, 148, 163, 184);
+        }
+
+        /// <summary>The width a thinking line's shimmer travels, whatever the line's own length.</summary>
+        internal const double ThinkingSweepSpan = 360;
+
+        /// <summary>
+        /// Gives the thinking line a shimmer measured in pixels, not in its own width. The
+        /// shared sweep maps across the text block, so each new paragraph line of another
+        /// length moved the beam and changed its speed: the line looked like it stuttered.
+        /// </summary>
+        private static void UseFixedScaleSweep(TextBlock line)
+        {
+            if (line.Tag is LinearGradientBrush { MappingMode: BrushMappingMode.Absolute }) return;
+            var baseColor = ResolveWaveBaseColor();
+            var brush = new LinearGradientBrush
+            {
+                MappingMode = BrushMappingMode.Absolute,
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(ThinkingSweepSpan, 0),
+            };
+            foreach (var offset in new[] { 0.0, 0.25, 0.5, 0.75, 1.0 })
+                brush.GradientStops.Add(new GradientStop { Color = baseColor, Offset = offset });
+            line.Tag = brush;
+        }
+
+        /// <summary>A short fade for a new thinking line; instant with animations off.</summary>
+        internal const double ThinkingLineFadeFrom = 0.25;
+
+        private static void FadeInThinkingLine(TextBlock line)
+        {
+            if (!Services.UiTiming.AnimationsEnabled) return;
+            line.Opacity = ThinkingLineFadeFrom;
+            Services.UiMotion.FadeOpacity(line, 1);
         }
 
         private void StopTextSweep(TextBlock textBlock)
         {
-            if (_activePulseTextBlocks.Remove(textBlock))
+            if (_compositionShimmers.Remove(textBlock, out var shimmer))
             {
-                Services.CompositionPulse.Stop(textBlock);
+                shimmer.Dispose();
+            }
+            if (_activeWaveTextBlocks.Remove(textBlock))
+            {
+                if (_activeWaveTextBlocks.Count == 0)
+                {
+                    _waveTimer?.Stop();
+                    _waveStopwatch.Reset();
+                }
             }
         }
 
         private void StopAllTextSweeps()
         {
-            foreach (var textBlock in _activePulseTextBlocks)
+            foreach (var shimmer in _compositionShimmers.Values)
             {
-                Services.CompositionPulse.Stop(textBlock);
+                shimmer.Dispose();
             }
-            _activePulseTextBlocks.Clear();
+            _compositionShimmers.Clear();
+            _activeWaveTextBlocks.Clear();
+            _waveTimer?.Stop();
+            _waveStopwatch.Reset();
         }
+
+        private void OnWaveTimerTick(DispatcherQueueTimer sender, object args)
+        {
+            if (_activeWaveTextBlocks.Count == 0)
+            {
+                sender.Stop();
+                _waveStopwatch.Reset();
+                return;
+            }
+
+            double elapsed = _waveStopwatch.Elapsed.TotalSeconds;
+            double phase = (elapsed / Services.UiTiming.ActivityWavePeriodSeconds) % 1.0;
+
+            // One resource lookup per tick, not per block: theme stays live
+            // because the color is re-resolved on every tick.
+            var baseColor = ResolveWaveBaseColor();
+
+            List<TextBlock>? deadBlocks = null;
+            foreach (var kvp in _activeWaveTextBlocks)
+            {
+                var tb = kvp.Key;
+                var owner = kvp.Value;
+                if (tb.XamlRoot == null
+                    || !owner.IsRunning
+                    || !owner.IsVisibleInFeed)
+                {
+                    deadBlocks ??= new List<TextBlock>();
+                    deadBlocks.Add(tb);
+                    continue;
+                }
+                UpdateWaveTextBlock(tb, phase, baseColor);
+            }
+
+            if (deadBlocks != null)
+            {
+                foreach (var dead in deadBlocks)
+                {
+                    _activeWaveTextBlocks.Remove(dead);
+                }
+                if (_activeWaveTextBlocks.Count == 0)
+                {
+                    sender.Stop();
+                    _waveStopwatch.Reset();
+                }
+            }
+        }
+
+        private static void UpdateWaveTextBlock(TextBlock tb, double phase, Windows.UI.Color baseColor)
+        {
+            // Subtle Cyan-Violet Aurora beam center (-0.35 to 1.35)
+            double center = -0.35 + 1.70 * phase;
+
+            // Cache brush per TextBlock to avoid allocation churn
+            if (tb.Tag is not LinearGradientBrush brush)
+            {
+                brush = new LinearGradientBrush
+                {
+                    StartPoint = new Point(0, 0.5),
+                    EndPoint = new Point(1, 0.5),
+                    GradientStops =
+                    {
+                        new GradientStop { Color = baseColor, Offset = 0.00 },
+                        new GradientStop { Color = baseColor, Offset = 0.25 },
+                        new GradientStop { Color = baseColor, Offset = 0.50 },
+                        new GradientStop { Color = baseColor, Offset = 0.75 },
+                        new GradientStop { Color = baseColor, Offset = 1.00 },
+                    }
+                };
+                tb.Tag = brush;
+            }
+
+            // Mutate stops in place
+            var stops = brush.GradientStops;
+            stops[0].Color = SampleAuroraColor(0.00, center, baseColor);
+            stops[1].Color = SampleAuroraColor(0.25, center, baseColor);
+            stops[2].Color = SampleAuroraColor(0.50, center, baseColor);
+            stops[3].Color = SampleAuroraColor(0.75, center, baseColor);
+            stops[4].Color = SampleAuroraColor(1.00, center, baseColor);
+
+            tb.Foreground = brush;
+        }
+
+        private static Windows.UI.Color SampleAuroraColor(double u, double center, Windows.UI.Color baseColor) =>
+            Services.AgentActivityPalette.SampleAuroraColor(u, center, baseColor);
+
+        private static Windows.UI.Color LerpColor(Windows.UI.Color from, Windows.UI.Color to, double progress) =>
+            Services.AgentActivityPalette.LerpColor(from, to, progress);
     }
 }

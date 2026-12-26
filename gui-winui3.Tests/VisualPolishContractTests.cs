@@ -298,26 +298,25 @@ public sealed class VisualPolishContractTests
     }
 
     [Fact]
-    public void Wave_uses_composition_pulse_and_respects_the_os_animation_setting()
+    public void Wave_respects_the_os_animation_setting_with_a_static_fallback()
     {
-        // The running pulse is a Composition scalar animation on opacity instead of a
-        // UI-thread timer or a gradient-brush repaint; reduced motion leaves a static
-        // ink tint so a running step still differs from muted settled rows.
-        var pulse = GuiSource.Text("Services", "CompositionPulse.cs");
-        Assert.Contains("CreateScalarKeyFrameAnimation", pulse, StringComparison.Ordinal);
-        Assert.Contains("IterationBehavior.Forever", pulse, StringComparison.Ordinal);
-        Assert.Contains("StartAnimation(\"Opacity\"", pulse, StringComparison.Ordinal);
-        Assert.Contains("StopAnimation(\"Opacity\"", pulse, StringComparison.Ordinal);
-        Assert.DoesNotContain("DispatcherQueueTimer", pulse, StringComparison.Ordinal);
+        // The frame interval is a named constant, not a literal at the call site.
+        Assert.True(
+            UiTiming.WaveFrame >= TimeSpan.FromMilliseconds(40),
+            $"WaveFrame {UiTiming.WaveFrame} must stay throttled at 40ms or slower.");
 
-        var feed = GuiSource.Text("Views", "ChatView.AgentFeed.cs");
-        var sweep = GuiSource.MethodBody(feed, "StartTextSweep");
-        Assert.Contains("AnimationsEnabled", sweep, StringComparison.Ordinal);
-        Assert.Contains("CompositionPulse.Start", sweep, StringComparison.Ordinal);
-        Assert.Contains("ActivityRowTone.Ink", sweep, StringComparison.Ordinal);
-        Assert.DoesNotContain("_waveTimer", feed, StringComparison.Ordinal);
-        Assert.DoesNotContain("LinearGradientBrush", feed, StringComparison.Ordinal);
+        // The wave yields to reduced motion: a static muted tint replaces the
+        // 25fps loop when the user disables OS animations.
+        var codeBehind = GuiSource.ViewText("ChatView");
+        Assert.Contains("StartTextSweep", codeBehind, StringComparison.Ordinal);
+
+        var sweepStart = codeBehind.IndexOf("private void StartTextSweep", StringComparison.Ordinal);
+        var sweepEnd = codeBehind.IndexOf("private void StopTextSweep", sweepStart, StringComparison.Ordinal);
+        Assert.True(sweepStart >= 0 && sweepEnd > sweepStart, "StartTextSweep body boundary was not found.");
+        Assert.Contains("AnimationsEnabled", codeBehind[sweepStart..sweepEnd], StringComparison.Ordinal);
+        Assert.Contains("RuMutedBrush", codeBehind[sweepStart..sweepEnd], StringComparison.Ordinal);
     }
+
     [Fact]
     public void Decorative_loops_respect_the_os_animation_setting()
     {

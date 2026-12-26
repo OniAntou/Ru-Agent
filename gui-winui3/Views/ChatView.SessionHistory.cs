@@ -1402,6 +1402,11 @@ namespace RuApp.Views
         private void DetachWaveTimer()
         {
             StopAllTextSweeps();
+            if (_waveTimer != null)
+            {
+                _waveTimer.Tick -= OnWaveTimerTick;
+                _waveTimer = null;
+            }
         }
 
         private void DetachContextHoverTimer()

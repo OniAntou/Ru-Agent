@@ -1,20 +1,23 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using RuApp.Models;
 using RuApp.Services;
+using Windows.Foundation;
 using Windows.UI.ViewManagement;
 
 namespace RuApp;
 
 public sealed partial class MainWindow
 {
-    private const double SessionTitlePulsePeriodSeconds = 1.8;
-    private sealed record SessionTitleBinding(SessionInfo Session, Brush Normal);
-    private readonly Dictionary<TextBlock, SessionTitleBinding> _sessionTitleBindings = new();
-    private readonly HashSet<TextBlock> _pulsingSessionTitles = new();
+    private const double SessionWavePeriodSeconds = 1.8;
+    private sealed record SessionWaveBinding(SessionInfo Session, Brush Normal, LinearGradientBrush Wave);
+    private readonly Dictionary<TextBlock, SessionWaveBinding> _sessionTitleWaves = new();
+    private readonly Stopwatch _sessionWaveClock = new();
+    private DispatcherQueueTimer? _sessionWaveTimer;
     private bool _sessionWaveAnimationsEnabled = UiTiming.AnimationsEnabled;
     private UISettings? _sessionMotionSettings;
     private DispatcherQueueTimer? _sessionMotionPoll;
@@ -66,16 +69,17 @@ public sealed partial class MainWindow
     {
         DetachSessionTitle(title);
         if (_closed || title.DataContext is not SessionInfo session) return;
-        _sessionTitleBindings[title] = new(session, title.Foreground);
+        var gradient = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
+        for (int index = 0; index < 5; index++) gradient.GradientStops.Add(new GradientStop { Offset = index / 4.0 });
+        _sessionTitleWaves[title] = new(session, title.Foreground, gradient);
         session.PropertyChanged += OnSessionWaveStateChanged;
         RefreshSessionTitleWaves();
     }
 
     private void DetachSessionTitle(TextBlock title)
     {
-        if (!_sessionTitleBindings.Remove(title, out var binding)) return;
+        if (!_sessionTitleWaves.Remove(title, out var binding)) return;
         binding.Session.PropertyChanged -= OnSessionWaveStateChanged;
-        StopTitlePulse(title);
         title.Foreground = binding.Normal;
         RefreshSessionTitleWaves();
     }
@@ -87,33 +91,47 @@ public sealed partial class MainWindow
 
     private void RefreshSessionTitleWaves()
     {
-        foreach (var (title, binding) in _sessionTitleBindings)
+        bool animate = false;
+        foreach (var (title, binding) in _sessionTitleWaves)
         {
-            if (!binding.Session.IsAgentRunning)
-            {
-                StopTitlePulse(title);
-                title.Foreground = binding.Normal;
-                continue;
-            }
-
-            title.Foreground = (Brush)Application.Current.Resources["RuInfoBrush"];
-            if (_sessionWaveAnimationsEnabled && !_closed)
-            {
-                if (_pulsingSessionTitles.Add(title))
-                {
-                    CompositionPulse.Start(title, TimeSpan.FromSeconds(SessionTitlePulsePeriodSeconds));
-                }
-            }
-            else
-            {
-                StopTitlePulse(title);
-            }
+            title.Foreground = binding.Session.IsAgentRunning
+                ? _sessionWaveAnimationsEnabled ? binding.Wave : (Brush)Application.Current.Resources["RuInfoBrush"]
+                : binding.Normal;
+            animate |= binding.Session.IsAgentRunning;
         }
+        if (!animate || !_sessionWaveAnimationsEnabled || _closed)
+        {
+            _sessionWaveTimer?.Stop();
+            _sessionWaveClock.Reset();
+            return;
+        }
+        if (_sessionWaveTimer is null)
+        {
+            _sessionWaveTimer = DispatcherQueue.CreateTimer();
+            _sessionWaveTimer.Interval = UiTiming.WaveFrame;
+            _sessionWaveTimer.Tick += OnSessionWaveTick;
+        }
+        if (!_sessionWaveTimer.IsRunning)
+        {
+            _sessionWaveClock.Restart();
+            _sessionWaveTimer.Start();
+        }
+        PaintSessionTitleWaves();
     }
 
-    private void StopTitlePulse(TextBlock title)
+    private void OnSessionWaveTick(DispatcherQueueTimer sender, object args) => PaintSessionTitleWaves();
+
+    private void PaintSessionTitleWaves()
     {
-        if (_pulsingSessionTitles.Remove(title)) CompositionPulse.Stop(title);
+        double phase = (_sessionWaveClock.Elapsed.TotalSeconds / SessionWavePeriodSeconds) % 1.0;
+        double center = -0.35 + 1.70 * phase;
+        var color = ((SolidColorBrush)Application.Current.Resources["RuInkBrush"]).Color;
+        foreach (var (title, binding) in _sessionTitleWaves)
+        {
+            if (!binding.Session.IsAgentRunning || title.XamlRoot is null || title.ActualWidth <= 0) continue;
+            foreach (var stop in binding.Wave.GradientStops)
+                stop.Color = AgentActivityPalette.SampleSidebarAuroraColor(stop.Offset, center, color);
+        }
     }
 
     private void StopSessionTitleWaves()
@@ -123,13 +141,15 @@ public sealed partial class MainWindow
         _sessionMotionPoll?.Stop();
         _sessionMotionPoll = null;
         _sessionMotionSettings = null;
-        foreach (var (title, binding) in _sessionTitleBindings)
+        _sessionWaveTimer?.Stop();
+        if (_sessionWaveTimer is not null) _sessionWaveTimer.Tick -= OnSessionWaveTick;
+        _sessionWaveTimer = null;
+        _sessionWaveClock.Reset();
+        foreach (var (title, binding) in _sessionTitleWaves)
         {
             binding.Session.PropertyChanged -= OnSessionWaveStateChanged;
-            StopTitlePulse(title);
             title.Foreground = binding.Normal;
         }
-        _sessionTitleBindings.Clear();
-        _pulsingSessionTitles.Clear();
+        _sessionTitleWaves.Clear();
     }
 }

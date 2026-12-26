@@ -69,7 +69,7 @@ public sealed class FullThinkingTests
     }
 
     [Fact]
-    public void Live_lines_are_coalesced_and_pulse_on_composition()
+    public void Live_lines_are_coalesced_and_fade_in_on_a_fixed_scale_shimmer()
     {
         var feed = GuiSource.Text("Views", "ChatView.AgentFeed.cs");
         // One dispatcher turn per burst, and a flush only for a row the feed has not seen.
@@ -77,11 +77,10 @@ public sealed class FullThinkingTests
         Assert.DoesNotContain("FlushAgentActivities", receive, StringComparison.Ordinal);
         Assert.Contains("_thinkingPreviewDrainQueued", receive, StringComparison.Ordinal);
         Assert.Contains("FlushAgentActivities", GuiSource.MethodBody(feed, "DrainThinkingPreviews"), StringComparison.Ordinal);
-        Assert.Contains("CompositionPulse.Start", GuiSource.MethodBody(feed, "StartTextSweep"), StringComparison.Ordinal);
-        Assert.DoesNotContain("_waveTimer", feed, StringComparison.Ordinal);
-        Assert.DoesNotContain("UseFixedScaleSweep", feed, StringComparison.Ordinal);
-        Assert.DoesNotContain("LinearGradientBrush", feed, StringComparison.Ordinal);
+        Assert.Contains("BrushMappingMode.Absolute", GuiSource.MethodBody(feed, "UseFixedScaleSweep"), StringComparison.Ordinal);
+        Assert.Contains("UiTiming.AnimationsEnabled", GuiSource.MethodBody(feed, "FadeInThinkingLine"), StringComparison.Ordinal);
     }
+
     private static AgentActivityItem Thinking(string detail, string? payload) =>
         new(Model(AgentActivityState.Completed, detail, payload));
 

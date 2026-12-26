@@ -117,6 +117,36 @@ public sealed partial class SubagentWorkspaceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Deep_tracked_path_past_max_path_is_materialized_in_the_child_worktree()
+    {
+        // Ru's own state prefix plus a deep repository path can exceed 260 characters
+        // although the parent workspace path is short; File.Copy would refuse it.
+        var deep = string.Join('/', Enumerable.Repeat("long-directory-name", 7)) + "/file.txt";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(Root, deep))!);
+        File.WriteAllText(Path.Combine(Root, deep), "deep");
+        await Git("add", ".");
+        await Git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "deep");
+        var session = BrokerSession.CreateForHost(_owned, DateTimeOffset.UtcNow.AddMinutes(30));
+        using var tools = new ToolExecutionService(session, Root);
+        using var runtime = new BrokerExecutionRuntime(session, tools);
+        var open = await runtime.OpenRunAsync(new AgentEnvelope(2, "open", AgentMessageTypes.RunOpen, "parent", null, 10000,
+            EnvelopeTestSnapshots.RunOpenPayload("run_parent", "parent", Root, EnvelopeTestSnapshots.StandardEmpty())), default);
+        Assert.Null(open.Error);
+        var workspace = await runtime.ProvisionSubagentWorkspaceAsync("run_parent", "agent_test", State, default);
+        var path = Path.Combine(workspace.WorkspaceRoot, deep.Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(path.Length > 260, $"expected a path past MAX_PATH, got {path.Length}");
+        Assert.Equal("deep", File.ReadAllText(@"\\?\" + path));
+        var unchanged = await new SubagentChangeSetCollector().CollectAsync(workspace, 1, default);
+        Assert.Empty(unchanged.Files);
+        File.WriteAllText(Path.Combine(workspace.WorkspaceRoot, "edit.txt"), "child edit");
+        var collected = await new SubagentChangeSetCollector().CollectAsync(workspace, 2, default);
+        var change = Assert.Single(collected.Files);
+        Assert.Equal("edit.txt", change.RelativePath);
+        await runtime.ReclaimSubagentWorkspaceAsync(CleanupSource(workspace), default);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(workspace.Snapshot.BaseDirectory)!));
+    }
+
+    [Fact]
     public async Task Repository_hooks_filters_and_fsmonitor_are_not_executed()
     {
         var sentinel = Path.Combine(_owned, "executed.txt").Replace('\\', '/');

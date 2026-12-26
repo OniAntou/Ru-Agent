@@ -19,11 +19,11 @@ internal sealed class OwnedDirectoryDeletion
         if (!Exists(path)) return;
         // The caller holds the configured storage/repository anchors. Each
         // nested canonical directory remains held while its children are removed.
-        using (var held = DirectoryHandleLease.Open(path, requireCanonicalPath: true))
+        using (var held = DirectoryHandleLease.Open(LongPath.ForFileIo(path), requireCanonicalPath: true))
         {
             if (identity is not null && held.Identity != identity)
                 throw new AgentProtocolException("subagent_cleanup_identity_changed");
-            foreach (var entry in Directory.EnumerateFileSystemEntries(path))
+            foreach (var entry in Directory.EnumerateFileSystemEntries(LongPath.ForFileIo(path)))
             {
                 ct.ThrowIfCancellationRequested();
                 if (++_entries > MaxEntries) throw new SubagentWorkspaceException("subagent_cleanup_too_large");
@@ -35,7 +35,7 @@ internal sealed class OwnedDirectoryDeletion
         }
         // Never recursively delete after releasing the directory identity. A
         // replacement with contents fails here; a link is unlinked, not traversed.
-        Directory.Delete(path, recursive: false);
+        Directory.Delete(LongPath.ForFileIo(path), recursive: false);
     }
 
     /// <summary>
@@ -70,7 +70,7 @@ internal sealed class OwnedDirectoryDeletion
     {
         try
         {
-            if ((File.GetAttributes(path) & FileAttributes.Directory) == 0)
+            if ((File.GetAttributes(LongPath.ForFileIo(path)) & FileAttributes.Directory) == 0)
                 throw new AgentProtocolException("subagent_cleanup_identity_changed");
             return true;
         }
@@ -81,7 +81,7 @@ internal sealed class OwnedDirectoryDeletion
     public static void Verify(string path, string identity)
     {
         if (!Exists(path)) return;
-        using var held = DirectoryHandleLease.Open(path, requireCanonicalPath: true);
+        using var held = DirectoryHandleLease.Open(LongPath.ForFileIo(path), requireCanonicalPath: true);
         if (held.Identity != identity) throw new AgentProtocolException("subagent_cleanup_identity_changed");
     }
 }

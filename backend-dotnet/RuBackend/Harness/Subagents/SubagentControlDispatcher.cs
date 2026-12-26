@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using RuAgent.Broker.Runtime;
 using RuAgent.Harness.Core;
@@ -97,7 +98,7 @@ public sealed class SubagentControlDispatcher(IHarnessEventStore events, SqliteS
     /// callback; a committed first attempt replays, and an uncommitted one creates the
     /// one intended effect. Unknown/partial effects are not retried here.
     /// </summary>
-    private static async Task<T> RetryIdempotentAsync<T>(Func<Task<T>> action, CancellationToken ct)
+    internal static async Task<T> RetryIdempotentAsync<T>(Func<Task<T>> action, CancellationToken ct)
     {
         try
         {
@@ -107,14 +108,23 @@ public sealed class SubagentControlDispatcher(IHarnessEventStore events, SqliteS
         catch (SubagentControlRejectedException) { throw; }
         catch (HarnessStoreException error) when (SubagentControlFailures.IsDeterministic(error.Code)) { throw; }
         catch (SubagentConfigurationException error) when (SubagentControlFailures.IsDeterministic(error.Code)) { throw; }
-        catch (Exception)
+        catch (Exception first)
         {
             ct.ThrowIfCancellationRequested();
-            return await action().ConfigureAwait(false);
+            try { return await action().ConfigureAwait(false); }
+            catch (HarnessStoreException replay) when (replay.Code == "subagent_preparation_incomplete" && IsReportable(first))
+            {
+                // The first attempt reserved a workspace allocation before it failed
+                // (for example while copying files into the worktree). The retry then
+                // finds that allocation and refuses as incomplete; report the failure
+                // that actually stopped the spawn instead of hiding it behind the replay.
+                ExceptionDispatchInfo.Capture(first).Throw();
+                throw;
+            }
         }
     }
 
-    private static async Task RetryIdempotentAsync(Func<Task> action, CancellationToken ct)
+    internal static async Task RetryIdempotentAsync(Func<Task> action, CancellationToken ct)
     {
         try
         {
@@ -124,12 +134,21 @@ public sealed class SubagentControlDispatcher(IHarnessEventStore events, SqliteS
         catch (SubagentControlRejectedException) { throw; }
         catch (HarnessStoreException error) when (SubagentControlFailures.IsDeterministic(error.Code)) { throw; }
         catch (SubagentConfigurationException error) when (SubagentControlFailures.IsDeterministic(error.Code)) { throw; }
-        catch (Exception)
+        catch (Exception first)
         {
             ct.ThrowIfCancellationRequested();
-            await action().ConfigureAwait(false);
+            try { await action().ConfigureAwait(false); }
+            catch (HarnessStoreException replay) when (replay.Code == "subagent_preparation_incomplete" && IsReportable(first))
+            {
+                ExceptionDispatchInfo.Capture(first).Throw();
+                throw;
+            }
         }
     }
+
+    private static bool IsReportable(Exception error) => error is RuAgent.Protocol.AgentProtocolException or HarnessStoreException
+        or SubagentConfigurationException or RuAgent.Broker.Subagents.Workspaces.SubagentWorkspaceException
+        or IOException or UnauthorizedAccessException;
 }
 
 internal sealed class SubagentControlRejectedException(string code) : Exception(code)

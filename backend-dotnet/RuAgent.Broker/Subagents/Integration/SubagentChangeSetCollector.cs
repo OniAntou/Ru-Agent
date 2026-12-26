@@ -50,19 +50,20 @@ public sealed class SubagentChangeSetCollector(SubagentGitAdapter? git = null)
             var beforeHash = applied.TryGetValue(relative, out var appliedHash) ? appliedHash : original?.Hash ?? FileHashService.Missing;
             var afterHash = FileHashService.Missing;
             byte[] bytes = [];
-            if (File.Exists(path))
+            var ioPath = LongPath.ForFileIo(path);
+            if (File.Exists(ioPath))
             {
-                using var directory = DirectoryHandleLease.Open(Path.GetDirectoryName(path)!, requireCanonicalPath: true);
-                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                using var directory = DirectoryHandleLease.Open(LongPath.ForFileIo(Path.GetDirectoryName(path)!), requireCanonicalPath: true);
+                if ((File.GetAttributes(ioPath) & FileAttributes.ReparsePoint) != 0)
                     throw new SubagentWorkspaceException("subagent_snapshot_unsupported");
-                using var input = HardLinkGuard.OpenRead(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
+                using var input = HardLinkGuard.OpenRead(ioPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
                 total += input.Length;
                 if (total > SubagentLimits.MaxSnapshotBytes) throw new SubagentWorkspaceException("subagent_snapshot_too_large");
                 bytes = new byte[checked((int)input.Length)];
                 await input.ReadExactlyAsync(bytes, ct).ConfigureAwait(false);
                 afterHash = FileHashService.ComputeBytesHash(bytes);
             }
-            else if (Directory.Exists(path)) throw new SubagentWorkspaceException("subagent_snapshot_unsupported");
+            else if (Directory.Exists(ioPath)) throw new SubagentWorkspaceException("subagent_snapshot_unsupported");
             observed.Add(relative, afterHash);
             if (beforeHash != afterHash) changes.Add(new(relative, beforeHash, afterHash, bytes, mode));
         }
@@ -74,7 +75,7 @@ public sealed class SubagentChangeSetCollector(SubagentGitAdapter? git = null)
         foreach (var (relative, hash) in observed)
         {
             ct.ThrowIfCancellationRequested();
-            var path = Path.GetFullPath(relative, manifest.WorkspaceRoot);
+            var path = LongPath.ForFileIo(Path.GetFullPath(relative, manifest.WorkspaceRoot));
             if (Directory.Exists(path) || FileHashService.ComputeFileHash(path) != hash)
                 throw new SubagentWorkspaceException("subagent_snapshot_changed");
         }

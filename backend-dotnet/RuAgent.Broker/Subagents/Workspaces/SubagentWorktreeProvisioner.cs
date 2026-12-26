@@ -51,12 +51,12 @@ public sealed partial class SubagentWorktreeProvisioner(SubagentGitAdapter? git 
             var destination = Path.GetFullPath(file.RelativePath, child);
             if (!DelegationPolicyEvaluator.Inside(child, destination) || !DelegationPolicyEvaluator.Inside(snapshot.BaseDirectory, source))
                 throw new SubagentWorkspaceException("subagent_snapshot_unsupported");
-            if (FileHashService.ComputeFileHash(source) != file.Hash) throw new SubagentWorkspaceException("subagent_snapshot_changed");
-            using var targetDirectory = DirectoryHandleLease.Open(Path.GetDirectoryName(destination)!, requireCanonicalPath: true, createMissing: true);
-            File.Copy(source, destination, overwrite: false);
-            if (FileHashService.ComputeFileHash(destination) != file.Hash) throw new SubagentWorkspaceException("subagent_snapshot_changed");
+            if (FileHashService.ComputeFileHash(LongPath.ForFileIo(source)) != file.Hash) throw new SubagentWorkspaceException("subagent_snapshot_changed");
+            using var targetDirectory = DirectoryHandleLease.Open(LongPath.ForFileIo(Path.GetDirectoryName(destination)!), requireCanonicalPath: true, createMissing: true);
+            File.Copy(LongPath.ForFileIo(source), LongPath.ForFileIo(destination), overwrite: false);
+            if (FileHashService.ComputeFileHash(LongPath.ForFileIo(destination)) != file.Hash) throw new SubagentWorkspaceException("subagent_snapshot_changed");
         }
-        await File.WriteAllTextAsync(Path.Combine(directory, agentId + ".json"), JsonSerializer.Serialize(result), ct).ConfigureAwait(false);
+        await File.WriteAllTextAsync(LongPath.ForFileIo(Path.Combine(directory, agentId + ".json")), JsonSerializer.Serialize(result), ct).ConfigureAwait(false);
         await SubagentWorkspaceAllocationProgress.WorktreeAsync(observer, result,
             SubagentWorkspaceAllocationStage.Prepared, ct).ConfigureAwait(false);
         return result;

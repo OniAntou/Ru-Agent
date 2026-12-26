@@ -173,6 +173,12 @@ root, or a repository without a commit) gets a private base repository inside th
 snapshot's Ru-owned directory. Ru never initializes Git or commits in the workspace.
 Git must be installed; `.gitignore` files inside the workspace decide what the child
 sees in both modes, and a nested repository is refused as `subagent_snapshot_unsupported`.
+Ru's state directory adds roughly 130 characters before the repository path, so a deep
+tracked path can pass the Windows MAX_PATH limit inside the child worktree; worktree
+materialization, change-set collection and cleanup use extended-length paths and still
+copy, hash and remove those files.
+A spawn that fails after reserving its workspace allocation reports the original failure
+(such as `subagent_control_io_failed`) rather than the replay's `subagent_preparation_incomplete`.
 
 `subagent_git_failed` means Git could not run or failed while preparing the base.
 `subagent_git_head_unavailable` after allocation means the workspace repository changed

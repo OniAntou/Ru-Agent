@@ -45,8 +45,13 @@ public sealed class RetainedContextMeterPresenter
         if (isCurrent) _reading.UseRoute(ContextBaselineMemory.RouteKey(run!.ProviderProtocol, run.ProviderModel));
         var runId = isCurrent ? run!.RunId : null;
         var sessionId = isCurrent ? run!.SessionId : null;
+        // A session switch detaches the outgoing run (the run ids become null) before the new
+        // session id is activated. Comparing only the run ids returned early for the second
+        // scope and kept the previous conversation's reading on the new session's meter, so
+        // the on-screen conversation is part of the identity.
         if (string.Equals(_runId, runId, StringComparison.Ordinal)
-            && string.Equals(_sessionId, sessionId, StringComparison.Ordinal))
+            && string.Equals(_sessionId, sessionId, StringComparison.Ordinal)
+            && string.Equals(_conversationId, activeSessionId, StringComparison.Ordinal))
         {
             return;
         }

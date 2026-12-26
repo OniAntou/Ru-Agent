@@ -164,6 +164,36 @@ public sealed class RetainedContextMeterPresenterTests
         Assert.Equal(18_000 + ModelContextSpecs.EstimateTokens("hi".Length), start.UsedTokens);
     }
 
+    [Fact]
+    public void A_new_session_opened_after_detaching_the_running_session_does_not_inherit_its_reading()
+    {
+        // Regression: opening another session detaches the outgoing run first
+        // (StopForSessionSwitchAsync) while the old session is still on screen, so the
+        // meter scopes to (no run, session-1) and then to (no run, session-2). Matching
+        // only the null run ids made the second scope return early and kept the old
+        // session's reading on the new session's meter.
+        var presenter = new RetainedContextMeterPresenter();
+        presenter.ScopeToRun(Run(), "session-1");
+        var reported = new AgentModelUsage(123_600, 300, null, 0, null, "model", InputTokensIncludeCache: true)
+        {
+            ContextTokens = new RuAgent.Protocol.Harness.ContextTokenBreakdown(6_900, 11_400, 105_300),
+        };
+        Assert.True(presenter.ObserveUsage(RunId, "session-1", 1, "openai_responses", reported));
+        Assert.Equal(123_600, presenter.Measure([], null, 0).UsedTokens);
+
+        // Between runs the same conversation keeps the reading as its floor.
+        presenter.ScopeToRun(null, "session-1");
+        Assert.Equal(123_600, presenter.Measure([], null, 0).UsedTokens);
+
+        // The new session is another conversation: no reading from session-1 follows it.
+        presenter.ScopeToRun(null, "session-2");
+        var fresh = presenter.Measure([], null, 0);
+        Assert.Null(presenter.ContextTokens);
+        Assert.False(presenter.HasReportedUsage);
+        Assert.Equal(0, fresh.ReportedPromptTokens);
+        Assert.Equal(fresh.EstimatedTokens, fresh.UsedTokens);
+    }
+
     private static AgentRunModel Run(string? runId = null) => new(
         runId ?? RunId, "session-1", "workspace-1", "running", null, "standard", 1, "sha", 1,
         0, "2026-10-05", "2026-10-05", null, null, null, "identity",

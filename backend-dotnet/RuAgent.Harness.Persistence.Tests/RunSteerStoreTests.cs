@@ -19,6 +19,7 @@ public sealed class RunSteerStoreTests
         Assert.Equal(RunSteerAppendOutcome.Accepted,
             await steers.AppendAsync(runId, SteerOne, "Dùng parser mới 🐈", HarnessStoreTestFixture.Timestamp, default));
         Assert.True(await steers.HasPendingAsync(runId, default));
+        Assert.True(await steers.HasDeliverablePendingAsync(runId, default));
         Assert.Equal(0L, await BoundUserEntriesAsync(fixture, runId));
         Assert.Equal(RunSteerContract.StatePending, Assert.Single(await steers.ListAsync(runId, default)).State);
 
@@ -243,6 +244,7 @@ public sealed class RunSteerStoreTests
 
         Assert.Empty(await steers.DeliverAsync(runId, HarnessStoreTestFixture.Timestamp, default));
         Assert.True(await steers.HasPendingAsync(runId, default));
+        Assert.False(await steers.HasDeliverablePendingAsync(runId, default));
         Assert.Equal(0L, await BoundUserEntriesAsync(fixture, runId));
     }
 

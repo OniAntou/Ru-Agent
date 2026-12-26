@@ -84,6 +84,25 @@ public sealed partial class AgentRunCoordinatorTests
     }
 
     [Fact]
+    public async Task A_pending_steer_the_run_cannot_read_does_not_keep_a_final_reply_as_narration()
+    {
+        var store = new InMemoryHarnessEventStore();
+        store.Seed(Run(new(HarnessRunState.Running)));
+        var steers = new FakeSteerInbox(store) { Deliverable = false };
+        steers.ArrivesDuringNextStep.Add(new DeliveredSteer(SteerId, "Also update the changelog"));
+        var model = new FakeModelStepRunner();
+        model.Enqueue(FinalStep("Parser fixed."));
+        var sink = new RecordingActivitySink();
+
+        var result = await Coordinator(model, new FakeToolGateway(), store, activitySink: sink, steerInbox: steers)
+            .RunOneStepAsync(RunId(), default);
+
+        Assert.Equal(HarnessRunState.WaitingHistory, result.Run.State);
+        Assert.Single(store.Commits.SelectMany(commit => commit.ConversationOutbox));
+        Assert.DoesNotContain(sink.Activities, item => item.Kind == AgentActivityKind.Narration);
+    }
+
+    [Fact]
     public async Task Without_a_pending_steer_a_final_reply_ends_the_run_as_before()
     {
         var store = new InMemoryHarnessEventStore();
@@ -107,6 +126,7 @@ public sealed partial class AgentRunCoordinatorTests
     {
         public List<DeliveredSteer> ArrivesDuringNextStep { get; } = [];
         private List<DeliveredSteer> Pending { get; } = [];
+        public bool Deliverable { get; set; } = true;
         public int Deliveries { get; private set; }
         public int PendingChecks { get; private set; }
 
@@ -131,6 +151,12 @@ public sealed partial class AgentRunCoordinatorTests
         {
             PendingChecks++;
             return Task.FromResult(Pending.Count > 0);
+        }
+
+        public Task<bool> HasDeliverablePendingAsync(RunId runId, CancellationToken ct)
+        {
+            PendingChecks++;
+            return Task.FromResult(Deliverable && Pending.Count > 0);
         }
     }
 }

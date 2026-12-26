@@ -368,6 +368,9 @@ public sealed partial class AgentRunCoordinator
             // (harness.md "streamed text remains provisional until the Harness accepts
             // the step"). Otherwise the client appends the discarded text to the next
             // accepted step.
+            if (beforeFreshness.State == HarnessRunState.Running)
+                await SuppressedModelStep.CloseAsync(_store, _ids, _time, run.RunId, modelStepId, cancellationToken)
+                    .ConfigureAwait(false);
             invocation.RetractAssistantText();
             return AgentRunStepResult.Blocked(beforeFreshness, "run_changed_during_generation");
         }
@@ -375,6 +378,9 @@ public sealed partial class AgentRunCoordinator
         var afterFreshness = await RequireRunAsync(run.RunId, cancellationToken).ConfigureAwait(false);
         if (afterFreshness.Version != beforeFreshness.Version || afterFreshness.State != HarnessRunState.Running)
         {
+            if (afterFreshness.State == HarnessRunState.Running)
+                await SuppressedModelStep.CloseAsync(_store, _ids, _time, run.RunId, modelStepId, cancellationToken)
+                    .ConfigureAwait(false);
             invocation.RetractAssistantText();
             return AgentRunStepResult.Blocked(afterFreshness, "run_changed_during_generation");
         }
@@ -390,6 +396,9 @@ public sealed partial class AgentRunCoordinator
         catch (AgentRunStateException conflict) when (conflict.Code == "run_version_conflict")
         {
             var current = await RequireRunAsync(run.RunId, cancellationToken).ConfigureAwait(false);
+            if (current.State == HarnessRunState.Running)
+                await SuppressedModelStep.CloseAsync(_store, _ids, _time, run.RunId, modelStepId, cancellationToken)
+                    .ConfigureAwait(false);
             invocation.RetractAssistantText();
             return AgentRunStepResult.Blocked(current, "run_changed_during_generation");
         }

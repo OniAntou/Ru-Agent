@@ -961,7 +961,9 @@ the `ModelContext` audience, that answers a dead-end model step instead of
 failing the run; the same model takes the next step with that feedback in
 context. Bounds are per kind — 3 `unverified_after_tool_failure` notes (shared by tool-failure
 and verification holds), 4 `model_repairable` notes, 3 `empty_model_reply` notes and 3 consecutive
-`model_output_truncated` notes, plus 3 `model_commentary_only` notes, one
+`model_output_truncated` notes (synthetic host references appended on every load, such as
+the active-skill workflow entry or a runtime snapshot, never break that run), plus 3
+`model_commentary_only` notes, one
 `unverified_source_edit` note, one `open_todos` note, one `completion_review`
 note and one `advisor_recommended` note — under a cap of
 24 notes within the recovery window (the last 512 durable events, about fifty steps), measured over the recovery notes visible in the assembled
@@ -1171,7 +1173,12 @@ way. A run whose row is gone is unregistered without a failure write. The
 model-step admission and tool-step record commits re-drive the pass as
 `run_changed_during_generation` when they lose their version race; any other lost
 race fails the run with `run_commit_conflict`, so no lost race needs the driver
-fallback.
+fallback. A suppressed step that already recorded its `model.step_started` closes it
+with an audit-only `model.step_completed` (`suppressed`) on the live run, so the
+durable step boundary is not left open: an open boundary withholds steer and
+subagent-inbox delivery. The final-reply steer check also asks whether the pending
+steer is deliverable, so a steer the run cannot read never turns every later reply
+into narration.
 History acknowledgement uses the same persistence
 path when composition fails; a history-delivery failure also needs no provider or
 tool gateway to settle the run.

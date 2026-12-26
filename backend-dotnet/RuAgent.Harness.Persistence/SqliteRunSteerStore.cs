@@ -276,6 +276,21 @@ public sealed class SqliteRunSteerStore(HarnessSqliteOptions options, HarnessPay
         return (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) != 0;
     }
 
+    public async Task<bool> HasDeliverablePendingAsync(RunId runId, CancellationToken ct)
+    {
+        await using var connection = await options.OpenConnectionAsync(ct).ConfigureAwait(false);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var run = await HarnessSqliteQueries.GetRunAsync(connection, transaction, runId, ct).ConfigureAwait(false);
+        if (run?.State != HarnessRunState.Running) return false;
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.Parameters.AddWithValue("$run", runId.Value);
+        command.CommandText = "SELECT EXISTS(SELECT 1 FROM agent_run_steers WHERE run_id=$run AND delivered_event_id IS NULL)";
+        if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) == 0) return false;
+        return await HarnessStepBoundary.IsAtStepBoundaryAsync(connection, transaction, payloads, runId, ct)
+            .ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Whether this steer id is already stored, for this run or another. A retried send is
     /// answered from the stored row without running the prompt hooks again or asking whether

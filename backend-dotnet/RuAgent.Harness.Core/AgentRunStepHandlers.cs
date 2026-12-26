@@ -634,6 +634,9 @@ internal sealed partial class AgentRunStepHandlers
             // rollback); for an internal run that only over-counts the fail-closed pool.
             var current = await _store.GetRunAsync(run.RunId, cancellationToken).ConfigureAwait(false)
                 ?? throw new KeyNotFoundException("run_not_found");
+            if (current.State == HarnessRunState.Running)
+                await SuppressedModelStep.CloseAsync(_store, _ids, _time, run.RunId, modelStepId, cancellationToken)
+                    .ConfigureAwait(false);
             return AgentRunStepResult.Blocked(current, "run_changed_during_generation");
         }
         if (!string.IsNullOrWhiteSpace(step.Text))

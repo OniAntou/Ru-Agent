@@ -111,6 +111,14 @@ public interface IRunSteerInbox
     Task<IReadOnlyList<DeliveredSteer>> DeliverAsync(RunId runId, DateTimeOffset now, CancellationToken ct);
 
     Task<bool> HasPendingAsync(RunId runId, CancellationToken ct);
+
+    /// <summary>
+    /// True when a pending steer exists that this run can actually read at its next step
+    /// boundary. A pending steer the run cannot deliver must not keep a final reply alive:
+    /// turning it into narration would repeat forever while no step boundary is reached.
+    /// </summary>
+    async Task<bool> HasDeliverablePendingAsync(RunId runId, CancellationToken ct) =>
+        await HasPendingAsync(runId, ct).ConfigureAwait(false);
 }
 
 public static class RunSteerDelivery

@@ -14,7 +14,10 @@ public static class ActiveSkillSnapshots
     private const int MaximumEncodedEntryBytes = 512 * 1024;
     private const int MaximumOmissionRecords = 16;
     private const string MoreOmissions = "additional skill workflows omitted (not individually listed)";
-    private const string OmissionSourceId = "active-skills:omissions";
+    // Synthetic skill references the context source appends at the end of every load while a
+    // skill is active. They carry no model progress and never end a run of recovery notes.
+    public const string OmissionSourceId = "active-skills:omissions";
+    public const string WorkflowSourceId = "base:active-skills";
 
     public sealed record Snapshot(string Id, string Name, string Description, string Body,
         string BodySha256, string SourcePath, string ResourceBase, string Revision, string Arguments = "",
@@ -109,7 +112,7 @@ public static class ActiveSkillSnapshots
             || !visibleSourceIds.Contains(item.ReceiptSourceId)).ToArray();
         if (missing.Length == 0) return null;
         var sequence = entries.Select(item => item.Sequence).DefaultIfEmpty(0).Max() + 1 + sequenceOffset;
-        return ModelContextEntry.Text("base:active-skills", Math.Max(1, sequence),
+        return ModelContextEntry.Text(WorkflowSourceId, Math.Max(1, sequence),
             ModelContextRole.User, Render(missing));
     }
 

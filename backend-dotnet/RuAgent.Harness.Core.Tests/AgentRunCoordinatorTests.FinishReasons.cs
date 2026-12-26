@@ -111,6 +111,28 @@ public sealed partial class AgentRunCoordinatorTests
     }
 
     [Fact]
+    public async Task Host_references_rewritten_on_every_load_do_not_reset_the_truncation_cap()
+    {
+        var entries = Enumerable.Range(0, AgentRecoveryNotes.MaximumTruncatedNotes)
+            .Select(i => ModelContextEntry.Text($"note-{i}", i + 1, ModelContextRole.System,
+                AgentRecoveryNotes.BuildTruncatedNote()))
+            .Append(ModelContextEntry.Text(ActiveSkillSnapshots.WorkflowSourceId, 10, ModelContextRole.User,
+                "active skill workflow"))
+            .ToArray();
+        var model = new FakeModelStepRunner();
+        model.Enqueue(new AssistantStep("unfinished", [], AssistantFinishReason.Length, 16));
+        var store = new InMemoryHarnessEventStore();
+        store.Seed(Run(new HarnessRunStatus(HarnessRunState.Running)));
+
+        var result = await Coordinator(model, new FakeToolGateway(), store,
+                contextSource: new FixedContextSource(entries))
+            .RunOneStepAsync(RunId(), CancellationToken.None);
+
+        Assert.Equal(HarnessRunState.Failed, result.Run.State);
+        Assert.Equal("model_output_truncated", result.ErrorCode);
+    }
+
+    [Fact]
     public void Consecutive_count_stops_at_the_first_non_note_entry_and_skips_other_note_kinds()
     {
         var context = new ModelContextSnapshot(

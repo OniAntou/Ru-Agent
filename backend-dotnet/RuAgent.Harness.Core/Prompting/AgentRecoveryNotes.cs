@@ -400,7 +400,9 @@ public static class AgentRecoveryNotes
 
     /// <summary>
     /// Notes of one case at the end of the context with no other entry between them and the
-    /// end; notes of other cases in that tail are skipped, any other entry stops the count.
+    /// end; notes of other cases in that tail are skipped, and host references the context
+    /// source rewrites on every load (active skill workflows, runtime snapshots) are ignored
+    /// too. Any other entry stops the count.
     /// </summary>
     public static int ConsecutiveNoteCount(ModelContextSnapshot context, AgentRecoveryKind kind)
     {
@@ -410,12 +412,22 @@ public static class AgentRecoveryNotes
         for (var index = context.Entries.Count - 1; index >= 0; index--)
         {
             var entry = context.Entries[index];
+            if (IsHostReference(entry)) continue;
             if (!IsRecoveryNote(entry)) break;
             if (entry.Content!.StartsWith(marker, StringComparison.Ordinal)) count++;
         }
 
         return count;
     }
+
+    // Synthetic host references are rewritten at the end of the context on every load without
+    // any model or tool progress. Counting one as progress reset the truncation cap and let a
+    // run retry an over-limit final reply up to the global note cap.
+    private static bool IsHostReference(ModelContextEntry entry) =>
+        RuntimeContextSnapshot.IsSnapshot(entry)
+        || ActiveSkillSnapshots.IsReservedSourceId(entry.SourceId)
+        || entry.SourceId is ActiveSkillSnapshots.WorkflowSourceId or ActiveSkillSnapshots.OmissionSourceId
+            or SessionWorkState.ContextSourceId;
 
     private static bool IsRecoveryNote(ModelContextEntry entry) =>
         entry.Kind == ModelContextEntryKind.Text

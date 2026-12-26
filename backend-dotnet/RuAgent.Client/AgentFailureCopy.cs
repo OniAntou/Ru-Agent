@@ -236,6 +236,18 @@ public static class AgentFailureCopy
             "Empty model reply",
             "the model returned no text",
             "the model returned an empty reply · retry the turn or switch model with /model");
+        Add(table, ["model_reported_blocker"],
+            "Model reported a blocker",
+            "the model ended its reply with [BLOCKED] instead of a completed result",
+            "read the report, fix what blocks it, then send the request again");
+        Add(table, ["model_content_filtered"],
+            "Model reply filtered",
+            "the provider filtered the model reply before it finished",
+            "rephrase the request, or switch model with /model");
+        Add(table, ["model_reply_error"],
+            "Model reply failed",
+            "the provider ended the reply with an error finish reason",
+            "retry the turn or switch model with /model");
         Add(table, ["model_failed"],
             "Model step failed",
             "the model step failed before producing a reply",

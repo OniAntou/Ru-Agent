@@ -87,7 +87,8 @@ public sealed partial class AgentRunCoordinatorTests
         Assert.Equal(HarnessRunState.Running, conflicted.Run.State);
         Assert.DoesNotContain(activities.Activities, item => item.Kind == AgentActivityKind.Narration);
         Assert.DoesNotContain(inner.Commits.SelectMany(commit => commit.Events),
-            item => item.Kind == HarnessEventKind.ModelStepCompleted);
+            item => item.Kind == HarnessEventKind.ModelStepCompleted
+                && item.SafeCode != SuppressedModelStep.SafeCode);
 
         // The retried pass runs while another steer is pending, so it takes the same narration
         // path; its commit succeeds and its narration is published exactly once.
@@ -97,9 +98,33 @@ public sealed partial class AgentRunCoordinatorTests
 
         Assert.Equal(HarnessRunState.Running, retried.Run.State);
         Assert.Single(inner.Commits.SelectMany(commit => commit.Events),
-            item => item.Kind == HarnessEventKind.ModelStepCompleted);
+            item => item.Kind == HarnessEventKind.ModelStepCompleted
+                && item.SafeCode != SuppressedModelStep.SafeCode);
         var narration = Assert.Single(activities.Activities, item => item.Kind == AgentActivityKind.Narration);
         Assert.Equal("Parser fixed.", narration.Detail);
+    }
+
+    [Fact]
+    public async Task A_suppressed_step_closes_its_started_step_so_the_boundary_is_not_left_open()
+    {
+        var model = new FakeModelStepRunner();
+        model.Enqueue(FinalStep("Parser fixed."));
+        var inner = new InMemoryHarnessEventStore();
+        inner.Seed(Run(new HarnessRunStatus(HarnessRunState.Running)));
+        var steers = new FakeSteerInbox(inner);
+        steers.ArrivesDuringNextStep.Add(new DeliveredSteer(SteerId, "Also update the changelog"));
+        var store = new ConflictOnCommitStore(inner, HarnessEventKind.ModelStepCompleted);
+        var coordinator = Coordinator(model, new FakeToolGateway(), store, steerInbox: steers);
+
+        var conflicted = await coordinator.RunOneStepAsync(RunId(), CancellationToken.None);
+
+        Assert.Equal("run_changed_during_generation", conflicted.ErrorCode);
+        var started = Assert.Single(inner.Commits.SelectMany(commit => commit.Events),
+            item => item.Kind == HarnessEventKind.ModelStepStarted);
+        var closed = Assert.Single(inner.Commits.SelectMany(commit => commit.Events),
+            item => item.Kind == HarnessEventKind.ModelStepCompleted);
+        Assert.Equal(SuppressedModelStep.SafeCode, closed.SafeCode);
+        Assert.Equal(started.ModelStepId, closed.ModelStepId);
     }
 
     /// <summary>Returns one version conflict for the first commit carrying the event kind, then delegates.</summary>

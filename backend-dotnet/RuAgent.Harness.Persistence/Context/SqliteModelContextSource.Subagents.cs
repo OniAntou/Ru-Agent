@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Context;
+using RuAgent.Harness.Core.Prompting;
 
 namespace RuAgent.Harness.Persistence.Context;
 
@@ -44,7 +45,8 @@ public sealed partial class SqliteModelContextSource
         // Work state is session-wide and is appended freshly below. Inheriting
         // its old snapshot as well would duplicate the reserved context identity.
         var inherited = source.SessionBase.Concat(source.RunLocal)
-            .Where(entry => entry.SourceId != SessionWorkState.ContextSourceId).ToArray();
+            .Where(entry => entry.SourceId != SessionWorkState.ContextSourceId
+                && !IsRecoveryOrRepetitionNote(entry)).ToArray();
         ValidateClosedSubagentHistory(inherited);
         if (sessionBase.Count != 0) throw new HarnessStoreException("subagent_context_base_conflict");
         for (var index = 0; index < inherited.Length; index++)
@@ -63,6 +65,14 @@ public sealed partial class SqliteModelContextSource
         }
         return source.ObservedFilePaths;
     }
+
+    // A predecessor attempt's recovery/repetition notes speak for its own spent budget; the new
+    // attempt starts with a fresh one, as NativeRunContinuation.Close does for a new root run.
+    private static bool IsRecoveryOrRepetitionNote(ModelContextEntry entry) =>
+        entry.Kind == ModelContextEntryKind.Text
+        && entry.Content is { } content
+        && (content.StartsWith(AgentRecoveryNotes.NotePrefix, StringComparison.Ordinal)
+            || content.StartsWith(ConsecutiveToolCallGuard.RepairNotePrefix, StringComparison.Ordinal));
 
     private static void ValidateClosedSubagentHistory(IReadOnlyList<ModelContextEntry> entries)
     {

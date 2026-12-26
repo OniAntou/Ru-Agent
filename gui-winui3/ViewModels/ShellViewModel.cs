@@ -116,7 +116,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
 
     [ObservableProperty] public partial bool CanToggleSidePanel { get; private set; }
 
-    public bool IsDarkTheme => Theme is UiTheme.Dark or UiTheme.DarkMeteorShower or UiTheme.Nebula;
+    public bool IsDarkTheme => Theme is UiTheme.Dark or UiTheme.Nebula;
 
     public string SidePanelToggleLabel => IsSidePanelHidden ? "Show side panel" : "Hide side panel";
 
@@ -417,7 +417,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>
-    /// The theme button flips the plain pair; Light and Meteor Shower go to plain Dark.
+    /// The theme button flips the plain pair; Light and Nebula go to plain Dark.
     /// </summary>
     internal void ToggleTheme() => ChooseTheme(Theme == UiTheme.Dark ? UiTheme.Light : UiTheme.Dark);
 

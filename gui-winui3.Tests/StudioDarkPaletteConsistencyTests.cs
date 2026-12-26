@@ -10,15 +10,12 @@ public sealed class StudioDarkPaletteConsistencyTests
     private static string Hex(Windows.UI.Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
 
     [Fact]
-    public void DefaultPacksKeepMeteorIndependent()
+    public void DefaultPacksResolveToTheirOwnPalettes()
     {
-        var meteor = RuThemePalettes.PaletteFor(UiTheme.DarkMeteorShower);
-        Assert.Equal(new[] { "#16181D", "#111317", "#20232A", "#F1F5F9", "#94A3B8", "#334155", "#282D37" },
-            new[] { meteor.Canvas, meteor.Sidebar, meteor.Surface, meteor.Ink, meteor.Muted, meteor.Line, meteor.AccentSoft }.Select(Hex));
-        Assert.Equal("#E2E8F0", Hex(meteor.Accent));
         Assert.Same(RuThemePalettes.StudioDark, RuThemePalettes.PaletteFor(UiTheme.Dark));
         Assert.Same(RuThemePalettes.StudioLight, RuThemePalettes.PaletteFor(UiTheme.Light));
-        Assert.NotEqual(meteor.Canvas, RuThemePalettes.StudioDark.Canvas);
+        Assert.True(RuThemePalettes.IsDark(UiTheme.Dark));
+        Assert.False(RuThemePalettes.IsDark(UiTheme.Light));
     }
 
     [Fact]

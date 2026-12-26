@@ -77,7 +77,7 @@ public static class UiTiming
 
     /// <summary>
     /// Mirrors the OS "show animations" setting (Settings -&gt; Accessibility -&gt;
-    /// Visual effects). Decorative loops (welcome art, meteor field, pulses)
+    /// Visual effects). Decorative loops (welcome art, Nebula sky, pulses)
     /// must stay off when the user disables animations.
     /// </summary>
     public static bool AnimationsEnabled

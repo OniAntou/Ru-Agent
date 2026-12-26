@@ -6,7 +6,6 @@ public enum UiTheme
 {
     Light,
     Dark,
-    DarkMeteorShower,
     Nebula
 }
 
@@ -41,12 +40,12 @@ public sealed class UiThemePreferenceStore
             var preferences = JsonSerializer.Deserialize<UiThemePreferences>(bytes, JsonOptions);
             var name = preferences?.Theme?.Trim();
 
-            // A stored "light-meteor" from the removed theme falls through to the
-            // Light default below instead of resurrecting the theme.
+            // Stored names from removed themes ("light-meteor", "dark-meteor")
+            // resolve to their plain base instead of resurrecting the theme.
             if (string.Equals(name, "dark-meteor", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "darkmeteorshower", StringComparison.OrdinalIgnoreCase))
             {
-                return UiTheme.DarkMeteorShower;
+                return UiTheme.Dark;
             }
 
             if (string.Equals(name, "starry-night", StringComparison.OrdinalIgnoreCase)

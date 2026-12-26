@@ -797,13 +797,6 @@
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
 
-        <controls:MeteorShowerField x:Name="MeteorShowerField"
-                                    Grid.Row="0"
-                                    Grid.RowSpan="3"
-                                    HorizontalAlignment="Stretch"
-                                    VerticalAlignment="Stretch"
-                                    IsHitTestVisible="False" />
-
         <!-- Conversation header: the session title and a read-only permission
              label. A notice, not a control: the preset still changes only in
              Settings or the command palette (owner decision, 2026-10-22). -->

@@ -133,7 +133,6 @@ public sealed class VisualPolishContractTests
     [Theory]
     [InlineData(UiTheme.Light)]
     [InlineData(UiTheme.Dark)]
-    [InlineData(UiTheme.DarkMeteorShower)]
     [InlineData(UiTheme.Nebula)]
     public void Runtime_warning_text_remains_readable_after_switching_theme(UiTheme theme)
     {
@@ -372,7 +371,7 @@ public sealed class VisualPolishContractTests
         // accessibility setting rather than always running, and must ask the shared gate
         // rather than reading the OS setting themselves — a second reader is how the
         // loops come to disagree about the setting.
-        foreach (var control in new[] { "WelcomeOverlay.cs", "MeteorShowerField.cs", "NebulaSky.cs" })
+        foreach (var control in new[] { "WelcomeOverlay.cs", "NebulaSky.cs" })
         {
             var source = control == "WelcomeOverlay.cs" ? GuiSource.ViewText("WelcomeOverlay") : GuiSource.Text("Controls", control);
 

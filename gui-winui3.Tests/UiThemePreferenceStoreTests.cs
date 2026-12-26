@@ -38,16 +38,6 @@ public sealed class UiThemePreferenceStoreTests : IDisposable
     }
 
     [Fact]
-    public void TrySave_and_load_round_trip_meteor_shower_theme()
-    {
-        var path = Path.Combine(_root, "ui-preferences.json");
-        var store = new UiThemePreferenceStore(path);
-
-        Assert.True(store.TrySave(UiTheme.DarkMeteorShower));
-        Assert.Equal(UiTheme.DarkMeteorShower, store.Load());
-    }
-
-    [Fact]
     public void TrySave_and_load_round_trip_nebula_theme()
     {
         var store = new UiThemePreferenceStore(Path.Combine(_root, "ui-preferences.json"));
@@ -70,6 +60,21 @@ public sealed class UiThemePreferenceStoreTests : IDisposable
         Assert.True(store.TrySave(store.Load()));
         Assert.Contains("Dark", File.ReadAllText(path));
         Assert.DoesNotContain("Starry", File.ReadAllText(path), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("dark-meteor")]
+    [InlineData("DarkMeteorShower")]
+    [InlineData("darkmeteorshower")]
+    public void Load_folds_the_removed_meteor_theme_to_dark(string stored)
+    {
+        // The Meteor (Dark Meteor Shower) theme is removed; a preference saved
+        // while it existed must not resurrect it.
+        var path = Path.Combine(_root, "ui-preferences.json");
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { theme = stored }));
+
+        Assert.Equal(UiTheme.Dark, new UiThemePreferenceStore(path).Load());
     }
 
     [Fact]

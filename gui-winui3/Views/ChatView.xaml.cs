@@ -366,7 +366,6 @@ namespace RuApp.Views
             if (started) HideWelcomeNotice();
             UpdateWelcomeHero(started);
             ApplySidePanelState();
-            RefreshBackdropEffect();
             ViewModeChanged?.Invoke();
         }
 
@@ -381,21 +380,6 @@ namespace RuApp.Views
             if (WelcomeHeroPanel is not { ActualWidth: > 0, ActualHeight: > 0 } hero) return null;
             return hero.TransformToVisual(relativeTo)
                 .TransformBounds(new Windows.Foundation.Rect(0, 0, hero.ActualWidth, hero.ActualHeight));
-        }
-
-        /// <summary>
-        /// Re-evaluates the welcome decoration after a theme switch. The Meteor
-        /// Shower theme animates the meteor field; plain Light/Dark stay still.
-        /// </summary>
-        public void RefreshBackdropEffect()
-        {
-            bool show = !HasConversationRows;
-            var theme = MainWindow.CurrentTheme;
-            if (MeteorShowerField != null)
-            {
-                MeteorShowerField.IsActive = show && theme == UiTheme.DarkMeteorShower;
-            }
-
         }
 
         public event EventHandler<SessionOpenedEventArgs>? SessionOpened;

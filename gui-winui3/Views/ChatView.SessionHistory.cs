@@ -1396,7 +1396,6 @@ namespace RuApp.Views
                 _activityFlushTimer.Tick -= OnActivityFlushTick;
                 _activityFlushTimer = null;
             }
-            MeteorShowerField?.Dispose();
         }
 
         private void DetachWaveTimer()

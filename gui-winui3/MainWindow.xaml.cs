@@ -215,8 +215,7 @@ namespace RuApp
 
             // The pack is written into the active base dictionary, so flip the
             // requested theme around the write: ThemeResource bindings only
-            // re-resolve on a theme change, and Studio Dark and Meteor Shower
-            // share the Dark base.
+            // re-resolve on a theme change, and the dark packs share the Dark base.
             if (ShellRoot.RequestedTheme == target)
             {
                 ShellRoot.RequestedTheme = isDark ? ElementTheme.Light : ElementTheme.Dark;
@@ -226,7 +225,6 @@ namespace RuApp
 
             ApplyTitleBarTheme();
             RefreshNavColors();
-            _chatView?.RefreshBackdropEffect();
             NebulaSky.Refresh();
         }
 

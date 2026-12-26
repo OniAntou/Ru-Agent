@@ -3,8 +3,8 @@ namespace RuApp.Services;
 /// <summary>
 /// Recolors the stock WinUI control resources from a Ru theme pack, so inputs, toggles,
 /// progress, lists and scroll bars never fall back to the Windows accent. Written by
-/// <see cref="RuThemePalettes.Apply(UiTheme, RuThemePalettes.ThemePalette)"/>, so Meteor
-/// and the user's own colors reach them too.
+/// <see cref="RuThemePalettes.Apply(UiTheme, RuThemePalettes.ThemePalette)"/>, so every
+/// theme pack and the user's own colors reach them too.
 /// </summary>
 public static class RuControlColors
 {

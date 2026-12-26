@@ -156,14 +156,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ThemeChoice = tag.ToLowerInvariant() switch
         {
             "dark" => "dark",
-            "dark-meteor" => "dark-meteor",
             "nebula" => "nebula",
             _ => "light",
         };
         ThemeChanged?.Invoke(ThemeChoice switch
         {
             "dark" => UiTheme.Dark,
-            "dark-meteor" => UiTheme.DarkMeteorShower,
             "nebula" => UiTheme.Nebula,
             _ => UiTheme.Light,
         });
@@ -1061,7 +1059,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private static string ThemeTag(UiTheme theme) => theme switch
     {
         UiTheme.Dark => "dark",
-        UiTheme.DarkMeteorShower => "dark-meteor",
         UiTheme.Nebula => "nebula",
         _ => "light",
     };

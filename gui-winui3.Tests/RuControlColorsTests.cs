@@ -9,7 +9,6 @@ public sealed class RuControlColorsTests
     [Theory]
     [InlineData(UiTheme.Light)]
     [InlineData(UiTheme.Dark)]
-    [InlineData(UiTheme.DarkMeteorShower)]
     [InlineData(UiTheme.Nebula)]
     public void Accent_surfaces_follow_the_pack(UiTheme theme)
     {

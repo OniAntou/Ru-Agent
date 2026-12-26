@@ -17,10 +17,10 @@ public sealed class SettingsSearchTests
     }
 
     [Theory]
-    [InlineData("theme", "Appearance. Light, Dark, or Meteor Shower theme", true)]
-    [InlineData("THEME", "Appearance. Light, Dark, or Meteor Shower theme", true)]
-    [InlineData("dark meteor", "Light, Dark, or Meteor Shower", true)]
-    [InlineData("meteor dark", "Light, Dark, or Meteor Shower", true)]
+    [InlineData("theme", "Appearance. Light, Dark, or Nebula theme", true)]
+    [InlineData("THEME", "Appearance. Light, Dark, or Nebula theme", true)]
+    [InlineData("dark nebula", "Light, Dark, or Nebula", true)]
+    [InlineData("nebula dark", "Light, Dark, or Nebula", true)]
     [InlineData("  sound  ", "Play a sound", true)]
     [InlineData("sound taskbar", "Play a sound", false)]
     [InlineData("proxy", "Appearance and notifications", false)]

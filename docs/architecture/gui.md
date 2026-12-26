@@ -536,15 +536,15 @@ like paths or URIs, and background names Ru did not generate fall back to defaul
   A video plays muted and looped, pauses while the window is hidden, and holds still
   when Windows animations are off. A file that fails to decode clears the background.
 - **Colors.** Overrides are stored per base theme (`lightColors`, `darkColors`; Dark and
-  Meteor Shower and Nebula share the dark set) as `#RRGGBB`. `AppearancePalette.Build` lays them over
+  Nebula share the dark set) as `#RRGGBB`. `AppearancePalette.Build` lays them over
   the theme pack, derives the colors the user did not pick, and applies a contrast floor:
   text at 4.5:1 against canvas, cards and sidebar, secondary text and accent at 3:1 against
   the canvas. The result is written through `RuThemePalettes.Apply(theme, palette)`, so the
-  theme toggle, title bar, Meteor backdrop and Nebula sky still key off the `UiTheme` enum.
+  theme toggle, title bar and Nebula sky still key off the `UiTheme` enum.
   The stock Dark pack is Graphite: cool neutral gray surfaces with a periwinkle accent.
   Its stock control resources reference the `Ru*` color tokens, so they move with an
   appearance override; dropdown, menu and flyout rows that sit on Surface step to Raised
-  for hover and Line for press. Light, Meteor Shower and Nebula keep their own palettes
+  for hover and Line for press. Light and Nebula keep their own palettes
   and interaction steps.
 - **Nebula sky.** `NebulaSky` sits under the whole window and draws with Direct3D 11
   (`NebulaRenderer`, `NebulaShader`; the meteor motion is `NebulaMeteors`). The shell shows
@@ -674,8 +674,8 @@ resets to 250 px. The splitter has a real 10 px layout column and transparent hi
 surface, with no visible divider in idle, hover or drag states. The native resize
 cursor and keyboard focus indicator remain available. A 1 px column with negative
 margins clips a UserControl's pointer target.
-The removed Starry Night preference resolves to plain Dark;
-only Light, Dark, Meteor Shower and Nebula remain selectable.
+Removed Starry Night and Meteor Shower preferences resolve to plain Dark;
+only Light, Dark and Nebula remain selectable.
 Settings navigation scrolls horizontally in narrow mode and vertically in the
 wide sidebar; category buttons can grow with text scaling. The command palette
 uses a 620 px maximum width, safe viewport margins and a height bounded by the

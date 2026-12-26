@@ -62,7 +62,6 @@ public sealed class WelcomeOverlayContractTests
         // Turning animations off mid-load completes the mark.
         Assert.Contains("StopBrandMotion", GuiSource.MethodBody(source, "OnWatchTick"), StringComparison.Ordinal);
         // No backdrop, camera or per-frame loop sits behind the mark.
-        Assert.DoesNotContain("MeteorShowerField", source, StringComparison.Ordinal);
         Assert.DoesNotContain("CompositionTarget.Rendering", source, StringComparison.Ordinal);
         Assert.Contains("StopBrandMotion", GuiSource.MethodBody(source, "CompleteDismiss"), StringComparison.Ordinal);
         Assert.Contains("StopBrandMotion", GuiSource.MethodBody(source, "Dispose"), StringComparison.Ordinal);

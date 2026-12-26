@@ -277,7 +277,7 @@ namespace RuApp.Views
                     // top of the transcript before the scroll position came back, so the
                     // chat blinked at the end of every reply. Unchanged rows keep their
                     // containers and the reader keeps their place.
-                    bool wasFollowing = _followOutput;
+                    bool wasFollowing = _transcriptScroll.Following;
                     var merge = TranscriptReconciler.Apply(
                         Messages, restored, preserveLiveTurn ? assistant : null, runId);
                     if (merge.KeptLiveReply) UpdateLiveTailText(assistant);
@@ -290,7 +290,7 @@ namespace RuApp.Views
 
                     if (history.Count > 0 && wasFollowing)
                     {
-                        RunAfterLayout(ScrollToLatestAfterLayout);
+                        RunAfterLayout(ScrollChatToBottom);
                     }
 
                     UpdateViewMode();

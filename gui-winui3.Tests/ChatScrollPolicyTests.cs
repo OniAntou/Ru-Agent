@@ -33,33 +33,53 @@ public sealed class ChatScrollPolicyTests
         Assert.True(ChatScrollPolicy.CanFollow(1000, 1100, following: true));
     }
 
+    [Fact]
+    public void Near_bottom_without_follow_intent_does_not_get_pulled_back()
+    {
+        // The old 100px near-bottom window let a small upward scroll be yanked back:
+        // only the explicit follow flag may authorize automatic movement now.
+        Assert.False(ChatScrollPolicy.CanFollow(950, 1000, following: false));
+        Assert.False(ChatScrollPolicy.FollowAfterViewChange(950, 1000, following: false));
+        Assert.True(ChatScrollPolicy.CanFollow(950, 1000, following: true));
+        Assert.True(ChatScrollPolicy.CanFollow(0, 1000, following: true));
+    }
+
     [Theory]
     [InlineData(940)]
     [InlineData(980)]
     [InlineData(998)]
     public void Manual_reading_near_the_bottom_does_not_rearm_layout_follow(double offset)
     {
-        Assert.True(ChatScrollPolicy.IsNearBottom(offset, 1000));
+        Assert.False(ChatScrollPolicy.IsAtBottom(offset, 1000));
         Assert.False(ChatScrollPolicy.FollowAfterViewChange(offset, 1000, following: false));
         Assert.True(ChatScrollPolicy.FollowAfterViewChange(1000, 1000, following: false));
     }
 
     [Fact]
-    public void Layout_follow_tracks_real_tail_geometry_and_unsubscribes_on_disposal()
+    public void Layout_follow_uses_one_rendering_controller_and_removes_old_paths()
     {
         var code = GuiSource.ViewText("ChatView");
-        Assert.Contains("LayoutUpdated += OnTranscriptLayoutUpdated", GuiSource.MethodBody(code, "InitializeChatScrolling"));
-        Assert.Contains("LayoutUpdated -= OnTranscriptLayoutUpdated", GuiSource.MethodBody(code, "DisposeChatScrolling"));
-        var layout = GuiSource.MethodBody(code, "OnTranscriptLayoutUpdated");
-        Assert.Contains("!_followOutput", layout);
-        Assert.Contains("_handlingTranscriptLayout", layout);
-        // Real tail geometry, through the guard: a recycled tail container makes a raw
-        // TransformToVisual throw, which fails the process fast from LayoutUpdated.
-        Assert.Contains("VisualTransforms.TryTransformPoint(", layout);
-        Assert.Contains("RestoreAnchorOffset", layout);
-        Assert.Contains("disableAnimation: true", layout);
-        Assert.DoesNotContain("UpdateLayout()", layout);
-        Assert.Contains("if (!_followOutput && e.IsIntermediate) return", GuiSource.MethodBody(code, "OnChatScrollViewChanged"));
+        var initialize = GuiSource.MethodBody(code, "InitializeChatScrolling");
+        Assert.Contains("new TranscriptScrollController(", initialize);
+        Assert.Contains("new CompositionTranscriptFrameSource()", initialize);
+        Assert.DoesNotContain("LayoutUpdated", initialize);
+        var dispose = GuiSource.MethodBody(code, "DisposeChatScrolling");
+        Assert.Contains("_transcriptScroll.Dispose()", dispose);
+        Assert.Contains("RemoveHandler", dispose);
+
+        var frames = GuiSource.Text("Services", "CompositionTranscriptFrameSource.cs");
+        Assert.Contains("CompositionTarget.Rendering += OnRendering", frames);
+        Assert.Contains("CompositionTarget.Rendering -= OnRendering", frames);
+
+        // The old duplicate follow mechanisms are gone from the view entirely.
+        foreach (var obsolete in new[]
+                 {
+                     "_followOutput", "OnTranscriptLayoutUpdated", "QueueScrollRetry",
+                     "RetryScrollAfterLayout", "ScrollChangeMinIntervalMs", "_handlingTranscriptLayout",
+                 })
+        {
+            Assert.DoesNotContain(obsolete, code, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -78,8 +98,10 @@ public sealed class ChatScrollPolicyTests
             .Descendants().Single(element => element.Name.LocalName == "ItemsStackPanel");
         Assert.Equal("KeepScrollOffset", (string?)panel.Attribute("ItemsUpdatingScrollMode"));
         var body = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "OnChatScrollViewChanged");
-        Assert.Contains("!e.IsIntermediate", body, StringComparison.Ordinal);
-        Assert.Contains("QueueScrollRetry()", body, StringComparison.Ordinal);
+        Assert.Contains("ObserveViewChanged", body, StringComparison.Ordinal);
+        Assert.Contains("IsIntermediate", body, StringComparison.Ordinal);
+        var controller = GuiSource.Text("Services", "TranscriptScrollController.cs");
+        Assert.Contains("ChatScrollPolicy.FollowAfterViewChange", GuiSource.MethodBody(controller, "ObserveViewChanged"));
     }
 
     [Fact]
@@ -90,10 +112,36 @@ public sealed class ChatScrollPolicyTests
             < text.IndexOf("this.Loaded +=", StringComparison.Ordinal));
         var initialize = GuiSource.MethodBody(text, "InitializeChatScrolling");
         Assert.Contains("PointerWheelChangedEvent", initialize, StringComparison.Ordinal);
-        Assert.Contains("PointerPressedEvent", initialize, StringComparison.Ordinal);
         Assert.Contains("KeyDownEvent", initialize, StringComparison.Ordinal);
+        Assert.Contains("PointerPressedEvent", initialize, StringComparison.Ordinal);
+
+        // Pressing the pointer only observes selection candidates; a click on Copy or
+        // an activity row must not clear follow.
+        foreach (var member in new[] { "OnTranscriptPointerPressed", "OnTranscriptPointerReleased", "OnTranscriptPointerCanceled" })
+        {
+            var body = GuiSource.MethodBody(text, member);
+            Assert.DoesNotContain("StopFollowing", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("StopFollowingTranscript", body, StringComparison.Ordinal);
+        }
+        var wheel = GuiSource.MethodBody(text, "OnTranscriptWheel");
+        Assert.Contains("StopsFollowOnWheelDelta", wheel, StringComparison.Ordinal);
+        Assert.Contains("StopFollowingTranscript", wheel, StringComparison.Ordinal);
+        var key = GuiSource.MethodBody(text, "OnTranscriptScrollKey");
+        Assert.Contains("StopsFollowOnKey", key, StringComparison.Ordinal);
+        Assert.Contains("StopFollowingTranscript", key, StringComparison.Ordinal);
+
         var dispose = GuiSource.MethodBody(text, "DisposeChatScrolling");
         Assert.DoesNotContain("if (!_newMessagesPillWired) return", dispose, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Explicit_follow_stops_remain_at_message_rail_older_activity_and_history_paging()
+    {
+        Assert.Contains("StopFollowingTranscript()", GuiSource.Text("Views", "ChatView.MessageRail.cs"), StringComparison.Ordinal);
+        Assert.Contains("StopFollowingTranscript()", GuiSource.Text("Views", "ChatView.OlderActivity.cs"), StringComparison.Ordinal);
+        Assert.Contains("StopFollowingTranscript()", GuiSource.Text("Views", "ChatView.SessionHistoryPaging.cs"), StringComparison.Ordinal);
+        var paging = GuiSource.MethodBody(GuiSource.Text("Views", "ChatView.SessionHistoryPaging.cs"), "OnLoadEarlierHistoryClick");
+        Assert.Contains("_transcriptScroll.RestoreCapturedAnchor(additions.Length, preservedOffset)", paging, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -109,8 +157,11 @@ public sealed class ChatScrollPolicyTests
     [Fact]
     public void Session_open_targets_the_latest_item_instead_of_an_estimated_pixel_extent()
     {
-        var body = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "ScrollToLatestAfterLayout");
+        var code = GuiSource.ViewText("ChatView");
+        Assert.Contains("_transcriptScroll.JumpToLatest()", GuiSource.MethodBody(code, "ScrollToLatestAfterLayout"), StringComparison.Ordinal);
+        var body = GuiSource.MethodBody(code, "ScrollTranscriptToLatest");
         Assert.Contains("ScrollIntoView", body, StringComparison.Ordinal);
+        Assert.Contains("KeepLastItemInView", body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -131,15 +182,19 @@ public sealed class ChatScrollPolicyTests
     public void Latest_row_stays_anchored_until_reader_input_releases_it()
     {
         var code = GuiSource.ViewText("ChatView");
-        var latest = GuiSource.MethodBody(code, "ScrollToLatestAfterLayout");
+        var latest = GuiSource.MethodBody(code, "ScrollTranscriptToLatest");
         Assert.Contains("ItemsUpdatingScrollMode.KeepLastItemInView", latest);
         Assert.Contains("disableAnimation: true", latest);
+        var pin = GuiSource.MethodBody(code, "ApplyTranscriptPin");
+        Assert.Contains("ItemsUpdatingScrollMode.KeepScrollOffset", pin);
+        Assert.Contains("ItemsUpdatingScrollMode.KeepLastItemInView", pin);
         var stop = GuiSource.MethodBody(code, "StopFollowingTranscript");
-        Assert.Contains("ItemsUpdatingScrollMode.KeepScrollOffset", stop);
-        Assert.Contains("_followOutput = false", stop);
+        Assert.Contains("_transcriptScroll.StopFollowing()", stop);
         Assert.Contains("_scrollInteractionGeneration++", stop);
         Assert.Contains("StopFollowingTranscript()", GuiSource.MethodBody(code, "OnTranscriptScrollKey"));
-        Assert.Contains("=> StopFollowingTranscript()", code);
+        var turn = GuiSource.MethodBody(code, "JumpToLatestForNewTurn");
+        Assert.Contains("_transcriptScroll.ResumeFollowing()", turn);
+        Assert.Contains("JumpToLatestForNewTurn", code);
     }
 
     [Theory]

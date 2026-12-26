@@ -76,21 +76,25 @@ public sealed class StreamingMotionContractTests
     }
 
     [Fact]
-    public void Automatic_follow_does_not_animate_obsolete_offsets_across_layouts()
+    public void Automatic_follow_uses_one_rendering_path_and_explicit_jumps_stay_instant()
     {
         var code = GuiSource.ViewText("ChatView");
 
-        // Native animations can outlive their measured layout or session. Every
-        // automatic follow path uses immediate positioning, even with motion on.
-        foreach (var member in new[] { "ScrollChatToBottom", "RetryScrollAfterLayout", "OnTranscriptLayoutUpdated" })
-        {
-            var follow = GuiSource.MethodBody(code, member);
-            Assert.Contains("disableAnimation: true", follow, StringComparison.Ordinal);
-            Assert.DoesNotContain("disableAnimation: !UiTiming", follow, StringComparison.Ordinal);
-        }
+        // The single automatic follow path advances through CompositionTarget.Rendering
+        // with frame-rate independent interpolation; each step is an immediate ChangeView
+        // so no native animation can outlive its measured layout or session.
+        var controller = GuiSource.Text("Services", "TranscriptScrollController.cs");
+        var frame = GuiSource.MethodBody(controller, "OnFrame");
+        Assert.Contains("AdvanceFollowOffset", frame, StringComparison.Ordinal);
+        Assert.DoesNotContain("disableAnimation", controller, StringComparison.Ordinal);
+        var change = GuiSource.MethodBody(code, "ChangeTranscriptOffset");
+        Assert.Contains("disableAnimation: true", change, StringComparison.Ordinal);
+        Assert.DoesNotContain("disableAnimation: !UiTiming", code, StringComparison.Ordinal);
 
-        // Session opens remain a deliberate instant landing.
-        var landing = GuiSource.MethodBody(code, "ScrollToLatestAfterLayout");
+        // Session opens and other explicit landings remain immediate.
+        var landing = GuiSource.MethodBody(code, "ScrollTranscriptToLatest");
         Assert.Contains("disableAnimation: true", landing, StringComparison.Ordinal);
+        Assert.DoesNotContain("RetryScrollAfterLayout", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("OnTranscriptLayoutUpdated", code, StringComparison.Ordinal);
     }
 }

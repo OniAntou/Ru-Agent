@@ -14,11 +14,12 @@ namespace RuApp.Tests;
 public sealed class ChatFollowContractTests
 {
     [Fact]
-    public void Follow_threshold_is_a_usable_reading_window()
+    public void Follow_smoothing_is_a_usable_time_window()
     {
-        // Small enough that the view re-follows almost immediately, large enough
-        // that a jittery wheel event does not yank the reader back down.
-        Assert.InRange(UiTiming.ChatFollowThresholdPx, 24.0, 400.0);
+        // Around 60ms: slow enough to glide, fast enough to track a streaming reply,
+        // and the viewport only counts as bottom within a pixel.
+        Assert.InRange(TranscriptScrollController.SmoothingTauSeconds, 0.03, 0.12);
+        Assert.InRange(ChatScrollPolicy.AtBottomTolerance, 0.5, 2.0);
     }
 
     [Fact]
@@ -100,7 +101,7 @@ public sealed class ChatFollowContractTests
         Assert.DoesNotContain("Messages.ReplaceAll(", reload, StringComparison.Ordinal);
         Assert.Contains("TranscriptReconciler.Apply(", reload, StringComparison.Ordinal);
         Assert.Contains("wasFollowing", reload, StringComparison.Ordinal);
-        Assert.Contains("RunAfterLayout(ScrollToLatestAfterLayout)", reload, StringComparison.Ordinal);
+        Assert.Contains("RunAfterLayout(ScrollChatToBottom)", reload, StringComparison.Ordinal);
         // Kept rows must leave the run's live collection, and only after the merge
         // decided which rows stay.
         Assert.True(reload.IndexOf("TranscriptReconciler.Apply(", StringComparison.Ordinal)
@@ -164,21 +165,20 @@ public sealed class ChatFollowContractTests
         // to a transient extent. All three nearness sites share one helper.
         var code = GuiSource.ViewText("ChatView");
 
-        // Behaviour is tested on the shared policy; this pins every view entry
-        // point to it so a following flag cannot bypass validity again.
-
-        foreach (var member in new[]
-                 {
-                     "ScrollChatToBottom",
-                     "RetryScrollAfterLayout",
-                     "OnChatScrollViewChanged",
-                 })
+        // Behaviour is tested on the shared policy; this pins the controller entry
+        // points to it so a following flag cannot bypass validity again.
+        var controller = GuiSource.Text("Services", "TranscriptScrollController.cs");
+        foreach (var member in new[] { "ObserveViewChanged", "OnFrame" })
         {
             Assert.Contains(
                 "ChatScrollPolicy.",
-                GuiSource.MethodBody(code, member),
+                GuiSource.MethodBody(controller, member),
                 StringComparison.Ordinal);
         }
+        Assert.Contains(
+            "ObserveViewChanged",
+            GuiSource.MethodBody(code, "OnChatScrollViewChanged"),
+            StringComparison.Ordinal);
     }
 
     [Fact]

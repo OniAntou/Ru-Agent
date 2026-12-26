@@ -7,50 +7,21 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using RuApp.Services;
-using VirtualKey = Windows.System.VirtualKey;
 
 namespace RuApp.Views
 {
     public sealed partial class ChatView
     {
         private bool _newMessagesPillWired;
-        private bool _followOutput = true;
         private bool _scrollingDisposed;
         private long _scrollInteractionGeneration;
         private long _transcriptRevision;
 
-        private readonly record struct TranscriptAnchor(int Index, double ViewportY);
-
-        private TranscriptAnchor? CaptureTranscriptAnchor()
-        {
-            if (ChatListView.ItemsPanelRoot is not ItemsStackPanel panel || ChatScrollViewer is not { } scroller)
-                return null;
-            var index = panel.FirstVisibleIndex;
-            if (index < 0 || ChatListView.ContainerFromIndex(index) is not FrameworkElement row)
-                return null;
-            return VisualTransforms.TryTransformPoint(row, scroller, new Windows.Foundation.Point(), out var origin)
-                ? new TranscriptAnchor(index, origin.Y)
-                : null;
-        }
-
-        private void RestoreTranscriptAnchor(TranscriptAnchor? anchor, double fallbackOffset)
-        {
-            if (anchor is { } saved && saved.Index < Messages.Count)
-            {
-                ChatListView.ScrollIntoView(Messages[saved.Index], ScrollIntoViewAlignment.Leading);
-                ChatListView.UpdateLayout();
-                if (ChatScrollViewer is { } scroller && ChatListView.ContainerFromIndex(saved.Index) is FrameworkElement row
-                    && VisualTransforms.TryTransformPoint(row, scroller, new Windows.Foundation.Point(), out var origin))
-                {
-                    var y = origin.Y;
-                    var target = ChatScrollPolicy.RestoreAnchorOffset(scroller.VerticalOffset, y, saved.ViewportY, scroller.ScrollableHeight);
-                    scroller.ChangeView(null, target, null, disableAnimation: true);
-                    return;
-                }
-            }
-            if (ChatScrollViewer is { } fallback)
-                fallback.ChangeView(null, Math.Min(fallbackOffset, fallback.ScrollableHeight), null, disableAnimation: true);
-        }
+        private TranscriptScrollController _transcriptScroll = null!;
+        private bool _transcriptPinned = true;
+        private int _programmaticScrollDepth;
+        private FrameworkElement? _selectionCandidate;
+        private FrameworkElement? _selectionElement;
 
         private ScrollViewer? _chatScrollViewer;
 
@@ -93,99 +64,24 @@ namespace RuApp.Views
             return null;
         }
 
+        private void InitializeChatScrolling()
+        {
+            _transcriptScroll = new TranscriptScrollController(new ChatTranscriptScrollHost(this), new CompositionTranscriptFrameSource());
+            ChatListView.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnTranscriptWheel), true);
+            // Observing pointer presses keeps selection state; a click (Copy, opening an
+            // activity row) must never stop following by itself.
+            ChatListView.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnTranscriptPointerPressed), true);
+            ChatListView.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(OnTranscriptPointerReleased), true);
+            ChatListView.AddHandler(UIElement.PointerCanceledEvent, new PointerEventHandler(OnTranscriptPointerCanceled), true);
+            ChatListView.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnTranscriptScrollKey), true);
+        }
 
         private void ScrollChatToBottom()
         {
-            var scroller = ChatScrollViewer;
-            if (scroller is null)
-            {
-                QueueScrollRetry();
-                return;
-            }
-
-            var maximum = scroller.ScrollableHeight;
-            var offset = scroller.VerticalOffset;
-            if (!ChatScrollPolicy.IsConsistent(offset, maximum)) return;
-            if (maximum > 0)
-            {
-                if (ChatScrollPolicy.CanFollow(offset, maximum, _followOutput))
-                {
-                    // Streaming snapshots and activity batches can arrive dozens
-                    // of times per second. A ChangeView forces a layout pass, so
-                    // coalesce them: the eye cannot track faster than this, but
-                    // the dispatcher queue can drown in it and stall the feed
-                    // into visible bursts.
-                    long now = Environment.TickCount64;
-                    if (now - _lastScrollChangeTick >= ScrollChangeMinIntervalMs)
-                    {
-                        _lastScrollChangeTick = now;
-                        // An animated request outlives the layout it targeted and can
-                        // pull a replacement transcript toward an obsolete offset.
-                        scroller.ChangeView(null, maximum, null, disableAnimation: true);
-                    }
-                    else
-                    {
-                        QueueScrollRetry();
-                    }
-                }
-                else
-                {
-                    ShowNewMessagesPill();
-                }
-                return;
-            }
-            QueueScrollRetry();
+            if (_scrollingDisposed) return;
+            if (_transcriptScroll.FollowContent()) return;
+            ShowNewMessagesPill();
         }
-
-        private void QueueScrollRetry()
-        {
-            if (_scrollRetryQueued)
-            {
-                return;
-            }
-
-            _scrollRetryQueued = true;
-            var generation = _sessionOpenGeneration;
-            var interaction = _scrollInteractionGeneration;
-            var revision = _transcriptRevision;
-            if (!DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-            {
-                _scrollRetryQueued = false;
-                if (_scrollingDisposed || generation != _sessionOpenGeneration
-                    || interaction != _scrollInteractionGeneration || revision != _transcriptRevision) return;
-                RetryScrollAfterLayout();
-            })) _scrollRetryQueued = false;
-        }
-
-        private void RetryScrollAfterLayout()
-        {
-            _scrollRetryQueued = false;
-            var scroller = ChatScrollViewer;
-            if (scroller is null)
-            {
-                return;
-            }
-
-            var maximum = scroller.ScrollableHeight;
-            var offset = scroller.VerticalOffset;
-            if (!ChatScrollPolicy.IsConsistent(offset, maximum)) return;
-            if (maximum > 0)
-            {
-                if (ChatScrollPolicy.CanFollow(offset, maximum, _followOutput))
-                {
-                    _lastScrollChangeTick = Environment.TickCount64;
-                    scroller.ChangeView(null, maximum, null, disableAnimation: true);
-                }
-                else
-                {
-                    ShowNewMessagesPill();
-                }
-            }
-        }
-
-        private long _lastScrollChangeTick;
-        private bool _scrollRetryQueued;
-        private const long ScrollChangeMinIntervalMs = 120;
 
         /// <summary>
         /// Runs an action after the pending layout pass. A bulk ReplaceAll drops
@@ -229,22 +125,7 @@ namespace RuApp.Views
         private void ScrollToLatestAfterLayout()
         {
             if (Messages.Count == 0) return;
-            // Keep the actual last row anchored while virtualization refines
-            // estimated heights. An extent change need not raise ViewChanged.
-            if (ChatListView.ItemsPanelRoot is ItemsStackPanel panel)
-                panel.ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepLastItemInView;
-            ChatListView.ScrollIntoView(Messages[Messages.Count - 1], ScrollIntoViewAlignment.Default);
-            ChatListView.UpdateLayout();
-            var scroller = ChatScrollViewer;
-            if (scroller is null || !ChatScrollPolicy.IsConsistent(scroller.VerticalOffset, scroller.ScrollableHeight)
-                || scroller.ScrollableHeight <= 0)
-            {
-                return;
-            }
-
-            _lastScrollChangeTick = Environment.TickCount64;
-            scroller.ChangeView(null, scroller.ScrollableHeight, null, disableAnimation: true);
-            _followOutput = true;
+            _transcriptScroll.JumpToLatest();
         }
 
         private void PositionOpenedTranscript()
@@ -256,64 +137,16 @@ namespace RuApp.Views
             ScrollToLatestAfterLayout();
         }
 
-
-        private void InitializeChatScrolling()
-        {
-            ChatListView.LayoutUpdated += OnTranscriptLayoutUpdated;
-            ChatListView.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnTranscriptScrollInput), true);
-            ChatListView.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnTranscriptScrollInput), true);
-            ChatListView.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnTranscriptScrollKey), true);
-        }
-
-        private bool _handlingTranscriptLayout;
-
-        private void OnTranscriptLayoutUpdated(object? sender, object e)
-        {
-            if (_handlingTranscriptLayout || _scrollingDisposed || !_followOutput
-                || Messages.Count == 0 || ChatContentGrid.Visibility != Visibility.Visible
-                || ChatScrollViewer is not { } scroller || scroller.ViewportHeight <= 0
-                || !ChatScrollPolicy.IsConsistent(scroller.VerticalOffset, scroller.ScrollableHeight))
-                return;
-
-            _handlingTranscriptLayout = true;
-            try
-            {
-                // Nested activity templates can finish measuring after the initial
-                // jump without raising ViewChanged. Anchor real geometry before paint
-                // instead of launching another animated, estimated-extent retry.
-                if (ChatListView.ContainerFromIndex(Messages.Count - 1) is not FrameworkElement tail)
-                {
-                    ChatListView.ScrollIntoView(Messages[Messages.Count - 1], ScrollIntoViewAlignment.Default);
-                    return;
-                }
-
-                if (scroller.ScrollableHeight <= 0) return;
-                // A LayoutUpdated handler: the tail container can be mid-recycle, and a
-                // throw here would fail the process fast.
-                if (!VisualTransforms.TryTransformPoint(
-                        tail, scroller, new Windows.Foundation.Point(0, tail.ActualHeight), out var tailBottom)) return;
-                double bottom = tailBottom.Y;
-                double targetY = scroller.ViewportHeight - ChatListView.Padding.Bottom;
-                if (!double.IsFinite(bottom) || Math.Abs(bottom - targetY) <= 1) return;
-                double target = ChatScrollPolicy.RestoreAnchorOffset(
-                    scroller.VerticalOffset, bottom, targetY, scroller.ScrollableHeight);
-                scroller.ChangeView(null, target, null, disableAnimation: true);
-            }
-            finally
-            {
-                _handlingTranscriptLayout = false;
-            }
-        }
-
         private void EnsureNewMessagesPillWired()
         {
-            if (_newMessagesPillWired)
+            var scroller = ChatScrollViewer;
+            if (scroller is null)
             {
                 return;
             }
 
-            var scroller = ChatScrollViewer;
-            if (scroller is null)
+            ApplyTranscriptPin(_transcriptPinned);
+            if (_newMessagesPillWired)
             {
                 return;
             }
@@ -324,39 +157,70 @@ namespace RuApp.Views
 
         private void OnChatScrollViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
         {
-            var scroller = ChatScrollViewer;
-            if (scroller is null || NewMessagesPill is null)
+            if (_scrollingDisposed || _programmaticScrollDepth > 0)
             {
                 return;
             }
 
-            double maxOffset = scroller.ScrollableHeight;
-            if (!_followOutput && e.IsIntermediate) return;
-            _followOutput = ChatScrollPolicy.FollowAfterViewChange(scroller.VerticalOffset, maxOffset, _followOutput);
-            if (_followOutput)
+            var scroller = sender as ScrollViewer ?? ChatScrollViewer;
+            if (scroller is null)
             {
-                NewMessagesPill.Visibility = Visibility.Collapsed;
-                // Realizing variable-height history changes the extent after
-                // ScrollIntoView completes. Settle follow against that new extent.
-                if (!e.IsIntermediate && !ChatScrollPolicy.IsNearBottom(scroller.VerticalOffset, maxOffset))
-                    QueueScrollRetry();
+                return;
+            }
+
+            bool restoredFollow = _transcriptScroll.ObserveViewChanged(
+                e.IsIntermediate, scroller.VerticalOffset, scroller.ScrollableHeight);
+            if (restoredFollow)
+            {
+                HideNewMessagesPill();
             }
         }
 
-        private void OnTranscriptScrollInput(object sender, PointerRoutedEventArgs e)
-            => StopFollowingTranscript();
+        private void OnTranscriptWheel(object sender, PointerRoutedEventArgs e)
+        {
+            if (_scrollingDisposed) return;
+            if (ChatScrollPolicy.StopsFollowOnWheelDelta(e.GetCurrentPoint(ChatListView).Properties.MouseWheelDelta))
+            {
+                StopFollowingTranscript();
+            }
+        }
+
+        private void OnTranscriptPointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            if (_scrollingDisposed) return;
+            _selectionCandidate = FindSelectableText(e.OriginalSource as DependencyObject);
+            if (_selectionElement is { } previous && !HasSelectedText(previous))
+            {
+                _selectionElement = null;
+            }
+        }
+
+        private void OnTranscriptPointerReleased(object sender, PointerRoutedEventArgs e)
+        {
+            if (_scrollingDisposed) return;
+            var candidate = _selectionCandidate;
+            _selectionCandidate = null;
+            if (candidate is not null && HasSelectedText(candidate))
+            {
+                _selectionElement = candidate;
+            }
+        }
+
+        private void OnTranscriptPointerCanceled(object sender, PointerRoutedEventArgs e)
+        {
+            _selectionCandidate = null;
+        }
 
         private void StopFollowingTranscript()
         {
-            if (ChatListView.ItemsPanelRoot is ItemsStackPanel panel)
-                panel.ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepScrollOffset;
+            if (_scrollingDisposed) return;
+            _transcriptScroll.StopFollowing();
             _scrollInteractionGeneration++;
-            _followOutput = false;
         }
 
         private void OnTranscriptScrollKey(object sender, KeyRoutedEventArgs e)
         {
-            if (e.Key is VirtualKey.Up or VirtualKey.Down or VirtualKey.PageUp or VirtualKey.PageDown or VirtualKey.Home or VirtualKey.End)
+            if (ChatScrollPolicy.StopsFollowOnKey(e.Key))
             {
                 StopFollowingTranscript();
             }
@@ -364,20 +228,25 @@ namespace RuApp.Views
 
         private void DisposeChatScrolling()
         {
+            if (_scrollingDisposed) return;
             _scrollingDisposed = true;
             AppearanceState.Instance.Changed -= OnMessageRailAppearanceChanged;
             AppearanceState.Instance.Changed -= OnComposerReferenceAppearanceChanged;
-            ChatListView.LayoutUpdated -= OnTranscriptLayoutUpdated;
+            _transcriptScroll.Dispose();
             if (_chatScrollViewer is not null) _chatScrollViewer.ViewChanged -= OnChatScrollViewChanged;
-            ChatListView.RemoveHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnTranscriptScrollInput));
-            ChatListView.RemoveHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnTranscriptScrollInput));
+            ChatListView.RemoveHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnTranscriptWheel));
+            ChatListView.RemoveHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnTranscriptPointerPressed));
+            ChatListView.RemoveHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(OnTranscriptPointerReleased));
+            ChatListView.RemoveHandler(UIElement.PointerCanceledEvent, new PointerEventHandler(OnTranscriptPointerCanceled));
             ChatListView.RemoveHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnTranscriptScrollKey));
+            _selectionCandidate = null;
+            _selectionElement = null;
             _newMessagesPillWired = false;
         }
 
         private void ShowNewMessagesPill()
         {
-            if (_followOutput || NewMessagesPill is null)
+            if (_scrollingDisposed || _transcriptScroll.Following || NewMessagesPill is null)
             {
                 return;
             }
@@ -389,6 +258,14 @@ namespace RuApp.Views
 
             NewMessagesPill.Visibility = Visibility.Visible;
             PlayNewMessagesPillEntrance();
+        }
+
+        private void HideNewMessagesPill()
+        {
+            if (NewMessagesPill is not null)
+            {
+                NewMessagesPill.Visibility = Visibility.Collapsed;
+            }
         }
 
         /// <summary>The pill rises into place once; hiding stays instant.</summary>
@@ -435,12 +312,7 @@ namespace RuApp.Views
 
         private void OnNewMessagesPillClick(object sender, RoutedEventArgs e)
         {
-            _followOutput = true;
-            if (NewMessagesPill is not null)
-            {
-                NewMessagesPill.Visibility = Visibility.Collapsed;
-            }
-
+            if (_scrollingDisposed) return;
             JumpToLatestForNewTurn();
             RunAfterLayout(ScrollToLatestAfterLayout);
             ChatInputTextBox?.Focus(FocusState.Programmatic);
@@ -448,14 +320,197 @@ namespace RuApp.Views
 
         private void JumpToLatestForNewTurn()
         {
+            if (_scrollingDisposed) return;
             _scrollInteractionGeneration++;
-            _followOutput = true;
-            if (NewMessagesPill is not null)
+            _transcriptScroll.ResumeFollowing();
+            HideNewMessagesPill();
+        }
+
+        private bool TryGetTranscriptMetrics(out TranscriptScrollMetrics metrics)
+        {
+            metrics = default;
+            if (ChatContentGrid.Visibility != Visibility.Visible || Messages.Count == 0)
             {
-                NewMessagesPill.Visibility = Visibility.Collapsed;
+                return false;
+            }
+            if (ChatScrollViewer is not { } scroller || scroller.ViewportHeight <= 0)
+            {
+                return false;
+            }
+
+            metrics = new TranscriptScrollMetrics(
+                scroller.VerticalOffset, scroller.ScrollableHeight, scroller.ViewportHeight);
+            return true;
+        }
+
+        private void ChangeTranscriptOffset(double offset)
+        {
+            if (ChatScrollViewer is not { } scroller) return;
+            double target = Math.Clamp(offset, 0, Math.Max(0, scroller.ScrollableHeight));
+            RunProgrammaticScroll(() => scroller.ChangeView(null, target, null, disableAnimation: true));
+        }
+
+        private void ApplyTranscriptPin(bool pinned)
+        {
+            _transcriptPinned = pinned;
+            if (ChatListView?.ItemsPanelRoot is not ItemsStackPanel panel) return;
+            var mode = pinned
+                ? ItemsUpdatingScrollMode.KeepLastItemInView
+                : ItemsUpdatingScrollMode.KeepScrollOffset;
+            if (panel.ItemsUpdatingScrollMode != mode)
+            {
+                panel.ItemsUpdatingScrollMode = mode;
             }
         }
 
+        private bool TryCaptureTranscriptAnchor(out TranscriptAnchor anchor)
+        {
+            anchor = default;
+            if (ChatListView.ItemsPanelRoot is not ItemsStackPanel panel || ChatScrollViewer is not { } scroller)
+                return false;
+            var index = panel.FirstVisibleIndex;
+            if (index < 0 || ChatListView.ContainerFromIndex(index) is not FrameworkElement row)
+                return false;
+            if (!VisualTransforms.TryTransformPoint(row, scroller, new Windows.Foundation.Point(), out var origin))
+                return false;
+            anchor = new TranscriptAnchor(index, origin.Y);
+            return true;
+        }
 
+        private void RestoreTranscriptAnchor(TranscriptAnchor? anchor, double fallbackOffset)
+        {
+            RunProgrammaticScroll(() =>
+            {
+                if (anchor is { } saved && saved.Index >= 0 && saved.Index < Messages.Count)
+                {
+                    ChatListView.ScrollIntoView(Messages[saved.Index], ScrollIntoViewAlignment.Leading);
+                    ChatListView.UpdateLayout();
+                    if (ChatScrollViewer is { } scroller && ChatListView.ContainerFromIndex(saved.Index) is FrameworkElement row
+                        && VisualTransforms.TryTransformPoint(row, scroller, new Windows.Foundation.Point(), out var origin))
+                    {
+                        var y = origin.Y;
+                        var target = ChatScrollPolicy.RestoreAnchorOffset(
+                            scroller.VerticalOffset, y, saved.ViewportY, scroller.ScrollableHeight);
+                        scroller.ChangeView(null, target, null, disableAnimation: true);
+                        return;
+                    }
+                }
+                if (ChatScrollViewer is { } fallback)
+                {
+                    fallback.ChangeView(null, Math.Clamp(fallbackOffset, 0, fallback.ScrollableHeight),
+                        null, disableAnimation: true);
+                }
+            });
+        }
+
+        private void ScrollTranscriptToLatest()
+        {
+            if (Messages.Count == 0) return;
+            ApplyTranscriptPin(_transcriptPinned);
+            RunProgrammaticScroll(() =>
+            {
+                // Keep the actual last row anchored while virtualization refines
+                // estimated heights. An extent change need not raise ViewChanged.
+                if (ChatListView.ItemsPanelRoot is ItemsStackPanel panel)
+                    panel.ItemsUpdatingScrollMode = _transcriptPinned
+                        ? ItemsUpdatingScrollMode.KeepLastItemInView
+                        : ItemsUpdatingScrollMode.KeepScrollOffset;
+                ChatListView.ScrollIntoView(Messages[Messages.Count - 1], ScrollIntoViewAlignment.Default);
+                ChatListView.UpdateLayout();
+                var scroller = ChatScrollViewer;
+                if (scroller is null || !ChatScrollPolicy.IsConsistent(scroller.VerticalOffset, scroller.ScrollableHeight)
+                    || scroller.ScrollableHeight <= 0)
+                {
+                    return;
+                }
+                scroller.ChangeView(null, scroller.ScrollableHeight, null, disableAnimation: true);
+            });
+        }
+
+        private void RunProgrammaticScroll(Action action)
+        {
+            _programmaticScrollDepth++;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                _programmaticScrollDepth--;
+            }
+        }
+
+        private bool HasTranscriptTextSelection()
+        {
+            if (_selectionCandidate is { } candidate && HasSelectedText(candidate)) return true;
+            if (_selectionElement is { } element)
+            {
+                if (HasSelectedText(element)) return true;
+                _selectionElement = null;
+            }
+            if (XamlRoot is { } root
+                && FocusManager.GetFocusedElement(root) is FrameworkElement focused
+                && IsInsideTranscript(focused)
+                && HasSelectedText(focused))
+            {
+                return true;
+            }
+            return false;
+        }
+
+        private FrameworkElement? FindSelectableText(DependencyObject? node)
+        {
+            while (node is not null && !ReferenceEquals(node, ChatListView))
+            {
+                if (node is TextBlock { IsTextSelectionEnabled: true } text) return text;
+                if (node is RichTextBlock { IsTextSelectionEnabled: true } rich) return rich;
+                node = VisualParent(node);
+            }
+            return null;
+        }
+
+        private bool IsInsideTranscript(DependencyObject node)
+        {
+            for (var current = node; current is not null; current = VisualParent(current))
+            {
+                if (ReferenceEquals(current, ChatListView)) return true;
+            }
+            return false;
+        }
+
+        private static DependencyObject? VisualParent(DependencyObject node)
+        {
+            try
+            {
+                return VisualTreeHelper.GetParent(node);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+
+        private static bool HasSelectedText(FrameworkElement element) => element switch
+        {
+            TextBlock text => text.SelectedText.Length > 0,
+            RichTextBlock rich => rich.SelectedText.Length > 0,
+            _ => false,
+        };
+
+        private sealed class ChatTranscriptScrollHost : ITranscriptScrollHost
+        {
+            private readonly ChatView _view;
+
+            public ChatTranscriptScrollHost(ChatView view) => _view = view;
+
+            public bool AnimationsEnabled => UiTiming.AnimationsEnabled;
+            public bool HasTextSelection => _view.HasTranscriptTextSelection();
+            public bool TryGetMetrics(out TranscriptScrollMetrics metrics) => _view.TryGetTranscriptMetrics(out metrics);
+            public void ChangeView(double offset) => _view.ChangeTranscriptOffset(offset);
+            public void SetPinned(bool pinned) => _view.ApplyTranscriptPin(pinned);
+            public bool TryCaptureAnchor(out TranscriptAnchor anchor) => _view.TryCaptureTranscriptAnchor(out anchor);
+            public void RestoreAnchor(TranscriptAnchor? anchor, double fallbackOffset) => _view.RestoreTranscriptAnchor(anchor, fallbackOffset);
+            public void ScrollToLatest() => _view.ScrollTranscriptToLatest();
+        }
     }
 }

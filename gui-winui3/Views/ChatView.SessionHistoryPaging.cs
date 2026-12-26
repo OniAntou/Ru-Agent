@@ -157,7 +157,7 @@ namespace RuApp.Views
                         || !knownIndices.Contains(message.SourceMessageIndex.Value))
                     .ToArray();
                 var preservedOffset = ChatScrollViewer?.VerticalOffset ?? 0;
-                var anchor = CaptureTranscriptAnchor();
+                _transcriptScroll.CaptureAnchor();
 
                 for (int index = additions.Length - 1; index >= 0; index--)
                 {
@@ -171,13 +171,10 @@ namespace RuApp.Views
                 UpdateLoadEarlierHistoryButton();
                 if (additions.Length > 0)
                 {
-                    TranscriptAnchor? shiftedAnchor = anchor is { } saved
-                        ? new TranscriptAnchor(saved.Index + additions.Length, saved.ViewportY)
-                        : null;
                     RunAfterLayout(() =>
                     {
-                        RestoreTranscriptAnchor(shiftedAnchor, preservedOffset);
-                        _followOutput = false;
+                        _transcriptScroll.RestoreCapturedAnchor(additions.Length, preservedOffset);
+                        StopFollowingTranscript();
                     });
                 }
             }

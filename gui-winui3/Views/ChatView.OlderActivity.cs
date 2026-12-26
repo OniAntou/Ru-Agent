@@ -101,8 +101,9 @@ namespace RuApp.Views
                         if (generation != _sessionOpenGeneration || ChatScrollViewer is not { } settled) return;
                         ChatListView.UpdateLayout();
                         var added = Math.Max(0, settled.ExtentHeight - extent);
-                        settled.ChangeView(null, Math.Min(settled.VerticalOffset + added, settled.ScrollableHeight), null, disableAnimation: true);
-                        _followOutput = false;
+                        RunProgrammaticScroll(() => settled.ChangeView(
+                            null, Math.Min(settled.VerticalOffset + added, settled.ScrollableHeight), null, disableAnimation: true));
+                        StopFollowingTranscript();
                     }
                     finally
                     {

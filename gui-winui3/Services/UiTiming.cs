@@ -55,7 +55,6 @@ public static class UiTiming
 
     public static readonly TimeSpan ChatFlash = TimeSpan.FromMilliseconds(120);
     public const double ActivityWavePeriodSeconds = 0.65;
-    public const double ChatFollowThresholdPx = 100.0;
 
     /// <summary>
     /// Interval between streaming text renders. Every render re-parses the growing

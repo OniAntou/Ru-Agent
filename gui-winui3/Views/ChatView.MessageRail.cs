@@ -130,8 +130,7 @@ namespace RuApp.Views
         {
             if (index < 0 || index >= Messages.Count) return;
             StopFollowingTranscript();
-            var anchor = new TranscriptAnchor(index, MessageRailJumpInset);
-            void Settle() => RestoreTranscriptAnchor(anchor, ChatScrollViewer?.VerticalOffset ?? 0);
+            void Settle() => _transcriptScroll.JumpToAnchor(index, MessageRailJumpInset, ChatScrollViewer?.VerticalOffset ?? 0);
             Settle();
             // Rows realized by the jump replace estimated heights; settle once more.
             RunAfterLayout(Settle);

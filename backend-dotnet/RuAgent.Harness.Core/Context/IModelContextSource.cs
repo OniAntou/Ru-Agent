@@ -15,7 +15,8 @@ public sealed record ModelContextSourceSnapshot
         IReadOnlyList<ModelContextEntry> sessionBase,
         IReadOnlyList<ModelContextEntry> runLocal,
         IReadOnlyList<string>? observedFilePaths = null,
-        RunVerificationEvidence? verificationEvidence = null)
+        RunVerificationEvidence? verificationEvidence = null,
+        long? newestRunLocalSequence = null)
     {
         ArgumentNullException.ThrowIfNull(sessionBase);
         ArgumentNullException.ThrowIfNull(runLocal);
@@ -23,6 +24,7 @@ public sealed record ModelContextSourceSnapshot
         RunLocal = Copy(runLocal, nameof(runLocal));
         ObservedFilePaths = FileObservationPaths.Copy(observedFilePaths);
         VerificationEvidence = verificationEvidence ?? RunVerificationEvidence.Project(RunLocal);
+        NewestRunLocalSequence = newestRunLocalSequence;
     }
 
     public IReadOnlyList<ModelContextEntry> SessionBase { get; }
@@ -33,6 +35,14 @@ public sealed record ModelContextSourceSnapshot
     public IReadOnlyList<string> ObservedFilePaths { get; }
 
     public RunVerificationEvidence VerificationEvidence { get; }
+
+    /// <summary>
+    /// The newest sequence in this run's own durable event domain, when the source can name it.
+    /// Inherited subagent context is renumbered into the base while run-local events keep their
+    /// own 1-based sequences, so a window anchored on the largest entry sequence would lie past
+    /// every note the run writes itself.
+    /// </summary>
+    public long? NewestRunLocalSequence { get; }
 
     private static IReadOnlyList<ModelContextEntry> Copy(
         IReadOnlyList<ModelContextEntry> source,

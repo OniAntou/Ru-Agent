@@ -39,7 +39,8 @@ public sealed class AgentContextAssembler
 
         return new ModelContextSnapshot(
             combined,
-            ModelContextSnapshot.Canonicalize(combined), source.ObservedFilePaths, source.VerificationEvidence);
+            ModelContextSnapshot.Canonicalize(combined), source.ObservedFilePaths, source.VerificationEvidence,
+            source.NewestRunLocalSequence);
     }
 
     private static void RejectDuplicateSequence(IReadOnlyList<ModelContextEntry> entries)

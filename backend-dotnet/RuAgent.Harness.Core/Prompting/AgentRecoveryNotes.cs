@@ -355,6 +355,7 @@ public static class AgentRecoveryNotes
     /// <summary>The oldest event sequence that still lies inside the recovery window.</summary>
     internal static long WindowStart(ModelContextSnapshot context)
     {
+        if (context.NewestRunLocalSequence is { } runLocal) return runLocal - RecoveryWindowSequences;
         var newest = 0L;
         foreach (var entry in context.Entries) newest = Math.Max(newest, entry.Sequence);
         return newest - RecoveryWindowSequences;

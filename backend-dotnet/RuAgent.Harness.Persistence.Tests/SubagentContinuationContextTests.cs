@@ -28,7 +28,7 @@ public sealed class SubagentContinuationContextTests
         var agents = new SqliteSubagentStore(fixture.Options, fixture.PayloadStore);
         var seed = fixture.NewRun(2, 2, 1);
         var original = seed.Run;
-        var run = new AgentRun(original.RunId, original.SessionId, original.WorkspaceId, original.Status, 0, complete ? 3 : 2, 1, 0, 0,
+        var run = new AgentRun(original.RunId, original.SessionId, original.WorkspaceId, original.Status, 0, complete ? 4 : 2, 1, 0, 0,
             original.Preset, original.PolicySnapshotVersion, original.PolicySnapshotSha256, original.CreatedAt, original.UpdatedAt);
         using var arguments = JsonDocument.Parse("{\"path\":\"src/x.txt\"}");
         var step = new ModelStepId("step_" + new string('a', 32));
@@ -37,6 +37,7 @@ public sealed class SubagentContinuationContextTests
         var promptId = new PayloadId("payload_" + new string('a', 32));
         var assistantId = new PayloadId("payload_" + new string('b', 32));
         var outputId = new PayloadId("payload_" + new string('c', 32));
+        var noteId = new PayloadId("payload_" + new string('9', 32));
         var audience = HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext;
         var first = new NewAgentRun(run,
             [new(new("evt_" + new string('a', 32)), HarnessEventKind.RunStateChanged, payloadId: promptId),
@@ -44,10 +45,14 @@ public sealed class SubagentContinuationContextTests
              new(new("evt_" + new string('c', 32)), HarnessEventKind.ToolExecutionCompleted, modelStepId: step,
                  toolCallId: new("call_" + new string('a', 32)), executionId: new("exec_" + new string('a', 32)),
                  payloadId: outputId, providerCallId: "provider_read", safeCode: "ok",
-                 toolOutcome: ToolExecutionOutcome.Succeeded, sideEffectsPossible: false)],
+                 toolOutcome: ToolExecutionOutcome.Succeeded, sideEffectsPossible: false),
+             new(new("evt_" + new string('9', 32)), HarnessEventKind.RunNoteAdded, modelStepId: step, payloadId: noteId,
+                 safeCode: "model_output_truncated")],
             [new(promptId, HarnessPayloadKind.UserPrompt, audience, HarnessPayloadEncoding.Utf8Text, 100, Encoding.UTF8.GetBytes("Child task 🐈")),
              new(assistantId, HarnessPayloadKind.AssistantStep, audience, HarnessPayloadEncoding.Json, assistant.Length, assistant),
-             new(outputId, HarnessPayloadKind.ToolOutput, audience, HarnessPayloadEncoding.Utf8Text, 100, Encoding.UTF8.GetBytes("Nội dung tệp"))],
+             new(outputId, HarnessPayloadKind.ToolOutput, audience, HarnessPayloadEncoding.Utf8Text, 100, Encoding.UTF8.GetBytes("Nội dung tệp")),
+             new(noteId, HarnessPayloadKind.ModelContextNote, HarnessPayloadAudience.ModelContext, HarnessPayloadEncoding.Utf8Text, 200,
+                 Encoding.UTF8.GetBytes("[HARNESS RECOVERY] model_output_truncated - predecessor truncation note"))],
             [], seed.CreationIdentity);
         if (!complete) first = new(run, first.Events.Take(2).ToArray(), first.Payloads.Take(2).ToArray(), [], seed.CreationIdentity);
         await agents.CreateAsync(new("agent_one", root.Run.RunId, "spawn_one", SubagentRole.Review, first), default);
@@ -69,6 +74,9 @@ public sealed class SubagentContinuationContextTests
         }
         var context = await source.LoadAsync(next.Run.RunId, default);
         Assert.Equal(3, context.SessionBase.Count);
+        Assert.DoesNotContain(context.SessionBase,
+            entry => entry.Content?.StartsWith("[HARNESS RECOVERY]", StringComparison.Ordinal) == true);
+        Assert.Null(context.NewestRunLocalSequence);
         Assert.DoesNotContain(context.SessionBase, entry => entry.Content?.Contains("Parent private transcript") == true);
         Assert.Contains(context.SessionBase, entry => entry.Content == "Child task 🐈");
         Assert.Equal("provider_read", Assert.Single(context.SessionBase, entry => entry.Kind == ModelContextEntryKind.AssistantStep)

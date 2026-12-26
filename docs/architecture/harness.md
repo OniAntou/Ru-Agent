@@ -967,7 +967,9 @@ the active-skill workflow entry or a runtime snapshot, never break that run), pl
 `unverified_source_edit` note, one `open_todos` note, one `completion_review`
 note and one `advisor_recommended` note — under a cap of
 24 notes within the recovery window (the last 512 durable events, about fifty steps), measured over the recovery notes visible in the assembled
-context. The per-case bounds count the same window, except the four one-time nudges, which stay once per run; a long run that meets the same failure far apart gets the same bounded recovery each time. A note is persisted with the system role and is therefore never folded
+context. The window anchors on the run's own durable event sequence (the context source names
+it on the snapshot), so a continued subagent's renumbered inherited base cannot move the
+window past the notes the current attempt writes. The per-case bounds count the same window, except the four one-time nudges, which stay once per run; a long run that meets the same failure far apart gets the same bounded recovery each time. A note is persisted with the system role and is therefore never folded
 away by compaction, so it keeps its event sequence and leaves the count only when the
 run has moved past the window. Every note is
 same-model bounded self-correction, never provider/model/tool substitution.

@@ -30,7 +30,7 @@ public static class ContextCheckpoint
         var entries = source.Entries.Append(ModelContextEntry.Text("checkpoint-directive", sequence,
             ModelContextRole.User, Instruction)).ToArray();
         return new ModelContextSnapshot(entries, ModelContextSnapshot.Canonicalize(entries), source.ObservedFilePaths,
-            source.VerificationEvidence);
+            source.VerificationEvidence, source.NewestRunLocalSequence);
     }
 
     public static ModelContextSnapshot WithRepairDirective(ModelContextSnapshot source, string? invalidCandidate)
@@ -50,7 +50,7 @@ public static class ContextCheckpoint
                 ModelContextRole.User, candidate))
             .ToArray();
         return new ModelContextSnapshot(entries, ModelContextSnapshot.Canonicalize(entries), source.ObservedFilePaths,
-            source.VerificationEvidence);
+            source.VerificationEvidence, source.NewestRunLocalSequence);
     }
 
     public static ModelContextSnapshot WithTruncatedDirective(ModelContextSnapshot source)
@@ -59,7 +59,7 @@ public static class ContextCheckpoint
         var entries = source.Entries.Append(ModelContextEntry.Text("checkpoint-truncated", sequence,
             ModelContextRole.User, TruncatedInstruction)).ToArray();
         return new ModelContextSnapshot(entries, ModelContextSnapshot.Canonicalize(entries), source.ObservedFilePaths,
-            source.VerificationEvidence);
+            source.VerificationEvidence, source.NewestRunLocalSequence);
     }
 
     public static string Validate(string? text)

@@ -276,6 +276,7 @@ public sealed class AcpServer
         var runId = follow.RunId;
         var tools = new Dictionary<string, ToolRow>(StringComparer.Ordinal);
         var narrated = new HashSet<string>(StringComparer.Ordinal);
+        var replies = new ReplyDelivery();
         long after = 0;
         var emptyPasses = 0;
         while (true)
@@ -289,11 +290,11 @@ public sealed class AcpServer
                     if (frame.IsTransient)
                     {
                         if (AgentActivityModel.TryParse(frame, out var activity) && activity is not null)
-                            await PublishActivityAsync(session, tools, narrated, activity).ConfigureAwait(false);
+                            await PublishActivityAsync(session, tools, narrated, replies, activity).ConfigureAwait(false);
                         continue;
                     }
 
-                    await HandleDurableAsync(session, runId, tools, frame, ct).ConfigureAwait(false);
+                    await HandleDurableAsync(session, runId, tools, replies, frame, ct).ConfigureAwait(false);
                     // Advanced only once the event is handled, so a stream that breaks while a
                     // permission question or reply read is in flight replays that event.
                     if (frame.DurableSequence is { } sequence && sequence > after) after = sequence;
@@ -330,7 +331,8 @@ public sealed class AcpServer
         }
     }
 
-    private async Task HandleDurableAsync(AcpSession session, string runId, Dictionary<string, ToolRow> tools, SseFrame frame, CancellationToken ct)
+    private async Task HandleDurableAsync(AcpSession session, string runId, Dictionary<string, ToolRow> tools,
+        ReplyDelivery replies, SseFrame frame, CancellationToken ct)
     {
         HarnessSafeEventEnvelope? envelope;
         try { envelope = JsonSerializer.Deserialize<HarnessSafeEventEnvelope>(frame.Data); }
@@ -341,7 +343,8 @@ public sealed class AcpServer
             // A suppressed reply (`*_advised`) is audit-only and is never shown.
             case "model.step_completed" when envelope.PayloadRef is { Length: > 0 } payload
                 && envelope.SafeSummary?.EndsWith("_advised", StringComparison.Ordinal) != true:
-                if (await _host.ReadReplyTextAsync(runId, payload, ct).ConfigureAwait(false) is { } text)
+                if (await _host.ReadReplyTextAsync(runId, payload, ct).ConfigureAwait(false) is { } text
+                    && replies.TakeReply(text))
                     await MessageAsync(session, text).ConfigureAwait(false);
                 break;
             case "approval.requested" when envelope.ApprovalId is { Length: > 0 } approvalId:
@@ -408,12 +411,13 @@ public sealed class AcpServer
     }
 
     private async Task PublishActivityAsync(AcpSession session, Dictionary<string, ToolRow> tools, HashSet<string> narrated,
-        AgentActivityModel activity)
+        ReplyDelivery replies, AgentActivityModel activity)
     {
         // What the model says between tool calls reaches the client as reply text, once per step.
         if (activity.Kind == AgentActivityKind.Narration)
         {
-            if (!string.IsNullOrWhiteSpace(activity.Detail) && narrated.Add(activity.ActivityId))
+            if (!string.IsNullOrWhiteSpace(activity.Detail) && narrated.Add(activity.ActivityId)
+                && replies.TakeNarration(activity.Detail!))
                 await MessageAsync(session, activity.Detail!).ConfigureAwait(false);
             return;
         }
@@ -455,6 +459,37 @@ public sealed class AcpServer
         try { await _host.CancelRunAsync(runId, CancellationToken.None).ConfigureAwait(false); }
         // A run that already ended cannot be cancelled; that is the outcome wanted.
         catch (Exception ex) when (ex is AcpException or AgentApiException or HttpRequestException) { }
+    }
+
+    /// <summary>
+    /// A held or steer-continued step commits a client-readable assistant payload and then
+    /// settles the same sentence as a narration row (ADR 0074). Both streams may carry it in
+    /// either order, so the pair is delivered once: only the immediately following sentence on
+    /// the other stream is matched, and a narration of the same text from another step still
+    /// reaches the client.
+    /// </summary>
+    private sealed class ReplyDelivery
+    {
+        private string? _awaitingNarration;
+        private string? _awaitingReply;
+
+        public bool TakeReply(string text)
+        {
+            var duplicate = string.Equals(_awaitingNarration, text, StringComparison.Ordinal);
+            _awaitingNarration = null;
+            if (duplicate) return false;
+            _awaitingReply = text;
+            return true;
+        }
+
+        public bool TakeNarration(string text)
+        {
+            var duplicate = string.Equals(_awaitingReply, text, StringComparison.Ordinal);
+            _awaitingReply = null;
+            if (duplicate) return false;
+            _awaitingNarration = text;
+            return true;
+        }
     }
 
     private sealed record ToolRow(AgentActivityState State, string Title);

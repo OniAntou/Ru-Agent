@@ -261,6 +261,29 @@ public sealed class AcpServerTests
         Assert.Equal(("apr_0123456789abcdef0123456789abcdef", false), Assert.Single(host.Approvals));
     }
 
+    [Fact]
+    public async Task A_held_reply_sent_by_the_step_and_its_narration_reaches_the_client_once()
+    {
+        var host = new FakeHost();
+        host.Frames.Add(Durable(1, "model.step_completed", payloadRef: "pay_held", summary: "completion_review_held"));
+        host.Frames.Add(Activity("act_held_narration", "narration", "completed", null, null, detail: "Checking the folder first."));
+        host.Frames.Add(Activity("act_other_narration", "narration", "completed", null, null, detail: "Checking the folder first."));
+        host.Frames.Add(Durable(2, "model.step_completed", payloadRef: "pay_final", summary: "completed"));
+        host.Replies["pay_held"] = "Checking the folder first.";
+        host.Replies["pay_final"] = "All done.";
+        await using var acp = Harness.Start(host);
+        var session = await acp.NewSessionAsync();
+
+        var result = await acp.PromptAsync(session, "go");
+
+        Assert.Equal("end_turn", result["stopReason"]!.GetValue<string>());
+        var texts = acp.Updates(session)
+            .Where(update => update["sessionUpdate"]!.GetValue<string>() == "agent_message_chunk")
+            .Select(update => update["content"]!["text"]!.GetValue<string>())
+            .ToArray();
+        Assert.Equal(new[] { "Checking the folder first.", "Checking the folder first.", "All done." }, texts);
+    }
+
     private static SseFrame Durable(long sequence, string eventType, string? payloadRef = null, string? approvalId = null,
         string? summary = null) => new(sequence, eventType, JsonSerializer.Serialize(new
         {

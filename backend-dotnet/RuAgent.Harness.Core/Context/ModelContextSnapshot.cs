@@ -10,7 +10,8 @@ public sealed record ModelContextSnapshot
         IReadOnlyList<ModelContextEntry> entries,
         ReadOnlyMemory<byte> canonicalUtf8,
         IReadOnlyList<string>? observedFilePaths = null,
-        RunVerificationEvidence? verificationEvidence = null)
+        RunVerificationEvidence? verificationEvidence = null,
+        long? newestRunLocalSequence = null)
     {
         ArgumentNullException.ThrowIfNull(entries);
         var copiedEntries = entries.ToArray();
@@ -23,6 +24,7 @@ public sealed record ModelContextSnapshot
         CanonicalUtf8 = canonicalUtf8.ToArray();
         ObservedFilePaths = FileObservationPaths.Copy(observedFilePaths);
         VerificationEvidence = verificationEvidence ?? RunVerificationEvidence.Project(copiedEntries);
+        NewestRunLocalSequence = newestRunLocalSequence;
     }
 
     public IReadOnlyList<ModelContextEntry> Entries { get; }
@@ -34,6 +36,13 @@ public sealed record ModelContextSnapshot
 
     /// <summary>Private original-receipt evidence, excluded from canonical model history.</summary>
     public RunVerificationEvidence VerificationEvidence { get; }
+
+    /// <summary>
+    /// Newest sequence in the run's own durable event domain, when the context source can name
+    /// it. The recovery-note window anchors here instead of the largest entry sequence, because
+    /// an inherited subagent base renumbered from 1 can exceed every local note sequence.
+    /// </summary>
+    public long? NewestRunLocalSequence { get; }
 
     internal static byte[] Canonicalize(IReadOnlyList<ModelContextEntry> entries)
     {

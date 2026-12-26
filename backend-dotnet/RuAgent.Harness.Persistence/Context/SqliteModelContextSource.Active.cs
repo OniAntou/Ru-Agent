@@ -41,6 +41,10 @@ public sealed partial class SqliteModelContextSource
             }
         }
         if (cached is null && sessionBase.Count != header.BaseCount) throw new HarnessStoreException("context_base_incomplete");
+        // The recovery-note window belongs to this run's own durable event sequence domain.
+        // Inherited subagent context is renumbered into the base and synthetic entries get
+        // derived sequences, so only the run-local entries read from the store define it.
+        long? newestRunLocal = runLocal.Count == 0 ? null : runLocal.Max(entry => entry.Sequence);
         // The carried history joins the base before compactions apply, so this run's own
         // summaries can cover it, and the cached projection keeps it on later steps.
         if (cached is null && _followsContinuation)
@@ -93,7 +97,7 @@ public sealed partial class SqliteModelContextSource
                 && e.SourceId != NativeRunContinuation.MarkerSourceId
                 && !ActiveSkillSnapshots.IsReservedSourceId(e.SourceId)).ToArray(),
             runLocal.Where(e => !ActiveSkillSnapshots.IsReservedSourceId(e.SourceId)).ToArray(),
-            inheritedPaths.Concat(paths).ToArray(), verification);
+            inheritedPaths.Concat(paths).ToArray(), verification, newestRunLocal);
     }
 
     private sealed record ContextHeader(int BaseCount, long Revision, long Version, long Sequence);

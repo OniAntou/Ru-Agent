@@ -385,7 +385,8 @@ public sealed partial class AgentRunCoordinator
             return AgentRunStepResult.Blocked(afterFreshness, "run_changed_during_generation");
         }
         context = new ModelContextSnapshot(context.Entries, context.CanonicalUtf8,
-            context.ObservedFilePaths, freshContext.VerificationEvidence);
+            context.ObservedFilePaths, freshContext.VerificationEvidence,
+            context.NewestRunLocalSequence ?? freshContext.NewestRunLocalSequence);
 
         try
         {

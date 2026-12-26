@@ -1,6 +1,6 @@
 # Database maintenance
 
-Ru keeps business state and Harness state in one SQLite WAL database. Schema v47
+Ru keeps business state and Harness state in one SQLite WAL database. Schema v48
 upgrades the released v18 floor and retained development versions atomically;
 retain a backup before upgrading. The migration retains messages still present
 in old session documents, not messages already removed by older builds.
@@ -10,12 +10,15 @@ an older installation has no maintenance command, stop every Ru Host before
 making a pre-upgrade raw copy of the database, any outstanding `-wal` file and
 `harness_key.dat` together. Keep that raw snapshot separate from manifest bundles;
 restore it offline with its original build before retrying an upgrade. The new
-Host migrates supported v18–v46 data to v47 on startup, including durable
+Host migrates supported v18–v47 data to v48 on startup, including durable
 provider/model intent for explicit run submissions. Upgrades preserve existing
 rows; v44 adds encrypted file checkpoints for rewind, v45 records each fallback
 root run's failed source run, source code, hop and remaining candidates, v46
 stores a user's chosen model and reasoning effort for one subagent's next
-attempt, and v47 records the name of the reasoning effort a run pin carries.
+attempt, v47 records the name of the reasoning effort a run pin carries, and
+v48 indexes the child-side foreign-key columns used by run and session
+deletion, so deleting a long session checks its events and payloads through
+indexes instead of scanning those tables per row.
 See [Harness implementation](../architecture/harness.md) for the per-version
 schema history.
 

@@ -146,7 +146,97 @@ public sealed class HarnessSqliteSchemaTests
         "ix_agent_events_provider_continuation",
         "ix_agent_events_session_receipts",
         "ix_agent_events_execution_request",
+        "ix_agent_events_payload",
+        "ix_agent_payloads_run",
+        "ix_agent_conversation_outbox_payload",
+        "ix_agent_conversation_outbox_run",
+        "ix_agent_context_compactions_summary_payload",
+        "ix_agent_subagent_messages_payload",
+        "ix_agent_subagent_messages_consumed_run",
+        "ix_agent_subagent_messages_continuation_run",
+        "ix_agent_subagent_results_run",
+        "ix_agent_subagent_results_payload",
+        "ix_agent_subagent_waits_payload",
     ];
+
+    [Fact]
+    public async Task Foreign_key_delete_lookups_use_child_indexes()
+    {
+        await using var fixture = await HarnessStoreTestFixture.CreateAsync();
+        await using var connection = fixture.CreateRawConnection();
+        await connection.OpenAsync();
+        var probes = new (string Table, string Column, string Index)[]
+        {
+            ("agent_events", "payload_id", "ix_agent_events_payload"),
+            ("agent_payloads", "run_id", "ix_agent_payloads_run"),
+            ("agent_conversation_outbox", "payload_id", "ix_agent_conversation_outbox_payload"),
+            ("agent_conversation_outbox", "run_id", "ix_agent_conversation_outbox_run"),
+            ("agent_context_compactions", "summary_payload_id", "ix_agent_context_compactions_summary_payload"),
+            ("agent_subagent_messages", "payload_id", "ix_agent_subagent_messages_payload"),
+            ("agent_subagent_messages", "consumed_run_id", "ix_agent_subagent_messages_consumed_run"),
+            ("agent_subagent_messages", "continuation_run_id", "ix_agent_subagent_messages_continuation_run"),
+            ("agent_subagent_results", "run_id", "ix_agent_subagent_results_run"),
+            ("agent_subagent_results", "payload_id", "ix_agent_subagent_results_payload"),
+            ("agent_subagent_waits", "arguments_payload_id", "ix_agent_subagent_waits_payload"),
+        };
+        foreach (var probe in probes)
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText =
+                $"EXPLAIN QUERY PLAN SELECT 1 FROM {probe.Table} WHERE {probe.Column} = 'x'";
+            await using var reader = await command.ExecuteReaderAsync();
+            var details = new List<string>();
+            while (await reader.ReadAsync()) details.Add(reader.GetString(3));
+            Assert.Contains(details, detail => detail.Contains(probe.Index, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task V47_upgrade_recreates_delete_foreign_key_indexes()
+    {
+        await using var fixture = await HarnessStoreTestFixture.CreateAsync();
+        await using (var connection = fixture.CreateRawConnection())
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                DROP INDEX ix_agent_events_payload;
+                DROP INDEX ix_agent_payloads_run;
+                DROP INDEX ix_agent_conversation_outbox_payload;
+                DROP INDEX ix_agent_conversation_outbox_run;
+                DROP INDEX ix_agent_context_compactions_summary_payload;
+                DROP INDEX ix_agent_subagent_messages_payload;
+                DROP INDEX ix_agent_subagent_messages_consumed_run;
+                DROP INDEX ix_agent_subagent_messages_continuation_run;
+                DROP INDEX ix_agent_subagent_results_run;
+                DROP INDEX ix_agent_subagent_results_payload;
+                DROP INDEX ix_agent_subagent_waits_payload;
+                PRAGMA user_version=47;
+                """;
+            await command.ExecuteNonQueryAsync();
+        }
+        await using (var pooled = await fixture.Options.OpenConnectionAsync(default))
+            SqliteConnection.ClearPool(pooled);
+
+        var upgraded = await HarnessSqliteSchema.InitializeAsync(fixture.Options, default);
+
+        Assert.True(upgraded.IsAvailable, upgraded.ErrorCode);
+        Assert.Equal(HarnessSqliteSchema.CurrentVersion, upgraded.SchemaVersion);
+        await using var verify = fixture.CreateRawConnection();
+        await verify.OpenAsync();
+        await using var count = verify.CreateCommand();
+        count.CommandText = """
+            SELECT count(*) FROM sqlite_master WHERE type='index' AND name IN (
+                'ix_agent_events_payload', 'ix_agent_payloads_run',
+                'ix_agent_conversation_outbox_payload', 'ix_agent_conversation_outbox_run',
+                'ix_agent_context_compactions_summary_payload',
+                'ix_agent_subagent_messages_payload', 'ix_agent_subagent_messages_consumed_run',
+                'ix_agent_subagent_messages_continuation_run',
+                'ix_agent_subagent_results_run', 'ix_agent_subagent_results_payload',
+                'ix_agent_subagent_waits_payload')
+            """;
+        Assert.Equal(11L, (long)(await count.ExecuteScalarAsync() ?? 0L));
+    }
 
     [Fact]
     public async Task Initialize_creates_wal_schema_and_is_idempotent()

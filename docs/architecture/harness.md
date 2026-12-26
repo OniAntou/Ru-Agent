@@ -64,7 +64,7 @@ implementation](https://github.com/dotnet/efcore/blob/v10.0.11/src/Microsoft.Dat
 disposes the reader in `ExecuteNonQuery`, which can suppress errors from later
 batch statements. Release migration tests build the original released v18 DDL and frozen
 development DDL independently of current schema creation. The selected upgrade suffix commits atomically
-at v47. Version 29 consolidated earlier development changes; v30
+at v48. Version 29 consolidated earlier development changes; v30
 normalizes retained conversation history and source receipts. Version 31 adds
 context mutation fences and indexed compaction/intent lookup; v32 indexes exact
 execution-request provenance. The schema keeps this index, but verification no longer reads the
@@ -97,9 +97,12 @@ Version 46 adds `agent_subagent_model_overrides`: a user-chosen model and reason
 effort resolved for one child's next attempt and consumed when that attempt is
 created (ADR 0022 amendment). Version 47 adds `agent_run_reasoning_efforts`, the
 reasoning effort name a run pin records; runs pinned before v47 have no row.
-Versions below v18 fail with
+Version 48 indexes the child-side foreign-key columns walked when runs and
+sessions are deleted (events and payloads, outbox, context compactions,
+subagent messages/results/waits), replacing per-row table scans with indexed
+lookups. Versions below v18 fail with
 `harness_schema_incompatible` before any owned data is changed. Development
-v19-v46 databases remain eligible sources; adding a migration extends one ordered
+v19-v47 databases remain eligible sources; adding a migration extends one ordered
 catalog instead of every historical branch. Fresh installs use the same released
 baseline and upgrade batch. Tests cover every retained source, identical schema,
 rollback/retry, restored FKs and two simultaneous initializer processes.

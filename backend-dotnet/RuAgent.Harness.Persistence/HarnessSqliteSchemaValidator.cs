@@ -274,10 +274,21 @@ internal static class HarnessSqliteSchemaValidator
                   'ix_business_session_messages_session_index',
                   'business_sessions_updated',
                   'business_activity_timestamp',
-                  'ix_business_session_source_receipts_run_role')
+                  'ix_business_session_source_receipts_run_role',
+                  'ix_agent_events_payload',
+                  'ix_agent_payloads_run',
+                  'ix_agent_conversation_outbox_payload',
+                  'ix_agent_conversation_outbox_run',
+                  'ix_agent_context_compactions_summary_payload',
+                  'ix_agent_subagent_messages_payload',
+                  'ix_agent_subagent_messages_consumed_run',
+                  'ix_agent_subagent_messages_continuation_run',
+                  'ix_agent_subagent_results_run',
+                  'ix_agent_subagent_results_payload',
+                  'ix_agent_subagent_waits_payload')
             """;
         if ((long)(await indexCommand.ExecuteScalarAsync(cancellationToken)
-                .ConfigureAwait(false) ?? 0L) != 17)
+                .ConfigureAwait(false) ?? 0L) != 28)
             return false;
 
         await using var searchCommand = connection.CreateCommand();

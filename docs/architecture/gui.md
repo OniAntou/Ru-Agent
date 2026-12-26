@@ -831,7 +831,9 @@ extraction.
 An image that needs no resize still loses its EXIF/XMP/text metadata
 (`ImageMetadata`); a JPEG whose EXIF rotates it is re-encoded upright instead.
 Chips decode a 280 px thumbnail; the preview dialog decodes the stored image at
-full size only while it is open. When the Host's catalog says the selected model
+full size only while it is open. The attachment preview is a frameless full-window
+overlay: the image fits the window with no title or footer buttons, and one X in the
+top-right corner (or Escape) closes it. When the Host's catalog says the selected model
 reads no images (`accepts_images: false`), attaching an image says so at once. The workspace
 reference envelope is parsed back into a file chip when history is reopened.
 Folders themselves are not attached; dropping one says to drop its files.

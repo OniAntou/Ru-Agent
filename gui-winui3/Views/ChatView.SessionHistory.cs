@@ -332,27 +332,71 @@ namespace RuApp.Views
             }
         }
 
-        /// <summary>Shows one image at full size in the app's single-dialog slot.</summary>
+        /// <summary>
+        /// Shows one image at full size in the app's single-dialog slot: frameless, fitting
+        /// the window, with only a close X in the top-right corner.
+        /// </summary>
         private async Task ShowImageDialogAsync(string title, ImageSource image)
         {
             if (XamlRoot is not { } xamlRoot) return;
+            var window = xamlRoot.Size;
+            var dialogWidth = Math.Max(320, window.Width);
+            var dialogHeight = Math.Max(240, window.Height);
+            var viewWidth = Math.Max(1, dialogWidth - 48);
+            var viewHeight = Math.Max(1, dialogHeight - 56);
+            var iconBrush = (Brush)Application.Current.Resources["RuInkBrush"];
+            var preview = new Image
+            {
+                Source = image,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                MaxWidth = viewWidth,
+                MaxHeight = viewHeight,
+            };
+            AutomationProperties.SetName(preview, title);
+            var close = new Button
+            {
+                Content = new FontIcon
+                {
+                    Glyph = "\uE711",
+                    FontSize = AppearanceResources.ScaleFont(12),
+                    Foreground = iconBrush,
+                },
+                Style = (Style)Application.Current.Resources["RuQuietButtonStyle"],
+                Background = (Brush)Application.Current.Resources["RuSurfaceBrush"],
+                Foreground = iconBrush,
+                Padding = new Thickness(4),
+                Width = 32,
+                Height = 32,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+            };
+            AutomationProperties.SetName(close, "Close image preview");
+            ToolTipService.SetToolTip(close, "Close (Esc)");
+            var content = new Grid
+            {
+                Width = viewWidth,
+                Height = viewHeight,
+            };
+            content.Children.Add(preview);
+            content.Children.Add(close);
             var dialog = new ContentDialog
             {
-                Title = title,
-                Content = new ScrollViewer
-                {
-                    Content = new Image
-                    {
-                        Source = image,
-                        Stretch = Stretch.Uniform,
-                        MaxWidth = 800,
-                        MaxHeight = 600,
-                    },
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                },
-                CloseButtonText = "Close",
+                Content = content,
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
                 XamlRoot = xamlRoot,
+            };
+            dialog.Resources["ContentDialogMaxWidth"] = dialogWidth;
+            dialog.Resources["ContentDialogMaxHeight"] = dialogHeight;
+            close.Click += (_, _) => dialog.Hide();
+            dialog.Opened += (_, _) => close.Focus(FocusState.Programmatic);
+            dialog.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key != Windows.System.VirtualKey.Escape) return;
+                dialog.Hide();
+                e.Handled = true;
             };
             await ContentDialogGate.ShowAsync(dialog);
         }

@@ -200,10 +200,19 @@ public sealed class ToolImageCardUiContractTests
         Assert.Contains("AgentActivities", siblings, StringComparison.Ordinal);
         Assert.Contains("IsVisibleInFeed", siblings, StringComparison.Ordinal);
 
-        // The attachment preview keeps the plain single-image dialog helper.
+        // The attachment preview is a frameless image overlay with one top-right close X.
         string dialog = GuiSource.MethodBody(code, "ShowImageDialogAsync");
         Assert.Contains("ContentDialogGate.ShowAsync", dialog, StringComparison.Ordinal);
-        Assert.Contains("CloseButtonText = \"Close\"", dialog, StringComparison.Ordinal);
+        Assert.DoesNotContain("CloseButtonText", dialog, StringComparison.Ordinal);
+        Assert.DoesNotContain("Title =", dialog, StringComparison.Ordinal);
+        Assert.DoesNotContain("ScrollViewer", dialog, StringComparison.Ordinal);
+        Assert.Contains("Glyph = \"\\uE711\"", dialog, StringComparison.Ordinal);
+        Assert.Contains("Close image preview", dialog, StringComparison.Ordinal);
+        Assert.Contains("HorizontalAlignment = HorizontalAlignment.Right", dialog, StringComparison.Ordinal);
+        Assert.Contains("VerticalAlignment = VerticalAlignment.Top", dialog, StringComparison.Ordinal);
+        Assert.Contains("BorderThickness = new Thickness(0)", dialog, StringComparison.Ordinal);
+        Assert.Contains("dialog.Hide()", dialog, StringComparison.Ordinal);
+        Assert.Contains("Microsoft.UI.Colors.Transparent", dialog, StringComparison.Ordinal);
         string attachment = GuiSource.MethodBody(code, "OnImageAttachmentClick");
         Assert.Contains("ShowImageDialogAsync", attachment, StringComparison.Ordinal);
     }

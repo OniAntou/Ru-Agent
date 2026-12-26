@@ -39,10 +39,26 @@ internal static class MarkdownRenderPlan
     }
 
     internal static IReadOnlyList<MarkdownRenderKey> Keys(MarkdownDocument document, string source) =>
-        document.Select(block => new MarkdownRenderKey(block.GetType(),
-            block.Span.Start >= 0 && block.Span.End >= block.Span.Start && block.Span.End < source.Length
-                ? source.Substring(block.Span.Start, block.Span.Length) : string.Empty,
+        document.Select(block => new MarkdownRenderKey(block.GetType(), KeySource(block, source),
             JsonSerializer.Serialize(Links(block)))).ToArray();
+
+    /// <summary>
+    /// The block's source as the key sees it. Markdig leaves an unclosed fenced code
+    /// block's span over its opening fence while its lines grow, so key the whole tail
+    /// until the fence closes; otherwise a streaming code card would look unchanged.
+    /// </summary>
+    private static string KeySource(Block block, string source)
+    {
+        if (block is FencedCodeBlock { ClosingFencedCharCount: 0 }
+            && block.Span.Start >= 0 && block.Span.Start < source.Length)
+        {
+            return source[block.Span.Start..];
+        }
+
+        return block.Span.Start >= 0 && block.Span.End >= block.Span.Start && block.Span.End < source.Length
+            ? source.Substring(block.Span.Start, block.Span.Length)
+            : string.Empty;
+    }
 
     private static IEnumerable<string?> Links(Block block)
     {

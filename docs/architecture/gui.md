@@ -993,7 +993,13 @@ never fades from invisible, so the first token is readable on its first frame.
 Tool activity, steering, settle, reload and adoption flush the
 full text first; with Windows animations off each render shows all of it.
 `ReplyTextPacing` owns what is owed and when to render it; `ChatView` keeps only
-the timer and the render itself.
+the timer and the render itself. A 33 ms StreamTextRefresh trial was measured
+and rejected, keeping 50 ms: at 500 characters per second it lowered the
+displayed lag from about 168 ms to 103 ms and gave 30 renders per second
+instead of 20, but render calls and measured render work rose by half (50k
+reply: 2.1% to 3.2% of the stream wall time in the headless GUI test host before
+XAML layout; a dense 50k-character paragraph cost 7.7 ms of pure render work
+per frame, 6.7 ms of it parsing).
 
 Markdown headings scale from the selected body size: H1 adds 6px, H2 4px,
 H3 2px and H4 1px; H5/H6 retain body size. Semibold weight and heading-specific
@@ -1016,11 +1022,14 @@ above the fold keeps its color below it.
 While streaming, a code card at the same block position and language is reused:
 `CodeCardState` re-highlights the source and updates only the changed tail of the
 body's inline tokens (`CodeCardContent`), keeping wrap, line numbers, horizontal
-scroll and selection in place. The changed block switches to a fresh paragraph when
-it becomes a picture, choices, math or another language, so the settled render
-matches a one-shot render. Parsing was measured on 5k/20k/50k-character replies in
-the GUI test host and left unchanged because the pure render work stayed below the
-50 ms streaming cadence at the largest sample.
+scroll and selection in place. An unclosed fence keys its growing tail because
+Markdig's span for an unclosed fenced block covers only the opening fence, so
+the card keeps updating on every delta before the closing fence arrives. The
+changed block switches to a fresh paragraph when it becomes a picture, choices,
+math or another language, so the settled render matches a one-shot render.
+Parsing was measured on 5k/20k/50k-character replies in the GUI test host and
+left unchanged because the pure render work stayed below the 50 ms streaming
+cadence at the largest sample.
 
 Mermaid fences and TeX are drawn as pictures by `SandboxRenderer` (ADR 0057): one
 hidden, locked-down WebView2 loads the vendored Mermaid and MathJax page from

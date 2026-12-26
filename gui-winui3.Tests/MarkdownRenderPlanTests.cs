@@ -39,6 +39,26 @@ public sealed class MarkdownRenderPlanTests
             Keys(source + "\n\n[target]: https://example.test/docs")));
     }
 
+    [Fact]
+    public void Streaming_inside_an_open_fence_changes_its_key()
+    {
+        var before = Keys("Intro.\n\n```csharp\nvar a = 1;\n");
+        var after = Keys("Intro.\n\n```csharp\nvar a = 1;\nvar b = 2;\n");
+        Assert.Equal(1, MarkdownRenderPlan.RetainedPrefix(before, after));
+        Assert.Contains("var b = 2;", after[^1].Source, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("~~~csharp\nvar a = 1;\n", "var b = 2;")]
+    [InlineData("$$\na + b\n", "+ c")]
+    public void Streaming_inside_an_open_tilde_or_math_block_changes_its_key(string prefix, string addition)
+    {
+        var before = Keys(prefix);
+        var after = Keys(prefix + addition + "\n");
+        Assert.Equal(0, MarkdownRenderPlan.RetainedPrefix(before, after));
+        Assert.Contains(addition, after[^1].Source, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("- Run:\n\n  ```powershell\n    npm run build\n  ```\n\n  > result\n")]
     [InlineData("```cs\n    var a = 1;\n" + "long ## 1. code stays literal\n" + "```\n")]

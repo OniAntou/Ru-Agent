@@ -4,6 +4,36 @@ internal readonly record struct ChatSessionOpen(long Generation, CancellationTok
 internal readonly record struct ChatTurnCompletion(long SessionGeneration, long TurnGeneration);
 
 /// <summary>
+/// The workspace a session switch asks the chat to run in once the switch is accepted.
+/// Holding it until then keeps a refused switch from moving the chat's workspace.
+/// </summary>
+public sealed record SessionWorkspaceRequest(string? Path, bool IsScratch = false);
+
+/// <summary>
+/// Decides whether a refused session open puts the sidebar selection back on the
+/// session that never left the screen. A refusal restores the previous row only while
+/// the refused row is still selected; a newer click already owns the selection.
+/// </summary>
+internal static class SessionSwitchRefusal
+{
+    /// <summary>
+    /// The session id the sidebar selection must return to, or null when it must stay
+    /// where it is. An empty string clears the selection when no session was open before.
+    /// </summary>
+    internal static string? SelectionToRestore(
+        bool opened,
+        bool requestIsLatest,
+        string selectedSessionId,
+        string? currentlySelectedSessionId,
+        string? previousSessionId)
+    {
+        if (opened || !requestIsLatest) return null;
+        if (!string.Equals(selectedSessionId, currentlySelectedSessionId, StringComparison.Ordinal)) return null;
+        return previousSessionId ?? string.Empty;
+    }
+}
+
+/// <summary>
 /// Owns the active conversation's asynchronous work. Called on the presentation
 /// context, including after awaits; WinUI rendering stays with its caller.
 /// </summary>

@@ -21,6 +21,7 @@ namespace RuApp.Views
         /// <summary>Starts loading images for shown messages that only have their count.</summary>
         private void HydrateReplayedImages()
         {
+            PruneHydrationTracking(_imageHydrationStarted, Messages);
             var pending = Messages
                 .Where(message => message.Role == "user" && message.MissingImageCount > 0
                     && !string.IsNullOrEmpty(message.SourceRunId))
@@ -28,6 +29,21 @@ namespace RuApp.Views
                 .ToList();
             if (pending.Count == 0) return;
             _ = HydrateReplayedImagesAsync(pending, _activeSessionId, _sessionOpenGeneration);
+        }
+
+        /// <summary>
+        /// Drops tracking for messages that left the transcript (a session switch, a reload
+        /// or a rewind). Entries are per item so a message is hydrated once, but keeping items
+        /// that are no longer shown would root them and their decoded thumbnails for the life
+        /// of the view.
+        /// </summary>
+        internal static void PruneHydrationTracking(
+            HashSet<ChatMessageItem> started, IEnumerable<ChatMessageItem> messages)
+        {
+            ArgumentNullException.ThrowIfNull(started);
+            ArgumentNullException.ThrowIfNull(messages);
+            var present = new HashSet<ChatMessageItem>(messages, ReferenceEqualityComparer.Instance);
+            started.RemoveWhere(message => !present.Contains(message));
         }
 
         private async Task HydrateReplayedImagesAsync(

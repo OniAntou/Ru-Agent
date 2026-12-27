@@ -201,13 +201,25 @@ public sealed partial class AgentRunController
             RunOnUi(() =>
             {
                 if (_runOwnershipGeneration != ownershipGeneration) return;
-                // The stream died before the run's terminal snapshot, so the host
-                // may still own the run. Keep the run reference (Stop stays
-                // available) and say what the user can do instead of leaving a
-                // silent dead end.
-                _statusText = string.Equals(ex.GetType().Name, "OperationCanceledException", StringComparison.Ordinal)
-                    ? "Event monitoring stopped."
-                    : "Event stream ended unexpectedly. Use Stop to end the run, then send again.";
+                if (accepted)
+                {
+                    // The stream died before the run's terminal snapshot, so the host
+                    // may still own the run. Keep the run reference (Stop stays
+                    // available) and say what the user can do instead of leaving a
+                    // silent dead end.
+                    _statusText = string.Equals(ex.GetType().Name, "OperationCanceledException", StringComparison.Ordinal)
+                        ? "Event monitoring stopped."
+                        : "Event stream ended unexpectedly. Use Stop to end the run, then send again.";
+                }
+                else
+                {
+                    // No run was accepted, so there is nothing to stop; the send path
+                    // reports the failure. Reset the cancellation latch so the next
+                    // create starts from idle.
+                    _statusText = "Ready";
+                }
+
+                _isCancelRequested = false;
                 _isBusy = false;
                 RefreshCommands();
             });
@@ -633,10 +645,21 @@ public sealed partial class AgentRunController
         {
             if (expectedGeneration.HasValue && expectedGeneration.Value != _runOwnershipGeneration) return null;
             string? runId = _currentRunId;
-            if (_subscriptionCts is not null || runId is not null)
+            if (runId is not null)
             {
                 _runOwnershipGeneration++;
                 _subscriptionCts?.Cancel();
+                _isCancelRequested = true;
+            }
+            else if (_subscriptionCts is not null)
+            {
+                // A create is still in flight with no run identity yet. Cancel its
+                // transport token so a late acknowledgement is cancelled rather than
+                // followed, but keep the create's ownership generation: its own
+                // catch/finally is the only place that can release the busy latch
+                // once the create settles. No run or feed exists to publish a stale
+                // frame here, so there is nothing for the generation to fence out.
+                _subscriptionCts.Cancel();
                 _isCancelRequested = true;
             }
 

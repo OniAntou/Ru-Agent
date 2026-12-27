@@ -135,9 +135,50 @@ public sealed class ChatComposerViewModelTests
         _composer.ClearAfterSend("sess-a", snapshot);
         _replaced.Clear();
 
-        Assert.False(_composer.RestoreDeclinedSend("sess-a", liveText: "something newer"));
+        Assert.True(_composer.RestoreDeclinedSend("sess-a", liveText: "something newer"));
 
-        Assert.Empty(_replaced);
+        Assert.Equal("first message" + Environment.NewLine + "something newer", Assert.Single(_replaced));
+        Assert.Equal("first message" + Environment.NewLine + "something newer", _drafts.Restore("sess-a"));
+    }
+
+    [Fact]
+    public void A_declined_send_returns_ahead_of_content_added_while_the_trust_card_was_open()
+    {
+        // #4: the Host accepted the run and the composer cleared before the inline
+        // trust card was answered. Content added while that card was up must not
+        // make the restore drop the accepted message and its attachments.
+        var sentImage = Image("shot.png");
+        Assert.True(_composer.TryAddAttachment("sess-a", "fix the login bug", sentImage));
+        var snapshot = _composer.TakeSnapshot("fix the login bug");
+        _composer.ClearAfterSend("sess-a", snapshot);
+
+        var newerImage = Image("newer.png");
+        Assert.True(_composer.TryAddAttachment("sess-a", "and add tests", newerImage));
+
+        Assert.True(_composer.RestoreDeclinedSend("sess-a", liveText: "and add tests"));
+
+        Assert.Equal("fix the login bug" + Environment.NewLine + "and add tests", _replaced[^1]);
+        Assert.Equal(new[] { "shot.png", "newer.png" }, _composer.Attachments.Select(item => item.FileName));
+        Assert.Equal("fix the login bug" + Environment.NewLine + "and add tests", _drafts.Restore("sess-a"));
+        Assert.Equal(new[] { "shot.png", "newer.png" }, _drafts.RestoreAttachments("sess-a").Select(item => item.FileName));
+        Assert.False(_composer.RestoreDeclinedSend("sess-a", liveText: "and add tests"));
+    }
+
+    [Fact]
+    public void A_declined_attachment_only_send_returns_without_a_leading_blank_line()
+    {
+        var sentImage = Image("shot.png");
+        Assert.True(_composer.TryAddAttachment("sess-a", string.Empty, sentImage));
+        var snapshot = _composer.TakeSnapshot(string.Empty);
+        _composer.ClearAfterSend("sess-a", snapshot);
+        _composer.EditDraft("sess-a", "please read this");
+
+        Assert.True(_composer.RestoreDeclinedSend("sess-a", liveText: "please read this"));
+
+        Assert.Equal("please read this", _replaced[^1]);
+        Assert.Equal(new[] { "shot.png" }, _composer.Attachments.Select(item => item.FileName));
+        Assert.Equal("please read this", _drafts.Restore("sess-a"));
+        Assert.Equal(new[] { "shot.png" }, _drafts.RestoreAttachments("sess-a").Select(item => item.FileName));
     }
 
     [Fact]
@@ -574,6 +615,37 @@ public sealed class ChatComposerViewModelTests
     }
 
     [Fact]
+    public void A_declined_send_merges_inline_links_from_the_message_and_from_text_typed_since()
+    {
+        const string sentId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string liveId = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        var sentEdit = InsertReference("kiểm tra giúp anh", "kiểm tra giúp anh".Length, sentId, "Thiết kế hệ thống");
+        _composer.ApplyInlineEdit("kiểm tra giúp anh", sentEdit);
+        _composer.EditDraft("sess-a", sentEdit.Text);
+        var snapshot = _composer.TakeSnapshot(sentEdit.Text);
+        _composer.ClearAfterSend("sess-a", snapshot);
+
+        // The user starts another linked request while the trust card is up.
+        var liveEdit = InsertReference(string.Empty, 0, liveId, "Kế hoạch ra mắt");
+        _composer.ApplyInlineEdit(string.Empty, liveEdit);
+        _composer.EditDraft("sess-a", liveEdit.Text);
+        _replaced.Clear();
+
+        Assert.True(_composer.RestoreDeclinedSend("sess-a", liveText: liveEdit.Text));
+
+        string merged = sentEdit.Text + Environment.NewLine + liveEdit.Text;
+        Assert.Equal(merged, Assert.Single(_replaced));
+        var references = _composer.References.OrderBy(span => span.Start).ToList();
+        Assert.Equal(2, references.Count);
+        Assert.Equal(new SessionReferenceSpan(sentId, "Thiết kế hệ thống", sentEdit.Span.Start, sentEdit.Span.Length), references[0]);
+        int liveStart = sentEdit.Text.Length + Environment.NewLine.Length + liveEdit.Span.Start;
+        Assert.Equal(new SessionReferenceSpan(liveId, "Kế hoạch ra mắt", liveStart, liveEdit.Span.Length), references[1]);
+        Assert.Equal("Kế hoạch ra mắt", merged.Substring(liveStart, liveEdit.Span.Length));
+        Assert.Equal(merged, _drafts.Restore("sess-a"));
+        Assert.Equal(references, _drafts.RestoreReferences("sess-a"));
+    }
+
+    [Fact]
     public void A_queued_turn_puts_canonical_mentions_where_titles_were_and_keeps_titles_in_its_label()
     {
         const string first = "77777777777777777777777777777777";
@@ -687,6 +759,9 @@ public sealed class DeclinedTrustWiringTests
         string code = GuiSource.ViewText("ChatView");
         string prompt = GuiSource.MethodBody(code, "ShowWorkspaceTrustCardAsync");
         Assert.Contains("Composer.RestoreDeclinedSend(run.SessionId", prompt, StringComparison.Ordinal);
+        // The composer returns true even when text or files were added while the card was
+        // open, so this status is shown whenever the message came back.
+        Assert.Contains("ShowAgentInlineStatus(DeclinedTrustStatus)", prompt, StringComparison.Ordinal);
         Assert.Contains("Composer.ForgetAcceptedSend(run.SessionId)", prompt, StringComparison.Ordinal);
         Assert.Contains("Composer.ClearAfterSend(submittedSessionId, snapshot)", GuiSource.MethodBody(code, "SendCurrentMessageAsync"), StringComparison.Ordinal);
     }

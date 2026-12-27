@@ -290,6 +290,42 @@ public sealed partial class SessionSidebarViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Reading_a_sessions_workspace_does_not_select_it_or_discard_the_open_draft()
+    {
+        var backend = new FakeSessions(Session("old", "Existing"));
+        var viewModel = NewViewModel(backend);
+        viewModel.SetAppRoot(AppRoot);
+        viewModel.SetRefreshActive(true);
+        await viewModel.RefreshAsync();
+        var draft = await viewModel.CreateDraftAsync("group", @"D:\work\api");
+        draft!.WorkspacePath = null;
+        viewModel.NoteOpened("old");
+        string? workspaceKey = viewModel.SelectedWorkspaceKey;
+
+        Assert.Equal(@"D:\work\api", viewModel.WorkspaceFor(draft));
+        Assert.Equal("old", viewModel.ActiveSessionId);
+        Assert.Equal(workspaceKey, viewModel.SelectedWorkspaceKey);
+        Assert.Contains(viewModel.Sessions, session => session.Id == draft.Id);
+    }
+
+    [Fact]
+    public async Task Reusing_the_open_unstarted_draft_is_not_treated_as_a_new_draft()
+    {
+        var viewModel = NewViewModel(new FakeSessions(Session("old", "Existing")));
+        viewModel.SetAppRoot(AppRoot);
+        viewModel.SetRefreshActive(true);
+        await viewModel.RefreshAsync();
+        var draft = await viewModel.CreateDraftAsync("group", @"D:\work\api");
+
+        // The same workspace keeps the open draft; another workspace or no workspace starts a new one.
+        Assert.False(viewModel.WouldCreateNewDraft("group"));
+        Assert.True(viewModel.WouldCreateNewDraft("other"));
+        Assert.True(viewModel.WouldCreateNewDraft(null));
+        viewModel.Select(viewModel.Sessions.Single(session => session.Id == "old"));
+        Assert.True(viewModel.WouldCreateNewDraft("group"));
+    }
+
+    [Fact]
     public async Task A_cli_session_can_only_move_within_its_own_group()
     {
         var cli = Session("cli", "Terminal run");

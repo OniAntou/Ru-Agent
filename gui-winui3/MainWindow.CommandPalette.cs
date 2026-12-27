@@ -203,10 +203,14 @@ public sealed partial class MainWindow
         if (_chatView is null) return;
         try
         {
-            _chatView.SetRequestedWorkspace(Sidebar.Select(session), IsScratchSession(session));
+            var workspace = new SessionWorkspaceRequest(
+                Sidebar.WorkspaceFor(session),
+                IsScratchSession(session));
             OnNavClick(NavChat, new RoutedEventArgs());
-            await _chatView.OpenSessionAsync(session.Id, session.Title);
-            SyncSidebarSelection(session.Id);
+            bool opened = await _chatView.OpenSessionAsync(session.Id, session.Title, workspace: workspace);
+            // A refused switch leaves the chat and its sidebar row on the previous
+            // session; only an accepted open moves the sidebar selection.
+            if (opened) SyncSidebarSelection(session.Id);
         }
         catch (Exception exception)
         {

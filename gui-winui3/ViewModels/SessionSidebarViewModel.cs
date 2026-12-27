@@ -491,6 +491,10 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
         return _pins.PinnedPaths.FirstOrDefault(pinned => SidebarSessionPresenter.PathStateKey(pinned) == key);
     }
 
+    /// <summary>The workspace a session runs in, without selecting it or changing sidebar state.</summary>
+    internal string? WorkspaceFor(SessionInfo session) =>
+        !string.IsNullOrEmpty(session.WorkspacePath) ? session.WorkspacePath : _sessionWorkspaces.Lookup(session.Id);
+
     internal SidebarDropIntent? ResolveDrop(string draggedSessionId, object row, bool above) =>
         SidebarDragDropPresenter.Resolve(draggedSessionId, row, above, Sessions.ToList(), _groups, GroupFor);
 
@@ -578,6 +582,15 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
         var key = SidebarSessionPresenter.ResolveNewChatWorkspace(SelectedWorkspaceKey);
         return (key, key is null ? null : ResolveWorkspacePath(key));
     }
+
+    /// <summary>
+    /// Whether creating a draft for the workspace would create a new session rather than
+    /// reuse the open unstarted draft. Callers check this before refusing the switch.
+    /// </summary>
+    internal bool WouldCreateNewDraft(string? workspaceKey) =>
+        !(ActiveSessionId is { } open
+            && _drafts.IsUnstarted(open, workspaceKey)
+            && Sessions.FirstOrDefault(session => session.Id == open) is not null);
 
     /// <summary>
     /// Creates a Host session and shows it as an open draft. Returns null when the create
@@ -708,7 +721,7 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
             Render();
         }
 
-        return !string.IsNullOrEmpty(session.WorkspacePath) ? session.WorkspacePath : _sessionWorkspaces.Lookup(session.Id);
+        return WorkspaceFor(session);
     }
 
     /// <summary>Selects a workspace group for new chats; selecting it again clears it. Returns whether it is now selected.</summary>

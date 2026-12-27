@@ -22,8 +22,8 @@ public sealed class SandboxRenderer
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentDictionary<long, TaskCompletionSource<string>> _pending = new();
-    private readonly LinkedList<(string Key, SandboxPicture Picture)> _cache = new();
-    private readonly Dictionary<string, LinkedListNode<(string Key, SandboxPicture Picture)>> _cacheIndex = new(StringComparer.Ordinal);
+    private readonly SandboxPictureCache _cache = new(
+        SandboxRenderPolicy.MaxCachedPictures, SandboxRenderPolicy.MaxCachedBytes);
     private CoreWebView2Controller? _controller;
 
     // Held as long as the controller. The event subscriptions live on these wrappers; when the
@@ -49,12 +49,12 @@ public sealed class SandboxRenderer
     {
         if (_unavailable || _shutdown || !SandboxRenderPolicy.Accepts(kind, source)) return null;
         string key = SandboxRenderPolicy.CacheKey(kind, source, style);
-        if (TryCached(key, out var cached)) return cached;
+        if (_cache.TryGet(key, out var cached)) return cached;
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(true);
         try
         {
-            if (TryCached(key, out cached)) return cached;
+            if (_cache.TryGet(key, out cached)) return cached;
             if (!await EnsureReadyAsync().ConfigureAwait(true) || _controller is null) return null;
 
             long id = Interlocked.Increment(ref _nextId);
@@ -67,7 +67,7 @@ public sealed class SandboxRenderer
                 timeout.CancelAfter(SandboxRenderPolicy.RenderTimeout);
                 string json = await reply.Task.WaitAsync(timeout.Token).ConfigureAwait(true);
                 var picture = SandboxRenderPolicy.ReadResult(json, id);
-                if (picture is not null) Remember(key, picture);
+                if (picture is not null) _cache.Remember(key, picture);
                 else GuiDiagnosticWriter.AppendTraceLine($"[SandboxRenderer] {SandboxRenderPolicy.WireKind(kind)} not drawn: {SandboxRenderPolicy.ErrorCode(json)}");
                 return picture;
             }
@@ -100,37 +100,6 @@ public sealed class SandboxRenderer
     {
         _shutdown = true;
         Reset();
-    }
-
-    private bool TryCached(string key, out SandboxPicture? picture)
-    {
-        lock (_cache)
-        {
-            if (_cacheIndex.TryGetValue(key, out var node))
-            {
-                _cache.Remove(node);
-                _cache.AddFirst(node);
-                picture = node.Value.Picture;
-                return true;
-            }
-        }
-
-        picture = null;
-        return false;
-    }
-
-    private void Remember(string key, SandboxPicture picture)
-    {
-        lock (_cache)
-        {
-            if (_cacheIndex.ContainsKey(key)) return;
-            _cacheIndex[key] = _cache.AddFirst((key, picture));
-            while (_cache.Count > SandboxRenderPolicy.MaxCachedPictures && _cache.Last is { } last)
-            {
-                _cacheIndex.Remove(last.Value.Key);
-                _cache.RemoveLast();
-            }
-        }
     }
 
     private async Task<bool> EnsureReadyAsync()
@@ -244,6 +213,94 @@ public sealed class SandboxRenderer
         catch (Exception error)
         {
             GuiDiagnosticWriter.AppendTraceLine($"[SandboxRenderer] close failed: {error.GetType().Name}");
+        }
+    }
+}
+
+/// <summary>
+/// Bounded LRU cache of rendered pictures, kept free of WebView2 so the eviction rules
+/// are directly testable. A picture is evicted once the count or the byte budget would
+/// be exceeded, oldest first; a picture larger than the whole budget is simply not kept.
+/// </summary>
+internal sealed class SandboxPictureCache
+{
+    private readonly object _gate = new();
+    private readonly int _maxPictures;
+    private readonly long _maxBytes;
+    private readonly LinkedList<(string Key, SandboxPicture Picture)> _order = new();
+    private readonly Dictionary<string, LinkedListNode<(string Key, SandboxPicture Picture)>> _index = new(StringComparer.Ordinal);
+    private long _totalBytes;
+
+    internal SandboxPictureCache(int maxPictures, long maxBytes)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxPictures, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, 1L);
+        _maxPictures = maxPictures;
+        _maxBytes = maxBytes;
+    }
+
+    internal int Count
+    {
+        get
+        {
+            lock (_gate) return _index.Count;
+        }
+    }
+
+    internal long TotalBytes
+    {
+        get
+        {
+            lock (_gate) return _totalBytes;
+        }
+    }
+
+    /// <summary>Reads a picture and marks it the most recently used; false when absent.</summary>
+    internal bool TryGet(string key, out SandboxPicture? picture)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        lock (_gate)
+        {
+            if (_index.TryGetValue(key, out var node))
+            {
+                _order.Remove(node);
+                _order.AddFirst(node);
+                picture = node.Value.Picture;
+                return true;
+            }
+        }
+
+        picture = null;
+        return false;
+    }
+
+    internal void Remember(string key, SandboxPicture picture)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(picture);
+        lock (_gate)
+        {
+            if (_index.ContainsKey(key)) return;
+            var node = _order.AddFirst((key, picture));
+            _index[key] = node;
+            _totalBytes += picture.Png.LongLength;
+            // A single picture larger than the budget evicts itself and leaves the cache empty.
+            while ((_index.Count > _maxPictures || _totalBytes > _maxBytes) && _order.Last is { } last)
+            {
+                _order.RemoveLast();
+                _index.Remove(last.Value.Key);
+                _totalBytes -= last.Value.Picture.Png.LongLength;
+            }
+        }
+    }
+
+    internal void Clear()
+    {
+        lock (_gate)
+        {
+            _order.Clear();
+            _index.Clear();
+            _totalBytes = 0;
         }
     }
 }

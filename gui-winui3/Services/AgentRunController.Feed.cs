@@ -117,22 +117,22 @@ public sealed partial class AgentRunController
             Events.Add(model);
             if (!model.IsTransient && model.EventType == "model.step_started" && model.Sequence is { } stepSequence)
             {
-                ContextStepStarted?.Invoke(this, new AgentModelStepStartedEventArgs(
-                    model.RunId, model.SessionId, stepSequence, model.ModelStepId));
+                NotifyObservers(() => ContextStepStarted?.Invoke(this, new AgentModelStepStartedEventArgs(
+                    model.RunId, model.SessionId, stepSequence, model.ModelStepId)));
             }
             if (!model.IsTransient && string.Equals(model.EventType, "model.step_completed", StringComparison.Ordinal)
                 && model.ModelStepId is { Length: > 0 } completedStepId)
             {
                 // The transient Completed Thinking frame can be missed while detached or
                 // reattaching; the durable event still names the row that must stop running.
-                ModelStepCompleted?.Invoke(this, new AgentModelStepCompletedEventArgs(
-                    model.RunId, model.SessionId, completedStepId));
+                NotifyObservers(() => ModelStepCompleted?.Invoke(this, new AgentModelStepCompletedEventArgs(
+                    model.RunId, model.SessionId, completedStepId)));
             }
             if (!model.IsTransient && string.Equals(model.EventType, "context.compacted", StringComparison.Ordinal))
             {
-                ContextCompacted?.Invoke(
+                NotifyObservers(() => ContextCompacted?.Invoke(
                     this,
-                    new AgentRunContextCompactedEventArgs(model.RunId, model.SessionId, model.Sequence, ownershipGeneration));
+                    new AgentRunContextCompactedEventArgs(model.RunId, model.SessionId, model.Sequence, ownershipGeneration)));
             }
             // A bare state token ("waiting_user") is not a reason to show.
             var summaryIsStateToken = model.EventType == "run.state_changed"
@@ -190,21 +190,39 @@ public sealed partial class AgentRunController
                 // AgentAuditLog is UI-bound through the composition. Keep both the
                 // collection mutation and sink write on the same dispatcher as the
                 // event list to avoid cross-thread ObservableCollection access.
-                _auditSink?.Invoke(model);
+                NotifyObservers(() => _auditSink?.Invoke(model));
                 WriteSink(model);
             }
 
             if (usage is not null)
             {
-                UsageReceived?.Invoke(
+                NotifyObservers(() => UsageReceived?.Invoke(
                     this,
-                    new AgentUsageReceivedEventArgs(model.RunId, model.SessionId, usage, model.Sequence, model.ModelStepId));
+                    new AgentUsageReceivedEventArgs(model.RunId, model.SessionId, usage, model.Sequence, model.ModelStepId)));
             }
 
             RefreshCommands();
         });
 
         await Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Delivers one observational durable-event notification. A throwing subscriber is
+    /// traced and isolated: it must not take down the run feed, skip the controller's own
+    /// state updates, or withhold later subscribers the same event.
+    /// </summary>
+    private static void NotifyObservers(Action notify)
+    {
+        try
+        {
+            notify();
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            GuiDiagnosticWriter.AppendTraceLine(
+                $"[AgentRunController] durable event observer failed: {error.GetType().Name}");
+        }
     }
 
     private Task OnActivityAsync(AgentActivityModel model, string runId, long ownershipGeneration)

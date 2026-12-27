@@ -270,17 +270,45 @@ public sealed partial class ChatComposerViewModel : ObservableObject
 
     /// <summary>
     /// Puts a send whose run was declined back in the composer. Text typed since is
-    /// never overwritten; returns whether the message came back.
+    /// never overwritten: the accepted send returns ahead of it, with its files and
+    /// inline links. Returns whether the message came back.
     /// </summary>
     internal bool RestoreDeclinedSend(string sessionId, string liveText)
     {
         if (!_acceptedSends.Remove(sessionId, out var sent)) return false;
-        if (!string.IsNullOrWhiteSpace(liveText) || Attachments.Count > 0 || References.Count > 0) return false;
 
-        TextReplaced?.Invoke(sent.RawText);
-        foreach (var attachment in sent.Attachments) Attachments.Add(attachment);
-        ReplaceReferences(sent.References);
-        _drafts.TrySave(sessionId, sent.RawText, Attachments, References.ToList());
+        var liveAttachments = Attachments.ToList();
+        var liveReferences = References.ToList();
+        if (string.IsNullOrWhiteSpace(liveText) && liveAttachments.Count == 0 && liveReferences.Count == 0)
+        {
+            TextReplaced?.Invoke(sent.RawText);
+            foreach (var attachment in sent.Attachments) Attachments.Add(attachment);
+            ReplaceReferences(sent.References);
+            _drafts.TrySave(sessionId, sent.RawText, Attachments, References.ToList());
+            return true;
+        }
+
+        // The accepted send goes back in front of whatever was added while the trust
+        // prompt was up, the same order ReturnAttachments and ReturnToDraft keep.
+        string mergedText = sent.RawText.Length == 0 || liveText.Length == 0
+            ? sent.RawText + liveText
+            : sent.RawText + Environment.NewLine + liveText;
+        TextReplaced?.Invoke(mergedText);
+
+        var mergedAttachments = new List<ImageAttachmentItem>();
+        foreach (var attachment in sent.Attachments) AddDraftAttachment(mergedAttachments, attachment);
+        foreach (var attachment in liveAttachments) AddDraftAttachment(mergedAttachments, attachment);
+        Attachments.Clear();
+        foreach (var attachment in mergedAttachments) Attachments.Add(attachment);
+
+        // Live spans were measured against liveText, which is the suffix of mergedText.
+        int liveOffset = mergedText.Length - liveText.Length;
+        var mergedReferences = new List<SessionReferenceSpan>(sent.References);
+        foreach (var reference in liveReferences)
+            mergedReferences.Add(reference with { Start = reference.Start + liveOffset });
+        ReplaceReferences(mergedReferences);
+
+        _drafts.TrySave(sessionId, mergedText, Attachments, References.ToList());
         return true;
     }
 

@@ -184,9 +184,17 @@ public sealed partial class DocumentPreviewControl : UserControl, IDisposable
     private void OnCopyPath(object sender, RoutedEventArgs e)
     {
         if (_path is not { } path) return;
-        var package = new DataPackage();
-        package.SetText(path);
-        Clipboard.SetContent(package);
+        try
+        {
+            var package = new DataPackage();
+            package.SetText(path);
+            Clipboard.SetContent(package);
+        }
+        catch (Exception error)
+        {
+            // Another process can hold the clipboard open; a click handler must not throw.
+            GuiDiagnosticWriter.AppendTraceLine($"[Preview] Copy path failed: {error.GetType().Name}");
+        }
     }
 
     private void OnRevealFile(object sender, RoutedEventArgs e)

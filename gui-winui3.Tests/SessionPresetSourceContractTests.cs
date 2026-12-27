@@ -40,7 +40,7 @@ public sealed class SessionPresetSourceContractTests
         // The preset now lives in SessionPresetViewModel; the only narrowing on open is
         // its Full Access rule (SessionPresetViewModelTests), and a reset forgets the
         // stored version without touching the choice.
-        string open = Body("ChatView.SessionHistory.cs", "public async Task OpenSessionAsync");
+        string open = Body("ChatView.SessionHistory.cs", "public async Task<bool> OpenSessionAsync");
         Assert.DoesNotContain("Presets.Choose(", open, StringComparison.Ordinal);
         Assert.DoesNotContain("AgentPermissionPreset.Plan", open, StringComparison.Ordinal);
         Assert.Contains("Presets.NarrowForOpening(sessionId)", open, StringComparison.Ordinal);

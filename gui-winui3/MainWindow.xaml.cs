@@ -477,7 +477,17 @@ namespace RuApp
 
         private void OnChatSessionOpened(object? sender, SessionOpenedEventArgs e)
         {
-            Sidebar.ActivateDrafts(e.SessionId);
+            // The session is accepted now: only here does the sidebar adopt the row's
+            // workspace group and discard the unstarted draft it left, so a refused
+            // switch leaves the previous row, workspace and draft untouched.
+            if (Sidebar.Sessions.FirstOrDefault(session => session.Id == e.SessionId) is { } opened)
+            {
+                Sidebar.Select(opened);
+            }
+            else
+            {
+                Sidebar.ActivateDrafts(e.SessionId);
+            }
             SyncSidebarSelection(e.SessionId);
             RecordLocation(ShellDestination.Chat, e.SessionId);
         }
@@ -995,11 +1005,36 @@ namespace RuApp
 
             if (SidebarSessionList.SelectedItem is SessionInfo selected && _chatView != null)
             {
-                _chatView.SetRequestedWorkspace(Sidebar.Select(selected), IsScratchSession(selected));
+                long request = ++_sessionSelectionRequest;
+                string? previousSessionId = Sidebar.ActiveSessionId;
+                // Read the row's workspace without selecting it: the sidebar only adopts
+                // the row once OpenSessionAsync accepts the switch through SessionOpened.
+                var workspace = new SessionWorkspaceRequest(
+                    Sidebar.WorkspaceFor(selected),
+                    IsScratchSession(selected));
 
                 // Select Chat tab if not selected
                 OnNavClick(NavChat, new RoutedEventArgs());
-                await _chatView.OpenSessionAsync(selected.Id, selected.Title);
+                bool opened = await _chatView.OpenSessionAsync(selected.Id, selected.Title, workspace: workspace);
+
+                // A refused switch left the chat on the previous session. Put the row
+                // back on it so the highlight matches the transcript and selecting the
+                // refused row again can retry. A newer click owns the list, so the latest
+                // request restores only while its own row is still selected.
+                string? restoreSessionId = SessionSwitchRefusal.SelectionToRestore(
+                    opened,
+                    request == _sessionSelectionRequest,
+                    selected.Id,
+                    (SidebarSessionList.SelectedItem as SessionInfo)?.Id,
+                    previousSessionId);
+                if (restoreSessionId is not null)
+                {
+                    RestoreSidebarSelection(restoreSessionId.Length == 0 ? null : restoreSessionId);
+                    return;
+                }
+
+                if (!opened) return;
+
                 // The open awaited, and the user may have selected another row in
                 // the meantime: scrolling must follow the row still selected, not
                 // the one this pass started from.
@@ -1035,6 +1070,36 @@ namespace RuApp
                 {
                     _suppressSidebarSelection = false;
                 }
+            }
+        }
+
+        private long _sessionSelectionRequest;
+
+        /// <summary>
+        /// Puts the native sidebar selection back on the session that is still open without
+        /// re-entering the selection handler. A session with no row clears the highlight.
+        /// </summary>
+        private void RestoreSidebarSelection(string? sessionId)
+        {
+            _suppressSidebarSelection = true;
+            try
+            {
+                if (string.IsNullOrEmpty(sessionId) || !Sessions.Any(session => session.Id == sessionId))
+                {
+                    SidebarSessionList.SelectedItem = null;
+                    return;
+                }
+
+                SyncSidebarSelection(sessionId);
+            }
+            finally
+            {
+                _suppressSidebarSelection = false;
+            }
+
+            if (SidebarSessionList.SelectedItem is { } restored)
+            {
+                SidebarSessionList.ScrollIntoView(restored);
             }
         }
 

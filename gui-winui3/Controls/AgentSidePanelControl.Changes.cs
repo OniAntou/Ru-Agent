@@ -259,8 +259,16 @@ public sealed partial class AgentSidePanelControl
     private void OnChangeCopyPathClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: ChangesTabRow row }) return;
-        var package = new DataPackage();
-        package.SetText(row.RelativePath ?? row.FileName);
-        Clipboard.SetContent(package);
+        try
+        {
+            var package = new DataPackage();
+            package.SetText(row.RelativePath ?? row.FileName);
+            Clipboard.SetContent(package);
+        }
+        catch (Exception error)
+        {
+            // Another process can hold the clipboard open; a click handler must not throw.
+            GuiDiagnosticWriter.AppendTraceLine($"[AgentSidePanel] Copy path failed: {error.GetType().Name}");
+        }
     }
 }

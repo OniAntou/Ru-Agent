@@ -684,6 +684,15 @@ namespace RuApp.Views
                 }
 
                 string submittedSessionId = submission.SessionId;
+                // Recovery can activate a replacement session while the create retries;
+                // the guard and the draft clear both follow that accepted identity.
+                var draft = new ChatSubmissionPresenter.SubmissionDraft(
+                    submittedSessionId,
+                    () => submittedGeneration == _agentTurnGeneration,
+                    () => _activeSessionId,
+                    () => Composer.IsUnchangedSince(snapshot, ChatInputTextBox.Text),
+                    _ => Composer.ClearAfterSend(submittedSessionId, snapshot),
+                    sessionId => submittedSessionId = sessionId);
                 bool accepted = await ChatSubmissionPresenter.SubmitAsync(
                     onAccepted => SendAgentTurnAsync(
                         effectivePrompt,
@@ -693,11 +702,9 @@ namespace RuApp.Views
                         attachments: attachments,
                         displayUserText: text,
                         sessionReferences: SessionReferenceDisplay.FromComposerSpans(snapshot.References),
-                        onAccepted: onAccepted),
-                    () => submittedGeneration == _agentTurnGeneration
-                        && string.Equals(_activeSessionId, submittedSessionId, StringComparison.Ordinal)
-                        && Composer.IsUnchangedSince(snapshot, ChatInputTextBox.Text),
-                    () => Composer.ClearAfterSend(submittedSessionId, snapshot));
+                        onAccepted: onAccepted,
+                        onSessionRecovered: draft.RebindSession),
+                    draft.TryAccept);
                 if (!accepted && submittedGeneration == _agentTurnGeneration)
                 {
                     UpdateSendButtonMode(isAgentRunning: false);
@@ -835,6 +842,23 @@ namespace RuApp.Views
             e.Handled = true;
         }
 
+        /// <summary>
+        /// Opens a presented file from the row's focusable Open action. The whole-header pointer
+        /// shortcut calls the same preview path; a click on this button is ignored there so the
+        /// preview opens once.
+        /// </summary>
+        private async void OnDeliverableOpenClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement { Tag: AgentActivityItem item }
+                || item.Kind != AgentActivityKind.Deliverable
+                || item.RelativePath is not { Length: > 0 } presented)
+            {
+                return;
+            }
+
+            await OpenPresentedFileAsync(presented);
+        }
+
         private void OnActivityHeaderPointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) =>
             SetHeaderChevronVisible(sender, true);
 
@@ -863,7 +887,9 @@ namespace RuApp.Views
         {
             for (var node = source; node is not null && !ReferenceEquals(node, header); node = VisualTreeHelper.GetParent(node))
             {
-                if (node is ToggleButton)
+                // Includes the delivered-file Open button as well as fold toggles: a click on an
+                // inner invoker is its own action and must not also trigger the header tap.
+                if (node is ButtonBase)
                 {
                     return true;
                 }
@@ -915,7 +941,8 @@ namespace RuApp.Views
             IReadOnlyList<SessionReferencePresentationSpan>? sessionReferences = null,
             bool addUserMessage = true,
             Action? onAccepted = null,
-            string? fallbackOfRunId = null)
+            string? fallbackOfRunId = null,
+            Action<string>? onSessionRecovered = null)
         {
             if (allowSessionRecovery)
             {
@@ -1064,6 +1091,7 @@ namespace RuApp.Views
                             cancellationToken,
                             submittedSessionId!,
                             submittedSessionGeneration);
+                        onSessionRecovered?.Invoke(recoveredSessionId);
                         if (expectedSubmission is not null)
                         {
                             retrySubmission = expectedSubmission with
@@ -1081,7 +1109,8 @@ namespace RuApp.Views
                         allowSessionRecovery: false,
                         attachments: attachments,
                         displayUserText: displayUserText,
-                        onAccepted: onAccepted));
+                        onAccepted: onAccepted,
+                        onSessionRecovered: onSessionRecovered));
                 if (recovered is bool accepted)
                 {
                     return accepted;

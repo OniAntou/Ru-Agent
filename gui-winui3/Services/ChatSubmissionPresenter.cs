@@ -5,6 +5,73 @@ namespace RuApp.Services;
 /// <summary>Owns submission snapshot and accepted-draft commit rules.</summary>
 internal static class ChatSubmissionPresenter
 {
+    /// <summary>
+    /// The draft a submission accepted, bound to the session the turn actually started in.
+    /// A recovery can replace the stale session id while the create is retried, so the
+    /// acceptance guard reads the rebound identity instead of the one captured up front.
+    /// </summary>
+    internal sealed class SubmissionDraft
+    {
+        private readonly Func<bool> _turnIsCurrent;
+        private readonly Func<string?> _readActiveSessionId;
+        private readonly Func<bool> _composerUnchanged;
+        private readonly Action<string> _clearDraft;
+        private readonly Action<string>? _onSessionRebound;
+        private string _sessionId;
+        private bool _handled;
+
+        internal SubmissionDraft(
+            string sessionId,
+            Func<bool> turnIsCurrent,
+            Func<string?> readActiveSessionId,
+            Func<bool> composerUnchanged,
+            Action<string> clearDraft,
+            Action<string>? onSessionRebound = null)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(sessionId);
+            _turnIsCurrent = turnIsCurrent ?? throw new ArgumentNullException(nameof(turnIsCurrent));
+            _readActiveSessionId = readActiveSessionId ?? throw new ArgumentNullException(nameof(readActiveSessionId));
+            _composerUnchanged = composerUnchanged ?? throw new ArgumentNullException(nameof(composerUnchanged));
+            _clearDraft = clearDraft ?? throw new ArgumentNullException(nameof(clearDraft));
+            _onSessionRebound = onSessionRebound;
+            _sessionId = sessionId;
+        }
+
+        internal string SessionId => _sessionId;
+
+        /// <summary>
+        /// A recovery activated a replacement session for this send. The accepted turn now
+        /// belongs to that session; before acceptance it is the identity the guard checks and
+        /// the draft is cleared under.
+        /// </summary>
+        internal void RebindSession(string sessionId)
+        {
+            if (_handled || string.IsNullOrWhiteSpace(sessionId)) return;
+            _sessionId = sessionId;
+            _onSessionRebound?.Invoke(sessionId);
+        }
+
+        /// <summary>
+        /// Evaluates the one acceptance: clears the draft only while the send still owns the
+        /// open view and the composer still holds exactly what was sent. Returns whether the
+        /// draft was cleared.
+        /// </summary>
+        internal bool TryAccept()
+        {
+            if (_handled) return false;
+            _handled = true;
+            if (!_turnIsCurrent()
+                || !string.Equals(_sessionId, _readActiveSessionId(), StringComparison.Ordinal)
+                || !_composerUnchanged())
+            {
+                return false;
+            }
+
+            _clearDraft(_sessionId);
+            return true;
+        }
+    }
+
     internal sealed record RunSubmissionSnapshot(
         string SessionId,
         long SessionGeneration,
@@ -53,15 +120,32 @@ internal static class ChatSubmissionPresenter
         Func<bool> snapshotIsCurrent,
         Action clearDraft)
     {
-        ArgumentNullException.ThrowIfNull(submit);
         ArgumentNullException.ThrowIfNull(snapshotIsCurrent);
         ArgumentNullException.ThrowIfNull(clearDraft);
+        return await SubmitAsync(submit, accept: () =>
+        {
+            if (!snapshotIsCurrent()) return false;
+            clearDraft();
+            return true;
+        }).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Submits a turn and lets the acceptance itself decide whether the draft is cleared.
+    /// The acceptance runs at most once, at the moment the Host accepts the run.
+    /// </summary>
+    internal static async Task<bool> SubmitAsync(
+        Func<Action, Task<bool>> submit,
+        Func<bool> accept)
+    {
+        ArgumentNullException.ThrowIfNull(submit);
+        ArgumentNullException.ThrowIfNull(accept);
         bool acceptanceHandled = false;
         return await submit(() =>
         {
             if (acceptanceHandled) return;
             acceptanceHandled = true;
-            if (snapshotIsCurrent()) clearDraft();
+            accept();
         }).ConfigureAwait(true);
     }
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -68,15 +69,32 @@ public sealed partial class TurnProcessDisclosure : UserControl
     public TurnProcessDisclosure()
     {
         InitializeComponent();
-        Typography.PropertyChanged += (_, _) => UpdateHeader();
-        Loaded += (_, _) =>
-        {
-            _loaded = true;
-            UpdateHeader();
-            SetBodyAutoHeight();
-        };
-        Unloaded += (_, _) => StopAnimation();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
     }
+
+    /// <summary>
+    /// The typography singleton is app-scoped, so a handler left on it would root this
+    /// disclosure (and its row's elements) after the transcript recycles or replaces the
+    /// row. Subscribe only while the control is in the tree and release it on unload.
+    /// </summary>
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Typography.PropertyChanged -= OnTypographyChanged;
+        Typography.PropertyChanged += OnTypographyChanged;
+        _loaded = true;
+        UpdateHeader();
+        SetBodyAutoHeight();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Typography.PropertyChanged -= OnTypographyChanged;
+        _loaded = false;
+        StopAnimation();
+    }
+
+    private void OnTypographyChanged(object? sender, PropertyChangedEventArgs e) => UpdateHeader();
 
     public TranscriptTypography Typography => TranscriptTypography.Instance;
 

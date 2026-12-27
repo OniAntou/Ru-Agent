@@ -35,10 +35,11 @@ namespace RuApp.Controls
 
         private static readonly SolidColorBrush FallbackInkBrush = new(Color.FromArgb(255, 227, 229, 233));
         private static readonly SolidColorBrush FallbackMutedBrush = new(Color.FromArgb(255, 157, 163, 174));
-        private static readonly SolidColorBrush FallbackSurfaceBrush = new(Color.FromArgb(255, 36, 38, 44));
-        private static readonly SolidColorBrush FallbackLineBrush = new(Color.FromArgb(255, 58, 62, 71));
+    private static readonly SolidColorBrush FallbackSurfaceBrush = new(Color.FromArgb(255, 36, 38, 44));
+    private static readonly SolidColorBrush FallbackLineBrush = new(Color.FromArgb(255, 58, 62, 71));
+    private static readonly SolidColorBrush FallbackAccentBrush = new(Color.FromArgb(255, 122, 162, 247));
 
-        private readonly MessageRailPresenter _presenter = new();
+    private readonly MessageRailPresenter _presenter = new();
         private readonly Canvas _ticks = new()
         {
             Background = new SolidColorBrush(Colors.Transparent),
@@ -50,11 +51,14 @@ namespace RuApp.Controls
         private readonly TextBlock _cardCaption;
         private readonly TextBlock _cardTitle;
         private readonly TextBlock _cardBody;
-        private readonly List<Rectangle> _tickShapes = new();
-        private IReadOnlyList<MessageRailEntry> _entries = Array.Empty<MessageRailEntry>();
+    private readonly List<Rectangle> _tickShapes = new();
+    private IReadOnlyList<MessageRailEntry> _entries = Array.Empty<MessageRailEntry>();
+    private readonly Border _focusRing;
+    private readonly TextBlock _keyboardStatus;
+    private int _keyboardMessage = -1;
 
-        /// <summary>Raised with the index of the message the clicked tick stands for.</summary>
-        public event EventHandler<int>? MessageInvoked;
+    /// <summary>Raised with the index of the message the clicked tick stands for.</summary>
+    public event EventHandler<int>? MessageInvoked;
 
         public MessageRailControl()
         {
@@ -63,6 +67,11 @@ namespace RuApp.Controls
             VerticalAlignment = VerticalAlignment.Stretch;
             AutomationProperties.SetName(this, "Message navigation");
             AutomationProperties.SetAutomationId(this, "MessageRail");
+            // Keyboard and assistive-technology entry: Tab lands on the rail, arrow keys
+            // move the selection, Enter jumps to it. The ticks themselves are decoration.
+            IsTabStop = true;
+            AutomationProperties.SetHelpText(this,
+                "Use Up and Down to move between messages; Enter jumps to the selected message.");
 
             _cardCaption = new TextBlock
             {
@@ -111,14 +120,42 @@ namespace RuApp.Controls
             Canvas.SetLeft(_card, MessageRailPolicy.RailWidth + CardGap);
             _cardLayer.Children.Add(_card);
 
+            _focusRing = new Border
+            {
+                BorderBrush = Brush("RuAccentBrush", FallbackAccentBrush),
+                BorderThickness = new Thickness(1),
+                CornerRadius = UiCornerRadius.MicroPill,
+                Margin = new Thickness(1, MessageRailPresenter.VerticalInset, 1, MessageRailPresenter.VerticalInset),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                IsHitTestVisible = false,
+                Visibility = Visibility.Collapsed,
+            };
+            // The rail's own name is static; the selection changes are announced through
+            // a polite live region so a screen reader hears which message the arrows reach.
+            _keyboardStatus = new TextBlock
+            {
+                Width = 0,
+                Height = 0,
+                Opacity = 0,
+                IsHitTestVisible = false,
+            };
+            AutomationProperties.SetLiveSetting(
+                _keyboardStatus, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+
             Children.Add(_cardLayer);
             Children.Add(_ticks);
+            Children.Add(_focusRing);
+            Children.Add(_keyboardStatus);
 
             _ticks.PointerMoved += OnTicksPointerMoved;
             _ticks.PointerExited += OnTicksPointerExited;
             _ticks.PointerCanceled += OnTicksPointerExited;
             _ticks.Tapped += OnTicksTapped;
             PointerWheelChanged += OnPointerWheelChanged;
+            KeyDown += OnRailKeyDown;
+            GotFocus += OnRailGotFocus;
+            LostFocus += OnRailLostFocus;
             SizeChanged += (_, _) => Layout();
         }
 
@@ -128,6 +165,8 @@ namespace RuApp.Controls
         public void SetEntries(IReadOnlyList<MessageRailEntry> entries)
         {
             _entries = entries ?? Array.Empty<MessageRailEntry>();
+            _keyboardMessage = -1;
+            _keyboardStatus.Text = string.Empty;
             _presenter.Reset(_entries.Count, ActualHeight);
             SyncViewportGeometry();
             HideCard();
@@ -154,8 +193,8 @@ namespace RuApp.Controls
         {
             _presenter.Layout(_entries.Count, ActualHeight);
             SyncViewportGeometry();
-            HideCard();
             RenderTicks();
+            ShowHoverCard();
         }
 
         private void SyncViewportGeometry()
@@ -217,7 +256,7 @@ namespace RuApp.Controls
         {
             _presenter.PointerExited();
             RenderTicks();
-            HideCard();
+            ShowHoverCard();
         }
 
         private void OnTicksTapped(object sender, TappedRoutedEventArgs e)
@@ -225,6 +264,11 @@ namespace RuApp.Controls
             var message = _presenter.MessageAt(e.GetPosition(_ticks).Y);
             if (message < 0) return;
             e.Handled = true;
+            if (FocusState != FocusState.Unfocused)
+            {
+                _keyboardMessage = message;
+                AnnounceKeyboardSelection();
+            }
             MessageInvoked?.Invoke(this, message);
         }
 
@@ -238,9 +282,102 @@ namespace RuApp.Controls
             ShowHoverCard();
         }
 
+        /// <summary>
+        /// Arrow keys move the selection between messages, Home/End jump to the ends,
+        /// Enter or Space opens the selected message, and Escape puts the preview away
+        /// without leaving the rail. The pointer paths keep their existing behaviour.
+        /// </summary>
+        private void OnRailKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (_entries.Count == 0) return;
+            switch (e.Key)
+            {
+                case Windows.System.VirtualKey.Down:
+                    SelectKeyboardMessage(MessageRailKeyboard.Step(_keyboardMessage, _entries.Count, 1));
+                    e.Handled = true;
+                    break;
+                case Windows.System.VirtualKey.Up:
+                    SelectKeyboardMessage(MessageRailKeyboard.Step(_keyboardMessage, _entries.Count, -1));
+                    e.Handled = true;
+                    break;
+                case Windows.System.VirtualKey.Home:
+                    SelectKeyboardMessage(0);
+                    e.Handled = true;
+                    break;
+                case Windows.System.VirtualKey.End:
+                    SelectKeyboardMessage(_entries.Count - 1);
+                    e.Handled = true;
+                    break;
+                case Windows.System.VirtualKey.Enter:
+                case Windows.System.VirtualKey.Space:
+                    if (_keyboardMessage >= 0)
+                    {
+                        e.Handled = true;
+                        MessageInvoked?.Invoke(this, _keyboardMessage);
+                    }
+                    break;
+                case Windows.System.VirtualKey.Escape:
+                    if (_keyboardMessage >= 0)
+                    {
+                        e.Handled = true;
+                        ClearKeyboardSelection();
+                    }
+                    break;
+            }
+        }
+
+        private void OnRailGotFocus(object sender, RoutedEventArgs e)
+        {
+            _focusRing.Visibility = Visibility.Visible;
+            if (_entries.Count == 0) return;
+            if (_keyboardMessage < 0 || _keyboardMessage >= _entries.Count)
+            {
+                var start = _presenter.HoverMessage >= 0 ? _presenter.HoverMessage : _presenter.CurrentMessage;
+                _keyboardMessage = start >= 0 && start < _entries.Count ? start : 0;
+            }
+            AnnounceKeyboardSelection();
+            ShowCard(_keyboardMessage);
+        }
+
+        private void OnRailLostFocus(object sender, RoutedEventArgs e)
+        {
+            _focusRing.Visibility = Visibility.Collapsed;
+            _keyboardMessage = -1;
+            _keyboardStatus.Text = string.Empty;
+            HideCard();
+        }
+
+        private void SelectKeyboardMessage(int message)
+        {
+            if (_entries.Count == 0) return;
+            _keyboardMessage = Math.Clamp(message, 0, _entries.Count - 1);
+            AnnounceKeyboardSelection();
+            ShowCard(_keyboardMessage);
+        }
+
+        private void ClearKeyboardSelection()
+        {
+            _keyboardMessage = -1;
+            _keyboardStatus.Text = string.Empty;
+            HideCard();
+        }
+
+        private void AnnounceKeyboardSelection()
+        {
+            if (_keyboardMessage < 0 || _keyboardMessage >= _entries.Count)
+            {
+                _keyboardStatus.Text = string.Empty;
+                return;
+            }
+
+            _keyboardStatus.Text = $"{_keyboardMessage + 1} of {_entries.Count}: {_entries[_keyboardMessage].Caption}";
+        }
+
         private void ShowHoverCard()
         {
-            var message = _presenter.HoverMessage;
+            // The pointer preview wins while hovering; otherwise a keyboard selection
+            // keeps its card up so the arrow keys have somewhere to point.
+            var message = _presenter.HoverMessage >= 0 ? _presenter.HoverMessage : _keyboardMessage;
             if (message >= 0) ShowCard(message);
             else HideCard();
         }
@@ -266,10 +403,28 @@ namespace RuApp.Controls
 
         private void HideCard() => _card.Visibility = Visibility.Collapsed;
 
-        private static Brush Brush(string resourceKey, Brush fallback)
-            => Application.Current?.Resources is { } resources
+    private static Brush Brush(string resourceKey, Brush fallback)
+        => Application.Current?.Resources is { } resources
                && resources.TryGetValue(resourceKey, out var value) && value is Brush brush
                 ? brush
                 : fallback;
+    }
+}
+
+/// <summary>
+/// Pure keyboard stepping for the message rail, kept apart from WinUI so the
+/// start and edge rules can be tested directly.
+/// </summary>
+internal static class MessageRailKeyboard
+{
+    /// <summary>
+    /// The message a vertical step lands on. With no selection, Down starts at the
+    /// first message and Up at the newest; at either end the selection stays put.
+    /// </summary>
+    internal static int Step(int current, int count, int direction)
+    {
+        if (count <= 0) return -1;
+        if (current < 0 || current >= count) return direction < 0 ? count - 1 : 0;
+        return Math.Clamp(current + Math.Sign(direction), 0, count - 1);
     }
 }

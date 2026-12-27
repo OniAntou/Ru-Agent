@@ -405,11 +405,20 @@ namespace RuApp.Views
         {
             if (sender is FrameworkElement fe && fe.Tag is ImageAttachmentItem item && item.PreviewImage is not null && XamlRoot is not null)
             {
+                string? sessionId = _activeSessionId;
+                long generation = _sessionOpenGeneration;
                 try
                 {
                     // Chips hold a small thumbnail; the dialog decodes the stored bytes at full
-                    // size for as long as it is open.
+                    // size for as long as it is open. That read can span a session switch, so
+                    // only the conversation the chip belonged to may show the preview.
                     var image = await FullSizePreviewAsync(item) ?? item.PreviewImage;
+                    if (!string.Equals(_activeSessionId, sessionId, StringComparison.Ordinal)
+                        || _sessionOpenGeneration != generation)
+                    {
+                        return;
+                    }
+
                     await ShowImageDialogAsync(
                         string.IsNullOrWhiteSpace(item.FileName) ? "Attached image" : item.FileName,
                         image);
@@ -648,7 +657,22 @@ namespace RuApp.Views
             _requestedWorkspaceIsScratch = isScratch && _requestedWorkspace is not null;
         }
 
-        public async Task OpenSessionAsync(string sessionId, string title, bool isNewSession = false)
+        /// <summary>
+        /// True when the open composer draft fits the bounded draft store if the chat is
+        /// left; otherwise the retention limit is shown and the switch must be refused.
+        /// </summary>
+        public bool CanRetainComposerDraftForSwitch() => RetainComposerDraft(checkOnly: true);
+
+        /// <summary>
+        /// Opens a session and reports whether the switch was accepted. False means the
+        /// composer draft could not be retained or a newer open superseded this one, so
+        /// the current session and requested workspace stay as they were.
+        /// </summary>
+        public async Task<bool> OpenSessionAsync(
+            string sessionId,
+            string title,
+            bool isNewSession = false,
+            SessionWorkspaceRequest? workspace = null)
         {
             // Navigation supersedes a send that is still preparing a session or preset.
             // Cancel before detach/open yields so its late result cannot start in this view.
@@ -658,13 +682,16 @@ namespace RuApp.Views
             long generation = -1;
             try
             {
-                if (_apiService == null) return;
+                if (_apiService == null) return false;
                 var openedSession = await _sessionPresentation.OpenAsync(
                     sessionId,
                     () => RetainComposerDraft(checkOnly: true),
                     DetachAgentForSessionSwitchAsync,
                     () => RetainComposerDraft(checkOnly: false));
-                if (openedSession is not { } open) return;
+                if (openedSession is not { } open) return false;
+                // The switch is accepted: only now may the requested workspace move
+                // to the incoming session. A refused switch leaves it on the chat shown.
+                if (workspace is not null) SetRequestedWorkspace(workspace.Path, workspace.IsScratch);
                 generation = open.Generation;
                 _isSessionHistoryLoading = true;
                 // The outgoing transcript stays on screen until the next one replaces
@@ -709,11 +736,11 @@ namespace RuApp.Views
                 var opened = new List<ChatMessageItem>();
                 if (isNewSession)
                 {
-                    if (!IsCurrentOpen(generation)) return;
+                    if (!IsCurrentOpen(generation)) return false;
                     // The create response already proves this session is empty. Paint
                     // it in this dispatcher turn instead of replaying history/usage I/O.
                     PresentNewSession();
-                    return;
+                    return true;
                 }
                 // Every await below is a chance for another switch to take over. Opening a
                 // session out of order used to paint its history under the newer session's
@@ -721,13 +748,13 @@ namespace RuApp.Views
                 // up on a different session than the one on screen.
                 if (!await _apiService.ActivateSessionAsync(sessionId, openToken))
                     throw new InvalidOperationException("Session activation is unavailable.");
-                if (!IsCurrentOpen(generation)) return;
+                if (!IsCurrentOpen(generation)) return false;
                 await EnsureSessionReferenceTitlesAsync(openToken);
-                if (!IsCurrentOpen(generation)) return;
+                if (!IsCurrentOpen(generation)) return false;
                 var historyPage = await _apiService.GetSessionHistoryPageAsync(
                     sessionId,
                     cancellationToken: openToken);
-                if (!IsCurrentOpen(generation)) return;
+                if (!IsCurrentOpen(generation)) return false;
                 if (historyPage is null
                     || !_historyPageCursor.TrySetNewest(historyPage, sessionId, generation))
                     throw new InvalidOperationException("Session history is unavailable.");
@@ -740,7 +767,7 @@ namespace RuApp.Views
                 // the live connection ends.
                 var replayedRuns = await AgentActivityReplayLoader.LoadAsync(
                     sessionId, _apiService.ListSessionRunIdsAsync, _apiService.ListRunActivitiesAsync, openToken);
-                if (!IsCurrentOpen(generation)) return;
+                if (!IsCurrentOpen(generation)) return false;
                 _historyReplay = replayedRuns;
                 _sidePanelTasksRunId = replayedRuns.LastOrDefault()?.RunId;
                 UpdateAgentInlineState();
@@ -779,7 +806,7 @@ namespace RuApp.Views
                 // A message no run has read is still with the session: draw it at the tail so a
                 // reopened chat does not look like it never arrived.
                 await RestoreRetainedSteersAsync(sessionId, generation, openToken);
-                if (!IsCurrentOpen(generation)) return;
+                if (!IsCurrentOpen(generation)) return false;
 
                 // Restore the latest step's report and optional request breakdown,
                 // not cumulative session billing. The forced repaint below adopts
@@ -814,11 +841,13 @@ namespace RuApp.Views
                     await AdoptStoredSessionPresetAsync(sessionId, openToken);
                     await AdoptSessionAdvisorAsync(sessionId, openToken);
                 }
+                return true;
             }
             catch (OperationCanceledException)
             {
                 // A newer open superseded this load: its token cancelled the I/O
                 // on purpose, and the newer session owns the screen.
+                return false;
             }
             catch (Exception ex)
             {
@@ -827,7 +856,7 @@ namespace RuApp.Views
                 // that replaced it.
                 if (!IsCurrentOpen(generation))
                 {
-                    return;
+                    return false;
                 }
 
                 ClearAgentActivities();
@@ -839,6 +868,8 @@ namespace RuApp.Views
                     Content = "**SESSION LOAD ERROR:** Could not load chat session. Please check backend and try again.",
                     IsError = true
                 } });
+                // The switch itself was accepted even though loading its history failed.
+                return true;
             }
             finally
             {
@@ -1429,6 +1460,7 @@ namespace RuApp.Views
                 _agentController.ContextEstimateReceived -= OnContextEstimateReceived;
                 _agentController.SubagentsChanged -= OnAgentSubagentsChanged;
                 _agentController.RunAdopted -= OnAgentRunAdopted;
+                _agentController.ReasoningPreviewReceived -= OnAgentReasoningPreviewReceived;
             }
             StopAllTextSweeps();
             DetachWaveTimer();

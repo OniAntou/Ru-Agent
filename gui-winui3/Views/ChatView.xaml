@@ -212,7 +212,7 @@
                 </Grid.RowDefinitions>
                 <Grid Grid.Row="0"
                       x:Name="ActivityHeader"
-                      ColumnDefinitions="Auto,Auto,*"
+                      ColumnDefinitions="Auto,Auto,*,Auto"
                       ColumnSpacing="8"
                       HorizontalAlignment="Stretch"
                       VerticalAlignment="Center"
@@ -401,6 +401,24 @@
                                                 Grid.ColumnSpan="2"
                                                 x:Name="ActivityTail"
                                                 Item="{x:Bind}" />
+                      <!--
+                        A presented file opens in the read-only preview by tapping the line,
+                        which is pointer-only. This button gives the same action a keyboard
+                        and assistive-technology entry point and names the file it opens;
+                        the header tap ignores clicks inside it so the preview opens once.
+                      -->
+                      <HyperlinkButton Grid.Column="3"
+                                       x:Name="DeliverableOpen"
+                                       Content="Open"
+                                       Style="{StaticResource RuLinkStyle}"
+                                       Padding="0"
+                                       FontSize="{StaticResource RuFontSize11_5}"
+                                       VerticalAlignment="Center"
+                                       Click="OnDeliverableOpenClick"
+                                       Tag="{x:Bind}"
+                                       AutomationProperties.Name="{x:Bind DeliverableOpenAutomationName, Mode=OneWay}"
+                                       ToolTipService.ToolTip="{x:Bind DeliverableOpenAutomationName, Mode=OneWay}"
+                                       Visibility="{x:Bind ShowDeliverableOpen, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                 </Grid>
                 <!--
                   A running command's newest output line, under its verb while the card is

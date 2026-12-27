@@ -53,7 +53,6 @@ internal sealed class ToolImageViewerDialog
 
     private CancellationTokenSource? _load;
     private byte[]? _bytes;
-    private InMemoryRandomAccessStream? _clipboardStream;
 
     internal ToolImageViewerDialog(
         XamlRoot xamlRoot,
@@ -189,8 +188,6 @@ internal sealed class ToolImageViewerDialog
         _load?.Cancel();
         _bytes = null;
         _image.Source = null;
-        _clipboardStream?.Dispose();
-        _clipboardStream = null;
     }
 
     private async Task LoadCurrentAsync()
@@ -334,33 +331,50 @@ internal sealed class ToolImageViewerDialog
 
     private async Task CopyAsync()
     {
-        if (_bytes is not { } bytes)
+        if (_bytes is not { } bytes || _lifetime.IsCancellationRequested)
         {
             return;
         }
 
+        var stream = new InMemoryRandomAccessStream();
+        // SetContent hands the stream to the clipboard. Until Flush has rendered it into
+        // the OS clipboard, the stream must stay readable; after Flush it is ours to free.
+        bool disposeStream = true;
         try
         {
-            _clipboardStream?.Dispose();
-            var stream = new InMemoryRandomAccessStream();
             using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
             {
                 writer.WriteBytes(bytes);
                 await writer.StoreAsync();
             }
 
+            // The viewer may close while the bytes are being written. A copy that finishes
+            // after Release must not touch the clipboard or the closed dialog's controls.
+            _lifetime.Token.ThrowIfCancellationRequested();
             stream.Seek(0);
-            _clipboardStream = stream;
             var package = new DataPackage();
             package.SetBitmap(RandomAccessStreamReference.CreateFromStream(stream));
             Clipboard.SetContent(package);
+            disposeStream = false;
+            // The clipboard renders on demand. Flush asks the OS to take the rendered
+            // bitmap now, so a later paste does not depend on this process's stream.
+            Clipboard.Flush();
+            disposeStream = true;
             _feedback.Text = "Copied.";
+        }
+        catch (OperationCanceledException)
+        {
+            // Closed while copying: the clipboard is untouched and there is nothing to say.
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             // The clipboard can be held open by another process.
             _trace($"[ToolImageViewer] copy failed: {error.GetType().Name}");
             _feedback.Text = "Couldn’t copy the image.";
+        }
+        finally
+        {
+            if (disposeStream) stream.Dispose();
         }
     }
 

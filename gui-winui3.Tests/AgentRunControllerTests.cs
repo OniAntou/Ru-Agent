@@ -305,6 +305,7 @@ public sealed partial class AgentRunControllerTests
         public List<(string RunId, string InputId, string Answer)> SubmittedInputs { get; } = new();
         public bool ThrowOnGetRun;
         public bool ThrowOnCreate;
+        public bool ThrowCancellationOnCreate;
         public int UnknownCreateOutcomes;
         public AgentApiException? CreateException;
         public bool ThrowOnSubscribe;
@@ -339,6 +340,12 @@ public sealed partial class AgentRunControllerTests
             if (CreateRunGate is not null)
             {
                 await CreateRunGate.Task.ConfigureAwait(false);
+            }
+
+            if (ThrowCancellationOnCreate)
+            {
+                ThrowCancellationOnCreate = false;
+                throw new OperationCanceledException(CreateCancellationToken);
             }
 
             if (UnknownCreateOutcomes > 0)
@@ -1880,6 +1887,63 @@ public sealed partial class AgentRunControllerTests
     }
 
     [Fact]
+    public async Task Stop_during_create_that_then_fails_definitively_releases_busy_for_the_next_send()
+    {
+        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fake = new FakeClient { Run = MakeRun(), CreateRunGate = gate };
+        var controller = new AgentRunController(fake);
+        var first = controller.CreateAndRunAsync(new CreateAgentRunRequest(
+            "sess_1", "C:\\work", "first turn", "standard", null, "idem-stop-then-create-rejected"));
+
+        Assert.Equal(1, fake.CreateCallCount);
+        await controller.CancelAsync();
+        Assert.True(fake.CreateCancellationToken.IsCancellationRequested);
+
+        // The Host answers the in-flight create with a definitive refusal after Stop was pressed.
+        fake.CreateException = new AgentApiException("run_already_active", "Another run is active.", statusCode: 409);
+        gate.SetResult(true);
+
+        var error = await Assert.ThrowsAsync<AgentApiException>(() => first);
+        Assert.Equal("run_already_active", error.ErrorCode);
+        Assert.False(controller.IsBusy);
+        Assert.False(controller.CanCancel);
+        Assert.False(controller.HasPendingCreateOutcomeUnknown);
+        Assert.Null(controller.CurrentRun);
+
+        // A settled failed create must leave the controller usable, not wedged behind busy.
+        Assert.True(await controller.CreateAndRunAsync(new CreateAgentRunRequest(
+            "sess_1", "C:\\work", "second turn", "standard", null, "idem-after-stop-create-rejected")));
+        Assert.Equal(2, fake.CreateCallCount);
+        Assert.Equal(RunId, controller.CurrentRun?.RunId);
+    }
+
+    [Fact]
+    public async Task Stop_during_create_that_then_observes_cancellation_releases_busy_for_the_next_send()
+    {
+        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fake = new FakeClient { Run = MakeRun(), CreateRunGate = gate, ThrowCancellationOnCreate = true };
+        var controller = new AgentRunController(fake);
+        var first = controller.CreateAndRunAsync(new CreateAgentRunRequest(
+            "sess_1", "C:\\work", "first turn", "standard", null, "idem-stop-then-create-cancelled"));
+
+        Assert.Equal(1, fake.CreateCallCount);
+        await controller.CancelAsync();
+        Assert.True(fake.CreateCancellationToken.IsCancellationRequested);
+        gate.SetResult(true);
+
+        Assert.False(await first);
+        Assert.False(controller.IsBusy);
+        Assert.False(controller.CanCancel);
+        Assert.False(controller.HasPendingCreateOutcomeUnknown);
+        Assert.Null(controller.CurrentRun);
+
+        Assert.True(await controller.CreateAndRunAsync(new CreateAgentRunRequest(
+            "sess_1", "C:\\work", "second turn", "standard", null, "idem-after-stop-create-cancelled")));
+        Assert.Equal(2, fake.CreateCallCount);
+        Assert.Equal(RunId, controller.CurrentRun?.RunId);
+    }
+
+    [Fact]
     public async Task Unknown_create_outcome_keeps_identity_and_Stop_replays_then_cancels_acknowledged_run()
     {
         var images = new List<string> { "data:image/png;base64,original" };
@@ -2015,6 +2079,38 @@ public sealed partial class AgentRunControllerTests
         var preview = Assert.Single(received);
         Assert.Equal("Investigating", preview.Text);
         Assert.Equal("act_11111111111111111111111111111111", preview.ActivityId);
+    }
+
+    [Fact]
+    public async Task A_throwing_durable_event_subscriber_does_not_break_the_feed_or_later_subscribers()
+    {
+        // The activity, summary, delta, tool-output and reasoning callbacks all treat
+        // subscribers as observational. Durable-event subscribers are observational too:
+        // one throwing observer must not fail the run feed or claim it ended unexpectedly.
+        var fake = new FakeClient { Run = MakeRun() };
+        fake.Stream.Add(new AgentEventModel(
+            "e1", RunId, "sess_1", "model.step_started", "2026", "running", "step one",
+            null, null, 1, false, null, null, "step_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+        fake.Stream.Add(new AgentEventModel(
+            "e2", RunId, "sess_1", "model.step_completed", "2026", "running", "step done",
+            null, null, 2, false, null, null, "step_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+        var controller = new AgentRunController(fake);
+        int starts = 0;
+        int completions = 0;
+        controller.ContextStepStarted += (_, _) =>
+        {
+            starts++;
+            throw new InvalidOperationException("observer failed");
+        };
+        controller.ModelStepCompleted += (_, _) => completions++;
+
+        bool accepted = await controller.CreateAndRunAsync(new CreateAgentRunRequest(
+            "sess_1", "C:\\work", "do it", "standard", null, "idem-durable-observer-throws"));
+
+        Assert.True(accepted);
+        Assert.Equal(1, starts);
+        Assert.Equal(1, completions);
+        Assert.Equal(2, controller.Events.Count);
     }
 
     private static AgentRunModel MakeWorkspaceTrustRun() =>

@@ -31,7 +31,9 @@ public sealed class AgentActivityUiSourceContractTests
         Assert.True(GuiSource.IsDescendantOf(tail, header));
         Assert.Equal("1", GuiSource.AttributeValue(tail, "Grid.Column"));
         Assert.Equal("2", GuiSource.AttributeValue(tail, "Grid.ColumnSpan"));
-        Assert.Equal("Auto,Auto,*", GuiSource.AttributeValue(header, "ColumnDefinitions"));
+        // Four columns: the verb, the flexible tail, and the trailing Auto column that
+        // holds the presented-file Open action on deliverable rows.
+        Assert.Equal("Auto,Auto,*,Auto", GuiSource.AttributeValue(header, "ColumnDefinitions"));
         Assert.Equal("Stretch", GuiSource.AttributeValue(header, "HorizontalAlignment"));
         foreach (var text in header.Descendants().Where(element => element.Name.LocalName == "TextBlock"
             && (Binds(element, "Detail") || Binds(element, "RowVerb") || Binds(element, "DisplayText"))))

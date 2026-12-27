@@ -81,6 +81,7 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
             if (SetProperty(ref _fileName, value))
             {
                 OnPropertyChanged(nameof(HasFileName));
+                OnPropertyChanged(nameof(DeliverableOpenAutomationName));
             }
         }
     }
@@ -89,8 +90,27 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
     public string? RelativePath
     {
         get => _relativePath;
-        private set => SetProperty(ref _relativePath, value);
+        private set
+        {
+            if (SetProperty(ref _relativePath, value))
+            {
+                OnPropertyChanged(nameof(ShowDeliverableOpen));
+                OnPropertyChanged(nameof(DeliverableOpenAutomationName));
+            }
+        }
     }
+
+    /// <summary>
+    /// Whether this row is a presented file that the transcript can open in preview. Only
+    /// deliverables carry a workspace-relative path; the open action is offered for those
+    /// rows alone, as a focusable button beside the existing pointer shortcut.
+    /// </summary>
+    public bool ShowDeliverableOpen => Kind == AgentActivityKind.Deliverable && RelativePath is { Length: > 0 };
+
+    /// <summary>The accessible name for the presented-file open action, naming the file it opens.</summary>
+    public string DeliverableOpenAutomationName => RowSubject is { Length: > 0 } subject
+        ? $"Open {subject} in preview"
+        : "Open presented file in preview";
 
     public int? LineStart
     {

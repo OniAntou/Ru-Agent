@@ -50,6 +50,12 @@ public static class SandboxRenderPolicy
     public const int MaxSide = 4096;
     public const int MaxPngBase64Chars = 24 * 1024 * 1024;
     public const int MaxCachedPictures = 64;
+    /// <summary>
+    /// Total PNG bytes the in-memory picture cache may hold. The picture-count cap alone
+    /// let a run of large diagrams keep hundreds of megabytes alive; the budget evicts the
+    /// least recently used pictures until both caps hold.
+    /// </summary>
+    public const long MaxCachedBytes = 64L * 1024 * 1024;
 
     private const string PngPrefix = "data:image/png;base64,";
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];

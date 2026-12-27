@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -341,6 +341,36 @@ public sealed partial class AgentSseReconnectTests
         Assert.True(
             await WaitUntilAsync(() => hub.SubscriberCount == 0, TimeSpan.FromSeconds(10)),
             "the hub kept a subscription after the client disconnected");
+    }
+
+    [Fact]
+    public async Task Live_sse_stream_closes_when_the_host_stops()
+    {
+        using var tmp = TempWorkspace.Create();
+        using var factory = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
+        using var client = factory.CreateAuthenticatedClient();
+
+        var session = await CreateSessionAsync(client);
+        var runId = await CreateRunAsync(client, session, tmp.Path, "prompt shutdown", "key-shutdown-" + Guid.NewGuid().ToString("N"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/agent/v1/runs/{runId}/events?after_sequence=0");
+        request.Headers.Accept.ParseAdd("text/event-stream");
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        var readTask = response.Content.ReadAsStringAsync();
+        var hub = factory.Services.GetRequiredService<HarnessLiveEventHub>();
+        Assert.True(
+            await WaitUntilAsync(() => hub.SubscriberCount > 0, TimeSpan.FromSeconds(10)),
+            "the live stream never subscribed to the hub");
+
+        // POST /host/shutdown stops the application; a live event stream must end with
+        // the host instead of holding the server open until its shutdown timeout.
+        using var shutdown = await client.PostAsync("/host/shutdown", null);
+        Assert.Equal(HttpStatusCode.OK, shutdown.StatusCode);
+
+        await readTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(
+            await WaitUntilAsync(() => hub.SubscriberCount == 0, TimeSpan.FromSeconds(5)),
+            "the live stream kept its subscription after the host stopped");
     }
 
     private static async Task<bool> WaitUntilAsync(Func<bool> condition, TimeSpan timeout)

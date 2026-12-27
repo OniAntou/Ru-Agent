@@ -1,4 +1,5 @@
 using System.Text;
+using System.Diagnostics;
 using RuAgent.Client.Attachments;
 using Xunit;
 
@@ -87,6 +88,67 @@ public sealed class AttachmentStagingTests : IDisposable
         Assert.False(File.Exists(oldPath));
     }
 
+    [Fact]
+    public async Task A_junction_in_the_staging_folder_is_refused_and_outside_files_survive()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var outside = Path.Combine(Path.GetTempPath(), "ru-staging-outside-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(outside);
+        var outsideOld = Path.Combine(outside, "important-old.txt");
+        File.WriteAllText(outsideOld, "do not delete");
+        File.SetLastWriteTimeUtc(outsideOld, DateTime.UtcNow.AddDays(-(AttachmentStaging.RetentionDays + 1)));
+        var ru = Path.Combine(_workspace, ".ru");
+        Directory.CreateDirectory(ru);
+        var junction = Path.Combine(ru, "attachments");
+        try
+        {
+            Assert.True(CreateJunction(junction, outside), "Could not create the test junction.");
+            using var source = new MemoryStream(Encoding.UTF8.GetBytes("staged"));
+
+            var error = await Assert.ThrowsAsync<AttachmentStagingException>(() =>
+                AttachmentStaging.StageAsync(source, "new.txt", _workspace, CancellationToken.None));
+
+            Assert.Equal(AttachmentStaging.FailedCode, error.Code);
+            Assert.True(File.Exists(outsideOld), "An outside file older than retention was pruned through the junction.");
+            Assert.Equal("do not delete", File.ReadAllText(outsideOld));
+            Assert.False(File.Exists(Path.Combine(outside, "new.txt")), "A staged copy was written outside the workspace.");
+            Assert.False(File.Exists(Path.Combine(outside, ".gitignore")), "The staging .gitignore was written outside the workspace.");
+        }
+        finally
+        {
+            RemoveJunction(junction);
+            TryDeleteDirectory(outside);
+            TryDeleteDirectory(ru);
+        }
+    }
+
+    [Fact]
+    public async Task Removing_a_staged_path_does_not_delete_through_a_junction()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var outside = Path.Combine(Path.GetTempPath(), "ru-staging-outside-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(outside);
+        var outsideFile = Path.Combine(outside, "drop.txt");
+        File.WriteAllText(outsideFile, "outside");
+        var ru = Path.Combine(_workspace, ".ru");
+        Directory.CreateDirectory(ru);
+        var junction = Path.Combine(ru, "attachments");
+        try
+        {
+            Assert.True(CreateJunction(junction, outside), "Could not create the test junction.");
+
+            AttachmentStaging.TryRemove(".ru/attachments/drop.txt", _workspace);
+
+            Assert.True(File.Exists(outsideFile), "TryRemove deleted a file outside the workspace through a junction.");
+        }
+        finally
+        {
+            RemoveJunction(junction);
+            TryDeleteDirectory(outside);
+            TryDeleteDirectory(ru);
+        }
+    }
+
     private async Task<StagedAttachment> StageAsync(string name, string content)
     {
         using var source = new MemoryStream(Encoding.UTF8.GetBytes(content));
@@ -100,6 +162,65 @@ public sealed class AttachmentStagingTests : IDisposable
             Directory.Delete(_workspace, recursive: true);
         }
         catch (IOException)
+        {
+        }
+    }
+
+    private static bool CreateJunction(string link, string target)
+    {
+        var start = new ProcessStartInfo("cmd.exe", $"/d /c mklink /J \"{link}\" \"{target}\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        using var process = Process.Start(start);
+        if (process is null) return false;
+        _ = process.StandardOutput.ReadToEnd();
+        _ = process.StandardError.ReadToEnd();
+        process.WaitForExit(15000);
+        return process.ExitCode == 0
+            && Directory.Exists(link)
+            && (File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0;
+    }
+
+    /// <summary>Removes only the junction link itself, never anything the link points at.</summary>
+    private static void RemoveJunction(string path)
+    {
+        try
+        {
+            if (!Directory.Exists(path)) return;
+            var attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReparsePoint) == 0) return;
+            Directory.Delete(path, recursive: false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c rmdir \"{path}\"")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                });
+                process?.WaitForExit(15000);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
         }
     }

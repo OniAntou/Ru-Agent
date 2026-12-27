@@ -136,8 +136,15 @@ public static partial class AgentV1Endpoints
         return Results.Json(result.Body, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> GetRunActivitiesAsync(string runId, HttpContext context, AgentActivitiesService service, CancellationToken ct)
+    private static async Task<IResult> GetRunActivitiesAsync(string runId, HttpContext context, AgentActivitiesService service, AgentV1SubagentGuard subagentGuard, CancellationToken ct)
     {
+        if (AgentV1Shared.IsRunId(runId)
+            && await subagentGuard.IsInternalRunAsync(new RunId(runId), ct).ConfigureAwait(false))
+        {
+            var blocked = AgentV1Shared.BoundedError(409, "subagent_read_only", "Subagents are controlled by the main agent. Send your request to the parent.");
+            return Results.Json(blocked.Body, statusCode: blocked.StatusCode);
+        }
+
         // Optional paging: before_sequence reads the page older than that durable sequence and
         // limit bounds its rows. Without either the newest page answers as it always has.
         long? before = null;
@@ -236,6 +243,14 @@ public static partial class AgentV1Endpoints
 
         // Validate runId format via service get
         var getResult = await service.GetRunAsync(runId, ct);
+        if (getResult.StatusCode == 409)
+        {
+            // A subagent child run is not client-readable; answer before SSE headers or a lease.
+            context.Response.StatusCode = 409;
+            await context.Response.WriteAsJsonAsync(getResult.Body, ct);
+            return;
+        }
+
         if (getResult.StatusCode == 404)
         {
             context.Response.StatusCode = 404;
@@ -277,6 +292,16 @@ public static partial class AgentV1Endpoints
         }
 
         context.Response.ContentType = "text/event-stream";
+
+        // Stop with the host, not only with the client: /host/shutdown fires
+        // ApplicationStopping, and an SSE loop that ignored it held graceful shutdown
+        // until the server's shutdown timeout. Linking the token lets the catch below
+        // end the stream cleanly and release the hub lease.
+        using var hostStop = CancellationTokenSource.CreateLinkedTokenSource(
+            ct,
+            context.RequestServices.GetService<Microsoft.Extensions.Hosting.IHostApplicationLifetime>()?.ApplicationStopping
+                ?? CancellationToken.None);
+        ct = hostStop.Token;
 
         // Durable cursors stay independent of bounded output batches and transient IDs.
         long lastSent = effectiveAfter;
@@ -671,10 +696,55 @@ public static partial class AgentV1Endpoints
         return Results.Json(result.Body, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> GetSessionPresetAsync(string sessionId, HttpContext context, AgentPoliciesService service, CancellationToken ct)
+    private static async Task<IResult> GetSessionPresetAsync(string sessionId, HttpContext context, AgentPoliciesService service, AgentV1SubagentGuard subagentGuard, CancellationToken ct)
     {
+        if (await BlockInternalSessionAsync(sessionId, subagentGuard, ct).ConfigureAwait(false) is { } blocked)
+        {
+            return blocked;
+        }
+
         var result = await service.GetSessionPresetAsync(sessionId, ct);
         return Results.Json(result.Body, statusCode: result.StatusCode);
+    }
+
+    /// <summary>
+    /// A subagent's internal session is invisible to the public session-scoped intelligence
+    /// routes, exactly like its run list and steer list: answer the same bounded
+    /// session_not_found as a missing session. A malformed id keeps its own 400 path.
+    /// </summary>
+    private static async Task<IResult?> BlockInternalSessionAsync(
+        string? sessionIdRaw, AgentV1SubagentGuard subagentGuard, CancellationToken ct)
+    {
+        var sessionId = sessionIdRaw?.Trim() ?? string.Empty;
+        if (!AgentV1Shared.IsSessionId(sessionId)) return null;
+        if (!await subagentGuard.IsInternalSessionAsync(sessionId, ct).ConfigureAwait(false)) return null;
+        var blocked = AgentV1Shared.BoundedError(404, "session_not_found", "Session not found.");
+        return Results.Json(blocked.Body, statusCode: blocked.StatusCode);
+    }
+
+    /// <summary>
+    /// session_preset and session_preset_restore name their target session in the body
+    /// instead of the route. Check that target before AgentPoliciesService touches the
+    /// session; the legacy sole-'rule' wrapper is unwrapped here the same way the service
+    /// unwraps it, so that spelling cannot bypass the guard.
+    /// </summary>
+    private static async Task<IResult?> BlockInternalSessionPolicyTargetAsync(
+        JsonElement body, AgentV1SubagentGuard subagentGuard, CancellationToken ct)
+    {
+        if (body.ValueKind != JsonValueKind.Object) return null;
+        var target = body;
+        if (body.TryGetProperty("rule", out var wrapped)
+            && wrapped.ValueKind == JsonValueKind.Object
+            && body.EnumerateObject().All(property => string.Equals(property.Name, "rule", StringComparison.Ordinal)))
+        {
+            target = wrapped;
+        }
+
+        if (!target.TryGetProperty("kind", out var kindProp) || kindProp.ValueKind != JsonValueKind.String) return null;
+        var kind = kindProp.GetString()?.Trim().ToLowerInvariant();
+        if (kind is not ("session_preset" or "session_preset_restore")) return null;
+        if (!target.TryGetProperty("session_id", out var sessionProp) || sessionProp.ValueKind != JsonValueKind.String) return null;
+        return await BlockInternalSessionAsync(sessionProp.GetString(), subagentGuard, ct).ConfigureAwait(false);
     }
 
     private static async Task<IResult> GetPoliciesAsync(HttpContext context, AgentPoliciesService service, CancellationToken ct)
@@ -687,12 +757,17 @@ public static partial class AgentV1Endpoints
         return Results.Json(result.Body, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> PostPolicyAsync(HttpContext context, AgentPoliciesService service, CancellationToken ct)
+    private static async Task<IResult> PostPolicyAsync(HttpContext context, AgentPoliciesService service, AgentV1SubagentGuard subagentGuard, CancellationToken ct)
     {
         bool isInteractive = string.Equals(context.Request.Headers["X-Interactive-Confirmed"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
         var read = await ReadBodyAsync(context.Request, ParseRequiredElement, ct);
         if (read.Error is { } invalid) return invalid;
         var body = read.Value;
+
+        if (await BlockInternalSessionPolicyTargetAsync(body, subagentGuard, ct).ConfigureAwait(false) is { } blocked)
+        {
+            return blocked;
+        }
 
         try
         {

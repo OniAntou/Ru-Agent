@@ -20,7 +20,16 @@ public sealed class HarnessSseWriter
     {
         // Durable SSE frame: id: <sequence>\ndata: <json>\n\n
         var json = JsonSerializer.Serialize(envelope, JsonOptions);
-        if (HarnessEventContractValidator.ContainsForbiddenField(json)) return Task.CompletedTask;
+        // Only the envelope's own field NAMES must be free of forbidden schema fields. A
+        // bounded value (such as a safe summary that spells a normal word) is data, not a
+        // leaked field: dropping it here erased the event while the caller advanced its
+        // durable cursor past it. Reject a forbidden field name loudly instead; the caller's
+        // lastSent never advances past an event the client did not receive.
+        if (HarnessEventContractValidator.ContainsForbiddenFieldName(json))
+        {
+            throw new InvalidOperationException("sse_forbidden_field");
+        }
+
         return WriteFrameAsync(response, $"id: {envelope.Sequence}\ndata: {json}\n\n", cancellationToken, flush);
     }
 

@@ -15,21 +15,25 @@ namespace RuBackend.Harness;
 public static partial class AgentV1Endpoints
 {
     private static async Task<IResult> GetSessionAdvisorAsync(
-        string sessionId, SqliteAgentRunProviderSelectionStore store, CancellationToken ct)
+        string sessionId, SqliteAgentRunProviderSelectionStore store, AgentV1SubagentGuard subagentGuard, CancellationToken ct)
     {
         sessionId = sessionId?.Trim() ?? string.Empty;
         if (!AgentV1Shared.IsSessionId(sessionId))
             return Results.Json(new { error_code = "invalid_session_id" }, statusCode: 400);
+        if (await BlockInternalSessionAsync(sessionId, subagentGuard, ct).ConfigureAwait(false) is { } blocked)
+            return blocked;
         var advisor = await store.GetSessionAdvisorAsync(sessionId, ct).ConfigureAwait(false);
         return Results.Json(AdvisorBody(sessionId, advisor));
     }
 
     private static async Task<IResult> PutSessionAdvisorAsync(
-        string sessionId, HttpContext context, SqliteAgentRunProviderSelectionStore store, CancellationToken ct)
+        string sessionId, HttpContext context, SqliteAgentRunProviderSelectionStore store, AgentV1SubagentGuard subagentGuard, CancellationToken ct)
     {
         sessionId = sessionId?.Trim() ?? string.Empty;
         if (!AgentV1Shared.IsSessionId(sessionId))
             return Results.Json(new { error_code = "invalid_session_id" }, statusCode: 400);
+        if (await BlockInternalSessionAsync(sessionId, subagentGuard, ct).ConfigureAwait(false) is { } blocked)
+            return blocked;
 
         RuAgent.Harness.Core.RunProviderIntent? advisor;
         try

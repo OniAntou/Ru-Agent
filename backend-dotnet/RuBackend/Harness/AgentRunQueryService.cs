@@ -53,6 +53,13 @@ public sealed class AgentRunQueryService
             return BoundedError(400, "invalid_run_id", "run_id invalid.");
         }
 
+        // A subagent's child run is the main agent's to control, not the client's to read:
+        // the same rule already hides it from mutations and from session run listings.
+        if (await _subagentGuard.IsInternalRunAsync(new RunId(runIdRaw), cancellationToken).ConfigureAwait(false))
+        {
+            return BoundedError(409, "subagent_read_only", "Subagents are controlled by the main agent. Send your request to the parent.");
+        }
+
         var run = await _store.GetRunAsync(new RunId(runIdRaw), cancellationToken).ConfigureAwait(false);
         if (run is null)
         {
@@ -248,6 +255,13 @@ public sealed class AgentRunQueryService
         if (!IsRunId(runIdRaw) || !IsPayloadId(payloadIdRaw))
         {
             return BoundedError(400, "invalid_id", "run or payload id invalid.");
+        }
+
+        // A child run's payloads are not client-readable either; refuse before touching the
+        // payload table so the answer cannot reveal whether a payload exists.
+        if (await _subagentGuard.IsInternalRunAsync(new RunId(runIdRaw), cancellationToken).ConfigureAwait(false))
+        {
+            return BoundedError(409, "subagent_read_only", "Subagents are controlled by the main agent. Send your request to the parent.");
         }
 
         var runId = new RunId(runIdRaw);

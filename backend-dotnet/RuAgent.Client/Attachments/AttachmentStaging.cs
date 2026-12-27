@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using RuAgent.Protocol;
 
 namespace RuAgent.Client.Attachments;
 
@@ -70,11 +71,14 @@ public static class AttachmentStaging
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(workspaceRoot);
         var name = SafeFileName(fileName);
-        var folder = Path.Combine(Path.GetFullPath(workspaceRoot), ".ru", "attachments");
+        var folder = StagingFolder(workspaceRoot);
+        // Hold a canonical handle-backed lease for the whole staging pass: any junction,
+        // symlink or renamed ancestor makes the canonical check fail closed, and the open
+        // handles keep .ru/attachments from being swapped while files are pruned or written.
+        using var folderLease = OpenStagingFolder(folder, createMissing: true);
         string partial;
         try
         {
-            Directory.CreateDirectory(folder);
             EnsureIgnored(folder);
             Prune(folder);
             partial = Path.Combine(folder, $".{Guid.NewGuid():N}.partial");
@@ -113,6 +117,11 @@ public static class AttachmentStaging
 
             var finalName = ChooseName(folder, name, length, hash);
             var finalPath = Path.Combine(folder, finalName);
+            if (IsReparsePoint(finalPath))
+            {
+                throw new IOException("staging_target_reparse_point");
+            }
+
             if (File.Exists(finalPath))
             {
                 // The same bytes were staged before under this name: reuse that copy.
@@ -142,10 +151,27 @@ public static class AttachmentStaging
     public static void TryRemove(string relativePath, string workspaceRoot)
     {
         if (!IsStagedPath(relativePath) || string.IsNullOrWhiteSpace(workspaceRoot)) return;
-        var folder = Path.Combine(Path.GetFullPath(workspaceRoot), ".ru", "attachments");
-        var full = Path.GetFullPath(Path.Combine(Path.GetFullPath(workspaceRoot), relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        var root = Path.GetFullPath(workspaceRoot);
+        var folder = StagingFolder(root);
+        var full = Path.GetFullPath(Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
         if (!string.Equals(Path.GetDirectoryName(full), folder, StringComparison.OrdinalIgnoreCase)) return;
-        TryDeleteFile(full);
+        if (!Directory.Exists(folder)) return;
+        DirectoryHandleLease lease;
+        try
+        {
+            lease = DirectoryHandleLease.Open(folder, requireCanonicalPath: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // A junction, symlink or replaced ancestor is not a staging folder Ru owns.
+            return;
+        }
+
+        using (lease)
+        {
+            if (IsReparsePoint(full)) return;
+            TryDeleteFile(full);
+        }
     }
 
     /// <summary>
@@ -195,6 +221,8 @@ public static class AttachmentStaging
         {
             var candidate = index == 1 ? name : $"{stem} ({index}){extension}";
             var path = Path.Combine(folder, candidate);
+            // A reparse point is occupied-but-unsafe: never read, touch or reuse it.
+            if (IsReparsePoint(path)) continue;
             if (!File.Exists(path) || SameContent(path, length, hash))
             {
                 return candidate;
@@ -208,6 +236,7 @@ public static class AttachmentStaging
     {
         try
         {
+            if (IsReparsePoint(path)) return false;
             if (new FileInfo(path).Length != length) return false;
             using var stream = File.OpenRead(path);
             return SHA256.HashData(stream).AsSpan().SequenceEqual(hash);
@@ -221,9 +250,18 @@ public static class AttachmentStaging
     private static void EnsureIgnored(string folder)
     {
         var ignore = Path.Combine(folder, ".gitignore");
-        if (!File.Exists(ignore))
+        if (File.Exists(ignore) || IsReparsePoint(ignore)) return;
+        try
         {
-            File.WriteAllText(ignore, "# Files attached in Ru chats. Not part of the project.\n*\n");
+            // CreateNew never follows an entry that appeared concurrently (including a
+            // dangling link), unlike an overwrite-style write.
+            using var stream = new FileStream(ignore, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            using var writer = new StreamWriter(stream);
+            writer.Write("# Files attached in Ru chats. Not part of the project.\n*\n");
+        }
+        catch (IOException) when (File.Exists(ignore) || IsReparsePoint(ignore))
+        {
+            // Another writer won the create race; leave its entry alone.
         }
     }
 
@@ -233,7 +271,56 @@ public static class AttachmentStaging
         foreach (var file in new DirectoryInfo(folder).EnumerateFiles())
         {
             if (file.Name == ".gitignore") continue;
+            // Never follow a link or junction planted in the staging folder.
+            if (IsReparsePoint(file.FullName)) continue;
             if (file.LastWriteTimeUtc < cutoff) TryDeleteFile(file.FullName);
+        }
+    }
+
+    private static string StagingFolder(string workspaceRoot) =>
+        Path.Combine(Path.GetFullPath(workspaceRoot), ".ru", "attachments");
+
+    /// <summary>
+    /// Opens the staging folder under canonical, handle-backed containment. A component that
+    /// is a junction or symlink resolves elsewhere, so the canonical check rejects it before
+    /// anything is created, pruned or written.
+    /// </summary>
+    private static DirectoryHandleLease OpenStagingFolder(string folder, bool createMissing)
+    {
+        try
+        {
+            return DirectoryHandleLease.Open(folder, requireCanonicalPath: true, createMissing: createMissing);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            throw new AttachmentStagingException(
+                FailedCode,
+                "the workspace folder .ru/attachments is not a plain directory inside the workspace",
+                error);
+        }
+    }
+
+    /// <summary>
+    /// True when the entry is (or cannot be proven not to be) a reparse point. Callers must
+    /// then neither follow it nor modify it; a missing entry is not a reparse point.
+    /// </summary>
+    private static bool IsReparsePoint(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return true;
         }
     }
 

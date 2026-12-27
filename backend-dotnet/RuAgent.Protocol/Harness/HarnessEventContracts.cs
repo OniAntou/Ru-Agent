@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace RuAgent.Protocol.Harness;
@@ -91,5 +92,57 @@ public static class HarnessEventContractValidator
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// True when the serialized JSON carries a forbidden field <em>name</em>. Values are
+    /// ignored: a typed envelope's bounded safe summary or status is allowed to spell a
+    /// word such as <c>provider</c> without the frame disappearing. The raw substring
+    /// form above remains for callers that must reject such text in a free-form hint.
+    /// </summary>
+    public static bool ContainsForbiddenFieldName(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return ContainsForbiddenFieldName(document.RootElement);
+        }
+        catch (JsonException)
+        {
+            // A payload that cannot be inspected cannot be proven free of forbidden fields.
+            return true;
+        }
+    }
+
+    private static bool ContainsForbiddenFieldName(JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var property in element.EnumerateObject())
+                {
+                    if (ForbiddenFields.Contains(property.Name)
+                        || ContainsForbiddenFieldName(property.Value))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                {
+                    if (ContainsForbiddenFieldName(item)) return true;
+                }
+
+                return false;
+            default:
+                return false;
+        }
     }
 }

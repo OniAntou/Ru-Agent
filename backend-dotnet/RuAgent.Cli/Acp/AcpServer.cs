@@ -344,7 +344,7 @@ public sealed class AcpServer
             case "model.step_completed" when envelope.PayloadRef is { Length: > 0 } payload
                 && envelope.SafeSummary?.EndsWith("_advised", StringComparison.Ordinal) != true:
                 if (await _host.ReadReplyTextAsync(runId, payload, ct).ConfigureAwait(false) is { } text
-                    && replies.TakeReply(text))
+                    && replies.TakeReply(envelope.ModelStepId, text))
                     await MessageAsync(session, text).ConfigureAwait(false);
                 break;
             case "approval.requested" when envelope.ApprovalId is { Length: > 0 } approvalId:
@@ -417,7 +417,7 @@ public sealed class AcpServer
         if (activity.Kind == AgentActivityKind.Narration)
         {
             if (!string.IsNullOrWhiteSpace(activity.Detail) && narrated.Add(activity.ActivityId)
-                && replies.TakeNarration(activity.Detail!))
+                && replies.TakeNarration(activity.ActivityId, activity.Detail!))
                 await MessageAsync(session, activity.Detail!).ConfigureAwait(false);
             return;
         }
@@ -464,31 +464,46 @@ public sealed class AcpServer
     /// <summary>
     /// A held or steer-continued step commits a client-readable assistant payload and then
     /// settles the same sentence as a narration row (ADR 0074). Both streams may carry it in
-    /// either order, so the pair is delivered once: only the immediately following sentence on
-    /// the other stream is matched, and a narration of the same text from another step still
-    /// reaches the client.
+    /// either order and other rows may interleave, so the pair is matched by model step, not by
+    /// adjacency or text alone: the durable event names its model step and its narration row's
+    /// activity id is derived from that step. A narration with the same text from another step
+    /// still reaches the client, and a later reply with the same text is never dropped.
     /// </summary>
     private sealed class ReplyDelivery
     {
-        private string? _awaitingNarration;
-        private string? _awaitingReply;
+        private const int MaximumPending = 64;
+        private readonly Dictionary<string, string> _awaitingNarration = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _awaitingReply = new(StringComparer.Ordinal);
+        private readonly Queue<string> _narrationOrder = new();
+        private readonly Queue<string> _replyOrder = new();
 
-        public bool TakeReply(string text)
+        public bool TakeReply(string? modelStepId, string text)
         {
-            var duplicate = string.Equals(_awaitingNarration, text, StringComparison.Ordinal);
-            _awaitingNarration = null;
-            if (duplicate) return false;
-            _awaitingReply = text;
+            if (string.IsNullOrEmpty(modelStepId)) return true;
+            var narrationId = AgentActivityIdentity.NarrationForStep(modelStepId);
+            if (_awaitingNarration.Remove(narrationId, out var narrated)
+                && string.Equals(narrated, text, StringComparison.Ordinal))
+                return false;
+            Remember(_awaitingReply, _replyOrder, narrationId, text);
             return true;
         }
 
-        public bool TakeNarration(string text)
+        public bool TakeNarration(string activityId, string text)
         {
-            var duplicate = string.Equals(_awaitingReply, text, StringComparison.Ordinal);
-            _awaitingReply = null;
-            if (duplicate) return false;
-            _awaitingNarration = text;
+            if (_awaitingReply.Remove(activityId, out var replied)
+                && string.Equals(replied, text, StringComparison.Ordinal))
+                return false;
+            Remember(_awaitingNarration, _narrationOrder, activityId, text);
             return true;
+        }
+
+        private static void Remember(Dictionary<string, string> pending, Queue<string> order,
+            string key, string text)
+        {
+            if (!pending.ContainsKey(key)) order.Enqueue(key);
+            pending[key] = text;
+            while (pending.Count > MaximumPending && order.Count > 0)
+                pending.Remove(order.Dequeue());
         }
     }
 

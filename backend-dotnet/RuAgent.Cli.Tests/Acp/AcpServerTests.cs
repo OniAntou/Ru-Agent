@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using RuAgent.Cli.Acp;
 using RuAgent.Client;
+using RuAgent.Protocol.Harness;
 using Xunit;
 
 namespace RuAgent.Cli.Tests.Acp;
@@ -17,6 +18,9 @@ namespace RuAgent.Cli.Tests.Acp;
 public sealed class AcpServerTests
 {
     private const string Run = "run_0123456789abcdef0123456789abcdef";
+    private const string StepOne = "step_11111111111111111111111111111111";
+    private const string StepTwo = "step_22222222222222222222222222222222";
+    private const string StepThree = "step_33333333333333333333333333333333";
     private static readonly string Cwd = Path.GetTempPath();
 
     [Fact]
@@ -265,10 +269,10 @@ public sealed class AcpServerTests
     public async Task A_held_reply_sent_by_the_step_and_its_narration_reaches_the_client_once()
     {
         var host = new FakeHost();
-        host.Frames.Add(Durable(1, "model.step_completed", payloadRef: "pay_held", summary: "completion_review_held"));
-        host.Frames.Add(Activity("act_held_narration", "narration", "completed", null, null, detail: "Checking the folder first."));
-        host.Frames.Add(Activity("act_other_narration", "narration", "completed", null, null, detail: "Checking the folder first."));
-        host.Frames.Add(Durable(2, "model.step_completed", payloadRef: "pay_final", summary: "completed"));
+        host.Frames.Add(Durable(1, "model.step_completed", payloadRef: "pay_held", summary: "completion_review_held", modelStepId: StepOne));
+        host.Frames.Add(Activity(AgentActivityIdentity.NarrationForStep(StepOne), "narration", "completed", null, null, detail: "Checking the folder first."));
+        host.Frames.Add(Activity(AgentActivityIdentity.NarrationForStep(StepTwo), "narration", "completed", null, null, detail: "Checking the folder first."));
+        host.Frames.Add(Durable(2, "model.step_completed", payloadRef: "pay_final", summary: "completed", modelStepId: StepThree));
         host.Replies["pay_held"] = "Checking the folder first.";
         host.Replies["pay_final"] = "All done.";
         await using var acp = Harness.Start(host);
@@ -284,8 +288,51 @@ public sealed class AcpServerTests
         Assert.Equal(new[] { "Checking the folder first.", "Checking the folder first.", "All done." }, texts);
     }
 
+    [Fact]
+    public async Task A_held_reply_and_its_narration_pair_across_an_interleaved_narration()
+    {
+        var host = new FakeHost();
+        host.Frames.Add(Durable(1, "model.step_completed", payloadRef: "pay_held", summary: "completion_review_held", modelStepId: StepOne));
+        host.Frames.Add(Activity(AgentActivityIdentity.NarrationForStep(StepTwo), "narration", "completed", null, null, detail: "Reading the next file."));
+        host.Frames.Add(Activity(AgentActivityIdentity.NarrationForStep(StepOne), "narration", "completed", null, null, detail: "Checking the folder first."));
+        host.Frames.Add(Durable(2, "model.step_completed", payloadRef: "pay_final", summary: "completed", modelStepId: StepThree));
+        host.Replies["pay_held"] = "Checking the folder first.";
+        host.Replies["pay_final"] = "All done.";
+        await using var acp = Harness.Start(host);
+        var session = await acp.NewSessionAsync();
+
+        var result = await acp.PromptAsync(session, "go");
+
+        Assert.Equal("end_turn", result["stopReason"]!.GetValue<string>());
+        var texts = acp.Updates(session)
+            .Where(update => update["sessionUpdate"]!.GetValue<string>() == "agent_message_chunk")
+            .Select(update => update["content"]!["text"]!.GetValue<string>())
+            .ToArray();
+        Assert.Equal(new[] { "Checking the folder first.", "Reading the next file.", "All done." }, texts);
+    }
+
+    [Fact]
+    public async Task A_final_reply_matching_an_earlier_steps_narration_is_not_suppressed()
+    {
+        var host = new FakeHost();
+        host.Frames.Add(Activity(AgentActivityIdentity.NarrationForStep(StepOne), "narration", "completed", null, null, detail: "All done."));
+        host.Frames.Add(Durable(1, "model.step_completed", payloadRef: "pay_final", summary: "completed", modelStepId: StepTwo));
+        host.Replies["pay_final"] = "All done.";
+        await using var acp = Harness.Start(host);
+        var session = await acp.NewSessionAsync();
+
+        var result = await acp.PromptAsync(session, "go");
+
+        Assert.Equal("end_turn", result["stopReason"]!.GetValue<string>());
+        var texts = acp.Updates(session)
+            .Where(update => update["sessionUpdate"]!.GetValue<string>() == "agent_message_chunk")
+            .Select(update => update["content"]!["text"]!.GetValue<string>())
+            .ToArray();
+        Assert.Equal(new[] { "All done.", "All done." }, texts);
+    }
+
     private static SseFrame Durable(long sequence, string eventType, string? payloadRef = null, string? approvalId = null,
-        string? summary = null) => new(sequence, eventType, JsonSerializer.Serialize(new
+        string? summary = null, string? modelStepId = null) => new(sequence, eventType, JsonSerializer.Serialize(new
         {
             protocol_version = 1,
             event_id = Guid.NewGuid().ToString("N"),
@@ -298,6 +345,7 @@ public sealed class AcpServerTests
             safe_summary = summary ?? eventType,
             payload_ref = payloadRef,
             approval_id = approvalId,
+            model_step_id = modelStepId,
         }), IsTransient: false, TransientSequence: null);
 
     private static SseFrame Activity(string id, string kind, string state, string? tool, string? file, string? detail = null)

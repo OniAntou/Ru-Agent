@@ -305,37 +305,60 @@ public sealed partial class AgentRunCoordinator
         }
         catch (ModelRepairableStepException error)
         {
-            if (AgentRecoveryNotes.CanAdvise(context, AgentRecoveryKind.ModelRepairable))
+            try
             {
-                return await _steps.HandleModelRepairableFailureStepAsync(
-                        run,
-                        modelStepId,
-                        error.Code,
-                        AgentRecoveryNotes.NoteCount(context, AgentRecoveryKind.ModelRepairable),
-                        cancellationToken)
+                if (AgentRecoveryNotes.CanAdvise(context, AgentRecoveryKind.ModelRepairable))
+                {
+                    return await _steps.HandleModelRepairableFailureStepAsync(
+                            run,
+                            modelStepId,
+                            error.Code,
+                            AgentRecoveryNotes.NoteCount(context, AgentRecoveryKind.ModelRepairable),
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                // The notes are spent: keep the original terminal path and code so an
+                // unrepairable model ends the run exactly like it did before recovery.
+                await _invocation.FailStepAsync(run, modelStepId, error.Code)
+                    .ConfigureAwait(false);
+                throw;
+            }
+            catch (AgentRunStateException conflict) when (conflict.Code == "run_version_conflict")
+            {
+                // The recovery note (or the terminal transition after spent notes) lost the run
+                // version race to a concurrent compaction, skill or recovery writer. The model
+                // invocation already reset its streamed prose before raising this exception, so
+                // close the started step and let the next pass decide again.
+                return await RecoverFromVersionConflictAsync(run, modelStepId, cancellationToken)
                     .ConfigureAwait(false);
             }
-
-            // The notes are spent: keep the original terminal path and code so an
-            // unrepairable model ends the run exactly like it did before recovery.
-            await _invocation.FailStepAsync(run, modelStepId, error.Code)
-                .ConfigureAwait(false);
-            throw;
         }
         catch (ProviderTransientPauseException error)
         {
-            if (_internalRun)
+            try
             {
-                await _invocation.FailStepAsync(run, modelStepId, error.Code).ConfigureAwait(false);
-                return AgentRunStepResult.Blocked(
-                    await RequireRunAsync(run.RunId, cancellationToken).ConfigureAwait(false), error.Code);
+                if (_internalRun)
+                {
+                    await _invocation.FailStepAsync(run, modelStepId, error.Code).ConfigureAwait(false);
+                    return AgentRunStepResult.Blocked(
+                        await RequireRunAsync(run.RunId, cancellationToken).ConfigureAwait(false), error.Code);
+                }
+                // The runner's bounded retries are spent and the provider is still
+                // transiently unavailable. Do not ask the user to Continue: a run that
+                // cannot obtain another model step ends with the provider's named code.
+                var failed = await _lifecycle.FailAsync(run.RunId, error.Code, cancellationToken)
+                    .ConfigureAwait(false);
+                return AgentRunStepResult.Blocked(failed, error.Code);
             }
-            // The runner's bounded retries are spent and the provider is still
-            // transiently unavailable. Do not ask the user to Continue: a run that
-            // cannot obtain another model step ends with the provider's named code.
-            var failed = await _lifecycle.FailAsync(run.RunId, error.Code, cancellationToken)
-                .ConfigureAwait(false);
-            return AgentRunStepResult.Blocked(failed, error.Code);
+            catch (AgentRunStateException conflict) when (conflict.Code == "run_version_conflict")
+            {
+                // FailAsync already re-reads and retries once per concurrent advance; only
+                // sustained contention exhausts its bound. Keep the run runnable and close the
+                // started step so a later pass can record the provider's terminal code.
+                return await RecoverFromVersionConflictAsync(run, modelStepId, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
 
         var step = invocation.Step;
@@ -345,16 +368,27 @@ public sealed partial class AgentRunCoordinator
         var preRefresh = CompletionPolicy.DecideBeforeRefresh(step, context);
         if (preRefresh is not null)
         {
-            var decided = await ExecuteStepDecisionAsync(preRefresh, run, modelStepId, invocation, context, cancellationToken)
-                .ConfigureAwait(false);
-            if (decided.ErrorCode == "run_changed_during_generation")
+            try
             {
-                // The step was not recorded: its streamed prose is still provisional, and
-                // the next pass may write a different reply for the same run.
-                invocation.RetractAssistantText();
-            }
+                var decided = await ExecuteStepDecisionAsync(preRefresh, run, modelStepId, invocation, context, cancellationToken)
+                    .ConfigureAwait(false);
+                if (decided.ErrorCode == "run_changed_during_generation")
+                {
+                    // The step was not recorded: its streamed prose is still provisional, and
+                    // the next pass may write a different reply for the same run.
+                    invocation.RetractAssistantText();
+                }
 
-            return decided;
+                return decided;
+            }
+            catch (AgentRunStateException conflict) when (conflict.Code == "run_version_conflict")
+            {
+                // A compaction, skill or recovery writer advanced the run while the model
+                // generated. The pre-refresh commit lost the same race the post-refresh path
+                // already recovers from: redrive the run instead of failing it.
+                return await RecoverFromVersionConflictAsync(run, modelStepId, invocation, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
 
         // Workspace journal state may change while the provider is generating a
@@ -396,13 +430,43 @@ public sealed partial class AgentRunCoordinator
         }
         catch (AgentRunStateException conflict) when (conflict.Code == "run_version_conflict")
         {
-            var current = await RequireRunAsync(run.RunId, cancellationToken).ConfigureAwait(false);
-            if (current.State == HarnessRunState.Running)
-                await SuppressedModelStep.CloseAsync(_store, _ids, _time, run.RunId, modelStepId, cancellationToken)
-                    .ConfigureAwait(false);
-            invocation.RetractAssistantText();
-            return AgentRunStepResult.Blocked(current, "run_changed_during_generation");
+            return await RecoverFromVersionConflictAsync(run, modelStepId, invocation, cancellationToken)
+                .ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Recovers a step whose commit lost the run version race (a concurrent compaction, skill
+    /// or recovery advanced the run while the model generated). Nothing was recorded, so the
+    /// started step is closed as suppressed and its streamed prose is retracted; the run stays
+    /// runnable and the next pass decides again.
+    /// </summary>
+    private async Task<AgentRunStepResult> RecoverFromVersionConflictAsync(
+        AgentRun run,
+        ModelStepId modelStepId,
+        AgentModelInvocation.ModelInvocationResult invocation,
+        CancellationToken cancellationToken)
+    {
+        var result = await RecoverFromVersionConflictAsync(run, modelStepId, cancellationToken).ConfigureAwait(false);
+        invocation.RetractAssistantText();
+        return result;
+    }
+
+    /// <summary>
+    /// Same recovery for a failure branch whose streamed prose was already reset by the model
+    /// invocation (a repairable rejection, a context rejection or an exhausted provider):
+    /// close the started step and leave the run runnable so the next pass decides again.
+    /// </summary>
+    private async Task<AgentRunStepResult> RecoverFromVersionConflictAsync(
+        AgentRun run,
+        ModelStepId modelStepId,
+        CancellationToken cancellationToken)
+    {
+        var current = await RequireRunAsync(run.RunId, cancellationToken).ConfigureAwait(false);
+        if (current.State == HarnessRunState.Running)
+            await SuppressedModelStep.CloseAsync(_store, _ids, _time, run.RunId, modelStepId, cancellationToken)
+                .ConfigureAwait(false);
+        return AgentRunStepResult.Blocked(current, "run_changed_during_generation");
     }
 
     public Task<AgentRun> AcknowledgeHistoryAsync(

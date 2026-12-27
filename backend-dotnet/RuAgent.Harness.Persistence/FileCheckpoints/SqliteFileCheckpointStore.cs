@@ -93,8 +93,12 @@ public sealed class SqliteFileCheckpointStore
         }
     }
 
-    /// <summary>Path keys the run already has a row for, so callers can skip encrypting pre-images.</summary>
-    public async Task<IReadOnlySet<string>> GetRecordedPathKeysAsync(
+    /// <summary>
+    /// First recorded order per path key for the run, so callers can skip encrypting a
+    /// pre-image the row already holds. An observation earlier than this order replaces
+    /// the stored pre-image and must still carry its content.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, long>> GetRecordedFirstOrdersAsync(
         string runId,
         CancellationToken cancellationToken)
     {
@@ -103,12 +107,13 @@ public sealed class SqliteFileCheckpointStore
         {
             await using var connection = await _options.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
             await using var command = connection.CreateCommand();
-            command.CommandText = "SELECT path_key FROM agent_file_checkpoints WHERE run_id = $run";
+            command.CommandText = "SELECT path_key, first_order FROM agent_file_checkpoints WHERE run_id = $run";
             command.Parameters.AddWithValue("$run", runId);
-            var keys = new HashSet<string>(StringComparer.Ordinal);
+            var firstOrders = new Dictionary<string, long>(StringComparer.Ordinal);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) keys.Add(reader.GetString(0));
-            return keys;
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                firstOrders[reader.GetString(0)] = reader.GetInt64(1);
+            return firstOrders;
         }
         catch (SqliteException error)
         {

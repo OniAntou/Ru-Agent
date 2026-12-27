@@ -47,13 +47,14 @@ public sealed class FileCheckpointRecorder : IFileCheckpointSink
             // Internal runs write their own worktrees; their changes reach the workspace through
             // the root run's apply, which is recorded under the root run.
             if (workspace is null) return;
-            var recorded = new HashSet<string>(
-                await _store.GetRecordedPathKeysAsync(runId, cancellationToken).ConfigureAwait(false),
-                StringComparer.Ordinal);
+            var recordedFirstOrders = await _store.GetRecordedFirstOrdersAsync(runId, cancellationToken)
+                .ConfigureAwait(false);
+            var batchCaptured = new HashSet<string>(StringComparer.Ordinal);
             var writes = new List<FileCheckpointWrite>(observations.Count);
             foreach (var observation in observations.OrderBy(item => item.Order))
             {
-                writes.Add(await ToWriteAsync(new WorkspaceId(workspace), runId, observation, recorded, cancellationToken)
+                writes.Add(await ToWriteAsync(new WorkspaceId(workspace), runId, observation,
+                    recordedFirstOrders, batchCaptured, cancellationToken)
                     .ConfigureAwait(false));
             }
 
@@ -79,7 +80,8 @@ public sealed class FileCheckpointRecorder : IFileCheckpointSink
         WorkspaceId workspace,
         string runId,
         FileCheckpointObservation observation,
-        HashSet<string> recorded,
+        IReadOnlyDictionary<string, long> recordedFirstOrders,
+        HashSet<string> batchCaptured,
         CancellationToken cancellationToken)
     {
         var before = ToStoredHash(observation.BeforeSha256);
@@ -91,8 +93,11 @@ public sealed class FileCheckpointRecorder : IFileCheckpointSink
         }
 
         var key = PathKey(relative);
-        // Only the first change of a file in a run needs its pre-image; later ones extend the chain.
-        var first = recorded.Add(key);
+        // Only the earliest change of a file in a run needs its pre-image; later ones extend
+        // the chain. An observation flushed after a later one but carrying an earlier order
+        // becomes that earliest change, so it still needs its content.
+        var first = batchCaptured.Add(key)
+            && (!recordedFirstOrders.TryGetValue(key, out var knownFirst) || observation.Order < knownFirst);
         if (FileHashService.IsMissing(observation.BeforeSha256))
             return new(key, relative, observation.Order, before, after, FileCheckpointContentStates.Absent, 0, null);
         if (!first || observation.BeforeContent is null)

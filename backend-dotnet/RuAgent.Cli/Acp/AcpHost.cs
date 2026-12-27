@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using RuAgent.Client;
 
 namespace RuAgent.Cli.Acp;
@@ -85,8 +86,43 @@ public sealed class AcpHttpHost(
 
     public async Task<string?> ReadReplyTextAsync(string runId, string payloadRef, CancellationToken ct)
     {
-        var content = await agent.GetPayloadContentAsync(runId, payloadRef, ct).ConfigureAwait(false);
-        return content is { Kind: "assistanttext", Encoding: "utf8text" } && content.Content.Length > 0 ? content.Content : null;
+        AgentPayloadContent content;
+        try
+        {
+            content = await agent.GetPayloadContentAsync(runId, payloadRef, ct).ConfigureAwait(false);
+        }
+        catch (AgentApiException error) when (error.StatusCode is >= 400
+            || error.ErrorCode is "payload_not_found" or "payload_client_forbidden" or "payload_failed")
+        {
+            // A step that is not client-readable (audit-only / internal) has no reply text; a
+            // failed read of one must not fail the whole ACP follow. The run's own terminal
+            // state still names the outcome.
+            return null;
+        }
+
+        if (content.Encoding == "utf8text" && content.Kind == "assistanttext" && content.Content.Length > 0)
+            return content.Content;
+        if (content.Encoding != "json" || content.Kind != "assistantstep" || content.Content.Length == 0)
+            return null;
+
+        // Held and steer-continued replies are visible client payloads stored as an
+        // AssistantStep JSON, not AssistantText. Their durable event carries the same text as
+        // the transient narration row (which dedupes by model step), so reading it here keeps
+        // the reply when that transient frame is missed.
+        try
+        {
+            using var document = JsonDocument.Parse(content.Content);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("text", out var text)
+                && text.ValueKind == JsonValueKind.String
+                && text.GetString() is { Length: > 0 } visible
+                    ? visible
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     public async Task ResolveApprovalAsync(string runId, string approvalId, bool allow, CancellationToken ct)

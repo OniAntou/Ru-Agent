@@ -17,15 +17,22 @@ internal static class HarnessStepBoundary
         SqliteTransaction transaction,
         HarnessPayloadStore payloads,
         RunId runId,
-        CancellationToken ct)
+        CancellationToken ct,
+        ModelStepId? completingStepId = null)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.Parameters.AddWithValue("$run", runId.Value);
+        // The coordinator asks this while the named step is still in flight but about to
+        // commit its completion (deciding between narration and the final reply). Treat
+        // exactly that step as closing; an older unmatched start still means no boundary.
+        object completing = completingStepId is { } closingStep ? closingStep.Value : DBNull.Value;
+        command.Parameters.AddWithValue("$completing", completing);
         // Model completion precedes tool dispatch. Both incomplete phases belong to
         // recovery, including a crash before any native call has been proposed.
         command.CommandText = """
             SELECT EXISTS(SELECT 1 FROM agent_events started WHERE started.run_id=$run AND started.kind='model.step_started'
+                AND ($completing IS NULL OR started.model_step_id IS NOT $completing)
                 AND NOT EXISTS(SELECT 1 FROM agent_events completed WHERE completed.run_id=$run
                     AND completed.model_step_id=started.model_step_id AND completed.kind='model.step_completed'))
                 OR EXISTS(SELECT 1 FROM agent_events proposed WHERE proposed.run_id=$run AND proposed.kind='tool.proposed'

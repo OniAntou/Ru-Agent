@@ -60,6 +60,24 @@ public sealed class SessionRewindServiceTests
     }
 
     [Fact]
+    public async Task An_earlier_observation_flushed_late_keeps_its_pre_image_for_rewind()
+    {
+        await using var setup = await Setup.CreateAsync();
+        setup.WriteFile("a.txt", "v2");
+        // The later change was flushed first; the earlier change arrives in a second batch.
+        await setup.RecordAsync(FirstRun, Change("a.txt", 20, "v1", "v2"));
+        await setup.RecordAsync(FirstRun, Change("a.txt", 10, "original", "v1"));
+
+        var preview = await setup.Service.PreviewAsync(SessionId, 0, default);
+
+        var file = Assert.Single(preview.Files!.Files);
+        Assert.Equal((SessionRewindFile.RestoreAction, SessionRewindFile.Ready), (file.Action, file.Status));
+        var outcome = await setup.Service.RewindAsync(SessionId, 0, restoreFiles: true, default);
+        Assert.Equal(SessionRewindFile.Restored, Assert.Single(outcome.Files!.Files).Status);
+        Assert.Equal("original", setup.ReadFile("a.txt"));
+    }
+
+    [Fact]
     public async Task An_edit_between_the_agents_runs_breaks_the_chain_and_keeps_the_file()
     {
         await using var setup = await Setup.CreateAsync();

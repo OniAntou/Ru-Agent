@@ -58,7 +58,7 @@ public sealed partial class AgentRunCoordinator
                 // A steer the user sent while this reply was being written keeps the run going:
                 // the reply stays as narration and the next step delivers the steer (ADR 0056).
                 if (_steerInbox is not null
-                    && await _steerInbox.HasDeliverablePendingAsync(run.RunId, cancellationToken).ConfigureAwait(false))
+                    && await _steerInbox.HasDeliverablePendingAsync(run.RunId, modelStepId, cancellationToken).ConfigureAwait(false))
                 {
                     return await _steps.HandleSteerContinueStepAsync(
                             run, modelStepId, step, droppedCount,

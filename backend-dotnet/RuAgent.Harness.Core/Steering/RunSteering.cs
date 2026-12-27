@@ -119,6 +119,16 @@ public interface IRunSteerInbox
     /// </summary>
     async Task<bool> HasDeliverablePendingAsync(RunId runId, CancellationToken ct) =>
         await HasPendingAsync(runId, ct).ConfigureAwait(false);
+
+    /// <summary>
+    /// True when a pending steer will be readable once <paramref name="currentModelStepId"/>
+    /// finishes its step. The final-reply check runs while that step's
+    /// <c>model.step_started</c> is still open, so exactly that in-flight step must not count
+    /// as an unreachable boundary; any other unmatched step or tool call still withholds
+    /// delivery. Callers outside a model step keep the strict <see cref="HasDeliverablePendingAsync(RunId, CancellationToken)"/>.
+    /// </summary>
+    Task<bool> HasDeliverablePendingAsync(RunId runId, ModelStepId currentModelStepId, CancellationToken ct) =>
+        HasDeliverablePendingAsync(runId, ct);
 }
 
 public static class RunSteerDelivery

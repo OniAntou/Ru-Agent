@@ -276,7 +276,13 @@ public sealed class SqliteRunSteerStore(HarnessSqliteOptions options, HarnessPay
         return (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) != 0;
     }
 
-    public async Task<bool> HasDeliverablePendingAsync(RunId runId, CancellationToken ct)
+    public Task<bool> HasDeliverablePendingAsync(RunId runId, CancellationToken ct) =>
+        PendingDeliverableAsync(runId, currentModelStepId: null, ct);
+
+    public Task<bool> HasDeliverablePendingAsync(RunId runId, ModelStepId currentModelStepId, CancellationToken ct) =>
+        PendingDeliverableAsync(runId, currentModelStepId, ct);
+
+    private async Task<bool> PendingDeliverableAsync(RunId runId, ModelStepId? currentModelStepId, CancellationToken ct)
     {
         await using var connection = await options.OpenConnectionAsync(ct).ConfigureAwait(false);
         using var transaction = connection.BeginTransaction(deferred: true);
@@ -287,7 +293,8 @@ public sealed class SqliteRunSteerStore(HarnessSqliteOptions options, HarnessPay
         command.Parameters.AddWithValue("$run", runId.Value);
         command.CommandText = "SELECT EXISTS(SELECT 1 FROM agent_run_steers WHERE run_id=$run AND delivered_event_id IS NULL)";
         if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) == 0) return false;
-        return await HarnessStepBoundary.IsAtStepBoundaryAsync(connection, transaction, payloads, runId, ct)
+        return await HarnessStepBoundary.IsAtStepBoundaryAsync(connection, transaction, payloads, runId, ct,
+                completingStepId: currentModelStepId)
             .ConfigureAwait(false);
     }
 

@@ -20,18 +20,19 @@ public static partial class HarnessSqliteSchema
     /// Process-wide memo of a successful initialization, keyed by database path.
     /// <see cref="InitializeAsync"/> runs a full integrity probe
     /// (<c>PRAGMA quick_check</c> scans the whole file) plus the table and index
-    /// shape checks, which is startup work; request-path callers (session
-    /// artifact operations, work-state saves) must not pay it per operation.
+    /// shape checks, which is startup work; startup warmup/recovery and request-path
+    /// callers share one in-flight probe instead of each scanning the file.
     /// Results are only cached when the store is available: a transient storage
     /// failure must be able to recover on the next call.
     /// </summary>
-    private static readonly ConcurrentDictionary<string, Task<HarnessStoreHealth>> InitializedStores =
+    private static readonly ConcurrentDictionary<string, Lazy<Task<HarnessStoreHealth>>> InitializedStores =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The request-path entry point: initializes the store at most once per
-    /// database path per process. Startup keeps calling
-    /// <see cref="InitializeAsync"/> directly so the full probe still runs once.
+    /// The shared entry point for startup warmup, recovery and first-use stores:
+    /// initializes the store at most once per database path per process. Callers that
+    /// need an explicit revalidation (schema diagnostics and tests) call
+    /// <see cref="InitializeAsync"/> directly.
     /// </summary>
     public static async Task<HarnessStoreHealth> EnsureInitializedAsync(
         HarnessSqliteOptions options,
@@ -39,17 +40,36 @@ public static partial class HarnessSqliteSchema
     {
         ArgumentNullException.ThrowIfNull(options);
         var key = Path.GetFullPath(options.DatabasePath);
-        if (InitializedStores.TryGetValue(key, out var cached))
+        // The probe is shared so concurrent startup callers (health warmup, recovery,
+        // and the first business store opened by a request) run the full file check and
+        // shape validation once instead of each scanning the whole database in parallel.
+        // It deliberately does not observe the first caller's token: a cancelled waiter
+        // must not abort the probe another caller is still awaiting.
+        var probe = InitializedStores.GetOrAdd(
+            key,
+            _ => new Lazy<Task<HarnessStoreHealth>>(
+                () => InitializeSharedAsync(key, options),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+        return await probe.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<HarnessStoreHealth> InitializeSharedAsync(string key, HarnessSqliteOptions options)
+    {
+        HarnessStoreHealth health;
+        try
         {
-            return await cached.WaitAsync(cancellationToken).ConfigureAwait(false);
+            health = await InitializeAsync(options, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Faults are not memoized either; let the next caller start a fresh probe.
+            InitializedStores.TryRemove(key, out _);
+            throw;
         }
 
-        var health = await InitializeAsync(options, cancellationToken).ConfigureAwait(false);
-        if (health.IsAvailable)
-        {
-            InitializedStores.TryAdd(key, Task.FromResult(health));
-        }
-
+        // An unavailable result is never memoized: the next caller retries, so a
+        // transient lock or storage fault can recover without restarting the process.
+        if (!health.IsAvailable) InitializedStores.TryRemove(key, out _);
         return health;
     }
 

@@ -21,6 +21,7 @@ namespace RuApp
     {
         private readonly RuAppComposition _composition;
         private readonly IRuBackendSessionProvider _backendProvider;
+        private Task<BackendSession?>? _prestartedBackend;
         private ApiService? _apiService;
         private HealthStatusService? _healthStatusService;
         private readonly StartupCancellationScope _startup = new();
@@ -30,6 +31,7 @@ namespace RuApp
 
         private ChatView? _chatView;
         private SettingsView? _settingsView;
+        private bool _settingsViewInitialized;
         private LogView? _logView;
         private DiagnosticsView? _diagnosticsView;
         private AgentRunController? _agentController;
@@ -58,10 +60,11 @@ namespace RuApp
         {
         }
 
-        public MainWindow(RuAppComposition composition)
+        public MainWindow(RuAppComposition composition, Task<BackendSession?>? prestartedBackend = null)
         {
             _composition = composition ?? throw new ArgumentNullException(nameof(composition));
             _backendProvider = composition.BackendProvider;
+            _prestartedBackend = prestartedBackend;
             Instance = this;
             Sidebar = new SessionSidebarViewModel(
                 new ApiSessionListBackend(() => _apiService),
@@ -104,6 +107,12 @@ namespace RuApp
             SidebarResizer.WidthRequested += OnSidebarWidthRequested;
                 this.Title = "Ru — Conversational Runtime";
 
+                this.Closed += OnWindowClosed;
+                // The Host boots independently of the rest of the window's composition.
+                // Kick it off before the title bar, appearance and notification setup so
+                // those overlap its startup instead of adding to the wait for data.
+                _startupTask = InitializeAppSafelyAsync();
+
                 try
                 {
                     this.ExtendsContentIntoTitleBar = true;
@@ -124,10 +133,6 @@ namespace RuApp
                 InitializeSidebarHoverEffects();
                 InitializeSidePanelToggle();
                 InitializeNotifications();
-
-                this.Closed += OnWindowClosed;
-
-                _startupTask = InitializeAppSafelyAsync();
             }
             catch (Exception ex)
             {
@@ -275,10 +280,17 @@ namespace RuApp
 
             // The shell publishes the project root before it starts the Host, so
             // section chrome and workspace pins render without waiting for it.
-            BackendSession? backendSession = await _startup.RunAsync(token => Shell.StartAsync(token));
+            var prestartedBackend = _prestartedBackend;
+            _prestartedBackend = null;
+            BackendSession? backendSession = await _startup.RunAsync(token => Shell.StartAsync(token, prestartedBackend));
             if (backendSession != null)
             {
                 _apiService = CreateApiService(backendSession);
+                // The first sidebar page is independent of the remaining view setup. Start
+                // it now so its loopback round trip overlaps construction of the chat and
+                // settings surfaces instead of waiting behind them.
+                Sidebar.SetRefreshActive(true);
+                var sidebarRefreshTask = Sidebar.RefreshAsync();
                 var catalogService = new ProviderCatalogService(_apiService);
                 _providerCatalogController = new ProviderCatalogController(catalogService);
                 _groupedCatalogs = new GroupedProviderCatalogController(catalogService);
@@ -326,7 +338,9 @@ namespace RuApp
                 _settingsView.UpdateFound += NotifyUpdateAvailable;
                 _settingsView.CanInstallUpdate = () => _agentController?.IsBusy != true && _agentController?.CanCancel != true;
                 _settingsView.UpdateRestartRequested += () => { _updateHandOff = true; Close(); };
-                _settingsView.Initialize(_apiService, _providerCatalogController);
+                // The Settings API is attached on first open: its provider list, key scan
+                // and local-model probes are several seconds of work the chat surface and
+                // sidebar must not wait behind at startup.
                 _settingsView.ConfigureApprovalRules(
                     () => _agentController?.ApprovalRules,
                     () => Sidebar.Sessions
@@ -350,30 +364,30 @@ namespace RuApp
                     _settingsView.ShowFailedInstall();
                 }
 
-                _logView = new LogView();
-                _logView.Initialize(_apiService);
-                _logView.SetActive(false);
-
-                _diagnosticsView = new DiagnosticsView();
-                _diagnosticsView.Initialize(_apiService);
-                _diagnosticsView.SetActive(false);
-
-                CreateCustomizeView();
+                // Log, Diagnostics and Customize are cold surfaces: ViewFor builds them on
+                // first navigation instead of delaying the chat surface. Customize's chat
+                // subscriptions are wired here so a /skills request can open the page before
+                // it exists; the lazy view creation adds no second subscription.
+                _chatView.CustomizeRequested += OnChatCustomizeRequested;
+                _chatView.CurrentWorkspaceChanged += OnCustomizeWorkspaceChanged;
 
                 _auditPanel = new AuditLogPanel { Log = _composition.AuditLog };
 
                 // The conversation surface is Agent-only.
                 ContentFrame.Content = _chatView;
                 SetActiveNav(NavChat);
-                _startupSurfaceReady = true;
-                ApplyWelcomeStatus();
                 _providerCatalogController.SetPollingActive(true);
                 _groupedCatalogs?.SetPollingActive(true);
                 _ = _groupedCatalogs?.RefreshIfDueAsync();
                 _providerCatalogTimer.Start();
 
-                Sidebar.SetRefreshActive(true);
-                await _startup.RunAsync(_ => Sidebar.RefreshAsync());
+                await _startup.RunAsync(_ => sidebarRefreshTask);
+
+                // Reveal the shell only after the first sidebar page has been applied (or
+                // its read failed). Marking the surface ready before that showed an empty
+                // session list for as long as the Host took to answer.
+                _startupSurfaceReady = true;
+                ApplyWelcomeStatus();
 
                 Shell.SetHealthActive(true);
                 await _startup.RunAsync(_ => Shell.RefreshHealthAsync());
@@ -525,6 +539,8 @@ namespace RuApp
         {
             if (Shell.OpenSettings(_chatView?.CurrentAgentPreset))
                 _settingsModalPreviousFocus = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement();
+            bool settingsInitialized = _settingsViewInitialized;
+            EnsureSettingsViewInitialized();
             ShellInteractionHost.IsEnabled = false;
             SettingsModalOverlay.Visibility = Visibility.Visible;
             Services.UiMotion.EnterModal(SettingsModalOverlay, SettingsModalCard);
@@ -534,11 +550,21 @@ namespace RuApp
             }
             _settingsView?.SetCurrentTheme(Shell.Theme);
             _settingsView?.SetCurrentPreset(Shell.SettingsPreset);
-            _ = _settingsView?.RefreshProviderCatalogAsync();
+            // The first open just attached the API, whose load reads settings and the
+            // provider catalog; only later opens need this extra refresh.
+            if (settingsInitialized) _ = _settingsView?.RefreshProviderCatalogAsync();
 
             Services.UiMotion.FadeBrush(NavSettings, Control.BackgroundProperty, (Brush)Application.Current.Resources["RuCanvasBrush"]);
             Services.UiMotion.FadeBrush(NavSettings, Control.ForegroundProperty, (Brush)Application.Current.Resources["RuInkBrush"]);
             CloseSettingsButton?.Focus(FocusState.Programmatic);
+        }
+
+        /// <summary>Attaches the Settings API the first time the page opens.</summary>
+        private void EnsureSettingsViewInitialized()
+        {
+            if (_settingsView is null || _apiService is null || _settingsViewInitialized) return;
+            _settingsView.Initialize(_apiService, _providerCatalogController);
+            _settingsViewInitialized = true;
         }
 
         /// <summary>
@@ -650,12 +676,28 @@ namespace RuApp
 
         private object? ViewFor(Services.ShellDestination destination) => destination switch
         {
-            Services.ShellDestination.Log => _logView,
-            Services.ShellDestination.Diagnostics => _diagnosticsView,
+            Services.ShellDestination.Log => EnsureLogView(),
+            Services.ShellDestination.Diagnostics => EnsureDiagnosticsView(),
             Services.ShellDestination.Audit => _auditPanel,
-            Services.ShellDestination.Customize => _customizeView,
+            Services.ShellDestination.Customize => EnsureCustomizeView(),
             _ => _chatView,
         };
+
+        private LogView EnsureLogView()
+        {
+            if (_logView is not null) return _logView;
+            _logView = new LogView();
+            if (_apiService is not null) _logView.Initialize(_apiService);
+            return _logView;
+        }
+
+        private DiagnosticsView EnsureDiagnosticsView()
+        {
+            if (_diagnosticsView is not null) return _diagnosticsView;
+            _diagnosticsView = new DiagnosticsView();
+            if (_apiService is not null) _diagnosticsView.Initialize(_apiService);
+            return _diagnosticsView;
+        }
 
         private readonly Services.NavigationContentSwap _navContentSwap = new();
 
@@ -732,7 +774,9 @@ namespace RuApp
             AttachNotifications(_agentController);
 
             _chatView?.ReinitializeBackend(_apiService, _agentController, _providerCatalogController, _groupedCatalogs);
-            _settingsView?.Initialize(_apiService, _providerCatalogController);
+            // A Settings page that was never opened is attached on its first open with
+            // the then-current service; an open one rebinds now.
+            if (_settingsViewInitialized) _settingsView?.Initialize(_apiService, _providerCatalogController);
             _logView?.Initialize(_apiService);
             _diagnosticsView?.Initialize(_apiService);
             _customizeView?.Initialize(_apiService, () => _chatView?.CurrentWorkspace, () => _chatView?.CurrentWorkspaceIsScratch == true);

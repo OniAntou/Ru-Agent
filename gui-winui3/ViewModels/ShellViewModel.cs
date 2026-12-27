@@ -126,7 +126,9 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     /// Resolves the project root, publishes it, then starts the Host. Returns the
     /// session, or null when there is no root or the Host did not start.
     /// </summary>
-    internal async Task<BackendSession?> StartAsync(CancellationToken cancellationToken)
+    internal async Task<BackendSession?> StartAsync(
+        CancellationToken cancellationToken,
+        Task<BackendSession?>? prestartedBackend = null)
     {
         string name = _backend.DisplayName;
         SetStatus($"Starting {name} Backend...", ShellStatusTone.Pending);
@@ -143,7 +145,12 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         // Section chrome and workspace pins do not wait for the Host.
         ProjectRootResolved?.Invoke(projectRoot);
 
-        var session = await _backend.StartAsync(projectRoot, cancellationToken);
+        // A production window starts the Host before it composes the window so the
+        // boot overlaps XAML setup. Consume that one attempt instead of spawning a
+        // second Host; tests and harness sessions without one start it here.
+        var session = prestartedBackend is null
+            ? await _backend.StartAsync(projectRoot, cancellationToken)
+            : await prestartedBackend.WaitAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (session is null)
         {

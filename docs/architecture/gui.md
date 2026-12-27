@@ -120,11 +120,22 @@ viewport changes rather than inheriting a possibly wider shell layout. Its Layou
 releases the XamlRoot subscription on unload/close.
 
 `StartupScreenPresentation` maps the shell's startup phase to reader-facing copy.
-Host readiness waits for `MainWindow` to compose the chat surface before dismissal;
-optional catalog/session/health refreshes do not hold the usable surface behind
-the screen. Slow startup shows a factual hint after eight seconds. Missing-root,
-Host failure and unexpected startup exceptions stop motion and remain visible with
-an Open app action; Enter/Space also dismiss those settled error states.
+`App` starts the Host before building the window and the shell awaits that one
+prestarted attempt. Host readiness waits for `MainWindow` to compose the chat surface
+and for the first sidebar page to be applied (or its read to fail) before dismissal,
+so the shell never appears with an empty session list; catalog and health refreshes
+do not hold the usable surface behind the screen. Slow startup shows a factual hint
+after eight seconds. Missing-root, Host failure and unexpected startup exceptions
+stop motion and remain visible with an Open app action; Enter/Space also dismiss
+those settled error states.
+
+The chat surface waits only for the chat and settings composition: `LogView`,
+`DiagnosticsView` and `CustomizeView` are cold surfaces built on first navigation, and
+hidden views do not start their refresh timers or first reads before activation. The
+sidebar's first page starts as soon as the Host session exists, so its loopback read
+overlaps constructing the chat and settings views. The Settings API is attached only
+when Settings first opens: its provider catalog, credential scan and local-model probe
+are several seconds of startup work the chat surface and sidebar do not wait behind.
 
 The loading watch checks the shared OS animation gate every 250 ms, stopping or resuming the
 loop on live changes. Dismissal, errors, unloading and window close stop the loop; repeated
@@ -1414,6 +1425,17 @@ The GUI's `ChatSessionPresentation` owns the active session identity, asynchrono
 open/load cancellation, run-monitor lifetime and once-per-turn completion.
 It keeps the latest session click authoritative; WinUI renders the transcript
 and retains/restores composer drafts through that owner.
+An existing-session open starts its history, run listing and activation together.
+The one run listing feeds activity replay, latest-usage restore and run adoption;
+adoption reads it again only for a terminal or missing snapshot so a run another
+client started while the chat was opening is still adopted. Latest usage is restored
+from the trailing 128 durable events of the newest runs, falling back to the complete
+event log when the tail has no report. The session-reference title listing loads only
+when a persisted user prompt carries an `@session:` mention: on open, on history reload,
+and when an older page carrying one is fetched (the composer resolves its own inline
+references separately). After the transcript paints, retained steers,
+latest usage, stored preset and session advisor are read together, then adoption runs
+last because a stale terminal replay can rebuild the transcript.
 A refused switch (for example because the draft cannot be retained) leaves the
 outgoing workspace request, sidebar selection and sidebar state untouched:
 `OpenSessionAsync` reports acceptance, the requested workspace is committed only after

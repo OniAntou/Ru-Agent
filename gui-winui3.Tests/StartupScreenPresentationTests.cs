@@ -33,6 +33,8 @@ public sealed class StartupScreenPresentationTests
         var startup = GuiSource.MethodBody(GuiSource.ViewText("MainWindow"), "InitializeAppAsync");
         Assert.True(startup.IndexOf("ContentFrame.Content = _chatView", StringComparison.Ordinal)
             < startup.IndexOf("_startupSurfaceReady = true", StringComparison.Ordinal));
+        Assert.True(startup.IndexOf("await _startup.RunAsync(_ => sidebarRefreshTask)", StringComparison.Ordinal)
+            < startup.IndexOf("_startupSurfaceReady = true", StringComparison.Ordinal));
     }
 
     [Fact]

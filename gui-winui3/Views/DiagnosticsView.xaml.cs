@@ -137,10 +137,13 @@ namespace RuApp.Views
                     }
                 });
             _refreshController.SetActive(_isActive);
-            _ = _refreshController.RefreshAsync();
             _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             _refreshTimer.Tick += OnRefreshTimerTick;
-            _refreshTimer.Start();
+            if (_isActive)
+            {
+                _ = _refreshController.RefreshAsync();
+                _refreshTimer.Start();
+            }
         }
 
         private async void OnRefreshTimerTick(object? sender, object e)

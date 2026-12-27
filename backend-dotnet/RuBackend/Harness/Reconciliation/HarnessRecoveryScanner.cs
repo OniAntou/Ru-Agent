@@ -567,9 +567,11 @@ public sealed partial class HarnessRecoveryStartupService : BackgroundService
         {
             // Recovery queries agent_runs directly, so make the schema an explicit
             // dependency instead of racing the warmup hosted service on a fresh
-            // database where the table does not exist yet.
+            // database where the table does not exist yet. The shared probe also lets
+            // the first request-path store reuse this validation instead of scanning
+            // the whole file again.
             var health = await HarnessSqliteSchema
-                .InitializeAsync(_sqliteOptions, stoppingToken)
+                .EnsureInitializedAsync(_sqliteOptions, stoppingToken)
                 .ConfigureAwait(false);
             if (!health.IsAvailable)
             {

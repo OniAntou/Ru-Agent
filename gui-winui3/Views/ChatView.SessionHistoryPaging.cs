@@ -131,6 +131,14 @@ namespace RuApp.Views
                     }
                     return;
                 }
+                // The newest page did not mention a session, so its title map was not
+                // loaded on open. An older page may still carry @session references:
+                // read the listing only when this page proves it needs one.
+                if (HasSessionReferences(page.Messages))
+                {
+                    await EnsureSessionReferenceTitlesAsync(cancellationToken);
+                    if (!OwnsSessionHistoryLoad(sessionId, generation, cancellationToken)) return;
+                }
 
                 var earlier = SessionTranscriptBuilder.Build(
                     page.Messages,

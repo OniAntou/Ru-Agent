@@ -16,11 +16,35 @@ internal static class AgentActivityReplayLoader
     {
         ArgumentNullException.ThrowIfNull(listRuns);
         ArgumentNullException.ThrowIfNull(listActivities);
-        var empty = Array.AsReadOnly(Array.Empty<SessionRunReplay>());
-        if (string.IsNullOrWhiteSpace(sessionId)) return empty;
+        if (string.IsNullOrWhiteSpace(sessionId)) return Empty();
 
         var runs = await listRuns(sessionId, cancellationToken).ConfigureAwait(false);
-        if (runs is null || runs.Count == 0 || cancellationToken.IsCancellationRequested) return empty;
+        return await LoadRunsAsync(sessionId, runs, listActivities, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Same replay for a caller that already read the session's run list (the open path
+    /// uses one listing for replay, usage and adoption instead of three).
+    /// </summary>
+    internal static Task<IReadOnlyList<SessionRunReplay>> LoadAsync(
+        string sessionId,
+        IReadOnlyList<ApiService.SessionRunRef>? runs,
+        Func<string, CancellationToken, Task<ApiService.RunActivityReplay?>> listActivities,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(listActivities);
+        return LoadRunsAsync(sessionId, runs, listActivities, cancellationToken);
+    }
+
+    private static async Task<IReadOnlyList<SessionRunReplay>> LoadRunsAsync(
+        string sessionId,
+        IReadOnlyList<ApiService.SessionRunRef>? runs,
+        Func<string, CancellationToken, Task<ApiService.RunActivityReplay?>> listActivities,
+        CancellationToken cancellationToken)
+    {
+        var empty = Empty();
+        if (string.IsNullOrWhiteSpace(sessionId) || runs is null || runs.Count == 0 || cancellationToken.IsCancellationRequested)
+            return empty;
 
         var slots = new SessionRunReplay?[runs.Count];
         using var gate = new SemaphoreSlim(MaximumConcurrentReads);
@@ -81,6 +105,8 @@ internal static class AgentActivityReplayLoader
             }
         }
     }
+
+    private static IReadOnlyList<SessionRunReplay> Empty() => Array.AsReadOnly(Array.Empty<SessionRunReplay>());
 
     private static SessionRunReplay EmptyReplay(ApiService.SessionRunRef run) =>
         new(run.RunId, Array.Empty<AgentActivityItem>(), Array.Empty<ApiService.RunTranscriptEntry>(),

@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using RuApp.Services;
+using RuApp.ViewModels;
 
 namespace RuApp;
 
@@ -81,6 +82,19 @@ public partial class App : Application
             return;
         }
 
+        // Boot the Host before the window's XAML/appearance work starts; the startup
+        // path later awaits this same attempt through Shell.StartAsync. A failed start
+        // resolves to null and is reported there, never thrown from this task.
+        Task<BackendSession?>? prestartedBackend = null;
+        if (!composition.IsHarness)
+        {
+            string? projectRoot = HostShellBackend.LocateProjectRoot();
+            if (!string.IsNullOrWhiteSpace(projectRoot))
+            {
+                prestartedBackend = composition.BackendProvider.StartAsync(projectRoot, CancellationToken.None);
+            }
+        }
+
         // Fonts and corner radii are StaticResource lookups, so the user's choices
         // must be in the resources before the first view is built.
         // A preference that cannot be applied must not keep Ru from starting: the stock
@@ -94,7 +108,7 @@ public partial class App : Application
         {
             GuiDiagnosticWriter.AppendTraceLine($"[Appearance] Startup fonts/corners not applied: {ex.GetType().Name}");
         }
-        _window = new MainWindow(composition);
+        _window = new MainWindow(composition, prestartedBackend);
         _window.Closed += (_, _) =>
         {
             try { _singleInstanceMutex?.ReleaseMutex(); }

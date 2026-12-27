@@ -731,6 +731,11 @@ public sealed partial class ChatView
         }
     }
 
+    /// <summary>Whether any persisted user prompt carries a canonical @session mention.</summary>
+    private static bool HasSessionReferences(IReadOnlyList<SessionHistoryEntry> history) =>
+        history.Any(message => message.Role == "user"
+            && SessionReferenceText.Occurrences(message.Content).Count > 0);
+
     private async Task LoadSessionReferenceSessionsAsync()
     {
         try

@@ -607,7 +607,7 @@ internal static class HarnessStoreHealthInitializer
         HarnessSqliteOptions options,
         CancellationToken cancellationToken = default)
     {
-        return await RuAgent.Harness.Persistence.HarnessSqliteSchema.InitializeAsync(options, cancellationToken).ConfigureAwait(false);
+        return await RuAgent.Harness.Persistence.HarnessSqliteSchema.EnsureInitializedAsync(options, cancellationToken).ConfigureAwait(false);
     }
 }
 

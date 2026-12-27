@@ -61,8 +61,11 @@ The shared `RuAgent.Client` starter generates a 256-bit desktop secret and
 passes it as `RU_DESKTOP_TOKEN` when it launches the Host; the Host generates
 one itself only when that variable is absent. The Host binds ASP.NET Core to
 an available loopback port and publishes its descriptor only after Kestrel
-reports the bound address. Clients discover that address from the descriptor
-and probe readiness with the bearer. Model
+reports the bound address. Clients discover that address from the descriptor:
+an existing Host is attached only after the bearer probe succeeds, while a Host
+the starter just launched is ready once its descriptor carries that launch's
+bearer. The starter polls quickly (50 ms) and backs off after an unhealthy
+probe; its loopback health client skips system proxy discovery. Model
 generation and tool execution run in the Host process itself (ADR-0012,
 ADR-0014): the retired Broker child, its authenticated WebSocket lease and
 `RuAgentBroker.exe` are gone, so the Host starts no managed child. Managed

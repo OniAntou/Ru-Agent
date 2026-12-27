@@ -124,6 +124,35 @@ public sealed class PublicHostStarterTests : IDisposable
     }
 
     [Fact]
+    public async Task Owned_host_descriptor_with_its_launch_bearer_is_ready_without_a_health_round_trip()
+    {
+        var port = FindFreePort();
+        var locator = new PublicHostLocator(Path.Combine(_root, "own-ready-" + Guid.NewGuid().ToString("N")));
+        var probes = 0;
+        var process = System.Diagnostics.Process.GetCurrentProcess();
+        using var starter = new PublicHostStarter(
+            locator,
+            healthProbe: (_, _) => { probes++; return Task.FromResult(false); },
+            startHost: (_, bearer, _) =>
+            {
+                var descriptor = new RuAgent.Protocol.Harness.RuntimeDescriptor(
+                    1, $"http://127.0.0.1:{port}/", bearer, process.Id,
+                    process.StartTime.ToUniversalTime().ToString("O"), new string('n', 32),
+                    DateTimeOffset.UtcNow.ToString("O"));
+                Directory.CreateDirectory(Path.GetDirectoryName(locator.DescriptorPath)!);
+                File.WriteAllText(locator.DescriptorPath, System.Text.Json.JsonSerializer.Serialize(
+                    descriptor, RuAgent.Protocol.Harness.RuntimeDescriptor.JsonOptions));
+                return Task.FromResult(true);
+            },
+            publicPort: port);
+
+        var session = await starter.GetOrStartAsync(_root);
+
+        Assert.NotNull(session);
+        Assert.Equal(0, probes);
+    }
+
+    [Fact]
     public async Task ExplicitPortConflictFailsWithStableCodeAndNeverKillsForeign()
     {
         var port = FindFreePort();

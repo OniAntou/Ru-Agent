@@ -293,6 +293,31 @@ public sealed class HarnessSqliteSchemaTests
     }
 
     [Fact]
+    public async Task Ensure_initialized_reuses_the_validated_probe_until_the_process_restarts()
+    {
+        await using var fixture = await HarnessStoreTestFixture.CreateAsync();
+        var first = await HarnessSqliteSchema.EnsureInitializedAsync(fixture.Options, default);
+        Assert.True(first.IsAvailable, first.ErrorCode);
+
+        // Damage the schema behind the shared probe. Request-path callers must keep using
+        // the validated result instead of running the full quick_check and shape checks
+        // again on their first store open; an explicit InitializeAsync still revalidates.
+        await using (var connection = fixture.CreateRawConnection())
+        {
+            await connection.OpenAsync();
+            await using var drop = connection.CreateCommand();
+            drop.CommandText = "DROP TABLE business_activity;";
+            await drop.ExecuteNonQueryAsync();
+        }
+
+        var cached = await HarnessSqliteSchema.EnsureInitializedAsync(fixture.Options, default);
+        Assert.True(cached.IsAvailable, cached.ErrorCode);
+        var revalidated = await HarnessSqliteSchema.InitializeAsync(fixture.Options, default);
+        Assert.False(revalidated.IsAvailable);
+        Assert.Equal("harness_schema_invalid", revalidated.ErrorCode);
+    }
+
+    [Fact]
     public async Task Schema_persists_typed_run_model_context_metadata()
     {
         await using var fixture = await HarnessStoreTestFixture.CreateAsync();

@@ -40,7 +40,8 @@ namespace RuApp.Services
             DateTimeOffset? TerminalAt,
             string? ProviderModel = null,
             string? ModelFallbackSourceCode = null,
-            string? ProviderBackend = null);
+            string? ProviderBackend = null,
+            long LastSequence = 0);
 
         /// <summary>
         /// The stored permission preset for one session, with its monotonic
@@ -135,7 +136,8 @@ namespace RuApp.Services
                                 && fallback.ValueKind == JsonValueKind.Object
                                 ? ReadString(fallback, "source_code")
                                 : null,
-                            ReadString(item, "provider_backend")));
+                            ReadString(item, "provider_backend"),
+                            ReadLong(item, "last_sequence")));
                     }
                 }
 
@@ -209,6 +211,15 @@ namespace RuApp.Services
                 ? parsed
                 : null;
 
+        /// <summary>A positive integer field off the wire, or zero when absent or malformed.</summary>
+        private static long ReadLong(JsonElement item, string name) =>
+            item.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.Number
+            && value.TryGetInt64(out var parsed)
+            && parsed > 0
+                ? parsed
+                : 0;
+
         /// <summary>
         /// The newest step usage report for a session. The run list is normalized
         /// oldest-first, so the walk starts at the newest run that reported.
@@ -221,19 +232,37 @@ namespace RuApp.Services
             try
             {
                 var runs = await ListSessionRunIdsAsync(sessionId, cancellationToken);
-                if (runs is null || runs.Count == 0)
-                {
-                    return null;
-                }
+                return runs is null ? null : await GetLatestSessionUsageAsync(runs, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex)
+            {
+                LogApiError("GetLatestSessionUsageAsync", ex);
+            }
 
+            return null;
+        }
+
+        /// <summary>
+        /// The newest step usage report for a session whose run list the caller already
+        /// read (the session-open replay uses the same list for replay, usage and adoption).
+        /// Walking newest-first avoids repeating the session runs read on every open.
+        /// </summary>
+        public async Task<AgentModelUsage?> GetLatestSessionUsageAsync(
+            IReadOnlyList<SessionRunRef> runs, CancellationToken cancellationToken)
+        {
+            try
+            {
                 for (int index = runs.Count - 1; index >= 0; index--)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var usage = await GetLatestRunUsageAsync(runs[index].RunId, cancellationToken);
+                    var usage = await GetLatestRunUsageAsync(runs[index], cancellationToken).ConfigureAwait(false);
                     if (usage is not null)
                     {
                         return usage.ContextTokens is null ? usage
-                            : usage with { ContextSnapshotRun = await GetRunAsync(runs[index].RunId, cancellationToken) };
+                            : usage with { ContextSnapshotRun = await GetRunAsync(runs[index].RunId, cancellationToken).ConfigureAwait(false) };
                     }
                 }
             }
@@ -319,10 +348,32 @@ namespace RuApp.Services
             return null;
         }
 
-        private async Task<AgentModelUsage?> GetLatestRunUsageAsync(string runId, CancellationToken cancellationToken)
+        /// <summary>How many trailing durable events the usage restore replays before falling back to the full log.</summary>
+        internal const int UsageReplayTailEvents = 128;
+
+        /// <summary>
+        /// Reads the latest usage report for a run. When the run listing named its last
+        /// durable sequence, the tail is replayed first because the report for the newest
+        /// step sits near the end; a missing report falls back to the complete log so the
+        /// result never depends on that estimate.
+        /// </summary>
+        private async Task<AgentModelUsage?> GetLatestRunUsageAsync(SessionRunRef run, CancellationToken cancellationToken)
+        {
+            long tailStart = run.LastSequence > UsageReplayTailEvents ? run.LastSequence - UsageReplayTailEvents : 0;
+            var usage = await TryReadLatestRunUsageAsync(run.RunId, tailStart, cancellationToken).ConfigureAwait(false);
+            if (usage is null && tailStart > 0)
+            {
+                usage = await TryReadLatestRunUsageAsync(run.RunId, 0, cancellationToken).ConfigureAwait(false);
+            }
+
+            return usage;
+        }
+
+        private async Task<AgentModelUsage?> TryReadLatestRunUsageAsync(
+            string runId, long afterSequence, CancellationToken cancellationToken)
         {
             using var response = await _httpClient.GetAsync(
-                $"{_baseUrl}/agent/v1/runs/{Uri.EscapeDataString(runId)}/events?live=0&after_sequence=0", cancellationToken);
+                $"{_baseUrl}/agent/v1/runs/{Uri.EscapeDataString(runId)}/events?live=0&after_sequence={afterSequence.ToString(System.Globalization.CultureInfo.InvariantCulture)}", cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return null;

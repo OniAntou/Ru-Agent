@@ -16,7 +16,10 @@ internal sealed class BusinessSqliteDatabase(DataPaths paths)
         {
             if (!_isInitialized)
             {
-                var health = await HarnessSqliteSchema.InitializeAsync(_options, cancellationToken).ConfigureAwait(false);
+                // Shared with the startup warmup/recovery and the other business stores:
+                // the full integrity probe runs once per database path, not once per store
+                // on the first request path.
+                var health = await HarnessSqliteSchema.EnsureInitializedAsync(_options, cancellationToken).ConfigureAwait(false);
                 if (!health.IsAvailable) throw new IOException(health.ErrorCode);
                 _isInitialized = true;
             }

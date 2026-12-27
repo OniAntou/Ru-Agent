@@ -11,18 +11,22 @@ public sealed partial class MainWindow
 {
     private CustomizeView? _customizeView;
 
-    private void CreateCustomizeView()
+    /// <summary>
+    /// Builds the Customize page on first navigation. Its chat subscriptions live in
+    /// InitializeAppAsync so commands can still reach it before the page exists.
+    /// </summary>
+    private CustomizeView EnsureCustomizeView()
     {
-        if (_apiService is null) return;
+        if (_customizeView is not null) return _customizeView;
         _customizeView = new CustomizeView();
-        _customizeView.Initialize(_apiService, () => _chatView?.CurrentWorkspace, () => _chatView?.CurrentWorkspaceIsScratch == true);
+        if (_apiService is not null)
+        {
+            _customizeView.Initialize(_apiService, () => _chatView?.CurrentWorkspace,
+                () => _chatView?.CurrentWorkspaceIsScratch == true);
+        }
         _customizeView.UseSkillRequested += OnUseSkillRequested;
         _customizeView.SetActive(false);
-        if (_chatView is not null)
-        {
-            _chatView.CustomizeRequested += OnChatCustomizeRequested;
-            _chatView.CurrentWorkspaceChanged += OnCustomizeWorkspaceChanged;
-        }
+        return _customizeView;
     }
 
     private void OnCustomizeWorkspaceChanged(object? sender, EventArgs e) => _customizeView?.RefreshWorkspace();

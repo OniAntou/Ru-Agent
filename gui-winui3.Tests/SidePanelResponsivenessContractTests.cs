@@ -58,11 +58,14 @@ public sealed class SidePanelResponsivenessContractTests
         int released = open.IndexOf("EndSidePanelEditsDeferral();", replaced, StringComparison.Ordinal);
         int laidOut = open.IndexOf("EndSidePanelLayoutDeferral();", released, StringComparison.Ordinal);
         int refreshed = open.IndexOf("RefreshSidePanelEdits();", laidOut, StringComparison.Ordinal);
-        int postHistory = open.IndexOf("await RestoreRetainedSteersAsync(", refreshed, StringComparison.Ordinal);
+        int postHistory = open.IndexOf("var steersTask = RestoreRetainedSteersAsync(", refreshed, StringComparison.Ordinal);
         Assert.True(released > replaced, "The committed transcript releases the edits deferral.");
         Assert.True(laidOut > released, "The incoming panel layout ends before projecting its rows.");
         Assert.True(refreshed > laidOut, "The committed transcript projects its Changes rows once.");
         Assert.True(postHistory > refreshed, "The projection must not wait for post-history reads.");
+        Assert.True(
+            open.IndexOf("await Task.WhenAll(steersTask, usageTask, presetTask, advisorTask);", postHistory, StringComparison.Ordinal) > postHistory,
+            "The post-history reads start after the projection and settle together.");
 
         int settled = open.IndexOf("_isSessionHistoryLoading = false;", StringComparison.Ordinal);
         Assert.True(settled > refreshed, "Error and new-session paths settle in finally.");

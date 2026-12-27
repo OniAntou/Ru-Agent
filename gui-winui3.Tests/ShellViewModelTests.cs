@@ -59,6 +59,43 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_prestarted_host_is_awaited_without_starting_the_backend_again()
+    {
+        var backend = new FakeShellBackend();
+        var shell = NewShell(backend);
+        bool rootPublished = false;
+        shell.ProjectRootResolved += root => rootPublished = root == Root;
+        var prestarted = new TaskCompletionSource<BackendSession?>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var pending = shell.StartAsync(CancellationToken.None, prestarted.Task);
+
+        Assert.True(rootPublished);
+        Assert.False(pending.IsCompleted);
+        Assert.Empty(backend.Calls);
+        var session = BackendSession.FromLoopback(5123, "synthetic");
+        prestarted.SetResult(session);
+        Assert.Same(session, await pending);
+        Assert.Empty(backend.Calls);
+        Assert.True(shell.IsBackendLive);
+        Assert.Equal(ShellStartupPhase.Ready, shell.StartupPhase);
+        Assert.Equal(ShellStatusTone.Ready, shell.StatusTone);
+    }
+
+    [Fact]
+    public async Task A_prestarted_host_that_failed_is_reported_without_a_second_start()
+    {
+        var backend = new FakeShellBackend();
+        var shell = NewShell(backend);
+
+        Assert.Null(await shell.StartAsync(CancellationToken.None, Task.FromResult<BackendSession?>(null)));
+
+        Assert.Empty(backend.Calls);
+        Assert.Equal(ShellStartupPhase.Failed, shell.StartupPhase);
+        Assert.Equal("Could not connect to .NET Backend!", shell.StatusText);
+        Assert.False(shell.IsBackendLive);
+    }
+
+    [Fact]
     public async Task A_host_that_does_not_start_is_reported_and_the_polls_stay_down()
     {
         var backend = new FakeShellBackend();

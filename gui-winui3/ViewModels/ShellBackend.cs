@@ -80,7 +80,7 @@ internal sealed class HostShellBackend(
     public void SelectCatalogModel(string backend, string model) =>
         groupedCatalogs()?.SetSelection(backend, model);
 
-    private static string? LocateProjectRoot()
+    internal static string? LocateProjectRoot()
     {
         string? envRoot = Environment.GetEnvironmentVariable("RU_PROJECT_ROOT");
         if (!string.IsNullOrWhiteSpace(envRoot) && Directory.Exists(envRoot) && File.Exists(Path.Combine(envRoot, "pyproject.toml")))

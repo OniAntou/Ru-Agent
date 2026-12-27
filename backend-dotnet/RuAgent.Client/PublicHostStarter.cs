@@ -25,7 +25,12 @@ public sealed class PublicHostStarter : IDisposable
     // the only channel it has to report why it never became ready.
     private const int HostExitPortConflict = 2;
     private const int HostExitAlreadyRunning = 3;
-
+    // A freshly spawned Host publishes its descriptor only once it is ready to serve;
+    // checking quickly after that point keeps the first window from waiting on a poll
+    // tick. A descriptor whose health probe fails backs off so a starting Host is not
+    // hammered while it is still initializing.
+    private static readonly TimeSpan StartupPollInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan UnhealthyPollInterval = TimeSpan.FromMilliseconds(200);
     public PublicHostStarter(
         PublicHostLocator? locator = null,
         Func<string, CancellationToken, Task<bool>>? healthProbe = null,
@@ -66,6 +71,7 @@ public sealed class PublicHostStarter : IDisposable
             .ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         bool isStarterOwner = single.IsAcquired;
+        string? starterBearer = null;
 
         if (_locator.TryGetValidDescriptor(out var currentDescriptor, out _)
             && await _healthProbe(currentDescriptor!.BaseUrl, cancellationToken).ConfigureAwait(false))
@@ -76,6 +82,7 @@ public sealed class PublicHostStarter : IDisposable
         if (isStarterOwner)
         {
             var bearer = GenerateBearerToken();
+            starterBearer = bearer;
             var descriptorPath = _locator.DescriptorPath;
             // Generate descriptor nonce and times for host-owned descriptor will be done by host itself; we just trigger start
             var started = await _startHostAsync(projectRoot, bearer, cancellationToken).ConfigureAwait(false);
@@ -83,8 +90,12 @@ public sealed class PublicHostStarter : IDisposable
                 throw new AgentApiException("public_host_start_failed", "Failed to start public host.");
         }
 
-        // Poll for valid descriptor + health
+        // Poll for valid descriptor + health. The Host publishes its descriptor only after
+        // Kestrel has started, and only it knows the bearer generated for this launch: for
+        // our own spawned Host a matching descriptor proves readiness without a second
+        // loopback round trip. Descriptors from another/earlier Host still need the probe.
         var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+        var pollInterval = StartupPollInterval;
         while (DateTimeOffset.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -101,10 +112,19 @@ public sealed class PublicHostStarter : IDisposable
 
             if (_locator.TryGetValidDescriptor(out var newDesc, out _))
             {
+                bool ownHostReady = starterBearer is not null
+                    && string.Equals(newDesc!.BearerToken, starterBearer, StringComparison.Ordinal);
+                if (ownHostReady)
+                {
+                    return PublicHostSession.FromDescriptor(newDesc!);
+                }
                 if (await _healthProbe(newDesc!.BaseUrl, cancellationToken).ConfigureAwait(false))
+                {
                     return PublicHostSession.FromDescriptor(newDesc);
+                }
+                pollInterval = UnhealthyPollInterval;
             }
-            await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(pollInterval, cancellationToken).ConfigureAwait(false);
         }
 
         // We started this host and it never became ready. Reap exactly the tree
@@ -192,7 +212,13 @@ public sealed class PublicHostStarter : IDisposable
         return "Local\\RuPublicHostStarter-" + Convert.ToHexString(digest).ToLowerInvariant();
     }
 
-    private static readonly HttpClient HealthProbeClient = new()
+    private static readonly HttpClient HealthProbeClient = new(new SocketsHttpHandler
+    {
+        // The Host is always loopback; skipping system proxy discovery keeps the first
+        // readiness probe (and every later health poll) off an unrelated network path.
+        UseProxy = false,
+        ConnectTimeout = TimeSpan.FromSeconds(2),
+    })
     {
         Timeout = TimeSpan.FromSeconds(2),
     };

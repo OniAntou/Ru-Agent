@@ -150,7 +150,6 @@ namespace RuApp.Views
             var runId = _activeAgentRunId;
             // The reload compares and carries over the streamed text, so show all of it first.
             FlushPendingReplyText();
-            await EnsureSessionReferenceTitlesAsync(cancellationToken);
             bool OwnsReload() => !_scrollingDisposed && !cancellationToken.IsCancellationRequested
                 && sessionGeneration == _sessionOpenGeneration
                 && string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal)
@@ -165,6 +164,11 @@ namespace RuApp.Views
                 return null;
             }
             var history = FlattenHistoryPages(pages);
+            if (HasSessionReferences(history))
+            {
+                await EnsureSessionReferenceTitlesAsync(cancellationToken);
+                if (!OwnsReload()) return null;
+            }
 
             // Adoption can seed the bubble with an intermediate model step.
             // Once the final reply for that run is persisted, replay it instead
@@ -510,6 +514,9 @@ namespace RuApp.Views
         private void RestoreComposerDraft(string sessionId)
         {
             Composer.RestoreDraft(sessionId);
+            // A restored draft can hold inline references before the title listing was
+            // loaded (an open without transcript references does not load it eagerly).
+            EnsureSessionReferenceLookup();
             foreach (var attachment in Composer.Attachments)
             {
                 attachment.EnsurePreviewFromBase64();
@@ -746,19 +753,30 @@ namespace RuApp.Views
                 // session out of order used to paint its history under the newer session's
                 // title, and the backend's active session (activation is a POST) could end
                 // up on a different session than the one on screen.
+                // History, the run listing and activation are independent reads: start them
+                // together so opening a session costs one round trip of wall time instead of
+                // a serial chain. Activation stays the first await and still gates the switch.
+                var historyTask = _apiService.GetSessionHistoryPageAsync(
+                    sessionId,
+                    cancellationToken: openToken);
+                var runsTask = _apiService.ListSessionRunIdsAsync(sessionId, openToken);
                 if (!await _apiService.ActivateSessionAsync(sessionId, openToken))
                     throw new InvalidOperationException("Session activation is unavailable.");
                 if (!IsCurrentOpen(generation)) return false;
-                await EnsureSessionReferenceTitlesAsync(openToken);
-                if (!IsCurrentOpen(generation)) return false;
-                var historyPage = await _apiService.GetSessionHistoryPageAsync(
-                    sessionId,
-                    cancellationToken: openToken);
+                var historyPage = await historyTask;
                 if (!IsCurrentOpen(generation)) return false;
                 if (historyPage is null
                     || !_historyPageCursor.TrySetNewest(historyPage, sessionId, generation))
                     throw new InvalidOperationException("Session history is unavailable.");
                 var history = historyPage.Messages;
+                var runs = await runsTask;
+                if (!IsCurrentOpen(generation)) return false;
+                // Reference titles are only needed when a persisted prompt carries
+                // @session mentions; an ordinary chat no longer reads the session listing
+                // on first open. The composer resolves its own inline references separately.
+                var referenceTitlesTask = HasSessionReferences(history)
+                    ? EnsureSessionReferenceTitlesAsync(openToken)
+                    : Task.CompletedTask;
                 // Durable replay: messages carry source_run_id, while a session
                 // opened fresh would show a transcript of prose with every tool row missing.
                 // Rebuild the settled rows from each terminal run's durable events. This is
@@ -766,7 +784,8 @@ namespace RuApp.Views
                 // without it the rows exist only as transient frames and are gone the moment
                 // the live connection ends.
                 var replayedRuns = await AgentActivityReplayLoader.LoadAsync(
-                    sessionId, _apiService.ListSessionRunIdsAsync, _apiService.ListRunActivitiesAsync, openToken);
+                    sessionId, runs, _apiService.ListRunActivitiesAsync, openToken);
+                await referenceTitlesTask;
                 if (!IsCurrentOpen(generation)) return false;
                 _historyReplay = replayedRuns;
                 _sidePanelTasksRunId = replayedRuns.LastOrDefault()?.RunId;
@@ -803,16 +822,26 @@ namespace RuApp.Views
                 }
                 UpdateLoadEarlierHistoryButton();
 
-                // A message no run has read is still with the session: draw it at the tail so a
-                // reopened chat does not look like it never arrived.
-                await RestoreRetainedSteersAsync(sessionId, generation, openToken);
+                // A message no run has read is still with the session, and the latest step's
+                // usage, preset and advisor are independent best-effort reads: start them
+                // together so the transcript becomes interactive after one tail round trip.
+                // Adoption stays last because a stale terminal replay can rebuild the
+                // transcript these reads settle. The run listing is reused from the replay
+                // above instead of being read again by usage and adoption.
+                var steersTask = RestoreRetainedSteersAsync(sessionId, generation, openToken);
+                var usageTask = runs is null
+                    ? Task.FromResult<AgentModelUsage?>(null)
+                    : _apiService.GetLatestSessionUsageAsync(runs, openToken);
+                var presetTask = AdoptStoredSessionPresetAsync(sessionId, openToken);
+                var advisorTask = AdoptSessionAdvisorAsync(sessionId, openToken);
+                await Task.WhenAll(steersTask, usageTask, presetTask, advisorTask);
                 if (!IsCurrentOpen(generation)) return false;
 
                 // Restore the latest step's report and optional request breakdown,
                 // not cumulative session billing. The forced repaint below adopts
                 // its originating run's context capacity.
-                var restoredUsage = await _apiService.GetLatestSessionUsageAsync(sessionId, openToken);
-                if (restoredUsage is not null && IsCurrentOpen(generation))
+                var restoredUsage = await usageTask;
+                if (restoredUsage is not null)
                 {
                     _activeAgentUsage = restoredUsage;
                     for (int index = Messages.Count - 1; index >= 0; index--)
@@ -830,17 +859,7 @@ namespace RuApp.Views
                 // A run that outlived the host is invisible until it is adopted:
                 // re-arm its prompt and Stop for this session's newest non-terminal run.
                 // Bounded and fail-soft; a read failure never fails the open.
-                await TryAdoptSessionRunAsync(sessionId, openToken, generation);
-                if (IsCurrentOpen(generation))
-                {
-                    // The session keeps the preset it was stored with: without
-                    // this a plan session reopened in the GUI shows whatever the
-                    // previous session chose, and the next send silently
-                    // re-grades it. A missing or unreadable selection leaves the
-                    // current choice untouched.
-                    await AdoptStoredSessionPresetAsync(sessionId, openToken);
-                    await AdoptSessionAdvisorAsync(sessionId, openToken);
-                }
+                await TryAdoptSessionRunAsync(sessionId, openToken, generation, runs);
                 return true;
             }
             catch (OperationCanceledException)
@@ -926,7 +945,11 @@ namespace RuApp.Views
         /// still offer its prompt and Cancel; adoption re-arms exactly that run. Best
         /// effort and bounded: any read failure leaves the open as it would have been.
         /// </summary>
-        private async Task TryAdoptSessionRunAsync(string sessionId, CancellationToken cancellationToken, long generation)
+        private async Task TryAdoptSessionRunAsync(
+            string sessionId,
+            CancellationToken cancellationToken,
+            long generation,
+            IReadOnlyList<ApiService.SessionRunRef>? knownRuns = null)
         {
             var controller = _agentController;
             if (controller is null
@@ -948,7 +971,13 @@ namespace RuApp.Views
 
             try
             {
-                var runs = await _apiService.ListSessionRunIdsAsync(sessionId, cancellationToken);
+                // The open path already read this session's runs for replay and usage. Reuse
+                // that listing while its newest run is live (no newer run can have appeared
+                // in the meantime); a terminal or missing listing is read again so a run
+                // another client started while the session was opening is still adopted.
+                var runs = knownRuns is { Count: > 0 } known && !known[^1].IsTerminal
+                    ? known
+                    : await _apiService.ListSessionRunIdsAsync(sessionId, cancellationToken);
                 if (runs is not { Count: > 0 }
                     || !IsCurrentOpen(generation)
                     || cancellationToken.IsCancellationRequested)

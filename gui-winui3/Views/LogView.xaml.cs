@@ -32,7 +32,7 @@ namespace RuApp.Views
             FilterChat.IsChecked = true;
         }
 
-        private bool _isActive = true;
+        private bool _isActive;
 
         public void Initialize(ApiService apiService)
         {

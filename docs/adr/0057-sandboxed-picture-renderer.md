@@ -67,7 +67,8 @@ Two constraints decided the design:
    - With no WebView2 runtime, the renderer stays off for the session.
 
    Every failure leaves the source on screen. The last 64 pictures are cached by kind,
-   source and style.
+   source and style within a 64 MiB byte budget; a single picture larger than that budget
+   is shown but not cached.
 7. **When it draws.** In chat:
    - **Mermaid:** a closed ```` ```mermaid ```` fence.
    - **Display math:** a closed `$$` block.

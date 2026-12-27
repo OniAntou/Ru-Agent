@@ -190,14 +190,19 @@ _Avoid_: Compatibility routes
    `400 invalid_approval_command`, also before any commit. A deny skips the probe, so a run whose Broker
    approval has expired can still be ended.
 3. Commits the durable `approval_resolved` transition.
-4. Asks the Broker to consume the approval. The command follows the pending kind: an outside folder
-   always becomes `allow_session_directory`, otherwise `allow_always` or `allow_once`. The Broker
-   returns the authorization token and the remember plan from that same call. Without a token the reply
-   is `502 approval_authorization_failed`, and the committed resolution stands.
+4. Asks the Broker to consume the approval. The caller's choice is forwarded, not rewritten: an
+   `allow_once` stays `allow_once` (a single-use token bound to this exact call), an explicit
+   `allow_session_directory` becomes `allow_session_directory`, and `allow_always` on an outside-folder
+   ask becomes `allow_session_directory` so the session folder grant accompanies the durable rule;
+   otherwise `allow_always` stays `allow_always`. The Broker returns the authorization token and the
+   remember plan from that same call. Without a token the reply is `502 approval_authorization_failed`,
+   and the committed resolution stands.
 5. Only after authorization: an `allow_always` with a durable matcher saves a project-scope allow rule.
    A failed save leaves `rule_saved: false` and the session matcher is still remembered. The Host
    remembers the saved durable matcher, or else the plan's session matcher, in the in-process session
-   ledger. An outside-folder approval writes no ledger entry.
+   ledger. An outside-folder approval writes no ledger entry; only `allow_session_directory` or
+   `allow_always` creates the session folder grant, while `allow_once` authorizes just the call the user
+   was shown.
 
 With no configured execution authority, an allow returns `503 broker_gateway_unavailable` before any commit. `allow_session_directory` on an approval that is not for an outside folder returns `400 invalid_approval_command`, also before any commit.
 
@@ -226,7 +231,11 @@ iterator before payload enrichment or network writes. SSE frames are serialized
 once into the response pipe; transient drains use batches of at most 32 frames.
 Control/state boundaries and final snapshots flush promptly. A terminal run
 drains a bounded snapshot of its queued frames in publication order before
-closing, so a late producer cannot hold the stream open indefinitely.
+closing, so a late producer cannot hold the stream open indefinitely. Durable
+envelopes are validated by property name, not by raw text inside values; a forbidden
+field is a loud failure and the durable cursor never advances past an unwritten frame.
+An open SSE stream is linked to host shutdown (`ApplicationStopping`), so a direct
+`POST /host/shutdown` closes it and releases its hub lease promptly.
 
 Protocol v1 durable envelopes expose optional `model_step_id`, copied from the
 stored event when present. It correlates per-request context usage with transient
@@ -234,6 +243,12 @@ request estimates without comparing durable and connection-local transient curso
 Old envelopes may omit it; old clients ignore the added field. Envelope token counters
 remain run-cumulative billing totals; request occupancy comes from the referenced
 `modelusage` payload (`json` encoding), not those totals.
+
+Internal subagent runs and sessions stay hidden from client read and control routes:
+`GET` on an internal run, its activities, events or payloads answers
+`409 subagent_read_only`, while the session preset/advisor routes and policy
+`session_preset`/`session_preset_restore` targets answer `404 session_not_found` and
+change nothing, matching the existing run listing, steer and mutation guards.
 _Avoid_: replaying transient frames as durable history or hiding callback errors
 
 ## Activity replay

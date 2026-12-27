@@ -14,7 +14,7 @@ source for the effective-policy prompt projection and Broker fallback:
 | `full_access` | The skip-all mode: external structured files, arbitrary terminal, and structured protected paths (harness key/database files, runtime descriptors and Ru hook and MCP configuration files, user plugins and their consent record, Ru-managed plugin runtimes under `%LOCALAPPDATA%\Ru\runtimes`, plus user-added `RU_PROTECTED_PATHS` entries) are automatic; hard-invalid requests remain denied. |
 
 These are preset defaults. Explicit deny and ask rules still take precedence,
-including for external files covered by a session folder grant or Full Access.
+including for external files covered by a session folder grant, a single-use approval, or Full Access.
 Hard invariants, including Plan's read-only gate, remain ahead of ask rules.
 
 Preset selection is session-scoped. Workspace trust is a separate explicit
@@ -88,8 +88,9 @@ The public Agent path uses the in-process typed model runner:
   - An allow of a rememberable call also remembers the approved intent for the Agent session in an in-process, expiring
     ledger that the runtime loop materializes into the session's later policy snapshots — the
     durable pattern when one was saved, the exact intent otherwise, and external-directory approvals
-    keep the Broker folder grant and write no entry — so a matching call — including later in the
-    same run — evaluates as allowed without another prompt.
+    write no entry (`allow_once` authorizes only the exact call; `allow_session_directory` and
+    `allow_always` keep the Broker folder grant, plus the durable rule for `allow_always`) — so a
+    matching call — including later in the same run — evaluates as allowed without another prompt.
   - The model never sees the approval card. A call that ran after the user approved it carries
     `"approval":"user_approved"` in its tool result (success or failure); a call allowed by policy or by
     a remembered intent without a card in this run carries no such field. The mark is the result's first
@@ -135,13 +136,17 @@ The public Agent path uses the in-process typed model runner:
   - `PolicySnapshotEvaluator` applies hard invariants, ordered explicit rules, then the canonical
     `AgentPolicyProfileCatalog`;
   - repository cleanliness and prompt text are never fallback inputs.
-  - Standard external structured access uses session-scoped `CanonicalDirectoryIdentity` grants or,
-    when the user clicked "always", a durable project allow rule whose canonical path pattern
-    (`<folder>\**`) the evaluator honors for external targets (`external_directory_rule_allow`). An
-    allow rule without a path pattern is a workspace rule and never grants an external target;
-    deny and ask still outrank it and the plan read-only gate still applies.
-  - Full Access selects an ephemeral per-call external root and never creates a reusable folder
-    grant.
+  - Standard external structured access uses a single-use approval token for the exact approved call,
+    session-scoped `CanonicalDirectoryIdentity` grants (explicit `allow_session_directory` or
+    `allow_always`), or, when the user clicked "always", a durable project allow rule whose canonical
+    path pattern (`<folder>\**`) the evaluator honors for external targets
+    (`external_directory_rule_allow`). An allow rule without a path pattern is a workspace rule and
+    never grants an external target; deny and ask still outrank it and the plan read-only gate still
+    applies.
+  - Execution root selection honors the exact external canonical target the policy decision named (a
+    single-use approval or a remembered folder rule) for that call, without registering a folder
+    grant and without widening to a sibling; the token still binds the exact intent. Full Access
+    selects an ephemeral per-call external root and never creates a reusable folder grant.
   - Structured `CanonicalPathResolver`/`ProtectedPathCatalog` and adapter hard-link checks apply to
     structured file tools;
   - catalog protection is the preset guard that `plan` and `standard` deny and `full_access` is
@@ -529,7 +534,8 @@ and shell-mode invocations kept exact; for an outside file target, the target's 
 subtree pattern that survives restarts and later sessions of the workspace. `rule_asks` and
 `terminal_protected_path_requires_approval` keep only the session matcher, so no durable rule is
 saved and the approval degrades to `allow_once`; `allow_once` and session directory grants create no
-durable rule.
+durable rule. An outside-folder `allow_once` likewise creates no session folder grant; only
+`allow_session_directory` or `allow_always` registers it.
 
 ## Remembered Approval
 
@@ -559,13 +565,16 @@ matchers it receives and derives none ([Host approval flow](host.md#approval-flo
   both scopes. The session matcher always keeps the full argv. The executable is the resolved full
   path, not the name the model typed.
 - Asks: `rule_asks` and `terminal_protected_path_requires_approval` keep only the session matcher.
-- Outside folders: no session matcher, because the Broker's session directory grant already covers the
-  later calls. The durable matcher is the subtree pattern of the approved path's own folder (the
-  path itself when it is a folder, otherwise its parent, only when that folder exists), for file
-  targets only; it never climbs to a further ancestor. A missing folder or a drive, volume or share root yields no pattern, and such an
-  approval is downgraded to `allow_once`, which registers no folder grant. Every allow of an
-  outside-folder approval is bridged as `allow_session_directory`, so a one-time allow still registers
-  the session folder grant.
+- Outside folders: `allow_once` carries no session matcher and registers no folder grant; the call's
+  single-use token still executes for the exact approved target because execution root selection
+  honors the canonical external target that policy decision named. An explicit
+  `allow_session_directory` (or `allow_always`) registers the session folder grant; neither writes a
+  session matcher. The durable matcher for `allow_always` is the subtree pattern of the approved
+  path's own folder (the path itself when it is a folder, otherwise its parent, only when that folder
+  exists), for file targets only; it never climbs to a further ancestor. A missing folder or a drive,
+  volume or share root yields no pattern, and such an approval is downgraded to `allow_once`, which
+  registers no folder grant. Only an explicit `allow_session_directory` or `allow_always` on an
+  outside-folder approval is bridged as `allow_session_directory`; a one-time allow stays `allow_once`.
 - Evaluator guard: `PolicyRuleMatcher.Matches` ignores an allow rule for `mcp` `list_tools` or `call`,
   `computer` `request_access` or `focus` unless the rule names both a resolved
   executable and a non-empty argv. Deny and ask rules keep wildcard semantics. Rules carry no
@@ -594,9 +603,10 @@ materializes its entries as run-scope allow rules on top of each run's durable
 without a new prompt; protected-path denials and Broker evaluation still decide
 every call. It creates no durable rule, never outlives its session or a host
 restart, is bounded by a 24-hour entry lifetime (the approval lifetime) and a per-session cap, and is
-cleared when the session is deleted. External-directory approvals keep the
-Broker session directory grant (plus the durable project rule when
-`allow_always` saved one) and write no entry. The fields the exact intent binds depend on the tool
+cleared when the session is deleted. External-directory approvals write no
+entry: `allow_once` authorizes only the exact call, while `allow_session_directory`
+and `allow_always` keep the Broker session directory grant (plus the durable
+project rule when `allow_always` saved one). The fields the exact intent binds depend on the tool
 class ([Remembered Approval](#remembered-approval)).
 Shell policy contexts and Host approval bindings carry the same selected runtime
 and literal invocation prefix/script. Executable resolution stays in execution.

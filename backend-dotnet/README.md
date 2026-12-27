@@ -98,7 +98,10 @@ re-approves it for scripts. The GUI presents a guarded
 confirmation and CLI `run`/`chat` use `--trust-workspace`. Full Access requires
 the GUI gate or CLI `--confirm-full-access`.
 
-Standard external structured access can create a session-scoped canonical
+Standard external structured access asks for `external_directory_required`:
+`allow_once` authorizes only the exact call with a single-use token and creates
+no folder grant, so another file in the same folder asks again;
+`allow_session_directory` or `allow_always` creates a session-scoped canonical
 folder grant for read/list/glob/grep/write/edit; terminal intent never consumes
 that grant. An external-directory approval can also be remembered with
 `allow_always`: the Broker builds a durable project-scope path pattern for the

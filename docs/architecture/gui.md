@@ -161,7 +161,11 @@ adopted only while the captured open generation remains current, and the final
 create checks that the submission still owns the visible session. A stale-session
 recovery may replace that snapshot only while the original session still owns the
 recovery; Stop also waits for the create to settle before reconciling an ambiguous
-create outcome.
+create outcome. Stopping a create that has no run id yet cancels only its transport
+token without advancing the run ownership generation, and that create's own
+settlement always releases the busy latch: a failed or cancelled create leaves the
+next send available. A recovered session rebinds the accepted draft to the recovered
+id, so the retry clears the sent text and attachments once acceptance lands.
 
 ## Context window popup
 
@@ -302,6 +306,11 @@ subject trims, to whatever width the other parts leave of the header's remaining
 `TranscriptTypography.ActivityFontSize`, which equals the message size; muted ink, not
 size, sets them apart. `ChatMessageItem.UpdateActivityGaps` gives each displayed prose
 slice 12px on the side where an activity row sits.
+
+A presented file row also carries a focusable `Open` action in a trailing auto column,
+named "Open <file> in preview". Clicking it and tapping the row header both open the
+read-only preview once (the header shortcut ignores inner buttons), so the deliverable
+action is reachable by keyboard and assistive technology.
 
 Consecutive completed `read` rows or `list` rows fold into their first row, which
 reads `Read 3 files` or `Listed 2 folders` instead of repeating one row per target.
@@ -814,7 +823,11 @@ workspace reference: the prompt names its relative path and the agent reads it w
 anything else. A file outside the workspace is first copied into
 `<workspace>\.ru\attachments` (`AttachmentStaging`, shared with the terminal; ignored by
 git through the folder's own `.gitignore`, at most 64 MiB, equal bytes reuse a copy), and
-removing its chip before Send deletes the copy. An image attached for a model that reads
+removing its chip before Send deletes the copy. The staging folder must be a plain
+directory inside the workspace: `AttachmentStaging` holds canonical handle-backed leases
+and rejects a junction or symlink component, or a reparse-point entry, before writing,
+pruning or deleting, so a redirected `.ru/attachments` cannot act outside the workspace.
+An image attached for a model that reads
 no images is sent by path too. Text that is not UTF-8 (nor UTF-16 with a byte-order mark)
 or holds a NUL byte is sent by path instead of being inlined as replacement characters
 (`TextAttachmentDecoder`). A new chat with no folder asks the Host for its
@@ -895,7 +908,10 @@ shortcuts sheet share; the composer still carries no permission control.
 global rules once and project rules per workspace the user has sessions in, keeps its
 rows when a read fails, and only removes rules. `ChatComposerViewModel` keeps an
 accepted send until its run starts, so a declined workspace-trust prompt returns the
-message to the composer instead of losing it. An empty chat centers the greeting and
+message to the composer instead of losing it; the returned send comes ahead of any
+text, files or inline links added while the card was open, merging text with a newline,
+keeping sent attachments first and shifting live reference spans, and the declined-send
+notice is shown. An empty chat centers the greeting and
 the composer as one group, the workspace chip above the composer; the first message docks
 the composer at the bottom with a transform-only slide, skipped when animations are off
 (`ChatView.ComposerPlacement.cs`). The empty chat links to Models &
@@ -1360,7 +1376,10 @@ or when the host is narrower than the reading column plus both gutters. Messages
 yet paged in from history have no tick until loaded. Scrolling, viewport re-sync, edge
 clipping, hover tapering and card clamping are covered directly by
 `MessageRailPresenterTests`; the control-layer checks stay on hit-test visibility, wheel
-wiring and the outside-the-list placement.
+wiring and the outside-the-list placement. The rail is also a tab stop: Up/Down select
+a message (Home/End jump to the ends), Enter or Space invokes it, Escape clears the
+preview, a focus ring marks focus, and a polite live region announces
+"<n> of <count>: <caption>".
 
 ## Conversation Session
 
@@ -1395,6 +1414,13 @@ The GUI's `ChatSessionPresentation` owns the active session identity, asynchrono
 open/load cancellation, run-monitor lifetime and once-per-turn completion.
 It keeps the latest session click authoritative; WinUI renders the transcript
 and retains/restores composer drafts through that owner.
+A refused switch (for example because the draft cannot be retained) leaves the
+outgoing workspace request, sidebar selection and sidebar state untouched:
+`OpenSessionAsync` reports acceptance, the requested workspace is committed only after
+acceptance, and the sidebar adopts the row when `SessionOpened` fires. The command
+palette and new-draft paths use the same gate. An image attachment preview re-checks
+its session id and open generation after the full-size read and does not open over a
+session opened while that read was pending.
 New GUI sessions without an explicitly selected workspace request a Host-owned
 scratch workspace; backend startup still uses the application root.
 Explicit selections, restored sessions and harness workspaces retain their paths.

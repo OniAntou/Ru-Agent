@@ -35,6 +35,17 @@ amended_by: ADR-0021 full access is literally full
 > open protected paths (`plan`, `standard`), so the protected-cwd ask still
 > decides there. The session-only exact intent is unchanged. The approval
 > prompt's wording is unchanged.
+>
+> Amended on 2026-12-27 (single-use contract): `allow_once` on an
+> external-directory ask is forwarded to the Broker as `allow_once` and
+> authorizes only the exact call the user approved; it creates no session
+> folder grant, so another file in the same folder asks again. Only an explicit
+> `allow_session_directory`, or `allow_always` on the external ask, issues the
+> session-scoped Broker folder grant (`allow_always` still saves the project
+> folder rule). Execution root selection honors the exact external target a
+> policy decision named (single-use approval or remembered folder rule) for
+> that call, so the approved call executes without a folder grant while a
+> sibling still asks.
 
 ## Context
 
@@ -78,8 +89,9 @@ never wider than the reviewed shape:
   `rule_saved: false`) instead of relying on clients to hide the choice. The
   in-process Session Approval Memory keeps the exact intent for plain allows
   and stores the bounded pattern only when `allow_always` actually saved a
-  durable rule; external-directory approvals keep the Broker folder grant and
-  write no ledger entry.
+  durable rule; external-directory approvals write no ledger entry, only
+  `allow_session_directory` or `allow_always` issues the Broker session folder
+  grant, and `allow_once` authorizes only the exact call.
 
 The interactive surfaces offer both folder decisions for an external ask
 (session grant and project remember); the CLI additionally stops hiding the
@@ -96,9 +108,10 @@ Permission lifetime changes: an external folder approval can now outlive the
 session and the host process for the same canonical workspace identity, and a
 terminal pattern can authorize later matching runs until the project rule is
 deleted. Deleting the rule (or the workspace identity changing) removes the
-grant. `allow_once` and `allow_session_directory` keep their existing scopes,
-single-use authorization and snapshot binding are unchanged, and no route,
-tool, or wire contract changed.
+grant. `allow_once` creates no folder grant and authorizes only the exact call;
+`allow_session_directory` (and `allow_always` on an external ask) keeps the
+session folder grant. Single-use authorization and snapshot binding are
+unchanged, and no route, tool, or wire contract changed.
 
 ## Verification
 
@@ -108,6 +121,10 @@ precedence. Host tests cover the derivations (terminal prefix, shell and
 flag-first exactness, one-time refusals, folder pattern derivation) and an
 end-to-end run: `allow_always` on an external ask saves one project rule, and a
 later session reads a different file in the same folder without a new
-approval. CLI and GUI contract tests keep the folder and remember choices on
+approval and without a session folder grant. Host endpoint tests also cover
+`allow_once` on an external ask leaving the Broker session directory-grant set
+empty and a sibling file asking again, and `allow_session_directory` granting
+the folder so the sibling does not ask. CLI and GUI contract tests keep the
+folder and remember choices on
 both surfaces. The applicable .NET matrix and tooling guards are recorded in
 operations/verification.md.

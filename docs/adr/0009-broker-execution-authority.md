@@ -124,6 +124,8 @@ the Host's in-process session approval ledger (exact `PolicyMatcher` fields,
 the next drive pass re-materializes the snapshot with run-scope allow rules
 and the gateway factory rebinds the Broker lease, so the same intent no
 longer asks again in that session — including later calls in the same run.
-External-directory approvals are excluded (the session directory grant is the
-whole authorization), and a host restart asks again. `allow_always`
+External-directory approvals are excluded from that ledger: `allow_once`
+authorizes only the exact call with a single-use token, while an explicit
+`allow_session_directory` (or `allow_always`) keeps the session directory
+grant; a host restart asks again. `allow_always`
 additionally still persists the durable project-scope rule.

@@ -49,6 +49,13 @@ While a prompt runs the server sends `session/update` notifications:
 - `tool_call` when a tool row first appears and `tool_call_update` when its state changes,
   with kind `read`, `search`, `edit`, `execute`, `fetch` or `other`.
 
+Held and steer-continued replies are read from their durable assistant-step payload when
+present, so a client that missed the transient narration still receives the text. Durable
+reply text and its narration row are paired by model step id (the narration activity id is
+derived from that step), not by adjacency: an interleaved narration from another step
+neither repeats the paired sentence nor suppresses a later reply with the same text. An
+audit-only or otherwise unreadable payload contributes no text and does not fail the prompt.
+
 When the Broker asks for approval the server sends `session/request_permission` with two
 options, `allow-once` and `reject-once`, and the reason in its `content`. When one tool row is
 waiting, the question uses that row's `toolCallId` and title. Only a selected `allow-once`

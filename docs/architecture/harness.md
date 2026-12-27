@@ -641,7 +641,11 @@ scope is flushed to `FileCheckpointRecorder` even when the call fails.
 The recorder keeps one row per root run and file: the earliest pre-image (encrypted
 with the workspace journal key, at most 4 MiB per file and 64 MiB per run) and the
 latest after-hash. A row is marked broken when its hashes stop chaining. Internal
-runs record nothing. A failed flush writes a gap row.
+runs record nothing. A failed flush writes a gap row. An observation carrying an
+earlier Order but flushed after a later one still contributes its pre-image: the
+recorder compares against the earliest stored first order and captures content when
+the incoming observation is earlier, so the store's earlier-order replacement keeps a
+usable pre-image for rewind.
 
 `SessionRewindService` plans a rewind from the runs created at or after the earliest
 removed run. It rewinds the chat, then restores through `FileCheckpointRestorer`,
@@ -1173,14 +1177,16 @@ instead of failing an already-terminal run, and the coordinator's failure
 transition returns that terminal state or rebases a lost version race the same
 way. A run whose row is gone is unregistered without a failure write. The
 model-step admission and tool-step record commits re-drive the pass as
-`run_changed_during_generation` when they lose their version race; any other lost
-race fails the run with `run_commit_conflict`, so no lost race needs the driver
-fallback. A suppressed step that already recorded its `model.step_started` closes it
-with an audit-only `model.step_completed` (`suppressed`) on the live run, so the
-durable step boundary is not left open: an open boundary withholds steer and
-subagent-inbox delivery. The final-reply steer check also asks whether the pending
-steer is deliverable, so a steer the run cannot read never turns every later reply
-into narration.
+`run_changed_during_generation` when they lose their version race, and so do the
+pre-refresh decisions (R1/R2/R3), repairable-recovery, context-overflow-recovery and
+provider-transient failure transitions: each closes a started step with an audit-only
+`model.step_completed` (`suppressed`) on the live run and leaves it runnable instead of
+escaping as a terminal `run_commit_conflict`. Any other lost race fails the run with
+`run_commit_conflict`, so no lost race needs the driver fallback. Because the durable
+step boundary treats an open start as in flight, the final-reply steer check ignores
+only the currently executing step's open start; an older orphan step start or an
+unmatched tool call still withholds a pending steer, so a steer the run cannot read
+never turns every later reply into narration.
 History acknowledgement uses the same persistence
 path when composition fails; a history-delivery failure also needs no provider or
 tool gateway to settle the run.

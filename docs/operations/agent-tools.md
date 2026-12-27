@@ -642,9 +642,11 @@ cleanup remain. API keys stay in credential storage. See
 [ADR 0017](../adr/0017-workspace-terminal-policy.md).
 
 An explicit absolute structured-file path outside the trusted root asks for
-`external_directory_required` under `standard`. Any approval of that request, including a one-time
-allow, records a session-scoped `CanonicalDirectoryIdentity` for structured descendants, because the
-Host sends `allow_session_directory` for any outside-folder approval. Approving with `allow_always` additionally saves
+`external_directory_required` under `standard`. `allow_once` authorizes exactly the call the user was
+shown with a single-use token: it creates no session folder grant, so another file in the same folder
+asks again. Choosing `allow_session_directory` (or `allow_always`) records a session-scoped
+`CanonicalDirectoryIdentity` for structured descendants of the target's own folder, so the same session
+reuses the grant on later calls. Approving with `allow_always` additionally saves
 the approved path's own folder (the path itself when it is a folder, otherwise its parent, and only when that folder exists) as a durable project-scope path pattern (`<folder>\**`) that covers the same
 structured tools and survives restarts and later sessions of the same workspace identity. A drive,
 volume or share root is never saved; its approval is only a one-time token with no folder grant. The evaluator honors a matched allow rule for external
@@ -867,8 +869,8 @@ through the `/tasks` command.
 
 A zero exit is `succeeded`; non-zero exit and start failure are
 `failed`; timeout is `timed_out`. Standard structured-file tools use the trusted
-root, a session-scoped canonical folder grant, or a remembered project folder
-pattern; Full Access uses an ephemeral
+root, a session-scoped canonical folder grant, a remembered project folder
+pattern, or the exact external target a single-use approval authorized; Full Access uses an ephemeral
 per-call external root. Every structured mutation binds a Broker-captured
 preimage and fails with `workspace_changed` on mismatch without writing.
 Existing targets are held against competing writes and rename-over; hash
@@ -1006,10 +1008,13 @@ requires its GUI confirmation or CLI `--confirm-full-access`. Host and UI only
 display the server-selected pending approval kind with one bounded message per
 reason code:
 
-- `external_directory_required` — Ru cần dùng thư mục ngoài project
-  trong đoạn chat này, cho đến khi ứng dụng đóng. The approval opens a
-  session-scoped directory grant in the Broker; the same session
-  re-uses the grant on subsequent calls, and new sessions ask again.
+- `external_directory_required` — Ru cần dùng một file/thư mục ngoài project.
+  `allow_once` chỉ cấp một token dùng một lần cho đúng lời gọi đã hỏi: không
+  tạo folder grant, nên file khác cùng thư mục vẫn hỏi lại. Chọn
+  `allow_session_directory` (hoặc `allow_always`) mới mở session-scoped
+  directory grant trong Broker cho các thư mục con của thư mục chứa target;
+  cùng session dùng lại grant cho các lời gọi sau, còn session mới vẫn hỏi lại.
+  `allow_always` lưu thêm rule dự án (`<folder>\**`) để các session sau không hỏi.
 - `terminal_external_cwd_requires_approval` — Lệnh sẽ chạy ở thư mục ngoài
   workspace. Approval authorizes this launch; choosing always additionally
   remembers the bounded command pattern (resolved executable plus at most two
@@ -1221,8 +1226,9 @@ the session, so a later matching call — including later in the same run —
 evaluates as allowed without another prompt. The ledger never widens the
 approval: protected-path denials (where the preset carries them) still apply,
 the Broker still decides every
-call, external-directory approvals keep the session directory grant (plus the
-durable rule) and write no entry, each
+call, external-directory approvals write no ledger entry: `allow_once` authorizes only that exact call,
+while `allow_session_directory` and `allow_always` keep the session directory grant (plus the
+durable rule for `allow_always`), each
 entry expires after 24 hours (the approval lifetime) under a per-session cap, and the memory dies
 with the session or a host restart. Ordering is
 `consume one-time approval under snapshot N

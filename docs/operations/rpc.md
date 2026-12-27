@@ -150,7 +150,10 @@ Details that are easy to get wrong:
   (`detached: 0` is a valid no-op, not an error).
 - `run.trust` — `approve` defaults to `false`, which sends `deny`.
 - `run.approve` — `decision` is one of `allow_once`, `allow_session_directory`,
-  `allow_always`, `deny`.
+  `allow_always`, `deny`. `allow_once` is single-use for the exact call (an
+  external-directory ask included); `allow_session_directory` (external folders
+  only) grants the target's folder for the session; `allow_always` authorizes
+  once and saves the bounded durable pattern.
 - `run.command` — `command` text is bounded to 8192 characters.
 - `images` on `run.start` and `run.steer` — file paths, never bytes, since one frame is
   1 MiB. The bridge reads each file when the request is sent, checks its type from its

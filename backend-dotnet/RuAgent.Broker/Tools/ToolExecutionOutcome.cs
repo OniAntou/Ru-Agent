@@ -16,6 +16,14 @@ public sealed record ToolExecutionContext(
 {
     internal Terminal.TerminalOutputDeltaHandler? TerminalOutput { get; init; }
     internal Terminal.CanonicalCommandIntent? AuthorizedTerminalIntent { get; init; }
+
+    /// <summary>
+    /// Exact canonical path of an external-workspace target the policy decision that
+    /// authorized this call named (a single-use approval or a remembered folder rule).
+    /// Execution root selection may widen to the target's own folder only when the
+    /// call's canonical target equals this value; null for every other call.
+    /// </summary>
+    internal string? AuthorizedExternalTarget { get; init; }
 }
 
 public sealed record ToolExecutionOutcome(

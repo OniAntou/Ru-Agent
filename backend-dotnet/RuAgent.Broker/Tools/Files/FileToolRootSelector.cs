@@ -9,31 +9,35 @@ internal static class FileToolRootSelector
         CanonicalPathResolver leaseResolver,
         string leaseRoot,
         IReadOnlyList<string> grantedDirectories,
-        string pathInput) =>
-        SelectRootCore(leaseResolver, leaseRoot, grantedDirectories, null, pathInput);
+        string pathInput,
+        string? authorizedExternalTarget = null) =>
+        SelectRootCore(leaseResolver, leaseRoot, grantedDirectories, null, pathInput, authorizedExternalTarget);
 
     internal static string SelectRoot(
         CanonicalPathResolver leaseResolver,
         string leaseRoot,
         IReadOnlyList<string> grantedDirectories,
         AgentPolicyProfile profile,
-        string pathInput) =>
-        SelectRootCore(leaseResolver, leaseRoot, grantedDirectories, profile, pathInput);
+        string pathInput,
+        string? authorizedExternalTarget = null) =>
+        SelectRootCore(leaseResolver, leaseRoot, grantedDirectories, profile, pathInput, authorizedExternalTarget);
 
     internal static string SelectRoot(
         CanonicalPathResolver leaseResolver,
         string leaseRoot,
         IReadOnlyList<string> grantedDirectories,
         string pathInput,
-        AgentPolicyProfile profile) =>
-        SelectRootCore(leaseResolver, leaseRoot, grantedDirectories, profile, pathInput);
+        AgentPolicyProfile profile,
+        string? authorizedExternalTarget = null) =>
+        SelectRootCore(leaseResolver, leaseRoot, grantedDirectories, profile, pathInput, authorizedExternalTarget);
 
     private static string SelectRootCore(
         CanonicalPathResolver leaseResolver,
         string leaseRoot,
         IReadOnlyList<string> grantedDirectories,
         AgentPolicyProfile? profile,
-        string pathInput)
+        string pathInput,
+        string? authorizedExternalTarget)
     {
         ArgumentNullException.ThrowIfNull(leaseResolver);
         ArgumentNullException.ThrowIfNull(grantedDirectories);
@@ -50,6 +54,21 @@ internal static class FileToolRootSelector
         }
 
         if (IsFullAccess(profile))
+        {
+            var ancestor = FindNearestExistingDirectory(canonical);
+            if (ancestor is not null)
+            {
+                return ancestor;
+            }
+        }
+
+        // A policy decision that named this exact external target (a single-use
+        // approval, or a durable folder rule whose pattern matched this path) authorizes
+        // the tool for this call. Without a session folder grant the adapter must still
+        // run from the target's own existing folder; the exact canonical comparison keeps
+        // the widening to the target the user's decision named, never a sibling.
+        if (authorizedExternalTarget is not null
+            && string.Equals(canonical, authorizedExternalTarget, StringComparison.OrdinalIgnoreCase))
         {
             var ancestor = FindNearestExistingDirectory(canonical);
             if (ancestor is not null)

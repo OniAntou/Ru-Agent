@@ -297,9 +297,10 @@ public sealed partial class AgentApprovalEndpointTests
             var approvalId = await WaitForApprovalIdAsync(client, runId, StateDeadline);
             Assert.NotNull(approvalId);
 
+            // An explicit folder-for-session choice still writes no durable project rule.
             using var approvalResponse = await client.PostAsJsonAsync(
                 $"/agent/v1/runs/{runId}/approvals/{approvalId}",
-                new { scope = "once", decision = "allow" });
+                new { command = "allow_session_directory" });
             Assert.Equal(HttpStatusCode.OK, approvalResponse.StatusCode);
             var approvalJson = await approvalResponse.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal("authorized", approvalJson.GetProperty("status").GetString());
@@ -348,7 +349,7 @@ public sealed partial class AgentApprovalEndpointTests
 
             using var approvalResponse = await client.PostAsJsonAsync(
                 $"/agent/v1/runs/{runId}/approvals/{approvalId}",
-                new { scope = "once", decision = "allow" });
+                new { command = "allow_session_directory" });
             Assert.Equal(HttpStatusCode.OK, approvalResponse.StatusCode);
 
             Assert.True(
@@ -401,7 +402,7 @@ public sealed partial class AgentApprovalEndpointTests
             Assert.NotNull(approvalId);
             using var approvalResponse = await client.PostAsJsonAsync(
                 $"/agent/v1/runs/{runId}/approvals/{approvalId}",
-                new { scope = "once", decision = "allow" });
+                new { command = "allow_session_directory" });
             Assert.Equal(HttpStatusCode.OK, approvalResponse.StatusCode);
             Assert.True(
                 await WaitForStatusAsync(client, runId, new HashSet<string>(StringComparer.Ordinal) { "completed", "failed" }, StateDeadline),
@@ -414,7 +415,7 @@ public sealed partial class AgentApprovalEndpointTests
             Assert.NotNull(otherApprovalId);
             using var otherApprovalResponse = await client.PostAsJsonAsync(
                 $"/agent/v1/runs/{otherRunId}/approvals/{otherApprovalId}",
-                new { scope = "once", decision = "allow" });
+                new { command = "allow_session_directory" });
             Assert.Equal(HttpStatusCode.OK, otherApprovalResponse.StatusCode);
             Assert.True(
                 await WaitForStatusAsync(client, otherRunId, new HashSet<string>(StringComparer.Ordinal) { "completed", "failed" }, StateDeadline),
@@ -456,7 +457,7 @@ public sealed partial class AgentApprovalEndpointTests
             var approvalId = await ReadLatestApprovalIdAsync(client, runId);
             using var approvalResponse = await client.PostAsJsonAsync(
                 $"/agent/v1/runs/{runId}/approvals/{approvalId}",
-                new { scope = "once", decision = "allow" });
+                new { command = "allow_session_directory" });
             Assert.Equal(HttpStatusCode.OK, approvalResponse.StatusCode);
             Assert.True(
                 await WaitForStatusAsync(client, runId, new HashSet<string>(StringComparer.Ordinal) { "completed", "failed" }, StateDeadline),
@@ -1107,9 +1108,15 @@ public sealed partial class AgentApprovalEndpointTests
                     new HashSet<string>(StringComparer.Ordinal) { "completed", "failed" },
                     StateDeadline),
                 "external allow_always run did not finish");
+            Assert.Equal("completed", await GetStatusAsync(client, runId));
+            var events1 = await ReadEventsAsync(client, runId);
+            var allowedOnce = Assert.Single(events1, item =>
+                item.GetProperty("event_type").GetString() == "tool.execution_completed");
+            Assert.Equal("ok", allowedOnce.GetProperty("safe_summary").GetString());
 
             // A different file in the same folder must not ask again, even in a
-            // new session: the remembered folder survives the session boundary.
+            // new session: the remembered folder rule survives the session boundary
+            // and the read must actually execute, not merely avoid an approval prompt.
             var otherSessionId = await CreateSessionAsync(client);
             var created2 = await CreateRunAndTrustAsync(client, otherSessionId, wsPath, "external always");
             var runId2 = created2.GetProperty("run_id").GetString()!;
@@ -1121,8 +1128,13 @@ public sealed partial class AgentApprovalEndpointTests
                     StateDeadline),
                 "second run did not finish");
             var events2 = await ReadEventsAsync(client, runId2);
+            var status2 = await GetStatusAsync(client, runId2);
+            Assert.True(status2 == "completed",
+                $"remembered folder rule run ended as {status2}; events: {string.Join(" | ", events2.Select(e => e.GetRawText()))}");
             Assert.DoesNotContain(events2, e => e.TryGetProperty("event_type", out var type) && type.GetString() == "approval.requested");
-            Assert.Equal(1, events2.Count(e => e.TryGetProperty("event_type", out var type) && type.GetString() == "tool.execution_completed"));
+            var rememberedRead = Assert.Single(events2, item =>
+                item.GetProperty("event_type").GetString() == "tool.execution_completed");
+            Assert.Equal("ok", rememberedRead.GetProperty("safe_summary").GetString());
         }
         finally
         {

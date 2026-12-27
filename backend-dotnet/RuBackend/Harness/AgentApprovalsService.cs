@@ -99,9 +99,10 @@ public sealed class AgentApprovalsService
         // These spellings are also accepted and normalize to those four:
         // allowonce/once, allowsessiondirectory, allowalways/always, reject,
         // `approved: true|false` and `decision: "allow"`. Nothing else is
-        // accepted; run/project/global are rejected outright below. Any allow also
-        // remembers the exact intent for the Agent session; only allow_always
-        // creates a durable project rule.
+        // accepted; run/project/global are rejected outright below. allow_once is
+        // single-use: it authorizes only the exact call the user was shown. Only an
+        // explicit allow_session_directory, or allow_always, creates a session folder
+        // grant for an external target; allow_always also saves the durable project rule.
         string? decisionRaw = null;
         string? commandRaw = null;
         if (body.HasValue && body.Value.ValueKind == JsonValueKind.Object)
@@ -385,13 +386,18 @@ public sealed class AgentApprovalsService
         }
 
         // The grant is issued only after the durable approval resolution is committed: a commit conflict must
-        // not consume a Broker authorization that the Host then reports as stale. The Broker command follows the
-        // pending kind, never the caller's wording: external folders become a session grant, everything else
-        // stays a one-time token. The remember plan comes back from this same consuming call, so the Host saves
-        // and remembers only what the Broker decided may be remembered.
-        var brokerCommand = externalDirectoryRequested
-            ? "allow_session_directory"
-            : isAllowAlways ? "allow_always" : "allow_once";
+        // not consume a Broker authorization that the Host then reports as stale. The caller's own choice
+        // decides the Broker command: allow_once stays a single-use token bound to this exact call. An explicit
+        // allow_session_directory grants the external target's folder for the Agent session, and allow_always
+        // on an external ask gets that same session folder grant while its remember plan saves the durable
+        // project rule. allow_always on any other ask keeps the durable remembered intent. The remember plan
+        // comes back from this same consuming call, so the Host saves and remembers only what the Broker
+        // decided may be remembered.
+        var brokerCommand = isAllowOnce
+            ? "allow_once"
+            : isAllowAlways && !externalDirectoryRequested
+                ? "allow_always"
+                : "allow_session_directory";
         bool bridged;
         string? brokerAuthorizationToken;
         RuAgent.Broker.Policy.ApprovalRememberPlan? rememberPlan;

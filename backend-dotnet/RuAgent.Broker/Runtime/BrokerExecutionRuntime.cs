@@ -20,6 +20,7 @@ public sealed partial class BrokerExecutionRuntime : IDisposable
     private readonly IReadOnlySet<string> _executableScopes;
     private readonly Func<AgentEnvelope, CancellationToken, Task<ToolResult>>? _authenticatedToolHandler;
     private readonly Func<AgentEnvelope, CanonicalCommandIntent, CancellationToken, TerminalOutputDeltaHandler?, Task<ToolResult>>? _authenticatedTerminalHandler;
+    private readonly Func<AgentEnvelope, string?, CancellationToken, Task<ToolResult>>? _authenticatedExternalTargetHandler;
     private readonly Func<string, SessionTaskRequest, JsonObject>? _sessionTasksHandler;
     private readonly Func<string, Task>? _sessionClosedHandler;
     private readonly Func<string, Task>? _sessionGrantsRevokedHandler;
@@ -74,14 +75,16 @@ public sealed partial class BrokerExecutionRuntime : IDisposable
         ApprovalTokenService? approvalTokenService = null,
         IReadOnlyList<string>? advertisedCapabilities = null,
         SemaphoreSlim? lifecycleGate = null,
-        RunToolCancellationRegistry? runCancellations = null)
+        RunToolCancellationRegistry? runCancellations = null,
+        Func<AgentEnvelope, string?, CancellationToken, Task<ToolResult>>? authenticatedExternalTargetHandler = null)
         : this(
             session,
             new ToolExecutionBackend(
                 executableScopes,
                 authenticatedToolHandler,
                 sessionTasksHandler,
-                sessionClosedHandler),
+                sessionClosedHandler,
+                AuthenticatedExternalTargetHandler: authenticatedExternalTargetHandler),
             pendingV2Store,
             approvalTokenService,
             advertisedCapabilities,
@@ -103,6 +106,7 @@ public sealed partial class BrokerExecutionRuntime : IDisposable
         _executableScopes = backend.ExecutableScopes;
         _authenticatedToolHandler = backend.AuthenticatedToolHandler;
         _authenticatedTerminalHandler = backend.AuthenticatedTerminalHandler;
+        _authenticatedExternalTargetHandler = backend.AuthenticatedExternalTargetHandler;
         _sessionTasksHandler = backend.SessionTasksHandler;
         _sessionClosedHandler = backend.SessionClosedHandler;
         _sessionGrantsRevokedHandler = backend.SessionGrantsRevokedHandler;
@@ -547,7 +551,8 @@ public sealed partial class BrokerExecutionRuntime : IDisposable
         Func<string, Task>? SessionClosedHandler,
         Func<string, Task>? SessionGrantsRevokedHandler = null,
         Func<AgentEnvelope, CanonicalCommandIntent, CancellationToken, TerminalOutputDeltaHandler?, Task<ToolResult>>? AuthenticatedTerminalHandler = null,
-        Func<string, string, Func<Task<RuAgent.Protocol.Subagents.SubagentApplyOutcome>>, Task<RuAgent.Protocol.Subagents.SubagentApplyOutcome>>? WithFileCheckpoints = null)
+        Func<string, string, Func<Task<RuAgent.Protocol.Subagents.SubagentApplyOutcome>>, Task<RuAgent.Protocol.Subagents.SubagentApplyOutcome>>? WithFileCheckpoints = null,
+        Func<AgentEnvelope, string?, CancellationToken, Task<ToolResult>>? AuthenticatedExternalTargetHandler = null)
     {
         public static ToolExecutionBackend From(ToolExecutionService tools)
         {
@@ -559,7 +564,9 @@ public sealed partial class BrokerExecutionRuntime : IDisposable
                 tools.RemoveSessionAsync,
                 tools.RevokeSessionGrantsAsync,
                 tools.ExecuteAuthenticatedV2Async,
-                tools.WithFileCheckpointsAsync);
+                tools.WithFileCheckpointsAsync,
+                (request, authorizedExternalTarget, cancellationToken) =>
+                    tools.ExecuteAuthenticatedV2Async(request, authorizedExternalTarget, cancellationToken));
         }
     }
 }

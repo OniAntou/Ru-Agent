@@ -363,14 +363,29 @@ public sealed partial class BrokerExecutionRuntime
                 null);
         }
 
-        return _authenticatedToolHandler is null
-            ? new ToolExecutePreparation(
+        if (_authenticatedToolHandler is null)
+        {
+            return new ToolExecutePreparation(
                 ToolExecutionReply.Error("broker_not_ready", "tool execution is not registered"),
-                null)
-            : new ToolExecutePreparation(null,
-                _authenticatedTerminalHandler is { } terminalHandler && authContext.TerminalIntent is { } intent
-                    ? (envelope, ct) => terminalHandler(envelope, intent, ct, output)
-                    : _authenticatedToolHandler);
+                null);
+        }
+
+        // A non-terminal call carries the exact external target its authorization named
+        // (a single-use approval, or a remembered folder rule whose pattern matched it).
+        // Execution root selection may widen to that target's own folder only for this
+        // call; otherwise an approved external file would fail as outside_workspace unless
+        // the session also held a folder grant. The terminal path already travels its full
+        // resolved CanonicalCommandIntent instead of raw arguments.
+        var authorizedExternalTarget = authContext.Target is { IsOutsideWorkspace: true } external
+            ? external.CanonicalPath
+            : null;
+        Func<AgentEnvelope, CancellationToken, Task<ToolResult>> handler =
+            _authenticatedTerminalHandler is { } terminalHandler && authContext.TerminalIntent is { } intent
+                ? (envelope, ct) => terminalHandler(envelope, intent, ct, output)
+                : _authenticatedExternalTargetHandler is { } externalTargetHandler
+                    ? (envelope, ct) => externalTargetHandler(envelope, authorizedExternalTarget, ct)
+                    : _authenticatedToolHandler;
+        return new ToolExecutePreparation(null, handler);
     }
 
     /// <summary>

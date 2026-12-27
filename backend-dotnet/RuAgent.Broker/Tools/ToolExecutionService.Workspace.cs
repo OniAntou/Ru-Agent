@@ -160,13 +160,15 @@ public sealed partial class ToolExecutionService
                     tools.MutationResolver,
                     tools.MutationResolver.CanonicalRoot,
                     grants,
-                    pathInput)
+                    pathInput,
+                    context.AuthorizedExternalTarget)
                 : FileToolRootSelector.SelectRoot(
                     tools.MutationResolver,
                     tools.MutationResolver.CanonicalRoot,
                     grants,
                     profile,
-                    pathInput);
+                    pathInput,
+                    context.AuthorizedExternalTarget);
             if (string.Equals(
                     selectedRoot,
                     tools.MutationResolver.CanonicalRoot,

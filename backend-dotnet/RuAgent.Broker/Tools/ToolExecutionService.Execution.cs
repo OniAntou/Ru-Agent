@@ -29,6 +29,15 @@ public sealed partial class ToolExecutionService
         CancellationToken cancellationToken) =>
         ExecuteAsync(request, cancellationToken);
 
+    /// <summary>
+    /// Executes an authorized non-terminal call together with the exact external target
+    /// the authorization decision named (null when the target is inside the workspace or
+    /// the tool has none). Execution root selection uses it only for that exact path.
+    /// </summary>
+    internal Task<ToolResult> ExecuteAuthenticatedV2Async(
+        AgentEnvelope request, string? authorizedExternalTarget, CancellationToken cancellationToken) =>
+        ExecuteAsync(request, cancellationToken, authorizedExternalTarget: authorizedExternalTarget);
+
     internal Task<ToolResult> ExecuteAuthenticatedV2Async(
         AgentEnvelope request, CanonicalCommandIntent intent, CancellationToken cancellationToken, TerminalOutputDeltaHandler? output = null) =>
         ExecuteAsync(request, cancellationToken, intent, output);
@@ -37,7 +46,8 @@ public sealed partial class ToolExecutionService
         AgentEnvelope request,
         CancellationToken cancellationToken,
         CanonicalCommandIntent? authorizedTerminalIntent = null,
-        TerminalOutputDeltaHandler? output = null)
+        TerminalOutputDeltaHandler? output = null,
+        string? authorizedExternalTarget = null)
     {
         // Two counters, one funnel: every tool entry point ends here, so a call is
         // counted once whatever route reached it. The read counter answers the
@@ -53,7 +63,7 @@ public sealed partial class ToolExecutionService
         }
 
         var result = await ExecuteCoreAsync(
-            request, cancellationToken, authorizedTerminalIntent, output).ConfigureAwait(false);
+            request, cancellationToken, authorizedTerminalIntent, output, authorizedExternalTarget).ConfigureAwait(false);
         BrokerTelemetry.RecordToolCall(toolId, result);
         return result;
     }
@@ -62,7 +72,8 @@ public sealed partial class ToolExecutionService
         AgentEnvelope request,
         CancellationToken cancellationToken,
         CanonicalCommandIntent? authorizedTerminalIntent = null,
-        TerminalOutputDeltaHandler? output = null)
+        TerminalOutputDeltaHandler? output = null,
+        string? authorizedExternalTarget = null)
     {
         var started = Stopwatch.StartNew();
         // Fail closed: authorization is bound to an authenticated v2 tool.execute
@@ -130,7 +141,7 @@ public sealed partial class ToolExecutionService
                 binding,
                 arguments,
                 ReadOptionalString(request.Payload, "run_id") ?? request.SessionId,
-                cancellationToken, authorizedTerminalIntent, output).ConfigureAwait(false);
+                cancellationToken, authorizedTerminalIntent, output, authorizedExternalTarget).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -234,7 +245,8 @@ public sealed partial class ToolExecutionService
         string runId,
         CancellationToken cancellationToken,
         CanonicalCommandIntent? authorizedTerminalIntent = null,
-        TerminalOutputDeltaHandler? output = null)
+        TerminalOutputDeltaHandler? output = null,
+        string? authorizedExternalTarget = null)
     {
         var started = Stopwatch.StartNew();
         try
@@ -282,6 +294,7 @@ public sealed partial class ToolExecutionService
         {
             AuthorizedTerminalIntent = authorizedTerminalIntent,
             TerminalOutput = output,
+            AuthorizedExternalTarget = authorizedExternalTarget,
         };
         ToolExecutionOutcome outcome;
         // Every change the guard makes during this call is recorded for session rewind; the

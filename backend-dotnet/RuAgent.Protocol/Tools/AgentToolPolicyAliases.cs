@@ -17,6 +17,7 @@ public static class AgentToolPolicyAliases
     private static readonly AgentToolPolicyAlias[] Rows =
     [
         new("files.list", "read", ToolOp: "list"),
+        new("files.list", "list"),
         new("files.glob", "glob"),
         new("files.glob", "read", ToolOp: "list"),
         new("files.search", "grep"),
@@ -33,6 +34,7 @@ public static class AgentToolPolicyAliases
         new("web.search", "web_search"),
         new("web.fetch", "web_fetch"),
         new("help.docs", "read", ToolOp: "help"),
+        new("help.docs", "help"),
     ];
 
     /// <summary>

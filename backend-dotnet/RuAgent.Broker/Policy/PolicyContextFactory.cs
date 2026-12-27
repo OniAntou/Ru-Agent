@@ -555,7 +555,7 @@ public sealed partial class PolicyContextFactory
             SessionId: _sessionId,
             WorkingDirectory: terminalWorkingDirectory,
             TerminalAnalysis: terminalAnalysis,
-            ToolOp: toolId is "read" or "write" or "mcp" ? ReadOpOf(toolId, arguments) : toolId is "computer" or "browser" ? OptionalText(arguments, "action") : null,
+            ToolOp: ToolOpFor(toolId, arguments),
             BashMode: toolId == "bash" ? OptionalText(arguments, "mode") : null,
             Background: background)
         {
@@ -831,8 +831,25 @@ public sealed partial class PolicyContextFactory
             && (string.Equals(op, "read_output", StringComparison.Ordinal)
                 || string.Equals(op, "kill", StringComparison.Ordinal)));
 
+    /// <summary>
+    /// The call's policy operation, derived from trusted resolution: the operation of the
+    /// single-purpose read/list/help tools (read_file arrives here as its "read" adapter family),
+    /// the op discriminator for write and mcp, and the action for computer/browser. Legacy rule
+    /// aliases (AgentToolPolicyAliases) match on this value. It is never read from model arguments
+    /// for read/list/help, whose schemas have no op discriminator.
+    /// </summary>
+    private static string? ToolOpFor(string toolId, JsonObject arguments) => toolId switch
+    {
+        "read" => "read",
+        "list" => "list",
+        "help" => "help",
+        "write" or "mcp" => ReadOpOf(toolId, arguments),
+        "computer" or "browser" => OptionalText(arguments, "action"),
+        _ => null,
+    };
+
     private static string? ReadOpOf(string toolId, JsonObject arguments) =>
-        toolId is "read" or "write" or "mcp" ? OptionalText(arguments, "op") : null;
+        toolId is "write" or "mcp" ? OptionalText(arguments, "op") : null;
 
     private static string? OptionalText(JsonObject arguments, string key)
     {

@@ -970,10 +970,15 @@ restores the reader's preferred width up to the cap. Restarting the app returns
 to 840 px. The user bubble, attachments and assistant column all bind to the
 same width; the composer, the prompt cards above it and the welcome hero follow it with a
 16 px gutter on each side.
-A drag of these handles or of the side panel's grip does one pass per frame over the
-rows in the viewport; the other realized rows follow when the drag ends, and rows
-realized later take the width then, so resize work follows the screen, not the
-session's length.
+A drag of these handles or of the side panel's grip previews live only when the visible
+rows are light: `TranscriptResizePolicy` sums their Markdown weight (characters, with
+fenced-code and inline-code backtick runs weighted above prose) and keeps ordinary short
+rows reflowing per frame. When the visible rows exceed the live budget, they keep their
+current width during the gesture while the handles, composer, side panel and reserved
+offset follow the pointer; the realized rows lay out once on release. A root resize uses
+the same budget and settles 140ms after the last size report, so a heavy window or
+workspace-sidebar drag stays responsive. Rows realized later take the current width, so
+resize work always follows the screen, not the session's length.
 Opening a process of more than 28 segments from its header shows the first 20
 with the closing answer, then adds 8 per timer tick (`ChatMessageItem.Reveal`,
 `ChatView.ProcessReveal`) into the same collection, so built rows are kept; rows a
@@ -1020,7 +1025,10 @@ checkbox is its marker (after the number in an ordered list), drawn in Segoe UI
 Symbol so the ticked box is not an emoji. A quote indents its rows 16px and
 `MarkdownBlock.QuoteBars.cs` draws one bar per quote on a canvas behind the text,
 placed from character positions after each layout; the bar is not part of the
-selectable text. Inline code is 1.5px under the surrounding text.
+selectable text. Inline code is 1.5px under the surrounding text. Code chips and quote
+bars are kept per rendered block row: while a reply streams, rows before the retained
+prefix keep their existing shapes and only the changed tail's chips/bars are rebuilt;
+a width change or a code-card layout toggle (wrap, fold, line numbers) redraws all rows.
 While a reply streams, the view renders it every 50ms and `ReplyTextPacer`
 reveals a fifth of the backlog per render, ending on a word, so provider bursts
 read as typing. The first text renders at full opacity with an 80ms lift; it
@@ -1028,7 +1036,10 @@ never fades from invisible, so the first token is readable on its first frame.
 Tool activity, steering, settle, reload and adoption flush the
 full text first; with Windows animations off each render shows all of it.
 `ReplyTextPacing` owns what is owed and when to render it; `ChatView` keeps only
-the timer and the render itself. A 33 ms StreamTextRefresh trial was measured
+the timer and the render itself. The hidden legacy full-text block binds
+`LegacyMarkdownText`, which is empty while chronological segments own the visible
+reply, so streaming does not parse and render the whole reply a second time in a
+collapsed control. A 33 ms StreamTextRefresh trial was measured
 and rejected, keeping 50 ms: at 500 characters per second it lowered the
 displayed lag from about 168 ms to 103 ms and gave 30 renders per second
 instead of 20, but render calls and measured render work rose by half (50k

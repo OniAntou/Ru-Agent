@@ -255,8 +255,12 @@ namespace RuApp.Views
 
         private void OnRootGridSizeChanged(object sender, SizeChangedEventArgs e)
         {
-            ApplyInputWidth();
+            bool deferTranscript = ShouldDeferTranscriptReflow();
+            if (deferTranscript) _rootResizeDeferring = true;
+            ApplyInputWidth(deferTranscriptLayout: deferTranscript);
             ApplyComposerPlacement();
+            if (deferTranscript) ScheduleDeferredTranscriptReflow();
+            else CancelDeferredTranscriptReflow();
         }
 
         private void OnChatViewLoaded(object sender, RoutedEventArgs e)

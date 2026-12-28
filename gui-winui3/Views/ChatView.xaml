@@ -647,7 +647,7 @@
                     </StackPanel>
                     </Border>
                     <controls:MarkdownBlock x:Name="AgentReplyTextBlock"
-                                            MarkdownText="{x:Bind Content, Mode=OneWay}"
+                                            MarkdownText="{x:Bind LegacyMarkdownText, Mode=OneWay}"
                                             IsStreaming="{x:Bind IsStreaming, Mode=OneWay}"
                                             AllowReplyWidgets="True"
                                             ChoicesOpen="{x:Bind ChoicesOpen, Mode=OneWay}"

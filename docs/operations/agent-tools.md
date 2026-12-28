@@ -18,7 +18,7 @@ declares in `~/.ru/mcp.json` are reached through one `mcp` tool (see
 
 ## Tool reference
 
-This table is the short index of the 32 model-visible definitions. A tool appears
+This table is the short index of the 37 model-visible definitions. A tool appears
 in a run only when its profile, role and pin make it available; the sections below
 own the exact authority, approval, paging and failure rules.
 
@@ -36,11 +36,12 @@ own the exact authority, approval, paging and failure rules.
 | `ask_user` | Ask the user the one question only they can answer; the run parks for the reply. | `question`; optional `options` |
 | `mcp` | List the user's MCP servers/tools or call one MCP tool. | `op` (`list_servers`, `list_tools`, `call`); optional `server`, `tool`, `arguments` |
 | `computer` | Operate desktop apps in the background: inspect, click, type, wait, batch; not for websites. | `action` plus action-specific fields |
-| `agent_spawn` | Delegate a focused task to a new child in a private workspace copy. | `task` plus role/model options where offered |
-| `agent_send` | Send a follow-up to an owned subagent. | `agent_id`, `message` |
-| `agent_wait` | Wait for owned children without polling model calls. | `agent_ids`; optional `timeout_ms` |
-| `agent_cancel` | Cancel an owned or earlier-turn detached child and its active execution. | `agent_id` |
-| `agent_apply` | Apply one subagent result's file changes through guarded mutations. | `agent_id`, `result_version` |
+| `agent_spawn` | Delegate a focused task to a new child; private workspace copy by default, or the parent workspace with `workspace=shared`; optional chat-unique `name`. | `task`; optional `workspace`, `name`, `model`, `provider_id`, `profile`, `context` |
+| `agent_send` | Message an owned child, or (v5) the lead or a sibling; accepts an id or a name. | `agent_id`, `message` |
+| `agent_wait` | Wait for owned children without polling model calls; accepts ids or names and wakes early for child mail. | `agent_ids`; optional `timeout_ms` |
+| `agent_cancel` | Cancel an owned or earlier-turn detached child and its active execution; accepts an id or a name. | `agent_id` |
+| `agent_apply` | Apply one subagent result's file changes through guarded mutations; accepts an id or a name. | `agent_id`, `result_version` |
+| `agent_list` | Read-only, paged view of owned children plus detached children of other turns in the chat (a child caller sees its creating root's family and those other chat-scoped detached children): names, states, usage, results, apply status, follow-ups, workspace and ownership; `next_cursor` is null on the last page. | optional `cursor`, `limit` |
 | `run_code` | Run bounded synchronous JavaScript that calls the tool SDK and returns selected JSON. | `code`; optional `timeout_ms` |
 | `apply_patch` | Apply a bounded unified diff to workspace files. | `patch` |
 | `read_file` | Read line-addressed text from one workspace file (up to 1,000 lines per call). | `path`; optional `start_line`, `line_count` |
@@ -56,6 +57,10 @@ own the exact authority, approval, paging and failure rules.
 | `browser` | Drive the locked-down browser: open, snapshots, click/type, evaluate, screenshots, batch. | `action` plus action-specific fields |
 | `goal` | Set, complete or clear the one durable session goal. | `action` (`set`, `complete`, `clear`); `objective` for `set` |
 | `present` | Show the user a workspace file as a presented artifact. | `path`; optional `description` |
+| `team_task_create` | Create an unowned pending task on the chat's shared task board (idempotent per tool call). | `subject`; optional `description`, `blocked_by`, `write_scopes`, `required_access` |
+| `team_task_list` | List active shared tasks with revision, owner, blockers, readiness and advisory scope warnings; returns `{tasks, total, next_cursor}` with `next_cursor` null on the last page and `total` counted before paging. | optional `status`, `owner` (id, name or `lead`), `unowned`, `ready`, `cursor`, `limit` |
+| `team_task_get` | Read one shared task's latest snapshot. | `task_id` |
+| `team_task_update` | Compare-and-set a shared task: claim, release, edit, set dependencies, complete, reopen, reassign or delete. | `task_id`, `expected_revision`, `change`; optional `subject`, `description`, `blocked_by`, `write_scopes`, `owner` |
 
 ### Reading bundled documentation with `help`
 
@@ -81,16 +86,29 @@ Example calls: `{"query":"approval reasons"}`,
 
 ## Coding profiles
 
-New runs use `coding_v3` (32 definitions): the coding tools plus `apply_patch`
-and `run_code` ([ADR 0043](../adr/0043-single-default-coding-profile.md)). Runs
-already pinned to `coding_v2` (30) keep it; `patch_v2` and `coding_code_v1` are
-retired. Changing the Host setting does not alter an existing run. Set
-`RU_AGENT_TOOL_PROFILE=coding_v2|coding_v3` in a dedicated Host process to choose
-the profile for new runs. Persisted provider selections must
+New runs use `coding_v5` (37 definitions): the `coding_v4` inventory plus read-only
+`agent_list` and child-to-lead/sibling messaging ([ADR 0043](../adr/0043-single-default-coding-profile.md),
+[ADR 0075](../adr/0075-level-2-subagent-flexibility.md)). `coding_v4` (36) is the
+previous supported profile: it added the four shared task-board tools
+(`team_task_create`, `team_task_list`, `team_task_get`, `team_task_update`) to the
+`coding_v3` inventory. `coding_v3` (32) and the minimal `coding_v2` (30) stay supported
+for pinned runs. `patch_v2` and `coding_code_v1` are retired. Runs already pinned to an
+older inventory keep it, so an existing run never gains `team_task_*`, `agent_list` or
+child messaging. Changing the Host setting does not alter an existing run. Set
+`RU_AGENT_TOOL_PROFILE=coding_v2|coding_v3|coding_v4|coding_v5` in a dedicated Host
+process to choose the profile for new runs. Persisted provider selections must
 include a valid profile pin: a missing pin fails as `tool_profile_required`, and
 an explicit retired or unknown profile fails as `tool_profile_invalid`. Run
 status reports the actual `tool_profile`. A profile changes tool presentation,
 never permissions.
+
+- **`coding_v5`** (current): adds `agent_list` (ordinal 17; `run_code` moves to 18 and
+  `apply_patch` to 19) and lets children `agent_send` the lead or a sibling and list their
+  family; `agent_spawn`, `agent_wait`, `agent_cancel` and `agent_apply` stay root-only.
+- **`coding_v4`** (previous): keeps `agent_send` and `team_task_*` for the root, has **no**
+  `agent_list`; a v4 child receives **no** `agent_*` collaboration tool at all (no
+  `agent_send`, no `agent_list`).
+- **`coding_v3` / `coding_v2`**: neither the task board nor `agent_list`.
 
 Use `write_file` to create, `edit_file` with an `edits` array to modify an existing
 file atomically, or `apply_patch` for unified diffs across several files. Keep
@@ -110,8 +128,10 @@ Do not reinterpret line cursors as byte offsets. Both surfaces preserve Unicode.
 
 ### Programmatic coding calls
 
-`coding_v3` adds `run_code` and unified patches to the explicit coding
-surface. Supply a synchronous JavaScript function body in `code`, for example:
+The profiles from `coding_v3` on include `run_code` and unified patches in the explicit
+coding surface; a coding child may also call `run_code` in its workspace under the same
+role allowlist and policy ceiling (ADR 0075). Supply a synchronous JavaScript function
+body in `code`, for example:
 
 ```javascript
 const page = tools.read_file({path: 'src/example.cs', start_line: 1, line_count: 100});
@@ -163,6 +183,40 @@ always receives selected results without the trace, including when the response
 would fit. Filtering cannot hide failed required checks, and a nested structured
 source edit requires a later declared check (ADR 0039). See [ADR 0028](../adr/0028-bounded-programmatic-coding-tools.md).
 
+### Shared task board
+
+`coding_v4` and the current `coding_v5` also carry the four `team_task_*` tools for the
+chat's durable shared task board ([Shared task board](subagents.md#shared-task-board),
+[ADR 0075](../adr/0075-level-2-subagent-flexibility.md)). Both the root and its coding or
+review children receive them; runs pinned to `coding_v3`, `coding_v2` or earlier never do. `team_task_create` is idempotent per tool call, every
+`team_task_update` carries `expected_revision`, and the Host validates the dependency graph,
+owner-or-Lead authorization, role-aware `workspace_write` access and advisory write-scope
+overlap on each mutation. The tools are admitted as native subagent controls through the
+same exact callback as `agent_*`; the Host owns the task table, so no Broker executor
+runs them. Task state is coordination metadata only: it never grants execution authority,
+wakes an agent, applies a result or counts as verification evidence. See
+[Shared task board](subagents.md#shared-task-board). The user reads the same board through
+`GET /agent/v1/runs/{runId}/subagents/tasks` and the
+WinUI **Shared work** panel; `run_state` carries no task count.
+
+### Subagent collaboration: names, `agent_list` and messaging
+
+`coding_v5` adds read-only `agent_list` (schema `{cursor, limit}`, no required arguments;
+output `{root_run_id, root_status, total, next_cursor, agents}` with the full `SubagentSummary`
+rows and `next_cursor: null` on the last page) and direction-neutral `agent_send`. A root or child can address an agent by its id or
+its chat-unique immutable `name` (`agent_spawn.name`, lowercase `^[a-z][a-z0-9-]{0,31}$`;
+omitted names become `agent-1`, `agent-2`, …; `lead`, `root` and `tasks` are reserved and a name is
+resolved to an id before authorization). `agent_send` lets a child message the lead
+(`agent_id` `lead`, `root` or its creating root's run id) or a sibling in the same chat; the
+sender is inferred from the live caller. Child-to-lead mail lands in the chat's lead inbox and
+is delivered only to a live root at its next step boundary as typed `subagent_lead_messages`
+JSON; it never starts a run or turn. `agent_wait` wakes early for pending lead mail and reports
+`pending_lead_messages` without consuming it. A self-send fails `subagent_self_send_denied`; a
+child's `agent_spawn`/`agent_wait`/`agent_cancel` fails `subagent_depth_denied`. See
+[Names and addressing](subagents.md#names-and-addressing),
+[agent_list](subagents.md#agent_list) and
+[Messaging and the lead inbox](subagents.md#messaging-and-the-lead-inbox).
+
 ## Incomplete outcomes and model context
 
 A final reply beginning `[BLOCKED]` reports an incomplete/partial outcome. The
@@ -191,14 +245,15 @@ Coding tools: `read`, `read_file`, `list`, `help`, `grep`, `glob`,
 `powershell`, `run_process`, `terminal_read`, `terminal_stop`,
 `web_search` and `web_fetch`. Profile and availability filters apply below.
 
-The Protocol catalog contains 32 definitions; the Broker has 30 executable
-bindings because `ask_user` and `advisor` are intercepted by the Host. Run-pinned inventories
-contain 32 definitions in `coding_v3` and 30 in `coding_v2`,
+The Protocol catalog contains 37 definitions; the Broker has 35 executable
+bindings because `ask_user` and `advisor` are intercepted by the Host (the four
+`team_task_*` tools are Host-orchestrated metadata admitted as native controls). Run-pinned
+inventories contain 37 definitions in `coding_v5`, 36 in `coding_v4`, 32 in `coding_v3` and 30 in `coding_v2`,
 before availability/role filtering. There is no selectable
 legacy profile. The model-facing file mutation and terminal tools are
 `write_file`, `edit_file`, `file_delete`, `file_restore`, `powershell`,
 `run_process`, `terminal_read` and `terminal_stop`; `apply_patch` and `run_code`
-are available in `coding_v3`. Internal adapter reuse does not expose a
+are available in `coding_v3`, `coding_v4` and `coding_v5`. Internal adapter reuse does not expose a
 retired tool identity. Persisted deny/ask matchers for old tool families remain
 effective for policy preservation, but do not restore those tools as callable
 identities. Profiles do not widen authority. `read` takes `path` with
@@ -409,17 +464,19 @@ they do not make a retired public identity executable.
 | `glob`, `grep`, `list` | always advertised | `plan`: trusted-workspace read auto, external ask; `standard`: trusted/session-granted read auto, external ask; `full_access`: external structured read auto, protected paths allowed |
 | `read` | always advertised | same canonical read matrix; `read` carries no `op` discriminator. An image read also needs the run's pinned model to accept image input, otherwise `image_unsupported_by_model` |
 | `write_file`, `edit_file`, `file_delete`, `file_restore` | present in supported coding profiles | `plan`: mutation deny; `standard`: trusted-workspace mutation auto, external structured ask; `full_access`: external structured mutation auto, protected paths allowed; preimage mismatch returns `workspace_changed` |
-| `apply_patch` | `coding_v3` | workspace-scoped unified patches, including renames (checked as a delete plus a create); all targets are checked under the same policy, approval is one-time, and patch rollback preserves intervening edits |
+| `apply_patch` | `coding_v3`, `coding_v4`, `coding_v5` | workspace-scoped unified patches, including renames (checked as a delete plus a create); all targets are checked under the same policy, approval is one-time, and patch rollback preserves intervening edits |
+| `agent_spawn`, `agent_send`, `agent_wait`, `agent_cancel`, `agent_apply`, `agent_list` | `agent_spawn`/`agent_wait`/`agent_cancel`/`agent_apply` root-only; `agent_send` root in every supported profile (`coding_v2`–`coding_v5`), plus children in `coding_v5`; `agent_list` root and children in `coding_v5` only | Host-orchestrated native controls through the call-bound callback; names resolve to ids before authorization and sender is inferred from the live caller. `agent_list` is read-only and paged; child-to-lead mail uses the chat inbox and never starts a turn. See [Messaging and the lead inbox](subagents.md#messaging-and-the-lead-inbox) |
+| `team_task_create`, `team_task_list`, `team_task_get`, `team_task_update` | `coding_v4`, `coding_v5`, roots and both child roles | Host-orchestrated metadata through the native subagent control callback; the Broker admits policy and callback binding, the Host owns the session-scoped task table. Tasks are limited to 200-character subjects, 16,384-character descriptions, 64 dependencies and 64 advisory write scopes; CAS revisions and a validated DAG guard every update. Task state never grants permission, wakes an agent, applies a result or counts as verification evidence. See [Shared task board](subagents.md#shared-task-board) |
 | `powershell`, `run_process` | present in supported coding profiles | `plan`: deny; `standard`: workspace cwd executable/shell auto, external cwd asks; explicit ask/deny and long foreground rules apply; `full_access`: arbitrary current-Windows-user terminal auto. Children run as the current user without an OS filesystem/network sandbox. Obsolete sandbox arguments are rejected. Output, timeout, cancellation and process-tree bounds apply. |
 | `terminal_read`, `terminal_stop` | present in supported coding profiles | read retained terminal output or stop a running task by its opaque execution ID; session ownership and existing approval rules apply |
 | `web_search`, `web_fetch` | advertised when managed Web is enabled | automatic in canonical `plan`/`standard`/`full_access`, bounded, sanitized, explicitly untrusted; an explicit ask rule may still return `web_approval_required`; the primary engine races the fixed free fallbacks and the first usable result answers (a user-chosen search API answers alone, and a rejected key or spent quota falls back to the free engines with a `fallback` notice), every engine's failure is bounded rather than silently empty, and redirect targets are revalidated |
 | `help` | always advertised | offline, workspace-independent, approval-free search over five embedded documents; never reads workspace files |
 | `skill` (workspace SKILL.md body) | always advertised (`system.read`) | loads one name + description-listed body as untrusted prompt guidance; grants nothing |
 | `ask_user` | always advertised (`user.input`) | Host-intercepted: the Broker never receives the call. Parks the run in `WaitingUser` with a durable `input.requested` event; the client answers through `POST /agent/v1/runs/{runId}/inputs/{inputId}`, a replayed or foreign id fails as `input_stale`, and the answer completes the parked call durably before the run resumes |
-| `advisor` (optional `model`, `effort`) | advertised only to a root run pinned with the advisor marker; never to subagents | Host-intercepted: the Broker never receives the call. One tool-less request to the pinned advisor model with the run quoted as a transcript; the advice is an ordinary read-only receipt, and every failure is a named `advisor_*` result the run continues past. See [Advisor](#advisor) |
-| `mcp` (`op=list_servers`, `list_tools`, `call`) | advertised while `~/.ru/mcp.json` declares an enabled server; never to subagents | `list_servers` reads the user's file and is automatic; `list_tools` and `call` start or call a server and take the `ExternalTerminal` decision: `plan` deny, `standard` ask (`mcp_call_requires_approval`), `full_access` automatic; "Always allow" remembers one server and op/tool (`call` with its tool name, or `list_tools`), never a whole server or another op; the card names the server and tool. See [MCP servers](#mcp-servers) |
-| `computer` (`action=list`, `request_access`, `focus`, `screenshot`, `zoom`, `inspect`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value`, `perform`, `wait`, `batch`, `clipboard_read`, `clipboard_write`; `mode=foreground` or `background`) | advertised only to a root run that pinned computer use, which needs image input; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `request_access` takes the `ExternalTerminal` decision: `standard` ask (`computer_access_requires_approval`), `full_access` automatic; other actions are allowed by policy and checked against the session's app grants when they run; `clipboard_read` asks (`computer_clipboard_read_requires_approval`) until an "Always allow" rule names it; screenshots show the whole monitor in every preset. Protected apps are refused in every preset (`computer_app_protected`). See [Computer use](#computer-use) |
-| `browser` (`action=open`, `navigate`, `back`, `forward`, `reload`, `snapshot`, `find`, `screenshot`, `click`, `hover`, `type`, `fill`, `select`, `press`, `scroll`, `dialog`, `eval`, `wait`, `console`, `network`, `tabs`, `new_tab`, `switch_tab`, `close_tab`, `upload`, `close`, `batch`) | advertised to a root run that pinned the built-in browser marker; never to subagents or `run_code` | every action is a mutation, so `plan` denies all of them; `open` and later actions take the `WorkspaceTerminal` decision (`standard` and `full_access` allow); actions other than `open` fail closed with `browser_not_open` until this session opened a page; `upload` asks on every call (`browser_upload_requires_approval`). Chromium family over CDP, Firefox over WebDriver BiDi; `RU_BROWSER_EXE` pins one. See [Browser](#browser) |
+| `advisor` (optional `model`, `effort`) | advertised to a run pinned with the advisor marker whose role allows it: roots and coding children (ADR 0047 amended); never to review children | Host-intercepted: the Broker never receives the call. One tool-less request to the pinned advisor model with the run quoted as a transcript; the advice is an ordinary read-only receipt, and every failure is a named `advisor_*` result the run continues past. A coding child consults only the inherited pinned advisor and cannot pass `model`/`effort`. See [Advisor](#advisor) |
+| `mcp` (`op=list_servers`, `list_tools`, `call`) | advertised while `~/.ru/mcp.json` declares an enabled server; roots and coding children, never review children | `list_servers` reads the user's file and is automatic; `list_tools` and `call` start or call a server and take the `ExternalTerminal` decision: `plan` deny, `standard` ask (`mcp_call_requires_approval`), `full_access` automatic; "Always allow" remembers one server and op/tool (`call` with its tool name, or `list_tools`), never a whole server or another op; the card names the server and tool. See [MCP servers](#mcp-servers) |
+| `computer` (`action=list`, `request_access`, `focus`, `screenshot`, `zoom`, `inspect`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `set_value`, `perform`, `wait`, `batch`, `clipboard_read`, `clipboard_write`; `mode=foreground` or `background`) | advertised to a run that pinned computer use (which needs image input) whose role allows it: roots and coding children (ADR 0031 amended); never to review children or `run_code` programs | every action is a mutation, so `plan` denies all of them; `request_access` takes the `ExternalTerminal` decision: `standard` ask (`computer_access_requires_approval`), `full_access` automatic; other actions are allowed by policy and checked against the session's app grants when they run; `clipboard_read` asks (`computer_clipboard_read_requires_approval`) until an "Always allow" rule names it; screenshots show the whole monitor in every preset. Protected apps are refused in every preset (`computer_app_protected`). See [Computer use](#computer-use) |
+| `browser` (`action=open`, `navigate`, `back`, `forward`, `reload`, `snapshot`, `find`, `screenshot`, `click`, `hover`, `type`, `fill`, `select`, `press`, `scroll`, `dialog`, `eval`, `wait`, `console`, `network`, `tabs`, `new_tab`, `switch_tab`, `close_tab`, `upload`, `close`, `batch`) | advertised to a run that pinned the built-in browser marker whose role allows it: roots and coding children (ADR 0055 amended); never to review children or `run_code` programs | every action is a mutation, so `plan` denies all of them; `open` and later actions take the `WorkspaceTerminal` decision (`standard` and `full_access` allow); actions other than `open` fail closed with `browser_not_open` until this session opened a page; `upload` asks on every call (`browser_upload_requires_approval`). Chromium family over CDP, Firefox over WebDriver BiDi; `RU_BROWSER_EXE` pins one. See [Browser](#browser) |
 | connector libraries | not advertised | experimental/unwired |
 
 Large structured tool results are projected into bounded prompt references while
@@ -660,7 +717,7 @@ plus user-added `RU_PROTECTED_PATHS` entries) are denied in `plan` and
 hard-link checks stay active. An ambiguous
 mutation reaches the model as a failed result with `sideEffectsPossible`.
 
-`apply_patch` is advertised only by `coding_v3`. Internal
+`apply_patch` is advertised only by `coding_v3`, `coding_v4` and `coding_v5`. Internal
 adapter names do not create additional public model capabilities.
 
 ## Model-first selection and native batches
@@ -1082,7 +1139,7 @@ listing from globbing (`List`, `Glob`), tool docs (`Docs`), terminal follow-ups
 (`Output` for `terminal_read`, `Stop` for `terminal_stop`), the `Browser` among web rows,
 `Search files` for a `grep` over `files` or `count` (whose `count` then names
 files, not matches), and names the tools that keep the `status` kind (`Question` for `ask_user`, `Spawn subagent`,
-`Message subagent`, `Wait for subagent`, `Cancel subagent`, `Apply subagent`). A `grep` row's
+`Message subagent`, `Wait for subagent`, `Cancel subagent`, `Apply subagent`, `List subagents`, `Create task`, `List tasks`, `Read task`, `Update task`). A `grep` row's
 `detail` is the workspace-relative scope it searched and a `glob` row's is its pattern, each
 only when it is plain path text; a subagent wait's `count` is how many subagents it covers.
 Replay re-projects rows from recorded proposals (stored already redacted) and passes every
@@ -1571,7 +1628,7 @@ under the pointer or in front changed during a click or while typing),
 (focus found no window, or Windows kept another window in front), `computer_busy` (another run holds the desktop until it
 ends or is idle for two minutes), `computer_desktop_unavailable` (locked or secure desktop),
 `computer_stop_unavailable` (the stop hotkey could not be registered),
-`computer_stopped_by_user`, `computer_root_run_required` (a subagent or program),
+`computer_stopped_by_user`, `computer_root_run_required` (a `run_code` program; coding children call it directly under their role allowlist),
 `computer_window_not_visible` (inspect found the app minimized, covered or off every monitor),
 `computer_inspect_timeout`, `computer_inspect_failed`, `computer_launch_refused`,
 `computer_background_unsupported`, `computer_background_failed` (the control refused, for example
@@ -1603,7 +1660,8 @@ Chromium or Arc) and drives it over the Chrome DevTools Protocol, or launches Mo
 without an external MCP browser server. The Chromium family is preferred when several browsers
 are installed; `RU_BROWSER_EXE` pins one browser explicitly. The tool is advertised to a new
 root run that pinned the built-in marker; a run pinned before the marker never sees it, and
-subagents and `run_code` never receive it.
+review children and `run_code` programs never receive it; coding children may use it under the
+same role allowlist and parent policy ceiling.
 
 - `open` starts the browser with an ephemeral `--user-data-dir` under
   `%LOCALAPPDATA%\Ru\browser` (Chromium family) or `-profile` under the same root (Firefox) and,
@@ -1760,7 +1818,9 @@ run Stop, the provider timeout and three attempts for transient failures on the 
 
 `model` and `effort` are accepted only when the run's own user prompt names them, the rule
 child models use; a model resolves only to an exact catalog id of a signed-in provider.
-The call must be alone in its step. Children never consult. The Host never re-sends a
+The call must be alone in its step. Review children never consult; a coding child may consult
+only the inherited pinned advisor and cannot name a `model` or `effort` from its model-authored
+brief. The Host never re-sends a
 consultation: a run restarted mid-consultation goes through ordinary run recovery, and an
 advisor call in a resumed batch returns `advisor_interrupted`, after which one identical
 retry is allowed. Named results:

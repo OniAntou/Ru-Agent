@@ -35,6 +35,9 @@ public sealed class SubagentContinuationTests
         Assert.Equal("subagent_result_pending", error.Code);
         Assert.Null(await events.GetRunAsync(next.Run.RunId, default));
         Assert.Single(await agents.ReadPendingMessagesAsync(root.Run.RunId, "agent_one", default));
+        // A result still being sealed leaves the follow-up pending (retryable), not failed.
+        Assert.Equal(new SubagentMessageStatus(1, 0, 0),
+            await agents.GetMessageStatusAsync(root.Run.RunId, "agent_one", default));
         await new SqliteSubagentResultStore(fixture.Options, fixture.PayloadStore).PublishFailureAsync(root.Run.RunId,
             "agent_one", child.Run.RunId, "subagent_snapshot_changed", default);
         Assert.Equal(next.Run.RunId, (await agents.CreateContinuationAsync(root.Run.RunId, "agent_one", child.Run.RunId, next, default))!.Run.RunId);

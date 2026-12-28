@@ -15,7 +15,7 @@ public sealed partial class BrokerExecutionRuntime
     /// <summary>In-process Host seam. No model-visible envelope can bind authority.</summary>
     public async Task BindDelegationAsync(string parentRunId, string childRunId, SubagentRole role, CancellationToken ct,
         SubagentParentPolicyIdentity? expectedParentPolicy = null, BrokerPolicySnapshotWire? parentCeiling = null,
-        bool detached = false)
+        bool detached = false, bool sharedWorkspace = false)
     {
         await _lifecycleGate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -44,13 +44,18 @@ public sealed partial class BrokerExecutionRuntime
                 || (ceiling?.Sha256 ?? parent.SnapshotHash) != expectedParentPolicy.Sha256))
                 throw new AgentProtocolException("subagent_delegation_stale");
             var sameRoot = string.Equals(parent.CanonicalRoot, child.CanonicalRoot, StringComparison.OrdinalIgnoreCase);
+            if (sharedWorkspace && (role != SubagentRole.Coding || !sameRoot
+                || child.SnapshotVersion != parent.SnapshotVersion || child.SnapshotHash != parent.SnapshotHash))
+                throw new AgentProtocolException("subagent_workspace_invalid");
             if (role == SubagentRole.Review && !sameRoot
-                || role == SubagentRole.Coding && (sameRoot || DelegationPolicyEvaluator.Inside(child.CanonicalRoot, parent.CanonicalRoot)))
+                || role == SubagentRole.Coding && (sharedWorkspace ? !sameRoot
+                    : sameRoot || DelegationPolicyEvaluator.Inside(child.CanonicalRoot, parent.CanonicalRoot)))
                 throw new AgentProtocolException("subagent_workspace_invalid");
             var scope = new DelegatedExecutionScope(parentRunId, childRunId, parent.SessionId, child.SessionId,
                 parent.CanonicalRoot, child.CanonicalRoot, ceiling?.Version ?? parent.SnapshotVersion,
                 ceiling?.Sha256 ?? parent.SnapshotHash, role, ceiling)
-                { ParentLifetime = parent.Lifetime, ChildLifetime = child.Lifetime, Detached = detached };
+                { ParentLifetime = parent.Lifetime, ChildLifetime = child.Lifetime, Detached = detached,
+                  SharedWorkspace = sharedWorkspace };
             // A detached child bound to a live parent (also after a Host restart, when nothing
             // was retained at spawn) must outlive that parent's close.
             if (detached && live && !_delegations.ContainsKey(childRunId)) RetainDetachedParentCore(parentRunId, parent);

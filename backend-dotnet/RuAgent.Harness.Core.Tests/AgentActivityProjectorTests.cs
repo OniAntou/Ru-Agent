@@ -817,6 +817,11 @@ public sealed partial class AgentActivityProjectorTests
     [InlineData("agent_wait", "Wait for subagent")]
     [InlineData("agent_cancel", "Cancel subagent")]
     [InlineData("agent_apply", "Apply subagent")]
+    [InlineData("agent_list", "List subagents")]
+    [InlineData("team_task_create", "Create task")]
+    [InlineData("team_task_list", "List tasks")]
+    [InlineData("team_task_get", "Read task")]
+    [InlineData("team_task_update", "Update task")]
     public void ProjectTool_names_the_subagent_tools(string toolId, string display)
     {
         var activity = AgentActivityProjector.ProjectTool(

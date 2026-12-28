@@ -15,7 +15,7 @@ public static class ChatCommandCatalog
         new("/customize", "Open Skills, Plugins and Instructions", "/customize [skills|plugins|instructions]"),
         new("/new", "Start a new session", "/new"),
         new("/sessions", "Browse saved sessions and reopen by id", "/sessions [query|id:<session-id>]"),
-        new("/subagents", "View child tasks and results", "/subagents [run-id] [agent result [version]]"),
+        new("/subagents", "View child tasks and results", "/subagents [run-id] [agent-id-or-name result [version]]"),
         new("/goal", "Show the session goal; ask Ru to set or clear it", "/goal"),
         new("/help", "Show every command", "/help"),
         new("/update", "Check or install a Ru update", "/update [--yes] [--channel stable|preview]"),

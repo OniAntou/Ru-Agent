@@ -33,7 +33,7 @@ public sealed class AgentToolDefinition
 public static partial class AgentToolDefinitionCatalog
 {
     public const string CurrentVersion = "1.0.0";
-    public const int MaximumModelTools = 32;
+    public const int MaximumModelTools = 40;
     // Shared by every file-path tool description; part of each description's hashed text.
     internal const string FilePathGuidance = " Use a workspace-relative path such as `src\\App.cs`; preserve a user-supplied absolute path only inside a directory granted for this session.";
 

@@ -61,7 +61,7 @@ public sealed class BrowserHostTests
         Assert.True(InProcessToolGateway.ReturnsImages("browser"));
 
     [Fact]
-    public void The_tool_is_advertised_only_to_a_pinned_root_run()
+    public void The_tool_is_advertised_only_to_a_pinned_run_whose_role_allows_it()
     {
         static bool Advertised(AgentToolRuntimeAvailability availability) =>
             AgentToolRuntimeProjection.Select(availability).Any(definition => definition.ToolId == "browser");
@@ -69,7 +69,7 @@ public sealed class BrowserHostTests
         var root = new AgentToolRuntimeAvailability(true, true);
         Assert.False(Advertised(root));
         Assert.True(Advertised(root with { BrowserEnabled = true }));
-        Assert.False(Advertised(root with { BrowserEnabled = true, ChildRole = SubagentRole.Coding }));
+        Assert.True(Advertised(root with { BrowserEnabled = true, ChildRole = SubagentRole.Coding }));
         Assert.False(Advertised(root with { BrowserEnabled = true, ChildRole = SubagentRole.Review }));
     }
 

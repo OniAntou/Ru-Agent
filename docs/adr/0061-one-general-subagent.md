@@ -3,6 +3,14 @@ status: accepted
 date: 2026-12-07
 ---
 
+> **Amended 2026-12-28 by [ADR 0075](0075-level-2-subagent-flexibility.md):** outside
+> Plan a coding child may be spawned with `workspace=shared` to work directly in the
+> parent workspace under the same policy snapshot (no change set or apply); its tool set
+> also includes `run_code`, `mcp`, `computer`, `browser`, the inherited pinned `advisor`
+> and the shared task-board tools, still bounded by the role allowlist and parent policy
+> ceiling; in `coding_v5` a child may also `agent_send` the lead or a sibling and call
+> `agent_list`, when its live profile admits them.
+
 # One general subagent
 
 ## Context

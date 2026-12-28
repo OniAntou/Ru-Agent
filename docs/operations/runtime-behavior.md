@@ -239,13 +239,13 @@ process and cannot choose an argument, and the snapshot is re-read on a short in
 .NET, the runtime and the PATH-resolved shells/tools with metadata versions, without
 executing them. `run_state` names the model step against the per-window step limit and
 the budget-window ordinal, tool calls used in that window, visible transcript counts,
-known subagents and open work items. All three travel after history as untrusted
+known subagents (with `name=` and bounded pending/unread/failed follow-up counts where present) and open work items. All three travel after history as untrusted
 runtime context, are fail-soft, and share the bounded runtime-reference budget with
 tool results.
 
 Host capabilities are the runtime projection of the Protocol-owned tool
-definitions selected by the run-pinned `coding_v3` or `coding_v2`
-profile. File tools use explicit identities such as `write_file`/`edit_file`;
+definitions selected by the run-pinned `coding_v5` (current), `coding_v4`,
+`coding_v3` or `coding_v2` profile. File tools use explicit identities such as `write_file`/`edit_file`;
 terminal tools are `powershell`, `run_process`, `terminal_read`, `terminal_stop`.
 See the [tool inventory](agent-tools.md#current-capability-matrix).
 `ask_user` is Host-intercepted. `ask_user` never dispatches to the Broker: it parks the run in

@@ -12,7 +12,10 @@ public static class DelegationPolicyEvaluator
     {
         if (!string.Equals(physicalContext.CanonicalWorkspaceRoot, scope.ChildRoot, StringComparison.OrdinalIgnoreCase))
             return Deny("subagent_scope_denied");
-        if (physicalContext.ToolId.StartsWith("agent_", StringComparison.Ordinal)) return Deny("subagent_depth_denied");
+        // Only direction-neutral child messaging and the read-only family list are open to
+        // a child; every other agent_* control (spawn/wait/cancel/apply) stays root-only.
+        if (physicalContext.ToolId.StartsWith("agent_", StringComparison.Ordinal)
+            && physicalContext.ToolId is not ("agent_send" or "agent_list")) return Deny("subagent_depth_denied");
         if (!SubagentRoleTools.Includes(scope.Role, physicalContext.ToolId))
             return Deny("subagent_role_denied");
         if (physicalContext.Target is { } target && !Inside(scope.ChildRoot, target.CanonicalPath))

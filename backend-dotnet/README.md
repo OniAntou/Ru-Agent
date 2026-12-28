@@ -3,8 +3,8 @@
 `RuBackend` is the only public backend for Ru. When started as
 `RuBackend.exe --managed-runtime`, it asks Kestrel to bind an available loopback
 port and publishes the selected address in its runtime descriptor after bind.
-It owns all 69 HTTP routes
-(30 non-Agent routes plus 39 additive
+It owns all 74 HTTP routes
+(30 non-Agent routes plus 44 additive
 `/agent/v1/*`). Text turns use the current in-process-model-step Agent HTTP/SSE
 contract; no Chat WebSocket is exposed.
 
@@ -72,14 +72,14 @@ descriptor for start-or-attach. `RuApp` and `RuAgent.Cli` never start an
 execution process; they validate the descriptor and the bearer on `GET
 /settings` (with the installed software version checked on `GET /status`), and
 poll for a valid descriptor if stale/absent. Agent v2 (in-process
-one-step model generation, `/agent/v1/*` 39 routes, SSE reconnect with durable
+one-step model generation, `/agent/v1/*` 44 routes, SSE reconnect with durable
 `id:<sequence>`
 and `Last-Event-ID`/`after_sequence` cursors, durable Core + SQLite
 `agent_harness.db` + AES-GCM payloads, workspace trust, session permissions,
 and encrypted policy snapshots) is the current path. A model step performs
 exactly one provider generation per typed request and returns provider-neutral
 `AssistantStep(text, tool_calls, finish_reason)`. Its model-visible surface is
-selected by its pinned `coding_v3` (default) or `coding_v2` inventory.
+selected by its pinned `coding_v5` (default), `coding_v4`, `coding_v3` or `coding_v2` inventory.
 The [tool contract](../docs/operations/agent-tools.md#coding-profiles) defines
 explicit file and Windows-terminal operations, reads/search, Web, questions,
 MCP and subagent control. File mutations remain hash-guarded; delete recovery
@@ -124,7 +124,7 @@ filesystem/network sandbox (ADR 0015); Standard authorizes the canonical
 launch directory (ADR 0017). Hard timeout, output cap,
 cancellation, redaction, and process-tree cleanup still apply. Web is automatic in all canonical
 profiles; `web_approval_required` remains available only to an explicit ask
-rule. `apply_patch` is advertised only by `coding_v3` (the default profile). Ru
+rule. `apply_patch` is advertised by `coding_v3` and later profiles (the default is `coding_v5`). Ru
 has no Git tool: Git commands are ordinary terminal requests governed by Broker
 policy.
 

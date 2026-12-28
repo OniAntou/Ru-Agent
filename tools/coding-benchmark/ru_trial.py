@@ -20,7 +20,7 @@ from tool_calls import collect_tool_calls, tool_payload_ref
 from trajectory_metrics import measure_events
 
 MAX_PROVIDER_LABEL_CHARS = 256
-TOOL_PROFILES = ("coding_v2", "coding_v3")
+TOOL_PROFILES = ("coding_v2", "coding_v3", "coding_v4", "coding_v5")
 STARTUP_TIMEOUT_SECONDS = 30
 POLL_INTERVAL_SECONDS = 1
 TERMINAL_STATUSES = {"completed", "failed", "cancelled", "interrupted"}

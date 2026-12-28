@@ -104,6 +104,7 @@ public sealed partial class SettingsStore : ISettingsStore
         try
         {
             var persisted = candidate.Raw.DeepClone().AsObject();
+            SubagentModelAllowlist.NormalizeForSave(persisted);
             foreach (var field in CredentialFields)
             {
                 persisted.Remove(field);
@@ -165,6 +166,7 @@ public sealed partial class SettingsStore : ISettingsStore
         {
             raw.Remove(field);
         }
+        SubagentModelAllowlist.NormalizeStored(raw);
 
         var rawBackend = ReadString(raw, "backend", string.Empty);
         var backend = raw.ContainsKey("backend")
@@ -357,6 +359,7 @@ public sealed partial class SettingsStore : ISettingsStore
         ValidateLength(candidate.AnthropicModel, 256, nameof(candidate.AnthropicModel));
         ValidateLength(candidate.ProviderId, 128, nameof(candidate.ProviderId));
         ValidateLength(candidate.CloudflareAccountId, 64, nameof(candidate.CloudflareAccountId));
+        SubagentModelAllowlist.Validate(candidate.Raw);
     }
 
     private static void ValidateLength(string value, int maximum, string parameterName)

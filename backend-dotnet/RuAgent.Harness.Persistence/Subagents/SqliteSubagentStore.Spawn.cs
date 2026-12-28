@@ -67,7 +67,7 @@ public sealed partial class SqliteSubagentStore
         command.Parameters.AddWithValue("$invocation", invocationId);
         using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         if (!await reader.ReadAsync(ct).ConfigureAwait(false)) return null;
-        if (reader.GetString(6) != CreationHash(agentId, role, normalizedRequestHash))
+        if (reader.GetString(8) != CreationHash(agentId, role, normalizedRequestHash))
             throw new HarnessStoreException("idempotency_conflict");
         return Read(reader);
     }

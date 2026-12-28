@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Persistence;
+using RuAgent.Harness.Core.Subagents;
 using RuAgent.Harness.Persistence.Subagents;
 using RuAgent.Protocol.Subagents;
 using Xunit;
@@ -34,7 +35,8 @@ public sealed partial class AgentSessionRunsTests
         {
             foreach (var (method, suffix) in new[] { (HttpMethod.Get, ""), (HttpMethod.Get, "/agent_one"),
                 (HttpMethod.Post, "/agent_one/messages"), (HttpMethod.Post, "/agent_one/cancel"), (HttpMethod.Post, "/agent_one/apply"),
-                (HttpMethod.Put, "/agent_one/model"), (HttpMethod.Delete, "/agent_one/model") })
+                (HttpMethod.Put, "/agent_one/model"), (HttpMethod.Delete, "/agent_one/model"),
+                (HttpMethod.Post, "/agent_one/interrupt"), (HttpMethod.Post, "/agent_one/message"), (HttpMethod.Get, "/tasks") })
             {
                 using var request = new HttpRequestMessage(method, path + suffix);
                 Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.SendAsync(request)).StatusCode);
@@ -51,7 +53,8 @@ public sealed partial class AgentSessionRunsTests
         Assert.Null(list.Agents[0].Profile);
         Assert.False(list.Usage.IsComplete);
         Assert.Equal(list.SnapshotId, (await client.GetFromJsonAsync<SubagentListResponse>(path))!.SnapshotId);
-        // Users never message a child or apply its result; Stop (cancel) is the one control.
+        // The main agent's message route and apply stay unmapped for users: their follow-ups
+        // go through the dedicated /message route, and they can interrupt or stop (cancel).
         foreach (var action in new[] { "messages", "apply" })
         {
             using var response = await client.PostAsJsonAsync(path + "/agent_one/" + action,
@@ -65,6 +68,11 @@ public sealed partial class AgentSessionRunsTests
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);
         foreach (var action in new[] { "messages", "apply" })
             Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.PostAsJsonAsync(path + "/agent_one/" + action, new { })).StatusCode);
+        // A canceled family refuses both softer controls; neither revives a canceled child.
+        using (var interrupted = await client.PostAsync(path + "/agent_one/interrupt", null))
+            Assert.Equal(HttpStatusCode.Conflict, interrupted.StatusCode);
+        using (var messaged = await client.PostAsJsonAsync(path + "/agent_one/message", new { message = "Revive" }))
+            Assert.Equal(HttpStatusCode.Conflict, messaged.StatusCode);
     }
 
     [Fact]
@@ -155,5 +163,50 @@ public sealed partial class AgentSessionRunsTests
         Assert.Equal(HttpStatusCode.NotFound,
             (await client.PostAsync($"/agent/v1/runs/{otherRoot}/subagents/agent_two/cancel", null)).StatusCode);
         Assert.False((await events.GetRunAsync(children["agent_two"], default))!.State.IsTerminal());
+    }
+
+    [Fact]
+    public async Task Subagent_list_and_detail_expose_followup_status_additively()
+    {
+        using var tmp = TempWorkspace.Create();
+        using var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
+        using var client = host.CreateAuthenticatedClient();
+        var session = await CreateSessionAsync(client);
+        var rootId = await CreateRunAsync(client, session, tmp.Path, "root", Guid.NewGuid().ToString("N"));
+        var events = host.Services.GetRequiredService<IHarnessEventStore>();
+        var root = (await events.GetRunAsync(new(rootId), default))!;
+        var child = new AgentRun(new("run_" + Guid.NewGuid().ToString("N")), new(Guid.NewGuid().ToString("N")), root.WorkspaceId,
+            new(HarnessRunState.Created), 0, 1, 1, 0, 0, root.Preset, root.PolicySnapshotVersion, root.PolicySnapshotSha256,
+            root.CreatedAt, root.CreatedAt);
+        var agents = host.Services.GetRequiredService<SqliteSubagentStore>();
+        await agents.CreateAsync(new("agent_one", root.RunId, "fixture_spawn", SubagentRole.Review,
+            new(child, [new(new("evt_" + Guid.NewGuid().ToString("N")), HarnessEventKind.RunStateChanged, safeCode: "subagent_queued")], [], [],
+                new(new string('c', 64), new string('d', 64), 1))), default);
+        var path = $"/agent/v1/runs/{rootId}/subagents";
+        var empty = await client.GetFromJsonAsync<SubagentListResponse>(path);
+        Assert.Null(Assert.Single(empty!.Agents).Messages);
+
+        await agents.AppendMessageAsync(root.RunId, "agent_one", "message_one", "Follow up", default);
+        var queuedJson = await client.GetStringAsync(path);
+        using (var document = JsonDocument.Parse(queuedJson))
+            Assert.True(document.RootElement.GetProperty("agents")[0].TryGetProperty("messages", out _));
+        var queued = await client.GetFromJsonAsync<SubagentListResponse>(path);
+        var pending = Assert.Single(queued!.Agents).Messages!;
+        Assert.Equal((1, 0, 0), (pending.Pending, pending.Unread, pending.Failed));
+        Assert.Null(pending.LastFailureCode);
+        Assert.NotEqual(empty.SnapshotId, queued.SnapshotId);
+
+        var active = (await events.GetRunAsync(child.RunId, default))!;
+        await events.CommitAsync(SubagentAdmission.CreateTerminalCommit(active,
+            new("evt_" + new string('f', 32)), false, "fixture_failure", BackendHarnessTestFixture.Timestamp), default);
+        var candidate = Assert.Single(await agents.ListContinuationCandidatesAsync(null, default));
+        await agents.RecordContinuationFailureAsync(candidate, "subagent_attempt_limit", default);
+        var failed = await client.GetFromJsonAsync<SubagentListResponse>(path);
+        var messages = Assert.Single(failed!.Agents).Messages!;
+        Assert.Equal((0, 0, 1), (messages.Pending, messages.Unread, messages.Failed));
+        Assert.Equal("subagent_attempt_limit", messages.LastFailureCode);
+        Assert.NotEqual(queued.SnapshotId, failed.SnapshotId);
+        var detail = await client.GetFromJsonAsync<SubagentDetailResponse>(path + "/agent_one");
+        Assert.Equal(messages, detail!.Agent.Messages);
     }
 }

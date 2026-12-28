@@ -31,6 +31,7 @@ internal sealed partial class AgentToolExecutionPipeline
     private readonly IAgentActivitySink? _activitySink;
     private readonly IRetainedApprovalStash _retainedStash;
     private readonly bool _allowUserInput;
+    private readonly bool _allowAdvisor;
     private readonly IAdvisorConsultant? _advisor;
     private Func<CancellationToken, Task>? _dispatchBarrier;
 
@@ -45,6 +46,7 @@ internal sealed partial class AgentToolExecutionPipeline
         IAgentActivitySink? activitySink = null,
         IRetainedApprovalStash? retainedStash = null,
         bool allowUserInput = true,
+        bool? allowAdvisorConsultation = null,
         IAdvisorConsultant? advisor = null)
     {
         _advisor = advisor;
@@ -58,6 +60,9 @@ internal sealed partial class AgentToolExecutionPipeline
         _activitySink = activitySink;
         _retainedStash = retainedStash ?? new InMemoryRetainedApprovalStash(time);
         _allowUserInput = allowUserInput;
+        // Root runs keep the pre-existing advisor permission; a child needs the Host to open it
+        // explicitly (coding children inherit the parent's pinned advisor, review does not).
+        _allowAdvisor = allowAdvisorConsultation ?? allowUserInput;
     }
 
     /// <summary>

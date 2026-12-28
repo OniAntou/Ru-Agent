@@ -116,6 +116,46 @@ public sealed partial class AgentRunCoordinatorTests
     }
 
     [Fact]
+    public async Task Coding_child_consults_the_pinned_advisor_when_the_host_opens_it()
+    {
+        var store = new InMemoryHarnessEventStore();
+        store.Seed(Run(new(HarnessRunState.Running)));
+        var inner = new FakeModelStepRunner();
+        inner.Enqueue(AdvisorStep("{}"));
+        var model = new AdvisingModel(inner, _ => new AdvisorConsultationResult("Check the migration first.", null, "advisor-model"));
+        var gateway = new FakeToolGateway();
+
+        var result = await Coordinator(model, gateway, store, internalRun: true, allowAdvisorConsultation: true)
+            .RunOneStepAsync(RunId(), default);
+
+        var receipt = Assert.Single(result.Receipts);
+        Assert.Equal(ToolExecutionOutcome.Succeeded, receipt.Outcome);
+        Assert.Equal("ok", receipt.Code);
+        Assert.Empty(gateway.Proposals);
+        var request = Assert.Single(model.Requests);
+        Assert.Null(request.RequestedModel);
+        Assert.Null(request.RequestedEffort);
+    }
+
+    [Theory]
+    [InlineData("{\"model\":\"claude-opus-5-5\"}", AdvisorCodes.ModelUserRequestRequired)]
+    [InlineData("{\"effort\":\"high\"}", AdvisorCodes.EffortUserRequestRequired)]
+    public async Task Coding_child_advisor_arguments_cannot_come_from_its_model_authored_brief(string arguments, string expected)
+    {
+        var store = new InMemoryHarnessEventStore();
+        store.Seed(Run(new(HarnessRunState.Running)));
+        var inner = new FakeModelStepRunner();
+        inner.Enqueue(AdvisorStep(arguments));
+        var model = new AdvisingModel(inner, _ => throw new InvalidOperationException("must not consult"));
+
+        var result = await Coordinator(model, new FakeToolGateway(), store, internalRun: true,
+            allowAdvisorConsultation: true).RunOneStepAsync(RunId(), default);
+
+        Assert.Equal(expected, Assert.Single(result.Receipts).Code);
+        Assert.Empty(model.Requests);
+    }
+
+    [Fact]
     public async Task Advisor_mixed_with_another_call_is_refused_and_the_other_call_still_runs()
     {
         var store = new InMemoryHarnessEventStore();

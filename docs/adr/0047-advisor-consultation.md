@@ -104,6 +104,15 @@ Existing decisions this touches:
    tool from any run with a child role, and a child call is denied with
    `advisor_subagent_denied`, mirroring `subagent_ask_user_denied`.
 
+   *Amendment 2026-12-28:* Coding children may consult the inherited pinned
+   advisor when the Host opens advisor consultation for their role; the tool is
+   advertised only when the child pin carries the marker, and review children
+   remain denied with `advisor_subagent_denied`. A child brief is model-authored,
+   so a coding child cannot pass `model` or `effort` arguments (those return
+   `advisor_model_user_request_required`/`advisor_effort_user_request_required`).
+   An overridden child pin keeps the parent's `_ru_advisor_v1` marker, and the
+   parent-only advisor recommendation hold is unchanged.
+
 4. **The model decides when to consult; Ru recommends once before finishing.** The
    tool description tells the model to consult before committing to an approach,
    when stuck, and before declaring the task done, and to weigh the advice rather

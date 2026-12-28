@@ -4,6 +4,15 @@ date: 2026-11-04
 supersedes: the profile clauses of ADR 0027 and ADR 0029 (`patch_v2`, `coding_code_v1`)
 ---
 
+> **Amended 2026-12-28 by [ADR 0075](0075-level-2-subagent-flexibility.md):** new runs
+> now use `coding_v5` (37 definitions): `coding_v4` plus read-only `agent_list` and
+> child-to-lead/sibling messaging; `coding_v4` (36) added the four `team_task_*`
+> shared-board tools and stays supported as the previous profile, with `coding_v3` (32)
+> and `coding_v2` (30) for pinned runs. Coding children now receive `run_code`, `mcp`,
+> `computer`, `browser`, the inherited pinned `advisor` and the task-board tools under the
+> same role allowlist and parent policy ceiling; `coding_v5` children may also
+> `agent_send` and `agent_list`.
+
 # One default coding profile
 
 ## Context

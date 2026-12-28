@@ -292,7 +292,7 @@ def main():
     parser.add_argument("--trust-workspace", action="store_true")
     parser.add_argument("--allow-stale-host", action="store_true")
     parser.add_argument("--ru-executable", type=Path)
-    parser.add_argument("--tool-profile", choices=["coding_v2", "coding_v3"])
+    parser.add_argument("--tool-profile", choices=["coding_v2", "coding_v3", "coding_v4", "coding_v5"])
     parser.add_argument("--expect-context-window", type=int,
                         help="fail a live trial whose run pinned a different context window (tokens)")
     args = parser.parse_args()

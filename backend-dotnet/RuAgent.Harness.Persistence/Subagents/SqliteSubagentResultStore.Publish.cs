@@ -69,9 +69,14 @@ public sealed partial class SqliteSubagentResultStore
         if (version > SubagentLimits.MaxAttempts) throw new HarnessStoreException("subagent_result_limit");
         if (failureCode is null && role == SubagentRole.Coding && run.State == HarnessRunState.Completed)
         {
-            command.CommandText = "SELECT EXISTS(SELECT 1 FROM agent_subagent_change_sets WHERE run_id=$run)";
-            if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) != 1)
-                throw new HarnessStoreException("subagent_changes_missing");
+            command.CommandText = "SELECT EXISTS(SELECT 1 FROM agent_subagent_shared WHERE agent_id=$agent)";
+            var sharedWorkspace = (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) == 1;
+            if (!sharedWorkspace)
+            {
+                command.CommandText = "SELECT EXISTS(SELECT 1 FROM agent_subagent_change_sets WHERE run_id=$run)";
+                if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) != 1)
+                    throw new HarnessStoreException("subagent_changes_missing");
+            }
         }
         PayloadId payloadId;
         command.CommandText = """

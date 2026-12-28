@@ -177,6 +177,25 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
             providerWebSearchPinned = metadata.ProviderWebSearch;
             advisorSelected = metadata.AdvisorSelected;
         }
+        else
+        {
+            // A non-provider-backed model (scripted/dev seam) still honors the run's pinned
+            // tool profile so v2-v4 runs never silently receive a newer tool inventory (for
+            // example agent_list or a child's direction-neutral agent_send).
+            try
+            {
+                var selection = (await new SqliteAgentRunProviderSelectionStore(_sqliteOptions).GetAsync(brokerRunId, cancellationToken)
+                    .ConfigureAwait(false))?.Selection;
+                if (selection is not null
+                    && System.Text.Json.Nodes.JsonNode.Parse(selection.RequestOptionsJson) is System.Text.Json.Nodes.JsonObject options
+                    && RuAgent.Protocol.AgentToolProfiles.ReadSupportedLabel(options) is { } pinned)
+                    availability = availability with { ToolProfile = pinned };
+            }
+            catch (Exception error) when (error is System.Text.Json.JsonException or HarnessStoreException)
+            {
+                // Unreadable selection metadata keeps the current default inventory.
+            }
+        }
         var subagentStore = new RuAgent.Harness.Persistence.Subagents.SqliteSubagentStore(_sqliteOptions, _payloadStore);
         var subagentResults = new RuAgent.Harness.Persistence.Subagents.SqliteSubagentResultStore(_sqliteOptions, _payloadStore);
         var internalRun = storedRun is not null && await subagentStore.IsInternalSessionAsync(storedRun.SessionId, cancellationToken).ConfigureAwait(false);
@@ -223,11 +242,18 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
                 new RuAgent.Protocol.SessionTaskRequest(),
                 ct));
         // Session notes change slowly; one read per ten seconds keeps a per-step
-        // prompt build from opening SQLite and decrypting work state every time.
+        // prompt build from opening SQLite and decrypting work state every time. The
+        // subagent note caches its structural facts for that window but re-reads the
+        // bounded follow-up counts on every call, so a failed continuation is visible on
+        // the parent's next read rather than waiting for the cache to expire.
         var noteRefresh = TimeSpan.FromSeconds(10);
         bool subagentsRead = false, tasksRead = false;
         DateTimeOffset subagentsAt = default, tasksAt = default;
-        string? subagentsValue = null, tasksValue = null;
+        string? tasksValue = null;
+        List<RuAgent.Harness.Core.Subagents.SubagentRecord>? cachedOwned = null;
+        int ownedTotal = 0;
+        List<(SubagentRunStateFact Fact, RunId Root)>? cachedDetached = null;
+        bool moreDetached = false;
 
         // Awareness references describe a real model's workspace and machine. Scripted and
         // development seams keep their deterministic prompt: no probe runs without a pinned
@@ -265,28 +291,18 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
         async Task<string?> DescribeSubagentsAsync(CancellationToken ct)
         {
             var now = _time.UtcNow;
-            if (subagentsRead && now - subagentsAt < noteRefresh)
-            {
-                return subagentsValue;
-            }
-
             try
             {
-                var records = await subagentStore.ListAsync(brokerRunId, ct).ConfigureAwait(false);
-                var owned = records.Count == 0
-                    ? null
-                    : $"{records.Count} known subagent(s): "
-                        + string.Join(", ", records.Take(8).Select(record =>
-                            $"{record.AgentId} ({record.Role}{(record.Detached ? ", detached" : string.Empty)}{(record.Canceled ? ", cancelled" : string.Empty)})"))
-                        + (records.Count > 8 ? ", …" : string.Empty);
-                // Detached children of earlier roots in this session (ADR 0045): the parent may
-                // agent_wait for their results, agent_cancel them, or agent_apply a result
-                // when the user asks.
-                var inherited = await subagentStore.ListInheritedDetachedAsync(brokerRunId, 9, ct).ConfigureAwait(false);
-                string? detached = null;
-                if (inherited.Count > 0)
+                if (!subagentsRead || now - subagentsAt >= noteRefresh)
                 {
-                    var facts = new List<SubagentRunStateFact>();
+                    var records = await subagentStore.ListAsync(brokerRunId, ct).ConfigureAwait(false);
+                    ownedTotal = records.Count;
+                    cachedOwned = records.Take(8).ToList();
+                    // Detached children of earlier roots in this session (ADR 0045): the parent may
+                    // agent_wait for their results, agent_cancel them, or agent_apply a result
+                    // when the user asks.
+                    var inherited = await subagentStore.ListInheritedDetachedAsync(brokerRunId, 9, ct).ConfigureAwait(false);
+                    var facts = new List<(SubagentRunStateFact Fact, RunId Root)>();
                     foreach (var record in inherited.Take(SubagentRunStateNote.MaxFacts))
                     {
                         var attempt = await subagentStore.GetLatestAttemptAsync(record.RootRunId, record.AgentId, ct).ConfigureAwait(false);
@@ -300,11 +316,42 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
                         var latest = attempt?.Run.State.IsTerminal() == true && results.Count > 0
                             ? results[results.Count - 1]
                             : null;
-                        facts.Add(new(record.AgentId, record.Role, state, latest?.Version, latest?.State));
+                        facts.Add((new(record.AgentId, record.Role, state, latest?.Version, latest?.State, Name: record.Name), record.RootRunId));
                     }
-                    detached = SubagentRunStateNote.Describe(facts, inherited.Count > facts.Count);
+                    cachedDetached = facts;
+                    moreDetached = inherited.Count > facts.Count;
+                    subagentsRead = true;
+                    subagentsAt = now;
                 }
-                subagentsValue = owned is null ? detached : detached is null ? owned : owned + "; " + detached;
+                // Follow-up state rides the existing bounded subagent note so the model can
+                // tell a queued message from one that failed to continue. Only the counts are
+                // re-read each call (bounded to the shown children); the structural facts stay
+                // cached for the refresh window.
+                string? owned = null;
+                if (ownedTotal > 0 && cachedOwned is { } ownedRecords)
+                {
+                    var rows = new List<string>(ownedRecords.Count);
+                    foreach (var record in ownedRecords)
+                    {
+                        var messages = await subagentStore.GetMessageStatusAsync(brokerRunId, record.AgentId, ct).ConfigureAwait(false);
+                        var followUps = SubagentRunStateNote.DescribeFollowUps(messages);
+                        rows.Add($"{record.AgentId}{(record.Name is null ? string.Empty : " name=" + record.Name)} ({record.Role}{(record.Detached ? ", detached" : string.Empty)}{(record.Canceled ? ", cancelled" : string.Empty)}{(followUps is null ? string.Empty : ", " + followUps)})");
+                    }
+                    owned = $"{ownedTotal} known subagent(s): " + string.Join(", ", rows)
+                        + (ownedTotal > ownedRecords.Count ? ", …" : string.Empty);
+                }
+                string? detached = null;
+                if (cachedDetached is { Count: > 0 } detachedFacts)
+                {
+                    var withMessages = new List<SubagentRunStateFact>(detachedFacts.Count);
+                    foreach (var (fact, root) in detachedFacts)
+                    {
+                        var messages = await subagentStore.GetMessageStatusAsync(root, fact.AgentId, ct).ConfigureAwait(false);
+                        withMessages.Add(fact with { Messages = messages });
+                    }
+                    detached = SubagentRunStateNote.Describe(withMessages, moreDetached);
+                }
+                return owned is null ? detached : detached is null ? owned : owned + "; " + detached;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -313,12 +360,14 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
             catch (Exception)
             {
                 // Session context only: an unreadable store omits the note.
-                subagentsValue = null;
+                subagentsRead = true;
+                subagentsAt = now;
+                cachedOwned = null;
+                cachedDetached = null;
+                ownedTotal = 0;
+                moreDetached = false;
+                return null;
             }
-
-            subagentsRead = true;
-            subagentsAt = now;
-            return subagentsValue;
         }
 
         async Task<string?> DescribeOpenTasksAsync(CancellationToken ct)
@@ -402,7 +451,11 @@ public sealed class AgentRuntimeCoordinatorFactory : IAgentRuntimeCoordinatorFac
             subagentInbox: _subagentInbox,
             recommendAdvisor: advisorSelected,
             steerInbox: _steerInbox,
-            reasoningRedactor: _reasoningRedactor);
+            reasoningRedactor: _reasoningRedactor,
+            // Root runs always keep the advisor; a child may consult the inherited pinned
+            // advisor only when its role allowlist includes the tool (coding children do).
+            allowAdvisorConsultation: !internalRun || availability.ChildRole is { } childRole
+                && RuAgent.Protocol.Subagents.SubagentRoleTools.Includes(childRole, "advisor"));
     }
 
     /// <summary>

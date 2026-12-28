@@ -4,6 +4,11 @@ date: 2026-11-04
 supersedes: part of ADR 0022 (coding requires a Git repository root)
 ---
 
+> **Amended 2026-12-28 by [ADR 0075](0075-level-2-subagent-flexibility.md):** private
+> base repositories remain the default for a coding child. A root may opt a coding child
+> into `workspace=shared` to work directly in its workspace under the same policy snapshot
+> (no worktree, change set or apply); see ADR 0075.
+
 # Private base repository for coding subagents
 
 ## Context

@@ -464,6 +464,12 @@ public sealed partial class PolicyContextFactory
                 case var control when SubagentContractValidator.IsControlTool(control):
                     op = control;
                     break;
+                case var task when SubagentContractValidator.IsTeamTaskTool(task):
+                    if (!SubagentContractValidator.ValidateTeamTask(task,
+                        System.Text.Json.JsonSerializer.SerializeToElement(arguments)))
+                        throw new PolicyContextException("invalid_subagent_arguments");
+                    op = task;
+                    break;
                 default:
                     throw UnconfiguredTool(advertisedToolId);
             }
@@ -673,6 +679,7 @@ public sealed partial class PolicyContextFactory
         // Every browser action reaches outside the workspace (ADR 0055): plan denies them all.
         "browser" => PolicyOperationClasses.Mutation,
         _ when SubagentContractValidator.IsControlTool(toolId) => PolicyOperationClasses.Read,
+        _ when SubagentContractValidator.IsTeamTaskTool(toolId) => PolicyOperationClasses.Read,
         _ => PolicyOperationClasses.Mutation,
     };
 
@@ -824,6 +831,7 @@ public sealed partial class PolicyContextFactory
         || toolId is "todo_write" or "goal" or "skill"
         || toolId is "web_search" or "web_fetch" or "mcp" or "computer" or "browser"
         || SubagentContractValidator.IsControlTool(toolId)
+        || SubagentContractValidator.IsTeamTaskTool(toolId)
         // A spool read names a session-scoped output id, not a path; a task
         // kill names a session-scoped task id. The execution leg still fails
         // closed on unknown or foreign ids.

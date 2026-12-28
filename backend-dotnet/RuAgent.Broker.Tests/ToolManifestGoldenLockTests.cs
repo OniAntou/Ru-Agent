@@ -37,6 +37,7 @@ public sealed class ToolManifestGoldenLockTests
     [
         new("agent_apply", "1.0.0", "builtin", RiskClass.Reversible, "workspace.write", true, true, 4194304, 30000, "builtin", false),
         new("agent_cancel", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
+        new("agent_list", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
         new("agent_send", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
         new("agent_spawn", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
         new("agent_wait", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
@@ -59,6 +60,10 @@ public sealed class ToolManifestGoldenLockTests
         new("run_code", "1.0.0", "builtin", RiskClass.Reversible, "system.read", false, false, 4194304, 30000, "builtin", false),
         new("run_process", "1.0.0", "terminal", RiskClass.Reversible, "terminal.execute", true, false, 4194304, 30000, "builtin", false),
         new("skill", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
+        new("team_task_create", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
+        new("team_task_get", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
+        new("team_task_list", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
+        new("team_task_update", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
         new("terminal_read", "1.0.0", "terminal", RiskClass.Reversible, "terminal.execute", true, false, 4194304, 30000, "builtin", false),
         new("terminal_stop", "1.0.0", "terminal", RiskClass.Reversible, "terminal.execute", true, false, 4194304, 30000, "builtin", false),
         new("todo_write", "1.0.0", "builtin", RiskClass.Read, "system.read", false, false, 4194304, 30000, "builtin", false),
@@ -97,6 +102,7 @@ public sealed class ToolManifestGoldenLockTests
         new("agent_wait", "system.read"),
         new("agent_cancel", "system.read"),
         new("agent_apply", "workspace.write"),
+        new("agent_list", "system.read"),
         new("run_code", "system.read"),
         new("apply_patch", "workspace.write"),
         new("read_file", "system.read"),
@@ -112,6 +118,10 @@ public sealed class ToolManifestGoldenLockTests
         new("browser", "terminal.execute"),
         new("goal", "system.read"),
         new("present", "system.read"),
+        new("team_task_create", "system.read"),
+        new("team_task_list", "system.read"),
+        new("team_task_get", "system.read"),
+        new("team_task_update", "system.read"),
         new("future_tool", ""),
     ];
 

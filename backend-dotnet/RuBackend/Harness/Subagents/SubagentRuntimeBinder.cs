@@ -39,9 +39,11 @@ public sealed class SubagentRuntimeBinder(IHarnessEventStore events, SqliteSubag
         if (currentIdentity != policy.Workspace) throw new HarnessStoreException("subagent_workspace_identity_changed");
         var parentCeiling = BrokerPolicyContracts.ReadSnapshot(JsonNode.Parse(scope.ParentPolicySnapshotJson)!.AsObject());
         if (owner.Detached)
-            await gateways.BindDetachedDelegationAsync(owner.RootRunId, runId, owner.Role, scope.ParentPolicy, parentCeiling, ct).ConfigureAwait(false);
+            await gateways.BindDetachedDelegationAsync(owner.RootRunId, runId, owner.Role, scope.ParentPolicy, parentCeiling, ct,
+                scope.SharedWorkspace).ConfigureAwait(false);
         else
-            await gateways.BindDelegationAsync(owner.RootRunId, runId, owner.Role, scope.ParentPolicy, ct, parentCeiling).ConfigureAwait(false);
+            await gateways.BindDelegationAsync(owner.RootRunId, runId, owner.Role, scope.ParentPolicy, ct, parentCeiling,
+                scope.SharedWorkspace).ConfigureAwait(false);
         return true;
     }
 }

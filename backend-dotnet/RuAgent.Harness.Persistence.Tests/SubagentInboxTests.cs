@@ -83,10 +83,12 @@ public sealed class SubagentInboxTests
         var created = (await events.GetRunAsync(child.Run.RunId, default))!;
         await events.CommitAsync(SubagentAdmission.CreateCommit(created,
             new("evt_" + new string('f', 32)), HarnessStoreTestFixture.Timestamp), default);
+        Assert.Equal(new SubagentMessageStatus(1, 0, 0), await agents.GetMessageStatusAsync(root.Run.RunId, "agent_one", default));
         var before = (await events.GetRunAsync(child.Run.RunId, default))!;
         Assert.Equal(1, await agents.DeliverMessagesAsync(child.Run.RunId, HarnessStoreTestFixture.Timestamp, default));
         Assert.Equal(0, await agents.DeliverMessagesAsync(child.Run.RunId, HarnessStoreTestFixture.Timestamp, default));
         Assert.Empty(await agents.ReadPendingMessagesAsync(root.Run.RunId, "agent_one", default));
+        Assert.Equal(SubagentMessageStatus.Empty, await agents.GetMessageStatusAsync(root.Run.RunId, "agent_one", default));
         var after = (await events.GetRunAsync(child.Run.RunId, default))!;
         Assert.Equal(before.BudgetWindow, after.BudgetWindow);
         Assert.Equal(before.ModelStepsInWindow, after.ModelStepsInWindow);

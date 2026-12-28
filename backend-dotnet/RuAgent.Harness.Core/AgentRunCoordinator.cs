@@ -56,7 +56,8 @@ public sealed partial class AgentRunCoordinator
         Subagents.ISubagentInbox? subagentInbox = null,
         bool recommendAdvisor = false,
         Steering.IRunSteerInbox? steerInbox = null,
-        ITransientContentRedactor? reasoningRedactor = null)
+        ITransientContentRedactor? reasoningRedactor = null,
+        bool? allowAdvisorConsultation = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _retainedStash = retainedStash ?? new InMemoryRetainedApprovalStash(time);
@@ -94,6 +95,7 @@ public sealed partial class AgentRunCoordinator
             activitySink,
             _retainedStash,
             allowUserInput: !internalRun,
+            allowAdvisorConsultation: allowAdvisorConsultation ?? !internalRun,
             advisor: model as IAdvisorConsultant);
         // Only a root run whose user selected an advisor is recommended to consult it (ADR 0047).
         _recommendAdvisor = recommendAdvisor && !internalRun && model is IAdvisorConsultant;
@@ -164,7 +166,10 @@ public sealed partial class AgentRunCoordinator
         RunId runId,
         CancellationToken cancellationToken)
     {
-        if (_internalRun && _subagentInbox is not null)
+        // Both a child's follow-up inbox and a root's child-to-lead inbox deliver here, at
+        // the step boundary before context assembly. The store decides which applies; a
+        // root inbox never auto-starts a run and only a live root consumes its mail.
+        if (_subagentInbox is not null)
             await _subagentInbox.DeliverMessagesAsync(runId, _time.UtcNow, cancellationToken).ConfigureAwait(false);
         if (_steerInbox is not null)
         {

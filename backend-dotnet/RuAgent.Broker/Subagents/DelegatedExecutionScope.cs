@@ -16,4 +16,10 @@ public sealed record DelegatedExecutionScope(string ParentRunId, string ChildRun
     /// parent-session close and runtime disposal still revoke it.
     /// </summary>
     internal bool Detached { get; init; }
+    /// <summary>
+    /// Shared workspace (level-2): a coding child that works directly in the creating root's
+    /// workspace under the same policy snapshot instead of a private copy. The child still
+    /// follows the parent ceiling and cannot widen it.
+    /// </summary>
+    internal bool SharedWorkspace { get; init; }
 }

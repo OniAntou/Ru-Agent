@@ -305,75 +305,7 @@ public sealed partial class AgentApiClient : IDisposable
         if (!resp.IsSuccessStatusCode)
             throw new AgentApiException(ExtractErrorCode(body) ?? "run_activities_failed", body, (int)resp.StatusCode);
 
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            if (!doc.RootElement.TryGetProperty("activities", out var items)
-                || items.ValueKind != JsonValueKind.Array)
-                throw new AgentApiException("invalid_response", "Missing run activities.");
-            var rows = new List<AgentActivityModel>();
-            foreach (var item in items.EnumerateArray())
-            {
-                AgentActivityWire wire;
-                try
-                {
-                    wire = AgentActivityWireCodec.Parse(item.GetRawText());
-                }
-                catch (JsonException)
-                {
-                    continue;
-                }
-
-                rows.Add(new AgentActivityModel(
-                    wire.ActivityId,
-                    wire.Kind,
-                    wire.State,
-                    wire.FileName,
-                    wire.LineStart,
-                    wire.LineEnd,
-                    wire.Symbol,
-                    wire.Count,
-                    wire.Added,
-                    wire.Removed,
-                    wire.DurationMs,
-                    wire.SafeCode,
-                    wire.ToolDisplay,
-                    DurableSequence: wire.DurableSequence,
-                    TransientSequence: null,
-                    wire.Detail,
-                    wire.Todos,
-                    wire.ExitCode,
-                    wire.RelativePath,
-                    wire.ReasoningPayloadId,
-                    DeliveredAt: wire.DeliveredAt));
-            }
-
-            var transcript = new List<AgentRunTranscriptEntry>();
-            if (doc.RootElement.TryGetProperty("transcript", out var entries) && entries.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var entry in entries.EnumerateArray())
-                {
-                    if (entry.ValueKind != JsonValueKind.Object
-                        || !entry.TryGetProperty("sequence", out var sequence) || !sequence.TryGetInt64(out var position)
-                        || !entry.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String) continue;
-                    transcript.Add(new AgentRunTranscriptEntry(position, kind.GetString()!,
-                        entry.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null,
-                        entry.TryGetProperty("activity_id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null));
-                }
-            }
-
-            var hasMore = doc.RootElement.TryGetProperty("has_more", out var more) && more.ValueKind == JsonValueKind.True;
-            long? next = hasMore && doc.RootElement.TryGetProperty("next_before_sequence", out var cursor)
-                && cursor.TryGetInt64(out var nextBefore) && nextBefore > 0 ? nextBefore : null;
-            var older = doc.RootElement.TryGetProperty("older_count", out var count)
-                && count.TryGetInt32(out var olderRows) && olderRows > 0 ? olderRows : 0;
-            // A page that claims more without a usable cursor cannot be followed: treat it as the last.
-            return new AgentRunActivityReplay(rows, transcript, next is not null, next, next is null ? 0 : older);
-        }
-        catch (JsonException ex)
-        {
-            throw new AgentApiException("invalid_response", ex.Message);
-        }
+        return ParseActivityReplay(body);
     }
 
     /// <summary>

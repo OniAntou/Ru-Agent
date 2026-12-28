@@ -218,7 +218,8 @@ public sealed partial class InProcessToolGateway
             sessionId = _lease.SessionId;
         }
 
-        if (RuAgent.Protocol.Subagents.SubagentContractValidator.IsControlTool(pending.ToolId))
+        if (RuAgent.Protocol.Subagents.SubagentContractValidator.IsControlTool(pending.ToolId)
+            || RuAgent.Protocol.Subagents.SubagentContractValidator.IsTeamTaskTool(pending.ToolId))
             return await ExecuteNativeSubagentAsync(pending, execution, sessionId, cancellationToken).ConfigureAwait(false);
         if (pending.ToolId == "agent_apply")
         {

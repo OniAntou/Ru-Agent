@@ -29,6 +29,13 @@ internal sealed partial class AgentToolExecutionPipeline
         {
             (code, hint) = (AdvisorCodes.ArgumentsInvalid, "advisor takes only optional model and effort strings.");
         }
+        else if (code is null && !_allowUserInput && (model is not null || effort is not null))
+        {
+            // A child brief is model-authored, not the user's authenticated request; only the
+            // parent's pinned advisor is available to a child.
+            code = model is not null ? AdvisorCodes.ModelUserRequestRequired : AdvisorCodes.EffortUserRequestRequired;
+            hint = "A subagent consults only the run's pinned advisor; report to the parent agent to name a model or effort.";
+        }
         else if (code is null)
         {
             try
@@ -76,8 +83,8 @@ internal sealed partial class AgentToolExecutionPipeline
 
     private (string? Code, string? Hint) PreflightAdvisor(ProposalBatch batch)
     {
-        if (!_allowUserInput)
-            return (AdvisorCodes.SubagentDenied, "Report to the parent agent; subagents do not consult the advisor.");
+        if (!_allowAdvisor)
+            return (AdvisorCodes.SubagentDenied, "Report to the parent agent; this run does not consult the advisor.");
         if (batch.CallCount > 1)
             return (AdvisorCodes.MustBeAlone, "Call advisor alone in its own step so it sees every result so far.");
         if (batch.Resuming)

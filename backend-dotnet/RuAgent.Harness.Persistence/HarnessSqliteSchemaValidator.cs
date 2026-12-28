@@ -16,6 +16,13 @@ internal static class HarnessSqliteSchemaValidator
             ["agent_internal_runs"] = ["run_id", "root_run_id"],
             ["agent_subagent_families"] = ["root_run_id", "canceled"],
             ["agent_subagent_detached"] = ["agent_id"],
+            ["agent_subagent_shared"] = ["agent_id"],
+            ["agent_subagent_names"] = ["agent_id", "session_id", "name"],
+            ["agent_subagent_root_messages"] = ["session_id", "message_id", "sender_agent_id", "sender_name", "payload_id", "consumed_run_id", "created_at_utc"],
+            ["agent_subagent_message_senders"] = ["agent_id", "message_id", "sender_agent_id", "sender_name"],
+            ["agent_subagent_tasks"] = ["session_id", "task_id", "task_number", "revision", "subject", "description", "status",
+                "owner_agent_id", "owner_root_run_id", "owner_name", "blocked_by_json", "write_scopes_json", "required_access",
+                "created_by_agent_id", "created_by_root_run_id", "client_key", "request_hash", "created_at_utc", "updated_at_utc", "completed_at_utc"],
             ["agent_run_reasoning_efforts"] = ["run_id", "reasoning_effort"],
             ["agent_subagent_model_overrides"] = ["agent_id", "backend", "alias", "protocol", "base_uri", "model", "account", "request_options_json", "maximum_output_tokens", "model_label", "calling_mode", "context_window_tokens", "context_window_source", "context_window_version", "output_token_reserve", "reasoning_effort", "requested_at_utc"],
             ["agent_file_checkpoints"] = ["run_id", "path_key", "normalized_path", "first_order", "last_order", "before_sha256", "after_sha256", "content_state", "chain_broken", "content_length", "protection_version", "nonce", "ciphertext", "authentication_tag"],
@@ -285,10 +292,16 @@ internal static class HarnessSqliteSchemaValidator
                   'ix_agent_subagent_messages_continuation_run',
                   'ix_agent_subagent_results_run',
                   'ix_agent_subagent_results_payload',
-                  'ix_agent_subagent_waits_payload')
+                  'ix_agent_subagent_waits_payload',
+                  'ix_agent_subagent_root_messages_pending',
+                  'ix_agent_subagent_root_messages_payload',
+                  'ix_agent_subagent_root_messages_sender',
+                  'ix_agent_subagent_message_senders_sender',
+                  'ix_agent_subagent_tasks_session',
+                  'ux_agent_subagent_tasks_client_key')
             """;
         if ((long)(await indexCommand.ExecuteScalarAsync(cancellationToken)
-                .ConfigureAwait(false) ?? 0L) != 28)
+                .ConfigureAwait(false) ?? 0L) != 34)
             return false;
 
         await using var searchCommand = connection.CreateCommand();

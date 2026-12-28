@@ -124,7 +124,11 @@ public sealed partial class SqliteSubagentScopeStore(HarnessSqliteOptions option
                 || !Path.IsPathFullyQualified(scope.ParentRoot) || Path.GetFullPath(scope.ParentRoot) != scope.ParentRoot
                 || !Path.IsPathFullyQualified(scope.WorkspaceRoot) || Path.GetFullPath(scope.WorkspaceRoot) != scope.WorkspaceRoot
                 || role == SubagentRole.Review && !string.Equals(scope.ParentRoot, scope.WorkspaceRoot, StringComparison.OrdinalIgnoreCase)
-                || role == SubagentRole.Coding && string.IsNullOrWhiteSpace(scope.WorktreeManifestJson))
+                || role == SubagentRole.Coding && scope.SharedWorkspace
+                    && (!string.Equals(scope.ParentRoot, scope.WorkspaceRoot, StringComparison.OrdinalIgnoreCase)
+                        || !string.IsNullOrEmpty(scope.WorktreeManifestJson))
+                || role == SubagentRole.Coding && !scope.SharedWorkspace && string.IsNullOrWhiteSpace(scope.WorktreeManifestJson)
+                || role == SubagentRole.Review && scope.SharedWorkspace)
                 throw new HarnessStoreException("subagent_scope_invalid");
         }
         catch (Exception ex) when (ex is JsonException or AgentProtocolException or ArgumentException)

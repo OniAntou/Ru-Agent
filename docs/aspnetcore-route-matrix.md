@@ -2,8 +2,8 @@
 
 The canonical public surface is
 [`backend-dotnet/public-route-contract.json`](../backend-dotnet/public-route-contract.json):
-69 HTTP method/path pairs and no WebSocket route. ASP.NET Core is the only
-public owner, and every entry is `aspnet-direct`. The 39 Agent v1 routes under
+74 HTTP method/path pairs and no WebSocket route. ASP.NET Core is the only
+public owner, and every entry is `aspnet-direct`. The 44 Agent v1 routes under
 `/agent/v1/*` (including the run-independent skills catalog/preferences and the user plugin list, settings and pinned GitHub install)
 and the `POST /host/shutdown` route are active alongside the
 settings, session rewind, activity, status, and model routes. They cover
@@ -73,11 +73,17 @@ callers; the read-only subagent change review
 longer offers and HTTP clients may still read; and the five workspace coordination
 routes, which external clients drive over HTTP. The remaining `/agent/v1/*` routes (run activities, session
 run listing, and the session preset read) do have direct `ApiService` callers.
-Four subagent routes have `AgentRunClientAdapter` callers through the typed
-Client library and drive the chat's Subagents panel: the list and detail reads and
-`PUT`/`DELETE .../model`, the
-user's model and reasoning effort for a child's next attempt (ADR 0022
-amendment), which sends the child nothing and grants no execution authority.
+Ten subagent routes have `AgentRunClientAdapter` callers through the typed
+Client library and drive the chat's Subagents panel: the list read and the read-only
+`GET .../subagents/tasks` Shared work board read; the detail read; the read-only
+attempt `activity` and `context` reads that fill the child's conversation and context
+meter through the creating root; `PUT`/`DELETE .../model`, the user's model and
+reasoning effort for a child's next attempt (ADR 0022 amendment), which sends the child
+nothing and grants no execution authority; `POST .../cancel` (terminal Stop);
+`POST .../interrupt` (the soft Interrupt turn, ADR 0075); and `POST .../message`
+(the user's durable follow-up, ADR 0075). The read-only child-attempt `activity` and
+`context` routes and the change review are listed alongside them; the change review
+still has no desktop caller.
 The three skill catalog/preferences/package routes have `CustomizeView` callers
 through `SkillsApiClient`, before a run exists. Package installation is an
 explicit user action, not an advertised model tool.

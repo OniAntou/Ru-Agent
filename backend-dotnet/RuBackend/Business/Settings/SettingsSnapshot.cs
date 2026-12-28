@@ -26,6 +26,16 @@ public sealed record SettingsSnapshot(
     /// </summary>
     public const string SubagentCompactionTriggerTokensField = "subagent_compaction_trigger_tokens";
 
+    /// <summary>
+    /// Settings field for the user-configured child model routes that may be pinned without
+    /// user-prompt evidence. Host settings only; workspace content never adds a route.
+    /// </summary>
+    public const string SubagentModelAllowlistField = "subagent_model_allowlist";
+
+    /// <summary>The effective allowlist parsed from <see cref="Raw"/>; invalid storage reads as empty.</summary>
+    public IReadOnlyList<SubagentModelRoute> SubagentModelAllowlist =>
+        global::RuBackend.Business.Settings.SubagentModelAllowlist.Read(Raw);
+
     // Mirror of ContextBudgetPolicyOptions.DefaultNormalTriggerRatio /
     // DefaultNormalTargetRatio in Harness.Core, which is the single source for
     // policy defaults. Kept as local consts so record default args stay

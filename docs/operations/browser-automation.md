@@ -67,7 +67,8 @@ they attach to a browser that is already running, which may be your own profile.
 
 `plan` denies `list_tools` and `call`; `list_servers` only reads your own `mcp.json` and is
 automatic. In `standard`, `list_tools` and `call` ask, and the card names the server and the
-tool; `full_access` does not ask. Subagents never receive the `mcp` tool.
+tool; `full_access` does not ask. Review children never receive the `mcp` tool; coding children
+may under the same role allowlist and parent policy ceiling.
 
 "Always allow" saves a rule for one server and one tool, which is how to get a usable flow
 without giving up the prompts that matter:

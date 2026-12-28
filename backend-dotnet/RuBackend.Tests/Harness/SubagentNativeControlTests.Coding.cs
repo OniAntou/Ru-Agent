@@ -65,9 +65,14 @@ public sealed partial class SubagentNativeControlTests
             return;
         }
         var apply = new ToolProposal(agent.RootRunId, new("step_" + new string('4', 32)), new("call_" + new string('5', 32)),
-            "provider_apply", 1, "agent_apply", "1.0.0", JsonSerializer.SerializeToElement(new { agent_id = agent.AgentId, result_version = 1 }));
+            "provider_apply", 1, "agent_apply", "1.0.0", JsonSerializer.SerializeToElement(new { agent_id = agent.Name ?? agent.AgentId, result_version = 1 }));
         var result = await executeRoot(apply, ToolAccessKind.Mutation);
         Assert.Equal(ToolExecutionOutcome.Succeeded, result.Outcome);
+        // The request named the child by short name; the model-visible receipt still reports
+        // the canonical agent id, matching the approval key and journal.
+        Assert.False(string.IsNullOrEmpty(agent.Name));
+        using var applyReceipt = JsonDocument.Parse(result.ModelContent);
+        Assert.Equal(agent.AgentId, applyReceipt.RootElement.GetProperty("agent_id").GetString());
         Assert.Equal("child", await File.ReadAllTextAsync(Path.Combine(scope.ParentRoot, "a.txt")));
         await File.WriteAllTextAsync(Path.Combine(scope.ParentRoot, "a.txt"), "later parent edit");
         Assert.Equal(ToolExecutionOutcome.Succeeded, (await executeRoot(apply, ToolAccessKind.Mutation)).Outcome);

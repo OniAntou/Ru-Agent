@@ -1605,11 +1605,14 @@ card says "Tasks appear here while a run is active." instead of an unavailable n
 and the Subagents row is only its label until there is a subagent or something to report. Running turns or last-known running
 tasks still trigger polling; unavailable data is never presented as an empty list.
 The subagent observer publishes freshness changes even when snapshot identity is
-unchanged. None of the surfaces shows a subagent count. The card lists every subagent
-by task with its state mark (needing attention, then working, then finished), and each
-row opens that subagent's detail in the panel; the card
-and the narrow-window peek share one notice for a failed refresh, preparations and
-unavailable attempts. Each row of the reader's list marks its state with a glyph
+unchanged. The summary card and narrow-window peek name how many children need attention
+(`1 needs attention`, `2 need attention`) but never a total or running count. The card
+lists every subagent by task with its state mark (needing attention, then working, then
+finished), and each row opens that subagent's detail in the panel; no snapshot-size cap
+drops older rows. The card and the narrow-window peek share one notice for attention, a
+failed refresh, preparations and unavailable attempts. A child waiting on the main agent
+for a tool approval shows the read-only approval cause (tool id and a bounded arguments
+preview) on its row and detail; no approval control is added. Each row of the reader's list marks its state with a glyph
 (a stopped task never takes the done check), puts the duration at the top right and
 starts its second line with any status the section heading does not already say; a
 finished child reads as done, with no "result ready" mark or notification (ADR 0045, amended). Empty sections are hidden. The resize grip exposes a RangeValue
@@ -1621,13 +1624,41 @@ user's message, omitted when the attempt has none, and the child run's replay as
 built with `AgentActivityItem`, `AgentActivityGrouper` and `AgentReplaySegmentBuilder` like a
 reopened turn. `ChatView` hands its `ChatTemplateSelector` to the panel, so Thinking rows,
 tool headlines, the Working/Worked header and the answer use the transcript's own templates.
-The replay is re-read on the panel's 2-second tick while the attempt runs; each activity id
-keeps one item updated in place and segments are merged, so expanded rows survive a read.
+The replay is re-read on the panel's 2-second tick while the attempt runs through the
+creating root's read-only attempt activity route (the context meter reads the matching
+attempt context route), never the generic run routes that refuse internal child runs; each
+activity id keeps one item updated in place and segments are merged, so expanded rows
+survive a read. A pending next-attempt model choice shows a visible `Next run` caption
+beside the model and reasoning pickers.
 Observed rows offer Copy but not Rewind, claim no turn changes and take the panel's width.
 The integration status sits in a bar under the conversation, hidden until a result exists
-(there is no change-review control: integrating is the main agent's); the result version picker appears only with several results.
+(there is no change-review control: integrating is the main agent's); a single published
+result shows a quiet `Result N` label and the version picker appears only with several results.
 A completed result's text is the reply's last words and is drawn only when the replay has
 none; a failed or cancelled result's Host-written text is always drawn below the reply.
+
+The subagent composer is interactive for a child that still accepts user actions. It carries an
+editable follow-up TextBox and **Send follow-up** button (queues a durable user follow-up; clears
+only on acceptance; note "Follow-up queued. The subagent reads it at its next step."), a
+separate **Interrupt turn** button (soft stop of the current attempt; note "Turn interrupted.
+The subagent can still receive follow-ups.") and a **Stop** button (terminal cancel; note
+"Subagent stopped. It can't be continued."; automation name "Stop subagent permanently").
+Interrupt and Stop are separate visible actions shown while the child is queued or working and
+not cancelled, with distinct copy and automation names ("Interrupt turn", "Stop subagent
+permanently"). The follow-up box is disabled with a specific placeholder when the child cannot
+take a message (cancelled main run, ended non-detached child, stopped child, exhausted
+attempts), and a refused follow-up keeps its named reason visible in fixed copy. No child
+approval or apply control is added. A child working directly in the parent workspace shows
+`shared workspace` next to its role label and **Shared workspace** in its run details.
+
+The side-panel list view also hosts the read-only **Shared work** board
+(`SubagentTreeView.Tasks.cs`, `SubagentTaskPresentation`): task subject, status, owner,
+Ready, Blocked by, write scopes, overlap warnings and local Created/Updated/Completed
+timestamps, with no claim, edit, complete or delete control. It pages
+`GET /agent/v1/runs/{runId}/subagents/tasks` at 100 per page for at most three pages (the
+256-task cap); a failed read shows an inline panel failure without failing the subagent
+refresh. The board is advisory to the subagent snapshot and never mutates a task.
+
 _Avoid_: treating the background-task list as the agent's todo plan
 
 ## File preview

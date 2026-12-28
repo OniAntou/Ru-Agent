@@ -327,7 +327,7 @@ The separate headless session history/fork/rewind operations remain available.
 ## Current model tool surface
 
 The Agent model-step advertisement selects Protocol definitions from its pinned
-`coding_v3` (default) or `coding_v2` profile. See the
+`coding_v5` (default), `coding_v4`, `coding_v3` or `coding_v2` profile. See the
 [current tool inventory](../../docs/operations/agent-tools.md#current-capability-matrix)
 for explicit file, Windows terminal, Web, question and orchestration tools.
 A provider-native model step may return
@@ -343,7 +343,7 @@ Terminal children run as the current Windows user without an OS filesystem or
 network sandbox. Timeout, output, cancellation and process-tree bounds remain.
 Time, machine status, app discovery,
 and optional volume commands use the terminal; notes use `write_file`.
-`apply_patch` is advertised only by `coding_v3`; `app.open`
+`apply_patch` is advertised by `coding_v3` and later profiles (the default is `coding_v5`); `app.open`
 is not model-usable. Managed
 Web results are bounded and marked untrusted. Workspace SKILL.md bodies are
 prompt guidance only and grant nothing; a `requires: python` frontmatter entry

@@ -54,7 +54,14 @@ public sealed record SubagentSpawnRequest(
     // Legacy opt-in fields (ADR 0045 before its 2026-12-17 amendment): no longer advertised, still
     // read so persisted spawns stay valid, and ignored: every child is detached.
     [property: JsonPropertyName("detached"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Detached = null,
-    [property: JsonPropertyName("detached_request"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DetachedRequest = null);
+    [property: JsonPropertyName("detached_request"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DetachedRequest = null,
+    // Optional level-2 workspace choice: "private" (default for coding children) or
+    // "shared" (work directly in the parent workspace under the live policy). Under
+    // Plan children stay read-only in the parent workspace regardless.
+    [property: JsonPropertyName("workspace"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Workspace = null,
+    // Optional level-2 name: short lowercase, unique per chat, immutable, never authority.
+    // Omitted names are assigned deterministically (agent-1, agent-2, ...) at creation.
+    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name = null);
 
 public readonly record struct SubagentValidationResult(bool IsValid, string? ErrorCode)
 {

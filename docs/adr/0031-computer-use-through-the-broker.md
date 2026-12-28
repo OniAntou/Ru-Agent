@@ -50,6 +50,12 @@ invariants:
    for that one call instead of sending input to the window it replaces. It belongs to every coding profile but is
    advertised only for a run that carries the marker. Subagents and `run_code`
    programs never receive it.
+
+   *Amendment 2026-12-28:* Coding children may receive and call `computer` directly when
+   the run carries the marker and the child's role allowlist includes it; review children
+   and `run_code` programs still never receive it. A coding child stays under the parent
+   policy ceiling (so `standard` still requires a parent-handled approval), and a
+   program-nested call is still denied with `computer_root_run_required`.
 3. **Policy.** Every action is classified as a mutation, so `plan` denies all of
    them, including `list` and `screenshot`. `request_access` names applications
    by executable file name and is evaluated as the `ExternalTerminal` subject:

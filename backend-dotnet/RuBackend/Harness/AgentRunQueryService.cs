@@ -46,6 +46,19 @@ public sealed class AgentRunQueryService
 
     /// <summary>The redactor a whole reasoning read passes through; the Host's own known-secret set.</summary>
     internal RuAgent.Harness.Persistence.Privacy.KnownSecretRedactor Secrets => _secrets;
+
+    /// <summary>
+    /// Maps a child run for its root's read-only observer, with the same pinned display and
+    /// context metadata a root read carries. The caller has already authorized the child
+    /// through its creating root (subagent read routes); this method grants no generic
+    /// run-read authority and never bypasses the internal-run guard on those routes.
+    /// </summary>
+    internal async Task<GetAgentRunResponse> ReadChildRunAsync(AgentRun run, CancellationToken cancellationToken)
+    {
+        var selection = await _providerSelections.GetAsync(run.RunId, cancellationToken).ConfigureAwait(false);
+        return WithProviderMetadata(MapRun(run), selection?.Selection);
+    }
+
     public async Task<AgentServiceResult> GetRunAsync(string runIdRaw, CancellationToken cancellationToken)
     {
         if (!IsRunId(runIdRaw))

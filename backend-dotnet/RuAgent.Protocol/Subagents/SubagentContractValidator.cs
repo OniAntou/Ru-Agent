@@ -8,7 +8,113 @@ public static class SubagentContractValidator
 {
     private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
-    public static bool IsControlTool(string toolId) => toolId is "agent_spawn" or "agent_send" or "agent_wait" or "agent_cancel";
+    public static bool IsControlTool(string toolId) => toolId is "agent_spawn" or "agent_send" or "agent_wait" or "agent_cancel" or "agent_list";
+
+    public static bool IsTeamTaskTool(string toolId) =>
+        toolId is SubagentTaskLimits.CreateTool or SubagentTaskLimits.ListTool
+            or SubagentTaskLimits.GetTool or SubagentTaskLimits.UpdateTool;
+
+    public static bool ValidateTeamTask(string toolId, JsonElement arguments)
+    {
+        try { return ValidateTeamTaskCore(toolId, arguments); }
+        catch (Exception error) when (error is InvalidOperationException or EncoderFallbackException)
+        { return false; }
+    }
+
+    private static bool ValidateTeamTaskCore(string toolId, JsonElement arguments)
+    {
+        if (arguments.ValueKind != JsonValueKind.Object) return false;
+        string[] fields = toolId switch
+        {
+            SubagentTaskLimits.CreateTool => ["subject", "description", "blocked_by", "write_scopes", "required_access"],
+            SubagentTaskLimits.ListTool => ["status", "owner", "unowned", "ready", "cursor", "limit"],
+            SubagentTaskLimits.GetTool => ["task_id"],
+            SubagentTaskLimits.UpdateTool => ["task_id", "expected_revision", "change", "subject", "description", "blocked_by", "write_scopes", "owner"],
+            _ => [],
+        };
+        if (fields.Length == 0) return false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var field in arguments.EnumerateObject())
+            if (!fields.Contains(field.Name, StringComparer.Ordinal) || !seen.Add(field.Name)) return false;
+        return toolId switch
+        {
+            SubagentTaskLimits.CreateTool =>
+                Text(arguments, "subject", SubagentTaskLimits.MaxSubjectChars, out _)
+                && OptionalDescription(arguments)
+                && OptionalTaskIds(arguments, "blocked_by")
+                && OptionalScopes(arguments, "write_scopes")
+                && OptionalEnum(arguments, "required_access", "any", "workspace_write"),
+            SubagentTaskLimits.ListTool =>
+                OptionalEnum(arguments, "status", "pending", "in_progress", "completed")
+                && OptionalText(arguments, "owner", 128)
+                && OptionalBool(arguments, "unowned") && OptionalBool(arguments, "ready")
+                && OptionalInteger(arguments, "cursor", 0, 1_000_000)
+                && OptionalInteger(arguments, "limit", 1, 100)
+                && !(arguments.TryGetProperty("owner", out _) && arguments.TryGetProperty("unowned", out _)),
+            SubagentTaskLimits.GetTool => arguments.TryGetProperty("task_id", out var id)
+                && id.ValueKind == JsonValueKind.String && SubagentTaskRules.IsValidTaskId(id.GetString()),
+            SubagentTaskLimits.UpdateTool => arguments.TryGetProperty("task_id", out var updateId)
+                && updateId.ValueKind == JsonValueKind.String && SubagentTaskRules.IsValidTaskId(updateId.GetString())
+                && arguments.TryGetProperty("expected_revision", out var revision) && revision.ValueKind == JsonValueKind.Number
+                && revision.TryGetInt64(out var expected) && expected >= 1
+                && arguments.TryGetProperty("change", out var change) && change.ValueKind == JsonValueKind.String
+                && change.GetString() is "claim" or "release" or "edit" or "set_dependencies" or "complete" or "reopen" or "reassign" or "delete"
+                && OptionalText(arguments, "subject", SubagentTaskLimits.MaxSubjectChars)
+                && OptionalDescription(arguments)
+                && OptionalTaskIds(arguments, "blocked_by")
+                && OptionalScopes(arguments, "write_scopes")
+                && OptionalNullableText(arguments, "owner", 128),
+            _ => false,
+        };
+    }
+
+    private static bool OptionalText(JsonElement arguments, string name, int maximum) =>
+        !arguments.TryGetProperty(name, out _) || Text(arguments, name, maximum, out _);
+
+    // Reassign accepts explicit JSON null to unassign; every other optional text stays string-only.
+    private static bool OptionalNullableText(JsonElement arguments, string name, int maximum)
+    {
+        if (!arguments.TryGetProperty(name, out var value)) return true;
+        return value.ValueKind == JsonValueKind.Null || Text(arguments, name, maximum, out _);
+    }
+
+    private static bool OptionalDescription(JsonElement arguments)
+    {
+        if (!arguments.TryGetProperty("description", out var value)) return true;
+        return value.ValueKind == JsonValueKind.String
+            && value.GetString()!.Length <= SubagentTaskLimits.MaxDescriptionChars
+            && StrictUtf8.GetByteCount(value.GetString()!) >= 0;
+    }
+
+    private static bool OptionalBool(JsonElement arguments, string name) =>
+        !arguments.TryGetProperty(name, out var value) || value.ValueKind is JsonValueKind.True or JsonValueKind.False;
+
+    private static bool OptionalInteger(JsonElement arguments, string name, long minimum, long maximum) =>
+        !arguments.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Number
+            && value.TryGetInt64(out var parsed) && parsed >= minimum && parsed <= maximum;
+
+    private static bool OptionalEnum(JsonElement arguments, string name, params string[] values) =>
+        !arguments.TryGetProperty(name, out var value)
+        || value.ValueKind == JsonValueKind.String && values.Contains(value.GetString(), StringComparer.Ordinal);
+
+    private static bool OptionalTaskIds(JsonElement arguments, string name)
+    {
+        if (!arguments.TryGetProperty(name, out var value)) return true;
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > SubagentTaskLimits.MaxDependencies) return false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in value.EnumerateArray())
+            if (item.ValueKind != JsonValueKind.String || !SubagentTaskRules.IsValidTaskId(item.GetString()) || !seen.Add(item.GetString()!)) return false;
+        return true;
+    }
+
+    private static bool OptionalScopes(JsonElement arguments, string name)
+    {
+        if (!arguments.TryGetProperty(name, out var value)) return true;
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > SubagentTaskLimits.MaxWriteScopes) return false;
+        foreach (var item in value.EnumerateArray())
+            if (item.ValueKind != JsonValueKind.String || SubagentTaskRules.NormalizeWriteScope(item.GetString()) is null) return false;
+        return true;
+    }
 
     public static SubagentValidationResult Validate(string toolId, JsonElement arguments)
     {
@@ -28,11 +134,12 @@ public static class SubagentContractValidator
         if (arguments.ValueKind != JsonValueKind.Object) return false;
         string[] fields = toolId switch
         {
-            "agent_spawn" => ["role", "task", "context", "model", "provider_id", "profile", "detached", "detached_request"],
+            "agent_spawn" => ["role", "task", "context", "model", "provider_id", "profile", "workspace", "name", "detached", "detached_request"],
             "agent_send" => ["agent_id", "message"],
             "agent_wait" => ["agent_ids", "timeout_ms"],
             "agent_cancel" => ["agent_id"],
             "agent_apply" => ["agent_id", "result_version"],
+            "agent_list" => ["cursor", "limit"],
             _ => [],
         };
         if (fields.Length == 0) return false;
@@ -53,6 +160,10 @@ public static class SubagentContractValidator
                 && (!arguments.TryGetProperty("provider_id", out _) || Text(arguments, "provider_id", 128, out _) && Text(arguments, "model", 256, out _))
                 && (!arguments.TryGetProperty("profile", out _)
                     || Text(arguments, "profile", 32, out var profile) && IsValidProfileId(profile))
+                && (!arguments.TryGetProperty("workspace", out var workspace)
+                    || Text(arguments, "workspace", 16, out var workspaceValue) && workspaceValue is "private" or "shared")
+                && (!arguments.TryGetProperty("name", out var name)
+                    || Text(arguments, "name", SubagentNames.MaxCharacters, out var nameValue) && SubagentNames.IsValid(nameValue))
                 && Detached(arguments),
             "agent_send" => AgentId(arguments) && Text(arguments, "message", SubagentLimits.MaxTaskCharacters, out _),
             "agent_wait" => Wait(arguments),
@@ -60,6 +171,8 @@ public static class SubagentContractValidator
             "agent_apply" => AgentId(arguments)
                 && arguments.TryGetProperty("result_version", out var version)
                 && version.ValueKind == JsonValueKind.Number && version.TryGetInt64(out var number) && number is >= 1 and <= SubagentLimits.MaxAttempts,
+            "agent_list" => OptionalInteger(arguments, "cursor", 0, 1_000_000)
+                && OptionalInteger(arguments, "limit", 1, 50),
             _ => false,
         };
     }

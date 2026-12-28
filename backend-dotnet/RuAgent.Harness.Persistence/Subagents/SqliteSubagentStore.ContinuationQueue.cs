@@ -15,7 +15,7 @@ public sealed partial class SqliteSubagentStore
             JOIN agent_subagent_families f ON f.root_run_id=s.root_run_id
             JOIN agent_runs root ON root.run_id=s.root_run_id
             JOIN agent_subagent_attempts a ON a.agent_id=s.agent_id JOIN agent_runs child ON child.run_id=a.run_id
-            WHERE s.canceled=0 AND f.canceled=0 AND child.state IN($completed,$failed)
+            WHERE s.canceled=0 AND f.canceled=0 AND child.state IN($completed,$failed,$interrupted)
                 AND (root.terminal_at_utc IS NULL
                     OR root.state<>$cancelled
                        AND EXISTS(SELECT 1 FROM agent_subagent_detached d WHERE d.agent_id=s.agent_id))
@@ -27,6 +27,7 @@ public sealed partial class SqliteSubagentStore
             """;
         command.Parameters.AddWithValue("$completed", (int)HarnessRunState.Completed);
         command.Parameters.AddWithValue("$failed", (int)HarnessRunState.Failed);
+        command.Parameters.AddWithValue("$interrupted", (int)HarnessRunState.Interrupted);
         command.Parameters.AddWithValue("$cancelled", (int)HarnessRunState.Cancelled);
         command.Parameters.AddWithValue("$after", afterAgentId ?? "");
         command.Parameters.AddWithValue("$limit", FamilyPageSize);

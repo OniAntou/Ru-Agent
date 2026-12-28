@@ -98,10 +98,15 @@ public sealed class SubagentContinuationContextTests
         Assert.Equal(context.ObservedFilePaths, thirdContext.ObservedFilePaths);
         await events.CommitAsync(SubagentAdmission.CreateTerminalCommit(third.Run, new("evt_" + new string('d', 32)),
             false, "fixture_failure", HarnessStoreTestFixture.Timestamp), default);
-        await agents.AppendMessageAsync(root.Run.RunId, "agent_one", "message_three", "One too many", default);
-        var fourth = fixture.NewRun(5, 2, 1, idempotencyHashCharacter: '1', requestHashCharacter: '2');
-        var limit = await Assert.ThrowsAsync<HarnessStoreException>(() => agents.CreateContinuationAsync(
-            root.Run.RunId, "agent_one", third.Run.RunId, fourth, default));
+        // The third attempt already ended, so a fourth follow-up is refused before storage and
+        // leaves nothing for a continuation to consume.
+        var limit = await Assert.ThrowsAsync<HarnessStoreException>(() => agents.AppendMessageAsync(
+            root.Run.RunId, "agent_one", "message_three", "One too many", default));
         Assert.Equal("subagent_attempt_limit", limit.Code);
+        Assert.DoesNotContain(await agents.ReadPendingMessagesAsync(root.Run.RunId, "agent_one", default),
+            message => message.MessageId == "message_three");
+        var fourth = fixture.NewRun(5, 2, 1, idempotencyHashCharacter: '1', requestHashCharacter: '2');
+        Assert.Null(await agents.CreateContinuationAsync(root.Run.RunId, "agent_one", third.Run.RunId, fourth, default));
+        Assert.Null(await events.GetRunAsync(fourth.Run.RunId, default));
     }
 }

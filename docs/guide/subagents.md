@@ -9,25 +9,34 @@ reports back. Ru decides when this helps, or you can ask for it:
 
 It can research, search the web, review code or change files.
 
-- Outside `plan` mode it works on a private copy of your project, and Git must be installed. Changes
-  reach your project only when the main agent applies them, and nothing is committed or pushed.
+- Outside `plan` mode it works on a private copy of your project by default, and Git must be
+  installed. Changes reach your project only when the main agent applies them, and nothing is
+  committed or pushed. The main agent may instead run a coding subagent directly in your project
+  (`workspace=shared`): its changes appear immediately, nothing is applied afterwards, and it
+  remains bound by the same permissions.
 - In `plan` mode it reads your workspace directly and can only read; it does not need Git.
 
 ## Follow its progress
 
-- **Desktop:** open the **Subagents** panel on the side. A working child can be stopped from its
-  detail view.
+- **Desktop:** open the **Subagents** panel on the side. The child's composer lets you send it a
+  follow-up, **Interrupt turn** to stop only its current attempt while keeping it available for
+  follow-ups, or **Stop** to end it permanently. The **Shared work** panel shows the chat's shared
+  task list read-only.
 - **Terminal:** type `/subagents` to list them, or `/subagents <agent-id> result` to read a result.
 
-To message a subagent or apply its changes, ask the main agent. Children run as detached background
-tasks: when the main task finishes normally they keep running, and a later message in the same chat
-can wait for, stop or apply them. Stopping the main task stops its subagents.
+Applying a subagent's changes to your project is still the main agent's job; ask it in the chat.
+Children run as detached background tasks: when the main task finishes normally they keep running,
+and a later message in the same chat can wait for, stop or apply them. Subagents can report findings
+to the main agent and message other subagents in the same chat while they work. Stopping the main
+task stops its subagents.
 
 ## Which model it uses
 
 The same as the main agent. To use another, name it in your message: "use Claude Opus for the
-subagent"; the child's detail view also lets you pick the model and reasoning effort for its next
-attempt. If you do not have access to that model, Ru tells you instead of picking another.
+subagent"; the host setting `subagent_model_allowlist` can also list up to 32 routes the main
+agent may choose without you naming them, and the child's detail view lets you pick the model
+and reasoning effort for its next attempt. If you do not have access to that model, Ru tells
+you instead of picking another.
 
 ## Limits
 

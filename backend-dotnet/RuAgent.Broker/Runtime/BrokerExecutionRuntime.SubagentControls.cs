@@ -23,6 +23,8 @@ public sealed partial class BrokerExecutionRuntime
     {
         ArgumentNullException.ThrowIfNull(dispatch);
         var runId = ReadRunIdOrSession(request);
+        var requestedToolId = PayloadReads.OptionalString(request.Payload, "tool_id") ?? string.Empty;
+        var isTaskTool = SubagentContractValidator.IsTeamTaskTool(requestedToolId);
         using var operation = _runCancellations.Register(runId, ct);
         BrokerRunLease root;
         try
@@ -37,8 +39,7 @@ public sealed partial class BrokerExecutionRuntime
         try
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-            var toolId = PayloadReads.OptionalString(request.Payload, "tool_id") ?? string.Empty;
-            if (!SubagentContractValidator.IsControlTool(toolId)) throw new AgentProtocolException("invalid_subagent_control");
+            if (!SubagentContractValidator.IsControlTool(requestedToolId) && !isTaskTool) throw new AgentProtocolException("invalid_subagent_control");
             if (!TryGetOwnedRunLease(request, runId, out var owned, out var error) || owned is null)
                 throw new AgentProtocolException(error);
             root = owned;
@@ -48,7 +49,7 @@ public sealed partial class BrokerExecutionRuntime
         finally { _lifecycleGate.Release(); }
 
         bool IsCurrent() => Volatile.Read(ref _disposed) == 0
-            && !_delegations.ContainsKey(runId) && !root.Lifetime.IsRevoked
+            && (isTaskTool || requestedToolId is "agent_send" or "agent_list" || !_delegations.ContainsKey(runId)) && !root.Lifetime.IsRevoked
             && TryGetOwnedRunLease(request, runId, out var current, out _) && current is not null
             && current.Lifetime == root.Lifetime && current.BindingVersion == root.BindingVersion && current.SnapshotHash == root.SnapshotHash
             && current.SnapshotVersion == root.SnapshotVersion && current.CanonicalRoot == root.CanonicalRoot;
@@ -67,14 +68,20 @@ public sealed partial class BrokerExecutionRuntime
 
     private PolicyContext BindSubagentControlContext(AgentEnvelope request, BrokerRunLease lease, PolicyContext context)
     {
-        if (!SubagentContractValidator.IsControlTool(context.ToolId)) return context;
-        if (_delegations.ContainsKey(lease.RunId)) throw new PolicyContextException("subagent_depth_denied");
+        var isControl = SubagentContractValidator.IsControlTool(context.ToolId);
+        var isTask = SubagentContractValidator.IsTeamTaskTool(context.ToolId);
+        if (!isControl && !isTask) return context;
+        // A child may message the lead/a sibling or list its family (agent_send/agent_list,
+        // gated by the role allowlist in DelegationPolicyEvaluator and by advertisement);
+        // spawn, wait and cancel stay root-only.
+        if (isControl && _delegations.ContainsKey(lease.RunId)
+            && context.ToolId is not ("agent_send" or "agent_list")) throw new PolicyContextException("subagent_depth_denied");
         if (lease.Lifetime.IsRevoked) throw new PolicyContextException("subagent_parent_revoked");
         var invocation = PayloadReads.OptionalString(request.Payload, "tool_call_id");
         if (!SubagentContractValidator.IsValidId(invocation)) throw new PolicyContextException("invalid_subagent_invocation");
         // agent_spawn no longer advertises a role (the Host derives read-only under Plan), but
         // a legacy role=coding under Plan still fails closed here as well as at binding.
-        if (lease.Preset == "plan" && context.ToolId == "agent_spawn"
+        if (isControl && lease.Preset == "plan" && context.ToolId == "agent_spawn"
             && request.Payload["arguments"]?["role"]?.GetValue<string>() == "coding")
             throw new PolicyContextException("subagent_role_denied");
         // The call ID is part of the authorization, not just the orchestration

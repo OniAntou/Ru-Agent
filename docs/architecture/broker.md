@@ -69,7 +69,7 @@ The public Agent path uses the in-process typed model runner:
 - In-process model runner: one typed `ModelGenerationRequest` → one provider generation → `AssistantStep(text, tool_calls, finish_reason)`. A provider may return optional narration plus one or more ordered native calls; a complete call written out as text to an advertised tool is salvaged into an ordinary call. Provider errors map to bounded stable codes; a run never changes its pinned provider or model. The one exception is the user-configured model fallback chain ([ADR 0066](../adr/0066-user-configured-model-fallback.md)): after an eligible limit failure the Host may start a new, separately pinned run on the next model. The runner composes one system message with composer `2.0.0` from seven ordered blocks: persona, execution contract, environment, profile/effective policy, instruction blocks, capabilities, and runtime context. It returns a receipt whose version, block ids/order, and per-instruction digests Core validates before completion or tool dispatch. What that receipt attests is bounded: the `instruction.*` digests bind the exact instruction bytes in the context, while the other block digests are checked for shape and the caller does not receive the rendered prompt text. The typed step result carries text, tool calls, finish reason, and the prompt receipt, plus optional bounded `usage` and `reasoning_text`.
 - Capability listings summarize the first sentence; complete descriptions, schemas and argument examples travel in native declarations for Chat Completions, Responses and Anthropic. The environment date is converted to the advertised local timezone. Native runtime references omit only tool outputs already present in retained native history; unmatched references and paging notices remain available. Protocol schemas may carry string-valued `description` annotations, included in their canonical digests; Broker treats these as guidance metadata and retains required/type/enum/bounds/additional-property checks and rejection of unsupported validation keywords. An annotation never grants execution authority.
 - Agent API/SSE:
-  - 39 `/agent/v1/*` routes plus durable `HarnessEvent` SSE (`id:<sequence>`,
+  - 44 `/agent/v1/*` routes plus durable `HarnessEvent` SSE (`id:<sequence>`,
     `Last-Event-ID`/`after_sequence` cursors, reconnect replay, transient non-durable deltas) with
     bearer auth, idempotency 409, `workspace_busy` 409, `preset_mismatch` 409, typed command
     dispatch (`/compact`, `/help`, `/skills`, `/skill`, `/tasks [kill <execution_id>]`) without
@@ -219,7 +219,7 @@ The public Agent path uses the in-process typed model runner:
     workspace's repository prefix, so changed paths render workspace-relative. The probe
     answers context to the Host and never becomes a tool decision, receipt or approval.
   - See the pinned coding profiles below.
-- Model surface: the Protocol tool definitions are projected into the prompt and native `model_tools`; the Broker alone decides and executes each request, except the Host-intercepted `ask_user` and `advisor`, which never dispatch. Plan, Standard, and Full Access use the matrix above. Managed Web remains bounded, redirect-validated, sanitized, and untrusted; Plan Web is automatic. Terminal children run as the current Windows user and have no OS filesystem/network confinement. Timeout, output cap, cancellation, and process-tree cleanup remain enforced. The `mcp` tool connects to user-declared stdio or Streamable HTTP servers through the Broker under [ADR 0025](../adr/0025-mcp-servers-through-the-broker.md); workspace files cannot declare servers, and subagents cannot use it. The `computer` tool ([ADR 0031](../adr/0031-computer-use-through-the-broker.md)) captures monitors and sends pointer and keyboard input through `ComputerUseService` behind the same execution authority; `plan` denies it, `standard` grants apps per session, protected apps and Ru's terminal hosts are never targets, and Ctrl+Alt+Backspace (or Ctrl+Alt+Pause) cancels the controlling run. The built-in `browser` tool ([ADR 0055](../adr/0055-built-in-browser-tool-through-the-broker.md)) launches an installed Chromium-family browser (Edge, Chrome, Brave, Vivaldi, Opera, Chromium, Arc) or Mozilla Firefox with an isolated ephemeral profile (or Ru's own persistent profile when the run pinned it) and drives up to eight tabs per agent session through `BrowserUseService` (CDP for Chromium, WebDriver BiDi for Firefox; `RU_BROWSER_EXE` pins one); `open` takes the external-terminal decision, later actions fail closed without that session's page, `upload` asks for its exact workspace files every time, and results are bounded text snapshots, console and network entries, and screenshots for image-capable models. Mail/calendar/task connectors are not advertised Agent tools.
+- Model surface: the Protocol tool definitions are projected into the prompt and native `model_tools`; the Broker alone decides and executes each request, except the Host-intercepted `ask_user` and `advisor`, which never dispatch. Plan, Standard, and Full Access use the matrix above. Managed Web remains bounded, redirect-validated, sanitized, and untrusted; Plan Web is automatic. Terminal children run as the current Windows user and have no OS filesystem/network confinement. Timeout, output cap, cancellation, and process-tree cleanup remain enforced. The `mcp` tool connects to user-declared stdio or Streamable HTTP servers through the Broker under [ADR 0025](../adr/0025-mcp-servers-through-the-broker.md); workspace files cannot declare servers, and review children cannot use it (coding children may, under the same role allowlist and parent policy ceiling). The `computer` tool ([ADR 0031](../adr/0031-computer-use-through-the-broker.md)) captures monitors and sends pointer and keyboard input through `ComputerUseService` behind the same execution authority; `plan` denies it, `standard` grants apps per session, protected apps and Ru's terminal hosts are never targets, and Ctrl+Alt+Backspace (or Ctrl+Alt+Pause) cancels the controlling run. The built-in `browser` tool ([ADR 0055](../adr/0055-built-in-browser-tool-through-the-broker.md)) launches an installed Chromium-family browser (Edge, Chrome, Brave, Vivaldi, Opera, Chromium, Arc) or Mozilla Firefox with an isolated ephemeral profile (or Ru's own persistent profile when the run pinned it) and drives up to eight tabs per agent session through `BrowserUseService` (CDP for Chromium, WebDriver BiDi for Firefox; `RU_BROWSER_EXE` pins one); `open` takes the external-terminal decision, later actions fail closed without that session's page, `upload` asks for its exact workspace files every time, and results are bounded text snapshots, console and network entries, and screenshots for image-capable models. Mail/calendar/task connectors are not advertised Agent tools.
 - Terminal authority: [ADR 0017](../adr/0017-workspace-terminal-policy.md) replaces
   command-form approval with canonical launch-directory permission. `run` preserves
   literal argv; `shell` explicitly selects PowerShell syntax. Both are automatic
@@ -361,7 +361,7 @@ execution schemas, timeout, output limit, and trust class. Its ID/version and
 proposal schema digest must match the immutable definition in
 `RuAgent.Protocol`; it does not itself make a tool model-visible.
 
-Manifests are derived from `AgentToolDescriptorTable` rather than hand-written. `ToolCatalog` builds one manifest per Broker-bound row (30 of the 32 rows; `ask_user` and `advisor` have none) and requires executors and manifests to match in both directions. The trusted adapter allowlist in `ToolRegistry` comes from the `AgentToolAdapter` enum, with the Host-intercepted member excluded. Risk and adapter values map through explicit arms that throw when unmapped. A session grant adds each advertised tool's manifest scopes. The access class (`ReadOnly`, `Mutation` or `Terminal`) comes from the row through `ToolAccessClassification`, which the Broker gateway and the hook gateway both call. See [ADR 0038](../adr/0038-tool-descriptor-table.md).
+Manifests are derived from `AgentToolDescriptorTable` rather than hand-written. `ToolCatalog` builds one manifest per Broker-bound row (35 of the 37 rows; `ask_user` and `advisor` have none) and requires executors and manifests to match in both directions. The trusted adapter allowlist in `ToolRegistry` comes from the `AgentToolAdapter` enum, with the Host-intercepted member excluded. Risk and adapter values map through explicit arms that throw when unmapped. A session grant adds each advertised tool's manifest scopes. The access class (`ReadOnly`, `Mutation` or `Terminal`) comes from the row through `ToolAccessClassification`, which the Broker gateway and the hook gateway both call. See [ADR 0038](../adr/0038-tool-descriptor-table.md).
 
 Computer drag and scroll resolve and authorize the target immediately before
 each injected move, button-down or wheel event, with a final native root-window
@@ -391,23 +391,26 @@ skipped files from a query that matched nothing.
 [ADR 0027](../adr/0027-pinned-coding-tool-profiles.md) introduced run-pinned
 profiles. [ADR 0029](../adr/0029-retire-legacy-tool-surface.md) retires its legacy
 compatibility, and [ADR 0043](../adr/0043-single-default-coding-profile.md) folds the
-experiments into one default: only `coding_v3` (default) and `coding_v2` remain supported.
+experiments into one default: the supported profiles are `coding_v5` (current), `coding_v4`
+(previous), `coding_v3` and `coding_v2` (minimal); runs already pinned to a profile keep it.
 The profile is pinned alongside the provider selection and removed from request
 options before provider transport. Missing pins fail as `tool_profile_required`;
 retired or unknown pins fail as `tool_profile_invalid`, without provider access
 or substitution. Run queries return null for unsupported historical labels.
-The catalog has 32 definitions and the Broker 30 bindings (`ask_user` and `advisor` are Host-only).
+The catalog has 37 definitions and the Broker 35 bindings (`ask_user` and `advisor` are Host-only; the four `team_task_*` tools are Host-orchestrated metadata admitted as native controls).
 There are no public `write`, `edit` or `bash` bindings. Internal operation tags
 still let saved policy-family deny/ask rules constrain the corresponding modern
 tools; they cannot dispatch a retired tool. Shared file/terminal adapters remain
 behind the same execution authority.
 
 [ADR 0028](../adr/0028-bounded-programmatic-coding-tools.md) introduced `run_code`,
-now part of the default `coding_v3` profile. `run_code` is a Broker orchestration barrier over the
+now part of the `coding_v3`, `coding_v4` and `coding_v5` profiles. `run_code` is a Broker orchestration barrier over the
 existing tool authority. Jint runs pure synchronous computation, yields on each
 uncached SDK call or read-only batch and replays saved JSON results in a fresh interpreter. Nested
-calls re-enter normal evaluate/execute with the same run lease. Children cannot
-invoke programs, and approval-required nested calls stop for a direct proposal.
+calls re-enter normal evaluate/execute with the same run lease. Coding children may
+invoke programs in their own workspace under the same role allowlist and parent policy
+ceiling (ADR 0075); review children cannot, and approval-required nested calls stop for a
+direct proposal.
 No execution adapter or execution policy moves into the Host.
 
 `HarnessPayloadStore` supplies an encrypted insert-once journal without changing

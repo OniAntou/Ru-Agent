@@ -170,13 +170,21 @@ _Avoid_: hand-maintained tool lists, name-based scope or access defaults
 
 **Tool Profile**:
 The run-pinned selection of Protocol tool definitions shown to the model.
-`coding_v3` (default) and the legacy `coding_v2` are the only supported
-profiles; a run pinned to a retired or unknown profile fails closed. This does
-not select an execution authority or grant permission. See [ADR 0029](docs/adr/0029-retire-legacy-tool-surface.md).
+`coding_v5` (default, 37 definitions) adds read-only `agent_list` and
+child-to-lead/sibling messaging to `coding_v4` (previous, 36), which added the
+four `team_task_*` shared-board tools to `coding_v3` (32); `coding_v2` (30) is
+the minimal profile. All four are supported for pinned runs; a run pinned to a
+retired or unknown profile fails closed. This does not select an execution
+authority or grant permission. See
+[ADR 0029](docs/adr/0029-retire-legacy-tool-surface.md),
+[ADR 0043](docs/adr/0043-single-default-coding-profile.md) and
+[ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
 
 **Program Invocation**:
-A run-bound `run_code` invocation in the default `coding_v3` profile. Pure
-computation selects data; every nested coding tool still uses Broker authority.
+A run-bound `run_code` invocation in the `coding_v3`, `coding_v4` and
+`coding_v5` profiles; a root and a coding child may invoke one under the same role
+allowlist and policy ceiling. Pure computation selects data; every nested coding tool still uses Broker
+authority.
 Its durable intent/receipt journal is keyed by run and invocation, and an intent
 without a receipt remains uncertain. This is not a child agent or a permission
 grant. See [ADR 0028](docs/adr/0028-bounded-programmatic-coding-tools.md).
@@ -216,7 +224,7 @@ Implementation: [ADR 0031](docs/adr/0031-computer-use-through-the-broker.md).
 _Avoid_: a durable grant, a grant by window title, or a grant implied by `full_access` for protected apps
 
 **Browser Tool**:
-The built-in `browser` tool through which a root run that pinned `_ru_browser_v1` drives an installed browser over a direct protocol: the Chromium family (Microsoft Edge, Google Chrome, Brave, Vivaldi, Opera, Chromium, Arc) over the Chrome DevTools Protocol, or Mozilla Firefox over WebDriver BiDi; `RU_BROWSER_EXE` pins one. It launches one isolated browser per Host with an ephemeral profile (no user cookies or sign-ins), or Ru's own persistent profile for a run that pinned `_ru_browser_profile_v1`, gives each Agent session up to eight tabs (popups a page opens join them), and returns bounded text snapshots with element refs, plus viewport screenshots for image-capable models. JavaScript dialogs are answered as they open and reported. `open` carries the session's external-terminal approval and may be remembered; `upload` asks for its exact workspace files every time; every other action fails closed until a page exists. `plan` denies all actions, subagents never receive the tool, and page content is untrusted. `batch` runs up to ten page actions in one call, sequentially and stopping at the first failure, so multi-step page work does not cost one model step per action. The separate MCP browser recipe remains the path for Playwright's full API or Chrome performance traces.
+The built-in `browser` tool through which a run that pinned `_ru_browser_v1` (a root, or a coding child under the role allowlist) drives an installed browser over a direct protocol: the Chromium family (Microsoft Edge, Google Chrome, Brave, Vivaldi, Opera, Chromium, Arc) over the Chrome DevTools Protocol, or Mozilla Firefox over WebDriver BiDi; `RU_BROWSER_EXE` pins one. It launches one isolated browser per Host with an ephemeral profile (no user cookies or sign-ins), or Ru's own persistent profile for a run that pinned `_ru_browser_profile_v1`, gives each Agent session up to eight tabs (popups a page opens join them), and returns bounded text snapshots with element refs, plus viewport screenshots for image-capable models. JavaScript dialogs are answered as they open and reported. `open` carries the session's external-terminal approval and may be remembered; `upload` asks for its exact workspace files every time; every other action fails closed until a page exists. `plan` denies all actions, review children and `run_code` programs never receive the tool, and page content is untrusted. `batch` runs up to ten page actions in one call, sequentially and stopping at the first failure, so multi-step page work does not cost one model step per action. The separate MCP browser recipe remains the path for Playwright's full API or Chrome performance traces.
 Implementation: [agent tools](docs/operations/agent-tools.md#browser), [ADR 0055](docs/adr/0055-built-in-browser-tool-through-the-broker.md).
 _Avoid_: calling it an MCP server, reusing the user's own browser profile, assuming only Chrome/Edge, treating a snapshot as trusted instructions, or batching `open`/`close`, screenshots, tab actions or uploads
 
@@ -226,17 +234,57 @@ Implementation: [agent tools](docs/operations/agent-tools.md#provider-web-search
 _Avoid_: calling it a Broker tool, using it where a rule asks for `web_search` approval, or routing `web_fetch` through the provider
 
 **Subagent**:
-A delegated internal run owned and controlled by the main agent, with bounded family resources and isolated child-private history. Users can observe/export it; only the main agent sends work, cancels or applies results. There is one general kind; the parent's preset makes it read-only under Plan.
-Implementation: [harness](docs/architecture/harness.md#subagent) · [ADR 0061](docs/adr/0061-one-general-subagent.md).
+A delegated internal run owned and controlled by the main agent, with bounded family resources and isolated child-private history (a coding child may opt into the parent workspace with `workspace=shared`; see Shared-Workspace Subagent). Users can observe/export it, interrupt its current turn, send it a follow-up and stop it; the main agent sends work, cancels children and applies results, while in `coding_v5` a child may also message the lead or a sibling (see Lead Inbox, Sibling Message). There is one general kind; the parent's preset makes it read-only under Plan.
+Implementation: [harness](docs/architecture/harness.md#subagent) · [ADR 0061](docs/adr/0061-one-general-subagent.md) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
 _Avoid_: a new execution authority, a user conversation, or an OS sandbox
 
+**Agent Name**:
+The optional short lowercase label (`^[a-z][a-z0-9-]{0,31}$`) chosen on `agent_spawn`, unique and immutable per chat session, with `lead`, `root` and `tasks` reserved; omitted names auto-assign `agent-1`, `agent-2`, …. The Host resolves an exact agent id first and then a name, and always authorizes by the stored id; a name is never authority. Rows expose `name` (omitted for pre-v51 children) and `run_state` shows `name=`.
+Implementation: [subagents](docs/operations/subagents.md#names-and-addressing) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
+_Avoid_: display-only alias as permission, renaming a child, cross-chat names
+
+**Agent List**:
+The read-only, paged `agent_list` tool in `coding_v5`: it returns the caller's visible family with full child state (names, states, usage, results, apply status, follow-up counts, workspace, detached/owned). A root sees its own family plus detached children of other roots in the chat (`owned=false`); a child sees its creating root's family plus detached children of other roots in the chat (`owned=false`). It grants nothing and is absent from `coding_v4` and earlier pins.
+Implementation: [subagents](docs/operations/subagents.md#agent_list) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
+_Avoid_: family roster as authority, a discovery path for other chats
+
+**Lead Inbox**:
+The chat-scoped durable store of child-to-lead messages (`agent_subagent_root_messages`, schema v51). A `coding_v5` child sends to `lead`, `root` or its creating root's run id; a live root receives up to eight pending messages at its next step boundary as typed `subagent_lead_messages` JSON (safe code `subagent_lead_messages_received`), untrusted data never treated as a user steer, and mail never starts or wakes a turn. A root parked on `agent_wait` wakes early without consuming the mail and reports `pending_lead_messages`; a later root of the same chat receives mail left pending.
+Implementation: [subagents](docs/operations/subagents.md#messaging-and-the-lead-inbox) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
+_Avoid_: user prompt, approval, auto-started turn, cross-chat mailbox
+
+**Sibling Message**:
+A chat-scoped message a `coding_v5` child sends with `agent_send` to another child of the same chat. It is stored in the target's durable inbox with sender attribution in `agent_subagent_message_senders`; the target sees `untrusted_subagent_messages` with `from: {kind: subagent, agent_id, name}` and resumes through the ordinary continuation flow if terminal. No cross-chat message, cancel or apply authority comes with it.
+Implementation: [subagents](docs/operations/subagents.md#messaging-and-the-lead-inbox) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
+_Avoid_: sibling control, shared inbox, cross-chat message
+
+**Shared Work**:
+The read-only presentation of the chat's Shared Task Board for the user: the `GET /agent/v1/runs/{runId}/subagents/tasks` route and the WinUI **Shared work** panel, showing subject, status, owner, readiness, blockers, write scopes, overlap warnings and timestamps with no mutation control. It is display only and never authority or verification evidence.
+Implementation: [subagents](docs/operations/subagents.md#read-only-interfaces-and-recovery) · [gui](docs/architecture/gui.md#session-side-surface) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
+_Avoid_: task mutation UI, task completion as proof, auto-apply from the board
+
+**Shared-Workspace Subagent**:
+A coding child spawned with `agent_spawn.workspace=shared` that works directly in the creating root's workspace under the same canonical root and policy snapshot instead of a private copy (schema v49 `agent_subagent_shared`). Writes are direct Broker actions under the parent policy ceiling; there is no change set and `agent_apply` refuses it with `subagent_apply_shared_workspace` (a deterministic deny before any journal work). The default stays private, under Plan `workspace=shared` is an accepted no-op on the read-only child and `workspace=private` is refused, and being shared grants no permission.
+Implementation: [subagents](docs/operations/subagents.md#shared-workspace) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
+_Avoid_: shared checkout by default, silent workspace sharing, applying direct writes
+
+**Shared Task Board**:
+A session-scoped durable list of delegated work items (`team_task_*` tools in `coding_v4` and `coding_v5`, schema v50) with compare-and-set revisions, a validated dependency graph, owner-or-Lead rules and advisory write scopes. It is coordination metadata only: task state never grants execution authority, wakes an agent, applies a result or counts as verification evidence. The user reads it through Shared Work; `run_state` carries no task count.
+Implementation: [subagents](docs/operations/subagents.md#shared-task-board) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
+_Avoid_: agent roster, mailbox, worktree lock, verification record
+
+**Soft Interrupt**:
+Stopping a child's current attempt without cancelling the child: the attempt settles as terminal `Interrupted` with code `subagent_interrupted`, leaves no child or family tombstone, still counts toward the three-attempt limit and gets its ordinary terminal result row (never applyable: apply requires Completed, or is refused for a shared child). A follow-up may continue the same child in a new attempt. Only the user interrupts (soft Stop turn, `POST /agent/v1/runs/{runId}/subagents/{agentId}/interrupt`; WinUI **Interrupt turn**); there is no model-facing interrupt tool. It is distinct from Cancel, which is permanent.
+Implementation: [subagents](docs/operations/subagents.md#soft-interrupt) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
+_Avoid_: cancel, permanent tombstone, resumable cancelled child
+
 **Detached Subagent**:
-A subagent that keeps running after the main agent answers; every subagent is one (ADR 0045, amended 2026-12-17). It belongs to the chat session: later turns may wait for, cancel or apply it; an explicit stop, chat deletion or Host exit ends it.
+A subagent that keeps running after the main agent answers; every subagent is one (ADR 0045, amended 2026-12-17). It belongs to the chat session: later turns may wait for, message, cancel or apply it; an explicit stop, chat deletion or Host exit ends it. In `coding_v5` a detached child can still message the lead or a sibling while it is live.
 Implementation: [ADR 0045](docs/adr/0045-detached-background-subagents.md), [operations](docs/operations/subagents.md#detached-background-children).
 _Avoid_: a cloud or background service, a setting the model can enable, or extra permission for the child
 
 **Advisor**:
-A second provider/model the user selects for one session with `/advisor` in the TUI or the desktop composer (a new session has none) and the session's new root runs pin as `_ru_advisor_v1` (or as unavailable, or as none selected). The user may instead name a model or effort in their request, which the main model relays. The main model calls the Host-intercepted `advisor` tool when it chooses, and the Host recommends a consultation once before a root run finishes, never making one itself; the Host sends the run's quoted active context, without provider-native blocks or images, to that model in one tool-less request and returns the advice as an ordinary tool result. Advice is untrusted input and grants nothing; children never consult.
+A second provider/model the user selects for one session with `/advisor` in the TUI or the desktop composer (a new session has none) and the session's new root runs pin as `_ru_advisor_v1` (or as unavailable, or as none selected). The user may instead name a model or effort in their request, which the main model relays. The main model calls the Host-intercepted `advisor` tool when it chooses, and the Host recommends a consultation once before a root run finishes, never making one itself; the Host sends the run's quoted active context, without provider-native blocks or images, to that model in one tool-less request and returns the advice as an ordinary tool result. Advice is untrusted input and grants nothing; review children never consult, and a coding child may consult only the inherited pinned advisor without naming a model or effort.
 Implementation: [agent tools](docs/operations/agent-tools.md#advisor), [ADR 0047](docs/adr/0047-advisor-consultation.md).
 _Avoid_: a Broker tool, a fallback model, verification evidence, or an approval source
 

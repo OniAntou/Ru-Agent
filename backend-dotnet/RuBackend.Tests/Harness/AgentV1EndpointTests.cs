@@ -32,6 +32,8 @@ public sealed class AgentV1EndpointTests
         ("GET", "/agent/v1/runs/{runId}/subagents"),
         ("GET", "/agent/v1/runs/{runId}/subagents/{agentId}"),
         ("GET", "/agent/v1/runs/{runId}/subagents/{agentId}/changes"),
+        ("GET", "/agent/v1/runs/{runId}/subagents/{agentId}/attempts/{attempt}/activity"),
+        ("GET", "/agent/v1/runs/{runId}/subagents/{agentId}/attempts/{attempt}/context"),
         ("PUT", "/agent/v1/runs/{runId}/subagents/{agentId}/model"),
         ("DELETE", "/agent/v1/runs/{runId}/subagents/{agentId}/model"),
         ("POST", "/agent/v1/runs/{runId}/subagents/{agentId}/cancel"),
@@ -75,7 +77,7 @@ public sealed class AgentV1EndpointTests
 
         var expected = ExpectedRoutes.ToHashSet();
         Assert.Equal(expected, routes);
-        Assert.Equal(69, doc.RootElement.GetArrayLength()); // Steering adds three run/session routes (ADR 0056); rewind preview (ADR 0059) and the three ChatGPT sign-in routes (ADR 0060) follow; skills, user plugins and selected admission remain; external session exchange is retired; a subagent's next-attempt model adds two and stopping one adds one (ADR 0022 amendment).
+        Assert.Equal(71, doc.RootElement.GetArrayLength()); // Steering adds three run/session routes (ADR 0056); rewind preview (ADR 0059) and the three ChatGPT sign-in routes (ADR 0060) follow; skills, user plugins and selected admission remain; external session exchange is retired; a subagent's next-attempt model adds two and stopping one adds one (ADR 0022 amendment); its read-only attempt activity and context reads add two more.
     }
 
     [Theory]
@@ -84,6 +86,8 @@ public sealed class AgentV1EndpointTests
     [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/events")]
     [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/activities")]
+    [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/subagents/agent_one/attempts/1/activity")]
+    [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/subagents/agent_one/attempts/1/context")]
     [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/payloads/payload_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     [InlineData("POST", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/approvals/apr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     [InlineData("POST", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/inputs/inp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
@@ -121,6 +125,8 @@ public sealed class AgentV1EndpointTests
     [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/events")]
     [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/activities")]
+    [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/subagents/agent_one/attempts/1/activity")]
+    [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/subagents/agent_one/attempts/1/context")]
     [InlineData("GET", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/payloads/payload_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     [InlineData("POST", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/approvals/apr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     [InlineData("POST", "/agent/v1/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/inputs/inp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]

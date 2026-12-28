@@ -25,15 +25,11 @@ public sealed partial class SqliteHarnessEventStore
             """;
         if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) != 0)
             throw new HarnessStoreException("subagent_root_inactive");
-        foreach (var agentId in wait.AgentIds)
-        {
-            // Owned children, or detached children of an earlier root in this session (ADR 0045).
-            command.CommandText = $"SELECT EXISTS(SELECT 1 FROM agent_subagents s WHERE s.agent_id=$agent AND {Subagents.SqliteSubagentStore.VisibleToRoot})";
-            command.Parameters.AddWithValue("$agent", agentId);
-            var owned = (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) == 1;
-            command.Parameters.RemoveAt("$agent");
-            if (!owned) throw new HarnessStoreException("subagent_not_found");
-        }
+        // Owned children, detached children of an earlier root in this session (ADR 0045),
+        // or a visible name for either; the stored arguments keep the requested tokens and
+        // every later lookup resolves them to the canonical agent id.
+        _ = await Subagents.SqliteSubagentStore.ResolveVisibleAgentIdsAsync(connection, transaction,
+            current.RunId, wait.RequestedAgentIds, ct).ConfigureAwait(false);
         var argumentsPayload = await ReadWaitArgumentsAsync(connection, transaction, current.RunId, wait, ct).ConfigureAwait(false);
         command.CommandText = """
             INSERT INTO agent_subagent_waits(root_run_id,invocation_id,arguments_payload_id,deadline_at_utc,delivered)
@@ -84,7 +80,7 @@ public sealed partial class SqliteHarnessEventStore
         if (arguments.ToolId != "agent_wait" || arguments.ToolVersion != "1.0.0" || arguments.ProviderCallId != wait.ProviderCallId)
             throw new HarnessStoreException("subagent_wait_call_invalid");
         var original = new SubagentWaitIntent(wait.ModelStepId, wait.ToolCallId, wait.ExecutionId, wait.ProviderCallId, arguments.Arguments);
-        if (original.TimeoutMs != wait.TimeoutMs || !original.AgentIds.SequenceEqual(wait.AgentIds, StringComparer.Ordinal))
+        if (original.TimeoutMs != wait.TimeoutMs || !original.RequestedAgentIds.SequenceEqual(wait.RequestedAgentIds, StringComparer.Ordinal))
             throw new HarnessStoreException("subagent_wait_call_invalid");
         return payloadId;
     }

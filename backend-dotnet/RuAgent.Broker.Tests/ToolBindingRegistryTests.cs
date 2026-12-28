@@ -16,7 +16,7 @@ public sealed class ToolBindingRegistryTests
 
         // list, help, todo_write, goal, present and skill are read-only, so the Chat profile advertises them too.
         Assert.Equal(
-            new HashSet<string> { "read", "read_file", "list", "help", "todo_write", "goal", "present", "skill", "grep", "glob", "web_fetch", "web_search" },
+            new HashSet<string> { "read", "read_file", "list", "help", "todo_write", "goal", "present", "skill", "grep", "glob", "web_fetch", "web_search", "team_task_create", "team_task_list", "team_task_get", "team_task_update" },
             ids);
     }
 
@@ -137,9 +137,9 @@ public sealed class ToolBindingRegistryTests
         Assert.Equal(
             new[]
             {
-                  "agent_apply", "agent_cancel", "agent_send", "agent_spawn", "agent_wait", "apply_patch",
+                  "agent_apply", "agent_cancel", "agent_list", "agent_send", "agent_spawn", "agent_wait", "apply_patch",
                 "browser", "computer", "edit_file", "file_delete", "file_restore", "glob", "goal", "grep", "help", "list", "mcp",
-                "powershell", "present", "read", "read_file", "run_code", "run_process", "skill", "terminal_read", "terminal_stop", "todo_write", "web_fetch", "web_search", "write_file",
+                "powershell", "present", "read", "read_file", "run_code", "run_process", "skill", "team_task_create", "team_task_get", "team_task_list", "team_task_update", "terminal_read", "terminal_stop", "todo_write", "web_fetch", "web_search", "write_file",
             },
             bound);
         Assert.DoesNotContain("app.open", bound);
@@ -159,6 +159,11 @@ public sealed class ToolBindingRegistryTests
         ["agent_wait"] = Succeeded,
         ["agent_cancel"] = Succeeded,
         ["agent_apply"] = Succeeded,
+        ["agent_list"] = Succeeded,
+        ["team_task_create"] = Succeeded,
+        ["team_task_list"] = Succeeded,
+        ["team_task_get"] = Succeeded,
+        ["team_task_update"] = Succeeded,
 
         ["list"] = Succeeded,
         ["help"] = Succeeded,

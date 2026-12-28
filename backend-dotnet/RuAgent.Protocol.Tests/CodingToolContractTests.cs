@@ -82,4 +82,30 @@ public sealed class CodingToolContractTests
         Assert.Equal(AgentToolProfiles.Current, AgentToolProfiles.ForNewRun());
         Assert.DoesNotContain(AgentToolDefinitionCatalog.Get(), tool => tool.ToolId == "code_intelligence");
     }
+
+    [Fact]
+    public void Collaboration_tools_are_versioned_so_v4_pins_never_see_agent_list()
+    {
+        Assert.Equal("coding_v5", AgentToolProfiles.Current);
+        Assert.Equal("coding_v4", AgentToolProfiles.Previous);
+        Assert.Equal("coding_v2", AgentToolProfiles.Minimal);
+        foreach (var pin in new[] { "coding_v2", "coding_v3", "coding_v4", "coding_v5" })
+        {
+            var options = new JsonObject { [AgentToolProfiles.PinField] = pin };
+            Assert.Equal(pin, AgentToolProfiles.ReadPin(options));
+            Assert.Equal(pin, AgentToolProfiles.ReadSupportedLabel(options));
+        }
+        // v4 already had the team board and send, but not the new list tool.
+        Assert.True(AgentToolProfiles.Includes(AgentToolProfiles.Previous, "team_task_create"));
+        Assert.True(AgentToolProfiles.Includes(AgentToolProfiles.Previous, "agent_send"));
+        Assert.False(AgentToolProfiles.Includes(AgentToolProfiles.Previous, "agent_list"));
+        // v3 predates the task board and the list tool.
+        Assert.True(AgentToolProfiles.Includes(AgentToolProfiles.LegacyV3, "run_code"));
+        Assert.False(AgentToolProfiles.Includes(AgentToolProfiles.LegacyV3, "team_task_create"));
+        Assert.False(AgentToolProfiles.Includes(AgentToolProfiles.LegacyV3, "agent_list"));
+        Assert.False(AgentToolProfiles.Includes(AgentToolProfiles.Minimal, "agent_list"));
+        Assert.True(AgentToolProfiles.Includes(AgentToolProfiles.Current, "agent_list"));
+        Assert.DoesNotContain(AgentToolDefinitionCatalog.Get()
+            .Where(tool => AgentToolProfiles.Includes(AgentToolProfiles.Previous, tool.ToolId)), tool => tool.ToolId == "agent_list");
+    }
 }

@@ -1,5 +1,7 @@
+using Microsoft.Data.Sqlite;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Subagents;
+using RuAgent.Protocol.Subagents;
 
 namespace RuAgent.Harness.Persistence.Subagents;
 
@@ -24,13 +26,22 @@ public sealed partial class SqliteSubagentStore
     public async Task CancelAttachedAsync(RunId rootRunId, CancellationToken ct)
     {
         await using var connection = await Options.OpenConnectionAsync(ct).ConfigureAwait(false);
+        // The tombstone and its message settlement are one durable decision; an immediate
+        // transaction keeps a crash between them from leaving a stopped child's follow-up pending.
+        using var transaction = connection.BeginTransaction(deferred: false);
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             UPDATE agent_subagents SET canceled=1 WHERE root_run_id=$root
-                AND agent_id NOT IN(SELECT agent_id FROM agent_subagent_detached)
+                AND agent_id NOT IN(SELECT agent_id FROM agent_subagent_detached);
+            UPDATE agent_subagent_messages SET continuation_error_code='subagent_canceled'
+            WHERE consumed_run_id IS NULL AND continuation_error_code IS NULL
+              AND agent_id IN (SELECT agent_id FROM agent_subagents WHERE root_run_id=$root
+                  AND agent_id NOT IN (SELECT agent_id FROM agent_subagent_detached));
             """;
         command.Parameters.AddWithValue("$root", rootRunId.Value);
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<RunId>> ListAttemptRunIdsAsync(string agentId, CancellationToken ct)
@@ -58,12 +69,37 @@ public sealed partial class SqliteSubagentStore
     public async Task<SubagentRecord?> FindVisibleAsync(RunId rootRunId, string agentId, CancellationToken ct)
     {
         await using var connection = await Options.OpenConnectionAsync(ct).ConfigureAwait(false);
-        using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT {RecordColumns} FROM agent_subagents s WHERE s.agent_id=$agent AND {VisibleToRoot}";
-        command.Parameters.AddWithValue("$root", rootRunId.Value);
-        command.Parameters.AddWithValue("$agent", agentId);
-        using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        return await reader.ReadAsync(ct).ConfigureAwait(false) ? Read(reader) : null;
+        return await FindVisibleAsync(connection, null, rootRunId, agentId, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Resolve an id or a name to one visible child. The exact agent id is checked first;
+    /// only when no id matches is the token treated as a name. A name is always resolved to
+    /// the stored id before any authorization, so a name never grants authority.
+    /// </summary>
+    internal static async Task<SubagentRecord?> FindVisibleAsync(SqliteConnection connection, SqliteTransaction? transaction,
+        RunId rootRunId, string agentOrName, CancellationToken ct)
+    {
+        if (!SubagentContractValidator.IsValidId(agentOrName)) return null;
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = $"SELECT {RecordColumns} FROM agent_subagents s WHERE s.agent_id=$agent AND {VisibleToRoot}";
+            command.Parameters.AddWithValue("$root", rootRunId.Value);
+            command.Parameters.AddWithValue("$agent", agentOrName);
+            using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            if (await reader.ReadAsync(ct).ConfigureAwait(false)) return Read(reader);
+        }
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = $"SELECT {RecordColumns} FROM agent_subagents s JOIN agent_subagent_names n ON n.agent_id=s.agent_id WHERE n.name=$agent AND {VisibleToRoot}";
+            command.Parameters.AddWithValue("$root", rootRunId.Value);
+            command.Parameters.AddWithValue("$agent", agentOrName);
+            using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            if (await reader.ReadAsync(ct).ConfigureAwait(false)) return Read(reader);
+        }
+        return null;
     }
 
     /// <summary>Detached children created by earlier roots of <paramref name="rootRunId"/>'s session, newest root first.</summary>

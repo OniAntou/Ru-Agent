@@ -13,9 +13,13 @@ public sealed partial class SubagentApplyService
             || prepared.AccessKind != ToolAccessKind.Mutation)
             throw new HarnessStoreException("subagent_apply_receipt_invalid");
         SubagentApplyOutcome outcome;
+        // The receipt reports the canonical agent id, like the Broker binding, approval key and
+        // journal; the name token is only a routing label in the model's request.
+        var receiptProposal = proposal;
         try
         {
-            outcome = await ApplyAsync(proposal, prepared.PreparationToken, prepared.GatewayGeneration, ct).ConfigureAwait(false);
+            (_, receiptProposal) = await LoadAsync(proposal, ct).ConfigureAwait(false);
+            outcome = await ApplyAsync(receiptProposal, prepared.PreparationToken, prepared.GatewayGeneration, ct).ConfigureAwait(false);
         }
         catch (SubagentApplyInterruptedException error)
         {
@@ -30,6 +34,6 @@ public sealed partial class SubagentApplyService
             return new(prepared.ExecutionId, prepared.ToolCallId, ToolExecutionOutcome.Cancelled,
                 "subagent_apply_cancelled", null, true, providerCallId: proposal.ProviderCallId);
         }
-        return SubagentApplyReceipt.Create(proposal, prepared, outcome);
+        return SubagentApplyReceipt.Create(receiptProposal, prepared, outcome);
     }
 }

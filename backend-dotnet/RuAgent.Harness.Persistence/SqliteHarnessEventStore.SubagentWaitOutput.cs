@@ -51,7 +51,7 @@ public sealed partial class SqliteHarnessEventStore
     }
 
     private static byte[] SubagentWaitOutput(IReadOnlyList<SubagentWaitPreview> previews, bool timedOut,
-        IReadOnlyList<SubagentWaitProgress>? progress = null)
+        IReadOnlyList<SubagentWaitProgress>? progress = null, int pendingLeadMessages = 0)
     {
         var summaryCap = SubagentLimits.MaxInlineResultBytes;
         // Progress is a courtesy for a timed-out wait: what each child is doing, so the
@@ -63,6 +63,7 @@ public sealed partial class SqliteHarnessEventStore
             {
                 source = "untrusted_subagent_results",
                 timed_out = timedOut,
+                pending_lead_messages = pendingLeadMessages,
                 progress = shownProgress?.Select(item => new
                 {
                     agent_id = item.AgentId,
@@ -92,6 +93,8 @@ public sealed partial class SqliteHarnessEventStore
             })!.AsObject();
             // Without progress the output keeps exactly its earlier shape.
             if (shownProgress is null) document.Remove("progress");
+            // The field is additive only when the lead actually has waiting child mail.
+            if (pendingLeadMessages == 0) document.Remove("pending_lead_messages");
             var output = JsonSerializer.SerializeToUtf8Bytes(document);
             if (output.Length <= SubagentLimits.MaxInlineResultBytes) return output;
             if (shownProgress is not null)

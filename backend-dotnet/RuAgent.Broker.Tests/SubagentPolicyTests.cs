@@ -96,6 +96,8 @@ public sealed partial class SubagentPolicyTests : IDisposable
     [Theory]
     [InlineData("write_file", "{\"path\":\"x.txt\",\"content\":\"x\"}")]
     [InlineData("powershell", "{\"script\":\"Write-Output unsafe\"}")]
+    [InlineData("run_code", "{\"code\":\"1\"}")]
+    [InlineData("computer", "{\"action\":\"list\"}")]
     public async Task Reviewer_is_denied_by_runtime_even_with_full_access(string tool, string arguments)
     {
         await Open("parent", "parent", EnvelopeTestSnapshots.FullAccessEmpty());
@@ -104,6 +106,42 @@ public sealed partial class SubagentPolicyTests : IDisposable
         var decision = await Evaluate("child", tool, JsonNode.Parse(arguments)!.AsObject());
         Assert.Equal("deny", decision.Decision!.Decision);
         Assert.Equal("subagent_role_denied", decision.Decision.ReasonCode);
+    }
+
+    [Fact]
+    public async Task Coding_child_may_run_programs_and_use_desktop_but_programs_cannot_drive_it()
+    {
+        await Open("parent", "parent", EnvelopeTestSnapshots.FullAccessEmpty());
+        await Open("child", "child", EnvelopeTestSnapshots.FullAccessEmpty());
+        await _runtime.BindDelegationAsync("run_parent", "run_child", SubagentRole.Coding, default);
+
+        var program = await _runtime.EvaluateAsync(new AgentEnvelope(2, "eval-program", AgentMessageTypes.ToolEvaluate,
+            "child", null, 10000, new JsonObject
+            {
+                ["run_id"] = "run_child",
+                ["tool_call_id"] = "call_" + new string('e', 32),
+                ["tool_id"] = "run_code",
+                ["tool_version"] = "1.0.0",
+                ["arguments"] = new JsonObject { ["code"] = "1" },
+            }), default);
+        Assert.Equal("allow", program.Decision!.Decision);
+        Assert.Null(program.Error);
+
+        var computer = await Evaluate("child", "computer", new JsonObject { ["action"] = "list" });
+        Assert.Equal("allow", computer.Decision!.Decision);
+        Assert.Null(computer.Error);
+
+        var nested = await _runtime.EvaluateAsync(new AgentEnvelope(2, "eval-nested", AgentMessageTypes.ToolEvaluate,
+            "child", null, 10000, new JsonObject
+            {
+                ["run_id"] = "run_child",
+                ["tool_id"] = "computer",
+                ["tool_version"] = "1.0.0",
+                ["arguments"] = new JsonObject { ["action"] = "list" },
+                ["program_nested"] = true,
+            }), default);
+        Assert.Equal("deny", nested.Decision!.Decision);
+        Assert.Equal("computer_root_run_required", nested.Decision.ReasonCode);
     }
 
     [Fact]

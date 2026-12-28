@@ -48,6 +48,7 @@ public sealed class ApprovalRememberPolicyTests
     [InlineData("agent_wait")]
     [InlineData("agent_cancel")]
     [InlineData("agent_apply")]
+    [InlineData("agent_list")]
     public void Tools_that_bind_no_target_identity_are_not_rememberable(string toolId)
     {
         Assert.Equal(ApprovalIdentityClass.NotRememberable, ApprovalRememberPolicy.Classify(toolId));

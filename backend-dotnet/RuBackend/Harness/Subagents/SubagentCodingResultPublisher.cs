@@ -41,6 +41,17 @@ public sealed partial class SubagentCodingResultPublisher(IHarnessEventStore eve
             ?? throw new HarnessStoreException("subagent_not_found");
         try
         {
+            if (await agents.IsSharedWorkspaceAsync(owner.AgentId, ct).ConfigureAwait(false))
+            {
+                // Shared-workspace children already changed the parent workspace under the
+                // live policy; there is nothing to freeze or apply. Still drain the exact
+                // internal session before publishing the terminal result text.
+                if (latest.Run.RunId != run.RunId)
+                    return await FailAsync(candidate, "subagent_result_attempt_advanced", ct).ConfigureAwait(false);
+                await DrainAsync(run, ct).ConfigureAwait(false);
+                await results.PublishTerminalAsync(owner.RootRunId, owner.AgentId, run.RunId, ct).ConfigureAwait(false);
+                return true;
+            }
             var frozen = await changes.GetAsync(owner.RootRunId, owner.AgentId, run.RunId, ct).ConfigureAwait(false);
             if (frozen is null)
             {

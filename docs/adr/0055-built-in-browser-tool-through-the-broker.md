@@ -28,6 +28,10 @@ without an MCP server, and the implementation may call the browser API directly.
    `_ru_browser_v1` marker. The marker is written for every new run and removed before any
    request option reaches a provider; runs pinned before the marker never see the tool.
    Subagents and `run_code` programs never receive it.
+   *Amendment 2026-12-28:* Coding children may receive and call `browser` when the
+   child pin carries the marker and the role allowlist includes it; review children
+   and `run_code` programs still never receive it, and the same session-scoped
+   approval and parent policy ceiling apply.
 2. **Direct browser protocol, no driver.** The Broker launches an installed Chromium browser
    (Microsoft Edge, Google Chrome, Brave, Vivaldi, Opera, Chromium or Arc; `RU_BROWSER_EXE` may
    name one) with `--remote-debugging-port=0` and an ephemeral `--user-data-dir` under

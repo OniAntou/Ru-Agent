@@ -29,6 +29,8 @@ public sealed class SubagentContractTests
     [InlineData("agent_spawn", "{\"role\":\"review\",\"task\":\"inspect\",\"profile\":\"\"}")]
     [InlineData("agent_spawn", "{\"role\":\"review\",\"task\":\"inspect\",\"admin\":true}")]
     [InlineData("agent_spawn", "{\"role\":\"owner\",\"task\":\"inspect\"}")]
+    [InlineData("agent_spawn", "{\"task\":\"inspect\",\"workspace\":\"elsewhere\"}")]
+    [InlineData("agent_spawn", "{\"task\":\"inspect\",\"workspace\":\"\"}")]
     [InlineData("agent_send", "{\"agent_id\":\"a\",\"message\":\" \"}")]
     [InlineData("agent_wait", "{\"agent_ids\":[]}")]
     [InlineData("agent_wait", "{\"agent_ids\":[\"a\",\"a\"]}")]
@@ -97,6 +99,80 @@ public sealed class SubagentContractTests
         using var document = JsonDocument.Parse(
             "{\"role\":\"review\",\"task\":\"inspect\",\"profile\":\"reviewer_2\"}");
         Assert.True(SubagentContractValidator.Validate("agent_spawn", document.RootElement).IsValid);
+    }
+
+    [Theory]
+    [InlineData("private")]
+    [InlineData("shared")]
+    public void Workspace_choice_is_advertised_and_accepted(string workspace)
+    {
+        using var document = JsonDocument.Parse(
+            JsonSerializer.Serialize(new { task = "inspect", workspace }));
+        Assert.True(SubagentContractValidator.Validate("agent_spawn", document.RootElement).IsValid);
+        var schema = AgentToolDefinitionCatalog.Find("agent_spawn", "1.0.0")!.InputSchema;
+        var field = schema["properties"]!["workspace"]!.AsObject();
+        Assert.Equal(new[] { "private", "shared" }, field["enum"]!.AsArray().Select(v => v!.GetValue<string>()).ToArray());
+        Assert.Contains("shared", field["description"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_omitted_workspace_choice_keeps_the_spawn_request_shape()
+    {
+        var json = JsonSerializer.Serialize(new SubagentSpawnRequest(null, "inspect"));
+        Assert.DoesNotContain("workspace", json, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("researcher", true)]
+    [InlineData("agent-1", true)]
+    [InlineData("a", true)]
+    [InlineData("r2-d3", true)]
+    [InlineData("Researcher", false)]
+    [InlineData("bad name", false)]
+    [InlineData("1agent", false)]
+    [InlineData("lead_1", false)]
+    [InlineData("agent_one", false)]
+    [InlineData("", false)]
+    public void Spawn_name_is_short_lowercase_and_bounded(string name, bool valid)
+    {
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(new { task = "inspect", name }));
+        Assert.Equal(valid, SubagentContractValidator.Validate("agent_spawn", document.RootElement).IsValid);
+        var schema = AgentToolDefinitionCatalog.Find("agent_spawn", "1.0.0")!.InputSchema;
+        Assert.Equal("^[a-z][a-z0-9-]{0,31}$", schema["properties"]!["name"]!["pattern"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("lead", true)]
+    [InlineData("root", true)]
+    [InlineData(null, true)]
+    public void Reserved_and_omitted_names_are_valid_wire_tokens_so_the_host_reports_specific_codes(string? name, bool valid)
+    {
+        var element = name is null
+            ? JsonSerializer.SerializeToElement(new { task = "inspect" })
+            : JsonSerializer.SerializeToElement(new { task = "inspect", name });
+        Assert.Equal(valid, SubagentContractValidator.Validate("agent_spawn", element).IsValid);
+    }
+
+    [Theory]
+    [InlineData("agent_list", "{}", true)]
+    [InlineData("agent_list", "{\"cursor\":0,\"limit\":50}", true)]
+    [InlineData("agent_list", "{\"limit\":0}", false)]
+    [InlineData("agent_list", "{\"limit\":51}", false)]
+    [InlineData("agent_list", "{\"cursor\":-1}", false)]
+    [InlineData("agent_list", "{\"limit\":10,\"extra\":1}", false)]
+    public void Agent_list_is_read_only_paged_and_bounded(string toolId, string json, bool valid)
+    {
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal(valid, SubagentContractValidator.Validate(toolId, document.RootElement).IsValid);
+    }
+
+    [Fact]
+    public void Agent_send_and_wait_tokens_accept_names_as_well_as_ids()
+    {
+        Assert.True(SubagentContractValidator.Validate("agent_send", JsonSerializer.SerializeToElement(new { agent_id = "researcher", message = "report" })).IsValid);
+        Assert.True(SubagentContractValidator.Validate("agent_send", JsonSerializer.SerializeToElement(new { agent_id = "lead", message = "blocked" })).IsValid);
+        Assert.True(SubagentContractValidator.Validate("agent_wait", JsonSerializer.SerializeToElement(new { agent_ids = new[] { "researcher", "lead" } })).IsValid);
+        Assert.False(SubagentContractValidator.Validate("agent_send", JsonSerializer.SerializeToElement(new { agent_id = "not a name", message = "x" })).IsValid);
     }
 
     [Fact]

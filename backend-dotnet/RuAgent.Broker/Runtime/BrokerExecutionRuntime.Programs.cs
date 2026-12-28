@@ -12,7 +12,12 @@ public sealed partial class BrokerExecutionRuntime
     private PolicyContext BindProgramContext(AgentEnvelope request, BrokerRunLease lease, PolicyContext context)
     {
         if (context.ToolId != "run_code") return context;
-        if (_delegations.ContainsKey(lease.RunId)) throw new PolicyContextException("program_root_required");
+        // A coding child may run a program in its own workspace: nested tool calls still pass
+        // Broker policy and the delegation role/scope ceiling. A role that does not admit
+        // run_code is refused by the same role allowlist as every other delegated call.
+        if (_delegations.TryGetValue(lease.RunId, out var scope)
+            && !SubagentRoleTools.Includes(scope.Role, "run_code"))
+            throw new PolicyContextException("subagent_role_denied");
         var call = PayloadReads.OptionalString(request.Payload, "tool_call_id");
         if (!SubagentContractValidator.IsValidId(call)) throw new PolicyContextException("program_invocation_invalid");
         return context with { IntentHash = ProgramRunner.Hash(context.IntentHash + "|" + call + "|" + lease.Lifetime.Id) };

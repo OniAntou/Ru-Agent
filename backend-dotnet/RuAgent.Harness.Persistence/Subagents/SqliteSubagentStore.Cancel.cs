@@ -18,6 +18,14 @@ public sealed partial class SqliteSubagentStore
         command.CommandText = "UPDATE agent_subagents SET canceled=1 WHERE root_run_id=$root AND agent_id=$agent";
         if (await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != 1)
             throw new HarnessStoreException("subagent_not_found");
+        // A queued follow-up can never be delivered or continued once the child is stopped;
+        // settle it as a named failure instead of leaving it pending forever.
+        command.CommandText = """
+            UPDATE agent_subagent_messages SET continuation_error_code=$canceled
+            WHERE agent_id=$agent AND consumed_run_id IS NULL AND continuation_error_code IS NULL
+            """;
+        command.Parameters.AddWithValue("$canceled", "subagent_canceled");
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         command.CommandText = """
             SELECT a.run_id,i.root_run_id FROM agent_subagent_attempts a
             LEFT JOIN agent_internal_runs i ON i.run_id=a.run_id

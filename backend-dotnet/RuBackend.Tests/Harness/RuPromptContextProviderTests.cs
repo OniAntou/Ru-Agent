@@ -7,6 +7,7 @@ using RuAgent.Harness.Core.Prompting;
 using RuAgent.Harness.Persistence;
 using RuAgent.Protocol;
 using RuAgent.Protocol.Harness;
+using RuAgent.Protocol.Subagents;
 using RuBackend.Business.Settings;
 using RuBackend.Harness.Prompting;
 using RuBackend.Harness.ModelRunner;
@@ -101,6 +102,37 @@ public sealed partial class RuPromptContextProviderTests
             CancellationToken.None);
 
         Assert.DoesNotContain(context.RuntimeContext.References, reference => reference.Kind == "background_tasks");
+    }
+
+    [Fact]
+    public async Task Root_prompt_advertises_only_settings_allowlist_routes_and_children_do_not_get_the_section()
+    {
+        using var fixture = RuInstructionLoaderTestsRoot.Create();
+        var settings = Settings();
+        var raw = settings.Raw.DeepClone().AsObject();
+        raw[SubagentModelAllowlist.Field] = new JsonArray(
+            new JsonObject { ["backend"] = "OpenAI", ["model"] = "gpt-5", ["reasoning_effort"] = "high" });
+        settings = settings with { Raw = raw };
+        // Workspace content that looks like an allowlist must never be advertised as one.
+        Directory.CreateDirectory(Path.Combine(fixture.Root, ".ru"));
+        await File.WriteAllTextAsync(Path.Combine(fixture.Root, ".ru", "subagents.json"),
+            "{\"agents\":[],\"subagent_model_allowlist\":[{\"backend\":\"Anthropic\",\"model\":\"workspace-secret\"}]}");
+        var time = new FixedTimeProvider(new DateTimeOffset(2026, 8, 29, 12, 0, 0, TimeSpan.Zero));
+        var root = new RuPromptContextProvider(fixture.Root, fixture.CreateLoader(), new StubSettingsStore(settings), time);
+
+        var rootContext = await root.BuildAsync(TestRun(), new ModelContextSnapshot([], Array.Empty<byte>()), CancellationToken.None);
+
+        var reference = Assert.Single(rootContext.RuntimeContext.References,
+            item => item.Kind == "subagent_model_allowlist");
+        Assert.Contains("OpenAI", reference.Content, StringComparison.Ordinal);
+        Assert.Contains("gpt-5", reference.Content, StringComparison.Ordinal);
+        Assert.Contains("reasoning_effort=high", reference.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("workspace-secret", reference.Content, StringComparison.Ordinal);
+
+        var child = new RuPromptContextProvider(fixture.Root, fixture.CreateLoader(), new StubSettingsStore(settings), time,
+            new AgentToolRuntimeAvailability(false, false, SubagentRole.Coding));
+        var childContext = await child.BuildAsync(TestRun(), new ModelContextSnapshot([], Array.Empty<byte>()), CancellationToken.None);
+        Assert.DoesNotContain(childContext.RuntimeContext.References, item => item.Kind == "subagent_model_allowlist");
     }
 
     [Theory]

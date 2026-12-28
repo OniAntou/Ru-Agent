@@ -23,4 +23,18 @@ public static class SubagentAdmission
                 now < run.UpdatedAt ? run.UpdatedAt : now, code),
             [new(eventId, canceled ? HarnessEventKind.RunStateChanged : HarnessEventKind.RunFailed, safeCode: code)], [], []);
     }
+
+    /// <summary>
+    /// A soft interrupt ends only the current attempt as Interrupted. The child is not
+    /// canceled, so a later follow-up can continue the same child in a new attempt.
+    /// </summary>
+    public static HarnessCommit CreateInterruptedCommit(AgentRun run, EventId eventId, string code, DateTimeOffset now)
+    {
+        var state = AgentRunStateMachine.TryTransition(run.Status, HarnessRunTransition.Interrupt);
+        if (!state.Accepted) throw new InvalidOperationException(state.ErrorCode);
+        return new(run.RunId, run.Version,
+            run.Advance(state.Next, run.BudgetWindow, run.ModelStepsInWindow, run.ToolCallsInWindow, 1,
+                now < run.UpdatedAt ? run.UpdatedAt : now, code),
+            [new(eventId, HarnessEventKind.RunFailed, safeCode: code)], [], []);
+    }
 }

@@ -26,9 +26,10 @@ public sealed class PolicyFamilyGoldenTests
     private static readonly string[] DescriptorIds =
     [
         "read", "list", "help", "todo_write", "grep", "glob", "web_search", "web_fetch", "skill", "ask_user",
-        "mcp", "computer", "agent_spawn", "agent_send", "agent_wait", "agent_cancel", "agent_apply",
+        "mcp", "computer", "agent_spawn", "agent_send", "agent_wait", "agent_cancel", "agent_apply", "agent_list",
         "run_code", "apply_patch", "read_file", "write_file", "edit_file", "file_delete",
         "file_restore", "powershell", "run_process", "terminal_read", "terminal_stop", "advisor", "browser", "goal", "present",
+        "team_task_create", "team_task_list", "team_task_get", "team_task_update",
     ];
 
     // Adapter-family names that are also used as rule and call ids, plus one id no row declares.
@@ -170,8 +171,9 @@ A agent_spawn -
 A agent_send -
 A agent_wait -
 A agent_cancel -
-A agent_apply -
-A run_code -
+ A agent_apply -
+ A agent_list -
+ A run_code -
 A apply_patch -
 A read_file read
 A write_file write
@@ -185,7 +187,11 @@ A terminal_stop bash
 A advisor -
 A browser -
 A goal -
-A present -
+ A present -
+ A team_task_create -
+ A team_task_list -
+ A team_task_get -
+ A team_task_update -
 A bash -
 A write -
 A edit -
@@ -207,8 +213,9 @@ M agent_spawn agent_spawn *
 M agent_send agent_send *
 M agent_wait agent_wait *
 M agent_cancel agent_cancel *
-M agent_apply agent_apply *
-M run_code run_code *
+ M agent_apply agent_apply *
+ M agent_list agent_list *
+ M run_code run_code *
 M apply_patch apply_patch *
 M read_file read_file *
 M write_file write_file *
@@ -222,7 +229,11 @@ M terminal_stop terminal_stop *
 M advisor advisor *
 M browser browser *
 M goal goal *
-M present present *
+ M present present *
+ M team_task_create team_task_create *
+ M team_task_list team_task_list *
+ M team_task_get team_task_get *
+ M team_task_update team_task_update *
 M bash powershell *
 M bash run_process *
 M bash terminal_read *

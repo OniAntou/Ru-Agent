@@ -29,7 +29,7 @@ public sealed partial class SqliteSubagentStore
             || (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 1L) != 0)
             throw new HarnessStoreException("subagent_root_inactive");
         if (previous.Run.RunId != expectedPrevious || !previous.Run.State.IsTerminal()) return previous;
-        if (previous.Run.State is not (HarnessRunState.Completed or HarnessRunState.Failed))
+        if (previous.Run.State is not (HarnessRunState.Completed or HarnessRunState.Failed or HarnessRunState.Interrupted))
             throw new HarnessStoreException("subagent_continuation_denied");
         command.Parameters.AddWithValue("$agent", agentId);
         if (previous.Agent.Role == SubagentRole.Coding && previous.Run.State == HarnessRunState.Completed)
@@ -39,7 +39,8 @@ public sealed partial class SqliteSubagentStore
                     LEFT JOIN agent_subagent_result_outcomes o ON o.agent_id=v.agent_id AND o.run_id=v.run_id
                     WHERE v.agent_id=$agent AND v.run_id=$previous AND v.result_version=$number
                     AND ((o.state=8 AND o.code IS NOT NULL) OR (COALESCE(o.state,7)=7
-                        AND EXISTS(SELECT 1 FROM agent_subagent_change_sets c WHERE c.run_id=v.run_id))))
+                        AND (EXISTS(SELECT 1 FROM agent_subagent_change_sets c WHERE c.run_id=v.run_id)
+                            OR EXISTS(SELECT 1 FROM agent_subagent_shared sh WHERE sh.agent_id=v.agent_id)))))
                 """;
             command.Parameters.AddWithValue("$previous", previous.Run.RunId.Value);
             command.Parameters.AddWithValue("$number", previous.AttemptNumber);

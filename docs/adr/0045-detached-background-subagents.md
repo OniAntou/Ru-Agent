@@ -4,6 +4,12 @@ date: 2026-11-13
 amended: 2026-12-17
 ---
 
+> **Amended 2026-12-28 by [ADR 0075](0075-level-2-subagent-flexibility.md):** attempts
+> may also settle as `Interrupted` (soft interrupt) without cancelling the child; a
+> follow-up may continue it within the attempt limit. The shared task board is
+> session-scoped, and the public read model adds bounded follow-up counts and a
+> shared-workspace marker.
+
 # Detached background subagents and manual PR integration
 
 ## Context

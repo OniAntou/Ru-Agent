@@ -225,6 +225,10 @@ public sealed partial class ToolExecutionService : IDisposable, IAsyncDisposable
         foreach (var tool in RuAgent.Protocol.Subagents.SubagentToolDefinitions.Get())
             executors[tool.ToolId] = (_, _, _) => ValueTask.FromResult(ToolExecutionOutcome.Failed(
                 "subagent_native_control_required", "Use the run-bound orchestration gateway."));
+        // Shared task tools are Host-orchestrated metadata; the Broker callback owns admission.
+        foreach (var tool in RuAgent.Protocol.Subagents.TeamTaskToolDefinitions.Get())
+            executors[tool.ToolId] = (_, _, _) => ValueTask.FromResult(ToolExecutionOutcome.Failed(
+                "subagent_native_control_required", "Use the run-bound orchestration gateway."));
         return executors;
     }
 

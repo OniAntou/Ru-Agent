@@ -2219,7 +2219,8 @@ public sealed partial class AgentRunCoordinatorTests
         RuAgent.Harness.Core.Subagents.ISubagentInbox? subagentInbox = null,
         bool recommendAdvisor = false,
         ISystemPromptContextProvider? promptContextProvider = null,
-        RuAgent.Harness.Core.Steering.IRunSteerInbox? steerInbox = null) =>
+        RuAgent.Harness.Core.Steering.IRunSteerInbox? steerInbox = null,
+        bool? allowAdvisorConsultation = null) =>
         new(
             model,
             gateway,
@@ -2241,7 +2242,8 @@ public sealed partial class AgentRunCoordinatorTests
             familyBudget: familyBudget,
             subagentInbox: subagentInbox,
             recommendAdvisor: recommendAdvisor,
-            steerInbox: steerInbox);
+            steerInbox: steerInbox,
+            allowAdvisorConsultation: allowAdvisorConsultation);
 
     private static async Task<HarnessTransientFrame> ReadOneFrameAsync(
         TransientFrameBuffer frames)

@@ -231,6 +231,8 @@ internal static class PublicHostServiceRegistration
         services.AddSingleton<RuBackend.Harness.Subagents.SubagentPublicService>();
         services.AddSingleton<RuBackend.Harness.Subagents.SubagentModelOverrideService>();
         services.AddSingleton<RuBackend.Harness.Subagents.SubagentLivePublisher>();
+        services.AddSingleton<RuAgent.Harness.Persistence.Subagents.SqliteSubagentTaskStore>();
+        services.AddSingleton<RuBackend.Harness.Subagents.SubagentTaskBoardService>();
         services.AddSingleton<RuBackend.Harness.Subagents.SubagentControlDispatcher>();
         services.AddSingleton(services => new RuBackend.Harness.Subagents.SubagentWaitCoordinator(
             services.GetRequiredService<SqliteHarnessEventStore>(),

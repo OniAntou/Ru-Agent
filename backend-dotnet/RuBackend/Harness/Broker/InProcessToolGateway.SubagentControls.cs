@@ -11,14 +11,25 @@ public sealed partial class InProcessToolGateway
 {
     private async Task<ToolProposalDecision?> EvaluateNativeSubagentAsync(ToolProposal proposal, CancellationToken ct)
     {
-        if (!SubagentContractValidator.IsControlTool(proposal.ToolId) && proposal.ToolId != "agent_apply") return null;
+        if (!SubagentContractValidator.IsControlTool(proposal.ToolId)
+            && !SubagentContractValidator.IsTeamTaskTool(proposal.ToolId)
+            && proposal.ToolId != "agent_apply") return null;
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         var lease = Lease;
-        var kind = proposal.ToolId == "agent_wait" ? ToolAccessKind.ReadOnly : ToolAccessKind.Mutation;
+        var kind = proposal.ToolId is "agent_wait" or "agent_list" or SubagentTaskLimits.ListTool or SubagentTaskLimits.GetTool
+            ? ToolAccessKind.ReadOnly : ToolAccessKind.Mutation;
         if (proposal.RunId.Value != _runId)
             return ToolProposalDecision.Deny(kind, "subagent_control_binding_invalid", gatewayGeneration: lease.Generation);
         if (_subagents is null || !await _runtime.IsToolAdvertisedAsync(lease.SessionId, _runId, proposal.ToolId, ct).ConfigureAwait(false))
             return ToolProposalDecision.Deny(kind, "phase_not_available", gatewayGeneration: lease.Generation);
+        if (SubagentContractValidator.IsTeamTaskTool(proposal.ToolId))
+        {
+            if (!SubagentContractValidator.ValidateTeamTask(proposal.ToolId, proposal.Arguments))
+                return ToolProposalDecision.Deny(kind, "invalid_subagent_arguments", gatewayGeneration: lease.Generation);
+            // The task board is Host orchestration metadata. Broker policy evaluation
+            // still runs for the tool and the callback still needs the exact token.
+            return null;
+        }
         if (proposal.ToolId == "agent_apply")
         {
             try { return await _subagents.Value.EvaluateApplyAsync(proposal, ct).ConfigureAwait(false); }
@@ -152,7 +163,7 @@ public sealed partial class InProcessToolGateway
     /// </summary>
     private static ToolExecutionReceipt AvoidReconciliation(ToolExecutionReceipt receipt, string toolId)
     {
-        if (!SubagentContractValidator.IsControlTool(toolId) && toolId != "agent_apply") return receipt;
+        if (!SubagentContractValidator.IsControlTool(toolId) && !SubagentContractValidator.IsTeamTaskTool(toolId) && toolId != "agent_apply") return receipt;
         if (receipt.Outcome != ToolExecutionOutcome.OutcomeUnknown
             && !(receipt.SideEffectsPossible
                 && receipt.Outcome is ToolExecutionOutcome.Cancelled or ToolExecutionOutcome.TimedOut))

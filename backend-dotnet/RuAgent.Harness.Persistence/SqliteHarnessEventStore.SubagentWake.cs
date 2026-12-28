@@ -34,9 +34,13 @@ public sealed partial class SqliteHarnessEventStore
         var stored = await LoadSubagentWaitAsync(connection, transaction, rootId, ct).ConfigureAwait(false);
         if (stored is null) return null;
         var previews = await LoadSubagentWaitResultsAsync(connection, transaction, rootId, stored.Intent, ct).ConfigureAwait(false);
-        if (previews.Count == 0 && now < stored.Deadline) return null;
-        var timedOut = previews.Count == 0;
-        var output = SubagentWaitOutput(previews, timedOut, timedOut ? progress : null);
+        // A child message to the lead wakes the wait early without being consumed here;
+        // the root inbox delivers it at the next step boundary after the wait returns.
+        var pendingLeadMessages = await Subagents.SqliteSubagentStore.CountPendingRootMessagesAsync(connection, transaction,
+            run.SessionId, ct).ConfigureAwait(false);
+        if (previews.Count == 0 && pendingLeadMessages == 0 && now < stored.Deadline) return null;
+        var timedOut = previews.Count == 0 && pendingLeadMessages == 0;
+        var output = SubagentWaitOutput(previews, timedOut, timedOut ? progress : null, pendingLeadMessages);
         var commit = SubagentWaitCompletion.CreateCommit(run, stored.Intent, output, timedOut,
             new("payload_" + Guid.NewGuid().ToString("N")), new("evt_" + Guid.NewGuid().ToString("N")),
             new("evt_" + Guid.NewGuid().ToString("N")), now);
@@ -100,7 +104,9 @@ public sealed partial class SqliteHarnessEventStore
             if (await command.ExecuteScalarAsync(ct).ConfigureAwait(false) is string attemptRun)
                 attempts.Add((agentId, new RunId(attemptRun)));
         }
-        return new SubagentWaitProbe(attempts.AsReadOnly(), TimesOutNow: !hasResult && now >= stored.Deadline);
+        var pendingLeadMessages = await Subagents.SqliteSubagentStore.CountPendingRootMessagesAsync(connection, transaction,
+            run.SessionId, ct).ConfigureAwait(false);
+        return new SubagentWaitProbe(attempts.AsReadOnly(), TimesOutNow: !hasResult && pendingLeadMessages == 0 && now >= stored.Deadline);
     }
 
     private sealed record StoredSubagentWait(SubagentWaitIntent Intent, DateTimeOffset Deadline);
@@ -134,7 +140,12 @@ public sealed partial class SqliteHarnessEventStore
         }
         var payload = await _payloadStore.ReadForModelAsync(connection, transaction, rootId, argumentsId, ct).ConfigureAwait(false);
         var envelope = ToolArgumentsCodec.Deserialize(payload.Plaintext);
-        var intent = new SubagentWaitIntent(step, call, execution, provider, envelope.Arguments);
+        // Resolve the requested ids or names to canonical ids once, so result lookups and
+        // wake checks use the agent id while the raw arguments keep validating.
+        var requested = new SubagentWaitIntent(step, call, execution, provider, envelope.Arguments);
+        var resolvedIds = await Subagents.SqliteSubagentStore.ResolveVisibleAgentIdsAsync(connection, transaction,
+            rootId, requested.RequestedAgentIds, ct).ConfigureAwait(false);
+        var intent = requested.WithResolvedAgentIds(resolvedIds);
         if (await ReadWaitArgumentsAsync(connection, transaction, rootId, intent, ct).ConfigureAwait(false) != argumentsId)
             throw new HarnessStoreException("subagent_wait_call_invalid");
         return new(intent, deadline);

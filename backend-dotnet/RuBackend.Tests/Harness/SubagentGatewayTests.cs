@@ -101,6 +101,7 @@ public sealed partial class SubagentGatewayTests
         Assert.DoesNotContain("run_process", model.Tools);
         Assert.DoesNotContain("terminal_read", model.Tools);
         Assert.DoesNotContain("terminal_stop", model.Tools);
+        Assert.DoesNotContain(model.Tools, id => id is "run_code" or "mcp" or "browser" or "computer" or "advisor" or "goal" or "present");
         Assert.DoesNotContain(model.Tools, id => id.StartsWith("agent_", StringComparison.Ordinal));
         Assert.Null(await new HarnessOutboxStore(storage.Options).ClaimNextAsync(DateTimeOffset.UtcNow, default));
     }

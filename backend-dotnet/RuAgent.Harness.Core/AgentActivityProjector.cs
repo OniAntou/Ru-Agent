@@ -874,6 +874,12 @@ public static class AgentActivityProjector
             ("agent_wait", _) => "Wait for subagent",
             ("agent_cancel", _) => "Cancel subagent",
             ("agent_apply", _) => "Apply subagent",
+            ("agent_list", _) => "List subagents",
+            // Shared task-board metadata tools (ADR 0075): named rows instead of bare status codes.
+            ("team_task_create", _) => "Create task",
+            ("team_task_list", _) => "List tasks",
+            ("team_task_get", _) => "Read task",
+            ("team_task_update", _) => "Update task",
             ("mcp", _) => "MCP",
             ("computer", _) => "Computer",
             ("skill", _) => "Skill",

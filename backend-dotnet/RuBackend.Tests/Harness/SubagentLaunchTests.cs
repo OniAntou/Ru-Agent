@@ -64,6 +64,9 @@ public sealed class SubagentLaunchTests
             await failedTicker.TickAsync(default);
             Assert.Equal("subagent_continuation_history_incomplete",
                 Assert.Single(await agents.ReadPendingMessagesAsync(root.Run.RunId, agent.AgentId, default)).ContinuationErrorCode);
+            var failed = await agents.GetMessageStatusAsync(root.Run.RunId, agent.AgentId, default);
+            Assert.Equal((0, 0, 1), (failed.Pending, failed.Unread, failed.Failed));
+            Assert.Equal("subagent_continuation_history_incomplete", failed.LastFailureCode);
             Assert.Equal(first.Run.RunId, (await agents.GetLatestAttemptAsync(root.Run.RunId, agent.AgentId, default))!.Run.RunId);
             await failedTicker.TickAsync(default);
             Assert.Empty(await agents.ListContinuationCandidatesAsync(null, default));
@@ -103,6 +106,80 @@ public sealed class SubagentLaunchTests
         Assert.Equal(1, models.Calls);
         Assert.Equal(1, workspaces.Calls);
     }
+
+    [Fact]
+    public async Task Followup_queued_during_attempt_three_becomes_visible_attempt_limit_failure_and_later_sends_are_refused()
+    {
+        await using var storage = await BackendHarnessTestFixture.CreateAsync();
+        var root = await storage.SeedRunWithEncryptedWorkspaceAsync(new(HarnessRunState.Running),
+            "run_" + new string('a', 32), new string('a', 32), storage.RootPath, preset: AgentPermissionPreset.Plan);
+        var identity = await new WindowsWorkspaceIdentityResolver().ResolveAsync(storage.RootPath, default);
+        var policy = PolicySnapshotCanonicalizer.Create(1, root.Run.Preset, identity, [], BackendHarnessTestFixture.Timestamp);
+        var roots = new AgentRuntimeRootRegistry();
+        roots.Register(root.Run.RunId, storage.RootPath, policy);
+        var agents = new SqliteSubagentStore(storage.Options, storage.PayloadStore);
+        var scopes = new SqliteSubagentScopeStore(storage.Options, new WorkspaceJournalProtector(storage.KeyStore));
+        var pins = new SqliteAgentRunProviderSelectionStore(storage.Options);
+        var models = new Selection();
+        var workspaces = new Workspaces();
+        var clock = new Clock(DateTimeOffset.UtcNow);
+        using var spawn = new SubagentRunFactory(storage.EventStore, agents, pins, storage.PayloadStore,
+            scopes, roots, models, workspaces, clock, new RetainingGatewayFactory());
+        using var continuations = new SubagentContinuationFactory(storage.EventStore, agents, pins, storage.PayloadStore, scopes, clock, storage.Options);
+        using var ticker = new SubagentContinuationCoordinator(agents, continuations);
+        var agent = await spawn.CreateAsync(root.Run.RunId, "spawn_followup", new(null, "Inspect parser", "selected context"), default);
+        async Task FailLatestAsync(char eventChar)
+        {
+            var latest = (await agents.GetLatestAttemptAsync(root.Run.RunId, agent.AgentId, default))!;
+            await storage.EventStore.CommitAsync(SubagentAdmission.CreateTerminalCommit(latest.Run,
+                new("evt_" + new string(eventChar, 32)), false, "fixture_failure", clock.UtcNow), default);
+        }
+        await FailLatestAsync('f');
+        await agents.AppendMessageAsync(root.Run.RunId, agent.AgentId, "message_one", "First follow-up", default);
+        await ticker.TickAsync(default);
+        Assert.Equal(2, (await agents.GetLatestAttemptAsync(root.Run.RunId, agent.AgentId, default))!.AttemptNumber);
+        // A follow-up queued while attempt 2 is live waits for attempt 3 after attempt 2 ends.
+        await agents.AppendMessageAsync(root.Run.RunId, agent.AgentId, "message_two", "Second follow-up", default);
+        await FailLatestAsync('e');
+        await ticker.TickAsync(default);
+        var third = (await agents.GetLatestAttemptAsync(root.Run.RunId, agent.AgentId, default))!;
+        Assert.Equal(3, third.AttemptNumber);
+        Assert.Equal(HarnessRunState.Created, third.Run.State);
+        // The final attempt is still live, so queueing is accepted: it may be read at a step boundary.
+        await agents.AppendMessageAsync(root.Run.RunId, agent.AgentId, "message_three", "Third follow-up", default);
+        var live = await agents.GetMessageStatusAsync(root.Run.RunId, agent.AgentId, default);
+        Assert.Equal((2, 1, 0), (live.Pending, live.Unread, live.Failed));
+        await FailLatestAsync('d');
+        await ticker.TickAsync(default);
+        var status = await agents.GetMessageStatusAsync(root.Run.RunId, agent.AgentId, default);
+        Assert.Equal((0, 2, 1), (status.Pending, status.Unread, status.Failed));
+        Assert.Equal("subagent_attempt_limit", status.LastFailureCode);
+        Assert.Equal("subagent_attempt_limit", Assert.Single(
+            await agents.ReadPendingMessagesAsync(root.Run.RunId, agent.AgentId, default),
+            message => message.MessageId == "message_three").ContinuationErrorCode);
+        Assert.Empty(await agents.ListContinuationCandidatesAsync(null, default));
+        Assert.Equal(3, (await agents.GetLatestAttemptAsync(root.Run.RunId, agent.AgentId, default))!.AttemptNumber);
+        var note = SubagentRunStateNote.Describe([
+            new SubagentRunStateFact(agent.AgentId, agent.Role, "failed", null, null, status)
+        ]);
+        Assert.Contains("1 follow-up failed: subagent_attempt_limit", note, StringComparison.Ordinal);
+        // No fourth follow-up is stored or accepted for the exhausted child.
+        var dispatcher = new SubagentControlDispatcher(storage.EventStore, agents, null!, null!, null!);
+        var refused = await Assert.ThrowsAsync<SubagentControlRejectedException>(() =>
+            dispatcher.ValidateAsync(SendProposal(root.Run.RunId, agent.AgentId), default));
+        Assert.Equal("subagent_attempt_limit", refused.Code);
+        var stored = await Assert.ThrowsAsync<HarnessStoreException>(() =>
+            agents.AppendMessageAsync(root.Run.RunId, agent.AgentId, "message_four", "One too many", default));
+        Assert.Equal("subagent_attempt_limit", stored.Code);
+        Assert.DoesNotContain(await agents.ReadPendingMessagesAsync(root.Run.RunId, agent.AgentId, default),
+            message => message.MessageId == "message_four");
+        Assert.True(SubagentControlFailures.IsDeterministic("subagent_attempt_limit"));
+    }
+
+    private static ToolProposal SendProposal(RunId run, string agent) =>
+        new(run, new("step_" + new string('a', 32)), new("call_" + new string('b', 32)), "call_provider_one", 1,
+            "agent_send", "1.0.0",
+            System.Text.Json.JsonDocument.Parse($$"""{"agent_id":"{{agent}}","message":"Check the empty case"}""").RootElement.Clone());
 
     // A configured cap of three leaves the fourth child queued; with no cap (the
     // default) every queued child is admitted on the same tick.

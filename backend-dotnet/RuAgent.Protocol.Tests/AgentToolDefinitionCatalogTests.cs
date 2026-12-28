@@ -25,6 +25,7 @@ public sealed class AgentToolDefinitionCatalogTests
         "agent_wait",
         "agent_cancel",
         "agent_apply",
+        "agent_list",
         "run_code",
         "apply_patch",
         "read_file",
@@ -40,6 +41,10 @@ public sealed class AgentToolDefinitionCatalogTests
         "browser",
         "goal",
         "present",
+        "team_task_create",
+        "team_task_list",
+        "team_task_get",
+        "team_task_update",
     ];
 
     private static readonly string[] RetiredIds =
@@ -85,7 +90,7 @@ public sealed class AgentToolDefinitionCatalogTests
         var definitions = AgentToolDefinitionCatalog.Get();
 
         Assert.Equal(ExpectedOrder, definitions.Select(item => item.ToolId));
-        Assert.Equal(32, definitions.Count);
+        Assert.Equal(37, definitions.Count);
         Assert.All(RetiredIds, id => Assert.Null(
             AgentToolDefinitionCatalog.Find(id, AgentToolDefinitionCatalog.CurrentVersion)));
     }

@@ -143,6 +143,73 @@ public sealed class SubagentWaitStoreTests
         }
     }
 
+    [Fact]
+    public async Task Wait_accepts_a_child_name_and_wakes_early_for_pending_lead_mail_without_consuming_it()
+    {
+        await using var fixture = await HarnessStoreTestFixture.CreateAsync();
+        await fixture.RegisterWorkspaceAsync(1);
+        var root = fixture.NewRun(1, 1, 1, status: new(HarnessRunState.Running));
+        var events = fixture.CreateEventStore();
+        await events.TryCreateRunAsync(root, default);
+        var agents = new SqliteSubagentStore(fixture.Options, fixture.PayloadStore);
+        var child = fixture.NewRun(2, 2, 1);
+        await agents.CreateAsync(new("agent_one", root.Run.RunId, "spawn_one", SubagentRole.Review, child, Name: "researcher"), default);
+        var admitted = await events.CommitAsync(SubagentAdmission.CreateCommit(child.Run,
+            HarnessStoreTestFixture.Event(20), HarnessStoreTestFixture.Timestamp.AddSeconds(1)), default);
+        Assert.Equal(HarnessCommitOutcome.Committed, admitted.Outcome);
+        using var arguments = JsonDocument.Parse("{\"agent_ids\":[\"researcher\"],\"timeout_ms\":30000}");
+        var step = new ModelStepId("step_" + new string('1', 32));
+        var call = new ToolCallId("call_" + new string('1', 32));
+        var execution = new ExecutionId("exec_" + new string('1', 32));
+        var payload = HarnessStoreTestFixture.Payload(10);
+        var bytes = ToolArgumentsCodec.Serialize("provider_wait", "agent_wait", "1.0.0", arguments.RootElement);
+        var now = HarnessStoreTestFixture.Timestamp.AddSeconds(2);
+        var proposed = Projection(root.Run, HarnessRunState.Running, 2, now);
+        await events.CommitAsync(new(root.Run.RunId, root.Run.Version, proposed,
+            [new(HarnessStoreTestFixture.Event(10), HarnessEventKind.ToolProposed, modelStepId: step, toolCallId: call,
+                providerCallId: "provider_wait", payloadId: payload),
+             new(HarnessStoreTestFixture.Event(11), HarnessEventKind.ToolExecutionRequested, modelStepId: step,
+                toolCallId: call, executionId: execution, providerCallId: "provider_wait")],
+            [new(payload, HarnessPayloadKind.ToolArguments, HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
+                HarnessPayloadEncoding.Json, bytes.Length, bytes)], []), default);
+        var parked = Projection(proposed, HarnessRunState.WaitingSubagents, 1, now.AddSeconds(1));
+        var commit = new HarnessCommit(root.Run.RunId, proposed.Version, parked,
+            [new(HarnessStoreTestFixture.Event(12), HarnessEventKind.RunStateChanged, modelStepId: step, safeCode: "waiting_subagents")], [], [],
+            subagentWait: new(step, call, execution, "provider_wait", arguments.RootElement));
+        Assert.Equal(HarnessCommitOutcome.Committed, (await events.CommitAsync(commit, default)).Outcome);
+        // The wait stored the name token but resolves it to the canonical agent id for every lookup.
+        var probe = await events.PeekSubagentWaitAsync(root.Run.RunId, parked.UpdatedAt.AddSeconds(10), default);
+        Assert.NotNull(probe);
+        Assert.False(probe!.TimesOutNow);
+        Assert.Equal(("agent_one", child.Run.RunId), Assert.Single(probe.Attempts));
+        Assert.Null(await events.TryWakeSubagentWaitAsync(root.Run.RunId, parked.UpdatedAt.AddSeconds(10), default));
+        // A child message to the lead wakes the wait early, but is not consumed by the wait.
+        await agents.AppendRootMessageAsync(root.Run.RunId, "agent_one", "researcher", "lead_msg_wait", "Need your decision", default);
+        var woken = await events.TryWakeSubagentWaitAsync(root.Run.RunId, parked.UpdatedAt.AddSeconds(11), default);
+        Assert.NotNull(woken);
+        Assert.False(woken!.TimedOut);
+        var completion = Assert.Single(await ReadEventsAsync(events, root.Run.RunId), item => item.Kind == "tool.execution_completed");
+        Assert.Equal("subagent_wait_completed", completion.SafeCode);
+        var output = await fixture.PayloadStore.ReadForModelAsync(root.Run.RunId, completion.PayloadId!.Value, default);
+        using (var document = JsonDocument.Parse(output.Plaintext))
+        {
+            Assert.False(document.RootElement.GetProperty("timed_out").GetBoolean());
+            Assert.Equal(1, document.RootElement.GetProperty("pending_lead_messages").GetInt32());
+            Assert.Empty(document.RootElement.GetProperty("results").EnumerateArray());
+        }
+        // The root is running again; the waiting message is delivered at the next boundary exactly once.
+        Assert.Equal(1, await agents.DeliverMessagesAsync(root.Run.RunId, parked.UpdatedAt.AddSeconds(12), default));
+        Assert.Equal(0, await agents.DeliverMessagesAsync(root.Run.RunId, parked.UpdatedAt.AddSeconds(13), default));
+        Assert.Contains(await ReadEventsAsync(events, root.Run.RunId), item => item.SafeCode == "subagent_lead_messages_received");
+    }
+
+    private static async Task<List<HarnessEvent>> ReadEventsAsync(SqliteHarnessEventStore events, RunId runId)
+    {
+        var result = new List<HarnessEvent>();
+        await foreach (var envelope in events.ReadEventsAsync(runId, 0, default)) result.Add(envelope.Event);
+        return result;
+    }
+
     private static AgentRun Projection(AgentRun run, HarnessRunState state, int count, DateTimeOffset now) =>
         new(run.RunId, run.SessionId, run.WorkspaceId, new(state), run.Version + 1, run.LastSequence + count,
             run.BudgetWindow, run.ModelStepsInWindow, run.ToolCallsInWindow, run.Preset,

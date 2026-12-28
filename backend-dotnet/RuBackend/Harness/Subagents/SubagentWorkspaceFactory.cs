@@ -15,17 +15,28 @@ public interface ISubagentWorkspaceFactory
 {
     Task<PreparedSubagentWorkspace> CreateAsync(AgentRun parent, string parentRoot, PolicySnapshot parentPolicy,
         string agentId, SubagentRole role, CancellationToken ct);
+
+    Task<PreparedSubagentWorkspace> CreateAsync(AgentRun parent, string parentRoot, PolicySnapshot parentPolicy,
+        string agentId, SubagentRole role, CancellationToken ct, bool sharedWorkspace) =>
+        sharedWorkspace
+            ? Task.FromException<PreparedSubagentWorkspace>(new SubagentConfigurationException("subagent_workspace_denied"))
+            : CreateAsync(parent, parentRoot, parentPolicy, agentId, role, ct);
 }
 
 public sealed class SubagentWorkspaceFactory(IToolGatewayFactory gateways, WorkspaceTrustService workspaces,
     string stateDirectory, SqliteSubagentWorkspaceAllocationStore allocations) : ISubagentWorkspaceFactory
 {
+    public Task<PreparedSubagentWorkspace> CreateAsync(AgentRun parent, string parentRoot, PolicySnapshot parentPolicy,
+        string agentId, SubagentRole role, CancellationToken ct) =>
+        CreateAsync(parent, parentRoot, parentPolicy, agentId, role, ct, sharedWorkspace: false);
+
     public async Task<PreparedSubagentWorkspace> CreateAsync(AgentRun parent, string parentRoot, PolicySnapshot parentPolicy,
-        string agentId, SubagentRole role, CancellationToken ct)
+        string agentId, SubagentRole role, CancellationToken ct, bool sharedWorkspace)
     {
         if (role == SubagentRole.Review) return new(parentRoot, parentPolicy, null);
         if (role != SubagentRole.Coding || parent.Preset == AgentPermissionPreset.Plan)
             throw new SubagentConfigurationException("subagent_role_denied");
+        if (sharedWorkspace) return new(parentRoot, parentPolicy, null);
         var reservation = await allocations.ReserveAsync(parent.RunId, agentId, ct).ConfigureAwait(false);
         RuAgent.Broker.Subagents.Workspaces.SubagentWorkspaceManifest manifest;
         try

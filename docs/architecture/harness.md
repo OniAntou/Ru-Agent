@@ -64,7 +64,7 @@ implementation](https://github.com/dotnet/efcore/blob/v10.0.11/src/Microsoft.Dat
 disposes the reader in `ExecuteNonQuery`, which can suppress errors from later
 batch statements. Release migration tests build the original released v18 DDL and frozen
 development DDL independently of current schema creation. The selected upgrade suffix commits atomically
-at v48. Version 29 consolidated earlier development changes; v30
+at v51. Version 29 consolidated earlier development changes; v30
 normalizes retained conversation history and source receipts. Version 31 adds
 context mutation fences and indexed compaction/intent lookup; v32 indexes exact
 execution-request provenance. The schema keeps this index, but verification no longer reads the
@@ -100,9 +100,21 @@ reasoning effort name a run pin records; runs pinned before v47 have no row.
 Version 48 indexes the child-side foreign-key columns walked when runs and
 sessions are deleted (events and payloads, outbox, context compactions,
 subagent messages/results/waits), replacing per-row table scans with indexed
-lookups. Versions below v18 fail with
-`harness_schema_incompatible` before any owned data is changed. Development
-v19-v47 databases remain eligible sources; adding a migration extends one ordered
+lookups. Version 49 adds `agent_subagent_shared`, the marker for a coding child working
+directly in its creating root's workspace (ADR 0075); the marker cascades with the child
+and its migration is replay-safe. Version 50 adds `agent_subagent_tasks`, the
+session-scoped shared task board (ADR 0075): one current row per task with a monotonic
+revision, unique per-session task number, dependencies, advisory write scopes and a
+deleted tombstone. Version 51 adds the collaboration identity and inbox side tables
+(ADR 0075): `agent_subagent_names` (chat-unique immutable names, cascading with the child),
+`agent_subagent_root_messages` (chat-scoped child-to-lead mail with pending, payload and
+sender indexes) and `agent_subagent_message_senders` (sender attribution for child-to-child
+messages, cascading with the message). They are replay-safe `CREATE TABLE/INDEX IF NOT
+EXISTS` statements over side tables, never `ALTER TABLE`; v50's two task-board indexes
+(including the unique idempotency guard) and v51's four inbox-attribution indexes are locked,
+so the schema validator's index count rises from 28 to 34. Versions below v18 fail with `harness_schema_incompatible` before any
+owned data is changed. Development v19-v51 databases remain eligible sources; adding a
+migration extends one ordered
 catalog instead of every historical branch. Fresh installs use the same released
 baseline and upgrade batch. Tests cover every retained source, identical schema,
 rollback/retry, restored FKs and two simultaneous initializer processes.
@@ -318,8 +330,8 @@ cancellation remain authoritative. Workspace `SKILL.md` bodies are untrusted
 prompt guidance only and never execute tools or grant anything; subagent
 orchestration uses the existing Harness coordinator and Broker gateway, as recorded in
 [`docs/operations/subagents.md`](../operations/subagents.md).
-The root catalog includes five subagent tools; child role projections omit delegation.
-Root-owned read-only list/detail/change HTTP routes back Client, RPC/SDK, CLI and the WinUI task tree.
+The catalog carries six subagent tools (`agent_spawn`, `agent_send`, `agent_wait`, `agent_cancel`, `agent_apply`, `agent_list`) plus the four `team_task_*` tools; projection follows the pinned profile and role. A `coding_v5` root sees all of them; a `coding_v5` child receives `agent_send`, `agent_list` and, for coding children, `run_code`, `mcp`, `computer`, `browser` and `advisor` when the run pinned or configured them. A `coding_v4` root keeps `team_task_*` and `agent_send` but no `agent_list`, and a v4 child receives no `agent_*` collaboration tool; `coding_v3`/`coding_v2` runs see neither the task board nor `agent_list`. Review children stay read-only, and `ask_user`, `goal` and `present` remain root-only.
+Root-owned read-only list/detail/task-board/attempt/change HTTP routes back Client, RPC/SDK, CLI and the WinUI task tree.
 Schema v29 consolidates the former development migrations for internal ownership, attempts, encrypted scope/message/result references,
 admission deadlines, family budgets, waits and integration journals. A separate
 root-bound internal-run marker survives loss of child relation metadata: restart
@@ -763,10 +775,18 @@ _Avoid_: treating projected output as a new receipt, complete history, or author
 
 A stable child identity owned by one root run, with an internal session and bounded
 attempts. There is one general child; the parent preset picks its stored mode. Outside
-Plan the child (`coding`) uses a private worktree; under Plan it (`review`) reads the
-parent workspace and cannot mutate or launch terminals. Child tool projections
-follow the stored role and omit user questions and delegation controls. A single
-child Stop persists its tombstone before runtime cleanup and preserves siblings.
+Plan the child (`coding`) uses a private worktree by default, or with
+`agent_spawn.workspace="shared"` works directly in the parent workspace under the same
+root and policy snapshot (schema v49 `agent_subagent_shared`; no copy, worktree, change
+set or apply); under Plan it (`review`) reads the parent workspace and cannot mutate or
+launch terminals. Child tool projections follow the stored role and pinned profile:
+coding children include `run_code`, `mcp`, `computer`, `browser`, the inherited pinned
+`advisor` and, for a `coding_v4`/`coding_v5` run, the shared task-board tools; a
+`coding_v5` child of either role also receives `agent_send` and `agent_list`. Review
+children stay read-only, and user questions, goals, deliverables, `agent_spawn`/`agent_wait`/`agent_cancel`/`agent_apply` stay root-only. A single child
+Stop persists its tombstone before runtime cleanup and preserves siblings; a soft
+interrupt instead settles only the current attempt as `Interrupted` and keeps the child
+continuable.
 Delegation is tied to the exact live lease generation: cancellation survives
 duplicate opens and policy rebinds, and reopening a closed parent cannot revive
 its old children. Session close releases that session's bindings; retained bindings
@@ -776,10 +796,12 @@ Harness orchestrates them
 through the existing coordinator; Broker owns delegated authority and integration.
 Model selection is pinned per attempt and defaults to the parent's exact provider/model/protocol.
 Only an explicit user request in the owning root's authenticated prompt may opt an `agent_spawn`
-into another model; workspace/tool/child content cannot opt in. The user may also choose the
+into another model unless the exact requested route matches the host-configured
+`subagent_model_allowlist` (at most 32 routes; settings only, signed-in catalog and no-fallback
+rules unchanged); workspace/tool/child content cannot opt in. The user may also choose the
 model and reasoning effort for a child's next attempt (schema v46). That choice resolves against
-signed-in provider catalogs, applies only if the parent sends a follow-up, and never changes the
-running attempt's pin. Unavailable, ambiguous or unreadable catalogs fail by name, with no
+signed-in provider catalogs, applies only if the parent or user sends a follow-up, and never
+changes the running attempt's pin. Unavailable, ambiguous or unreadable catalogs fail by name, with no
 substitute. Existing attempts retain their pins.
 A durable root-bound internal-run marker preserves classification and cleanup ownership if
 child relation metadata is lost; it never grants execution authority. Public
@@ -792,7 +814,7 @@ preparation and captures physical cleanup evidence before bulk copying and after
 Git registration. A live Broker refusal before allocation starts can release only
 the exact still-reserved identity without requiring write reconciliation; journal
 stage alone is insufficient proof. Research/review tasks, including web searches,
-skip Git preparation; coding uses the workspace repository when it is a root with a
+skip Git preparation; private coding uses the workspace repository when it is a root with a
 commit and otherwise a private base repository in the snapshot's owned directory
 ([ADR 0042](../adr/0042-private-base-repository-for-coding-subagents.md)).
 Session deletion can reclaim proved allocations after restart
@@ -823,10 +845,19 @@ never replays the batch. Internal
 native control dispatch requires an exact call-bound Broker callback permission that
 expires when dispatch returns; metadata validation alone grants no authority.
 The root catalog exposes `agent_spawn`, `agent_send`, `agent_wait`, `agent_cancel`
-and `agent_apply`; child projections exclude them. HTTP serves read-only list, detail
-and change pages plus the two user controls above: stop one child and choose its next
-attempt's model and effort. CLI `/subagents` and RPC/SDK expose observation/export only;
-the WinUI panel also offers those controls. The session card and narrow-window button open a
+and `agent_apply`. `coding_v5` is current (37 definitions): it adds read-only `agent_list`
+(ordinal 17) and lets children `agent_send` the lead or a sibling and list their family and
+other chat-scoped detached children; `agent_spawn`/`agent_wait`/`agent_cancel` remain
+root-only (a child attempt gets `subagent_depth_denied`), and a child `agent_apply` gets
+`subagent_apply_ownership_denied`. `coding_v4` (36; previous) carries the four
+`team_task_*` tools and `agent_send` for the root but no `agent_list`, and a `v4` child
+sees no `agent_*` collaboration tool; `coding_v3` (32) and `coding_v2` (30) see neither
+the task board nor `agent_list`. Pinned inventories never gain tools from an update; the
+catalog has 37 definitions and the Broker 35 bindings. HTTP serves read-only list, task-board,
+detail, attempt activity/context and change pages plus user controls: stop, interrupt (soft
+Stop turn), follow-up message and the next attempt's model and effort. CLI `/subagents` and
+RPC/SDK expose observation/export only; the WinUI panel also offers those controls and a
+read-only **Shared work** panel. The session card and narrow-window button open a
 Subagents tab with grouped tasks, stable branch glyphs and a version-bound Markdown reader.
 Stopped work remains distinct from successful completion. Generic run mutations also reject internal children.
 Approval-required child tools are denied with `subagent_parent_action_required`; the parent
@@ -836,6 +867,42 @@ clients fetch snapshots on attach/reconnect and deduplicate by snapshot/attempt 
 Historical user-apply records remain in v29 for receipt/reconciliation integrity.
 Unexecuted legacy user actions are cancelled by the root drive; already executing actions
 are reconciled without replay. New integrations only originate from the parent's `agent_apply` tool.
+The shared task board (schema v50 `agent_subagent_tasks`, ADR 0075) is session-scoped
+coordination metadata: the Host owns it and resolves the live caller (root or exact live
+attempt), while the Broker admits `team_task_*` as native controls under policy and
+callback binding. Tasks have a per-session `task-<n>` id, monotonic revision and
+compare-and-set update, a validated dependency DAG with claim/complete readiness checks,
+owner-or-Lead authority with Lead-only reassignment, role-aware `workspace_write` access
+and advisory write-scope overlap warnings. Creation is idempotent per tool call; task
+operations never wake agents, apply results, grant permission or count as verification
+evidence. The user reads the same board through `GET /agent/v1/runs/{runId}/subagents/tasks`
+and the read-only WinUI **Shared work** panel; `run_state` carries no task count. Follow-up
+state (pending/unread/failed counts and the last failure code) rides the bounded `run_state`
+note and the public `messages` object; an ended final attempt refuses `agent_send` with
+`subagent_attempt_limit`.
+Schema v51 adds chat-unique immutable names (`agent_subagent_names`) and inbox attribution
+(`agent_subagent_root_messages`, `agent_subagent_message_senders`). A name is resolved to an
+id before authorization; `agent_send` is direction-neutral (root to child, child to lead via
+`lead`/`root`/creating root run id, child to sibling in the same chat) with the sender
+inferred from the live caller. Child-to-lead mail waits in the chat's lead inbox and is
+delivered only to a live root at its next step boundary as typed `subagent_lead_messages`
+JSON (safe code `subagent_lead_messages_received`), never creating a run or turn; a root
+parked on `waiting_subagents` wakes early without consuming it and reports
+`pending_lead_messages`, while a root in approval/user wait gets it at its next running step.
+A sibling target receives `untrusted_subagent_messages` with `from: {kind: subagent,
+agent_id, name}`; a root follow-up carries `from: {kind: lead}`, and a human user follow-up
+sent through the HTTP message route carries `from: {kind: user}`. `run_state` adds `name=`
+plus follow-up state, and `SubagentSummary` adds `name`, `workspace` and (in `agent_list`)
+`owned`.
+Shared-workspace coding children (schema v49 `agent_subagent_shared`) bind in Broker only
+with the coding role, the same canonical root and the same policy snapshot version/hash
+(`subagent_workspace_invalid` otherwise), keep the parent policy ceiling and approval
+denial, and publish no change set; `agent_apply` refuses them with
+`subagent_apply_shared_workspace` as a deterministic deny. Soft interrupt (user-only
+`POST .../subagents/{agentId}/interrupt`, soft Stop turn; no model-facing tool) closes the
+current attempt as terminal `Interrupted` (`subagent_interrupted`) without the child
+tombstone; the attempt gets its ordinary terminal result row, which is never applyable; queued
+and new follow-ups may continue the child within the attempt limit.
 A detached child ([ADR 0045](../adr/0045-detached-background-subagents.md), schema v43
 `agent_subagent_detached`): since the 2026-12-17 amendment every spawn is detached and has the
 Broker retain the live parent snapshot first. A normal root end cancels only attached children

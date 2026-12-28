@@ -44,7 +44,7 @@ public sealed partial class AgentRunCoordinatorTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Only_child_drains_inbox_before_loading_run_and_invoking_model(bool child)
+    public async Task Both_root_and_child_drain_inbox_before_loading_run_and_invoking_model(bool child)
     {
         var store = new InMemoryHarnessEventStore();
         store.Seed(Run(new(HarnessRunState.Running)));
@@ -53,7 +53,9 @@ public sealed partial class AgentRunCoordinatorTests
         model.Enqueue(FinalStep("done"));
         var result = await Coordinator(model, new FakeToolGateway(), store,
             internalRun: child, subagentInbox: inbox).RunOneStepAsync(RunId(), default);
-        Assert.Equal(child ? 1 : 0, inbox.Calls);
+        // The coordinator always offers the boundary to the inbox; the store decides what
+        // applies (child follow-ups vs a root's child-to-lead mail) and never starts a turn.
+        Assert.Equal(1, inbox.Calls);
         Assert.Equal(child ? HarnessRunState.Completed : HarnessRunState.WaitingHistory, result.Run.State);
     }
 

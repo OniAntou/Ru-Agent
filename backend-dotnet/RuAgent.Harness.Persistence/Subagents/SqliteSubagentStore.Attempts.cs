@@ -27,6 +27,42 @@ public sealed partial class SqliteSubagentStore
         return await ReadLatestAttemptAsync(connection, null, rootRunId, agentId, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The child attempt identified by its live run id, with its agent record (including name
+    /// and family root). Null for a root run or an unknown run. The Host infers a sender from
+    /// the live caller this way and never from model-supplied sender fields.
+    /// </summary>
+    public async Task<SubagentAttempt?> FindAttemptByRunAsync(RunId attemptRunId, CancellationToken ct)
+    {
+        await using var connection = await Options.OpenConnectionAsync(ct).ConfigureAwait(false);
+        SubagentRecord agent;
+        int attempt;
+        RunId runId;
+        DateTimeOffset created;
+        DateTimeOffset? admitted;
+        DateTimeOffset? deadline;
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = $"""
+                SELECT {RecordColumns},
+                    a.attempt_number,a.run_id,a.created_at_utc,a.admitted_at_utc,a.deadline_at_utc
+                FROM agent_subagents s JOIN agent_subagent_attempts a ON a.agent_id=s.agent_id
+                WHERE a.run_id=$run
+                """;
+            command.Parameters.AddWithValue("$run", attemptRunId.Value);
+            using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false)) return null;
+            agent = Read(reader);
+            attempt = reader.GetInt32(8);
+            runId = new RunId(reader.GetString(9));
+            created = DateTimeOffset.Parse(reader.GetString(10), System.Globalization.CultureInfo.InvariantCulture);
+            admitted = reader.IsDBNull(11) ? null : DateTimeOffset.Parse(reader.GetString(11), System.Globalization.CultureInfo.InvariantCulture);
+            deadline = reader.IsDBNull(12) ? null : DateTimeOffset.Parse(reader.GetString(12), System.Globalization.CultureInfo.InvariantCulture);
+        }
+        var run = await HarnessSqliteQueries.GetRunAsync(connection, null, runId, ct).ConfigureAwait(false);
+        return run is null ? null : new(agent, run, attempt, created, admitted, deadline);
+    }
+
     public async Task<SubagentRecord?> FindOwnerAsync(SessionId sessionId, CancellationToken ct)
     {
         await using var connection = await Options.OpenConnectionAsync(ct).ConfigureAwait(false);
@@ -113,11 +149,11 @@ public sealed partial class SqliteSubagentStore
             using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
             if (!await reader.ReadAsync(ct).ConfigureAwait(false)) return null;
             agent = Read(reader);
-            attempt = reader.GetInt32(6);
-            runId = new RunId(reader.GetString(7));
-            created = DateTimeOffset.Parse(reader.GetString(8), System.Globalization.CultureInfo.InvariantCulture);
-            admitted = reader.IsDBNull(9) ? null : DateTimeOffset.Parse(reader.GetString(9), System.Globalization.CultureInfo.InvariantCulture);
-            deadline = reader.IsDBNull(10) ? null : DateTimeOffset.Parse(reader.GetString(10), System.Globalization.CultureInfo.InvariantCulture);
+            attempt = reader.GetInt32(8);
+            runId = new RunId(reader.GetString(9));
+            created = DateTimeOffset.Parse(reader.GetString(10), System.Globalization.CultureInfo.InvariantCulture);
+            admitted = reader.IsDBNull(11) ? null : DateTimeOffset.Parse(reader.GetString(11), System.Globalization.CultureInfo.InvariantCulture);
+            deadline = reader.IsDBNull(12) ? null : DateTimeOffset.Parse(reader.GetString(12), System.Globalization.CultureInfo.InvariantCulture);
         }
         var run = await HarnessSqliteQueries.GetRunAsync(connection, transaction, runId, ct).ConfigureAwait(false);
         return run is null ? null : new(agent, run, attempt, created, admitted, deadline);

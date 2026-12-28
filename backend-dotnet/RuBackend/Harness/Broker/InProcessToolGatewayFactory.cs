@@ -94,12 +94,27 @@ public sealed partial class InProcessToolGatewayFactory : IToolGatewayFactory
         RuAgent.Protocol.Harness.BrokerPolicySnapshotWire? parentCeiling = null) =>
         Runtime.BindDelegationAsync(parentRunId.Value, childRunId.Value, role, cancellationToken, expectedParentPolicy, parentCeiling);
 
+    public Task BindDelegationAsync(RunId parentRunId, RunId childRunId,
+        RuAgent.Protocol.Subagents.SubagentRole role,
+        RuAgent.Protocol.Subagents.SubagentParentPolicyIdentity expectedParentPolicy, CancellationToken cancellationToken,
+        RuAgent.Protocol.Harness.BrokerPolicySnapshotWire? parentCeiling, bool sharedWorkspace) =>
+        Runtime.BindDelegationAsync(parentRunId.Value, childRunId.Value, role, cancellationToken, expectedParentPolicy,
+            parentCeiling, sharedWorkspace: sharedWorkspace);
+
     public Task BindDetachedDelegationAsync(RunId parentRunId, RunId childRunId,
         RuAgent.Protocol.Subagents.SubagentRole role,
         RuAgent.Protocol.Subagents.SubagentParentPolicyIdentity expectedParentPolicy,
         RuAgent.Protocol.Harness.BrokerPolicySnapshotWire parentCeiling, CancellationToken cancellationToken) =>
         Runtime.BindDelegationAsync(parentRunId.Value, childRunId.Value, role, cancellationToken, expectedParentPolicy,
             parentCeiling, detached: true);
+
+    public Task BindDetachedDelegationAsync(RunId parentRunId, RunId childRunId,
+        RuAgent.Protocol.Subagents.SubagentRole role,
+        RuAgent.Protocol.Subagents.SubagentParentPolicyIdentity expectedParentPolicy,
+        RuAgent.Protocol.Harness.BrokerPolicySnapshotWire parentCeiling, CancellationToken cancellationToken,
+        bool sharedWorkspace) =>
+        Runtime.BindDelegationAsync(parentRunId.Value, childRunId.Value, role, cancellationToken, expectedParentPolicy,
+            parentCeiling, detached: true, sharedWorkspace: sharedWorkspace);
 
     public Task RetainDetachedParentAsync(RunId parentRunId, CancellationToken cancellationToken) =>
         Runtime.RetainDetachedParentAsync(parentRunId.Value, cancellationToken);

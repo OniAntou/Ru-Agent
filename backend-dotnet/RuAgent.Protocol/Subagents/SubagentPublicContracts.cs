@@ -27,7 +27,34 @@ public sealed record SubagentSummary(
     // ADR 0045: keeps running after the creating root ends normally.
     [property: JsonPropertyName("detached")] bool Detached = false,
     // The user's model and effort for the next attempt; null when the next attempt keeps the last pin.
-    [property: JsonPropertyName("pending_model")] SubagentPendingModelSummary? PendingModel = null);
+    [property: JsonPropertyName("pending_model")] SubagentPendingModelSummary? PendingModel = null,
+    // Bounded follow-up state; null when the child has no queued, unread or failed messages.
+    [property: JsonPropertyName("messages")] SubagentMessageSummary? Messages = null,
+    // Additive level-2 identity: the immutable short name (null for pre-name rows), the
+    // workspace mode (private copy or shared parent checkout), and, in agent_list only,
+    // whether this root owns the child (false for a detached child of an earlier root).
+    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name = null,
+    [property: JsonPropertyName("workspace")] string? Workspace = null,
+    [property: JsonPropertyName("owned"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Owned = null);
+
+/// <summary>Bounded read-only page returned by the <c>agent_list</c> tool.</summary>
+public sealed record SubagentAgentListResponse(
+    [property: JsonPropertyName("root_run_id")] string RootRunId,
+    [property: JsonPropertyName("root_status")] string RootStatus,
+    [property: JsonPropertyName("total")] int Total,
+    [property: JsonPropertyName("next_cursor")] int? NextCursor,
+    [property: JsonPropertyName("agents")] IReadOnlyList<SubagentSummary> Agents);
+
+/// <summary>
+/// Additive follow-up status for a child: pending messages can still be delivered or scheduled,
+/// unread messages are bound to an attempt that ended before reading them, and failed messages
+/// carry the permanent continuation error that stopped them.
+/// </summary>
+public sealed record SubagentMessageSummary(
+    [property: JsonPropertyName("pending")] int Pending,
+    [property: JsonPropertyName("unread")] int Unread,
+    [property: JsonPropertyName("failed")] int Failed,
+    [property: JsonPropertyName("last_failure_code")] string? LastFailureCode = null);
 
 /// <summary>
 /// The model the next attempt of a child will be pinned with (ADR 0022 amendment). It is
@@ -132,3 +159,16 @@ public sealed record SubagentResultPageResponse(
     [property: JsonPropertyName("offset")] int Offset,
     [property: JsonPropertyName("total_bytes")] int TotalBytes,
     [property: JsonPropertyName("next_offset")] int? NextOffset);
+
+/// <summary>
+/// Body of <c>GET /agent/v1/runs/{runId}/subagents/{agentId}/attempts/{attempt}/context</c>: the
+/// attempt's own run row and its newest context usage report, read-only through its creating
+/// root. The usage object is the opaque-safe report the context meter parses; null when the
+/// attempt has not reported one (or its report is unreadable).
+/// </summary>
+public sealed record SubagentAttemptContextResponse(
+    [property: JsonPropertyName("root_run_id")] string RootRunId,
+    [property: JsonPropertyName("agent_id")] string AgentId,
+    [property: JsonPropertyName("attempt")] int Attempt,
+    [property: JsonPropertyName("run")] RuAgent.Protocol.Harness.GetAgentRunResponse Run,
+    [property: JsonPropertyName("usage")] System.Text.Json.JsonElement? Usage);

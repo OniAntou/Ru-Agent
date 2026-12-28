@@ -13,9 +13,21 @@ public static class SubagentPresenter
         foreach (var agent in snapshot.Agents)
         {
             var attempt = agent.Attempts.LastOrDefault();
-            yield return $"  {agent.AgentId}{ReadOnly(agent.Role)} · {attempt?.Status ?? "unavailable"} · {attempt?.Model ?? "model unavailable"}"
-                + (string.IsNullOrWhiteSpace(agent.Profile) ? "" : $" · profile {agent.Profile}");
+            // Name and shared-workspace mode are part of the child's identity in the UI/model
+            // tools; show them here too so a terminal user can match the child and its evidence.
+            yield return $"  {agent.AgentId}{(agent.Name is { Length: > 0 } name ? " · " + name : "")}{ReadOnly(agent.Role)} · {attempt?.Status ?? "unavailable"} · {attempt?.Model ?? "model unavailable"}"
+                + (string.IsNullOrWhiteSpace(agent.Profile) ? "" : $" · profile {agent.Profile}")
+                + (agent.Workspace == "shared" ? " · shared workspace" : "");
             if (agent.Task is not null) yield return "    " + agent.Task;
+            if (agent.Messages is { } messages)
+            {
+                var parts = new List<string>(3);
+                if (messages.Pending > 0) parts.Add($"{messages.Pending} pending");
+                if (messages.Unread > 0) parts.Add($"{messages.Unread} unread");
+                if (messages.Failed > 0)
+                    parts.Add($"{messages.Failed} failed" + (messages.LastFailureCode is null ? "" : $" ({messages.LastFailureCode})"));
+                if (parts.Count > 0) yield return "    Follow-ups: " + string.Join(" · ", parts);
+            }
             if (attempt?.Approval is { } approval)
                 yield return $"    Approval {approval.ApprovalId} · {approval.ToolId} · child run {attempt.RunId}";
             foreach (var result in agent.Results)

@@ -50,6 +50,7 @@ public sealed class ToolAccessClassificationTests
     [InlineData("computer", "{\"action\":\"list\"}", ToolAccessKind.ReadOnly)]
     [InlineData("future_tool", "{}", ToolAccessKind.Terminal)]
     [InlineData("agent_wait", "{}", ToolAccessKind.ReadOnly)]
+    [InlineData("agent_list", "{}", ToolAccessKind.ReadOnly)]
     [InlineData("read_file", "{}", ToolAccessKind.ReadOnly)]
     [InlineData("terminal_read", "{}", ToolAccessKind.ReadOnly)]
     [InlineData("write_file", "{}", ToolAccessKind.Mutation)]

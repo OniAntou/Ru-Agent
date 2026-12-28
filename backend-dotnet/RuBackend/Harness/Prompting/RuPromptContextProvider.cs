@@ -119,7 +119,19 @@ public sealed partial class RuPromptContextProvider : ISystemPromptContextProvid
 
         var metadata = _runModelMetadataResolver is null ? null
             : await _runModelMetadataResolver.ResolveAsync(run.RunId, cancellationToken).ConfigureAwait(false);
-        var model = metadata?.ModelLabel ?? SelectModel(await _settings.ReadAsync(cancellationToken).ConfigureAwait(false));
+        string model;
+        IReadOnlyList<SubagentModelRoute> allowlist;
+        if (metadata?.ModelLabel is { } pinnedModel)
+        {
+            model = pinnedModel;
+            allowlist = await ReadSubagentAllowlistAsync(cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            var settings = await _settings.ReadAsync(cancellationToken).ConfigureAwait(false);
+            model = SelectModel(settings);
+            allowlist = settings.SubagentModelAllowlist;
+        }
         cancellationToken.ThrowIfCancellationRequested();
         var observedPaths = ObservedFilePaths(modelContext);
         var instructions = _instructionLoader.Load(_canonicalRoot, observedPaths);
@@ -156,6 +168,12 @@ public sealed partial class RuPromptContextProvider : ISystemPromptContextProvid
                 new PromptReference("subagent_profiles", "available subagent profiles",
                     SubagentProfileCatalog.Describe(profiles.Items)));
         }
+        if (_availability.ChildRole is null && allowlist.Count > 0)
+        {
+            runtime = PromptContextBudget.Append(runtime,
+                new PromptReference("subagent_model_allowlist", "configured child model routes",
+                    SubagentModelAllowlistPrompt.Describe(allowlist)));
+        }
         var capabilities = BuildCapabilities();
 
         return PromptContextBudget.Create(
@@ -183,6 +201,18 @@ public sealed partial class RuPromptContextProvider : ISystemPromptContextProvid
         }
 
         return string.IsNullOrWhiteSpace(candidate) ? "configured-model" : candidate.Trim();
+    }
+
+    /// <summary>
+    /// The allowlist section is advisory: a pinned run's model label never depends on current
+    /// settings, and an unreadable settings store omits the section instead of failing the prompt.
+    /// </summary>
+    private async Task<IReadOnlyList<SubagentModelRoute>> ReadSubagentAllowlistAsync(CancellationToken cancellationToken)
+    {
+        try { return (await _settings.ReadAsync(cancellationToken).ConfigureAwait(false)).SubagentModelAllowlist; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        { throw; }
+        catch (Exception) { return []; }
     }
 
     private IReadOnlyList<PromptCapability> BuildCapabilities()

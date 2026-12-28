@@ -86,6 +86,9 @@ public static partial class HarnessSqliteSchema
             new(45, 46, SubagentModelOverrideMigration),
             new(46, 47, RunReasoningEffortMigration),
             new(47, 48, DeleteForeignKeysMigration),
+            new(48, 49, SubagentSharedWorkspaceMigration),
+            new(49, 50, SubagentTaskBoardMigration),
+            new(50, 51, SubagentIdentityInboxMigration),
         ];
     }
 }

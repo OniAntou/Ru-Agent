@@ -26,8 +26,8 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
     {
         if (!SubagentContractValidator.IsValidId(invocationId)) throw new HarnessStoreException("subagent_arguments_invalid");
         var requestHash = Hash(JsonSerializer.SerializeToUtf8Bytes(request));
-        var identity = Hash(Encoding.UTF8.GetBytes(rootId.Value + ":" + invocationId))[..32];
-        var agentId = "agent_" + identity;
+        var agentId = SubagentIdentity.AgentIdFor(rootId.Value, invocationId);
+        var identity = agentId["agent_".Length..];
         await _prepare.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -38,6 +38,9 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
             // One general child: the parent's preset, never the model, decides whether it may
             // write. A legacy role argument is accepted and ignored.
             var role = RoleFor(parent.Preset);
+            var sharedWorkspace = role == SubagentRole.Coding && string.Equals(request.Workspace, "shared", StringComparison.Ordinal);
+            if (request.Workspace is not (null or "private" or "shared") || role == SubagentRole.Review && request.Workspace == "private")
+                throw new SubagentControlRejectedException("subagent_workspace_denied");
             if (!roots.TryGetRoot(rootId, out var parentRoot) || parentRoot is null
                 || !roots.TryGetPolicySnapshot(rootId, out var parentPolicy) || parentPolicy is null
                 || parentPolicy.Version != parent.PolicySnapshotVersion || parentPolicy.Sha256 != parent.PolicySnapshotSha256)
@@ -51,6 +54,16 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
                     throw new HarnessStoreException("subagent_preparation_incomplete");
                 return replay;
             }
+            // A name refusal is a known rejection before any workspace or child exists. The
+            // store re-checks uniqueness inside its immediate transaction so two concurrent
+            // spawns cannot both claim one name.
+            if (request.Name is not null)
+            {
+                if (!SubagentNames.IsValid(request.Name)) throw new SubagentControlRejectedException("subagent_name_invalid");
+                if (SubagentNames.IsReserved(request.Name)) throw new SubagentControlRejectedException("subagent_name_reserved");
+                if (!await agents.IsNameAvailableAsync(parent.SessionId, request.Name, ct).ConfigureAwait(false))
+                    throw new SubagentControlRejectedException("subagent_name_conflict");
+            }
 
             await RetainParentAsync(rootId, ct).ConfigureAwait(false);
             var profile = ResolveProfile(parentRoot, request.Profile);
@@ -58,7 +71,7 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
             try
             {
                 brief = Encoding.UTF8.GetBytes(SubagentContextBuilder.Build(
-                    role, request.Task, request.Context, profile?.Instructions));
+                    role, request.Task, request.Context, profile?.Instructions, sharedWorkspace));
             }
             catch (SubagentConfigurationException e)
             {
@@ -74,7 +87,7 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
                 // Report a known refusal, never an uncertain write requiring reconciliation.
                 throw new SubagentControlRejectedException(e.Code);
             }
-            var workspace = await workspaces.CreateAsync(parent, parentRoot, parentPolicy, agentId, role, ct).ConfigureAwait(false);
+            var workspace = await workspaces.CreateAsync(parent, parentRoot, parentPolicy, agentId, role, ct, sharedWorkspace).ConfigureAwait(false);
             var now = time.UtcNow;
             var child = new AgentRun(new RunId("run_" + identity), new SessionId(identity), workspace.Policy.Workspace.WorkspaceId,
                 new(HarnessRunState.Created), 0, 1, 1, 0, 0, parent.Preset, workspace.Policy.Version, workspace.Policy.Sha256, now, now);
@@ -83,12 +96,13 @@ public sealed class SubagentRunFactory(IHarnessEventStore events, SqliteSubagent
                 [new(new EventId("evt_" + identity), HarnessEventKind.RunStateChanged, payloadId: promptId)],
                 [new(promptId, HarnessPayloadKind.UserPrompt, HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext,
                     HarnessPayloadEncoding.Utf8Text, brief.Length, brief)], [], new(Hash(Encoding.UTF8.GetBytes(invocationId)), requestHash, 1));
-            var record = await agents.CreateAsync(new(agentId, rootId, invocationId, role, create, Detached: true), ct).ConfigureAwait(false);
+            var record = await agents.CreateAsync(new(agentId, rootId, invocationId, role, create, Detached: true,
+                SharedWorkspace: sharedWorkspace, Name: request.Name), ct).ConfigureAwait(false);
             await selections.PinAsync(child.RunId, selection, ct).ConfigureAwait(false);
             await payloads.CaptureBaseContextAsync(child.RunId, [], now, ct).ConfigureAwait(false);
             var scope = new SubagentRuntimeScope(parentRoot, workspace.Root, new(parentPolicy.Version, parentPolicy.Sha256),
                 BrokerPolicyContracts.WriteSnapshot(PolicySnapshotMapper.ToWire(workspace.Policy)).ToJsonString(), workspace.ManifestJson,
-                BrokerPolicyContracts.WriteSnapshot(PolicySnapshotMapper.ToWire(parentPolicy)).ToJsonString());
+                BrokerPolicyContracts.WriteSnapshot(PolicySnapshotMapper.ToWire(parentPolicy)).ToJsonString(), SharedWorkspace: sharedWorkspace);
             await scopes.SaveAsync(rootId, child.RunId, scope, ct).ConfigureAwait(false);
             return record;
         }

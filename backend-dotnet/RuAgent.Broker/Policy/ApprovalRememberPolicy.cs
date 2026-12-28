@@ -145,7 +145,8 @@ public static class ApprovalRememberPolicy
         "browser" => ApprovalIdentityClass.BrowserOpen,
         "apply_patch" or "file_restore" or "run_code" or "terminal_read" or "terminal_stop"
             or "help" or "todo_write" or "goal" or "present" or "web_search" or "web_fetch" or "skill" or "ask_user" or "advisor"
-            or "agent_spawn" or "agent_send" or "agent_wait" or "agent_cancel" or "agent_apply"
+            or "agent_spawn" or "agent_send" or "agent_wait" or "agent_cancel" or "agent_apply" or "agent_list"
+            or "team_task_create" or "team_task_list" or "team_task_get" or "team_task_update"
             => ApprovalIdentityClass.NotRememberable,
         _ => ApprovalIdentityClass.Unknown,
     };

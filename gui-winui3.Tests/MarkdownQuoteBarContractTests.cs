@@ -33,22 +33,4 @@ public sealed class MarkdownQuoteBarContractTests
         Assert.Contains("\"RuInlineCodeBrush\"", bars, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"RuInlineCodeBrush\"", GuiSource.Text("App.xaml"), StringComparison.Ordinal);
     }
-
-    [Fact]
-    public void Streaming_redraws_only_the_rows_after_the_retained_prefix()
-    {
-        // A growing reply replaces only its tail rows. Keeping the already drawn rows'
-        // shapes reuses their geometry until the width changes or a layout toggle inside
-        // a code card forces a full redraw.
-        var rendering = GuiSource.Text("Controls", "MarkdownBlock.Rendering.cs");
-        Assert.Contains("_decorationsDirtyFrom = Math.Min(_decorationsDirtyFrom, retained)",
-            rendering, StringComparison.Ordinal);
-        var bars = GuiSource.Text("Controls", "MarkdownBlock.QuoteBars.cs");
-        Assert.Contains("_drawnDecorations", bars, StringComparison.Ordinal);
-        Assert.Contains("Math.Abs(width - _decorationsWidth)", bars, StringComparison.Ordinal);
-        Assert.Contains("_drawnDecorations.RemoveRange(from", bars, StringComparison.Ordinal);
-        var chips = GuiSource.Text("Controls", "MarkdownBlock.CodeChips.cs");
-        Assert.Contains("DrawCodeChips(RenderedBlock row", chips, StringComparison.Ordinal);
-        Assert.Contains("shapes.Add(chip)", chips, StringComparison.Ordinal);
-    }
 }

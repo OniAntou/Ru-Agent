@@ -170,38 +170,4 @@ public sealed class AssistantSegmentContractTests
             .Where(key => key is not null)
             .Select(key => key!)
             .ToHashSet(StringComparer.Ordinal);
-
-    [Fact]
-    public void A_hidden_legacy_block_does_not_parse_the_growing_reply_beside_live_segments()
-    {
-        // The legacy full-text MarkdownBlock stays in the template for messages without
-        // segments. Once segments own the visible text its binding must become empty, and
-        // streamed Content updates must not notify it, or every tick parses the full reply
-        // a second time in a collapsed block.
-        var document = GuiSource.Xml("Views", "ChatView.xaml");
-        var replyBlock = GuiSource.Require(document, "AgentReplyTextBlock");
-        Assert.Equal("{x:Bind LegacyMarkdownText, Mode=OneWay}",
-            GuiSource.AttributeValue(replyBlock, "MarkdownText"));
-
-        var message = new ChatMessageItem { Role = "assistant", Content = "first" };
-        var raised = new System.Collections.Generic.List<string?>();
-        message.PropertyChanged += (_, args) => raised.Add(args.PropertyName);
-        Assert.Equal("first", message.LegacyMarkdownText);
-
-        message.Segments = new System.Collections.ObjectModel.ObservableCollection<AssistantSegment>
-        {
-            new TextSegment("first"),
-        };
-        Assert.Equal(string.Empty, message.LegacyMarkdownText);
-        Assert.Contains(nameof(ChatMessageItem.LegacyMarkdownText), raised);
-
-        raised.Clear();
-        message.Content = "first and more";
-        Assert.DoesNotContain(nameof(ChatMessageItem.LegacyMarkdownText), raised);
-        Assert.Equal(string.Empty, message.LegacyMarkdownText);
-
-        message.Segments = null;
-        Assert.Equal("first and more", message.LegacyMarkdownText);
-        Assert.Contains(nameof(ChatMessageItem.LegacyMarkdownText), raised);
-    }
 }

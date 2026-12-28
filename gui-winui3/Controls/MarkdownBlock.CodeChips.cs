@@ -36,9 +36,9 @@ public sealed partial class MarkdownBlock
     /// the text the same way quote bars are: RichTextBlock has no run background, so the
     /// code stays selectable text on its baseline. A span that wraps gets one chip per line.
     /// </summary>
-    private void DrawCodeChips(RenderedBlock row, Brush fill, Brush? edge, List<Rectangle> shapes)
+    private void DrawCodeChips(Brush fill, Brush? edge)
     {
-        foreach (var run in row.CodeRuns)
+        foreach (var run in _renderedBlocks.SelectMany(row => row.CodeRuns))
         {
             int length = run.Text?.Length ?? 0;
             if (length == 0) continue;
@@ -67,7 +67,6 @@ public sealed partial class MarkdownBlock
                 Canvas.SetLeft(chip, line.X - padLeft);
                 Canvas.SetTop(chip, Math.Round(line.Y + (line.Height - height) / 2 - lift));
                 _quoteBars.Children.Add(chip);
-                shapes.Add(chip);
             }
         }
     }

@@ -14,8 +14,6 @@ public sealed partial class MarkdownBlock
     private sealed record QuoteSpan(Paragraph First, Paragraph Last, double Left);
 
     private bool _quoteBarsQueued;
-    private readonly List<List<Rectangle>> _drawnDecorations = [];
-    private double _decorationsWidth = double.NaN;
 
     /// <summary>
     /// Draws the bars after the next layout pass: character positions are only known once
@@ -37,60 +35,30 @@ public sealed partial class MarkdownBlock
         if (_richTextBlock.ActualWidth <= 0) return;
         _richTextBlock.LayoutUpdated -= DrawQuoteBars;
         _quoteBarsQueued = false;
-        double width = _richTextBlock.ActualWidth;
-        int from = Math.Min(_decorationsDirtyFrom, _renderedBlocks.Count);
-        // Geometry is only reusable while the width is unchanged and only later rows
-        // changed. A layout toggle inside a code card, a theme rebuild or a width
-        // change takes the full path and draws every row again.
-        bool full = Math.Abs(width - _decorationsWidth) > 0.01
-            || from >= _renderedBlocks.Count
-            || _drawnDecorations.Count > _renderedBlocks.Count;
-        if (full)
+        _quoteBars.Children.Clear();
+        if (Application.Current?.Resources.TryGetValue("RuInlineCodeBrush", out object? chipValue) == true
+            && chipValue is Brush chipBrush)
         {
-            _quoteBars.Children.Clear();
-            _drawnDecorations.Clear();
-            from = 0;
-        }
-        else
-        {
-            for (int row = from; row < _drawnDecorations.Count; row++)
-                foreach (var shape in _drawnDecorations[row]) _quoteBars.Children.Remove(shape);
-            if (from < _drawnDecorations.Count)
-                _drawnDecorations.RemoveRange(from, _drawnDecorations.Count - from);
+            Application.Current.Resources.TryGetValue("RuInlineCodeEdgeBrush", out object? edgeValue);
+            DrawCodeChips(chipBrush, edgeValue as Brush);
         }
 
-        Brush? chipBrush = Application.Current?.Resources.TryGetValue("RuInlineCodeBrush", out object? chipValue) == true
-            ? chipValue as Brush : null;
-        Brush? edgeBrush = Application.Current?.Resources.TryGetValue("RuInlineCodeEdgeBrush", out object? edgeValue) == true
-            ? edgeValue as Brush : null;
-        Brush? quoteBrush = Application.Current?.Resources.TryGetValue("RuLineBrush", out object? value) == true
-            ? value as Brush : null;
-
-        for (int row = from; row < _renderedBlocks.Count; row++)
+        if (Application.Current?.Resources.TryGetValue("RuLineBrush", out object? value) != true
+            || value is not Brush brush)
         {
-            var rendered = _renderedBlocks[row];
-            var shapes = new List<Rectangle>();
-            if (chipBrush is not null) DrawCodeChips(rendered, chipBrush, edgeBrush, shapes);
-            if (quoteBrush is not null)
-            {
-                foreach (var quote in rendered.Quotes)
-                {
-                    var first = quote.First.ContentStart.GetCharacterRect(LogicalDirection.Forward);
-                    var last = quote.Last.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
-                    double height = last.Y + last.Height - first.Y;
-                    if (height <= 0) continue;
-                    var bar = new Rectangle { Width = 2, Height = height, Fill = quoteBrush };
-                    Canvas.SetLeft(bar, quote.Left);
-                    Canvas.SetTop(bar, first.Y);
-                    _quoteBars.Children.Add(bar);
-                    shapes.Add(bar);
-                }
-            }
-
-            _drawnDecorations.Add(shapes);
+            return;
         }
 
-        _decorationsWidth = width;
-        _decorationsDirtyFrom = _renderedBlocks.Count;
+        foreach (var quote in _renderedBlocks.SelectMany(row => row.Quotes))
+        {
+            var first = quote.First.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+            var last = quote.Last.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+            double height = last.Y + last.Height - first.Y;
+            if (height <= 0) continue;
+            var bar = new Rectangle { Width = 2, Height = height, Fill = brush };
+            Canvas.SetLeft(bar, quote.Left);
+            Canvas.SetTop(bar, first.Y);
+            _quoteBars.Children.Add(bar);
+        }
     }
 }

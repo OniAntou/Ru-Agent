@@ -13,13 +13,6 @@ public sealed partial class MarkdownBlock
 
     private readonly List<RenderedBlock> _renderedBlocks = [];
 
-    /// <summary>
-    /// First rendered row whose decoration (code chips, quote bars) must be rebuilt on the
-    /// next draw. Appending streamed rows leaves the earlier rows' geometry in place; a
-    /// width change or a layout-affecting card toggle falls back to a full redraw.
-    /// </summary>
-    private int _decorationsDirtyFrom;
-
     private void UpdateRenderedBlocks(string source, double bodySize)
     {
         var document = MarkdownEngine.Parse(source);
@@ -46,13 +39,9 @@ public sealed partial class MarkdownBlock
             {
                 card.Update(cardSource, complete);
                 _renderedBlocks[retained] = previous with { Key = keys[retained], Settled = retainedSettled };
-                // The card keeps the same inline code runs; only rows at or after it can
-                // move, so leave earlier chips and quote bars in place.
-                _decorationsDirtyFrom = Math.Min(_decorationsDirtyFrom, retained);
                 retained++;
             }
         }
-        _decorationsDirtyFrom = Math.Min(_decorationsDirtyFrom, retained);
         var staged = new List<RenderedBlock>();
         // Construct the changed suffix before touching the visible tree. Each
         // paragraph/InlineUIContainer keeps exactly one native parent.

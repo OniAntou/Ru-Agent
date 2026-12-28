@@ -1088,10 +1088,9 @@ namespace RuApp.Views
                     ? MediumHorizontalInset
                     : WideHorizontalInset;
 
-        private void ApplyInputWidth(bool refreshSidePanelState = true, bool deferTranscriptLayout = false)
+        private void ApplyInputWidth(bool refreshSidePanelState = true)
         {
             if (RootGrid == null || RootGrid.ActualWidth <= 0) return;
-            if (!deferTranscriptLayout) CancelDeferredTranscriptReflow();
             TodoPanelScroll.MaxHeight = AgentTodoPanelPresentation.Create(_latestTodos, RootGrid.ActualHeight).ListHeight;
             // A long draft wraps and grows with the window before it scrolls.
             ChatInputTextBox.MaxHeight = ComposerInputHeightPolicy.MaxHeightFor(RootGrid.ActualHeight);
@@ -1105,11 +1104,7 @@ namespace RuApp.Views
 
             // The transcript scroll host stays full-width so its scrollbar docks
             // at the window edge; each message root centers its own reading column.
-            // A heavy root resize keeps each column at its old width during the
-            // gesture (only the side-panel reserve offset moves) and settles once
-            // the size stops changing.
-            if (deferTranscriptLayout) PositionRealizedMessageColumnsForReserve();
-            else LayoutRealizedMessageColumns();
+            LayoutRealizedMessageColumns();
             UpdateConversationWidthLayerBounds(ConversationWidthState.Instance.ContentWidth);
             UpdateMessageRailVisibility();
         }
@@ -1272,29 +1267,6 @@ namespace RuApp.Views
                 && root.FindName("MessageColumn") is FrameworkElement column)
             {
                 LayoutMessageColumn(column);
-            }
-        }
-
-        /// <summary>
-        /// Keeps realized columns clear of the side panel without changing their width, so
-        /// the text is not re-measured again until the deferred transcript layout runs.
-        /// An unchanged reserve touches nothing.
-        /// </summary>
-        private void PositionRealizedMessageColumnsForReserve()
-        {
-            if (ChatListView?.ItemsPanelRoot is not ItemsStackPanel panel) return;
-            foreach (var child in panel.Children)
-            {
-                if (child is not ListViewItem container
-                    || container.ContentTemplateRoot is not FrameworkElement root
-                    || root.FindName("MessageColumn") is not FrameworkElement column
-                    || column.DataContext is ChatMessageItem { IsObserved: true }
-                    || Math.Abs(column.Margin.Right - _sidePanelReserveWidth) < 0.5)
-                {
-                    continue;
-                }
-
-                column.Margin = new Thickness(0, 0, _sidePanelReserveWidth, 0);
             }
         }
         private void OnCopyMessageContentClick(object sender, RoutedEventArgs e) => TryCopyMessage(sender);
@@ -1464,7 +1436,6 @@ namespace RuApp.Views
                 _contextMeterTimer.Stop();
                 _contextMeterTimer = null;
             }
-            StopDeferredTranscriptReflow();
             _contextMeterScheduled = false;
             TranscriptTypography.Instance.PropertyChanged -= OnTranscriptTypographyChanged;
             AgentActivityDisplayPreferences.Instance.PropertyChanged -= OnActivityDisplayPreferenceChanged;

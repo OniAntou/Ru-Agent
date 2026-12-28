@@ -398,7 +398,6 @@ public sealed partial class ChatView
 
     private bool _sidePanelWidthDragging;
     private bool _sidePanelWidthPreviewPending;
-    private bool _sidePanelDeferTranscript;
 
     /// <summary>
     /// The grip reports every pointer move, far faster than frames, so a move only
@@ -408,7 +407,6 @@ public sealed partial class ChatView
     /// </summary>
     private void OnSidePanelWidthChanged(object? sender, double width)
     {
-        if (!_sidePanelWidthDragging) _sidePanelDeferTranscript = ShouldDeferTranscriptReflow();
         _sidePanelWidth = width;
         _sidePanelWidthDragging = true;
         if (_sidePanelWidthPreviewPending) return;
@@ -439,7 +437,6 @@ public sealed partial class ChatView
     {
         _sidePanelWidth = width;
         _sidePanelWidthDragging = false;
-        _sidePanelDeferTranscript = false;
         _sidePanelWidthStore.TrySave(width);
         // The full layout once: the panel's state, and every realized row, not only those on screen.
         ApplyInputWidth();

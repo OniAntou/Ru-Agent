@@ -78,9 +78,6 @@ namespace RuApp.Models
                     OnPropertyChanged(nameof(HasText));
                     OnPropertyChanged(nameof(ShowReplyMeta));
                     OnPropertyChanged(nameof(StyledContent));
-                    // The hidden legacy markdown block must not re-render the full reply
-                    // while the chronological segments own the visible text.
-                    if (!HasSegments) OnPropertyChanged(nameof(LegacyMarkdownText));
                     AutoCollapseCompletedTurn();
                 }
             }
@@ -293,7 +290,6 @@ namespace RuApp.Models
                 NotifyProcessSummaryChanged();
                 OnPropertyChanged(nameof(ShowLegacyActivityFeed));
                 OnPropertyChanged(nameof(ShowLegacyText));
-                OnPropertyChanged(nameof(LegacyMarkdownText));
                 if (reveal) RevealRestarted?.Invoke();
             }
         }
@@ -323,7 +319,6 @@ namespace RuApp.Models
             OnPropertyChanged(nameof(ProcessIsWaiting));
             OnPropertyChanged(nameof(ShowLegacyActivityFeed));
             OnPropertyChanged(nameof(ShowLegacyText));
-            OnPropertyChanged(nameof(LegacyMarkdownText));
         }
 
         public bool HasSegments => Segments?.Count > 0;
@@ -354,14 +349,6 @@ namespace RuApp.Models
 
         /// <summary>Legacy full-text block: hidden once segments take over rendering.</summary>
         public bool ShowLegacyText => !HasSegments;
-
-        /// <summary>
-        /// What the legacy full-text block binds to. It follows <see cref="Content"/> only
-        /// while no chronological segments render the reply; otherwise it stays empty so a
-        /// hidden MarkdownBlock does not parse the whole growing reply beside the live
-        /// segments on every streaming tick.
-        /// </summary>
-        public string LegacyMarkdownText => HasSegments ? string.Empty : Content;
 
         private List<ActivitySplitOffset>? _activitySplitOffsets;
 

@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -20,12 +17,8 @@ public sealed partial class ChatView
     private double _conversationWidthDragOrigin;
     private double _conversationWidthDragStart;
     private bool _conversationWidthPreviewPending;
-    private bool _conversationWidthDeferTranscript;
     private double _conversationWidthPreviewTarget;
     private double _conversationWidthAppliedPreviewTarget = double.NaN;
-    private DispatcherQueueTimer? _deferredTranscriptReflowTimer;
-    private bool _deferredTranscriptReflowPending;
-    private bool _rootResizeDeferring;
 
     private void InitializeConversationWidth()
     {
@@ -40,7 +33,7 @@ public sealed partial class ChatView
     {
         if (e.PropertyName is not nameof(ConversationWidthState.ContentWidth)) return;
         // A side-panel drag narrows the window's room for the column too.
-        if (_conversationWidthDragging || _sidePanelWidthDragging || _rootResizeDeferring)
+        if (_conversationWidthDragging || _sidePanelWidthDragging)
         {
             ApplyConversationWidthPreview();
             return;
@@ -80,17 +73,7 @@ public sealed partial class ChatView
     {
         var width = _conversationWidth?.ContentWidth ?? ConversationWidthState.DefaultWidth;
         UpdateConversationWidthLayerBounds(width);
-        if (_conversationWidthDeferTranscript || _sidePanelDeferTranscript || _rootResizeDeferring)
-        {
-            // Heavy rows keep their old width while the handles, composer and panel follow
-            // the pointer; OnRelease/Commit lays the realized rows out once with the new width.
-            PositionRealizedMessageColumnsForReserve();
-        }
-        else
-        {
-            LayoutRealizedMessageColumns(onScreenOnly: true);
-        }
-
+        LayoutRealizedMessageColumns(onScreenOnly: true);
         ApplyComposerWidth();
         UpdateMessageRailVisibility();
     }
@@ -167,7 +150,6 @@ public sealed partial class ChatView
         _conversationWidthPreviewPending = false;
         _conversationWidthPreviewTarget = _conversationWidthDragStart;
         _conversationWidthAppliedPreviewTarget = double.NaN;
-        _conversationWidthDeferTranscript = ShouldDeferTranscriptReflow();
         SetConversationWidthGripVisible(sender, true);
         handle.CapturePointer(e.Pointer);
         e.Handled = true;
@@ -231,7 +213,6 @@ public sealed partial class ChatView
             ApplyConversationWidth(null);
         }
 
-        _conversationWidthDeferTranscript = false;
         if (sender is UIElement handle) handle.ReleasePointerCapture(e.Pointer);
         if (sender is UIElement released) SetConversationWidthGripVisible(released, false);
         e.Handled = true;
@@ -249,67 +230,7 @@ public sealed partial class ChatView
         _conversationWidthDragging = false;
         _conversationWidthPreviewPending = false;
         _conversationWidth?.CancelDrag();
-        _conversationWidthDeferTranscript = false;
         if (sender is UIElement handle) handle.ReleasePointerCapture(e.Pointer);
         if (sender is UIElement released) SetConversationWidthGripVisible(released, false);
-    }
-
-    /// <summary>
-    /// True when the rows now on screen would cost more to reflow than a live gesture can
-    /// afford. Runs only when a gesture starts or a root size changes; the rows come from
-    /// the virtualized panel's visible range, never from the whole history.
-    /// </summary>
-    private bool ShouldDeferTranscriptReflow()
-    {
-        if (ChatListView?.ItemsPanelRoot is not ItemsStackPanel panel || Messages.Count == 0) return false;
-        int first = Math.Max(0, panel.FirstVisibleIndex);
-        int last = Math.Min(Messages.Count - 1, panel.LastVisibleIndex);
-        if (first > last) return false;
-        var visible = new List<string?>(last - first + 1);
-        for (int index = first; index <= last; index++) visible.Add(Messages[index].Content);
-        return TranscriptResizePolicy.ShouldDeferLiveReflow(visible);
-    }
-
-    private void ScheduleDeferredTranscriptReflow()
-    {
-        if (_deferredTranscriptReflowTimer is null)
-        {
-            _deferredTranscriptReflowTimer = DispatcherQueue.CreateTimer();
-            _deferredTranscriptReflowTimer.IsRepeating = false;
-            _deferredTranscriptReflowTimer.Tick += OnDeferredTranscriptReflowTick;
-        }
-
-        _deferredTranscriptReflowPending = true;
-        _rootResizeDeferring = true;
-        _deferredTranscriptReflowTimer.Stop();
-        _deferredTranscriptReflowTimer.Interval =
-            TimeSpan.FromMilliseconds(TranscriptResizePolicy.DeferredReflowDelayMilliseconds);
-        _deferredTranscriptReflowTimer.Start();
-    }
-
-    private void CancelDeferredTranscriptReflow()
-    {
-        _deferredTranscriptReflowTimer?.Stop();
-        _deferredTranscriptReflowPending = false;
-        _rootResizeDeferring = false;
-    }
-
-    private void StopDeferredTranscriptReflow()
-    {
-        CancelDeferredTranscriptReflow();
-        if (_deferredTranscriptReflowTimer is not null)
-        {
-            _deferredTranscriptReflowTimer.Tick -= OnDeferredTranscriptReflowTick;
-            _deferredTranscriptReflowTimer = null;
-        }
-    }
-
-    private void OnDeferredTranscriptReflowTick(DispatcherQueueTimer sender, object args)
-    {
-        sender.Stop();
-        if (!_deferredTranscriptReflowPending || _scrollingDisposed) return;
-        _deferredTranscriptReflowPending = false;
-        CancelDeferredTranscriptReflow();
-        ApplyInputWidth();
     }
 }

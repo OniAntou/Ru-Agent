@@ -25,7 +25,9 @@ public static class SubagentModelChoice
     public static string? Blocked(SubagentSummary agent, string? rootStatus)
     {
         // Before Canceled: the Host marks an ended root's children canceled, finished ones included.
-        bool rootEnded = rootStatus is "completed" or "failed" or "cancelled";
+        // The Host treats every terminal root state (including a soft-interrupted root) as
+        // ended for an attached child.
+        bool rootEnded = rootStatus is "completed" or "failed" or "cancelled" or "interrupted";
         if (rootEnded && (!agent.Detached || rootStatus == "cancelled")) return "The main run has ended";
         if (agent.Canceled) return "Cancelled subagents don't run again";
         if (agent.Attempts.Count >= SubagentLimits.MaxAttempts) return "This subagent has no runs left";
@@ -38,8 +40,12 @@ public static class SubagentModelChoice
             ? $"Next run: {next.Model} · {next.Effort}"
             : "Used if the main agent follows up");
 
-    /// <summary>The read-only message box's placeholder: why the child takes no message, or no choice.</summary>
-    public static string Placeholder(string? blocked) => blocked ?? "Only the main agent can message this subagent";
+    /// <summary>
+    /// The composer's visible caption for a pending choice: "Next run" so a stored choice
+    /// reads as what the child's next attempt will use, not as the running attempt's pin.
+    /// Empty when nothing is pending.
+    /// </summary>
+    public static string Caption(Next next) => next.Pending ? "Next run" : "";
 
     /// <summary>
     /// True when <paramref name="backend"/> and <paramref name="model"/> are what the latest

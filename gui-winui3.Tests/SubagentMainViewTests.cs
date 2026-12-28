@@ -4,7 +4,7 @@ namespace RuApp.Tests;
 
 /// <summary>
 /// A subagent read in the chat's main view: opened from the side panel, reached back through
-/// the header's breadcrumb, and still read-only.
+/// the header's breadcrumb, with the same explicit user controls as the side panel.
 /// </summary>
 public sealed class SubagentMainViewTests
 {
@@ -108,16 +108,41 @@ public sealed class SubagentMainViewTests
         Assert.Contains("DetailColumn.Width = ", code);
         Assert.Contains("WidthState.SetViewportWidth(MainSubagentView.ColumnViewportWidth",
             GuiSource.Text("Views", "ChatView.Subagents.cs"));
-        // Still read-only there: only the main agent messages a subagent.
-        Assert.Equal("True", GuiSource.AttributeValue(GuiSource.Require(document, "SubagentComposerInput"), "IsReadOnly"));
-        // The composer's Send button is the user's Stop for a working child, through the same
-        // cancellation as agent_cancel; it never sends a message.
+        // The composer takes user follow-ups. The three actions are distinct: Send queues a
+        // follow-up, Interrupt turn soft-stops only the attempt and leaves the child open, and
+        // Stop is the terminal cancellation tombstone. Applying and approvals stay the main agent's.
+        var input = GuiSource.Require(document, "SubagentComposerInput");
+        Assert.Equal("False", GuiSource.AttributeValue(input, "IsReadOnly"));
+        Assert.Equal("OnSubagentComposerTextChanged", GuiSource.AttributeValue(input, "TextChanged"));
         var send = GuiSource.Require(document, "SubagentSendButton");
         Assert.Equal("OnSubagentSendClick", GuiSource.AttributeValue(send, "Click"));
+        Assert.Equal("Send follow-up", GuiSource.AttributeValue(send, "AutomationProperties.Name"));
+        var interrupt = GuiSource.Require(document, "SubagentInterruptButton");
+        Assert.Equal("OnSubagentInterruptClick", GuiSource.AttributeValue(interrupt, "Click"));
+        Assert.Equal("Interrupt turn", GuiSource.AttributeValue(interrupt, "AutomationProperties.Name"));
+        var stop = GuiSource.Require(document, "SubagentStopButton");
+        Assert.Equal("OnSubagentStopClick", GuiSource.AttributeValue(stop, "Click"));
+        Assert.Equal("Stop subagent permanently", GuiSource.AttributeValue(stop, "AutomationProperties.Name"));
+        // Interrupt and Stop are separate from Send and from each other.
+        var turnControls = GuiSource.Require(document, "SubagentTurnControls");
+        Assert.True(GuiSource.IsDescendantOf(interrupt, turnControls));
+        Assert.True(GuiSource.IsDescendantOf(stop, turnControls));
+        Assert.False(GuiSource.IsDescendantOf(send, turnControls));
+        Assert.Equal("Collapsed", GuiSource.AttributeValue(turnControls, "Visibility"));
         var composer = GuiSource.Text("Views", "SubagentTreeView.Composer.cs");
-        Assert.Contains("client.CancelSubagentAsync(_root, agent.AgentId", composer);
+        Assert.Contains("client.SendSubagentMessageAsync(_root, agent.AgentId, text", composer);
+        Assert.Contains("SubagentPresentation.CanInterrupt(agent)", composer);
         Assert.Contains("SubagentPresentation.CanStop(agent)", composer);
-        Assert.Contains("AgentComposerPresentation.StopGlyph", composer);
+        Assert.Contains("SubagentPresentation.CanFollowUp(agent, _model.Snapshot?.RootStatus)", composer);
+        var cancel = GuiSource.MethodBody(composer, "OnSubagentStopClick");
+        Assert.Contains("client.CancelSubagentAsync(_root, agent.AgentId", cancel);
+        var interruptClick = GuiSource.MethodBody(composer, "OnSubagentInterruptClick");
+        Assert.Contains("client.InterruptSubagentAsync(_root, agent.AgentId", interruptClick);
+        Assert.DoesNotContain("CancelSubagentAsync", interruptClick);
+        var sendClick = GuiSource.MethodBody(composer, "OnSubagentSendClick");
+        Assert.Contains("client.SendSubagentMessageAsync(_root, agent.AgentId, text", sendClick);
+        Assert.DoesNotContain("ApplySubagentAsync", composer);
+        Assert.DoesNotContain("RespondSubagentApprovalAsync", composer);
     }
 
     [Fact]
@@ -134,5 +159,30 @@ public sealed class SubagentMainViewTests
         foreach (var removed in new[] { "SelectedStatus", "SelectedModel", "ResultStatus", "ResultBar", "RenderDetailStatus" })
             Assert.DoesNotContain(removed, code, StringComparison.Ordinal);
         Assert.Equal("2", GuiSource.AttributeValue(named["SubagentComposer"], "Grid.Row"));
+    }
+
+    [Fact]
+    public void The_detail_shows_a_read_only_approval_cause_a_next_run_caption_and_a_single_result_version()
+    {
+        var document = GuiSource.Xml("Views", "SubagentTreeView.xaml");
+        var named = GuiSource.NamedElements(document);
+        foreach (var added in new[] { "ApprovalNotice", "SubagentNextRunLabel", "SingleResultVersion" })
+            Assert.True(named.ContainsKey(added), $"{added} should be rendered in the subagent detail");
+        // The approval cause is text only: no approval, apply or send handler joins it.
+        var handlers = GuiSource.ClickHandlers(document);
+        foreach (var forbidden in new[] { "OnApprove", "OnDeny", "OnApply", "OnSend" })
+            Assert.DoesNotContain(handlers, handler => handler.Contains(forbidden, StringComparison.Ordinal));
+        Assert.Equal("Collapsed", GuiSource.AttributeValue(named["ApprovalNotice"], "Visibility"));
+        Assert.Equal("Next run", GuiSource.AttributeValue(named["SubagentNextRunLabel"], "Text"));
+        Assert.Equal("Collapsed", GuiSource.AttributeValue(named["SingleResultVersion"], "Visibility"));
+
+        var composer = GuiSource.Text("Views", "SubagentTreeView.Composer.cs");
+        Assert.Contains("SubagentModelChoice.Caption(next)", composer);
+        Assert.Contains("SubagentNextRunLabel.Visibility", composer);
+        var detail = GuiSource.Text("Views", "SubagentTreeView.Detail.cs");
+        Assert.Contains("SubagentPresentation.ApprovalCause(agent)", detail);
+        Assert.Contains("ApprovalNotice.Text", detail);
+        Assert.Contains("SingleResultVersion.Text = choices.Length == 1", detail);
+        Assert.Contains("SingleResultVersion.Visibility = choices.Length == 1", detail);
     }
 }

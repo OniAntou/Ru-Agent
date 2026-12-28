@@ -40,12 +40,22 @@ public sealed partial class SubagentTreeView
         var key = $"{runId}|{attempt.Status}|{attempt.Version}|{attempt.Usage?.ReportedSteps}";
         if (key == _contextKey || key == _contextReadingKey || key == _contextFailedKey) return;
         var client = _client;
+        var root = _root;
         var ct = _detailRead.Token;
+        var agentId = agent.AgentId;
+        var attemptNumber = attempt.AttemptNumber;
         _contextReadingKey = key;
         try
         {
-            var source = await client.GetChildContextAsync(runId, ct);
+            var source = await client.GetChildContextAsync(root, agentId, attemptNumber, ct);
             if (ct.IsCancellationRequested || _contextReadingKey != key) return;
+            if (source.Run.RunId != runId)
+            {
+                // A response for another attempt must never paint this attempt's meter.
+                _contextFailedKey = key;
+                GuiDiagnosticWriter.AppendTraceLine("[Subagents] Context read returned another attempt.");
+                return;
+            }
             _contextKey = key;
             PaintChildContext(SubagentContextMeter.Project(source));
         }

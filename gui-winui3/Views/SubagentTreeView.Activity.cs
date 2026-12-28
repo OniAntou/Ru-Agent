@@ -10,9 +10,10 @@ namespace RuApp.Views;
 /// the panel's refresh tick while the attempt runs.
 /// </summary>
 /// <remarks>
-/// Observation only, like the rest of the browser: nothing here approves, steers or stops
-/// the child, and its rows offer no rewind. The templates come from the chat view that hosts
-/// the panel, so a subagent's work reads exactly like the main agent's.
+/// The transcript only observes: its rows offer no rewind, approval or apply control. The
+/// user's follow-up, Interrupt turn and terminal Stop live in the separate composer below.
+/// The templates come from the chat view that hosts the panel, so a subagent's work reads
+/// exactly like the main agent's.
 /// </remarks>
 public sealed partial class SubagentTreeView
 {
@@ -47,12 +48,14 @@ public sealed partial class SubagentTreeView
         // Decided before the read: an attempt that ends mid-read is read once more.
         var settled = SubagentTreeModel.IsTerminal(attempt.Status);
         var client = _client;
+        var root = _root;
         var ct = _detailRead.Token;
         var agentId = agent.AgentId;
+        var attemptNumber = attempt.AttemptNumber;
         _readingActivity = true;
         try
         {
-            var replay = await client.ListChildActivityAsync(runId, ct);
+            var replay = await client.ListChildActivityAsync(root, agentId, attemptNumber, ct);
             if (ct.IsCancellationRequested || _model.Selected is not { } current || current.AgentId != agentId
                 || ViewedAttempt(current, _model.Result) is not { } viewed || viewed.RunId != runId) return;
             var fingerprint = Fingerprint(current.Task, viewed, replay);

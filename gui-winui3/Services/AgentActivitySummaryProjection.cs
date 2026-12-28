@@ -231,6 +231,13 @@ internal static class AgentActivitySummaryProjection
         AgentActivityKind.Todo => ("todo", "updated the plan", null),
         AgentActivityKind.Deliverable => ("present", "file", item.FileName ?? item.ActivityId),
         AgentActivityKind.Status when item.ToolDisplay == "Spawn subagent" => ("subagent", "subagent", null),
+        AgentActivityKind.Status when item.ToolDisplay == "List subagents" => ("list_subagents", "subagent", null),
+        AgentActivityKind.Status when item.ToolDisplay is "Create task" or "Update task"
+            => ("task", "task", null),
+        // Listing/reading the board is not "working on a shared task"; keep read-only calls
+        // out of the task-work count so an empty board can never recap as a task.
+        AgentActivityKind.Status when item.ToolDisplay is "List tasks" or "Read task"
+            => ("task_read", "checked the shared task board", null),
         AgentActivityKind.Status when item.ToolDisplay == "Question" => ("question", "question", null),
         _ => null,
     };
@@ -245,6 +252,8 @@ internal static class AgentActivitySummaryProjection
         "skill" => Counted("loaded", count, phrase),
         "program" => Counted("ran", count, phrase),
         "subagent" => Counted("started", count, phrase),
+        "list_subagents" => Counted("listed", count, phrase),
+        "task" => Counted("worked on", count, "shared task"),
         "question" => Counted("asked", count, phrase),
         "present" => Counted("presented", count, phrase),
         "todo" => phrase,

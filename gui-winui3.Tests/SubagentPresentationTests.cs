@@ -177,6 +177,13 @@ public sealed class SubagentPresentationTests
         Assert.Equal(SubagentPresentation.IdleRefresh, SubagentPresentation.RefreshInterval(Snapshot("running", Agent("completed"))));
         Assert.Equal(SubagentPresentation.IdleRefresh, SubagentPresentation.RefreshInterval(Snapshot("completed", Agent("waiting_approval", publish: false))));
         Assert.Null(SubagentPresentation.RefreshInterval(Snapshot("completed", Agent("completed"), Agent("failed", "provider_error"))));
+        // A queued follow-up creates a continuation on a later tick even though the snapshot
+        // otherwise looks settled; the tree must not stop polling before that attempt appears.
+        Assert.Equal(SubagentPresentation.ActiveRefresh, SubagentPresentation.RefreshInterval(Snapshot("completed",
+            Agent("completed") with { Messages = new SubagentMessageSummary(1, 0, 0) })));
+        // A failed/unread follow-up no longer starts anything, so the snapshot may settle.
+        Assert.Null(SubagentPresentation.RefreshInterval(Snapshot("completed",
+            Agent("completed") with { Messages = new SubagentMessageSummary(0, 1, 1, "subagent_attempt_limit") })));
         Assert.Null(SubagentPresentation.RefreshInterval(Snapshot("cancelled")));
         // A failed or cancelled attempt's result is published on a later Host tick.
         Assert.Equal(SubagentPresentation.IdleRefresh, SubagentPresentation.RefreshInterval(Snapshot("cancelled", Agent("cancelled", publish: false))));
@@ -213,5 +220,33 @@ public sealed class SubagentPresentationTests
         var row = SubagentPresentation.Row(Agent("completed", detached: true));
         Assert.Equal("Fix the parser., Subagent, Done", row.AutomationLabel);
         Assert.Equal("", row.Highlight);
+    }
+
+    [Fact]
+    public void A_child_waiting_on_approval_carries_its_tool_and_a_bounded_read_only_arguments_preview()
+    {
+        var arguments = JsonDocument.Parse("{\"command\":\"cargo test --all\",\"note\":\"" + new string('x', 400) + "\"}")
+            .RootElement.Clone();
+        var attempt = new SubagentAttemptSummary("run_child", 1, "waiting_approval", 3, "provider", "model",
+            "chat_completions", null, new SubagentApprovalSummary("apr_1", "terminal_command", arguments));
+        var agent = Agent("waiting_approval", publish: false) with { Attempts = [attempt] };
+
+        var row = SubagentPresentation.Row(agent);
+        Assert.Equal("Waiting on main agent", row.Status);
+        Assert.True(row.HasApproval);
+        Assert.StartsWith("terminal_command: ", row.Approval, StringComparison.Ordinal);
+        Assert.Contains("cargo test --all", row.Approval, StringComparison.Ordinal);
+        Assert.True(row.Approval.Length <= "terminal_command: ".Length + SubagentPresentation.MaxApprovalPreviewCharacters + 1);
+        Assert.Contains("terminal_command", row.AutomationLabel, StringComparison.Ordinal);
+        var cause = SubagentPresentation.ApprovalCause(agent);
+        Assert.NotNull(cause);
+        Assert.Contains("terminal_command", cause, StringComparison.Ordinal);
+        // Truncated details never pretend to be the arguments, and a child with no pending
+        // approval carries no approval line at all.
+        var truncated = new SubagentApprovalSummary("apr_2", "apply_patch",
+            JsonDocument.Parse("{\"error_code\":\"subagent_approval_details_too_large\"}").RootElement.Clone(), true);
+        Assert.Equal("apply_patch: details too large to preview", SubagentPresentation.ApprovalDetail(truncated));
+        Assert.Null(SubagentPresentation.ApprovalCause(Agent("waiting_approval", publish: false)));
+        Assert.False(SubagentPresentation.Row(Agent("waiting_approval", publish: false)).HasApproval);
     }
 }

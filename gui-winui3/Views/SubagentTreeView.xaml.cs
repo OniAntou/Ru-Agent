@@ -22,6 +22,9 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
     private bool _refreshFailed;
     private bool _disposed;
     private long _binding;
+    // The last user-control outcome ("Follow-up queued.", an interrupt refusal, ...) stays
+    // visible across a successful snapshot refresh instead of being cleared as a stale error.
+    private string _actionNote = "";
     public ObservableCollection<SubagentRow> Working { get; } = [];
     public ObservableCollection<SubagentRow> Attention { get; } = [];
     public ObservableCollection<SubagentRow> Finished { get; } = [];
@@ -89,6 +92,11 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         ClearChildActivity();
         _exporting = false;
         _refreshFailed = false;
+        _taskPage = null;
+        _taskReadFailed = false;
+        _actionNote = "";
+        TaskRows.Clear();
+        SubagentComposerInput.Text = "";
         ClearResult();
         ShowFeedback("");
         RenderSnapshot();
@@ -152,23 +160,29 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         {
             var snapshot = await _client.ListSubagentsAsync(_root, ct);
             ct.ThrowIfCancellationRequested();
+            // The Shared work board is advisory to the snapshot: a failed read keeps the
+            // subagent list usable and says so inside the task panel.
+            var tasks = await ReadTasksAsync(_client, _root, ct);
+            ct.ThrowIfCancellationRequested();
+            _taskPage = tasks.Page;
+            _taskReadFailed = tasks.Failed;
             if (_refreshFailed && snapshot.RootRunId == ticket.Root)
             {
                 _refreshFailed = false;
-                ShowFeedback("");
+                ShowFeedback(_actionNote);
                 RenderSnapshot();
                 SnapshotChanged?.Invoke(this, EventArgs.Empty);
             }
             var priorAgent = _model.SelectedAgentId;
             if (!_model.Apply(ticket, snapshot))
             {
-                // Same snapshot: only a running attempt's elapsed time moved.
-                if (Working.Count > 0) RenderSnapshot();
+                // Same snapshot: only elapsed time, a live replay or the task board moved.
+                RenderSnapshot();
                 // The open child's own replay moves between snapshot changes while it works.
                 if (_model.SelectedAgentId is not null) await RefreshChildRunAsync();
                 return;
             }
-            ShowFeedback("");
+            ShowFeedback(_actionNote);
             RenderSnapshot();
             SnapshotChanged?.Invoke(this, EventArgs.Empty);
             if (_pendingAgentId is not null) { await OpenPendingAgentAsync(); return; }
@@ -220,6 +234,8 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         var snapshot = _model.Snapshot;
         var now = DateTimeOffset.UtcNow;
         var rows = snapshot?.Agents.Select(agent => SubagentPresentation.Row(agent, now)).ToArray() ?? [];
+        ApplyTaskRows();
+        var hasTasks = TaskRows.Count > 0;
         Reconcile(Working, rows.Where(r => r.Group == SubagentGroup.Working).ToArray());
         Reconcile(Attention, rows.Where(r => r.Group == SubagentGroup.Attention).ToArray());
         Reconcile(Finished, rows.Where(r => r.Group == SubagentGroup.Finished).ToArray());
@@ -227,7 +243,12 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
         AttentionGroup.Visibility = Attention.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         FinishedGroup.Visibility = Finished.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         TaskGroups.Visibility = rows.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyState.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SharedWorkGroup.Visibility = hasTasks || _taskReadFailed ? Visibility.Visible : Visibility.Collapsed;
+        SharedWorkList.Visibility = hasTasks ? Visibility.Visible : Visibility.Collapsed;
+        SharedWorkFailed.Visibility = _taskReadFailed ? Visibility.Visible : Visibility.Collapsed;
+        var taskTotal = _taskPage?.Total ?? TaskRows.Count;
+        SharedWorkCount.Text = taskTotal switch { 0 => "", 1 => "1 task", _ => $"{taskTotal} tasks" };
+        EmptyState.Visibility = rows.Length == 0 && !hasTasks && !_taskReadFailed ? Visibility.Visible : Visibility.Collapsed;
         var loading = snapshot is null && _client is not null && _root.Length > 0;
         EmptyTitle.Text = loading ? _refreshFailed ? "Tasks couldn't be loaded" : "Loading delegated work…" : "No delegated work yet";
         EmptyDescription.Text = loading ? _refreshFailed ? "Refresh to try again." : "Fetching this run's tasks." : "Subagent tasks appear here when Ru delegates work.";
@@ -265,6 +286,13 @@ public sealed partial class SubagentTreeView : UserControl, IDisposable
     {
         Feedback.Text = message;
         Feedback.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Shows a user-control outcome until another action or a selection change replaces it.</summary>
+    private void SetActionNote(string message)
+    {
+        _actionNote = message;
+        ShowFeedback(message);
     }
 
     public void Dispose()

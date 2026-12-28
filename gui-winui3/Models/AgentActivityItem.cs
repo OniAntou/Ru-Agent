@@ -504,6 +504,11 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
             : null,
         "Cancel subagent" => live ? "Cancelling a subagent" : "Cancelled a subagent",
         "Apply subagent" => live ? "Applying subagent changes" : "Applied subagent changes",
+        "List subagents" => live ? "Listing subagents" : "Listed subagents",
+        "Create task" => live ? "Creating a task" : "Created a task",
+        "List tasks" => live ? "Listing tasks" : "Listed tasks",
+        "Read task" => live ? "Reading a task" : "Read a task",
+        "Update task" => live ? "Updating a task" : "Updated a task",
         "Question" => live ? "Asking a question" : "Asked a question",
         // The session goal (ADR 0069); the row's detail says what changed.
         "Goal" => live ? "Updating the goal" : "Updated the goal",
@@ -685,7 +690,9 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
             ? (compacted == 1 ? "Compacted 1 context item" : $"Compacted {compacted} context items")
             : "Compacted context",
         AgentActivityKind.Retry => AgentRetryCopy.Completed(SafeCode),
-        AgentActivityKind.Status when SafeCode is "ok" or "succeeded" && NamedStatusVerb(live: false) is { } named => named,
+        // Real receipts carry named codes (`subagent_listed`, `team_task_created`, …), not
+        // just ok/succeeded; a named Status tool still says what it did after it settles.
+        AgentActivityKind.Status when NamedStatusVerb(live: false) is { } named => named,
         AgentActivityKind.Status => StatusText(SafeCode),
         AgentActivityKind.Advisor => "Consulted the advisor",
         AgentActivityKind.Deliverable => "Presented a file",

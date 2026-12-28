@@ -22,6 +22,8 @@ public sealed partial class SubagentTreeView
     {
         if (_disposed) return;
         _pendingAgentId = null;
+        _actionNote = "";
+        SubagentComposerInput.Text = "";
         _model.ShowList();
         ResetDetailRead();
         ClearResult();
@@ -55,6 +57,8 @@ public sealed partial class SubagentTreeView
     {
         if (_disposed) return;
         _pendingAgentId = null;
+        _actionNote = "";
+        SubagentComposerInput.Text = "";
         if (!_model.SelectAgent(agentId))
         {
             if (_model.Snapshot is null) _pendingAgentId = agentId;
@@ -136,9 +140,16 @@ public sealed partial class SubagentTreeView
             ResultVersions.SelectedItem = ResultVersions.Items.Cast<ResultChoice>().SingleOrDefault(c => c.Version == _model.SelectedVersion);
             ResultVersions.IsEnabled = choices.Length > 1;
             ResultVersions.Visibility = choices.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+            // One published result still says which version it is, quietly; the picker appears
+            // only when there is a choice to make.
+            SingleResultVersion.Text = choices.Length == 1 ? $"Result {choices[0].Version}" : "";
+            SingleResultVersion.Visibility = choices.Length == 1 ? Visibility.Visible : Visibility.Collapsed;
         }
         finally { _changingVersions = false; }
         ExportButton.IsEnabled = result is not null && !_exporting;
+        var approvalCause = SubagentPresentation.ApprovalCause(agent);
+        ApprovalNotice.Text = approvalCause ?? "";
+        ApprovalNotice.Visibility = approvalCause is null ? Visibility.Collapsed : Visibility.Visible;
         RenderPendingResult();
         UpdateResultTextVisibility();
         var viewed = attempt;
@@ -147,6 +158,7 @@ public sealed partial class SubagentTreeView
             + (viewed is null ? "" : Timing(viewed))
             + (SubagentPresentation.Row(agent).Meta is { Length: > 0 } meta ? $"\n{meta}" : "")
             + (string.IsNullOrWhiteSpace(agent.Profile) ? "" : $"\nProfile: {agent.Profile}")
+            + (SubagentPresentation.WorkspaceLabel(agent) is { Length: > 0 } workspace ? $"\n{workspace}" : "")
             + (result?.Code is { } code ? $"\nOutcome: {code}" : "")
             + $"\n{agent.AgentId}";
     }
@@ -158,10 +170,15 @@ public sealed partial class SubagentTreeView
     private void RenderPendingResult()
     {
         if (_model.Selected is not { } agent) return;
-        var working = SubagentPresentation.Row(agent).Group == SubagentGroup.Working;
+        var row = SubagentPresentation.Row(agent);
+        var working = row.Group == SubagentGroup.Working;
         var show = _model.Result is null && (!working || _transcript.Messages.Count == 0);
         PendingResult.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        PendingResult.Text = working ? "Working on this task." : "No result was published for this attempt.";
+        PendingResult.Text = working ? "Working on this task."
+            : row.Status == "Waiting on main agent" ? "Waiting on the main agent."
+            : row.Status == "Waiting on delegated work" ? "Waiting on delegated work."
+            : row.Status == "Saving history" ? "Saving history."
+            : "No result was published for this attempt.";
     }
 
     private static string Timing(RuAgent.Protocol.Subagents.SubagentAttemptSummary attempt)

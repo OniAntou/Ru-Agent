@@ -32,6 +32,8 @@ public sealed partial class ChatView
         SubagentPeekButton.Visibility = SidePanel.HasSubagents && !CanShowSidePanel() && HasConversationRows
             ? Visibility.Visible : Visibility.Collapsed;
         SubagentPeekText.Text = SidePanel.SubagentNotice.Length > 0 ? "Subagents · " + SidePanel.SubagentNotice : "Subagents";
+        AutomationProperties.SetName(SubagentPeekButton,
+            SidePanel.SubagentNotice.Length > 0 ? "View subagents. " + SidePanel.SubagentNotice : "View subagents");
     }
 
     private void OnSubagentPeekClick(object sender, RoutedEventArgs e) =>

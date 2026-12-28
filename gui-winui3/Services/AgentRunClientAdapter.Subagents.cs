@@ -7,16 +7,13 @@ public sealed partial class AgentRunClientAdapter : ISubagentClient
     public Task<SubagentListResponse> ListSubagentsAsync(string root, CancellationToken ct) => _apiClient.ListSubagentsAsync(root, ct);
     public Task<SubagentDetailResponse> GetSubagentAsync(string root, string agent, long? version, int offset, CancellationToken ct) =>
         _apiClient.GetSubagentAsync(root, agent, version, offset, ct: ct);
-    public Task<RuAgent.Client.AgentRunActivityReplay> ListChildActivityAsync(string runId, CancellationToken ct) =>
-        _apiClient.ListRunActivityReplayAsync(runId, ct);
-    public async Task<SubagentContextSource> GetChildContextAsync(string runId, CancellationToken ct)
+    public Task<RuAgent.Client.AgentRunActivityReplay> ListChildActivityAsync(string root, string agent, int attempt, CancellationToken ct) =>
+        _apiClient.GetSubagentAttemptActivityAsync(root, agent, attempt, ct: ct);
+    public async Task<SubagentContextSource> GetChildContextAsync(string root, string agent, int attempt, CancellationToken ct)
     {
-        var run = await GetRunAsync(runId, ct).ConfigureAwait(false);
-        var lines = await _apiClient.ListRunEventLinesAsync(runId, ct).ConfigureAwait(false);
-        var payloadRef = RuAgent.Client.SessionUsageReplayPolicy.FindLatestUsagePayloadRef(lines);
-        var usage = payloadRef is null ? null
-            : RuApp.Models.AgentModelUsage.Parse(await _apiClient.GetPayloadAsync(runId, payloadRef, ct).ConfigureAwait(false));
-        return new SubagentContextSource(run, usage);
+        var context = await _apiClient.GetSubagentAttemptContextAsync(root, agent, attempt, ct).ConfigureAwait(false);
+        var usage = context.Usage is { } report ? RuApp.Models.AgentModelUsage.Parse(report.GetRawText()) : null;
+        return new SubagentContextSource(AgentRunModel.FromGetResponse(context.Run), usage);
     }
     public Task<SubagentDetailResponse> SetSubagentModelAsync(string root, string agent, string backend, string model,
         string reasoningEffort, CancellationToken ct) =>
@@ -26,4 +23,14 @@ public sealed partial class AgentRunClientAdapter : ISubagentClient
 
     public Task<SubagentDetailResponse> CancelSubagentAsync(string root, string agent, CancellationToken ct) =>
         _apiClient.CancelSubagentAsync(root, agent, ct);
+
+    public Task<SubagentInterruptResponse> InterruptSubagentAsync(string root, string agent, CancellationToken ct) =>
+        _apiClient.InterruptSubagentAsync(root, agent, ct);
+
+    public Task<SubagentMessageResponse> SendSubagentMessageAsync(string root, string agent, string message, CancellationToken ct) =>
+        _apiClient.SendSubagentMessageAsync(root, agent, message, ct);
+
+    public Task<SubagentTaskListResponse> ListSubagentTasksAsync(string root, string? status, string? owner, bool? unowned,
+        bool? ready, int limit, string? cursor, CancellationToken ct) =>
+        _apiClient.ListSubagentTasksAsync(root, status, owner, unowned, ready, limit, cursor, ct);
 }

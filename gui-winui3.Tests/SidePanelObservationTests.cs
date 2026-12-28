@@ -39,11 +39,16 @@ public sealed class SidePanelObservationTests
     }
 
     [Fact]
-    public void Shared_subagent_notice_reports_refresh_preparation_and_load_trouble_without_counts()
+    public void Shared_subagent_notice_names_attention_then_refresh_preparation_and_load_trouble()
     {
         var agent = new SubagentSummary("agent_one", "review", "Review", false,
             [new("run_child", 1, "completed", 1, null, null, null, null)],
             [new(1, "run_child", "completed", null, null, null, true, null)]);
+        var waiting = new SubagentSummary("agent_two", "review", "Review", false,
+            [new("run_child_2", 1, "waiting_approval", 1, null, null, null, null,
+                new SubagentApprovalSummary("apr_1", "terminal_command",
+                    System.Text.Json.JsonDocument.Parse("{\"command\":\"cargo test\"}").RootElement.Clone()))],
+            []);
         var snapshot = new SubagentListResponse("root", "completed", "snapshot", [agent],
             [new("preparing_one", "preparing")], 1, new(0, 0, null, null, null, false));
         Assert.Equal("Preparing… · Some subagents couldn't be loaded", SubagentPresentation.ObserverNotice(snapshot, false));
@@ -51,5 +56,12 @@ public sealed class SidePanelObservationTests
         Assert.Equal("Couldn't refresh", SubagentPresentation.ObserverNotice(null, true));
         var quiet = snapshot with { Preparations = [], UnavailableAttempts = 0, Running = 12, MaxRunnable = 3 };
         Assert.Equal("", SubagentPresentation.ObserverNotice(quiet, false));
+        // The summary card and narrow-window peek share this notice: attention is named, and
+        // no total or running count is invented.
+        var one = quiet with { Agents = [agent, waiting] };
+        Assert.Equal("1 needs attention", SubagentPresentation.ObserverNotice(one, false));
+        Assert.Equal("1 needs attention · Couldn't refresh", SubagentPresentation.ObserverNotice(one, true));
+        var two = one with { Agents = [waiting, waiting with { AgentId = "agent_three" }] };
+        Assert.Equal("2 need attention", SubagentPresentation.ObserverNotice(two, false));
     }
 }

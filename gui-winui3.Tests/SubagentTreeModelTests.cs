@@ -21,6 +21,35 @@ public sealed class SubagentTreeModelTests
     private static SubagentListResponse Snapshot(string root, string id, string status = "running") =>
         new(root, status, id, [], [], 0, new(0, 0, null, null, null, false));
 
+    private static SubagentSummary Child(string id) => new(id, "coding", $"Task {id}.", false,
+        [new($"run_{id}", 1, "completed", 1, "provider", "model", "chat_completions", null, null)],
+        [new(1, $"run_{id}", "completed", null, null, null, true, null)]);
+
+    [Theory]
+    [InlineData(9)]
+    [InlineData(64)]
+    public void Snapshots_with_more_than_eight_children_are_applied_and_every_child_is_preserved(int count)
+    {
+        var model = new SubagentTreeModel();
+        model.Bind("root_one");
+        var children = Enumerable.Range(1, count).Select(index => Child($"agent_{index:00}")).ToArray();
+        var snapshot = new SubagentListResponse("root_one", "running", $"snapshot_{count}", children, [], 0,
+            new(0, 0, null, null, null, false));
+
+        Assert.True(model.Apply(model.BeginRead(), snapshot));
+        Assert.Equal(count, model.Snapshot!.Agents.Count);
+        // The summary card and list draw every child; no family-size cap drops the snapshot.
+        Assert.Equal(count, SubagentPresentation.CardRows(model.Snapshot).Length);
+        Assert.True(model.SelectAgent($"agent_{count:00}"));
+        Assert.Equal($"agent_{count:00}", model.Selected!.AgentId);
+        // A newer snapshot still applies and stale ones still lose.
+        var newer = snapshot with { SnapshotId = $"snapshot_{count}_next" };
+        var old = model.BeginRead();
+        var current = model.BeginRead();
+        Assert.True(model.Apply(current, newer));
+        Assert.False(model.Apply(old, snapshot with { SnapshotId = "stale" }));
+    }
+
     [Fact]
     public void Root_changes_replays_and_out_of_order_responses_preserve_current_ownership()
     {
@@ -38,14 +67,21 @@ public sealed class SubagentTreeModelTests
     }
 
     [Fact]
-    public void Tree_and_settings_expose_no_child_mutation_controls_but_stop()
+    public void Tree_exposes_user_controls_but_no_apply_or_approval_controls()
     {
         var source = GuiSource.ViewText("SubagentTreeView");
-        // Users never message a child, apply its result or answer its approvals. Stopping a
-        // working child is the one control (the composer's Send button), like the chat's Stop.
-        foreach (var action in new[] { "SendSubagentAsync", "ApplySubagentAsync", "RespondSubagentApprovalAsync", "OnSend(", "OnApply(" })
+        // The user can stop, interrupt, follow up and read outcomes and the shared task board;
+        // applying a child's result or answering its approvals remains the main agent's action.
+        foreach (var action in new[]
+        {
+            "ApplySubagentAsync", "RespondSubagentApprovalAsync", "OnSend(", "OnApply(", "OnApprove(", "OnDeny(",
+        })
             Assert.DoesNotContain(action, source, StringComparison.Ordinal);
-        Assert.Contains("CancelSubagentAsync", source, StringComparison.Ordinal);
+        foreach (var control in new[]
+        {
+            "CancelSubagentAsync", "InterruptSubagentAsync", "SendSubagentMessageAsync", "ListSubagentTasksAsync",
+        })
+            Assert.Contains(control, source, StringComparison.Ordinal);
         Assert.DoesNotContain("SubagentModels", GuiSource.ViewText("SettingsView"), StringComparison.Ordinal);
         Assert.Contains("GetSubagentAsync", source, StringComparison.Ordinal);
         Assert.Contains("OnExportResult", source, StringComparison.Ordinal);

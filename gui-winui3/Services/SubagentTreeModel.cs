@@ -34,7 +34,7 @@ public sealed class SubagentTreeModel
     public bool Apply(SubagentReadTicket ticket, SubagentListResponse snapshot)
     {
         if (ticket.Root != _root || ticket.Generation != _generation || ticket.Sequence <= _applied
-            || snapshot.RootRunId != _root || snapshot.Agents.Count > 8) return false;
+            || snapshot.RootRunId != _root) return false;
         _applied = ticket.Sequence;
         if (Snapshot?.SnapshotId == snapshot.SnapshotId) return false;
         var wasPending = Selected is { Results.Count: 0 };

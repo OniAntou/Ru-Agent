@@ -38,6 +38,9 @@ public sealed class SubagentModelChoiceTests
     // The Host marks an ended root's children canceled, finished ones included: the root is the reason.
     [InlineData(1, true, false, "completed", "The main run has ended")]
     [InlineData(1, true, false, "failed", "The main run has ended")]
+    [InlineData(1, true, false, "interrupted", "The main run has ended")]
+    [InlineData(1, false, true, "failed", null)]
+    [InlineData(1, false, true, "interrupted", null)]
     [InlineData(1, false, true, "completed", null)]
     [InlineData(1, false, true, "cancelled", "The main run has ended")]
     public void Choice_is_offered_only_while_the_child_can_run_again(int attempts, bool canceled, bool detached,
@@ -53,6 +56,13 @@ public sealed class SubagentModelChoiceTests
     }
 
     [Fact]
+    public void A_pending_choice_is_visibly_captioned_as_the_next_run()
+    {
+        Assert.Equal("Next run", SubagentModelChoice.Caption(SubagentModelChoice.For(Agent(pending: Pending))));
+        Assert.Equal("", SubagentModelChoice.Caption(SubagentModelChoice.For(Agent())));
+    }
+
+    [Fact]
     public void New_model_keeps_an_offered_effort_and_otherwise_uses_the_default()
     {
         ProviderReasoningOption[] offered = [new("default", "default"), new("high", "High"), new("max", "Max", IsEnabled: false)];
@@ -61,13 +71,6 @@ public sealed class SubagentModelChoiceTests
         Assert.Equal("default", SubagentModelChoice.EffortForNewModel("max", offered));
         Assert.Equal("default", SubagentModelChoice.EffortForNewModel("low", offered));
         Assert.Equal("default", SubagentModelChoice.EffortForNewModel(null, offered));
-    }
-
-    [Fact]
-    public void Placeholder_says_why_the_child_takes_no_message_or_no_choice()
-    {
-        Assert.Equal("Only the main agent can message this subagent", SubagentModelChoice.Placeholder(null));
-        Assert.Equal("Cancelled subagents don't run again", SubagentModelChoice.Placeholder("Cancelled subagents don't run again"));
     }
 
     [Theory]

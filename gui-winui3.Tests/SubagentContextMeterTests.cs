@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using RuAgent.Client;
 using RuAgent.Protocol.Harness;
@@ -67,60 +68,64 @@ public sealed class SubagentContextMeterTests
 
 public sealed class SubagentContextReadTests
 {
-    private const string RunId = "run_12345678901234567890123456789012";
-    private const string Own = "payload_11111111111111111111111111111111";
+    private const string RootId = "run_12345678901234567890123456789012";
+    private const string ChildId = "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string ContextPath = "/agent/v1/runs/" + RootId + "/subagents/agent_one/attempts/1/context";
 
-    private sealed class Handler(string events) : HttpMessageHandler
+    private sealed class Handler(string body) : HttpMessageHandler
     {
         public List<string> Paths { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var path = request.RequestUri!.AbsolutePath;
-            Paths.Add(path);
-            var body = path.EndsWith("/events", StringComparison.Ordinal) ? events
-                : path.Contains("/payloads/", StringComparison.Ordinal)
-                    ? JsonSerializer.Serialize(new { run_id = RunId, payload_id = Own, encoding = "json",
-                        content = """{"input_tokens":1234,"output_tokens":5,"input_tokens_include_cache":true}""" })
-                    : JsonSerializer.Serialize(new { run_id = RunId, session_id = "ses_child", workspace_id = "ws", status = "running",
-                        preset = "standard", policy_snapshot_version = 1, policy_snapshot_sha256 = new string('a', 64), version = 1,
-                        last_sequence = 3, created_at = "2026-12-17T00:00:00Z", updated_at = "2026-12-17T00:00:00Z", context_window_tokens = 200000 });
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+            Paths.Add(request.RequestUri!.PathAndQuery);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
         }
     }
 
-    private static string Report(int sequence, string payload, string? code = null) =>
-        JsonSerializer.Serialize(new { event_type = "model.usage_recorded", sequence, payload_ref = payload, safe_summary = code });
-
-    private static async Task<(SubagentContextSource Source, Handler Handler)> Read(params string[] events)
+    private static string ContextBody(string? usageJson)
     {
-        var handler = new Handler(string.Join('\n', events));
+        var run = new
+        {
+            run_id = ChildId, session_id = "ses_child", workspace_id = "ws", status = "running", preset = "standard",
+            policy_snapshot_version = 1, policy_snapshot_sha256 = new string('a', 64), version = 1, last_sequence = 3,
+            created_at = "2026-12-17T00:00:00Z", updated_at = "2026-12-17T00:00:00Z",
+            provider_protocol = "chat_completions", context_window_tokens = 200000,
+        };
+        return "{\"root_run_id\":\"" + RootId + "\",\"agent_id\":\"agent_one\",\"attempt\":1,\"run\":"
+            + JsonSerializer.Serialize(run) + ",\"usage\":" + (usageJson ?? "null") + "}";
+    }
+
+    private static async Task<(SubagentContextSource Source, Handler Handler)> Read(
+        string? usageJson = "{\"input_tokens\":1234,\"output_tokens\":5,\"input_tokens_include_cache\":true}")
+    {
+        var handler = new Handler(ContextBody(usageJson));
         using var http = new HttpClient(handler);
         using var adapter = new AgentRunClientAdapter(PublicHostSession.FromDescriptor(new RuntimeDescriptor(
             RuntimeDescriptor.CurrentProtocolVersion, "http://127.0.0.1:5180/", "test-token", Environment.ProcessId,
             DateTime.UtcNow.ToString("O"), Guid.NewGuid().ToString("N"), DateTime.UtcNow.ToString("O"))), http);
-        return (await adapter.GetChildContextAsync(RunId, CancellationToken.None), handler);
+        return (await adapter.GetChildContextAsync(RootId, "agent_one", 1, CancellationToken.None), handler);
     }
 
     [Fact]
-    public async Task Reads_the_childs_window_and_its_newest_own_report()
+    public async Task Reads_the_childs_window_and_report_through_the_dedicated_attempt_context_route()
     {
-        var (source, handler) = await Read(
-            Report(1, "payload_00000000000000000000000000000000"), Report(2, Own),
-            Report(3, "payload_22222222222222222222222222222222", "advisor_usage"),
-            Report(4, "payload_33333333333333333333333333333333", "checkpoint_usage"));
+        var (source, handler) = await Read();
 
+        Assert.Equal(ChildId, source.Run.RunId);
         Assert.Equal(200000, source.Run.ContextWindowTokens);
         Assert.Equal(1234, source.Usage?.InputTokens);
-        Assert.Equal($"/agent/v1/runs/{RunId}/payloads/{Own}", Assert.Single(handler.Paths, path => path.Contains("/payloads/")));
+        // No generic run read or event/payload scan: the child run is internal and would be refused.
+        Assert.Equal(ContextPath, Assert.Single(handler.Paths));
+        Assert.DoesNotContain(handler.Paths, path => path.Contains("/runs/" + ChildId, StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task A_child_with_no_own_report_has_no_usage_and_reads_no_payload()
+    public async Task A_child_with_no_own_report_has_no_usage()
     {
-        var (source, handler) = await Read(Report(1, Own, "advisor_usage"));
+        var (source, handler) = await Read("null");
 
         Assert.Null(source.Usage);
-        Assert.DoesNotContain(handler.Paths, path => path.Contains("/payloads/"));
+        Assert.Equal(ContextPath, Assert.Single(handler.Paths));
     }
 }

@@ -45,6 +45,27 @@ public sealed class AgentActivityWordingTests
         Assert.True(sent.IsVisibleInFeed);
         Assert.True(sent.CountsAsStep);
 
+        var listed = Row("list", AgentActivityKind.Status, AgentActivityState.Completed, tool: "List subagents");
+        Assert.Equal("Listed subagents", listed.DisplayText);
+        Assert.True(listed.CountsAsStep);
+        var created = Row("task", AgentActivityKind.Status, AgentActivityState.Completed, tool: "Create task");
+        Assert.Equal("Created a task", created.DisplayText);
+        Assert.True(created.CountsAsStep);
+        var updated = Row("task2", AgentActivityKind.Status, AgentActivityState.Started, tool: "Update task");
+        Assert.Equal("Updating a task", updated.DisplayText);
+        // Real receipts carry named codes, not only ok/succeeded, and must still settle as verbs.
+        var listedCode = Row("listc", AgentActivityKind.Status, AgentActivityState.Completed, tool: "List subagents", code: "subagent_listed");
+        Assert.Equal("Listed subagents", listedCode.DisplayText);
+        Assert.True(listedCode.CountsAsStep);
+        var createdCode = Row("taskc", AgentActivityKind.Status, AgentActivityState.Completed, tool: "Create task", code: "team_task_created");
+        Assert.Equal("Created a task", createdCode.DisplayText);
+        var readCode = Row("taskr", AgentActivityKind.Status, AgentActivityState.Completed, tool: "Read task", code: "team_task_retrieved");
+        Assert.Equal("Read a task", readCode.DisplayText);
+        var updatedCode = Row("tasku", AgentActivityKind.Status, AgentActivityState.Completed, tool: "Update task", code: "team_task_updated");
+        Assert.Equal("Updated a task", updatedCode.DisplayText);
+        var listedTasks = Row("taskl", AgentActivityKind.Status, AgentActivityState.Completed, tool: "List tasks", code: "team_task_listed");
+        Assert.Equal("Listed tasks", listedTasks.DisplayText);
+
         var asking = Row("ask", AgentActivityKind.Status, AgentActivityState.Waiting, tool: "Question", code: "input_required");
         Assert.Equal("Waiting for your answer", asking.RowVerb);
         var asked = Row("ask", AgentActivityKind.Status, AgentActivityState.Completed, tool: "Question");

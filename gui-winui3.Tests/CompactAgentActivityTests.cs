@@ -315,6 +315,25 @@ public sealed class CompactAgentActivityTests
     }
 
     [Fact]
+    public void Read_only_task_board_calls_are_recapped_as_board_checks_not_shared_task_work()
+    {
+        static AgentActivityItem Status(string id, string tool, string code) => new(new AgentActivityModel(
+            id, AgentActivityKind.Status, AgentActivityState.Completed, null, null, null, null, null, null, null, null,
+            code, tool, null, null, null));
+        var message = new ChatMessageItem
+        {
+            Role = "assistant", AgentActivities = new()
+            {
+                Status("list", "List tasks", "team_task_listed"),
+                Status("get", "Read task", "team_task_retrieved"),
+                Status("update", "Update task", "team_task_updated"),
+            }
+        };
+        var summary = AgentActivitySummaryProjection.ForMessage(message);
+        Assert.Equal("Checked the shared task board twice and worked on 1 shared task", summary.Title);
+    }
+
+    [Fact]
     public void A_recap_counts_files_once_however_often_they_were_opened()
     {
         static AgentActivityItem Read(string id, string file) => new(new AgentActivityModel(

@@ -13,7 +13,7 @@
             <Setter Property="UseSystemFocusVisuals" Value="True" />
         </Style>
         <DataTemplate x:Key="TaskRowTemplate" x:DataType="services:SubagentRow">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4"
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4"
                   AutomationProperties.Name="{x:Bind AutomationLabel, Mode=OneWay}">
                 <FontIcon Grid.RowSpan="2" Glyph="{x:Bind StateGlyph}" FontSize="{StaticResource RuFontSize14}" Width="16" VerticalAlignment="Center"
                           Foreground="{x:Bind StateTone, Converter={StaticResource StateBrush}}"
@@ -26,6 +26,12 @@
                            Foreground="{StaticResource RuMutedBrush}" TextTrimming="CharacterEllipsis">
                     <Run Text="{x:Bind Highlight}" Foreground="{x:Bind HighlightTone, Converter={StaticResource StateBrush}}" /><Run Text="{x:Bind Detail, Mode=OneWay}" />
                 </TextBlock>
+                <!-- Read-only approval cause for a child waiting on the main agent; no action here. -->
+                <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Text="{x:Bind Approval}"
+                           Visibility="{x:Bind HasApproval, Converter={StaticResource BoolToVisibilityConverter}}"
+                           ToolTipService.ToolTip="{x:Bind Approval}"
+                           FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuWarningBrush}"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                 <!-- Its own target: the row itself still opens the detail here in the panel. -->
                 <Button Grid.Column="3" Grid.RowSpan="2" Tag="{x:Bind AgentId}" Click="OnRowOpenInMainView"
                         Width="24" Height="24" Padding="0" VerticalAlignment="Center"
@@ -34,6 +40,29 @@
                         AutomationProperties.Name="Open in main view">
                     <FontIcon Glyph="&#xE8A7;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                 </Button>
+            </Grid>
+        </DataTemplate>
+        <!-- One read-only Shared work task row: subject, status, owner, blockers, scopes and instants. -->
+        <DataTemplate x:Key="SharedTaskRowTemplate" x:DataType="services:SubagentTaskRow">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8"
+                  Margin="8,5,8,5" AutomationProperties.Name="{x:Bind AutomationLabel}">
+                <TextBlock Text="{x:Bind Subject}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}"
+                           FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" TextTrimming="CharacterEllipsis"
+                           ToolTipService.ToolTip="{x:Bind Description}" />
+                <TextBlock Grid.Column="1" Text="{x:Bind StatusLabel}" FontSize="{StaticResource RuFontSize11}" VerticalAlignment="Center"
+                           Foreground="{x:Bind StatusTone, Converter={StaticResource StateBrush}}" />
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{x:Bind StateText}" TextWrapping="Wrap"
+                           Visibility="{x:Bind HasState, Converter={StaticResource BoolToVisibilityConverter}}"
+                           FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{x:Bind ScopeText}" TextWrapping="Wrap"
+                           Visibility="{x:Bind HasScopes, Converter={StaticResource BoolToVisibilityConverter}}"
+                           FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
+                <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{x:Bind WarningText}" TextWrapping="Wrap"
+                           Visibility="{x:Bind HasWarnings, Converter={StaticResource BoolToVisibilityConverter}}"
+                           FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuWarningBrush}" />
+                <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Text="{x:Bind TimingText}" TextWrapping="Wrap"
+                           Visibility="{x:Bind HasTiming, Converter={StaticResource BoolToVisibilityConverter}}"
+                           FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
@@ -76,6 +105,21 @@
                                       AutomationProperties.Name="Finished subagents" />
                         </StackPanel>
                     </StackPanel>
+                    <!-- Read-only Shared work board for the chat; no claim, edit or complete control. -->
+                    <StackPanel x:Name="SharedWorkGroup" Spacing="4" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0,0,2">
+                            <TextBlock Text="Shared work" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
+                                       Foreground="{StaticResource RuMutedBrush}" />
+                            <TextBlock x:Name="SharedWorkCount" FontSize="{StaticResource RuFontSize11}"
+                                       Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ItemsControl x:Name="SharedWorkList" ItemsSource="{x:Bind TaskRows, Mode=OneWay}"
+                                      ItemTemplate="{StaticResource SharedTaskRowTemplate}"
+                                      AutomationProperties.Name="Shared work tasks" />
+                        <TextBlock x:Name="SharedWorkFailed" Text="Couldn't load shared work. Refresh to try again."
+                                   Margin="8,2,8,0" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuWarningBrush}"
+                                   TextWrapping="Wrap" Visibility="Collapsed" />
+                    </StackPanel>
                     <TextBlock x:Name="PreparationStatus" Margin="8,8" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap" />
                     <!-- Why a .ru/subagents.json profile was ignored; read-only, from the Host. -->
                     <TextBlock x:Name="ProfileIssues" Margin="8,0,8,8" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuWarningBrush}"
@@ -95,6 +139,9 @@
                                Foreground="{StaticResource RuInkBrush}" TextWrapping="Wrap" MaxLines="2"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <Grid Grid.Column="1" Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock x:Name="SingleResultVersion" Grid.Column="1" VerticalAlignment="Center"
+                                   FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}"
+                                   Visibility="Collapsed" AutomationProperties.Name="Subagent result version" />
                         <ComboBox x:Name="ResultVersions" Grid.Column="1" MaxWidth="136" MinWidth="0" MinHeight="24"
                                   FontSize="{StaticResource RuFontSize11}" Padding="8,0,24,0" Background="Transparent" BorderThickness="0"
                                   Foreground="{StaticResource RuMutedBrush}" DisplayMemberPath="Label" Visibility="Collapsed"
@@ -152,6 +199,10 @@
                           Read-only: the brief the main agent delegated, as the user's message, and
                           the child's own run replay as the reply. Templates come from the chat view.
                         -->
+                        <!-- Read-only cause when the child waits on the main agent's approval; no buttons. -->
+                        <TextBlock x:Name="ApprovalNotice" Visibility="Collapsed" FontSize="{StaticResource RuFontSize12}"
+                                   Foreground="{StaticResource RuWarningBrush}" TextWrapping="Wrap"
+                                   IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite" />
                         <ItemsControl x:Name="ChildTranscript"
                                       Visibility="Collapsed" AutomationProperties.Name="Subagent conversation">
                             <ItemsControl.ItemsPanel>
@@ -201,11 +252,12 @@
                     </Grid>
                 </Grid>
                 <!--
-                  The child's composer, for show: it is drawn exactly as the chat's composer,
-                  but only the main agent messages a subagent, so the text box never takes
-                  input and attaching and sending stay disabled. The context meter reads the attempt on screen. Its model
-                  and reasoning pickers choose what the child's next attempt is pinned with
-                  (ADR 0022 amendment); the running attempt keeps its own.
+                  The child's composer: the user can send a bounded follow-up to a visible child and
+                  steer or continue it; the follow-up is queued durably, never applied or approved.
+                  Interrupt turn ends only the current attempt; Stop ends the child permanently.
+                  The context meter reads the attempt on screen. The model and reasoning pickers
+                  choose what the child's next attempt is pinned with (ADR 0022 amendment); the
+                  running attempt keeps its own.
                 -->
                 <Border x:Name="SubagentComposer" Grid.Row="2" Margin="16,8,16,24" MaxWidth="{x:Bind WidthState.ComposerWidth, Mode=OneWay}"
                         Background="{StaticResource RuBackdropSurfaceBrush}"
@@ -216,14 +268,36 @@
                         Shadow="{StaticResource RuRestShadow}"
                         Padding="12,10,12,8"
                         AutomationProperties.Name="Subagent composer">
-                    <Grid RowDefinitions="Auto,Auto">
-                        <TextBox x:Name="SubagentComposerInput" services:RuTextMenu.Enabled="False"
-                                 IsReadOnly="True"
+                    <Grid RowDefinitions="Auto,Auto,Auto">
+                        <!-- Live controls separate from terminal stop; shown only while the child works. -->
+                        <StackPanel x:Name="SubagentTurnControls" Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right"
+                                    Spacing="6" Margin="0,0,0,6" Visibility="Collapsed">
+                            <Button x:Name="SubagentInterruptButton" Click="OnSubagentInterruptClick"
+                                    Style="{StaticResource RuToolbarButtonStyle}" Padding="8,4" Margin="0"
+                                    AutomationProperties.Name="Interrupt turn"
+                                    ToolTipService.ToolTip="Stop the current turn; this subagent stays available for follow-ups">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE769;" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuWarningBrush}" />
+                                    <TextBlock Text="Interrupt turn" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuInkBrush}" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="SubagentStopButton" Click="OnSubagentStopClick"
+                                    Style="{StaticResource RuToolbarButtonStyle}" Padding="8,4" Margin="0"
+                                    AutomationProperties.Name="Stop subagent permanently"
+                                    ToolTipService.ToolTip="Stop this subagent permanently; it can't be continued">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE71A;" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuDangerBrush}" />
+                                    <TextBlock Text="Stop" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuInkBrush}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <TextBox x:Name="SubagentComposerInput" Grid.Row="1" services:RuTextMenu.Enabled="False"
+                                 IsReadOnly="False"
                                  IsSpellCheckEnabled="False"
-                                 IsTabStop="False"
-                                 AutomationProperties.Name="Subagent message, read-only"
-                                 AutomationProperties.HelpText="Only the main agent can message a subagent."
-                                 PlaceholderText="Only the main agent can message this subagent"
+                                 TextChanged="OnSubagentComposerTextChanged"
+                                 AutomationProperties.Name="Follow-up message to this subagent"
+                                 AutomationProperties.HelpText="Write a follow-up for this subagent. It is queued for the next step or a new run."
+                                 PlaceholderText="Send a follow-up to this subagent"
                                  TextWrapping="Wrap"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -247,7 +321,7 @@
                             </TextBox.Resources>
                         </TextBox>
 
-                        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,4,0,0">
+                        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,4,0,0">
                             <Button Grid.Column="0" IsEnabled="False"
                                     Width="30" Height="30" Padding="0"
                                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
@@ -259,6 +333,9 @@
                             </Button>
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                                <TextBlock x:Name="SubagentNextRunLabel" Text="Next run" Visibility="Collapsed"
+                                           FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuWarningBrush}"
+                                           VerticalAlignment="Center" Margin="2,0,4,0" />
                                 <Button x:Name="SubagentModelButton"
                                         AutomationProperties.Name="Subagent model for its next run"
                                         Padding="6,4" Margin="0"
@@ -431,11 +508,12 @@
                                         </Flyout>
                                     </Button.Flyout>
                                 </Button>
-                                <!-- The chat's Send button: Stop while the child works, else an unavailable Send. -->
+                                <!-- Sends the follow-up; it queues it and never applies or approves work. -->
                                 <Button x:Name="SubagentSendButton" IsEnabled="False"
-                                        Click="OnSubagentSendClick"
-                                        AutomationProperties.Name="Send, unavailable for a subagent"
-                                        Width="32" Height="32" Padding="0"
+                                         Click="OnSubagentSendClick"
+                                         AutomationProperties.Name="Send follow-up"
+                                         ToolTipService.ToolTip="Send follow-up"
+                                         Width="32" Height="32" Padding="0"
                                         CornerRadius="{StaticResource AppControlCornerRadius}"
                                         Style="{StaticResource RuPrimaryButtonStyle}"
                                         VerticalAlignment="Center">

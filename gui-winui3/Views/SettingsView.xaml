@@ -354,8 +354,7 @@
                                         <!-- The reasoning effort this fallback runs with; Default is the provider's. -->
                                         <Button x:Name="FirstFallbackEffortButton" Width="112"
                                                 Style="{StaticResource RuDropdownButtonStyle}" Visibility="Collapsed"
-                                                Click="OnModelFallbackEffortClick"
-                                                ToolTipService.ToolTip="Reasoning effort">
+                                                Click="OnModelFallbackEffortClick">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                                 <TextBlock x:Name="FirstFallbackEffortText" Text="Default"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -421,8 +420,7 @@
                                         <!-- The reasoning effort this fallback runs with; Default is the provider's. -->
                                         <Button x:Name="SecondFallbackEffortButton" Width="112"
                                                 Style="{StaticResource RuDropdownButtonStyle}" Visibility="Collapsed"
-                                                Click="OnModelFallbackEffortClick"
-                                                ToolTipService.ToolTip="Reasoning effort">
+                                                Click="OnModelFallbackEffortClick">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                                 <TextBlock x:Name="SecondFallbackEffortText" Text="Default"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

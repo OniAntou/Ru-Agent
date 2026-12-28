@@ -682,8 +682,7 @@
                             Width="32"
                             Height="32"
                             CornerRadius="{StaticResource AppControlCornerRadius}"
-                            AutomationProperties.Name="Close settings"
-                            ToolTipService.ToolTip="Close (Esc)">
+                            AutomationProperties.Name="Close settings">
                         <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                     </Button>
                 </Grid>
@@ -735,8 +734,7 @@
                             Width="32"
                             Height="32"
                             CornerRadius="{StaticResource AppControlCornerRadius}"
-                            AutomationProperties.Name="Close session usage"
-                            ToolTipService.ToolTip="Close (Esc)">
+                            AutomationProperties.Name="Close session usage">
                         <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                     </Button>
                 </Grid>

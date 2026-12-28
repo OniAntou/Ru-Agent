@@ -71,7 +71,6 @@ namespace RuApp.Views
         {
             var title = ChatHeaderPresentation.Title(_activeSessionTitle);
             ChatHeaderTitle.Text = title;
-            ToolTipService.SetToolTip(ChatHeaderTitle, title);
             if (IsMainSubagentOpen) UpdateChatHeaderSubagent();
         }
 

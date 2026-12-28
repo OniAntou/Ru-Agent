@@ -83,7 +83,6 @@ namespace RuApp.Controls
         public void SetSessionTitle(string title)
         {
             CardTitleText.Text = string.IsNullOrWhiteSpace(title) ? "Session" : title;
-            ToolTipService.SetToolTip(CardTitleText, CardTitleText.Text);
         }
 
         public void SetTasksStatus(string status)

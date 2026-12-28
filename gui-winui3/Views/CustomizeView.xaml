@@ -91,7 +91,7 @@
                      TextChanged="OnSearchChanged" AutomationProperties.Name="Search skills" />
             <Button x:Name="RefreshButton" Grid.Column="2" Click="OnRefreshClick" Padding="8,6"
                     Style="{StaticResource RuToolbarButtonStyle}"
-                    AutomationProperties.Name="Reload skills" ToolTipService.ToolTip="Reload skills from disk">
+                    AutomationProperties.Name="Reload skills">
                 <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource RuFontSize13}" />
             </Button>
             <Button x:Name="AddButton" Grid.Column="3" Style="{StaticResource RuSecondaryButtonStyle}" Padding="12,6"
@@ -340,7 +340,6 @@
                                         AutomationProperties.Name="Discard changes to all projects instructions" />
                                 <Button x:Name="GlobalInstructionsSave" Grid.Column="2" Content="Save" Tag="global" IsEnabled="False"
                                         Click="OnInstructionsSaveClick" Style="{StaticResource RuPrimaryButtonStyle}" Padding="16,6"
-                                        ToolTipService.ToolTip="Save (Ctrl+S)"
                                         AutomationProperties.Name="Save all projects instructions" />
                             </Grid>
                         </StackPanel>
@@ -388,7 +387,6 @@
                                         AutomationProperties.Name="Discard changes to this workspace instructions" />
                                 <Button x:Name="WorkspaceInstructionsSave" Grid.Column="2" Content="Save" Tag="workspace" IsEnabled="False"
                                         Click="OnInstructionsSaveClick" Style="{StaticResource RuPrimaryButtonStyle}" Padding="16,6"
-                                        ToolTipService.ToolTip="Save (Ctrl+S)"
                                         AutomationProperties.Name="Save this workspace instructions" />
                             </Grid>
                         </StackPanel>

@@ -498,7 +498,6 @@
                                     <controls:ActivityRowGlyph Item="{x:Bind Source}" />
                                     <TextBlock Grid.Column="1"
                                                Text="{x:Bind DisplayText}"
-                                               ToolTipService.ToolTip="{x:Bind DisplayText}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize12_5}"
                                                Foreground="{StaticResource RuMutedBrush}"

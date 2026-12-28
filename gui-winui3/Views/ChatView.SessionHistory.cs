@@ -377,7 +377,6 @@ namespace RuApp.Views
                 VerticalAlignment = VerticalAlignment.Top,
             };
             AutomationProperties.SetName(close, "Close image preview");
-            ToolTipService.SetToolTip(close, "Close (Esc)");
             var content = new Grid
             {
                 Width = viewWidth,

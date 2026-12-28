@@ -1021,6 +1021,12 @@ Symbol so the ticked box is not an emoji. A quote indents its rows 16px and
 `MarkdownBlock.QuoteBars.cs` draws one bar per quote on a canvas behind the text,
 placed from character positions after each layout; the bar is not part of the
 selectable text. Inline code is 1.5px under the surrounding text.
+A collapsed Markdown block records render requests without parsing or rebuilding
+its text tree; when it becomes visible it catches up once from the current text
+without replaying the streaming arrival lift. The legacy full-text reply block is
+collapsed while chronological segments own the reply, so a streamed turn parses and
+renders only the visible segment; its template binding and visibility rule are
+unchanged.
 While a reply streams, the view renders it every 50ms and `ReplyTextPacer`
 reveals a fifth of the backlog per render, ending on a word, so provider bursts
 read as typing. The first text renders at full opacity with an 80ms lift; it

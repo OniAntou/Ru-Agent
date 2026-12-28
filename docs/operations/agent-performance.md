@@ -37,6 +37,18 @@ The desktop client measures the user-visible half in its own
 | `ru.gui.turn.first_delta_to_text` | First accepted delta to non-whitespace streaming text handed to the reply renderer |
 | `ru.gui.turn.submit_to_first_text` | Send action to non-whitespace streaming assistant text handed to the reply renderer (client-side time to first visible token) |
 
+UI-thread render and resize timings join the same meter, also untagged and
+content-free. They end when the handler returns; the XAML layout pass it
+invalidates runs after the sample.
+
+| Histogram | What is measured |
+| --- | --- |
+| `ru.gui.markdown.parse` | Markdown source parsing and block render keys for one render |
+| `ru.gui.markdown.build` | Applying a rendered Markdown plan to the visible text tree on the UI thread |
+| `ru.gui.markdown.decorations` | Redrawing inline-code chips and quote bars after a layout pass |
+| `ru.gui.chat.root_resize` | One root/window size change through the chat input-width and composer-placement handler |
+| `ru.gui.chat.width_preview` | One conversation-width drag preview over on-screen rows, composer and the rail |
+
 Each completed turn also appends one fixed numeric line to `gui-trace.jsonl`
 under the GUI log root (`[ttft] submit_to_first_text_ms=... accepted_ms=...
 accepted_to_delta_ms=... delta_to_text_ms=...`). Missing stages read `na`; no

@@ -33,6 +33,7 @@ namespace RuApp.Controls
         private readonly Canvas _quoteBars = new() { IsHitTestVisible = false };
         private readonly Grid _surface = new();
         private readonly List<(FrameworkElement Element, double Inset)> _embeddedBlocks = [];
+        private readonly MarkdownRenderGate _renderGate = new();
 
         public static readonly DependencyProperty MarkdownTextProperty =
             DependencyProperty.Register(
@@ -152,6 +153,17 @@ namespace RuApp.Controls
                 _richTextBlock.Foreground = Foreground;
             });
             RegisterPropertyChangedCallback(Control.FontSizeProperty, (_, _) => RenderMarkdown());
+            RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) =>
+            {
+                if (_renderGate.Resume(Visibility == Visibility.Visible))
+                {
+                    // A collapsed reply accepted text without rendering it. Catch up
+                    // from the current text now; the arrival lift already belonged to
+                    // the hidden first render, so a reveal must not replay it.
+                    RenderMarkdown(suppressArrival: true);
+                    QueueQuoteBars();
+                }
+            });
             _surface.Children.Add(_quoteBars);
             _surface.Children.Add(_richTextBlock);
             Content = _surface;
@@ -198,8 +210,14 @@ namespace RuApp.Controls
         /// </summary>
         private static double LineHeightFor(double bodySize) => Math.Round(bodySize * 1.57);
 
-        private void RenderMarkdown()
+        private void RenderMarkdown(bool suppressArrival = false)
         {
+            if (!_renderGate.Request(Visibility == Visibility.Visible))
+            {
+                // Collapsed: the request is remembered and the catch-up runs on reveal.
+                return;
+            }
+
             string source = MarkdownRenderPlan.PrepareSource(MarkdownText ?? string.Empty);
             double bodySize = FontSize > 0 ? FontSize : 14;
 
@@ -218,7 +236,7 @@ namespace RuApp.Controls
             _lastRenderedText = source;
             _lastRenderedSize = bodySize;
 
-            if (wasEmpty && source.Length > 0 && IsStreaming)
+            if (wasEmpty && source.Length > 0 && IsStreaming && !suppressArrival)
             {
                 PlayArrival();
             }

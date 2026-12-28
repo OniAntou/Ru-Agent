@@ -77,14 +77,17 @@ internal sealed class AgentTurnTiming
 internal static class AgentTurnTimingMetrics
 {
     internal const string MeterName = "RuAgent.Gui.Performance";
-    private static readonly Meter Meter = new(MeterName);
-    private static readonly Histogram<double> SubmitToAccepted = Meter.CreateHistogram<double>(
+
+    /// <summary>The one GUI meter shared by turn, render and resize timings.</summary>
+    internal static Meter PerformanceMeter { get; } = new(MeterName);
+
+    private static readonly Histogram<double> SubmitToAccepted = PerformanceMeter.CreateHistogram<double>(
         "ru.gui.turn.submit_to_accepted", "ms", "Submit action to accepted run response handled by the view.");
-    private static readonly Histogram<double> AcceptedToFirstDelta = Meter.CreateHistogram<double>(
+    private static readonly Histogram<double> AcceptedToFirstDelta = PerformanceMeter.CreateHistogram<double>(
         "ru.gui.turn.accepted_to_first_delta", "ms", "Accepted run to first non-whitespace assistant text delta accepted by the view.");
-    private static readonly Histogram<double> FirstDeltaToText = Meter.CreateHistogram<double>(
+    private static readonly Histogram<double> FirstDeltaToText = PerformanceMeter.CreateHistogram<double>(
         "ru.gui.turn.first_delta_to_text", "ms", "First accepted assistant delta to non-whitespace streaming text handed to the renderer.");
-    private static readonly Histogram<double> SubmitToFirstText = Meter.CreateHistogram<double>(
+    private static readonly Histogram<double> SubmitToFirstText = PerformanceMeter.CreateHistogram<double>(
         "ru.gui.turn.submit_to_first_text", "ms", "Submit action to non-whitespace streaming assistant text handed to the renderer.");
 
     internal static void Record(AgentTurnTimingSample sample)

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
 using Microsoft.UI.Xaml;
@@ -15,8 +16,11 @@ public sealed partial class MarkdownBlock
 
     private void UpdateRenderedBlocks(string source, double bodySize)
     {
+        long startedAt = Stopwatch.GetTimestamp();
         var document = MarkdownEngine.Parse(source);
         var keys = MarkdownRenderPlan.Keys(document, source);
+        Services.GuiRenderTiming.RecordMarkdownParse(Stopwatch.GetElapsedTime(startedAt));
+        long buildStartedAt = Stopwatch.GetTimestamp();
         bool sameSize = Math.Abs(bodySize - _lastRenderedSize) < 0.01;
         int retained = sameSize
             ? MarkdownRenderPlan.RetainedPrefix(_renderedBlocks.Select(row => row.Key).ToArray(), keys) : 0;
@@ -77,6 +81,7 @@ public sealed partial class MarkdownBlock
         }
         _embeddedBlocks.Clear();
         foreach (var row in _renderedBlocks) _embeddedBlocks.AddRange(row.Embedded);
+        Services.GuiRenderTiming.RecordMarkdownBuild(Stopwatch.GetElapsedTime(buildStartedAt));
         QueueQuoteBars();
     }
 

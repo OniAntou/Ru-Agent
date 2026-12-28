@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
@@ -33,32 +34,40 @@ public sealed partial class MarkdownBlock
     {
         // Not laid out yet: stay subscribed for the pass that does it.
         if (_richTextBlock.ActualWidth <= 0) return;
-        _richTextBlock.LayoutUpdated -= DrawQuoteBars;
-        _quoteBarsQueued = false;
-        _quoteBars.Children.Clear();
-        if (Application.Current?.Resources.TryGetValue("RuInlineCodeBrush", out object? chipValue) == true
-            && chipValue is Brush chipBrush)
+        long startedAt = Stopwatch.GetTimestamp();
+        try
         {
-            Application.Current.Resources.TryGetValue("RuInlineCodeEdgeBrush", out object? edgeValue);
-            DrawCodeChips(chipBrush, edgeValue as Brush);
-        }
+            _richTextBlock.LayoutUpdated -= DrawQuoteBars;
+            _quoteBarsQueued = false;
+            _quoteBars.Children.Clear();
+            if (Application.Current?.Resources.TryGetValue("RuInlineCodeBrush", out object? chipValue) == true
+                && chipValue is Brush chipBrush)
+            {
+                Application.Current.Resources.TryGetValue("RuInlineCodeEdgeBrush", out object? edgeValue);
+                DrawCodeChips(chipBrush, edgeValue as Brush);
+            }
 
-        if (Application.Current?.Resources.TryGetValue("RuLineBrush", out object? value) != true
-            || value is not Brush brush)
-        {
-            return;
-        }
+            if (Application.Current?.Resources.TryGetValue("RuLineBrush", out object? value) != true
+                || value is not Brush brush)
+            {
+                return;
+            }
 
-        foreach (var quote in _renderedBlocks.SelectMany(row => row.Quotes))
+            foreach (var quote in _renderedBlocks.SelectMany(row => row.Quotes))
+            {
+                var first = quote.First.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+                var last = quote.Last.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+                double height = last.Y + last.Height - first.Y;
+                if (height <= 0) continue;
+                var bar = new Rectangle { Width = 2, Height = height, Fill = brush };
+                Canvas.SetLeft(bar, quote.Left);
+                Canvas.SetTop(bar, first.Y);
+                _quoteBars.Children.Add(bar);
+            }
+        }
+        finally
         {
-            var first = quote.First.ContentStart.GetCharacterRect(LogicalDirection.Forward);
-            var last = quote.Last.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
-            double height = last.Y + last.Height - first.Y;
-            if (height <= 0) continue;
-            var bar = new Rectangle { Width = 2, Height = height, Fill = brush };
-            Canvas.SetLeft(bar, quote.Left);
-            Canvas.SetTop(bar, first.Y);
-            _quoteBars.Children.Add(bar);
+            Services.GuiRenderTiming.RecordMarkdownDecorations(Stopwatch.GetElapsedTime(startedAt));
         }
     }
 }

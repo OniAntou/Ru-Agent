@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -255,8 +256,16 @@ namespace RuApp.Views
 
         private void OnRootGridSizeChanged(object sender, SizeChangedEventArgs e)
         {
-            ApplyInputWidth();
-            ApplyComposerPlacement();
+            long startedAt = Stopwatch.GetTimestamp();
+            try
+            {
+                ApplyInputWidth();
+                ApplyComposerPlacement();
+            }
+            finally
+            {
+                GuiRenderTiming.RecordRootResize(Stopwatch.GetElapsedTime(startedAt));
+            }
         }
 
         private void OnChatViewLoaded(object sender, RoutedEventArgs e)

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -71,11 +72,19 @@ public sealed partial class ChatView
     /// </summary>
     private void ApplyConversationWidthPreview()
     {
-        var width = _conversationWidth?.ContentWidth ?? ConversationWidthState.DefaultWidth;
-        UpdateConversationWidthLayerBounds(width);
-        LayoutRealizedMessageColumns(onScreenOnly: true);
-        ApplyComposerWidth();
-        UpdateMessageRailVisibility();
+        long startedAt = Stopwatch.GetTimestamp();
+        try
+        {
+            var width = _conversationWidth?.ContentWidth ?? ConversationWidthState.DefaultWidth;
+            UpdateConversationWidthLayerBounds(width);
+            LayoutRealizedMessageColumns(onScreenOnly: true);
+            ApplyComposerWidth();
+            UpdateMessageRailVisibility();
+        }
+        finally
+        {
+            GuiRenderTiming.RecordWidthPreview(Stopwatch.GetElapsedTime(startedAt));
+        }
     }
 
     private void QueueConversationWidthPreview()

@@ -6,15 +6,14 @@ namespace RuApp.Services;
 /// </summary>
 public static class AgentActivityPalette
 {
-    public const double BeamRadius = 0.35;
-    public const double TintBlend = 0.85;
+    public const double BeamRadius = 0.40;
+    public const double TintBlend = 0.80;
 
     public static Windows.UI.Color SampleSidebarAuroraColor(double u, double center, Windows.UI.Color baseColor)
     {
         var wave = SampleAuroraColor(u, center, baseColor);
-        // The bright activity palette needs less tint over the light sidebar;
-        // its pale peak must not wash dark session names into the background.
-        return baseColor.R + baseColor.G + baseColor.B < 384 ? LerpColor(baseColor, wave, 0.4) : wave;
+        // Keep the sidebar wave gentle over light backgrounds so dark session names stay crisp.
+        return baseColor.R + baseColor.G + baseColor.B < 384 ? LerpColor(baseColor, wave, 0.5) : wave;
     }
 
     public static Windows.UI.Color SampleAuroraColor(double u, double center, Windows.UI.Color baseColor)
@@ -28,27 +27,20 @@ public static class AgentActivityPalette
         // Smooth bell-shaped intensity around the beam center
         double intensity = (1.0 - Math.Cos((1.0 - dist / BeamRadius) * Math.PI)) / 2.0;
 
-        // Subtle Cyan-Violet Aurora palette:
-        // Leading edge: soft ethereal cyan (#38BDF8)
-        // Trailing edge: soft elegant indigo/violet (#818CF8)
-        // Peak core: soft bright luminous shimmer (#E0F2FE)
-        var cCyan = Windows.UI.Color.FromArgb(255, 56, 189, 248);
-        var cViolet = Windows.UI.Color.FromArgb(255, 129, 140, 248);
-        var cGlow = Windows.UI.Color.FromArgb(255, 224, 242, 254);
+        // Calm Silver palette, adapted to theme luminance:
+        // Dark theme (light ink): soft silver halo (#CBD5E1) -> luminous white peak (#F8FAFC)
+        // Light theme (dark ink): cool slate halo (#475569) -> crisp ink peak (#0F172A)
+        bool isDarkInk = baseColor.R + baseColor.G + baseColor.B < 384;
+        var edge = isDarkInk
+            ? Windows.UI.Color.FromArgb(255, 71, 85, 105)
+            : Windows.UI.Color.FromArgb(255, 203, 213, 225);
+        var peak = isDarkInk
+            ? Windows.UI.Color.FromArgb(255, 15, 23, 42)
+            : Windows.UI.Color.FromArgb(255, 248, 250, 252);
 
-        Windows.UI.Color auroraTint;
-        if (u < center)
-        {
-            double t = (center - u) / BeamRadius;
-            auroraTint = LerpColor(cGlow, cCyan, t);
-        }
-        else
-        {
-            double t = (u - center) / BeamRadius;
-            auroraTint = LerpColor(cGlow, cViolet, t);
-        }
-
-        return LerpColor(baseColor, auroraTint, intensity * TintBlend);
+        double t = dist / BeamRadius;
+        var tint = LerpColor(peak, edge, t);
+        return LerpColor(baseColor, tint, intensity * TintBlend);
     }
 
     public static Windows.UI.Color LerpColor(Windows.UI.Color from, Windows.UI.Color to, double progress)

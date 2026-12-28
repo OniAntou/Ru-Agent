@@ -9,20 +9,20 @@ public sealed class AgentShimmerPlanTests
     public void Period_and_beam_geometry_match_the_existing_shimmer()
     {
         Assert.Equal(UiTiming.ActivityWavePeriodSeconds, AgentShimmerPlan.Period.TotalSeconds, 6);
-        Assert.Equal(0.65, AgentShimmerPlan.Period.TotalSeconds, 6);
-        Assert.Equal(0.35, AgentShimmerPlan.BeamRadius, 6);
+        Assert.Equal(1.8, AgentShimmerPlan.Period.TotalSeconds, 6);
+        Assert.Equal(0.40, AgentShimmerPlan.BeamRadius, 6);
 
         var start = AgentShimmerPlan.GradientVector(0, 1, relative: true);
-        Assert.Equal(-1.2f, start.StartX, 4);
-        Assert.Equal(0.5f, start.EndX, 4);
+        Assert.Equal(-1.25f, start.StartX, 4);
+        Assert.Equal(0.45f, start.EndX, 4);
         Assert.Equal(0.5f, start.Y, 4);
 
         var end = AgentShimmerPlan.GradientVector(1, 1, relative: true);
-        Assert.Equal(0.5f, end.StartX, 4);
-        Assert.Equal(2.2f, end.EndX, 4);
+        Assert.Equal(0.45f, end.StartX, 4);
+        Assert.Equal(2.15f, end.EndX, 4);
 
-        // The fixed thinking-layer span still yields the same pixel beam width.
-        Assert.Equal(252.0, AgentShimmerPlan.BeamWidth(AgentShimmerPlan.ThinkingSweepSpan), 6);
+        // The fixed thinking-layer span yields the beam width from BeamRadius.
+        Assert.Equal(288.0, AgentShimmerPlan.BeamWidth(AgentShimmerPlan.ThinkingSweepSpan), 6);
     }
 
     [Fact]

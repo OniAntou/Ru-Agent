@@ -54,7 +54,7 @@ public static class UiTiming
     public static readonly TimeSpan DiagnosticFilterDebounce = TimeSpan.FromMilliseconds(250);
 
     public static readonly TimeSpan ChatFlash = TimeSpan.FromMilliseconds(120);
-    public const double ActivityWavePeriodSeconds = 0.65;
+    public const double ActivityWavePeriodSeconds = 1.8;
 
     /// <summary>
     /// Interval between streaming text renders. Every render re-parses the growing

@@ -88,24 +88,17 @@ public partial class ChatMessageItem
         RuApp.Services.AgentActivitySummaryProjection.ForSteps(ProcessSteps, IsStreaming);
 
     /// <summary>
-    /// The live reasoning line while the turn works; once it ends, the recap of its work
-    /// ("Read 5 files, searched 3 times and edited 2 files"). No step count: the recap
-    /// already says what was done, and the number only added noise to the line.
+    /// The live phase detail (or thinking line) while the turn works. Once finished,
+    /// the header shows only "Worked for X" — and mentions a count only if steps failed.
     /// </summary>
     public string ProcessMeta
     {
         get
         {
             if (!ShowProcessHeader) return string.Empty;
+            if (IsStreaming) return RuApp.Services.AgentActivitySummaryProjection.LivePhase(ProcessSteps).Detail;
             var summary = ProcessSummary;
-            // A live thinking step keeps its reasoning line in the header's tail: the
-            // collapsed turn then reads "Thinking · <first line>", like the row does.
-            if (IsStreaming) return summary.LiveDetail;
-            // Name how many steps failed so the reader can find their red rows. The
-            // shared summary line keeps its normal tone while the turn still answered.
-            if (summary.Failed == 0) return summary.Recap;
-            var failed = $"{summary.Failed} failed";
-            return summary.Recap.Length == 0 ? failed : $"{summary.Recap} · {failed}";
+            return summary.Failed == 0 ? string.Empty : $"{summary.Failed} failed";
         }
     }
 
@@ -141,8 +134,8 @@ public partial class ChatMessageItem
         get
         {
             if (!ShowProcessHeader) return string.Empty;
-            // Live: the step in progress as its row says it, so the line moves with the run.
-            if (IsStreaming) return ProcessSummary.Title;
+            // Live: natural phase derived from the turn's step history.
+            if (IsStreaming) return RuApp.Services.AgentActivitySummaryProjection.LivePhase(ProcessSteps).Title;
             var duration = Duration;
             if (IsError)
             {

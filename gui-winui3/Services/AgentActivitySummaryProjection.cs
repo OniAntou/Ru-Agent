@@ -140,6 +140,60 @@ internal static class AgentActivitySummaryProjection
             ? $"{verb} for {subject}{end}" : $"{verb} {subject}{end}";
     }
 
+    /// <summary>
+    /// High-level phase title and optional live detail for a running turn header,
+    /// inferred from the turn's step history so transitions between tool calls never
+    /// flash back to a blank "Working…" label.
+    /// </summary>
+    internal static (string Title, string Detail) LivePhase(IEnumerable<AgentActivityItem> steps)
+    {
+        bool hasExplore = false, hasEdit = false, hasCommand = false;
+        AgentActivityItem? current = null;
+        foreach (var item in steps)
+        {
+            if (item.Kind is AgentActivityKind.Narration or AgentActivityKind.Steer) continue;
+            if (item.IsRunning || item.IsWaiting) current = item;
+            switch (item.Kind)
+            {
+                case AgentActivityKind.Analyze or AgentActivityKind.Explore or AgentActivityKind.Search:
+                    hasExplore = true;
+                    break;
+                case AgentActivityKind.Edit:
+                    hasEdit = true;
+                    break;
+                case AgentActivityKind.Terminal:
+                    hasCommand = true;
+                    break;
+            }
+        }
+
+        if (current is null)
+        {
+            if (hasEdit && hasCommand) return ("Refining changes…", string.Empty);
+            if (hasEdit) return ("Updating files…", string.Empty);
+            if (hasExplore) return ("Exploring codebase…", string.Empty);
+            return (WorkingTitle, string.Empty);
+        }
+
+        if (current.IsWaiting) return (current.RowVerb, string.Empty);
+        if (current.Kind == AgentActivityKind.Thinking)
+            return (current.HasThinkingPreview ? "Thinking" : "Thinking…", current.ThinkingPreview ?? string.Empty);
+
+        var detail = Shorten(current.RowSubject);
+        return current.Kind switch
+        {
+            AgentActivityKind.Analyze or AgentActivityKind.Explore or AgentActivityKind.Search
+                => (hasEdit ? "Checking changes" : "Exploring codebase", detail),
+            AgentActivityKind.Edit
+                => ("Updating files", detail),
+            AgentActivityKind.Terminal
+                => (hasEdit ? "Running checks" : "Running command", detail),
+            AgentActivityKind.Web
+                => ("Checking the web", detail),
+            _ => (LiveTitle(current), string.Empty),
+        };
+    }
+
     /// <summary>"A", "A and b", "A, b and c", or "A, b, c and more" past three kinds of work.</summary>
     internal static string Recap(IReadOnlyList<string> phrases)
     {

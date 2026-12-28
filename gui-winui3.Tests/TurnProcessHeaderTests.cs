@@ -26,8 +26,8 @@ public sealed class TurnProcessHeaderTests
         Assert.True(message.ShowProcessHeader);
         Assert.StartsWith("Worked for 1m ", message.ProcessHeader);
         Assert.Contains("s", message.ProcessHeader);
-        // A finished turn recaps its work, with no step count after it.
-        Assert.Equal("Listed files", message.ProcessMeta);
+        // A finished turn shows only "Worked for X" with no recap tail.
+        Assert.Equal(string.Empty, message.ProcessMeta);
         Assert.Equal("\uE8A5", message.ProcessGlyph);
         Assert.False(message.ProcessIsFailed);
     }
@@ -93,7 +93,7 @@ public sealed class TurnProcessHeaderTests
         Assert.StartsWith("Worked for", message.ProcessHeader);
         Assert.False(message.IsError);
         Assert.True(message.ProcessIsFailed);
-        Assert.EndsWith(" · 1 failed", message.ProcessMeta, StringComparison.Ordinal);
+        Assert.Equal("1 failed", message.ProcessMeta);
     }
 
     [Fact]

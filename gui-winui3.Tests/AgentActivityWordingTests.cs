@@ -21,7 +21,8 @@ public sealed class AgentActivityWordingTests
             Role = "assistant", IsStreaming = true, CompactAgentActivity = true,
             AgentActivities = new ObservableCollection<AgentActivityItem> { command },
         };
-        Assert.Equal("Running dotnet test…", message.ProcessHeader);
+        Assert.Equal("Running command", message.ProcessHeader);
+        Assert.Equal("dotnet test", message.ProcessMeta);
         var raised = new List<string?>();
         message.PropertyChanged += (_, args) => raised.Add(args.PropertyName);
 
@@ -30,11 +31,10 @@ public sealed class AgentActivityWordingTests
 
         Assert.Contains(nameof(ChatMessageItem.ProcessHeader), raised);
         Assert.Equal("Working…", message.ProcessHeader);
-        // The header line carries no step count; a running turn shows only its live line.
         Assert.Equal(string.Empty, message.ProcessMeta);
 
         message.IsStreaming = false;
-        Assert.Equal("Ran 1 command", message.ProcessMeta);
+        Assert.Equal(string.Empty, message.ProcessMeta);
     }
 
     [Fact]

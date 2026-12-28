@@ -2108,7 +2108,7 @@
                                                 <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
                                             </Style>
                                         </Flyout.FlyoutPresenterStyle>
-                                        <StackPanel x:Name="ContextPanelContent" Spacing="10" Width="278">
+                                        <StackPanel x:Name="ContextPanelContent" Spacing="8" Width="278">
                                             <StackPanel.Resources>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />

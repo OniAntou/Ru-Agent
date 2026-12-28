@@ -350,10 +350,12 @@ namespace RuApp.Controls
             CacheReadValueText.Text = summary.CacheReadComplete ? ModelContextSpecs.FormatTokens(summary.CacheRead) : "—";
             CacheWriteValueText.Text = summary.CacheWriteComplete ? ModelContextSpecs.FormatTokens(summary.CacheWrite) : "—";
 
-            InputShareText.Text = FormatShare(shares[0]);
-            OutputShareText.Text = FormatShare(shares[1]);
-            CacheReadShareText.Text = FormatShare(shares[2]);
-            CacheWriteShareText.Text = FormatShare(shares[3]);
+            static string? ShareTip(string name, double share) =>
+                share > 0 ? $"{name}: {FormatShare(share)} of total tokens" : null;
+            ToolTipService.SetToolTip(InputLegendItem, ShareTip("Input", shares[0]));
+            ToolTipService.SetToolTip(OutputLegendItem, ShareTip("Output", shares[1]));
+            ToolTipService.SetToolTip(CacheReadLegendItem, ShareTip("Cache read", shares[2]));
+            ToolTipService.SetToolTip(CacheWriteLegendItem, ShareTip("Cache write", shares[3]));
 
             // Cache parts appear only when something was read or written.
             CacheReadLegendItem.Visibility = summary.CacheRead > 0 ? Visibility.Visible : Visibility.Collapsed;

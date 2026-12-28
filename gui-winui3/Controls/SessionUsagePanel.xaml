@@ -25,7 +25,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Padding="24,24,64,0" Spacing="2">
+        <StackPanel Padding="24,20,64,0" Spacing="2">
             <TextBlock x:Name="SessionTitleText"
                        FontFamily="{StaticResource RuUiFontFamily}"
                        FontSize="{StaticResource RuFontSize19}"
@@ -44,13 +44,13 @@
         </StackPanel>
 
         <ScrollViewer Grid.Row="1"
-                      Padding="24,24,24,24"
+                      Padding="24,18,24,20"
                       MaxHeight="440"
                       HorizontalScrollBarVisibility="Disabled"
                       HorizontalScrollMode="Disabled"
                       VerticalScrollBarVisibility="Auto"
                       VerticalScrollMode="Auto">
-            <StackPanel x:Name="BodyPanel" Spacing="24">
+            <StackPanel x:Name="BodyPanel" Spacing="18">
                 <StackPanel x:Name="LoadingPanel"
                             Orientation="Horizontal"
                             Spacing="8"
@@ -75,8 +75,8 @@
                                    Foreground="{StaticResource RuMutedBrush}" />
                         <TextBlock x:Name="CostValueText"
                                    Text="—"
-                                   FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="{StaticResource RuFontSize28}"
+                                   FontFamily="{StaticResource RuMonoFontFamily}"
+                                   FontSize="{StaticResource RuFontSize22}"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource RuInkBrush}" />
                         <TextBlock x:Name="CostCoverageText"
@@ -93,8 +93,8 @@
                                    Foreground="{StaticResource RuMutedBrush}" />
                         <TextBlock x:Name="BilledValueText"
                                    Text="—"
-                                   FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="{StaticResource RuFontSize28}"
+                                   FontFamily="{StaticResource RuMonoFontFamily}"
+                                   FontSize="{StaticResource RuFontSize22}"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource RuInkBrush}" />
                     </StackPanel>
@@ -105,8 +105,8 @@
                                    Foreground="{StaticResource RuMutedBrush}" />
                         <TextBlock x:Name="CacheHitValueText"
                                    Text="—"
-                                   FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="{StaticResource RuFontSize28}"
+                                   FontFamily="{StaticResource RuMonoFontFamily}"
+                                   FontSize="{StaticResource RuFontSize22}"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource RuInkBrush}" />
                         <TextBlock x:Name="CacheHitNoteText"
@@ -120,45 +120,43 @@
 
                 <!-- Where the tokens went: one bar, then the same parts as an aligned
                      list. Segments are sized by measured share; an unmeasured part draws nothing. -->
-                <StackPanel Spacing="4">
-                    <Grid x:Name="ShareBarGrid" Height="6" Margin="0,0,0,8" ColumnDefinitions="*,*,*,*"
+                <StackPanel Spacing="10">
+                    <Grid x:Name="ShareBarGrid" Height="6" CornerRadius="3" ColumnDefinitions="*,*,*,*"
                           Background="{StaticResource RuCanvasBrush}">
                         <Border x:Name="InputShareBar" Grid.Column="0" Background="{StaticResource RuAccentBrush}" />
                         <Border x:Name="OutputShareBar" Grid.Column="1" Background="{StaticResource RuVioletBrush}" />
                         <Border x:Name="CacheReadShareBar" Grid.Column="2" Background="{StaticResource RuInfoBrush}" />
                         <Border x:Name="CacheWriteShareBar" Grid.Column="3" Background="{StaticResource RuPinkBrush}" />
                     </Grid>
-                    <Grid x:Name="InputLegendItem" ColumnDefinitions="*,72,56" ColumnSpacing="12">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Border Width="7" Height="7" Background="{StaticResource RuAccentBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="Input" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuInkBrush}" />
-                        </StackPanel>
-                        <TextBlock x:Name="InputValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuInkBrush}" />
-                        <TextBlock x:Name="InputShareText" Grid.Column="2" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuMutedBrush}" />
-                    </Grid>
-                    <Grid x:Name="OutputLegendItem" ColumnDefinitions="*,72,56" ColumnSpacing="12">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Border Width="7" Height="7" Background="{StaticResource RuVioletBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="Output" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuInkBrush}" />
-                        </StackPanel>
-                        <TextBlock x:Name="OutputValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuInkBrush}" />
-                        <TextBlock x:Name="OutputShareText" Grid.Column="2" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuMutedBrush}" />
-                    </Grid>
-                    <Grid x:Name="CacheReadLegendItem" ColumnDefinitions="*,72,56" ColumnSpacing="12">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Border Width="7" Height="7" Background="{StaticResource RuInfoBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="Cache read" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuInkBrush}" />
-                        </StackPanel>
-                        <TextBlock x:Name="CacheReadValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuInkBrush}" />
-                        <TextBlock x:Name="CacheReadShareText" Grid.Column="2" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuMutedBrush}" />
-                    </Grid>
-                    <Grid x:Name="CacheWriteLegendItem" ColumnDefinitions="*,72,56" ColumnSpacing="12">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Border Width="7" Height="7" Background="{StaticResource RuPinkBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="Cache write" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuInkBrush}" />
-                        </StackPanel>
-                        <TextBlock x:Name="CacheWriteValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuInkBrush}" />
-                        <TextBlock x:Name="CacheWriteShareText" Grid.Column="2" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12_5}" Foreground="{StaticResource RuMutedBrush}" />
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="24" RowSpacing="6">
+                        <Grid x:Name="InputLegendItem" Grid.Row="0" Grid.Column="0" Background="Transparent" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Width="6" Height="6" CornerRadius="3" Background="{StaticResource RuAccentBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="Input" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="InputValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuInkBrush}" />
+                        </Grid>
+                        <Grid x:Name="OutputLegendItem" Grid.Row="0" Grid.Column="1" Background="Transparent" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Width="6" Height="6" CornerRadius="3" Background="{StaticResource RuVioletBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="Output" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="OutputValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuInkBrush}" />
+                        </Grid>
+                        <Grid x:Name="CacheReadLegendItem" Grid.Row="1" Grid.Column="0" Background="Transparent" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Width="6" Height="6" CornerRadius="3" Background="{StaticResource RuInfoBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="Cache read" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="CacheReadValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuInkBrush}" />
+                        </Grid>
+                        <Grid x:Name="CacheWriteLegendItem" Grid.Row="1" Grid.Column="1" Background="Transparent" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Width="6" Height="6" CornerRadius="3" Background="{StaticResource RuPinkBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="Cache write" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="CacheWriteValueText" Grid.Column="1" HorizontalAlignment="Right" FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuInkBrush}" />
+                        </Grid>
                     </Grid>
                 </StackPanel>
 

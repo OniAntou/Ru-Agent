@@ -2101,15 +2101,15 @@
                                                 <Setter Property="BorderBrush" Value="{StaticResource RuHairlineBrush}" />
                                                 <Setter Property="BorderThickness" Value="1" />
                                                 <Setter Property="CornerRadius" Value="{StaticResource AppFlyoutCornerRadius}" />
-                                                <Setter Property="Padding" Value="14,12" />
-                                                <Setter Property="Width" Value="280" />
-                                                <Setter Property="MinWidth" Value="280" />
-                                                <Setter Property="MaxWidth" Value="280" />
+                                                <Setter Property="Padding" Value="12,11" />
+                                                <Setter Property="Width" Value="304" />
+                                                <Setter Property="MinWidth" Value="304" />
+                                                <Setter Property="MaxWidth" Value="304" />
                                                 <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
                                                 <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
                                             </Style>
                                         </Flyout.FlyoutPresenterStyle>
-                                        <StackPanel x:Name="ContextPanelContent" Spacing="10" Width="250">
+                                        <StackPanel x:Name="ContextPanelContent" Spacing="10" Width="278">
                                             <StackPanel.Resources>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
@@ -2143,24 +2143,31 @@
                                                     </Grid>
                                                 </Border>
                                             </Grid>
-                                            <StackPanel Orientation="Horizontal" Spacing="14">
-                                                <StackPanel x:Name="ContextBaseRow" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                                                    <Border Width="7" Height="7" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <StackPanel.Resources>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
+                                                        <Setter Property="FontSize" Value="{StaticResource RuFontSize11}" />
+                                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                                    </Style>
+                                                </StackPanel.Resources>
+                                                <StackPanel x:Name="ContextBaseRow" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
+                                                    <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
                                                     <TextBlock Text="Base" Foreground="{StaticResource RuMutedBrush}" />
                                                     <TextBlock x:Name="ContextBaseLabel" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                 </StackPanel>
-                                                <StackPanel x:Name="ContextSystemRow" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                                                    <Border Width="7" Height="7" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
+                                                <StackPanel x:Name="ContextSystemRow" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
+                                                    <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
                                                     <TextBlock Text="Sys" Foreground="{StaticResource RuMutedBrush}" />
                                                     <TextBlock x:Name="ContextSystemLabel" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                 </StackPanel>
-                                                <StackPanel x:Name="ContextToolsRow" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                                                    <Border Width="7" Height="7" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuVioletBrush}" VerticalAlignment="Center" />
+                                                <StackPanel x:Name="ContextToolsRow" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
+                                                    <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuVioletBrush}" VerticalAlignment="Center" />
                                                     <TextBlock Text="Tools" Foreground="{StaticResource RuMutedBrush}" />
                                                     <TextBlock x:Name="ContextToolsLabel" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                 </StackPanel>
-                                                <StackPanel x:Name="ContextMessagesRow" Orientation="Horizontal" Spacing="6">
-                                                    <Border Width="7" Height="7" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuInfoBrush}" VerticalAlignment="Center" />
+                                                <StackPanel x:Name="ContextMessagesRow" Orientation="Horizontal" Spacing="4">
+                                                    <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuInfoBrush}" VerticalAlignment="Center" />
                                                     <TextBlock x:Name="ContextMessagesCaption" Text="Messages" Foreground="{StaticResource RuMutedBrush}" />
                                                     <TextBlock x:Name="ContextMessagesLabel" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                 </StackPanel>

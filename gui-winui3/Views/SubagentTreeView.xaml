@@ -369,15 +369,15 @@
                                                     <Setter Property="BorderBrush" Value="{StaticResource RuHairlineBrush}" />
                                                     <Setter Property="BorderThickness" Value="1" />
                                                     <Setter Property="CornerRadius" Value="{StaticResource AppFlyoutCornerRadius}" />
-                                                    <Setter Property="Padding" Value="14,12" />
-                                                    <Setter Property="Width" Value="280" />
-                                                    <Setter Property="MinWidth" Value="280" />
-                                                    <Setter Property="MaxWidth" Value="280" />
+                                                    <Setter Property="Padding" Value="12,11" />
+                                                    <Setter Property="Width" Value="304" />
+                                                    <Setter Property="MinWidth" Value="304" />
+                                                    <Setter Property="MaxWidth" Value="304" />
                                                     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
                                                     <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
                                                 </Style>
                                             </Flyout.FlyoutPresenterStyle>
-                                            <StackPanel Spacing="10" Width="250">
+                                            <StackPanel Spacing="10" Width="278">
                                                 <StackPanel.Resources>
                                                     <Style TargetType="TextBlock">
                                                         <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
@@ -403,19 +403,26 @@
                                                         </Grid>
                                                     </Border>
                                                 </Grid>
-                                                <StackPanel x:Name="SubagentContextBreakdownRow" Orientation="Horizontal" Spacing="14" Visibility="Collapsed">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <Border Width="7" Height="7" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
+                                                <StackPanel x:Name="SubagentContextBreakdownRow" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
+                                                    <StackPanel.Resources>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="FontFamily" Value="{StaticResource RuUiFontFamily}" />
+                                                            <Setter Property="FontSize" Value="{StaticResource RuFontSize11}" />
+                                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                                        </Style>
+                                                    </StackPanel.Resources>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
                                                         <TextBlock Text="Sys" Foreground="{StaticResource RuMutedBrush}" />
                                                         <TextBlock x:Name="SubagentContextSystem" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                     </StackPanel>
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <Border Width="7" Height="7" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuVioletBrush}" VerticalAlignment="Center" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuVioletBrush}" VerticalAlignment="Center" />
                                                         <TextBlock Text="Tools" Foreground="{StaticResource RuMutedBrush}" />
                                                         <TextBlock x:Name="SubagentContextTools" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                     </StackPanel>
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <Border Width="7" Height="7" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuInfoBrush}" VerticalAlignment="Center" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuInfoBrush}" VerticalAlignment="Center" />
                                                         <TextBlock Text="Msg" Foreground="{StaticResource RuMutedBrush}" />
                                                         <TextBlock x:Name="SubagentContextMessages" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                     </StackPanel>

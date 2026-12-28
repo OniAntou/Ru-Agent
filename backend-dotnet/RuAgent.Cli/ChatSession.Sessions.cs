@@ -250,6 +250,9 @@ public sealed partial class AgentCommands
             sessionId = string.Empty;
             cmd = cmd with { SessionId = null };
             sessionTitle = null;
+            sessionTitleSource = null;
+            sessionTitleProbeEpoch++;
+            sessionTitleProbeCts?.Cancel();
             runSession.ResetSession();
             ownedRunId = null;
             turn = 0;
@@ -390,6 +393,9 @@ public sealed partial class AgentCommands
             cmd = cmd with { SessionId = targetSessionId, WorkspacePath = canonicalWorkspace,
                 Preset = nextPreset, ConfirmFullAccess = nextPreset == "full_access" };
             sessionTitle = replay.Title;
+            sessionTitleSource = replay.TitleSource;
+            sessionTitleProbeEpoch++;
+            sessionTitleProbeCts?.Cancel();
             runSession.ResetSession();
             sessionTitleProbes = 0;
             turn = 0;

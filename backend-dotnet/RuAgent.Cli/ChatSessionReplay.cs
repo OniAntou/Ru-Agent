@@ -11,7 +11,10 @@ internal sealed record ChatSessionReplayResult(
     int Hidden,
     int Shortened,
     string? Title,
-    string? Error);
+    string? Error)
+{
+    public string? TitleSource { get; init; }
+}
 
 internal static class ChatSessionReplay
 {
@@ -75,7 +78,10 @@ internal static class ChatSessionReplay
             messages.Add(new ChatSessionReplayMessage(role, bounded));
         }
 
-        return new ChatSessionReplayResult(messages.ToImmutable(), hidden, shortened, title, null);
+        return new ChatSessionReplayResult(messages.ToImmutable(), hidden, shortened, title, null)
+        {
+            TitleSource = ReadTitleSource(root),
+        };
     }
 
     private static ChatSessionReplayResult Failed(string error) => new([], 0, 0, null, error);
@@ -92,6 +98,13 @@ internal static class ChatSessionReplay
             ? what + " · send a message or start a new session, then retry"
             : what + " · " + message;
     }
+
+    private static string? ReadTitleSource(JsonElement root) =>
+        root.TryGetProperty("session", out var session)
+        && session.ValueKind == JsonValueKind.Object
+        && session.TryGetProperty("title_source", out var source)
+        && source.ValueKind == JsonValueKind.String
+            ? source.GetString() : null;
 
     private static string? ReadTitle(JsonElement root)
     {

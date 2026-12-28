@@ -66,6 +66,7 @@ public sealed partial class AgentCommands
                 if (replay.Title is not null)
                 {
                     sessionTitle = replay.Title;
+                    sessionTitleSource = replay.TitleSource;
                     // The title probe skips a session whose title is already known, so the
                     // header kept its "session" caption on every reopen without this.
                     if (tgMode) RunOnTgUi(() => tgWindow!.Header.SetTitle(sessionTitle));

@@ -101,6 +101,8 @@ public sealed class ReleasedSchemaMigrationTests
                 FROM workspace_coordinators;
             DROP TABLE workspace_coordinators;
             ALTER TABLE workspace_coordinators_v36 RENAME TO workspace_coordinators;
+            DROP TABLE IF EXISTS agent_ai_summaries;
+            ALTER TABLE business_sessions DROP COLUMN title_source;
             PRAGMA user_version=36;
             PRAGMA foreign_keys=ON;
             """);
@@ -144,6 +146,8 @@ public sealed class ReleasedSchemaMigrationTests
             ALTER TABLE business_session_source_receipts DROP COLUMN source_run_id;
             ALTER TABLE business_session_source_receipts DROP COLUMN source_role;
             ALTER TABLE business_session_messages DROP COLUMN image_attachment_count;
+            DROP TABLE IF EXISTS agent_ai_summaries;
+            ALTER TABLE business_sessions DROP COLUMN title_source;
             PRAGMA user_version=33;
             """);
         Assert.Equal(0L, await fixture.ScalarAsync("SELECT count(*) FROM pragma_table_info('business_session_source_receipts') WHERE name='source_role';"));

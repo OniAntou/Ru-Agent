@@ -171,6 +171,40 @@ namespace RuApp.Services
             }
         }
 
+        /// <summary>Whether new runs generate AI session titles and turn summaries (ADR 0076); null on read failure.</summary>
+        public async Task<bool?> GetAiTitlesAndSummariesEnabledAsync()
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(await _httpClient.GetStringAsync($"{_baseUrl}/settings"));
+                return !document.RootElement.TryGetProperty("ai_titles_and_summaries_enabled", out var value)
+                    || value.ValueKind != JsonValueKind.False;
+            }
+            catch (Exception ex)
+            {
+                LogApiError("GetAiTitlesAndSummariesEnabledAsync", ex);
+                return null;
+            }
+        }
+
+        /// <summary>Saves only the AI titles and turn summaries choice; it applies to new runs (ADR 0076).</summary>
+        public async Task<bool> SaveAiTitlesAndSummariesEnabledAsync(bool enabled)
+        {
+            try
+            {
+                var payload = new System.Text.Json.Nodes.JsonObject { ["ai_titles_and_summaries_enabled"] = enabled };
+                using var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/settings", payload);
+                if (await HasOkEnvelopeAsync(response)) return true;
+                GuiDiagnosticWriter.WriteGuiError("ai_titles_and_summaries_save", await RejectionCodeAsync(response));
+                return false;
+            }
+            catch (Exception ex)
+            {
+                LogApiError("SaveAiTitlesAndSummariesEnabledAsync", ex);
+                return false;
+            }
+        }
+
         /// <summary>Saves only the browser persistent-profile opt-in; it applies to new runs (ADR 0055).</summary>
         public async Task<bool> SaveBrowserProfileAsync(bool enabled)
         {

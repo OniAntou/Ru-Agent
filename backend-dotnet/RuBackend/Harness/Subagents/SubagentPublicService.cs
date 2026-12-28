@@ -176,6 +176,7 @@ public sealed class SubagentPublicService(SqliteSubagentSnapshotReader snapshots
     // consultation nor a compaction checkpoint measures the run's own next-request context.
     private const string AdvisorUsageSafeCode = "advisor_usage";
     private const string CheckpointUsageSafeCode = "checkpoint_usage";
+    private const string AiSummaryUsageSafeCode = "ai_summary_usage";
     private const int MaxUsageReportBytes = 64 * 1024;
 
     /// <summary>The newest own context usage report's payload, in durable event order.</summary>
@@ -186,7 +187,7 @@ public sealed class SubagentPublicService(SqliteSubagentSnapshotReader snapshots
         {
             var evt = envelope.Event;
             if (evt.Kind != "model.usage_recorded" || evt.PayloadId is not { } payloadId) continue;
-            if (evt.SafeCode is AdvisorUsageSafeCode or CheckpointUsageSafeCode) continue;
+            if (evt.SafeCode is AdvisorUsageSafeCode or CheckpointUsageSafeCode or AiSummaryUsageSafeCode) continue;
             latest = payloadId;
         }
         return latest;

@@ -45,6 +45,20 @@ public sealed partial class SettingsApiClient
 
     private readonly HttpClient _httpClient;
     private readonly PublicHostSession _session;
+    private int _lastAiTitlesAndSummariesEnabled = -1;
+
+    /// <summary>
+    /// The AI titles/summaries toggle read on the latest <see cref="GetAsync"/> response;
+    /// null when that response (or a legacy host) omitted the field.
+    /// </summary>
+    public bool? LastAiTitlesAndSummariesEnabled
+    {
+        get
+        {
+            var value = System.Threading.Volatile.Read(ref _lastAiTitlesAndSummariesEnabled);
+            return value < 0 ? null : value == 1;
+        }
+    }
 
     public SettingsApiClient(PublicHostSession session, HttpClient? httpClient = null)
     {
@@ -75,6 +89,13 @@ public sealed partial class SettingsApiClient
         {
             var root = doc.RootElement.Clone();
             EnsureOkEnvelope(root, "settings_read_failed");
+            // Optional host capability read on an already-performed GET (ADR 0076): null when
+            // a host or fixture omits the field, never guessed true.
+            int aiFlag = -1;
+            if (root.TryGetProperty("ai_titles_and_summaries_enabled", out var aiNode)
+                && (aiNode.ValueKind == JsonValueKind.True || aiNode.ValueKind == JsonValueKind.False))
+                aiFlag = aiNode.ValueKind == JsonValueKind.True ? 1 : 0;
+            System.Threading.Volatile.Write(ref _lastAiTitlesAndSummariesEnabled, aiFlag);
             return root;
         }
     }

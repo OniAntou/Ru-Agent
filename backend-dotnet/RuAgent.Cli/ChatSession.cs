@@ -60,6 +60,9 @@ public sealed partial class AgentCommands
         private Subagents.SubagentLiveTracker subagentTracker = default!;
         private ChatModelUsage modelUsage = default!;
         private int sessionTitleProbes = 0;
+        private string? sessionTitleSource = null;
+        private int sessionTitleProbeEpoch = 0;
+        private CancellationTokenSource? sessionTitleProbeCts;
         private ChatRunSession runSession = default!;
         private int turn = 0;
         private int? dispatcherExitCode = null;

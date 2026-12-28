@@ -117,6 +117,8 @@ internal sealed class HarnessStoreTestFixture : IAsyncDisposable
             await connection.OpenAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = """
+                DROP TABLE IF EXISTS agent_ai_summaries;
+                ALTER TABLE business_sessions DROP COLUMN title_source;
                 DROP INDEX IF EXISTS ix_business_session_source_receipts_run_role;
                 ALTER TABLE business_session_source_receipts DROP COLUMN source_run_id;
                 ALTER TABLE business_session_source_receipts DROP COLUMN source_role;

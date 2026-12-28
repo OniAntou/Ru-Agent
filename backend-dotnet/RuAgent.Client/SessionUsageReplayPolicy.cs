@@ -8,10 +8,13 @@ namespace RuAgent.Client;
 /// <param name="PayloadRef">Handle for the report's payload.</param>
 /// <param name="Advisor">An advisor consultation (ADR 0047): billed on the advisor model, never the run's context.</param>
 /// <param name="Checkpoint">A compaction checkpoint request: billed with the run, never its context.</param>
-public readonly record struct SessionUsageReport(long Sequence, string? ModelStepId, string PayloadRef, bool Advisor = false, bool Checkpoint = false)
+/// <param name="AiSummary">An AI session-title or turn-summary call: billed with the run, never its context.</param>
+public readonly record struct SessionUsageReport(
+    long Sequence, string? ModelStepId, string PayloadRef,
+    bool Advisor = false, bool Checkpoint = false, bool AiSummary = false)
 {
     /// <summary>Whether the report measures the run's own next-request context.</summary>
-    public bool IsContextReading => !Advisor && !Checkpoint;
+    public bool IsContextReading => !Advisor && !Checkpoint && !AiSummary;
 }
 
 /// <summary>
@@ -34,6 +37,9 @@ public static class SessionUsageReplayPolicy
     /// <summary>The safe code of a compaction checkpoint request's usage report.</summary>
     public const string CheckpointUsageSafeCode = "checkpoint_usage";
 
+    /// <summary>The safe code of an AI session-title or turn-summary request's usage report.</summary>
+    public const string AiSummaryUsageSafeCode = "ai_summary_usage";
+
     /// <summary>
     /// Whether a usage report with this safe code measures the run's own context. An advisor
     /// consultation and a compaction checkpoint each send their own separate request; both
@@ -41,7 +47,8 @@ public static class SessionUsageReplayPolicy
     /// </summary>
     public static bool IsContextReading(string? safeSummary) =>
         !string.Equals(safeSummary, AdvisorUsageSafeCode, StringComparison.Ordinal)
-        && !string.Equals(safeSummary, CheckpointUsageSafeCode, StringComparison.Ordinal);
+        && !string.Equals(safeSummary, CheckpointUsageSafeCode, StringComparison.Ordinal)
+        && !string.Equals(safeSummary, AiSummaryUsageSafeCode, StringComparison.Ordinal);
 
     /// <summary>Bound on distinct reports read from one run's log.</summary>
     private const int MaximumReports = 4096;
@@ -159,7 +166,8 @@ public static class SessionUsageReplayPolicy
                 && summary.ValueKind == JsonValueKind.String ? summary.GetString() : null;
             report = new SessionUsageReport(sequence, stepId, payloadRef.GetString()!,
                 Advisor: string.Equals(safeSummary, AdvisorUsageSafeCode, StringComparison.Ordinal),
-                Checkpoint: string.Equals(safeSummary, CheckpointUsageSafeCode, StringComparison.Ordinal));
+                Checkpoint: string.Equals(safeSummary, CheckpointUsageSafeCode, StringComparison.Ordinal),
+                AiSummary: string.Equals(safeSummary, AiSummaryUsageSafeCode, StringComparison.Ordinal));
             return true;
         }
     }

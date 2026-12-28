@@ -284,6 +284,7 @@ public sealed class AgentProviderSnapshotFactory(
         // The built-in browser tool is advertised to every new root run (ADR 0055); runs pinned
         // before this marker never see it.
         BrowserPolicy.PinNew(options, current);
+        AiTitlesAndSummariesPolicy.PinNew(options, current);
         // The goal tool is advertised to every new root run (ADR 0069).
         GoalPolicy.PinNew(options);
         PresentPolicy.PinNew(options);
@@ -339,6 +340,7 @@ public sealed class AgentProviderSnapshotFactory(
         var acceptsImageInput = ImageInputPolicy.TakePinnedCapability(options);
         _ = ComputerUsePolicy.TakePinnedCapability(options);
         _ = BrowserPolicy.TakePinnedCapability(options);
+        _ = AiTitlesAndSummariesPolicy.TakePinned(options);
         _ = GoalPolicy.TakePinnedCapability(options);
         _ = PresentPolicy.TakePinnedCapability(options);
         _ = ProviderWebSearchPolicy.TakePinnedCapability(options);

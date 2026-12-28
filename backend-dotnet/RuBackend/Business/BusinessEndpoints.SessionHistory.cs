@@ -128,7 +128,8 @@ public static partial class BusinessEndpoints
             };
             return new
             {
-                id = value.Id, title = value.Title, created_at = value.CreatedAt.ToUniversalTime().ToString("O"),
+                id = value.Id, title = value.Title, title_source = value.TitleSource,
+                created_at = value.CreatedAt.ToUniversalTime().ToString("O"),
                 updated_at = value.UpdatedAt.ToUniversalTime().ToString("O"),
                 last_agent_activity_at = value.LastAgentActivityAt?.ToUniversalTime().ToString("O"),
                 message_count = value.MessageCount, parent_session_id = value.ParentSessionId,

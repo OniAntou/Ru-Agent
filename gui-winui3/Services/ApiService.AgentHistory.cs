@@ -759,9 +759,10 @@ namespace RuApp.Services
                         wire.DeliveredAt));
                 }
 
+                var summary = ReadTurnSummary(document.RootElement, out var summaryStatus);
                 return ReadPaging(document.RootElement) is { } paging
-                    ? new RunActivityReplay(rows, ReadTranscript(document.RootElement), paging.Next, paging.Older)
-                    : new RunActivityReplay(rows, ReadTranscript(document.RootElement));
+                    ? new RunActivityReplay(rows, ReadTranscript(document.RootElement), paging.Next, paging.Older, summary, summaryStatus)
+                    : new RunActivityReplay(rows, ReadTranscript(document.RootElement), ActivitySummary: summary, ActivitySummaryStatus: summaryStatus);
             }
             catch (Exception ex)
             {
@@ -769,6 +770,51 @@ namespace RuApp.Services
             }
 
             return null;
+        }
+
+        /// <summary>One run's post-turn AI process summary and its job status (ADR 0076).</summary>
+        public sealed record RunActivitySummarySnapshot(string? Text, string? Status);
+
+        /// <summary>
+        /// Lightweight read of a run's AI turn summary (<c>summary_only=1</c>): no activity
+        /// rows are replayed. Used after a turn finishes until the Host's summary job settles.
+        /// </summary>
+        public async Task<RunActivitySummarySnapshot?> GetRunActivitySummaryAsync(
+            string runId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(runId)) return null;
+                using var response = await _httpClient.GetAsync(
+                    $"{_baseUrl}/agent/v1/runs/{Uri.EscapeDataString(runId)}/activities?summary_only=1", cancellationToken)
+                    .ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode) return null;
+                using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+                return new RunActivitySummarySnapshot(
+                    ReadTurnSummary(document.RootElement, out var status), status);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                LogApiError("GetRunActivitySummaryAsync", ex);
+                return null;
+            }
+        }
+
+        private static string? ReadTurnSummary(JsonElement root, out string? status)
+        {
+            status = root.TryGetProperty("activity_summary_status", out var statusElement)
+                && statusElement.ValueKind == JsonValueKind.String
+                ? statusElement.GetString() : null;
+            if (status is not ("pending" or "running" or "succeeded" or "failed")) status = null;
+            var text = root.TryGetProperty("activity_summary", out var textElement)
+                && textElement.ValueKind == JsonValueKind.String ? textElement.GetString() : null;
+            if (string.IsNullOrWhiteSpace(text) || text.Length > 400 || text.Contains('\0')) return null;
+            return text.Trim();
         }
 
         /// <summary>
@@ -788,7 +834,9 @@ namespace RuApp.Services
             IReadOnlyList<AgentActivityModel> Activities,
             IReadOnlyList<RunTranscriptEntry> Transcript,
             long? NextBeforeSequence = null,
-            int OlderCount = 0)
+            int OlderCount = 0,
+            string? ActivitySummary = null,
+            string? ActivitySummaryStatus = null)
         {
             /// <summary>Older activity remains; <see cref="NextBeforeSequence"/> reads it.</summary>
             public bool HasMore => NextBeforeSequence is not null;

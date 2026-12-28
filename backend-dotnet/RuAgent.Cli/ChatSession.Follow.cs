@@ -137,6 +137,7 @@ public sealed partial class AgentCommands
         async Task FinishTurnAsync()
         {
             await RefreshSessionTitleAsync().ConfigureAwait(false);
+            ScheduleAiTitleProbesAfterTurn();
             sessionRenderer.EndTurn();
             runSession.EndTurn();
         }

@@ -252,6 +252,21 @@
                         </Grid>
                     </Border>
 
+                    <Border Style="{StaticResource FluentCardStyle}">
+                        <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
+                            <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                <TextBlock x:Name="AiTitlesAndSummariesLabel" Text="AI session titles &amp; activity"
+                                           Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="Names new chats after their first turn and summarizes each finished turn’s activity in your prompt’s language. Uses the chat’s pinned model at its lowest reasoning effort; applies to new runs."
+                                           Style="{StaticResource SettingDescStyle}" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="AiTitlesAndSummariesToggle" Grid.Column="1"
+                                          VerticalAlignment="Center"
+                                          Toggled="OnAiTitlesAndSummariesToggled"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=AiTitlesAndSummariesLabel}" />
+                        </Grid>
+                    </Border>
+
                     <!-- What Enter does while a run is working (ADR 0056). Steer is the
                          default: the message reaches the run at its next step. -->
                     <Border Style="{StaticResource FluentCardStyle}">

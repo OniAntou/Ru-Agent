@@ -92,9 +92,31 @@ public sealed partial class SessionStore
             }
         }
 
-        var title = string.IsNullOrWhiteSpace(current.Title) || current.Title == DefaultTitle
-            ? TitleFromMessages(messages)
-            : current.Title;
+        var title = current.Title;
+        var titleSource = current.TitleSource;
+        // Explicit provenance replaces relying on title text alone: an AI or manual title is
+        // never re-derived from later prompts, even if its text is literally "New Session".
+        if (titleSource is not ("ai" or "manual"))
+        {
+            if (titleSource == "prompt" || (!string.IsNullOrWhiteSpace(title) && title != DefaultTitle))
+            {
+                titleSource = "prompt";
+            }
+            else
+            {
+                var derived = TitleFromMessages(messages);
+                if (!string.Equals(derived, DefaultTitle, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(derived))
+                {
+                    title = derived;
+                    titleSource = "prompt";
+                }
+                else
+                {
+                    title = string.IsNullOrWhiteSpace(title) ? DefaultTitle : title;
+                    titleSource = "default";
+                }
+            }
+        }
         var now = _clock.GetUtcNow().ToUniversalTime();
         await InsertMessagesAsync(messages, current.Id, count, connection, transaction, cancellationToken)
             .ConfigureAwait(false);
@@ -106,6 +128,7 @@ public sealed partial class SessionStore
         var updated = current with
         {
             Title = title,
+            TitleSource = titleSource,
             UpdatedAt = now,
             LastAgentActivityAt = messages.Any(message => message.Role == "ai")
                 ? now

@@ -121,6 +121,7 @@ public sealed partial class RpcDispatcher
                 var reports = SessionUsageReplayPolicy.FindUsageReports(lines);
                 for (var r = reports.Count - 1; r >= 0 && read < SpeedReportScan; r--, read++)
                 {
+                    if (!reports[r].IsContextReading) continue;
                     var payload = await _agentClient.GetPayloadContentAsync(run.RunId, reports[r].PayloadRef, ct).ConfigureAwait(false);
                     if (payload.Kind != "modelusage" || payload.Encoding != "json") continue;
                     if (!GenerationSpeed.TryRead(payload.Content, out var tokens, out var ms)) continue;

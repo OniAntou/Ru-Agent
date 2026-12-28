@@ -78,23 +78,35 @@ public sealed partial class AgentCommands
         // Best effort and bounded: a fresh session may not have a title until the host has
         // seen a message, so the header keeps the plain caption until one arrives. The probe
         // only runs where the header exists and has its own short HTTP deadline.
+        bool AiTitleRefreshSupported => _settingsClient.LastAiTitlesAndSummariesEnabled == true;
+
         async Task RefreshSessionTitleAsync()
         {
-            if (!tgMode || string.IsNullOrEmpty(sessionId) || !string.IsNullOrWhiteSpace(sessionTitle) || sessionTitleProbes >= 3)
+            if (!tgMode || string.IsNullOrEmpty(sessionId))
+            {
+                return;
+            }
+
+            // Without an explicit host capability flag, keep the exact legacy probe behavior
+            // (and request cadence) so hosts/fixtures without AI titles never see extra calls.
+            if (!AiTitleRefreshSupported)
+            {
+                if (!string.IsNullOrWhiteSpace(sessionTitle) || sessionTitleProbes >= 3) return;
+            }
+            else if (!TgSessionTitleReader.NeedsAiTitleProbes(sessionTitleSource)
+                || (string.IsNullOrWhiteSpace(sessionTitle) && sessionTitleProbes >= 3))
             {
                 return;
             }
 
             sessionTitleProbes++;
+            var targetSessionId = sessionId;
+            var epoch = sessionTitleProbeEpoch;
             try
             {
-                var title = await TgSessionTitleReader.ReadAsync(
-                    token => _sessionClient.GetSessionAsync(sessionId, token), cancellationToken).ConfigureAwait(false);
-                if (title is not null)
-                {
-                    sessionTitle = title;
-                    RunOnTgUi(() => tgWindow!.Header.SetTitle(sessionTitle));
-                }
+                var info = await TgSessionTitleReader.ReadInfoAsync(
+                    token => _sessionClient.GetSessionAsync(targetSessionId, token), cancellationToken).ConfigureAwait(false);
+                ApplyProbedTitle(targetSessionId, epoch, info);
             }
             catch (OperationCanceledException)
             {
@@ -106,6 +118,87 @@ public sealed partial class AgentCommands
                 // The header keeps its caption when the title cannot be read.
                 Tui.TuiDebug.Log("header", $"session title read failed: {CliErrorText.ShortMessage(ex.Message)}");
             }
+        }
+
+        private static readonly TimeSpan[] AiTitleProbeDelays =
+        [
+            TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(14),
+        ];
+
+        /// <summary>
+        /// After a completed turn the Host names the chat asynchronously once. Probe a few
+        /// times on a delay (never blocking turn cleanup) and stop as soon as title_source
+        /// is ai or the reader switched sessions. The task handles its own exceptions.
+        /// </summary>
+        void ScheduleAiTitleProbesAfterTurn()
+        {
+            if (!AiTitleRefreshSupported || !tgMode || string.IsNullOrEmpty(sessionId)
+                || !TgSessionTitleReader.NeedsAiTitleProbes(sessionTitleSource))
+                return;
+
+            var targetSessionId = sessionId;
+            var epoch = ++sessionTitleProbeEpoch;
+            sessionTitleProbeCts?.Cancel();
+            var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            sessionTitleProbeCts = cts;
+            var token = cts.Token;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    foreach (var delay in AiTitleProbeDelays)
+                    {
+                        await Task.Delay(delay, token).ConfigureAwait(false);
+                        if (token.IsCancellationRequested || epoch != sessionTitleProbeEpoch
+                            || !string.Equals(targetSessionId, sessionId, StringComparison.Ordinal))
+                            return;
+                        try
+                        {
+                            var info = await TgSessionTitleReader.ReadInfoAsync(
+                                readToken => _sessionClient.GetSessionAsync(targetSessionId, readToken), token).ConfigureAwait(false);
+                            ApplyProbedTitle(targetSessionId, epoch, info);
+                            if (!TgSessionTitleReader.NeedsAiTitleProbes(sessionTitleSource)) return;
+                        }
+                        catch (OperationCanceledException) when (token.IsCancellationRequested)
+                        {
+                            return;
+                        }
+                        catch (Exception ex)
+                        {
+                            Tui.TuiDebug.Log("header", $"deferred title probe failed: {ex.GetType().Name}");
+                        }
+                    }
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                }
+                catch (Exception ex)
+                {
+                    Tui.TuiDebug.Log("header", $"title probe schedule failed: {ex.GetType().Name}");
+                }
+                finally
+                {
+                    cts.Dispose();
+                }
+            }, CancellationToken.None);
+        }
+
+        void ApplyProbedTitle(string targetSessionId, int epoch, TgSessionTitleInfo? info)
+        {
+            if (info is null || epoch != sessionTitleProbeEpoch
+                || !string.Equals(targetSessionId, sessionId, StringComparison.Ordinal))
+                return;
+
+            var nextTitle = TgSessionTitleReader.TitleToApply(sessionTitle, info.Value.Title, info.Value.Source);
+            if (info.Value.Source is not null)
+                sessionTitleSource = info.Value.Source;
+            else if (string.IsNullOrWhiteSpace(sessionTitleSource) && !string.IsNullOrWhiteSpace(sessionTitle))
+                sessionTitleSource = "prompt";
+
+            if (nextTitle is null) return;
+            sessionTitle = nextTitle;
+            if (string.IsNullOrWhiteSpace(sessionTitleSource)) sessionTitleSource = "prompt";
+            RunOnTgUi(() => tgWindow!.Header.SetTitle(sessionTitle));
         }
 
         // Every diagnostic line the REPL prints goes through here so --json keeps stdout

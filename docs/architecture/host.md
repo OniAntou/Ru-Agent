@@ -281,6 +281,14 @@ narration. Payload audience checks, read failures,
 live/interrupted tool state and durable sequence ordering keep their existing
 behavior. No decrypted replay cache is retained between requests.
 
+The run-activities response also carries additive top-level `activity_summary` and
+`activity_summary_status` from the `agent_ai_summaries` side table (ADR 0076; null when no job
+exists, and summary text is exposed only when `status` is `succeeded`). Passing `?summary_only=1`
+skips activity replay entirely and returns only those two fields so desktop clients can poll a
+just-finished turn's AI summary cheaply. Older clients ignore the extra top-level keys. Session
+`/activate` responses and session list/page rows carry `title_source` (`default`, `prompt`, `ai`,
+`manual`), and `GET /settings` includes `ai_titles_and_summaries_enabled` (boolean, default true).
+
 ## Protected User Data
 
 Settings, sessions and their message history, activity, credentials, and

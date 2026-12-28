@@ -211,6 +211,8 @@ public sealed class HarnessSqliteSchemaTests
                 DROP INDEX ix_agent_subagent_results_run;
                 DROP INDEX ix_agent_subagent_results_payload;
                 DROP INDEX ix_agent_subagent_waits_payload;
+                DROP TABLE IF EXISTS agent_ai_summaries;
+                ALTER TABLE business_sessions DROP COLUMN title_source;
                 PRAGMA user_version=47;
                 """;
             await command.ExecuteNonQueryAsync();

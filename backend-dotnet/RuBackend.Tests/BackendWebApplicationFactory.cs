@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using RuBackend.Business;
+using RuAgent.Harness.Persistence;
 using RuBackend.Business.Settings;
 using RuBackend.Diagnostics;
 using RuBackend.Runtime;
@@ -113,6 +114,22 @@ public sealed class BackendWebApplicationFactory : WebApplicationFactory<Program
                 services.RemoveAll<IDiagnosticEmitter>();
                 services.AddSingleton(_diagnosticEmitter);
             }
+
+            // Background AI titles/summaries (ADR 0076) default on in production and would
+            // otherwise fire extra post-turn model calls into fake provider handlers during
+            // loop tests. Off by default here; a test opts in through _configureServices below.
+            services.RemoveAll<RuBackend.Harness.Insights.AiSessionInsightService>();
+            services.AddSingleton<RuBackend.Harness.Insights.AiSessionInsightService>(provider =>
+                new RuBackend.Harness.Insights.AiSessionInsightService(
+                    provider.GetRequiredService<RuBackend.Harness.Insights.AgentAiSummaryStore>(),
+                    provider.GetRequiredService<RuBackend.Business.Sessions.ISessionStore>(),
+                    provider.GetRequiredService<RuBackend.Harness.AgentActivitiesService>(),
+                    generator: null,
+                    provider.GetRequiredService<SqliteAgentRunProviderSelectionStore>(),
+                    provider.GetRequiredService<RuBackend.Harness.AgentV1SubagentGuard>(),
+                    provider.GetRequiredService<RuAgent.Harness.Core.IHarnessEventStore>(),
+                    provider.GetRequiredService<RuAgent.Harness.Core.IIdGenerator>(),
+                    logger: null));
 
             // The execution authority is the production in-process one
             // (InProcessExecutionAuthority + InProcessToolGatewayFactory);

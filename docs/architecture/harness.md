@@ -64,7 +64,7 @@ implementation](https://github.com/dotnet/efcore/blob/v10.0.11/src/Microsoft.Dat
 disposes the reader in `ExecuteNonQuery`, which can suppress errors from later
 batch statements. Release migration tests build the original released v18 DDL and frozen
 development DDL independently of current schema creation. The selected upgrade suffix commits atomically
-at v51. Version 29 consolidated earlier development changes; v30
+at v53. Version 29 consolidated earlier development changes; v30
 normalizes retained conversation history and source receipts. Version 31 adds
 context mutation fences and indexed compaction/intent lookup; v32 indexes exact
 execution-request provenance. The schema keeps this index, but verification no longer reads the
@@ -116,9 +116,13 @@ so the schema validator's index count rises from 28 to 34. Version 52 makes suba
 always continuable by rebuilding `agent_subagent_attempts`, `agent_subagent_user_applies`
 and `agent_subagent_apply_resolutions` without the hard-coded three-attempt/result-version
 CHECK ceilings (attempts stay positive; the result version remains the attempt number); the
-foreign-key-off migration batch copies every row before renaming the replacements. Versions
+foreign-key-off migration batch copies every row before renaming the replacements. Version 53 adds
+`business_sessions.title_source` (default/prompt/ai/manual provenance, backfilled from existing titles)
+and the `agent_ai_summaries` side table (`(subject_kind, subject_id)` primary key for at-most-once AI turn
+summaries and per-session title jobs, cascading on session delete; ADR 0076). Its session index is
+outside the locked 34-index list, so that validator count stays 34. Versions
 below v18 fail with `harness_schema_incompatible` before any
-owned data is changed. Development v19-v52 databases remain eligible sources; adding a
+owned data is changed. Development v19-v53 databases remain eligible sources; adding a
 migration extends one ordered
 catalog instead of every historical branch. Fresh installs use the same released
 baseline and upgrade batch. Tests cover every retained source, identical schema,

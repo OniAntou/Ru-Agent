@@ -61,6 +61,22 @@ public sealed class SessionUsageReplayPolicyTests
     }
 
     [Fact]
+    public void An_ai_summary_report_is_billed_but_never_context_or_reply_usage()
+    {
+        string[] lines =
+        [
+            """{"event_type":"model.usage_recorded","sequence":4,"model_step_id":"step_a","payload_ref":"pay_main"}""",
+            """{"event_type":"model.usage_recorded","sequence":90,"safe_summary":"ai_summary_usage","payload_ref":"pay_ai"}""",
+        ];
+
+        Assert.Equal("pay_main", SessionUsageReplayPolicy.FindLatestUsageReport(lines)!.Value.PayloadRef);
+        var reports = SessionUsageReplayPolicy.FindUsageReports(lines);
+        Assert.Equal([true, false], reports.Select(report => report.IsContextReading));
+        Assert.True(reports[1].AiSummary);
+        Assert.False(SessionUsageReplayPolicy.IsContextReading(SessionUsageReplayPolicy.AiSummaryUsageSafeCode));
+    }
+
+    [Fact]
     public void Sse_data_lines_and_plain_json_are_both_read()
     {
         string[] lines =

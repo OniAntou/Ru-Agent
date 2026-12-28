@@ -412,6 +412,7 @@ public sealed partial class SettingsTransitionService : ISettingsTransitionServi
         raw.Remove(Providers.ComputerUsePolicy.RetiredSettingField);
         Providers.BrowserPolicy.Apply(payload, raw);
         Providers.ProviderWebSearchPolicy.Apply(payload, raw);
+        Providers.AiTitlesAndSummariesPolicy.Apply(payload, raw);
         Providers.WebSearchProviderSettings.Apply(payload, raw);
         Providers.ModelFallbackPolicy.Apply(payload, raw);
         SubagentModelAllowlist.Apply(payload, raw);

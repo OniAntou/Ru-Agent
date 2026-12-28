@@ -357,6 +357,7 @@ public static partial class BusinessEndpoints
                     {
                         id = document.Id,
                         title = document.Title,
+                        title_source = document.TitleSource,
                         history_revision = SessionStore.HistoryRevision(document),
                         messages = document.Messages,
                         message_offset = document.MessageOffset,
@@ -559,6 +560,7 @@ public static partial class BusinessEndpoints
         result.Remove(RuBackend.Providers.ComputerUsePolicy.RetiredSettingField);
         result[RuBackend.Providers.BrowserPolicy.ProfileSettingField] = RuBackend.Providers.BrowserPolicy.IsPersistentProfileEnabled(value);
         result[RuBackend.Providers.ProviderWebSearchPolicy.SettingField] = RuBackend.Providers.ProviderWebSearchPolicy.IsEnabled(value);
+        result[RuBackend.Providers.AiTitlesAndSummariesPolicy.SettingField] = RuBackend.Providers.AiTitlesAndSummariesPolicy.IsEnabled(value);
         // The advisor belongs to each session (GET /agent/v1/sessions/{id}/advisor).
         result.Remove(RuBackend.Providers.AdvisorPolicy.BackendField);
         result.Remove(RuBackend.Providers.AdvisorPolicy.ModelField);

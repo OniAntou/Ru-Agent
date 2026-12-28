@@ -280,7 +280,7 @@ public sealed partial class SessionStore : ISessionStore
         command.CommandText = """
             SELECT title, created_at_utc, updated_at_utc, parent_session_id,
                 forked_from_message_id, last_agent_activity_at_utc, client_source,
-                total_message_count, history_epoch
+                total_message_count, history_epoch, title_source
             FROM business_sessions WHERE session_id = $id;
             """;
         command.Parameters.AddWithValue("$id", sessionId);
@@ -299,7 +299,8 @@ public sealed partial class SessionStore : ISessionStore
             ClientSource: reader.IsDBNull(6) ? null : reader.GetString(6),
             MessageOffset: Math.Max(0, count - MaximumGetMessages),
             TotalMessageCount: count,
-            HistoryEpoch: reader.GetInt64(8));
+            HistoryEpoch: reader.GetInt64(8),
+            TitleSource: reader.GetString(9));
     }
 
     internal static async Task WriteUnlockedAsync(
@@ -316,11 +317,12 @@ public sealed partial class SessionStore : ISessionStore
         command.CommandText = """
             INSERT INTO business_sessions(session_id, document, summary, updated_at_utc,
                 title, created_at_utc, parent_session_id, forked_from_message_id,
-                last_agent_activity_at_utc, client_source, total_message_count, history_epoch)
+                last_agent_activity_at_utc, client_source, total_message_count, history_epoch, title_source)
             VALUES ($id, $document, $summary, $updated, $title, $created, $parent,
-                $forked, $activity, $client, $count, $epoch)
+                $forked, $activity, $client, $count, $epoch, $title_source)
             ON CONFLICT(session_id) DO UPDATE SET summary = excluded.summary,
                 updated_at_utc = excluded.updated_at_utc, title = excluded.title,
+                title_source = excluded.title_source,
                 created_at_utc = excluded.created_at_utc, parent_session_id = excluded.parent_session_id,
                 forked_from_message_id = excluded.forked_from_message_id,
                 last_agent_activity_at_utc = excluded.last_agent_activity_at_utc,
@@ -339,6 +341,7 @@ public sealed partial class SessionStore : ISessionStore
         command.Parameters.AddWithValue("$client", DbValue(metadata.ClientSource));
         command.Parameters.AddWithValue("$count", metadata.TotalMessageCount!.Value);
         command.Parameters.AddWithValue("$epoch", metadata.HistoryEpoch);
+        command.Parameters.AddWithValue("$title_source", metadata.TitleSource);
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -384,7 +387,7 @@ public sealed partial class SessionStore : ISessionStore
         command.CommandText = """
             UPDATE business_sessions SET title = $title, updated_at_utc = $updated,
                 last_agent_activity_at_utc = $activity, total_message_count = $count,
-                history_epoch = $epoch, summary = $summary
+                history_epoch = $epoch, summary = $summary, title_source = $title_source
             WHERE session_id = $id;
             """;
         command.Parameters.AddWithValue("$id", metadata.Id);
@@ -394,6 +397,7 @@ public sealed partial class SessionStore : ISessionStore
         command.Parameters.AddWithValue("$count", metadata.TotalMessageCount ?? 0);
         command.Parameters.AddWithValue("$epoch", metadata.HistoryEpoch);
         command.Parameters.AddWithValue("$summary", JsonSerializer.Serialize(ToSummary(metadata)));
+        command.Parameters.AddWithValue("$title_source", metadata.TitleSource);
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 

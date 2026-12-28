@@ -46,8 +46,10 @@ internal static class HarnessSqliteSchemaValidator
             [
                 "session_id", "document", "summary", "updated_at_utc", "title", "created_at_utc",
                 "parent_session_id", "forked_from_message_id", "last_agent_activity_at_utc",
-                "client_source", "total_message_count", "history_epoch",
+                "client_source", "total_message_count", "history_epoch", "title_source",
             ],
+            ["agent_ai_summaries"] =
+                ["subject_kind", "subject_id", "run_id", "session_id", "status", "text", "failure_code", "created_at_utc", "updated_at_utc"],
             ["business_session_messages"] =
                 ["message_id", "session_id", "message_index", "role", "content", "source_message_id", "source_run_id", "image_attachment_count"],
             ["business_session_source_receipts"] = ["session_id", "source_message_id", "fingerprint", "source_role", "source_run_id"],

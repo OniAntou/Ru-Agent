@@ -183,6 +183,10 @@ parked runs, while the context peak remains the largest individual step. At most
 4,096 usage payload references per run and four concurrent payload reads are used;
 a failed read makes that run unavailable rather than a cheaper partial total.
 The chat context meter still uses the latest step, not the run's token sum.
+Post-turn AI title and turn-summary calls (ADR 0076) bill `ai_summary_usage` on the run's own
+pinned model; they are included in session cost/tokens but excluded from context-meter readings
+(`SessionUsageReplayPolicy.IsContextReading`) and from session speed reports, and never emit
+`model.step_started`/`model.step_completed`.
 Cache hit is cache-read input divided by total prompt input, weighted by tokens
 and excluding output; coverage names the runs with identified accounting and
 reported cache counts. Missing counts remain unknown and a partial hit is never
@@ -386,7 +390,12 @@ Workspace `+` and New Chat create and open a session immediately. The sidebar
 shows `New Session` in the chosen workspace even before any messages exist;
 session polling preserves this temporary row. The first accepted chat uses the
 same ID and replaces the placeholder with its first prompt, then adopts the
-durable server title. Switching sessions or leaving Chat before sending hides
+durable server title. When the new root run pinned `ai_titles_and_summaries_enabled`
+(default on, Settings › General › AI session titles & activity, ADR 0076), the Host makes
+one post-turn tool-less call on that run's pinned model at its lowest published reasoning
+effort to replace the prompt-derived title in the prompt's language once the first root turn
+completes; manual/`ai` titles and titles changed while the call ran are never overwritten,
+and a failed call leaves the prompt title in place. Switching sessions or leaving Chat before sending hides
 the empty draft, as does restarting the app. A hidden draft's Host record is
 deleted shortly after if it is still empty, and on start the app removes empty
 GUI drafts left by an earlier run (closed or crashed with a draft open). CLI

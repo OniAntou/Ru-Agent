@@ -38,7 +38,7 @@ public sealed partial class SessionStore
         var now = _clock.GetUtcNow().ToUniversalTime();
         var child = new SessionDocument(Guid.NewGuid().ToString("N"), source.Title, now, now, [],
             ParentSessionId: source.Id,
-            ClientSource: "cli", TotalMessageCount: keepMessages);
+            ClientSource: "cli", TotalMessageCount: keepMessages, TitleSource: source.TitleSource);
         await WriteUnlockedAsync(child, connection, transaction, cancellationToken).ConfigureAwait(false);
         await CopyForkPrefixAsync(connection, transaction, sourceId, child.Id, keepMessages, cancellationToken)
             .ConfigureAwait(false);

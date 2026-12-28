@@ -40,7 +40,8 @@ public sealed record SessionDocument(
     [property: JsonPropertyName("client_source")] string? ClientSource = null,
     [property: JsonPropertyName("message_offset")] int MessageOffset = 0,
     [property: JsonPropertyName("total_message_count")] int? TotalMessageCount = null,
-    [property: JsonPropertyName("history_epoch")] long HistoryEpoch = 0);
+    [property: JsonPropertyName("history_epoch")] long HistoryEpoch = 0,
+    [property: JsonPropertyName("title_source")] string TitleSource = "default");
 
 public sealed record SessionSummary(
     string Id,
@@ -54,7 +55,8 @@ public sealed record SessionSummary(
     string? WorkspaceLabel = null,
     string? WorkspacePath = null,
     DateTimeOffset? LastAgentActivityAt = null,
-    string? ClientSource = null);
+    string? ClientSource = null,
+    string TitleSource = "default");
 
 public sealed record SessionListResult(
     IReadOnlyList<SessionSummary> Sessions,
@@ -150,6 +152,14 @@ public interface ISessionStore
         string sessionId,
         SessionMessage message,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Atomically replaces an unmodified prompt-derived title with an AI title (ADR 0076).
+    /// Never overwrites an AI or manual title, or a title changed while the model ran.
+    /// </summary>
+    Task<bool> TrySetAiTitleAsync(
+        string sessionId, string expectedTitle, string title, CancellationToken cancellationToken) =>
+        Task.FromResult(false);
 
     Task<IReadOnlyList<ConversationTurn>> GetContextTurnsAsync(
         string sessionId,

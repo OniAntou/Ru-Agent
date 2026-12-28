@@ -9,6 +9,7 @@ public partial class ChatMessageItem
 {
     private bool _compactAgentActivity;
     private bool _autoCollapseCompleted;
+    private string? _aiActivitySummary;
     private bool _isActivityDetailsExpanded;
     private double _contentWidth = RuApp.Services.ConversationWidthState.DefaultWidth;
     private ObservableCollection<AssistantSegment> _compactTextSegments = new();
@@ -96,11 +97,37 @@ public partial class ChatMessageItem
         get
         {
             if (!ShowProcessHeader) return string.Empty;
+            if (ShowAiProcessHeader)
+            {
+                var parts = new List<string>(2);
+                if (Duration is { } elapsed) parts.Add(FormatDuration(elapsed));
+                if (ProcessSummary.Failed > 0) parts.Add($"{ProcessSummary.Failed} failed");
+                return string.Join(" · ", parts);
+            }
+
             if (IsStreaming) return RuApp.Services.AgentActivitySummaryProjection.LivePhase(ProcessSteps).Detail;
             var summary = ProcessSummary;
             return summary.Failed == 0 ? string.Empty : $"{summary.Failed} failed";
         }
     }
+
+    /// <summary>
+    /// Host-written post-turn summary of this run's work (ADR 0076). Only a settled,
+    /// non-failed turn not waiting on the reader may show it; deterministic text remains
+    /// the immediate fallback while no summary exists.
+    /// </summary>
+    public string? AiActivitySummary
+    {
+        get => _aiActivitySummary;
+        set
+        {
+            var normalized = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            if (SetProperty(ref _aiActivitySummary, normalized)) NotifyActivityDisplayChanged();
+        }
+    }
+
+    private bool ShowAiProcessHeader =>
+        !IsStreaming && !IsError && !ProcessIsWaiting && _aiActivitySummary is { Length: > 0 };
 
     private static string KindGlyph(AgentActivityKind? kind) => kind switch
     {
@@ -134,6 +161,7 @@ public partial class ChatMessageItem
         get
         {
             if (!ShowProcessHeader) return string.Empty;
+            if (ShowAiProcessHeader) return _aiActivitySummary!;
             // Live: natural phase derived from the turn's step history.
             if (IsStreaming) return RuApp.Services.AgentActivitySummaryProjection.LivePhase(ProcessSteps).Title;
             var duration = Duration;

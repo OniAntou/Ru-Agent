@@ -457,6 +457,8 @@ internal static class PublicHostServiceRegistration
             services.GetRequiredService<KnownSecretRedactor>(),
             services.GetRequiredService<RuBackend.Providers.ChatGptPlan.ChatGptPlanSession>()));
         services.AddSingleton<AdvisorTargetResolver>();
+        services.AddSingleton<RuBackend.Harness.Insights.AgentAiSummaryStore>();
+        services.AddSingleton<RuBackend.Harness.Insights.SessionInsightGenerator>();
         services.AddSingleton(services => new ProviderKeyStatusRecorder(
             services.GetRequiredService<SqliteAgentRunProviderSelectionStore>(),
             services.GetRequiredService<ISettingsTransitionService>(),
@@ -500,6 +502,20 @@ internal static class PublicHostServiceRegistration
                     services.GetRequiredService<AgentProviderSnapshotFactory>(),
                     services.GetRequiredService<SqliteAgentRunProviderSelectionStore>()));
         }
+        // One concrete instance backs both the hosted queue consumer and the runtime loop's enqueue seam.
+        services.AddSingleton<RuBackend.Harness.Insights.AiSessionInsightService>(services =>
+            new RuBackend.Harness.Insights.AiSessionInsightService(
+                services.GetRequiredService<RuBackend.Harness.Insights.AgentAiSummaryStore>(),
+                services.GetRequiredService<ISessionStore>(),
+                services.GetRequiredService<AgentActivitiesService>(),
+                scriptedRunner is null ? services.GetRequiredService<RuBackend.Harness.Insights.SessionInsightGenerator>() : null,
+                services.GetRequiredService<SqliteAgentRunProviderSelectionStore>(),
+                services.GetRequiredService<AgentV1SubagentGuard>(),
+                services.GetRequiredService<IHarnessEventStore>(),
+                services.GetRequiredService<IIdGenerator>(),
+                services.GetRequiredService<ILogger<RuBackend.Harness.Insights.AiSessionInsightService>>()));
+        services.AddHostedService(services =>
+            services.GetRequiredService<RuBackend.Harness.Insights.AiSessionInsightService>());
         if (isManagedRuntime)
         {
             services.AddHostedService<RuAgent.Hosting.ParentProcessWatcher>();

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -28,6 +29,11 @@ public sealed partial class AgentSidePanelControl
 
         QuotaCardHost.Visibility = meters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    public static string QuotaCompactDetail(string detail) =>
+        detail.EndsWith(" used", StringComparison.OrdinalIgnoreCase)
+            ? detail[..^" used".Length]
+            : detail;
 
     public static Brush QuotaBarBrush(QuotaLevel level) => Resource(level switch
     {

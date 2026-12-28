@@ -441,18 +441,18 @@
                     CornerRadius="{StaticResource AppModalCornerRadius}"
                     Translation="0,0,16"
                     Shadow="{StaticResource RuRaisedShadow}"
-                    Padding="12"
+                    Padding="14,12"
                     Visibility="Collapsed"
                     AutomationProperties.Name="Provider quota">
                 <Border.Resources>
-                    <x:Double x:Key="ProgressBarMinHeight">4</x:Double>
-                    <x:Double x:Key="ProgressBarTrackHeight">4</x:Double>
+                    <x:Double x:Key="ProgressBarMinHeight">6</x:Double>
+                    <x:Double x:Key="ProgressBarTrackHeight">6</x:Double>
                 </Border.Resources>
-                <StackPanel Spacing="10" Margin="8,0">
+                <StackPanel Spacing="10" Margin="2,0">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                         <TextBlock Text="Quota"
                                    FontFamily="{StaticResource RuUiFontFamily}"
-                                   FontSize="{StaticResource RuFontSize14}"
+                                   FontSize="{StaticResource RuFontSize13}"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource RuInkBrush}" />
                         <TextBlock x:Name="QuotaProviderText"
@@ -470,34 +470,39 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:QuotaMeterRow">
-                                <StackPanel Spacing="4" AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <TextBlock Text="{x:Bind Label}"
-                                                   TextWrapping="Wrap"
-                                                   FontFamily="{StaticResource RuUiFontFamily}"
-                                                   FontSize="{StaticResource RuFontSize12}"
-                                                   Foreground="{StaticResource RuInkBrush}" />
-                                        <TextBlock Grid.Column="1"
-                                                   Text="{x:Bind Detail}"
-                                                   MaxWidth="170"
-                                                   TextWrapping="Wrap"
-                                                   TextAlignment="Right"
-                                                   FontFamily="{StaticResource RuMonoFontFamily}"
-                                                   FontSize="{StaticResource RuFontSize11}"
-                                                   Foreground="{x:Bind controls:AgentSidePanelControl.QuotaTextBrush(Level)}" />
-                                    </Grid>
-                                    <ProgressBar Value="{x:Bind Percent}"
+                                <Grid ColumnDefinitions="54,*,Auto"
+                                      ColumnSpacing="10"
+                                      Background="Transparent"
+                                      AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}">
+                                    <ToolTipService.ToolTip>
+                                        <ToolTip IsEnabled="{x:Bind HasReset, Mode=OneWay}"
+                                                 Content="{x:Bind Reset, Mode=OneWay}" />
+                                    </ToolTipService.ToolTip>
+                                    <TextBlock Text="{x:Bind Label}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               FontFamily="{StaticResource RuUiFontFamily}"
+                                               FontSize="{StaticResource RuFontSize12}"
+                                               Foreground="{StaticResource RuInkBrush}" />
+                                    <ProgressBar Grid.Column="1"
+                                                 Value="{x:Bind Percent}"
                                                  Maximum="100"
                                                  Visibility="{x:Bind HasPercent}"
+                                                 VerticalAlignment="Center"
+                                                 CornerRadius="3"
                                                  Background="{StaticResource RuLineBrush}"
                                                  Foreground="{x:Bind controls:AgentSidePanelControl.QuotaBarBrush(Level)}"
                                                  AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}" />
-                                    <TextBlock Text="{x:Bind Reset, Mode=OneWay}"
-                                               Visibility="{x:Bind HasReset, Mode=OneWay}"
-                                               FontFamily="{StaticResource RuUiFontFamily}"
-                                               FontSize="{StaticResource RuFontSize11}"
-                                               Foreground="{StaticResource RuMutedBrush}" />
-                                </StackPanel>
+                                    <TextBlock Grid.Column="2"
+                                               Text="{x:Bind controls:AgentSidePanelControl.QuotaCompactDetail(Detail)}"
+                                               MinWidth="32"
+                                               VerticalAlignment="Center"
+                                               TextAlignment="Right"
+                                               FontFamily="{StaticResource RuMonoFontFamily}"
+                                               FontSize="{StaticResource RuFontSize11_5}"
+                                               FontWeight="Medium"
+                                               Foreground="{x:Bind controls:AgentSidePanelControl.QuotaTextBrush(Level)}" />
+                                </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

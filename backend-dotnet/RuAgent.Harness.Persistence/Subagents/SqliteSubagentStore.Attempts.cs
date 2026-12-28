@@ -80,13 +80,12 @@ public sealed partial class SqliteSubagentStore
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
-            SELECT s.root_run_id FROM agent_subagents s JOIN agent_subagent_families f ON f.root_run_id=s.root_run_id
+            SELECT s.root_run_id FROM agent_subagents s
             JOIN agent_runs r ON r.run_id=s.root_run_id
-            WHERE s.agent_id=$agent AND s.canceled=0 AND f.canceled=0 AND (r.terminal_at_utc IS NULL
-                OR r.state<>$cancelled AND EXISTS(SELECT 1 FROM agent_subagent_detached d WHERE d.agent_id=s.agent_id))
+            WHERE s.agent_id=$agent AND s.canceled=0 AND (r.terminal_at_utc IS NULL
+                OR EXISTS(SELECT 1 FROM agent_subagent_detached d WHERE d.agent_id=s.agent_id))
             """;
         command.Parameters.AddWithValue("$agent", agentId);
-        command.Parameters.AddWithValue("$cancelled", (int)HarnessRunState.Cancelled);
         if (await command.ExecuteScalarAsync(ct).ConfigureAwait(false) is not string rootId) return false;
         var attempt = await ReadLatestAttemptAsync(connection, transaction, new RunId(rootId), agentId, ct).ConfigureAwait(false);
         if (attempt is null || attempt.AdmittedAt is not null || attempt.Run.State != HarnessRunState.Created

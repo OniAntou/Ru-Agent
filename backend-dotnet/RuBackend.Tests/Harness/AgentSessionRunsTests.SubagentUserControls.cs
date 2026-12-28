@@ -80,7 +80,7 @@ public sealed partial class AgentSessionRunsTests
             Assert.Equal(HttpStatusCode.OK, canceled.StatusCode);
             var stopped = (await canceled.Content.ReadFromJsonAsync<SubagentDetailResponse>())!;
             Assert.True(stopped.Agent.Canceled);
-            // Stopping settles a queued follow-up: it is no longer pending and can never continue.
+            // Stopping settles a queued follow-up; a later follow-up revives the child.
             Assert.NotNull(stopped.Agent.Messages);
             Assert.Equal(0, stopped.Agent.Messages!.Pending);
             Assert.True(stopped.Agent.Messages.Failed >= 1);
@@ -229,7 +229,7 @@ public sealed partial class AgentSessionRunsTests
         }
         Assert.Single(await agents.ReadPendingMessagesAsync(new(rootId), "agent_one", default));
 
-        // Terminal cancel stays distinct: the tombstone is permanent, so neither control revives it.
+        // Cancel settles the queued follow-up; the child is stopped until a new follow-up revives it.
         using (var canceled = await client.PostAsync(basePath + "/cancel", null))
         {
             Assert.Equal(HttpStatusCode.OK, canceled.StatusCode);
@@ -248,14 +248,18 @@ public sealed partial class AgentSessionRunsTests
         }
         using (var afterCancelMessage = await client.PostAsJsonAsync(basePath + "/message", new { message = "Revive?" }))
         {
-            Assert.Equal(HttpStatusCode.Conflict, afterCancelMessage.StatusCode);
-            Assert.Equal("subagent_root_inactive", await ErrorCodeAsync(afterCancelMessage));
+            Assert.Equal(HttpStatusCode.Accepted, afterCancelMessage.StatusCode);
+            var body = await afterCancelMessage.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(body.GetProperty("accepted").GetBoolean());
+            Assert.Equal(1, body.GetProperty("detail").GetProperty("agent").GetProperty("messages").GetProperty("pending").GetInt32());
         }
-        Assert.Single(await agents.ReadPendingMessagesAsync(new(rootId), "agent_one", default));
+        var pendingAfterRevival = await agents.ReadPendingMessagesAsync(new(rootId), "agent_one", default);
+        var revive = Assert.Single(pendingAfterRevival, message => message.Content == "Revive?");
+        Assert.Null(revive.ContinuationErrorCode);
     }
 
     [Fact]
-    public async Task Message_fails_fast_at_the_attempt_limit()
+    public async Task Followup_after_attempt_three_is_accepted_and_scheduled()
     {
         using var tmp = TempWorkspace.Create();
         using var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
@@ -280,14 +284,16 @@ public sealed partial class AgentSessionRunsTests
             Assert.Equal(2, await exhaust.ExecuteNonQueryAsync());
         }
         var basePath = $"/agent/v1/runs/{rootId}/subagents/agent_one";
-        Assert.True(await agents.IsAttemptLimitExhaustedAsync(new(rootId), "agent_one", default));
-
-        using (var refused = await client.PostAsJsonAsync(basePath + "/message", new { message = "One more thing" }))
+        // Attempts are not capped: the fourth follow-up is queued and ready for a fourth attempt.
+        using (var accepted = await client.PostAsJsonAsync(basePath + "/message", new { message = "One more thing" }))
         {
-            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
-            Assert.Equal("subagent_attempt_limit", await ErrorCodeAsync(refused));
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            var body = await accepted.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(body.GetProperty("accepted").GetBoolean());
+            Assert.Equal(1, body.GetProperty("detail").GetProperty("agent").GetProperty("messages").GetProperty("pending").GetInt32());
         }
-        Assert.Empty(await agents.ReadPendingMessagesAsync(new(rootId), "agent_one", default));
+        Assert.Equal("One more thing", Assert.Single(await agents.ReadPendingMessagesAsync(new(rootId), "agent_one", default)).Content);
+        Assert.Equal("agent_one", Assert.Single(await agents.ListContinuationCandidatesAsync(null, default)).AgentId);
     }
 
     [Fact]

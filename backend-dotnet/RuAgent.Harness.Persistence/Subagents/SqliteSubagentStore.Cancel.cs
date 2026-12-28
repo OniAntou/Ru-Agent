@@ -29,14 +29,14 @@ public sealed partial class SqliteSubagentStore
         command.CommandText = """
             SELECT a.run_id,i.root_run_id FROM agent_subagent_attempts a
             LEFT JOIN agent_internal_runs i ON i.run_id=a.run_id
-            WHERE a.agent_id=$agent ORDER BY a.attempt_number LIMIT 4
+            WHERE a.agent_id=$agent ORDER BY a.attempt_number
             """;
         var runs = new List<RunId>();
         using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                if (reader.IsDBNull(1) || reader.GetString(1) != rootRunId.Value || runs.Count == SubagentLimits.MaxAttempts)
+                if (reader.IsDBNull(1) || reader.GetString(1) != rootRunId.Value)
                     throw new HarnessStoreException("subagent_cancel_ownership_incomplete");
                 runs.Add(new(reader.GetString(0)));
             }

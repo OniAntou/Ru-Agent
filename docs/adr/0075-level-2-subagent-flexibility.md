@@ -11,6 +11,18 @@ Accepted on 2026-12-28. Every decision below is present in the working tree and 
 deterministic tests (including the collaboration, interrupt, shared-workspace and task-board
 end-to-end controls).
 
+> **Amended 2026-12-28 (owner decision, schema v52):** a subagent is always continuable. The
+> three-attempt lifetime cap is removed (schema v52 lifts the attempt-number and result-version
+> CHECK ceilings; continuation walks the attempt chain linearly and drops an open trailing tool
+> call from a canceled or interrupted attempt). A follow-up accepted for a stopped or canceled
+> child revives it and starts another attempt under the same family, policy and workspace,
+> including through an ended or canceled creating root or a canceled family; lead/sibling
+> messages and next-attempt model choices work after a stop too. The WinUI subagent composer no
+> longer exposes the Interrupt turn or Stop buttons or gates the follow-up box; the HTTP cancel
+> and interrupt routes remain API/main-agent actions. Statements below that impose an attempt
+> limit, make cancel a permanent continuation tombstone, or describe those two WinUI buttons
+> are superseded by this amendment.
+
 This ADR amends [ADR 0022](0022-delegated-subagent-runs.md), [ADR 0042](0042-private-base-repository-for-coding-subagents.md),
 [ADR 0043](0043-single-default-coding-profile.md), [ADR 0045](0045-detached-background-subagents.md)
 and [ADR 0061](0061-one-general-subagent.md), and builds on the 2026-12-28 amendments to
@@ -184,21 +196,21 @@ everywhere:
 - **Child → lead.** A child addresses the lead with `agent_id` `lead`, `root` or its
   creating root's run id. The message is persisted in the chat's lead inbox
   (`agent_subagent_root_messages`), idempotent by message id, and accepted while the sender
-  child is live even if the creating root already ended normally; a non-live sender or a
-  cancelled family is refused (`subagent_root_inactive`). The receipt is
+  child is live even if the creating root already ended normally (and for a revived child
+  after a family cancel); only a non-live or tombstoned sender is refused
+  (`subagent_root_inactive`). The receipt is
   `subagent_message_queued` with `{target: "lead", from, from_name, accepted}`.
 - **Child → sibling.** A child messages another child of the same chat/family by id or name.
   The message is stored in `agent_subagent_messages` with its sender row in
   `agent_subagent_message_senders`; a terminal sibling target resumes through the existing
-  continuation path and an exhausted target fails fast (`subagent_attempt_limit`). The
+  continuation path; a stopped or canceled target is revived by the new attempt. The
   receipt is `{agent_id, name, from, accepted}`; the root → child receipt likewise adds the
   target `name`.
 - **Refusals.** A self-send fails `subagent_self_send_denied`; a child attempting
   `agent_spawn`, `agent_wait` or `agent_cancel` fails `subagent_depth_denied` (the Broker
   depth guard also denies it); a child `agent_apply` keeps its existing ownership denial; a
-  cross-chat sibling is `subagent_not_found`; a cancelled target is `subagent_canceled`; an
-  ended final-attempt target is `subagent_attempt_limit`; queue bounds stay 64 messages / 1
-  MiB (`subagent_message_queue_full`); a blank, oversized or non-UTF-8 message is
+  cross-chat sibling is `subagent_not_found`; queue bounds stay 64 messages / 1 MiB
+  (`subagent_message_queue_full`); a blank, oversized or non-UTF-8 message is
   `subagent_message_invalid`.
 
 **Lead inbox delivery.** Pending child-to-lead mail is delivered only to a live root, at its
@@ -278,18 +290,16 @@ inheritance still reads neither settings nor the catalog. The root prompt advert
 effective routes as a bounded runtime reference after history; the stable system prefix does not
 change and children never receive that section.
 
-### 5. Follow-ups fail fast and stay visible
+### 5. Follow-ups stay visible and always continue
 
-When the latest attempt has already ended at the third allowed attempt, `agent_send` refuses
-the follow-up with `subagent_attempt_limit` before storing it. Queueing remains accepted while
-the final attempt is still running because it may read the message at a step boundary; if that
-attempt ends without reading it, the queued message gains the same permanent failure code.
-Bounded follow-up state (pending, unread, failed and the last failure code) is exposed in the
-`run_state` note, the public list/detail `messages` object and the CLI `/subagents` line.
-Attempt limits, queues and continuation scheduling are otherwise unchanged; nothing retries a
-failed continuation automatically. ADR 0022 carries the full amendment. The user's HTTP
-follow-up message (section 7) stores through the same inbox and endpoint errors
-(`subagent_attempt_limit`, `subagent_message_queue_full`, `subagent_root_inactive`).
+Originally an ended third attempt refused `agent_send` with `subagent_attempt_limit`; the
+2026-12-28 amendment removes the attempt limit, so a follow-up is always accepted and starts
+another attempt. Bounded follow-up state (pending, unread, failed and the last failure code) is
+exposed in the `run_state` note, the public list/detail `messages` object and the CLI
+`/subagents` line; cancellation still settles queued messages with `subagent_canceled` and a
+new follow-up revives the child. A failed continuation preparation records its named code on
+the message (for example `subagent_continuation_history_incomplete`) rather than retrying
+automatically. ADR 0022 carries the full amendment.
 
 ### 6. Opt-in shared workspace for coding children (schema v49)
 
@@ -336,8 +346,8 @@ The backend separates stopping the current attempt from cancelling the child. Th
 attempt settles in the terminal `Interrupted` state with code `subagent_interrupted` through
 `SubagentCancellationCoordinator.InterruptAsync`; the child's `canceled` tombstone and its
 family cancel flag are untouched. Runtime execution and cleanup for that attempt run exactly as
-for a stop, and the interrupted attempt still counts toward the three-attempt limit and result
-version.
+for a stop; the interrupted attempt gets its ordinary result version (attempt numbers are
+uncapped).
 
 - The attempt gets its ordinary terminal result row through the normal terminal publisher
   (state `Interrupted`, code `subagent_interrupted`) without a frozen change set. It is never
@@ -345,8 +355,7 @@ version.
   shared-workspace child refuses with `subagent_apply_shared_workspace`.
 - Because `Interrupted` is an ordinary terminal attempt state, queued follow-up messages select
   it as a continuation candidate and `agent_send` (or the user's follow-up) may start the next
-  attempt within the attempt limit under the same child, internal session, workspace, policy and
-  pin. A follow-up queued while the interrupted attempt ran is either delivered or recorded as a
+  attempt under the same child, internal session, workspace, policy and pin. A follow-up queued while the interrupted attempt ran is either delivered or recorded as a
   named failure by the same rules as any other terminal attempt.
 - **User-only HTTP control.** `POST /agent/v1/runs/{runId}/subagents/{agentId}/interrupt`
   (200, no request body) performs the soft **Stop turn**: it accepts a name or id, resolves the
@@ -358,9 +367,9 @@ version.
   `subagent_root_inactive` (family cancelled), 409 `subagent_interrupt_conflict` or 409
   `subagent_interrupt_incomplete` (cleanup/conflict).
 - **No model-facing interrupt tool.** There is no `agent_interrupt`; the root model can only
-  `agent_cancel` a child. `agent_cancel`, the user's Stop, deleting the chat and exiting the
-  Host still end the child permanently, and a cancelled child cannot be continued; soft
-  interrupt is a separate user action and does not redefine Stop.
+  `agent_cancel` a child. Cancel and interrupt stop running work; deleting the chat or exiting
+  the Host stops it too, but a later follow-up revives a stopped or canceled child. The desktop
+  composer has no Interrupt or Stop buttons.
 
 ### 8. User/HTTP surface, client and WinUI
 
@@ -377,11 +386,11 @@ observation routes in section 9. `docs/aspnetcore-route-matrix.md` lists them.
   is read under the creating root and `messages.pending` includes this message while it waits.
   A malformed body is 400 `invalid_request`; whitespace-only or oversize text is 400
   `subagent_message_invalid`; errors include 404 `subagent_not_found`, 409
-  `subagent_attempt_limit`, 409 `subagent_message_queue_full` and 409
-  `subagent_root_inactive`. There is no second store. A detached child's follow-up is also
-  accepted when addressed through its ended creating root (completed, failed or interrupted,
-  never cancelled — the chat's post-task state, where the desktop composer stays enabled); a
-  terminal later root and an attached child of a finished root still fail `subagent_root_inactive`.
+  `subagent_message_queue_full` and (for a legacy attached child of a finished root) 409
+  `subagent_root_inactive`. There is no second store. A detached child's follow-up is accepted
+  through its ended creating root whether that root completed, failed, was interrupted or was
+  cancelled, and revives a stopped or canceled child; a terminal later root still fails
+  `subagent_root_inactive`.
 - **Read-only task board.** `GET /agent/v1/runs/{runId}/subagents/tasks` returns 200 for any
   run in the chat (creating root, later root or child run) via the chat-scoped read view; no
   mutation verb is exposed (POST/PUT/DELETE answer 405). Query: `status` (pending,
@@ -396,16 +405,14 @@ observation routes in section 9. `docs/aspnetcore-route-matrix.md` lists them.
   updated_at, completed_at}], total, next_cursor|null}`.
 - **Client.** `RuAgent.Client` / protocol `SubagentControlContracts.cs` add
   `InterruptSubagentAsync`, `SendSubagentMessageAsync` and `ListSubagentTasksAsync(status,
-  owner, unowned, ready, limit, cursor)`; the typed adapter uses them from the WinUI controls.
+  owner, unowned, ready, limit, cursor)`; after the 2026-12-28 amendment the WinUI adapter
+  calls only follow-up and task-board reads (cancel/interrupt remain typed client routes).
 - **WinUI controls.** The child composer is editable again: a follow-up TextBox and **Send
   follow-up** button (clears only on acceptance; note "Follow-up queued. The subagent reads it
-  at its next step."), a separate **Interrupt turn** button (soft; note "Turn interrupted. The
-  subagent can still receive follow-ups.") and a **Stop** button (terminal cancel; note "Subagent
-  stopped. It can't be continued."; automation name "Stop subagent permanently"). Follow-up and
-  turn controls show while the child is queued or working and not cancelled; the follow-up box
-  is disabled with a specific placeholder when unavailable (cancelled root, ended non-detached
-  child, cancelled child, or exhausted attempts). Follow-up failures keep their named code
-  visible through fixed copy. No child approval or apply control is added.
+  at its next step.") is the composer's only action: the 2026-12-28 amendment removes the
+  **Interrupt turn** and **Stop** buttons entirely and the follow-up box stays enabled for every
+  child state. Follow-up failures keep their named code visible through fixed copy. No child
+  approval or apply control is added.
 - **Shared work panel.** The side-panel list view gains a read-only **Shared work** board: task
   subject, status, owner, Ready, Blocked by, write scopes, overlap warnings and local
   Created/Updated/Completed timestamps. It pages `GET .../subagents/tasks` at 100 per page for
@@ -459,10 +466,11 @@ observation routes in section 9. `docs/aspnetcore-route-matrix.md` lists them.
   child mail without consuming it; nothing else wakes for mail.
 - **Private by default.** Nothing makes a shared workspace the default or lets workspace content
   select it as a permission; the root chooses it per spawn and the policy ceiling is unchanged.
-- **Soft interrupt is not cancel.** Interrupted ends one attempt (counted toward the
-  three-attempt limit) without cancelling the child, and a follow-up may continue it. Cancel
-  stays the permanent tombstone. Only the user interrupts (HTTP/WinUI); no model-facing
-  interrupt tool exists, and the two user actions stay distinguishable with named errors.
+- **Always continuable.** Attempts are uncapped; a follow-up revives a stopped or canceled
+  detached child and starts another attempt with the longest closed history prefix. Soft
+  interrupt ends one attempt as `Interrupted`; cancel records the child tombstone until a
+  follow-up revives it. No model-facing interrupt tool exists; the HTTP cancel and interrupt
+  routes stay distinguishable with named errors, while WinUI exposes neither button.
 - **Pins are immutable.** `coding_v5` adds `agent_list` and child messaging from a new run on;
   an existing `coding_v4`, `coding_v3` or `coding_v2` run keeps its inventory.
 
@@ -484,12 +492,12 @@ observation routes in section 9. `docs/aspnetcore-route-matrix.md` lists them.
   snapshot disk and need no Git.
 - The model may choose an allowlisted child route without a prompt mention; the model catalog
   and no-fallback rules still bound it.
-- An interrupted attempt leaves a terminal result (`subagent_interrupted`) and consumes an
-  attempt slot, which is the price of keeping the child continuable; callers must treat
-  `interrupted` distinctly from `cancelled`.
-- The user now has three distinct child actions — queued follow-up, soft Interrupt turn and
-  terminal Stop — plus the read-only Shared work board. The desktop still exposes no child
-  approval or apply control.
+- An interrupted attempt leaves a terminal result (`subagent_interrupted`) with its attempt
+  number as the result version; attempts are unlimited, so there is no spent attempt slot.
+  Callers must still treat `interrupted` distinctly from `cancelled`.
+- The desktop exposes one child action — the always-available follow-up composer — plus the
+  next-attempt model/reasoning pickers and the read-only Shared work board. No child approval,
+  Interrupt or Stop control is shown.
 
 ## Deferred and rejected
 
@@ -502,8 +510,8 @@ observation routes in section 9. `docs/aspnetcore-route-matrix.md` lists them.
   Broker admits the tools as native controls; no second store or execution path is added.
 - **A model-facing interrupt tool or automatic root wakeups:** rejected. Only the user can
   interrupt; child mail and task changes never create or start a turn.
-- **Retrying failed follow-ups automatically or raising the three-attempt limit:** rejected in
-  this change; failures are named and visible.
+- **Retrying failed follow-ups automatically:** rejected; failures are named and visible. The
+  three-attempt limit was initially kept, then removed by the 2026-12-28 owner amendment.
 - **External agent runtimes, nested delegation/fork, user approval/apply controls and partial
   apply, configurable attempt/family ceilings, OS process confinement for child terminals and
   per-profile capability narrowing:** out of scope for this record; each still needs its own

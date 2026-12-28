@@ -36,7 +36,7 @@ public sealed class SubagentContractTests
     [InlineData("agent_wait", "{\"agent_ids\":[\"a\",\"a\"]}")]
     [InlineData("agent_wait", "{\"agent_ids\":[\"a\"],\"timeout_ms\":600001}")]
     [InlineData("agent_apply", "{\"agent_id\":\"a\",\"result_version\":0}")]
-    [InlineData("agent_apply", "{\"agent_id\":\"a\",\"result_version\":4}")]
+    [InlineData("agent_apply", "{\"agent_id\":\"a\",\"result_version\":2147483648}")]
     [InlineData("agent_cancel", "{\"agent_id\":\"../other\"}")]
     [InlineData("agent_cancel", "{\"agent_id\":\"a\",\"agent_id\":\"b\"}")]
     [InlineData("agent_unknown", "{}")]
@@ -44,6 +44,16 @@ public sealed class SubagentContractTests
     {
         using var document = JsonDocument.Parse(json);
         Assert.False(SubagentContractValidator.Validate(toolId, document.RootElement).IsValid);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(2147483647)]
+    public void Apply_result_version_is_not_capped_at_three(long version)
+    {
+        using var document = JsonDocument.Parse($"{{\"agent_id\":\"a\",\"result_version\":{version}}}");
+        Assert.True(SubagentContractValidator.Validate("agent_apply", document.RootElement).IsValid);
     }
 
     [Fact]

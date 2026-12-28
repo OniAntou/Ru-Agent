@@ -26,17 +26,6 @@ public interface ISubagentClient
     /// <summary>Drops the pending choice, so the next attempt keeps the last pin.</summary>
     Task<SubagentDetailResponse> ClearSubagentModelAsync(string root, string agent, CancellationToken ct);
     /// <summary>
-    /// The user's terminal Stop for one working child: sets the child's cancellation tombstone
-    /// so it can never run again; the main run and siblings are untouched.
-    /// </summary>
-    Task<SubagentDetailResponse> CancelSubagentAsync(string root, string agent, CancellationToken ct);
-    /// <summary>
-    /// The user's soft Stop turn for one child: ends the current attempt as interrupted without
-    /// the tombstone, so a follow-up can continue it under the same family and policy. The
-    /// detail is read under the child's creating root.
-    /// </summary>
-    Task<SubagentInterruptResponse> InterruptSubagentAsync(string root, string agent, CancellationToken ct);
-    /// <summary>
     /// Queues the user's durable follow-up for a visible child. The answer reports delivery as
     /// queued (next step boundary or continuation attempt), never as already delivered.
     /// </summary>

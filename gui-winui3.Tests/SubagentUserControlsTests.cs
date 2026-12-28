@@ -6,9 +6,8 @@ using Xunit;
 namespace RuApp.Tests;
 
 /// <summary>
-/// Level-2 user controls over a subagent: a soft Interrupt turn, a terminal Stop, a durable
-/// follow-up composer and the read-only Shared work board. Each control has one job, and none
-/// applies a result, answers an approval or edits a task.
+/// Level-2 user controls over a subagent: the always-available durable follow-up composer and
+/// the read-only Shared work board. None applies a result, answers an approval or edits a task.
 /// </summary>
 public sealed class SubagentUserControlsTests
 {
@@ -23,73 +22,18 @@ public sealed class SubagentUserControlsTests
             Detached: detached, Workspace: workspace);
 
     [Fact]
-    public void Followup_is_offered_while_the_child_can_still_run()
+    public void Followup_prompt_is_the_same_for_every_child_state()
     {
-        // A working child takes a follow-up even on its last attempt: the Host reads it at the
-        // next step boundary and only refuses once that final attempt has ended.
-        Assert.True(SubagentPresentation.CanFollowUp(Agent("running", attempts: 3), "running"));
-        Assert.True(SubagentPresentation.CanFollowUp(Agent("completed"), "running"));
-        Assert.True(SubagentPresentation.CanFollowUp(Agent("interrupted", attempts: 2), "running"));
-        Assert.True(SubagentPresentation.CanFollowUp(Agent("completed", detached: true), "completed"));
-        Assert.False(SubagentPresentation.CanFollowUp(Agent("completed"), "completed"));
-        Assert.False(SubagentPresentation.CanFollowUp(Agent("completed"), "interrupted"));
-        Assert.False(SubagentPresentation.CanFollowUp(Agent("completed", detached: true), "cancelled"));
-        Assert.True(SubagentPresentation.CanFollowUp(Agent("completed", detached: true), "interrupted"));
-        Assert.False(SubagentPresentation.CanFollowUp(Agent("interrupted", canceled: true), "running"));
-        Assert.False(SubagentPresentation.CanFollowUp(Agent("interrupted", attempts: 3), "running"));
-    }
-
-    [Fact]
-    public void Followup_placeholder_explains_why_the_child_takes_no_message()
-    {
-        Assert.Equal("Send a follow-up to this subagent",
-            SubagentPresentation.FollowUpPlaceholder(Agent("running"), "running"));
-        Assert.Equal("Send a follow-up to this subagent",
-            SubagentPresentation.FollowUpPlaceholder(Agent("completed", detached: true), "completed"));
-        Assert.Equal("This subagent was stopped and can't be continued.",
-            SubagentPresentation.FollowUpPlaceholder(Agent("cancelled", canceled: true), "running"));
-        Assert.Equal("This subagent has used all of its runs.",
-            SubagentPresentation.FollowUpPlaceholder(Agent("completed", attempts: 3), "running"));
-        Assert.Equal("The main run has ended; this subagent can't continue.",
-            SubagentPresentation.FollowUpPlaceholder(Agent("completed"), "completed"));
-        Assert.Equal("The main run has ended; this subagent can't continue.",
-            SubagentPresentation.FollowUpPlaceholder(Agent("completed"), "interrupted"));
-        Assert.Equal("The main run was cancelled; this subagent can't continue.",
-            SubagentPresentation.FollowUpPlaceholder(Agent("completed", detached: true), "cancelled"));
-    }
-
-    [Fact]
-    public void Interrupt_soft_stop_shares_the_live_window_with_terminal_stop()
-    {
-        var working = Agent("running");
-        Assert.True(SubagentPresentation.CanInterrupt(working));
-        Assert.True(SubagentPresentation.CanStop(working));
-        Assert.False(SubagentPresentation.CanInterrupt(Agent("running", canceled: true)));
-        Assert.False(SubagentPresentation.CanInterrupt(Agent("completed")));
-        Assert.False(SubagentPresentation.CanInterrupt(Agent("failed")));
-        // A queued child is still in the live window: interrupting it ends the queued attempt.
-        Assert.True(SubagentPresentation.CanInterrupt(Agent("created")));
+        Assert.Equal("Send a follow-up to this subagent", SubagentPresentation.FollowUpPrompt);
     }
 
     [Theory]
-    [InlineData("subagent_attempt_limit", "This subagent has no runs left.")]
-    [InlineData("subagent_canceled", "This subagent was stopped and can't be continued.")]
-    [InlineData("subagent_root_inactive", "The main run has ended; this subagent can't continue.")]
     [InlineData("subagent_message_queue_full", "This subagent already has as many queued follow-ups as it can hold.")]
     [InlineData("subagent_message_invalid", "That follow-up couldn't be sent. Write a shorter message.")]
     [InlineData("subagent_not_found", "This subagent is no longer listed.")]
     [InlineData("something_new", "Couldn't send the follow-up. Try again.")]
     public void Followup_refusals_read_as_sentences(string code, string sentence) =>
         Assert.Equal(sentence, SubagentPresentation.FollowUpFailure(code));
-
-    [Theory]
-    [InlineData("subagent_canceled", "This subagent was stopped and can't be interrupted.")]
-    [InlineData("subagent_root_inactive", "The main run has ended; this subagent can't be interrupted.")]
-    [InlineData("subagent_not_found", "This subagent is no longer listed.")]
-    [InlineData("subagent_interrupt_conflict", "Couldn't interrupt the turn. Try again.")]
-    [InlineData("something_new", "Couldn't interrupt the turn. Try again.")]
-    public void Interrupt_refusals_read_as_sentences(string code, string sentence) =>
-        Assert.Equal(sentence, SubagentPresentation.InterruptFailure(code));
 
     [Fact]
     public void Shared_workspace_is_labelled_only_when_the_summary_says_shared()
@@ -108,7 +52,7 @@ public sealed class SubagentUserControlsTests
     }
 
     [Fact]
-    public void The_composer_sends_queued_followups_and_keeps_interrupt_and_stop_distinct()
+    public void The_composer_only_queues_followups_and_has_no_interrupt_or_stop_buttons()
     {
         var document = GuiSource.Xml("Views", "SubagentTreeView.xaml");
         var input = GuiSource.Require(document, "SubagentComposerInput");
@@ -118,16 +62,13 @@ public sealed class SubagentUserControlsTests
         var send = GuiSource.Require(document, "SubagentSendButton");
         Assert.Equal("OnSubagentSendClick", GuiSource.AttributeValue(send, "Click"));
         Assert.Equal("Send follow-up", GuiSource.AttributeValue(send, "AutomationProperties.Name"));
-        var interrupt = GuiSource.Require(document, "SubagentInterruptButton");
-        Assert.Equal("OnSubagentInterruptClick", GuiSource.AttributeValue(interrupt, "Click"));
-        Assert.Equal("Interrupt turn", GuiSource.AttributeValue(interrupt, "AutomationProperties.Name"));
-        var stop = GuiSource.Require(document, "SubagentStopButton");
-        Assert.Equal("OnSubagentStopClick", GuiSource.AttributeValue(stop, "Click"));
-        Assert.Equal("Stop subagent permanently", GuiSource.AttributeValue(stop, "AutomationProperties.Name"));
-        // The visible caption and the tooltip keep the two stops from being mistaken for each other.
-        Assert.Contains("stays available for follow-ups", GuiSource.AttributeValue(interrupt, "ToolTipService.ToolTip")!, StringComparison.Ordinal);
-        Assert.Contains("permanently", GuiSource.AttributeValue(stop, "ToolTipService.ToolTip")!, StringComparison.Ordinal);
-        Assert.Contains("Interrupt turn", GuiSource.Text("Views", "SubagentTreeView.xaml"), StringComparison.Ordinal);
+        var named = GuiSource.NamedElements(document);
+        Assert.False(named.ContainsKey("SubagentInterruptButton"));
+        Assert.False(named.ContainsKey("SubagentStopButton"));
+        Assert.False(named.ContainsKey("SubagentTurnControls"));
+        var xaml = GuiSource.Text("Views", "SubagentTreeView.xaml");
+        Assert.DoesNotContain("Interrupt turn", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Stop subagent permanently", xaml, StringComparison.Ordinal);
 
         var composer = GuiSource.Text("Views", "SubagentTreeView.Composer.cs");
         var sendClick = GuiSource.MethodBody(composer, "OnSubagentSendClick");
@@ -135,33 +76,22 @@ public sealed class SubagentUserControlsTests
         Assert.Contains("result.Delivery == \"queued\"", sendClick, StringComparison.Ordinal);
         Assert.Contains("Follow-up queued. The subagent reads it at its next step.", sendClick, StringComparison.Ordinal);
         Assert.Contains("SubagentPresentation.FollowUpFailure(error.ErrorCode)", sendClick, StringComparison.Ordinal);
-        Assert.DoesNotContain("CancelSubagentAsync", sendClick, StringComparison.Ordinal);
-        Assert.DoesNotContain("InterruptSubagentAsync", sendClick, StringComparison.Ordinal);
-        var interruptClick = GuiSource.MethodBody(composer, "OnSubagentInterruptClick");
-        Assert.Contains("client.InterruptSubagentAsync(_root, agent.AgentId", interruptClick, StringComparison.Ordinal);
-        Assert.Contains("SubagentPresentation.InterruptFailure(error.ErrorCode)", interruptClick, StringComparison.Ordinal);
-        Assert.Contains("SubagentPresentation.CanInterrupt(agent)", interruptClick, StringComparison.Ordinal);
-        Assert.DoesNotContain("CancelSubagentAsync", interruptClick, StringComparison.Ordinal);
-        var stopClick = GuiSource.MethodBody(composer, "OnSubagentStopClick");
-        Assert.Contains("client.CancelSubagentAsync(_root, agent.AgentId", stopClick, StringComparison.Ordinal);
-        Assert.Contains("SubagentPresentation.CanStop(agent)", stopClick, StringComparison.Ordinal);
-        Assert.Contains("Subagent stopped. It can't be continued.", stopClick, StringComparison.Ordinal);
+        Assert.DoesNotContain("CancelSubagentAsync", composer, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterruptSubagentAsync", composer, StringComparison.Ordinal);
+        Assert.DoesNotContain("OnSubagentInterruptClick", composer, StringComparison.Ordinal);
+        Assert.DoesNotContain("OnSubagentStopClick", composer, StringComparison.Ordinal);
+        Assert.DoesNotContain("_interrupting", composer, StringComparison.Ordinal);
+        Assert.DoesNotContain("_stopping", composer, StringComparison.Ordinal);
 
-        // The box and Send follow the typed text and the child's ability to receive it; a busy
-        // action disables its own control, and the turn controls appear only while work is live.
+        // The box and Send stay available for every child state; only an in-flight send pauses them.
         var render = GuiSource.MethodBody(composer, "RenderComposer");
         Assert.Contains("SubagentComposerInput.IsEnabled = available", render, StringComparison.Ordinal);
-        Assert.Contains("SubagentPresentation.FollowUpPlaceholder(agent, rootStatus)", render, StringComparison.Ordinal);
-        Assert.Contains("FollowUpAvailable(agent)", render, StringComparison.Ordinal);
+        Assert.Contains("SubagentPresentation.FollowUpPrompt", render, StringComparison.Ordinal);
+        Assert.Contains("FollowUpAvailable()", render, StringComparison.Ordinal);
         var available = GuiSource.MethodBody(composer, "FollowUpAvailable");
-        Assert.Contains("SubagentPresentation.CanFollowUp(agent, _model.Snapshot?.RootStatus)", available, StringComparison.Ordinal);
-        Assert.Contains("_client is not null && !_sending && !_stopping && !_interrupting", available, StringComparison.Ordinal);
+        Assert.Contains("_client is not null && !_sending", available, StringComparison.Ordinal);
         var renderSend = GuiSource.MethodBody(composer, "RenderSendButton");
         Assert.Contains("SubagentSendButton.IsEnabled = available && !string.IsNullOrWhiteSpace(SubagentComposerInput.Text)", renderSend, StringComparison.Ordinal);
-        var renderTurn = GuiSource.MethodBody(composer, "RenderTurnControls");
-        Assert.Contains("SubagentInterruptButton.IsEnabled = canInterrupt && _client is not null && !_interrupting", renderTurn, StringComparison.Ordinal);
-        Assert.Contains("SubagentStopButton.IsEnabled = canStop && _client is not null && !_stopping", renderTurn, StringComparison.Ordinal);
-        Assert.Contains("SubagentTurnControls.Visibility = canInterrupt || canStop ? Visibility.Visible : Visibility.Collapsed", renderTurn, StringComparison.Ordinal);
 
         // A queued follow-up's note survives the successful snapshot refresh that clears stale
         // errors; the box is emptied only after acceptance and only on a selection change otherwise.

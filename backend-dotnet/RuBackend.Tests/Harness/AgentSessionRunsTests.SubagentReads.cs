@@ -68,7 +68,7 @@ public sealed partial class AgentSessionRunsTests
             Assert.Equal(HttpStatusCode.BadRequest, badLimit.StatusCode);
         using (var badCursor = await client.GetAsync(activityPath + "?before_sequence=0"))
             Assert.Equal(HttpStatusCode.BadRequest, badCursor.StatusCode);
-        using (var badAttempt = await client.GetAsync($"/agent/v1/runs/{rootId}/subagents/agent_one/attempts/4/activity"))
+        using (var badAttempt = await client.GetAsync($"/agent/v1/runs/{rootId}/subagents/agent_one/attempts/0/activity"))
         {
             Assert.Equal(HttpStatusCode.BadRequest, badAttempt.StatusCode);
             Assert.Equal("invalid_subagent_arguments", await ErrorCodeAsync(badAttempt));

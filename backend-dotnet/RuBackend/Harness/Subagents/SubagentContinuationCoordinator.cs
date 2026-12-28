@@ -3,7 +3,7 @@ using RuAgent.Harness.Persistence.Subagents;
 
 namespace RuBackend.Harness.Subagents;
 
-/// <summary>Queues followups that arrive during a child's final step; never drives a model.</summary>
+/// <summary>Queues follow-ups for terminal children, including stopped/canceled ones the next attempt revives; never drives a model.</summary>
 public sealed class SubagentContinuationCoordinator(SqliteSubagentStore agents, SubagentContinuationFactory factory) : IDisposable
 {
     private readonly SemaphoreSlim _tick = new(1, 1);
@@ -22,9 +22,9 @@ public sealed class SubagentContinuationCoordinator(SqliteSubagentStore agents, 
                 try { await factory.ContinueAsync(candidate.RootRunId, candidate.AgentId, ct).ConfigureAwait(false); }
                 catch (HarnessStoreException error)
                 {
-                    // Exhaustion waits for the parent's next action. Other
-                    // named failures belong to the message, so a bad child cannot
-                    // block peers or retry a permanent error on every loop tick.
+                    // Budget and result-sealing failures wait for a later tick. Other named
+                    // failures belong to the message, so a bad child cannot block peers or
+                    // retry a permanent error on every loop tick.
                     if (error.Code is not ("subagent_family_budget_exhausted" or "subagent_root_inactive" or "subagent_result_pending"))
                         await agents.RecordContinuationFailureAsync(candidate, error.Code, ct).ConfigureAwait(false);
                 }

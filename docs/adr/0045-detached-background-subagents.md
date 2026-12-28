@@ -5,10 +5,11 @@ amended: 2026-12-17
 ---
 
 > **Amended 2026-12-28 by [ADR 0075](0075-level-2-subagent-flexibility.md):** attempts
-> may also settle as `Interrupted` (soft interrupt) without cancelling the child; a
-> follow-up may continue it within the attempt limit. The shared task board is
-> session-scoped, and the public read model adds bounded follow-up counts and a
-> shared-workspace marker.
+> may also settle as `Interrupted` (soft interrupt) without cancelling the child, and the
+> attempt limit was removed (schema v52, always continuable): a follow-up revives a stopped
+> or canceled detached child and starts another attempt under its creating family, policy and
+> workspace, even through an ended or canceled root. The shared task board is session-scoped,
+> and the public read model adds bounded follow-up counts and a shared-workspace marker.
 
 # Detached background subagents and manual PR integration
 
@@ -38,7 +39,8 @@ and explicitly leaves automatic PR creation out.
 > legacy fields stay valid and the fields are ignored. Children already recorded as attached
 > keep their behaviour. Everything else in this ADR is unchanged: a detached child gains no
 > permission, approval-requiring work still fails closed, and an explicit cancel, session
-> deletion or Host exit still stops it. The user's own words were proof of provenance, not
+> deletion or Host exit still stops running work; since the 2026-12-28 amendment a later
+> follow-up can revive a stopped or canceled child. The user's own words were proof of provenance, not
 > a permission boundary: the child's policy, budget and lack of approvals are what bound it.
 > The GUI and CLI no longer label children `background`, and the GUI no longer reports
 > "result ready" or sends a notification for a finished child. A retained snapshot is honoured
@@ -101,9 +103,10 @@ and explicitly leaves automatic PR creation out.
    send is admitted under the later root's live lease, but the continuation runs under the
    creating root's family, pinned policy and internal session; the later root cannot widen
    the child. The message waits until the current attempt is terminal, then becomes a new
-   attempt. A cancelled family refuses with `subagent_canceled`; a root in another session
-   cannot reach the child (`subagent_not_found`); an attached child of a finished root still
-   refuses (`subagent_root_inactive`).
+   attempt; since the 2026-12-28 amendment a follow-up revives a stopped or canceled child
+   even in a canceled family. A root in another session cannot reach the child
+   (`subagent_not_found`); an attached child of a finished root still refuses
+   (`subagent_root_inactive`).
 9. The HTTP subagent summary and the SDK type report `detached` on each child; the GUI
    and CLI do not label it yet. The GUI stays an observer; there are no user
    Send/Apply controls. The user asks the main agent. (Amended 2026-12-17: the user may stop a
@@ -122,9 +125,9 @@ network authority and repository history outside the model path.
 - Exactly one execution authority remains: Broker execution through the Host's
   gateway composition.
 - Detached children do not survive a Host process exit.
-- Existing per-family limits (any configured concurrency cap, attempts, workspace and
-  snapshot bounds) apply to detached families too; detaching only removes the
-  normal-root-end cancellation.
+- Existing per-family limits (any configured concurrency cap, workspace and snapshot
+  bounds) apply to detached families too; attempts are uncapped and a follow-up can revive a
+  stopped or canceled child. Detaching only removes the normal-root-end cancellation.
 - A detached child cannot escalate to `full_access`, choose another provider/model,
   or apply its own changes.
 - The change review is read-only and bounded; exporting a patch grants no execution

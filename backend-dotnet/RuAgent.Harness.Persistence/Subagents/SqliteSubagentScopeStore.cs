@@ -32,8 +32,9 @@ public sealed partial class SqliteSubagentScopeStore(HarnessSqliteOptions option
             if (existing != scope) throw new HarnessStoreException("subagent_scope_conflict");
             return;
         }
-        // A detached child keeps its creating root's scope after that root ends normally.
-        if (owner.Canceled || (root.State.IsTerminal() && (!owner.Detached || root.State == HarnessRunState.Cancelled))
+        // A detached child keeps its creating root's scope after that root ends, including
+        // after a family cancel that a follow-up revived; only the child's own tombstone blocks.
+        if (owner.Canceled || (root.State.IsTerminal() && !owner.Detached)
             || child.State != HarnessRunState.Created)
             throw new HarnessStoreException("subagent_root_inactive");
         var encrypted = await protector.EncryptAsync(root.WorkspaceId, childId.Value, "subagent.scope", bytes, ct).ConfigureAwait(false);
@@ -91,10 +92,10 @@ public sealed partial class SqliteSubagentScopeStore(HarnessSqliteOptions option
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
-            SELECT s.root_run_id,s.role,(s.canceled OR f.canceled),
-                EXISTS(SELECT 1 FROM agent_subagent_detached d WHERE d.agent_id=s.agent_id)
+            SELECT s.root_run_id,s.role,s.canceled,
+            EXISTS(SELECT 1 FROM agent_subagent_detached d WHERE d.agent_id=s.agent_id)
             FROM agent_subagent_attempts a
-            JOIN agent_subagents s ON s.agent_id=a.agent_id JOIN agent_subagent_families f ON f.root_run_id=s.root_run_id
+            JOIN agent_subagents s ON s.agent_id=a.agent_id
             WHERE a.run_id=$run
             """;
         command.Parameters.AddWithValue("$run", childId.Value);

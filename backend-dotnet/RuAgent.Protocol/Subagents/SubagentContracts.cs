@@ -17,8 +17,10 @@ public static class SubagentLimits
     public const int MaxInlineResultBytes = 128 * 1024;
     public const int MaxApprovalPreviewBytes = 8 * 1024;
     // A family has no ceiling on how many children it spawns or admits, and the Host
-    // drives every run at once; each provider's rate limits are what push back.
-    public const int MaxAttempts = 3;
+    // drives every run at once; each provider's rate limits are what push back. Attempts are
+    // not capped either: a subagent is always continuable. MaxAttempts remains the positive
+    // integer wire bound shared by attempt numbers and result versions (attempt = version).
+    public const int MaxAttempts = int.MaxValue;
     // Ten minutes, so a root waiting on long children parks instead of spending a
     // model step on every check-in.
     public const int MaxWaitMilliseconds = 600_000;

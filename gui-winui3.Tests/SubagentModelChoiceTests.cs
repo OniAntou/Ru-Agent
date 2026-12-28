@@ -30,29 +30,11 @@ public sealed class SubagentModelChoiceTests
         Assert.Equal(new SubagentModelChoice.Next("Anthropic", "model-1", "medium", false), SubagentModelChoice.For(recorded));
     }
 
-    [Theory]
-    [InlineData(1, false, false, "running", null)]
-    [InlineData(1, true, false, "running", "Cancelled subagents don't run again")]
-    [InlineData(3, false, false, "running", "This subagent has no runs left")]
-    [InlineData(1, false, false, "completed", "The main run has ended")]
-    // The Host marks an ended root's children canceled, finished ones included: the root is the reason.
-    [InlineData(1, true, false, "completed", "The main run has ended")]
-    [InlineData(1, true, false, "failed", "The main run has ended")]
-    [InlineData(1, true, false, "interrupted", "The main run has ended")]
-    [InlineData(1, false, true, "failed", null)]
-    [InlineData(1, false, true, "interrupted", null)]
-    [InlineData(1, false, true, "completed", null)]
-    [InlineData(1, false, true, "cancelled", "The main run has ended")]
-    public void Choice_is_offered_only_while_the_child_can_run_again(int attempts, bool canceled, bool detached,
-        string rootStatus, string? blocked) =>
-        Assert.Equal(blocked, SubagentModelChoice.Blocked(Agent(attempts, canceled, detached), rootStatus));
-
     [Fact]
     public void Status_says_when_the_choice_applies()
     {
-        Assert.Equal("Next run: chosen · high", SubagentModelChoice.Status(SubagentModelChoice.For(Agent(pending: Pending)), null));
-        Assert.Equal("Used if the main agent follows up", SubagentModelChoice.Status(SubagentModelChoice.For(Agent()), null));
-        Assert.Equal("The main run has ended", SubagentModelChoice.Status(SubagentModelChoice.For(Agent()), "The main run has ended"));
+        Assert.Equal("Next run: chosen · high", SubagentModelChoice.Status(SubagentModelChoice.For(Agent(pending: Pending))));
+        Assert.Equal("Used if the main agent follows up", SubagentModelChoice.Status(SubagentModelChoice.For(Agent())));
     }
 
     [Fact]
@@ -83,7 +65,6 @@ public sealed class SubagentModelChoiceTests
         Assert.Equal(returns, SubagentModelChoice.ReturnsToPin(Agent(attempts: 2), backend, model));
 
     [Theory]
-    [InlineData("subagent_attempt_limit", "This subagent has no runs left.")]
     [InlineData("reasoning_unsupported", "That model doesn't offer this reasoning effort.")]
     [InlineData("subagent_model_unavailable_signed_in", "That model isn't available from a signed-in provider.")]
     [InlineData("something_new", "Couldn't change the subagent's model. Try again.")]

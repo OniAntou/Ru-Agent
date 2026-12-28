@@ -13,20 +13,6 @@ public sealed record SubagentMessage(string MessageId, string Content, string? C
 
 public sealed partial class SqliteSubagentStore
 {
-    /// <summary>
-    /// True when the latest attempt already ended and used the last allowed attempt, so a
-    /// follow-up could never be scheduled. A still-running attempt keeps accepting messages
-    /// because it may read them at a step boundary.
-    /// </summary>
-    public static bool IsAttemptLimitExhausted(SubagentAttempt attempt) =>
-        attempt.Run.State.IsTerminal() && attempt.AttemptNumber >= SubagentLimits.MaxAttempts;
-
-    public async Task<bool> IsAttemptLimitExhaustedAsync(RunId rootRunId, string agentId, CancellationToken ct)
-    {
-        var attempt = await GetLatestAttemptAsync(rootRunId, agentId, ct).ConfigureAwait(false);
-        return attempt is not null && IsAttemptLimitExhausted(attempt);
-    }
-
     public async Task<bool> HasUnscheduledMessagesAsync(RunId root, string agentId, CancellationToken ct)
     {
         await using var connection = await Options.OpenConnectionAsync(ct).ConfigureAwait(false);
@@ -63,15 +49,14 @@ public sealed partial class SqliteSubagentStore
             ?? throw new HarnessStoreException("subagent_not_found");
         var caller = await HarnessSqliteQueries.GetRunAsync(connection, transaction, callerRootId, ct).ConfigureAwait(false);
         var creator = await HarnessSqliteQueries.GetRunAsync(connection, transaction, creatorRootId, ct).ConfigureAwait(false);
-        // A detached child keeps accepting follow-ups after its creating root ends normally;
-        // an attached child, a cancelled family or a caller that already ended does not.
-        // A detached child survives its creating root's normal end, so the user may follow it up
-        // through that ended root (the chat's usual post-task state). A terminal later root is
-        // never a valid caller, and an attached child cannot outlive its root.
-        if (caller is null || attempt.Agent.Canceled
-            || creator is null || creator.State == HarnessRunState.Cancelled
-            || creator.State.IsTerminal() && !attempt.Agent.Detached
-            || caller.State.IsTerminal() && (callerRootId != creatorRootId || !attempt.Agent.Detached))
+        // A detached child is always continuable: a follow-up is accepted after the child or
+        // its root ended, including after an explicit cancel, and the continuation attempt
+        // revives the child. A terminal caller is still accepted only when it is the creating
+        // root; legacy attached children keep the root-active rule.
+        var detached = attempt.Agent.Detached;
+        if (caller is null || creator is null
+            || (caller.State.IsTerminal() && (callerRootId != creatorRootId || !detached))
+            || (!detached && creator.State.IsTerminal()))
             throw new HarnessStoreException("subagent_root_inactive");
         using (var visible = connection.CreateCommand())
         {
@@ -82,8 +67,9 @@ public sealed partial class SqliteSubagentStore
             if ((long)(await visible.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) == 0L)
                 throw new HarnessStoreException("subagent_not_found");
         }
-        using (var family = connection.CreateCommand())
+        if (!detached)
         {
+            using var family = connection.CreateCommand();
             family.Transaction = transaction;
             family.CommandText = "SELECT canceled FROM agent_subagent_families WHERE root_run_id=$root";
             family.Parameters.AddWithValue("$root", creatorRootId.Value);
@@ -102,12 +88,8 @@ public sealed partial class SqliteSubagentStore
             if (!existing.Plaintext.Span.SequenceEqual(bytes)) throw new HarnessStoreException("idempotency_conflict");
             return;
         }
-        // The latest attempt was read inside this immediate transaction, so a concurrent
-        // terminal transition cannot slip between the exhaustion check and the insert. A
-        // message accepted while the final attempt was still running stays queued; if that
-        // attempt ends before reading it, the continuation coordinator records the named
-        // failure and the read model exposes it.
-        if (IsAttemptLimitExhausted(attempt)) throw new HarnessStoreException("subagent_attempt_limit");
+        // A follow-up always queues: attempts are not capped, and the continuation
+        // coordinator starts the next attempt as soon as the latest one is terminal.
         command.CommandText = "SELECT count(*) FROM agent_subagent_messages WHERE agent_id=$agent AND consumed_run_id IS NULL";
         if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) >= 64)
             throw new HarnessStoreException("subagent_message_queue_full");

@@ -9,18 +9,16 @@ using RuApp.Services;
 namespace RuApp.Views;
 
 /// <summary>
-/// The child's composer: a follow-up box for the user, the pickers for the model and reasoning
-/// effort its next attempt is pinned with (ADR 0022 amendment), and the turn controls. Send
-/// queues the user's follow-up; Interrupt turn soft-stops only the current attempt; Stop is
-/// the terminal cancellation. Picking the latest attempt's own model again drops a pending choice.
+/// The child's composer: an always-available follow-up box for the user and the pickers for
+/// the model and reasoning effort its next attempt is pinned with (ADR 0022 amendment). Send
+/// queues the follow-up; a follow-up always starts another attempt, even after the child stopped.
+/// Picking the latest attempt's own model again drops a pending choice.
 /// </summary>
 public sealed partial class SubagentTreeView
 {
     private ISubagentModelCatalog? _modelCatalog;
     private bool _modelPickerOpen;
     private bool _modelSaving;
-    private bool _stopping;
-    private bool _interrupting;
     private bool _sending;
     private ReasoningEffortPanel? _reasoningPanel;
 
@@ -42,9 +40,8 @@ public sealed partial class SubagentTreeView
     {
         if (_model.Selected is not { } agent) return;
         var next = SubagentModelChoice.For(agent);
-        var blocked = SubagentModelChoice.Blocked(agent, _model.Snapshot?.RootStatus);
         bool known = next.Backend is { Length: > 0 } && next.Model is { Length: > 0 };
-        bool enabled = blocked is null && _modelCatalog is not null && _client is not null && !_modelSaving;
+        bool enabled = _modelCatalog is not null && _client is not null && !_modelSaving;
         SubagentModelButton.IsEnabled = enabled;
         SubagentReasoningButton.IsEnabled = enabled && known;
         SubagentModelLabel.Text = next.Model ?? "Model";
@@ -58,36 +55,18 @@ public sealed partial class SubagentTreeView
             next.Pending ? $"Next run reasoning effort: {next.Effort}" : "Subagent reasoning effort for its next run");
         var provider = next.Backend is { Length: > 0 } backend && _modelCatalog is not null
             ? _modelCatalog.ProviderDisplayName(backend) : null;
-        var status = SubagentModelChoice.Status(next, blocked);
+        var status = SubagentModelChoice.Status(next);
         ToolTipService.SetToolTip(SubagentModelButton, provider is null ? status : $"{next.Model} on {provider}\n{status}");
         SubagentReasoningLabel.Text = next.Effort is { Length: > 0 } effort ? ReasoningEffortPanel.Capitalize(effort) : "Reasoning";
-        // Follow-up and turn controls: Interrupt turn stops only this attempt; Stop is the
-        // terminal tombstone; Send queues the user's durable follow-up for a child still open.
-        var rootStatus = _model.Snapshot?.RootStatus;
-        var available = FollowUpAvailable(agent);
-        RenderTurnControls(SubagentPresentation.CanInterrupt(agent), SubagentPresentation.CanStop(agent));
+        // A subagent is always continuable: the follow-up box never locks on its state.
+        var available = FollowUpAvailable();
         SubagentComposerInput.IsEnabled = available;
-        SubagentComposerInput.PlaceholderText = SubagentPresentation.FollowUpPlaceholder(agent, rootStatus);
+        SubagentComposerInput.PlaceholderText = SubagentPresentation.FollowUpPrompt;
         RenderSendButton(available);
     }
 
-    /// <summary>The follow-up can be sent: the child accepts one and no user action is in flight.</summary>
-    private bool FollowUpAvailable(RuAgent.Protocol.Subagents.SubagentSummary agent) =>
-        SubagentPresentation.CanFollowUp(agent, _model.Snapshot?.RootStatus)
-        && _client is not null && !_sending && !_stopping && !_interrupting;
-
-    private void RenderTurnControls(bool canInterrupt, bool canStop)
-    {
-        SubagentTurnControls.Visibility = canInterrupt || canStop ? Visibility.Visible : Visibility.Collapsed;
-        SubagentInterruptButton.Visibility = canInterrupt ? Visibility.Visible : Visibility.Collapsed;
-        SubagentStopButton.Visibility = canStop ? Visibility.Visible : Visibility.Collapsed;
-        SubagentInterruptButton.IsEnabled = canInterrupt && _client is not null && !_interrupting && !_stopping && !_sending;
-        SubagentStopButton.IsEnabled = canStop && _client is not null && !_stopping && !_interrupting && !_sending;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SubagentInterruptButton,
-            _interrupting ? "Interrupting turn…" : "Interrupt turn");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SubagentStopButton,
-            _stopping ? "Stopping subagent…" : "Stop subagent permanently");
-    }
+    /// <summary>The follow-up can be sent whenever the composer has a client and no send is in flight.</summary>
+    private bool FollowUpAvailable() => _client is not null && !_sending;
 
     /// <summary>The Send button queues the typed follow-up; it never approves, applies or stops.</summary>
     private void RenderSendButton(bool available)
@@ -100,13 +79,13 @@ public sealed partial class SubagentTreeView
 
     private void OnSubagentComposerTextChanged(object sender, TextChangedEventArgs e)
     {
-        if (_model.Selected is not { } agent) return;
-        RenderSendButton(FollowUpAvailable(agent));
+        if (_model.Selected is null) return;
+        RenderSendButton(FollowUpAvailable());
     }
 
     private async void OnSubagentSendClick(object sender, RoutedEventArgs e)
     {
-        if (_client is not { } client || _sending || _stopping || _interrupting || _lifetime.IsCancellationRequested
+        if (_client is not { } client || _sending || _lifetime.IsCancellationRequested
             || _model.Selected is not { } agent) return;
         var text = SubagentComposerInput.Text;
         if (string.IsNullOrWhiteSpace(text)) return;
@@ -138,81 +117,6 @@ public sealed partial class SubagentTreeView
         finally
         {
             _sending = false;
-            if (binding == _binding)
-            {
-                RenderComposer();
-                if (_refreshing) _refreshRequested = true;
-                else _ = RefreshAsync();
-            }
-        }
-    }
-
-    /// <summary>Soft stop: ends the current attempt only; the child stays open for follow-ups.</summary>
-    private async void OnSubagentInterruptClick(object sender, RoutedEventArgs e)
-    {
-        if (_client is not { } client || _interrupting || _stopping || _sending || _lifetime.IsCancellationRequested
-            || _model.Selected is not { } agent || !SubagentPresentation.CanInterrupt(agent)) return;
-        var binding = _binding;
-        _interrupting = true;
-        RenderComposer();
-        try
-        {
-            var result = await client.InterruptSubagentAsync(_root, agent.AgentId, _lifetime.Token);
-            if (binding != _binding) return;
-            SetActionNote(result.Interrupted
-                ? "Turn interrupted. The subagent can still receive follow-ups."
-                : "");
-        }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
-        catch (AgentApiException error)
-        {
-            GuiDiagnosticWriter.AppendTraceLine($"[Subagents] Interrupt failed: {error.ErrorCode}");
-            if (binding == _binding) SetActionNote(SubagentPresentation.InterruptFailure(error.ErrorCode));
-        }
-        catch (Exception error)
-        {
-            GuiDiagnosticWriter.AppendTraceLine($"[Subagents] Interrupt failed: {error.GetType().Name}");
-            if (binding == _binding) SetActionNote(SubagentPresentation.InterruptFailure(null));
-        }
-        finally
-        {
-            _interrupting = false;
-            if (binding == _binding)
-            {
-                RenderComposer();
-                if (_refreshing) _refreshRequested = true;
-                else _ = RefreshAsync();
-            }
-        }
-    }
-
-    /// <summary>Terminal stop: tombstones the child; it can never be continued or interrupted.</summary>
-    private async void OnSubagentStopClick(object sender, RoutedEventArgs e)
-    {
-        if (_client is not { } client || _stopping || _interrupting || _sending || _lifetime.IsCancellationRequested
-            || _model.Selected is not { } agent || !SubagentPresentation.CanStop(agent)) return;
-        var binding = _binding;
-        _stopping = true;
-        RenderComposer();
-        try
-        {
-            await client.CancelSubagentAsync(_root, agent.AgentId, _lifetime.Token);
-            if (binding == _binding) SetActionNote("Subagent stopped. It can't be continued.");
-        }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
-        catch (AgentApiException error)
-        {
-            GuiDiagnosticWriter.AppendTraceLine($"[Subagents] Stop failed: {error.ErrorCode}");
-            if (binding == _binding) SetActionNote("Couldn't stop this subagent. Try again.");
-        }
-        catch (Exception error)
-        {
-            GuiDiagnosticWriter.AppendTraceLine($"[Subagents] Stop failed: {error.GetType().Name}");
-            if (binding == _binding) SetActionNote("Couldn't stop this subagent. Try again.");
-        }
-        finally
-        {
-            _stopping = false;
             if (binding == _binding)
             {
                 RenderComposer();

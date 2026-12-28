@@ -16,8 +16,8 @@ public sealed partial class SqliteSubagentStore
 
     /// <summary>
     /// Records the pin the next attempt of <paramref name="agentId"/> starts with, replacing
-    /// an earlier choice. A running attempt keeps its own pin. A cancelled child, or one with
-    /// no attempt left, cannot use a new model, so the choice is refused with a named code.
+    /// an earlier choice. A running attempt keeps its own pin; because a child is always
+    /// continuable, a stopped or finished child can still choose its next attempt's model.
     /// </summary>
     public async Task SetModelOverrideAsync(RunId rootRunId, string agentId, AgentRunProviderSelection selection,
         string reasoningEffort, DateTimeOffset requestedAt, CancellationToken ct)
@@ -135,22 +135,9 @@ public sealed partial class SqliteSubagentStore
     private static async Task RequireOverridableAsync(SqliteConnection connection, SqliteTransaction transaction,
         RunId rootRunId, string agentId, CancellationToken ct)
     {
-        var canceled = await RequireAgentOfRootAsync(connection, transaction, rootRunId, agentId, ct).ConfigureAwait(false);
-        if (canceled) throw new HarnessStoreException("subagent_canceled");
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.Parameters.AddWithValue("$agent", agentId);
-        // The same rule as a continuation: once the root ends, only a detached child of a
-        // root that was not cancelled can run again.
-        var root = await HarnessSqliteQueries.GetRunAsync(connection, transaction, rootRunId, ct).ConfigureAwait(false)
-            ?? throw new HarnessStoreException("subagent_root_not_found");
-        command.CommandText = "SELECT EXISTS(SELECT 1 FROM agent_subagent_detached WHERE agent_id=$agent)";
-        var detached = (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) != 0;
-        if (root.State.IsTerminal() && (!detached || root.State == HarnessRunState.Cancelled))
-            throw new HarnessStoreException("subagent_root_inactive");
-        command.CommandText = "SELECT count(*) FROM agent_subagent_attempts WHERE agent_id=$agent";
-        if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) >= SubagentLimits.MaxAttempts)
-            throw new HarnessStoreException("subagent_attempt_limit");
+        // Any existing child can choose its next attempt's model; the choice is consumed only
+        // if a follow-up later starts that attempt.
+        _ = await RequireAgentOfRootAsync(connection, transaction, rootRunId, agentId, ct).ConfigureAwait(false);
     }
 
     /// <summary>Whether the child or its family was cancelled; <c>subagent_not_found</c> unless the root created it.</summary>

@@ -256,74 +256,17 @@ public static class SubagentPresentation
         .OrderBy(row => row.Group switch { SubagentGroup.Attention => 0, SubagentGroup.Working => 1, _ => 2 })
         .ToArray() ?? [];
 
-    /// <summary>
-    /// Whether the user's Stop applies: the child is queued or working and not already
-    /// cancelled. A finished, failed or stopped child has nothing to stop, and one whose run
-    /// already completed is only collecting its result.
-    /// </summary>
-    public static bool CanStop(SubagentSummary agent) =>
-        !agent.Canceled && Row(agent) is { Group: SubagentGroup.Working, Status: not "Collecting result" };
-
-    /// <summary>
-    /// Whether the user's soft Interrupt turn applies: the same live window as the terminal
-    /// Stop, but it only ends the current attempt so a follow-up can continue the child.
-    /// </summary>
-    public static bool CanInterrupt(SubagentSummary agent) => CanStop(agent);
-
-    /// <summary>
-    /// A terminal latest attempt that already used the last allowed attempt: no follow-up could
-    /// be scheduled, so the Host refuses one with <c>subagent_attempt_limit</c>.
-    /// </summary>
-    public static bool FollowUpExhausted(SubagentSummary agent) =>
-        agent.Attempts.LastOrDefault() is { } latest
-        && SubagentTreeModel.IsTerminal(latest.Status)
-        && latest.AttemptNumber >= SubagentLimits.MaxAttempts;
-
-    /// <summary>
-    /// Whether a user follow-up could still be accepted for this child. Mirrors the Host's
-    /// fail-fast rules so the composer explains a refusal before sending: a stopped child or a
-    /// cancelled main run never revives, an ended non-detached child's family is closed, and a
-    /// child whose final attempt already ended has nothing left to continue.
-    /// </summary>
-    public static bool CanFollowUp(SubagentSummary agent, string? rootStatus)
-    {
-        if (rootStatus == "cancelled") return false;
-        if (rootStatus is ("completed" or "failed" or "interrupted") && !agent.Detached) return false;
-        return !agent.Canceled && !FollowUpExhausted(agent);
-    }
-
-    /// <summary>The follow-up box's placeholder: why the child takes no message, or its prompt.</summary>
-    public static string FollowUpPlaceholder(SubagentSummary agent, string? rootStatus)
-    {
-        if (rootStatus == "cancelled") return "The main run was cancelled; this subagent can't continue.";
-        if (rootStatus is ("completed" or "failed" or "interrupted") && !agent.Detached)
-            return "The main run has ended; this subagent can't continue.";
-        if (agent.Canceled) return "This subagent was stopped and can't be continued.";
-        if (FollowUpExhausted(agent)) return "This subagent has used all of its runs.";
-        return "Send a follow-up to this subagent";
-    }
+    /// <summary>A subagent is always continuable, so the composer's follow-up prompt never changes.</summary>
+    public const string FollowUpPrompt = "Send a follow-up to this subagent";
 
     /// <summary>A sentence for a follow-up the Host refused, keeping the named refusal visible.</summary>
     public static string FollowUpFailure(string? code) => code switch
     {
-        "subagent_attempt_limit" => "This subagent has no runs left.",
-        "subagent_canceled" => "This subagent was stopped and can't be continued.",
-        "subagent_root_inactive" => "The main run has ended; this subagent can't continue.",
         "subagent_message_queue_full" => "This subagent already has as many queued follow-ups as it can hold.",
         "subagent_message_invalid" => "That follow-up couldn't be sent. Write a shorter message.",
         "subagent_not_found" => "This subagent is no longer listed.",
         "request_too_large" => "That follow-up is too large to send.",
         _ => "Couldn't send the follow-up. Try again.",
-    };
-
-    /// <summary>A sentence for an interrupt the Host refused; terminal cancel stays a separate action.</summary>
-    public static string InterruptFailure(string? code) => code switch
-    {
-        "subagent_canceled" => "This subagent was stopped and can't be interrupted.",
-        "subagent_root_inactive" => "The main run has ended; this subagent can't be interrupted.",
-        "subagent_not_found" => "This subagent is no longer listed.",
-        "subagent_interrupt_conflict" or "subagent_interrupt_incomplete" => "Couldn't interrupt the turn. Try again.",
-        _ => "Couldn't interrupt the turn. Try again.",
     };
 
     public static string Usage(SubagentUsageSummary? usage) => usage?.TotalTokens is { } tokens

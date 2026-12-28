@@ -234,7 +234,7 @@ Implementation: [agent tools](docs/operations/agent-tools.md#provider-web-search
 _Avoid_: calling it a Broker tool, using it where a rule asks for `web_search` approval, or routing `web_fetch` through the provider
 
 **Subagent**:
-A delegated internal run owned and controlled by the main agent, with bounded family resources and isolated child-private history (a coding child may opt into the parent workspace with `workspace=shared`; see Shared-Workspace Subagent). Users can observe/export it, interrupt its current turn, send it a follow-up and stop it; the main agent sends work, cancels children and applies results, while in `coding_v5` a child may also message the lead or a sibling (see Lead Inbox, Sibling Message). There is one general kind; the parent's preset makes it read-only under Plan.
+A delegated internal run owned and controlled by the main agent, with isolated child-private history (a coding child may opt into the parent workspace with `workspace=shared`; see Shared-Workspace Subagent). Subagents are always continuable: there is no attempt cap, and a user follow-up revives a stopped or canceled child and starts another attempt under the same family, policy and workspace (even through an ended or canceled creating root). Users observe/export it and send follow-ups; the main agent sends work, cancels children and applies results, while in `coding_v5` a child may also message the lead or a sibling (see Lead Inbox, Sibling Message). There is one general kind; the parent's preset makes it read-only under Plan.
 Implementation: [harness](docs/architecture/harness.md#subagent) · [ADR 0061](docs/adr/0061-one-general-subagent.md) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
 _Avoid_: a new execution authority, a user conversation, or an OS sandbox
 
@@ -274,12 +274,12 @@ Implementation: [subagents](docs/operations/subagents.md#shared-task-board) · [
 _Avoid_: agent roster, mailbox, worktree lock, verification record
 
 **Soft Interrupt**:
-Stopping a child's current attempt without cancelling the child: the attempt settles as terminal `Interrupted` with code `subagent_interrupted`, leaves no child or family tombstone, still counts toward the three-attempt limit and gets its ordinary terminal result row (never applyable: apply requires Completed, or is refused for a shared child). A follow-up may continue the same child in a new attempt. Only the user interrupts (soft Stop turn, `POST /agent/v1/runs/{runId}/subagents/{agentId}/interrupt`; WinUI **Interrupt turn**); there is no model-facing interrupt tool. It is distinct from Cancel, which is permanent.
+Stopping a child's current attempt without cancelling the child: the attempt settles as terminal `Interrupted` with code `subagent_interrupted`, leaves no child or family tombstone and gets its ordinary terminal result row (never applyable: apply requires Completed, or is refused for a shared child). A follow-up may continue the same child in a new attempt. The HTTP route `POST /agent/v1/runs/{runId}/subagents/{agentId}/interrupt` remains available to API users; there is no model-facing interrupt tool and no WinUI button. Attempts are not capped, and a follow-up can revive a canceled child too.
 Implementation: [subagents](docs/operations/subagents.md#soft-interrupt) · [ADR 0075](docs/adr/0075-level-2-subagent-flexibility.md).
-_Avoid_: cancel, permanent tombstone, resumable cancelled child
+_Avoid_: cancel, permanent tombstone, attempt cap, WinUI Stop button
 
 **Detached Subagent**:
-A subagent that keeps running after the main agent answers; every subagent is one (ADR 0045, amended 2026-12-17). It belongs to the chat session: later turns may wait for, message, cancel or apply it; an explicit stop, chat deletion or Host exit ends it. In `coding_v5` a detached child can still message the lead or a sibling while it is live.
+A subagent that keeps running after the main agent answers; every subagent is one (ADR 0045, amended 2026-12-17). It belongs to the chat session: later turns may wait for, message, cancel or apply it; chat deletion or Host exit ends it, and a follow-up can revive a stopped or canceled child. In `coding_v5` a detached child can still message the lead or a sibling while it is live.
 Implementation: [ADR 0045](docs/adr/0045-detached-background-subagents.md), [operations](docs/operations/subagents.md#detached-background-children).
 _Avoid_: a cloud or background service, a setting the model can enable, or extra permission for the child
 

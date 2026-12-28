@@ -61,10 +61,12 @@ public sealed partial class SubagentScheduler(IHarnessEventStore events, SqliteS
                 var parent = await events.GetRunAsync(rootId, ct).ConfigureAwait(false);
                 var inactive = parent is null || parent.State.IsTerminal();
                 var parentAuthorityRestored = false;
-                if (inactive && parent is not null)
+                if (inactive && parent is not null && !await agents.IsFamilyCanceledAsync(rootId, ct).ConfigureAwait(false))
                 {
                     // A canceled root is an explicit stop even if its family row was not marked.
-                    if (parent.State == HarnessRunState.Cancelled || await agents.IsFamilyCanceledAsync(rootId, ct).ConfigureAwait(false))
+                    // A follow-up revives one detached child without clearing the family's
+                    // tombstone, so an already-canceled family is never canceled again here.
+                    if (parent.State == HarnessRunState.Cancelled)
                         await agents.CancelFamilyAsync(rootId, ct).ConfigureAwait(false);
                     else await agents.CancelAttachedAsync(rootId, ct).ConfigureAwait(false);
                 }

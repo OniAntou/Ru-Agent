@@ -45,7 +45,6 @@ public sealed class SubagentContinuationTests
 
     [Theory]
     [InlineData("missing_pin")]
-    [InlineData("canceled")]
     [InlineData("foreign_session")]
     public async Task Invalid_continuation_does_not_create_run_or_consume_message(string failure)
     {
@@ -63,7 +62,6 @@ public sealed class SubagentContinuationTests
         await events.CommitAsync(SubagentAdmission.CreateTerminalCommit(first.Run,
             new("evt_" + new string('f', 32)), false, "fixture_failure", HarnessStoreTestFixture.Timestamp), default);
         await agents.AppendMessageAsync(root.Run.RunId, "agent_one", "message_one", "Try again", default);
-        if (failure == "canceled") await agents.CancelFamilyAsync(root.Run.RunId, default);
         var next = fixture.NewRun(3, failure == "foreign_session" ? 3 : 2, 1,
             idempotencyHashCharacter: 'c', requestHashCharacter: 'd');
         await Assert.ThrowsAsync<HarnessStoreException>(() => agents.CreateContinuationAsync(

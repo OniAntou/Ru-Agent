@@ -25,9 +25,10 @@ public static partial class AgentV1Endpoints
     }
 
     /// <summary>
-    /// The user's Stop for one child: the same cancellation the main agent's agent_cancel uses.
-    /// It stops only that child (never the root or a sibling), and a stopped child cannot be
-    /// continued. Stopping grants nothing, so it needs no approval.
+    /// Cancels one child through the same path the main agent's agent_cancel uses. It stops
+    /// only that child's running work and settles queued follow-ups; a later follow-up can
+    /// revive the child. Stopping grants nothing, so it needs no approval. The desktop composer
+    /// exposes no Stop button; this route remains for API clients.
     /// </summary>
     private static Task<IResult> CancelSubagentAsync(string runId, string agentId, SqliteSubagentStore agents,
         SubagentCancellationCoordinator cancellation, SubagentPublicService service, CancellationToken ct) => SubagentResponseAsync(async () =>
@@ -43,10 +44,10 @@ public static partial class AgentV1Endpoints
         }, 200);
 
     /// <summary>
-    /// The user's soft Stop turn for one child: ends the current attempt as Interrupted so the
-    /// child's permanent cancellation is not set and a follow-up can still continue it under the
-    /// same family and policy. A terminal child is an accepted no-op (<c>interrupted: false</c>);
-    /// a canceled child refuses with <c>subagent_canceled</c>. Like cancel, the answer is read
+    /// Ends only the current attempt as Interrupted so the child is not tombstoned; a follow-up
+    /// can continue it under the same family and policy. A terminal child is an accepted no-op
+    /// (<c>interrupted: false</c>); a canceled child refuses with <c>subagent_canceled</c>. Like
+    /// cancel, the answer is read
     /// under the creating root even when addressed through a later root of the same chat.
     /// </summary>
     private static Task<IResult> InterruptSubagentAsync(string runId, string agentId, SqliteSubagentStore agents,
@@ -64,8 +65,8 @@ public static partial class AgentV1Endpoints
     /// The user's durable follow-up to a visible child, stored through the same inbox the main
     /// agent uses. The answer is 202 Accepted with <c>delivery: queued</c>: the child reads the
     /// message at its next step boundary, or a continuation attempt is scheduled after the current
-    /// attempt ends. It never grants permissions or claims immediate delivery. A cancelled child
-    /// or one with no attempts left fails fast with the existing named codes.
+    /// attempt ends. It never grants permissions or claims immediate delivery. A stopped or
+    /// canceled detached child is revived by the new attempt; attempts are never capped.
     /// </summary>
     private static Task<IResult> SendSubagentMessageAsync(string runId, string agentId, HttpContext context,
         SqliteSubagentStore agents, SubagentPublicService service, CancellationToken ct) => SubagentResponseAsync(async () =>

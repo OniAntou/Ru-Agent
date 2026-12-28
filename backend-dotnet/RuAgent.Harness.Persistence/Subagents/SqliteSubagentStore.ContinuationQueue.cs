@@ -12,13 +12,11 @@ public sealed partial class SqliteSubagentStore
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT s.root_run_id,s.agent_id,a.run_id FROM agent_subagents s
-            JOIN agent_subagent_families f ON f.root_run_id=s.root_run_id
             JOIN agent_runs root ON root.run_id=s.root_run_id
             JOIN agent_subagent_attempts a ON a.agent_id=s.agent_id JOIN agent_runs child ON child.run_id=a.run_id
-            WHERE s.canceled=0 AND f.canceled=0 AND child.state IN($completed,$failed,$interrupted)
+            WHERE child.state IN($completed,$failed,$interrupted,$cancelled)
                 AND (root.terminal_at_utc IS NULL
-                    OR root.state<>$cancelled
-                       AND EXISTS(SELECT 1 FROM agent_subagent_detached d WHERE d.agent_id=s.agent_id))
+                    OR EXISTS(SELECT 1 FROM agent_subagent_detached d WHERE d.agent_id=s.agent_id))
                 AND s.agent_id>$after
                 AND NOT EXISTS(SELECT 1 FROM agent_subagent_attempts newer WHERE newer.agent_id=s.agent_id AND newer.attempt_number>a.attempt_number)
                 AND EXISTS(SELECT 1 FROM agent_subagent_messages m WHERE m.agent_id=s.agent_id

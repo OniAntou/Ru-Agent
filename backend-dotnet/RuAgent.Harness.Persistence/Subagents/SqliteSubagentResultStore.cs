@@ -41,7 +41,7 @@ public sealed partial class SqliteSubagentResultStore(HarnessSqliteOptions optio
             FROM agent_subagent_results v JOIN agent_subagents s ON s.agent_id=v.agent_id JOIN agent_runs r ON r.run_id=v.run_id
             LEFT JOIN agent_subagent_result_outcomes o ON o.agent_id=v.agent_id AND o.run_id=v.run_id
             LEFT JOIN agent_subagent_attempts a ON a.agent_id=v.agent_id AND a.run_id=v.run_id
-            WHERE s.root_run_id=$root AND s.agent_id=$agent ORDER BY v.result_version LIMIT 3
+            WHERE s.root_run_id=$root AND s.agent_id=$agent ORDER BY v.result_version
             """;
         command.Parameters.AddWithValue("$root", rootId.Value);
         command.Parameters.AddWithValue("$agent", agentId);

@@ -35,9 +35,9 @@ public sealed class SubagentFamilyBudget(
                 || attempt.DeadlineAt is null || time.UtcNow >= attempt.DeadlineAt) return false;
         }
         var root = await events.GetRunAsync(rootId, ct).ConfigureAwait(false);
-        // A detached child keeps recording into its family's last window after the
-        // root ends normally (ADR 0045); an explicit cancel still refuses it.
-        var detached = owner is { Detached: true } && root?.State != HarnessRunState.Cancelled;
+        // A detached child keeps recording into its family's last window after the root ends,
+        // including after a cancel that a follow-up revived; an unrevived child is canceled.
+        var detached = owner is { Detached: true };
         if (root is null || root.Status.State.IsTerminal() && !detached) return false;
         // Reserve the complete tool batch once, before dispatch. First spawn seeds
         // the pool with the parent's already-reserved counters, including its batch.

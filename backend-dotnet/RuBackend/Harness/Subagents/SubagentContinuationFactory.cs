@@ -23,10 +23,10 @@ public sealed class SubagentContinuationFactory(IHarnessEventStore events, Sqlit
             var root = await events.GetRunAsync(rootId, ct).ConfigureAwait(false);
             var latest = await agents.GetLatestAttemptAsync(rootId, agentId, ct).ConfigureAwait(false)
                 ?? throw new HarnessStoreException("subagent_not_found");
-            // A detached child keeps its creating root's family and policy after that root
-            // ends normally, so a queued later-root follow-up can still resume it.
-            if (root is null || latest.Agent.Canceled
-                || (root.State.IsTerminal() && (!latest.Agent.Detached || root.State == HarnessRunState.Cancelled)))
+            // A detached child is always continuable, including after its root or the child
+            // itself was cancelled: a queued follow-up resumes it under the creating root's
+            // family and policy, and CreateContinuationAsync clears any child tombstone.
+            if (root is null || (root.State.IsTerminal() && !latest.Agent.Detached))
                 throw new HarnessStoreException("subagent_root_inactive");
             if (!latest.Run.State.IsTerminal())
             {
@@ -37,7 +37,8 @@ public sealed class SubagentContinuationFactory(IHarnessEventStore events, Sqlit
             if (!await agents.HasUnscheduledMessagesAsync(rootId, agentId, ct).ConfigureAwait(false)) return null;
             // Validate closed native history before creating another attempt. A
             // partial call/result pair belongs to reconciliation, never blind replay.
-            await new SqliteModelContextSource(options, payloads).LoadForSubagentContinuationAsync(latest.Run.RunId, ct).ConfigureAwait(false);
+            await new SqliteModelContextSource(options, payloads).LoadForSubagentContinuationAsync(latest.Run.RunId, ct,
+                allowIncompleteTail: latest.Run.State is HarnessRunState.Cancelled or HarnessRunState.Interrupted).ConfigureAwait(false);
             if (await scopes.GetAsync(latest.Run.RunId, ct).ConfigureAwait(false) is null)
                 throw new HarnessStoreException("subagent_scope_missing");
             var identity = Hash(agentId + ":" + latest.Run.RunId.Value + ":continue");

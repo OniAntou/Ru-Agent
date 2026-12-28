@@ -1637,19 +1637,15 @@ result shows a quiet `Result N` label and the version picker appears only with s
 A completed result's text is the reply's last words and is drawn only when the replay has
 none; a failed or cancelled result's Host-written text is always drawn below the reply.
 
-The subagent composer is interactive for a child that still accepts user actions. It carries an
-editable follow-up TextBox and **Send follow-up** button (queues a durable user follow-up; clears
-only on acceptance; note "Follow-up queued. The subagent reads it at its next step."), a
-separate **Interrupt turn** button (soft stop of the current attempt; note "Turn interrupted.
-The subagent can still receive follow-ups.") and a **Stop** button (terminal cancel; note
-"Subagent stopped. It can't be continued."; automation name "Stop subagent permanently").
-Interrupt and Stop are separate visible actions shown while the child is queued or working and
-not cancelled, with distinct copy and automation names ("Interrupt turn", "Stop subagent
-permanently"). The follow-up box is disabled with a specific placeholder when the child cannot
-take a message (cancelled main run, ended non-detached child, stopped child, exhausted
-attempts), and a refused follow-up keeps its named reason visible in fixed copy. No child
-approval or apply control is added. A child working directly in the parent workspace shows
-`shared workspace` next to its role label and **Shared workspace** in its run details.
+The subagent composer is always interactive: it carries an editable follow-up TextBox and
+**Send follow-up** button (queues a durable user follow-up; clears only on acceptance; note
+"Follow-up queued. The subagent reads it at its next step."). The follow-up box stays enabled
+for every child state — a follow-up revives a stopped or canceled child and attempts are not
+capped — and a refused follow-up keeps its named reason visible in fixed copy. There are no
+Interrupt turn or Stop buttons; the HTTP cancel and interrupt routes remain API/main-agent
+actions only. No child approval or apply control is added. A child working directly in the
+parent workspace shows `shared workspace` next to its role label and **Shared workspace** in
+its run details.
 
 The side-panel list view also hosts the read-only **Shared work** board
 (`SubagentTreeView.Tasks.cs`, `SubagentTaskPresentation`): task subject, status, owner,

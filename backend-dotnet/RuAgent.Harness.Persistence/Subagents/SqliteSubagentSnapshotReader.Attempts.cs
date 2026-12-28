@@ -13,14 +13,14 @@ public sealed partial class SqliteSubagentSnapshotReader
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "SELECT run_id,attempt_number,created_at_utc,admitted_at_utc,deadline_at_utc FROM agent_subagent_attempts WHERE agent_id=$agent ORDER BY attempt_number LIMIT 4";
+        command.CommandText = "SELECT run_id,attempt_number,created_at_utc,admitted_at_utc,deadline_at_utc FROM agent_subagent_attempts WHERE agent_id=$agent ORDER BY attempt_number";
         command.Parameters.AddWithValue("$agent", agent.AgentId);
         var ids = new List<(RunId Id, int Number, DateTimeOffset Created, DateTimeOffset? Admitted, DateTimeOffset? Deadline)>();
         using (var rows = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
         {
             while (await rows.ReadAsync(ct).ConfigureAwait(false))
             {
-                if (ids.Count >= SubagentLimits.MaxAttempts || rows.GetInt32(1) != ids.Count + 1) Invalid();
+                if (rows.GetInt32(1) != ids.Count + 1) Invalid();
                 ids.Add((new(rows.GetString(0)), rows.GetInt32(1), HarnessSqliteMapper.ParseUtc(rows.GetString(2)),
                     rows.IsDBNull(3) ? null : HarnessSqliteMapper.ParseUtc(rows.GetString(3)),
                     rows.IsDBNull(4) ? null : HarnessSqliteMapper.ParseUtc(rows.GetString(4))));

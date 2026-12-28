@@ -19,16 +19,16 @@ It can research, search the web, review code or change files.
 ## Follow its progress
 
 - **Desktop:** open the **Subagents** panel on the side. The child's composer lets you send it a
-  follow-up, **Interrupt turn** to stop only its current attempt while keeping it available for
-  follow-ups, or **Stop** to end it permanently. The **Shared work** panel shows the chat's shared
-  task list read-only.
+  follow-up; a follow-up always starts another attempt, even after the child stopped or was
+  canceled, because subagents are always continuable. There is no Interrupt or Stop button. The
+  **Shared work** panel shows the chat's shared task list read-only.
 - **Terminal:** type `/subagents` to list them, or `/subagents <agent-id> result` to read a result.
 
 Applying a subagent's changes to your project is still the main agent's job; ask it in the chat.
 Children run as detached background tasks: when the main task finishes normally they keep running,
 and a later message in the same chat can wait for, stop or apply them. Subagents can report findings
 to the main agent and message other subagents in the same chat while they work. Stopping the main
-task stops its subagents.
+task stops its running subagents; a follow-up can revive a stopped or canceled child.
 
 ## Which model it uses
 

@@ -79,10 +79,10 @@ public sealed partial class SqliteModelContextSource : IModelContextSource
 
     public Task<ModelContextSourceSnapshot> LoadAsync(
         RunId runId,
-        CancellationToken cancellationToken) => LoadAsync(runId, 0, cancellationToken);
+        CancellationToken cancellationToken) => LoadAsync(runId, cancellationToken, inheritSubagentContext: true);
 
-    private Task<ModelContextSourceSnapshot> LoadAsync(RunId runId, int depth, CancellationToken cancellationToken) =>
-        LoadProjectedAsync(runId, depth, cancellationToken);
+    private Task<ModelContextSourceSnapshot> LoadAsync(RunId runId, CancellationToken cancellationToken,
+        bool inheritSubagentContext) => LoadProjectedAsync(runId, cancellationToken, inheritSubagentContext);
 
     internal async Task<ModelContextEntry> ReadEntryAsync(
         RunId runId,

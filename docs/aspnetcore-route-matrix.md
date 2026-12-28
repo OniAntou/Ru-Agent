@@ -61,29 +61,30 @@ or alternate host mode. Unknown public paths are never sent to Python.
 
 ## Reserved routes
 
-24 entries intentionally have empty `winui_callers`: the message search route
+26 entries intentionally have empty `winui_callers`: the message search route
 `GET /sessions/search` driven by the CLI; the TUI conversation branch route
-(`POST /sessions/{sessionId}/fork`); 16 additive `/agent/v1/*` routes —
+(`POST /sessions/{sessionId}/fork`); 18 additive `/agent/v1/*` routes —
 the 13 run routes (legacy and selected creation, run read, event stream, payload read, approvals,
 inputs, steers read and send, trust, cancel, compact, and commands) and the three policy
 routes (`GET`/`POST /agent/v1/policies` and `DELETE /agent/v1/policies/{ruleId}`)
 — which are driven through the Agent harness flow rather than direct WinUI
-callers; the read-only subagent change review
+callers; the API-only subagent cancel and interrupt routes (`POST .../cancel` and
+`POST .../interrupt`, ADR 0075); the read-only subagent change review
 (`GET /agent/v1/runs/{runId}/subagents/{agentId}/changes`), which the desktop app no
 longer offers and HTTP clients may still read; and the five workspace coordination
 routes, which external clients drive over HTTP. The remaining `/agent/v1/*` routes (run activities, session
 run listing, and the session preset read) do have direct `ApiService` callers.
-Ten subagent routes have `AgentRunClientAdapter` callers through the typed
+Eight subagent routes have `AgentRunClientAdapter` callers through the typed
 Client library and drive the chat's Subagents panel: the list read and the read-only
 `GET .../subagents/tasks` Shared work board read; the detail read; the read-only
 attempt `activity` and `context` reads that fill the child's conversation and context
 meter through the creating root; `PUT`/`DELETE .../model`, the user's model and
 reasoning effort for a child's next attempt (ADR 0022 amendment), which sends the child
-nothing and grants no execution authority; `POST .../cancel` (terminal Stop);
-`POST .../interrupt` (the soft Interrupt turn, ADR 0075); and `POST .../message`
-(the user's durable follow-up, ADR 0075). The read-only child-attempt `activity` and
-`context` routes and the change review are listed alongside them; the change review
-still has no desktop caller.
+nothing and grants no execution authority; and `POST .../message` (the user's durable
+follow-up, ADR 0075). `POST .../cancel` and `POST .../interrupt` remain public API
+routes (ADR 0075) but the desktop panel no longer calls them. The read-only child-attempt
+`activity` and `context` routes and the change review are listed alongside them; the
+change review still has no desktop caller.
 The three skill catalog/preferences/package routes have `CustomizeView` callers
 through `SkillsApiClient`, before a run exists. Package installation is an
 explicit user action, not an advertised model tool.

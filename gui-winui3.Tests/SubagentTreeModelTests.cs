@@ -70,18 +70,17 @@ public sealed class SubagentTreeModelTests
     public void Tree_exposes_user_controls_but_no_apply_or_approval_controls()
     {
         var source = GuiSource.ViewText("SubagentTreeView");
-        // The user can stop, interrupt, follow up and read outcomes and the shared task board;
-        // applying a child's result or answering its approvals remains the main agent's action.
+        // The user can follow up, read outcomes and read the shared task board; applying a
+        // child's result or answering its approvals remains the main agent's action.
         foreach (var action in new[]
         {
             "ApplySubagentAsync", "RespondSubagentApprovalAsync", "OnSend(", "OnApply(", "OnApprove(", "OnDeny(",
         })
             Assert.DoesNotContain(action, source, StringComparison.Ordinal);
-        foreach (var control in new[]
-        {
-            "CancelSubagentAsync", "InterruptSubagentAsync", "SendSubagentMessageAsync", "ListSubagentTasksAsync",
-        })
+        foreach (var control in new[] { "SendSubagentMessageAsync", "ListSubagentTasksAsync" })
             Assert.Contains(control, source, StringComparison.Ordinal);
+        Assert.DoesNotContain("CancelSubagentAsync", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterruptSubagentAsync", source, StringComparison.Ordinal);
         Assert.DoesNotContain("SubagentModels", GuiSource.ViewText("SettingsView"), StringComparison.Ordinal);
         Assert.Contains("GetSubagentAsync", source, StringComparison.Ordinal);
         Assert.Contains("OnExportResult", source, StringComparison.Ordinal);

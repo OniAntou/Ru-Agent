@@ -19,7 +19,7 @@ public sealed partial class SqliteSubagentSnapshotReader
             LEFT JOIN agent_subagent_result_outcomes o ON o.agent_id=v.agent_id AND o.run_id=v.run_id
             LEFT JOIN agent_subagent_attempts a ON a.agent_id=v.agent_id AND a.run_id=v.run_id
             LEFT JOIN agent_subagent_apply_operations j ON j.root_run_id=$root AND j.agent_id=v.agent_id AND j.result_version=v.result_version
-            WHERE v.agent_id=$agent ORDER BY v.result_version LIMIT 4
+            WHERE v.agent_id=$agent ORDER BY v.result_version
             """;
         command.Parameters.AddWithValue("$root", agent.RootRunId.Value);
         command.Parameters.AddWithValue("$agent", agent.AgentId);
@@ -28,7 +28,7 @@ public sealed partial class SqliteSubagentSnapshotReader
         {
             while (await row.ReadAsync(ct).ConfigureAwait(false))
             {
-                if (results.Count >= SubagentLimits.MaxAttempts || row.IsDBNull(2) || row.IsDBNull(6)) Invalid();
+                if (row.IsDBNull(2) || row.IsDBNull(6)) Invalid();
                 SubagentResultRow.Validate(row.GetInt64(0), row.GetInt64(6), (HarnessRunState)row.GetInt32(2), (HarnessRunState)row.GetInt32(7));
                 var value = new SubagentResult(agent.AgentId, row.GetInt64(0), new(row.GetString(1)), (HarnessRunState)row.GetInt32(2),
                     row.IsDBNull(3) ? null : row.GetString(3), new(row.GetString(4)), row.GetInt32(5) != 0);

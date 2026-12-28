@@ -21,24 +21,11 @@ public static class SubagentModelChoice
         return new(latest?.Backend, latest?.Model, latest?.ReasoningEffort, false);
     }
 
-    /// <summary>Why the child can never run again, so a choice would never be used; null when it can.</summary>
-    public static string? Blocked(SubagentSummary agent, string? rootStatus)
-    {
-        // Before Canceled: the Host marks an ended root's children canceled, finished ones included.
-        // The Host treats every terminal root state (including a soft-interrupted root) as
-        // ended for an attached child.
-        bool rootEnded = rootStatus is "completed" or "failed" or "cancelled" or "interrupted";
-        if (rootEnded && (!agent.Detached || rootStatus == "cancelled")) return "The main run has ended";
-        if (agent.Canceled) return "Cancelled subagents don't run again";
-        if (agent.Attempts.Count >= SubagentLimits.MaxAttempts) return "This subagent has no runs left";
-        return null;
-    }
-
     /// <summary>The model button's tooltip: when the choice applies.</summary>
-    public static string Status(Next next, string? blocked) =>
-        blocked ?? (next.Pending
+    public static string Status(Next next) =>
+        next.Pending
             ? $"Next run: {next.Model} · {next.Effort}"
-            : "Used if the main agent follows up");
+            : "Used if the main agent follows up";
 
     /// <summary>
     /// The composer's visible caption for a pending choice: "Next run" so a stored choice
@@ -71,9 +58,6 @@ public static class SubagentModelChoice
     /// <summary>A short sentence for a refusal the Host named.</summary>
     public static string Failure(string? code) => code switch
     {
-        "subagent_canceled" => "This subagent was cancelled; its model can't change.",
-        "subagent_attempt_limit" => "This subagent has no runs left.",
-        "subagent_root_inactive" => "The main run has ended; this subagent won't run again.",
         "subagent_not_found" => "This subagent is no longer listed.",
         "reasoning_unsupported" => "That model doesn't offer this reasoning effort.",
         "model_unavailable" or "subagent_model_unavailable" or "subagent_model_unavailable_signed_in"

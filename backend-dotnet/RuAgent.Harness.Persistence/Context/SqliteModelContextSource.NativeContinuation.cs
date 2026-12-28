@@ -22,7 +22,7 @@ public sealed partial class SqliteModelContextSource
         if (chainDepth > NativeRunContinuation.MaximumChainDepth)
             throw new HarnessStoreException("native_continuation_chain_too_deep");
         var reader = new SqliteModelContextSource(options, payloadStore, followsContinuation: chained, chainDepth);
-        var source = await reader.LoadAsync(sourceRunId, depth: 1, ct).ConfigureAwait(false);
+        var source = await reader.LoadAsync(sourceRunId, ct, inheritSubagentContext: true).ConfigureAwait(false);
         return NativeRunContinuation.Close(chained ? [.. source.SessionBase, .. source.RunLocal] : source.RunLocal);
     }
 

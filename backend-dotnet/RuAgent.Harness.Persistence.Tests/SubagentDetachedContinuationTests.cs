@@ -93,6 +93,8 @@ public sealed class SubagentDetachedContinuationTests
         var child = fixture.NewRun(2, 2, 1);
         await agents.CreateAsync(new("agent_one", root.Run.RunId, "spawn_one", SubagentRole.Review, child,
             Detached: true), default);
+        await new SqliteAgentRunProviderSelectionStore(fixture.Options).PinAsync(child.Run.RunId,
+            new("Custom OpenAI", "custom", "chat_completions", "https://example.invalid/v1/", "original-model", null, "{}", null), default);
         await TerminateAsync(fixture, child.Run.RunId, HarnessRunState.Completed);
         await TerminateAsync(fixture, root.Run.RunId, HarnessRunState.Completed);
         var foreign = fixture.NewRun(3, 3, 1);
@@ -103,9 +105,13 @@ public sealed class SubagentDetachedContinuationTests
         Assert.Equal("subagent_not_found", notVisible.Code);
 
         await agents.CancelFamilyAsync(root.Run.RunId, default);
-        var cancelled = await Assert.ThrowsAsync<HarnessStoreException>(() => agents.AppendMessageAsync(
-            root.Run.RunId, root.Run.RunId, "agent_one", "message_one", "Try again", default));
-        Assert.Equal("subagent_root_inactive", cancelled.Code);
+        await agents.AppendMessageAsync(root.Run.RunId, root.Run.RunId, "agent_one", "message_one", "Try again", default);
+        Assert.Equal(root.Run.RunId.Value, Assert.Single(await agents.ListContinuationCandidatesAsync(null, default)).RootRunId.Value);
+        var next = fixture.NewRun(4, 2, 1, idempotencyHashCharacter: 'c', requestHashCharacter: 'd');
+        var revived = await agents.CreateContinuationAsync(root.Run.RunId, "agent_one", child.Run.RunId, next, default);
+        Assert.NotNull(revived);
+        Assert.Equal(2, revived!.AttemptNumber);
+        Assert.False((await agents.FindVisibleAsync(root.Run.RunId, "agent_one", default))!.Canceled);
     }
 
     private static async Task TerminateAsync(HarnessStoreTestFixture fixture, RunId run, HarnessRunState state)

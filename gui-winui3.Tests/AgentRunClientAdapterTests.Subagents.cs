@@ -9,11 +9,11 @@ public sealed partial class AgentRunClientAdapterTests
     [Fact]
     public void Subagent_client_observes_chooses_the_next_attempt_model_and_controls_a_child()
     {
-        // The user may choose a child's next model and effort, stop it permanently, interrupt
-        // its current turn, queue a follow-up and read the Shared work board; applying a
-        // child's result and answering its approvals stay the main agent's.
-        Assert.Equal(new[] { "CancelSubagentAsync", "ClearSubagentModelAsync", "GetChildContextAsync", "GetSubagentAsync",
-                "InterruptSubagentAsync", "ListChildActivityAsync", "ListSubagentsAsync", "ListSubagentTasksAsync",
+        // The user may choose a child's next model and effort, queue a follow-up and read the
+        // Shared work board; applying a child's result and answering its approvals stay the
+        // main agent's. The composer has no Interrupt or Stop buttons.
+        Assert.Equal(new[] { "ClearSubagentModelAsync", "GetChildContextAsync", "GetSubagentAsync",
+                "ListChildActivityAsync", "ListSubagentsAsync", "ListSubagentTasksAsync",
                 "SendSubagentMessageAsync", "SetSubagentModelAsync" },
             typeof(ISubagentClient).GetMethods().Select(m => m.Name).OrderBy(x => x).ToArray());
     }
@@ -43,7 +43,7 @@ public sealed partial class AgentRunClientAdapterTests
     }
 
     [Fact]
-    public async Task Subagent_controls_use_their_dedicated_interrupt_message_and_task_board_routes()
+    public async Task Subagent_controls_use_their_dedicated_message_and_task_board_routes()
     {
         const string detail = "{\"root_run_id\":\"" + RunId + "\",\"agent\":{\"agent_id\":\"agent_one\","
             + "\"role\":\"coding\",\"task\":\"Fix it.\",\"canceled\":false,\"attempts\":[],\"results\":[]},\"result\":null}";
@@ -52,11 +52,6 @@ public sealed partial class AgentRunClientAdapterTests
             AsyncResponder = async (request, _) =>
             {
                 var path = request.RequestUri!.AbsolutePath;
-                if (path.EndsWith("/interrupt", StringComparison.Ordinal))
-                    return new HttpResponseMessage(HttpStatusCode.OK)
-                    {
-                        Content = new StringContent("{\"interrupted\":true,\"detail\":" + detail + "}", Encoding.UTF8, "application/json"),
-                    };
                 if (path.EndsWith("/message", StringComparison.Ordinal))
                 {
                     var body = await request.Content!.ReadAsStringAsync();
@@ -87,11 +82,9 @@ public sealed partial class AgentRunClientAdapterTests
         using var http = new HttpClient(handler);
         using var adapter = new AgentRunClientAdapter(MakeSession(), http);
 
-        var interrupted = await adapter.InterruptSubagentAsync(RunId, "agent_one", CancellationToken.None);
         var sent = await adapter.SendSubagentMessageAsync(RunId, "agent_one", "Check the edge cases.", CancellationToken.None);
         var tasks = await adapter.ListSubagentTasksAsync(RunId, null, null, null, null, 100, null, CancellationToken.None);
 
-        Assert.True(interrupted.Interrupted);
         Assert.True(sent.Accepted);
         Assert.Equal("queued", sent.Delivery);
         Assert.Equal("task-1", Assert.Single(tasks.Tasks).TaskId);
@@ -99,7 +92,6 @@ public sealed partial class AgentRunClientAdapterTests
         Assert.Equal(
             new[]
             {
-                (HttpMethod.Post, $"/agent/v1/runs/{RunId}/subagents/agent_one/interrupt"),
                 (HttpMethod.Post, $"/agent/v1/runs/{RunId}/subagents/agent_one/message"),
                 (HttpMethod.Get, $"/agent/v1/runs/{RunId}/subagents/tasks?limit=100"),
             },

@@ -21,12 +21,6 @@ public sealed partial class AgentRunClientAdapter : ISubagentClient
     public Task<SubagentDetailResponse> ClearSubagentModelAsync(string root, string agent, CancellationToken ct) =>
         _apiClient.ClearSubagentModelAsync(root, agent, ct);
 
-    public Task<SubagentDetailResponse> CancelSubagentAsync(string root, string agent, CancellationToken ct) =>
-        _apiClient.CancelSubagentAsync(root, agent, ct);
-
-    public Task<SubagentInterruptResponse> InterruptSubagentAsync(string root, string agent, CancellationToken ct) =>
-        _apiClient.InterruptSubagentAsync(root, agent, ct);
-
     public Task<SubagentMessageResponse> SendSubagentMessageAsync(string root, string agent, string message, CancellationToken ct) =>
         _apiClient.SendSubagentMessageAsync(root, agent, message, ct);
 

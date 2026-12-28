@@ -66,25 +66,37 @@ public sealed class SubagentModelOverrideTests
     }
 
     [Theory]
-    [InlineData("canceled", "subagent_canceled")]
     [InlineData("foreign_root", "subagent_not_found")]
-    [InlineData("root_ended", "subagent_root_inactive")]
     [InlineData("invalid_pin", "provider_selection_invalid")]
     public async Task Choice_a_child_cannot_use_is_refused_and_not_stored(string failure, string code)
     {
         await using var fixture = await HarnessStoreTestFixture.CreateAsync();
         var (root, _, agents, _, events) = await SpawnAsync(fixture);
         var target = root.Run.RunId;
-        if (failure == "canceled") await agents.CancelFamilyAsync(root.Run.RunId, default);
         if (failure == "foreign_root") target = new("run_" + new string('9', 32));
-        if (failure == "root_ended")
-            await events.CommitAsync(SubagentAdmission.CreateTerminalCommit(root.Run,
-                new("evt_" + new string('a', 32)), false, "fixture_failure", HarnessStoreTestFixture.Timestamp), default);
         var selection = failure == "invalid_pin" ? Chosen with { BaseUri = "ftp://example.invalid/" } : Chosen;
         var error = await Assert.ThrowsAsync<HarnessStoreException>(() => agents.SetModelOverrideAsync(
             target, "agent_one", selection, "high", HarnessStoreTestFixture.Timestamp, default));
         Assert.Equal(code, error.Code);
         Assert.Null(Assert.Single((await new SqliteSubagentSnapshotReader(fixture.Options, fixture.PayloadStore)
+            .ReadAsync(root.Run.RunId, default)).Agents).PendingModel);
+    }
+
+    [Fact]
+    public async Task A_stopped_or_root_ended_child_can_still_choose_its_next_attempt_model()
+    {
+        await using var fixture = await HarnessStoreTestFixture.CreateAsync();
+        var (root, _, agents, _, events) = await SpawnAsync(fixture);
+        await agents.CancelFamilyAsync(root.Run.RunId, default);
+        await agents.SetModelOverrideAsync(root.Run.RunId, "agent_one", Chosen, "high", HarnessStoreTestFixture.Timestamp, default);
+        var pending = Assert.Single((await new SqliteSubagentSnapshotReader(fixture.Options, fixture.PayloadStore)
+            .ReadAsync(root.Run.RunId, default)).Agents).PendingModel;
+        Assert.Equal(("Anthropic", "chosen-model", "high"), (pending!.Backend, pending.Model, pending.ReasoningEffort));
+        await agents.ClearModelOverrideAsync(root.Run.RunId, "agent_one", default);
+        await events.CommitAsync(SubagentAdmission.CreateTerminalCommit(root.Run,
+            new("evt_" + new string('a', 32)), false, "fixture_failure", HarnessStoreTestFixture.Timestamp), default);
+        await agents.SetModelOverrideAsync(root.Run.RunId, "agent_one", Chosen, "high", HarnessStoreTestFixture.Timestamp, default);
+        Assert.NotNull(Assert.Single((await new SqliteSubagentSnapshotReader(fixture.Options, fixture.PayloadStore)
             .ReadAsync(root.Run.RunId, default)).Agents).PendingModel);
     }
 

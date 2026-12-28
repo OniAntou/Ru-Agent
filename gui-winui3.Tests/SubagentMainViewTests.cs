@@ -108,39 +108,23 @@ public sealed class SubagentMainViewTests
         Assert.Contains("DetailColumn.Width = ", code);
         Assert.Contains("WidthState.SetViewportWidth(MainSubagentView.ColumnViewportWidth",
             GuiSource.Text("Views", "ChatView.Subagents.cs"));
-        // The composer takes user follow-ups. The three actions are distinct: Send queues a
-        // follow-up, Interrupt turn soft-stops only the attempt and leaves the child open, and
-        // Stop is the terminal cancellation tombstone. Applying and approvals stay the main agent's.
+        // The composer takes user follow-ups only; a child is always continuable. Applying and
+        // approvals stay the main agent's, and there are no Interrupt or Stop buttons.
         var input = GuiSource.Require(document, "SubagentComposerInput");
         Assert.Equal("False", GuiSource.AttributeValue(input, "IsReadOnly"));
         Assert.Equal("OnSubagentComposerTextChanged", GuiSource.AttributeValue(input, "TextChanged"));
         var send = GuiSource.Require(document, "SubagentSendButton");
         Assert.Equal("OnSubagentSendClick", GuiSource.AttributeValue(send, "Click"));
         Assert.Equal("Send follow-up", GuiSource.AttributeValue(send, "AutomationProperties.Name"));
-        var interrupt = GuiSource.Require(document, "SubagentInterruptButton");
-        Assert.Equal("OnSubagentInterruptClick", GuiSource.AttributeValue(interrupt, "Click"));
-        Assert.Equal("Interrupt turn", GuiSource.AttributeValue(interrupt, "AutomationProperties.Name"));
-        var stop = GuiSource.Require(document, "SubagentStopButton");
-        Assert.Equal("OnSubagentStopClick", GuiSource.AttributeValue(stop, "Click"));
-        Assert.Equal("Stop subagent permanently", GuiSource.AttributeValue(stop, "AutomationProperties.Name"));
-        // Interrupt and Stop are separate from Send and from each other.
-        var turnControls = GuiSource.Require(document, "SubagentTurnControls");
-        Assert.True(GuiSource.IsDescendantOf(interrupt, turnControls));
-        Assert.True(GuiSource.IsDescendantOf(stop, turnControls));
-        Assert.False(GuiSource.IsDescendantOf(send, turnControls));
-        Assert.Equal("Collapsed", GuiSource.AttributeValue(turnControls, "Visibility"));
+        var named = GuiSource.NamedElements(document);
+        Assert.False(named.ContainsKey("SubagentInterruptButton"));
+        Assert.False(named.ContainsKey("SubagentStopButton"));
+        Assert.False(named.ContainsKey("SubagentTurnControls"));
         var composer = GuiSource.Text("Views", "SubagentTreeView.Composer.cs");
         Assert.Contains("client.SendSubagentMessageAsync(_root, agent.AgentId, text", composer);
-        Assert.Contains("SubagentPresentation.CanInterrupt(agent)", composer);
-        Assert.Contains("SubagentPresentation.CanStop(agent)", composer);
-        Assert.Contains("SubagentPresentation.CanFollowUp(agent, _model.Snapshot?.RootStatus)", composer);
-        var cancel = GuiSource.MethodBody(composer, "OnSubagentStopClick");
-        Assert.Contains("client.CancelSubagentAsync(_root, agent.AgentId", cancel);
-        var interruptClick = GuiSource.MethodBody(composer, "OnSubagentInterruptClick");
-        Assert.Contains("client.InterruptSubagentAsync(_root, agent.AgentId", interruptClick);
-        Assert.DoesNotContain("CancelSubagentAsync", interruptClick);
-        var sendClick = GuiSource.MethodBody(composer, "OnSubagentSendClick");
-        Assert.Contains("client.SendSubagentMessageAsync(_root, agent.AgentId, text", sendClick);
+        Assert.Contains("SubagentPresentation.FollowUpPrompt", composer);
+        Assert.DoesNotContain("CancelSubagentAsync", composer);
+        Assert.DoesNotContain("InterruptSubagentAsync", composer);
         Assert.DoesNotContain("ApplySubagentAsync", composer);
         Assert.DoesNotContain("RespondSubagentApprovalAsync", composer);
     }

@@ -254,7 +254,6 @@
                 <!--
                   The child's composer: the user can send a bounded follow-up to a visible child and
                   steer or continue it; the follow-up is queued durably, never applied or approved.
-                  Interrupt turn ends only the current attempt; Stop ends the child permanently.
                   The context meter reads the attempt on screen. The model and reasoning pickers
                   choose what the child's next attempt is pinned with (ADR 0022 amendment); the
                   running attempt keeps its own.
@@ -268,30 +267,8 @@
                         Shadow="{StaticResource RuRestShadow}"
                         Padding="12,10,12,8"
                         AutomationProperties.Name="Subagent composer">
-                    <Grid RowDefinitions="Auto,Auto,Auto">
-                        <!-- Live controls separate from terminal stop; shown only while the child works. -->
-                        <StackPanel x:Name="SubagentTurnControls" Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right"
-                                    Spacing="6" Margin="0,0,0,6" Visibility="Collapsed">
-                            <Button x:Name="SubagentInterruptButton" Click="OnSubagentInterruptClick"
-                                    Style="{StaticResource RuToolbarButtonStyle}" Padding="8,4" Margin="0"
-                                    AutomationProperties.Name="Interrupt turn"
-                                    ToolTipService.ToolTip="Stop the current turn; this subagent stays available for follow-ups">
-                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                    <FontIcon Glyph="&#xE769;" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuWarningBrush}" />
-                                    <TextBlock Text="Interrupt turn" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuInkBrush}" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="SubagentStopButton" Click="OnSubagentStopClick"
-                                    Style="{StaticResource RuToolbarButtonStyle}" Padding="8,4" Margin="0"
-                                    AutomationProperties.Name="Stop subagent permanently"
-                                    ToolTipService.ToolTip="Stop this subagent permanently; it can't be continued">
-                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                    <FontIcon Glyph="&#xE71A;" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuDangerBrush}" />
-                                    <TextBlock Text="Stop" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuInkBrush}" />
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                        <TextBox x:Name="SubagentComposerInput" Grid.Row="1" services:RuTextMenu.Enabled="False"
+                    <Grid RowDefinitions="Auto,Auto">
+                        <TextBox x:Name="SubagentComposerInput" Grid.Row="0" services:RuTextMenu.Enabled="False"
                                  IsReadOnly="False"
                                  IsSpellCheckEnabled="False"
                                  TextChanged="OnSubagentComposerTextChanged"
@@ -321,7 +298,7 @@
                             </TextBox.Resources>
                         </TextBox>
 
-                        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,4,0,0">
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,4,0,0">
                             <Button Grid.Column="0" IsEnabled="False"
                                     Width="30" Height="30" Padding="0"
                                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center"

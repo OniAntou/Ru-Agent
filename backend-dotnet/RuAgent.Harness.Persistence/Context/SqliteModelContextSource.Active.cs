@@ -6,7 +6,8 @@ namespace RuAgent.Harness.Persistence.Context;
 
 public sealed partial class SqliteModelContextSource
 {
-    private async Task<ModelContextSourceSnapshot> LoadProjectedAsync(RunId runId, int depth, CancellationToken ct)
+    private async Task<ModelContextSourceSnapshot> LoadProjectedAsync(RunId runId, CancellationToken ct,
+        bool inheritSubagentContext)
     {
         await using var connection = await _options.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using var transaction = connection.BeginTransaction(deferred: true);
@@ -89,7 +90,9 @@ public sealed partial class SqliteModelContextSource
         // A continuation source carries text only: raw images stay with the run that read them.
         if (!_readsContinuationSource)
             await AttachToolImagesAsync(connection, transaction, runId, runLocal, ct).ConfigureAwait(false);
-        var inheritedPaths = await InheritSubagentContextAsync(connection, transaction, runId, sessionBase, depth, ct).ConfigureAwait(false);
+        IReadOnlyList<string> inheritedPaths = inheritSubagentContext
+            ? await InheritSubagentContextAsync(connection, transaction, runId, sessionBase, ct).ConfigureAwait(false)
+            : [];
         await AppendSessionWorkStateAsync(connection, transaction, runId, sessionBase,
             VisibleReceiptEventIds(sessionBase.Concat(runLocal)), ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);

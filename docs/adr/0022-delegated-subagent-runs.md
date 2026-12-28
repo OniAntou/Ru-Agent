@@ -12,11 +12,15 @@ amended: 2026-12-07
 > with no change set or apply; a soft interrupt settles the current attempt as `Interrupted`
 > without cancelling the child; the shared task board adds Host-orchestrated
 > `team_task_*` controls for roots and children; the host allowlist and broader coding-child
-> tools amend the model-selection and role rules; follow-ups fail fast with
-> `subagent_attempt_limit`; schema v51 adds chat-unique names, direction-neutral
-> `agent_send` and the child-to-lead inbox; and the user gains a durable follow-up message
-> and a soft Interrupt turn on the subagent composer (plus the read-only Shared work board).
-> The 2026-12-16/17 sentences saying users never message a child are superseded accordingly.
+> tools amend the model-selection and role rules; schema v51 adds chat-unique names,
+> direction-neutral `agent_send` and the child-to-lead inbox; and the user gains a durable
+> follow-up message and a read-only Shared work board. **Further amended 2026-12-28 by owner
+> decision (schema v52):** the three-attempt lifetime cap and `subagent_attempt_limit` are
+> removed — subagents are always continuable; a follow-up accepted for a stopped or canceled
+> child revives it and starts another attempt under the same family, policy and workspace
+> (including through an ended or canceled creating root), and the desktop composer drops the
+> Interrupt turn and Stop buttons and keeps its follow-up box enabled for every state. The
+> 2026-12-16/17 sentences saying users never message a child are superseded accordingly.
 
 # Delegate child runs through the existing execution authority
 
@@ -176,13 +180,12 @@ transcript or replays an incomplete mutation. A message schedules at most one
 continuation even if the new attempt fails before reading it. Named permanent
 preparation failures remain attached to the message instead of being retried on
 every scheduler tick.
-Once the latest attempt has ended at the third allowed attempt, `agent_send` refuses
-another follow-up with `subagent_attempt_limit` before storing it. Queueing stays
-accepted while the final attempt may still run and read messages at a step boundary;
-if that attempt ends first, `subagent_attempt_limit` stays attached to the queued
-message. Run state and the public subagent summary expose bounded pending, unread and
-failed follow-up counts (and the named failure code), so a dead follow-up is visible
-without changing attempt limits, adding tools or retrying a continuation automatically.
+Attempts were originally capped at three, with `agent_send` refusing another follow-up as
+`subagent_attempt_limit`; the 2026-12-28 amendment removes that cap (schema v52), so a
+follow-up always queues and starts another attempt, reviving a stopped or canceled child when
+needed. Run state and the public subagent summary still expose bounded pending, unread and
+failed follow-up counts (and the named failure code), so a failed follow-up preparation is
+visible without adding tools or retrying a continuation automatically.
 Exhausted transient provider retries return a named child failure. They do not
 put an internal child into the root's ordinary Continue flow. Generic Continue
 rejects internal attempts without resetting their counters. Host `ask_user`
@@ -237,24 +240,25 @@ at once (formerly 16 slots), provider steps are unbounded unless
 `RU_MAX_CONCURRENT_MODEL_STEPS` sets a cap (formerly a default of 4), and a workspace has
 no run cap unless one is set (schema v37; formerly 32). What pushes back is each
 provider's rate limits and the machine's own resources. Each coding child still owns a
-snapshot/worktree, so disk use grows with the family. Depth (one), attempts per child (three), deadlines, budgets and every
-authority boundary above are unchanged; this removes a resource bound, not a permission.
+snapshot/worktree, so disk use grows with the family. Depth (one), deadlines, budgets and every
+authority boundary above are unchanged; the per-child attempt cap that was three here is
+removed by the 2026-12-28 amendment below. This removes a resource bound, not a permission.
 
 ## Amendment (2026-12-17): the user stops a working child
 
 At the owner's request the user may stop one queued or working child:
 `POST /agent/v1/runs/{runId}/subagents/{agentId}/cancel` runs the same cancellation as the
-parent's `agent_cancel` (that child only, `subagent_canceled`, never the root or a sibling; the
-child cannot be continued). The desktop app puts it on the subagent composer's Send button.
-Stopping removes work and grants nothing, so it needs no approval; users still never message a
-child, apply its result or answer its approvals.
+parent's `agent_cancel` (that child only, `subagent_canceled`, never the root or a sibling).
+Stopping removes work and grants nothing, so it needs no approval. The desktop app no longer
+exposes a Stop button (2026-12-28 amendment); a later follow-up revives a stopped or canceled
+child. Users still never apply a result or answer child approvals.
 
 > *Amended 2026-12-28 by [ADR 0075](0075-level-2-subagent-flexibility.md):* the user may now
-> send a child a durable follow-up, interrupt only its current attempt (the soft Stop turn,
-> `POST .../interrupt`, with a separate WinUI **Interrupt turn**), and read the chat's
-> Shared work board. The child detail composer is editable for follow-ups; **Stop** remains
-> the permanent cancel. Users still never apply a result or answer child approvals; child
-> messaging is a separate composer action from Stop.
+> send a child a durable follow-up and read the chat's Shared work board. The HTTP interrupt
+> route (`POST .../interrupt`) remains an API/main-agent action, but the WinUI composer shows
+> only the follow-up box and next-attempt model/reasoning pickers — no Interrupt turn or Stop
+> button — and follows always revive stopped or canceled children. Users still never apply a
+> result or answer child approvals.
 
 ## Amendment (2026-12-16): the user chooses a child's next model
 
@@ -278,14 +282,13 @@ that produced them.
 This is not a child control. The choice sends the child nothing and never starts an
 attempt: it is used only if the parent sends the child a follow-up with `agent_send`, or the
 user sends one through the follow-up message route (ADR 0075). It grants no execution authority
-and changes no tool, workspace, budget or permission. A
-choice a child cannot use is refused with a named code and nothing is stored:
-`subagent_canceled`, `subagent_attempt_limit` (three attempts), `subagent_root_inactive`
-(the root ended and the child is not detached, or the root was cancelled),
-`subagent_model_unavailable_signed_in` (no stored sign-in for the provider), and the
-catalog's own codes such as `model_unavailable` or `reasoning_unsupported`. The desktop
-app puts the model and reasoning pickers in the child's detail composer. (Amended 2026-12-28
-by ADR 0075: the composer also accepts the user's durable follow-up message and the WinUI
-**Interrupt turn**; cancel and apply remain the parent's/user Stop's as described.) The
-2026-10-19 revision's other rules stand: the root-prompt evidence still governs
-`agent_spawn.model`, and cancelling and applying stay the parent's.
+and changes no tool, workspace, budget or permission. After the 2026-12-28 amendment any
+listed child can take a choice (a stopped or canceled child's choice is consumed when a
+follow-up revives it); a child that cannot use one is refused with a named code and nothing is
+stored: `subagent_not_found` (foreign root), `subagent_model_unavailable_signed_in` (no stored
+sign-in for the provider), and the catalog's own codes such as `model_unavailable` or
+`reasoning_unsupported` (a legacy attached child of an ended root still cannot continue). The
+desktop app puts the model and reasoning pickers in the child's detail composer alongside the
+always-available follow-up box; it has no Interrupt or Stop button. The 2026-10-19 revision's
+other rules stand: the root-prompt evidence still governs `agent_spawn.model`, and cancelling
+and applying stay the parent's.

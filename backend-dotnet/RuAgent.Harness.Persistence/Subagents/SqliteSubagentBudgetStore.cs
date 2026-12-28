@@ -29,8 +29,10 @@ public sealed class SqliteSubagentBudgetStore(HarnessSqliteOptions options)
         command.Parameters.AddWithValue("$invocation", invocationId);
         command.Parameters.AddWithValue("$kind", (int)kind);
         command.Parameters.AddWithValue("$amount", amount);
+        // A detached child revived by a follow-up may still run after its family was canceled;
+        // the caller's explicit allowTerminalRoot says the child itself was revived.
         command.CommandText = "SELECT EXISTS(SELECT 1 FROM agent_subagent_families WHERE root_run_id=$root AND canceled=1) OR EXISTS(SELECT 1 FROM agent_internal_runs WHERE run_id=$root)";
-        if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) != 0) return false;
+        if (!allowTerminalRoot && (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) != 0) return false;
         command.CommandText = "SELECT kind,amount FROM agent_subagent_reservations WHERE root_run_id=$root AND window=$window AND invocation_id=$invocation";
         using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
         {

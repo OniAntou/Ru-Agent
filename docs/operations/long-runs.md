@@ -47,7 +47,7 @@ bounds stay), so the run rarely waits on the 24-hour approval lifetime.
 | Retained terminal output | 256 Ki characters in memory, older spools evicted past 32 per session | `TerminalLimits.MaxSpoolChars`, `TerminalOutputSpool.MaxSpoolsPerSession` |
 | One structured file mutation | 64 files / 32 MiB per atomic call | `FileMutationJournal` |
 | MCP tool call | 60 s default, up to 30 min per server entry | `McpConfiguration.MaxCallTimeout` |
-| Subagents | No runnable ceiling by default (optional `RU_MAX_RUNNABLE_SUBAGENTS`), 3 attempts, 10 min per wait (the root parks, it does not fail) | `SubagentLimits`, `SubagentConcurrencyOptions` |
+| Subagents | No runnable ceiling by default (optional `RU_MAX_RUNNABLE_SUBAGENTS`), unlimited attempts (always continuable), 10 min per wait (the root parks, it does not fail) | `SubagentLimits`, `SubagentConcurrencyOptions` |
 
 `TerminalLimits` values appear in tool schemas, so changing one also updates
 `AgentToolGoldenLockTests` (schema JSON and digest).

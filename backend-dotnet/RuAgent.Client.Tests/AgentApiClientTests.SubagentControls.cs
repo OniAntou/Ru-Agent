@@ -116,12 +116,12 @@ public sealed partial class AgentApiClientTests
     }
 
     [Fact]
-    public async Task Send_subagent_message_surfaces_named_attempt_limit_and_canceled_refusals()
+    public async Task Send_subagent_message_surfaces_named_refusals()
     {
         foreach (var (status, code) in new[]
         {
-            (HttpStatusCode.Conflict, "subagent_attempt_limit"),
-            (HttpStatusCode.Conflict, "subagent_canceled"),
+            (HttpStatusCode.Conflict, "subagent_message_queue_full"),
+            (HttpStatusCode.Conflict, "subagent_root_inactive"),
             (HttpStatusCode.BadRequest, "subagent_message_invalid"),
         })
         {
@@ -283,7 +283,7 @@ public sealed partial class AgentApiClientTests
         await Assert.ThrowsAsync<AgentApiException>(() => client.GetSubagentAttemptActivityAsync(root, "agent_one", 1, beforeSequence: 0));
         await Assert.ThrowsAsync<AgentApiException>(() => client.GetSubagentAttemptActivityAsync(root, "agent_one", 1, limit: 0));
         await Assert.ThrowsAsync<AgentApiException>(() => client.GetSubagentAttemptContextAsync(root, "agent_one", 0));
-        await Assert.ThrowsAsync<AgentApiException>(() => client.GetSubagentAttemptContextAsync(root, "agent_one", 4));
+        await Assert.ThrowsAsync<AgentApiException>(() => client.GetSubagentAttemptContextAsync(root, "agent_one", -1));
         await Assert.ThrowsAsync<AgentApiException>(() => client.GetSubagentAttemptContextAsync("not-a-run", "agent_one", 1));
         Assert.Equal(3, calls.Count);
     }

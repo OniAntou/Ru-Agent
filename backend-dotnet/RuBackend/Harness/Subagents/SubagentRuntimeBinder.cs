@@ -24,7 +24,7 @@ public sealed class SubagentRuntimeBinder(IHarnessEventStore events, SqliteSubag
         // A detached child keeps binding after its root ended normally; an explicit
         // cancel marks it canceled, which ends it like any other child.
         if (owner.Canceled || attempt?.Run.RunId != runId || run.State.IsTerminal() || root is null
-            || root.State.IsTerminal() && (!owner.Detached || root.State == HarnessRunState.Cancelled))
+            || root.State.IsTerminal() && !owner.Detached)
             throw new HarnessStoreException("subagent_root_inactive");
         var scope = await scopes.GetAsync(runId, ct).ConfigureAwait(false)
             ?? throw new HarnessStoreException("subagent_scope_missing");

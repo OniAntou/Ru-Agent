@@ -27,10 +27,9 @@ public sealed partial class SqliteSubagentStore
             ?? throw new HarnessStoreException("subagent_not_found");
         var senderRoot = await HarnessSqliteQueries.GetRunAsync(connection, transaction, senderRootRunId, ct).ConfigureAwait(false)
             ?? throw new HarnessStoreException("subagent_not_found");
-        if (sender.Agent.Canceled || senderRoot.State == HarnessRunState.Cancelled
-            || sender.Run.State != HarnessRunState.Running)
-            throw new HarnessStoreException("subagent_root_inactive");
-        if (await FamilyCanceledAsync(connection, transaction, senderRootRunId, ct).ConfigureAwait(false))
+        // A revived child in a canceled family/root is live again; only its own tombstone or
+        // a non-running attempt blocks child-to-lead mail.
+        if (sender.Agent.Canceled || sender.Run.State != HarnessRunState.Running)
             throw new HarnessStoreException("subagent_root_inactive");
         var sessionId = senderRoot.SessionId.Value;
         var payloadId = MessagePayloadId("root:" + sessionId, messageId);
@@ -85,10 +84,9 @@ public sealed partial class SqliteSubagentStore
             ?? throw new HarnessStoreException("subagent_not_found");
         var senderRoot = await HarnessSqliteQueries.GetRunAsync(connection, transaction, senderRootRunId, ct).ConfigureAwait(false)
             ?? throw new HarnessStoreException("subagent_not_found");
-        if (sender.Agent.Canceled || senderRoot.State == HarnessRunState.Cancelled
-            || sender.Run.State != HarnessRunState.Running)
-            throw new HarnessStoreException("subagent_root_inactive");
-        if (await FamilyCanceledAsync(connection, transaction, senderRootRunId, ct).ConfigureAwait(false))
+        // A revived child in a canceled family/root is live again; only its own tombstone or
+        // a non-running attempt blocks a sibling message.
+        if (sender.Agent.Canceled || sender.Run.State != HarnessRunState.Running)
             throw new HarnessStoreException("subagent_root_inactive");
         var target = await ReadLatestAttemptAsync(connection, transaction, targetRootRunId, targetAgentId, ct).ConfigureAwait(false)
             ?? throw new HarnessStoreException("subagent_not_found");
@@ -96,9 +94,10 @@ public sealed partial class SqliteSubagentStore
             ?? throw new HarnessStoreException("subagent_not_found");
         // Same chat only: a child can never message across chats/families.
         if (senderRoot.SessionId != targetRoot.SessionId) throw new HarnessStoreException("subagent_not_found");
-        if (target.Agent.Canceled || targetRoot.State == HarnessRunState.Cancelled)
-            throw new HarnessStoreException("subagent_canceled");
-        if (await FamilyCanceledAsync(connection, transaction, targetRootRunId, ct).ConfigureAwait(false))
+        // A follow-up may revive a stopped detached child; legacy attached children keep
+        // the permanent cancellation rule.
+        if (!target.Agent.Detached && (target.Agent.Canceled || targetRoot.State == HarnessRunState.Cancelled
+            || await FamilyCanceledAsync(connection, transaction, targetRootRunId, ct).ConfigureAwait(false)))
             throw new HarnessStoreException("subagent_canceled");
         var payloadId = MessagePayloadId(targetAgentId, messageId);
         using var command = connection.CreateCommand();
@@ -112,7 +111,6 @@ public sealed partial class SqliteSubagentStore
             if (!existing.Plaintext.Span.SequenceEqual(bytes)) throw new HarnessStoreException("idempotency_conflict");
             return;
         }
-        if (IsAttemptLimitExhausted(target)) throw new HarnessStoreException("subagent_attempt_limit");
         command.CommandText = "SELECT count(*) FROM agent_subagent_messages WHERE agent_id=$agent AND consumed_run_id IS NULL";
         if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) >= 64)
             throw new HarnessStoreException("subagent_message_queue_full");

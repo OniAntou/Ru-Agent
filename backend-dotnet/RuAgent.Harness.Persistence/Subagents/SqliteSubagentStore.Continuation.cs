@@ -22,14 +22,14 @@ public sealed partial class SqliteSubagentStore
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.Parameters.AddWithValue("$root", rootId.Value);
-        command.CommandText = "SELECT canceled FROM agent_subagent_families WHERE root_run_id=$root";
         var detached = previous.Agent.Detached;
-        if (root is null || previous.Agent.Canceled
-            || (root.State.IsTerminal() && (!detached || root.State == HarnessRunState.Cancelled))
-            || (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 1L) != 0)
+        // A detached child is always continuable, including after its root or the child
+        // itself was cancelled: this continuation revives the child tombstone below.
+        if (root is null || (root.State.IsTerminal() && !detached))
             throw new HarnessStoreException("subagent_root_inactive");
         if (previous.Run.RunId != expectedPrevious || !previous.Run.State.IsTerminal()) return previous;
-        if (previous.Run.State is not (HarnessRunState.Completed or HarnessRunState.Failed or HarnessRunState.Interrupted))
+        if (previous.Run.State is not (HarnessRunState.Completed or HarnessRunState.Failed
+            or HarnessRunState.Interrupted or HarnessRunState.Cancelled))
             throw new HarnessStoreException("subagent_continuation_denied");
         command.Parameters.AddWithValue("$agent", agentId);
         if (previous.Agent.Role == SubagentRole.Coding && previous.Run.State == HarnessRunState.Completed)
@@ -49,7 +49,6 @@ public sealed partial class SqliteSubagentStore
         }
         command.CommandText = "SELECT EXISTS(SELECT 1 FROM agent_subagent_messages WHERE agent_id=$agent AND consumed_run_id IS NULL AND continuation_run_id IS NULL AND continuation_error_code IS NULL)";
         if ((long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) == 0) return null;
-        if (previous.AttemptNumber >= SubagentLimits.MaxAttempts) throw new HarnessStoreException("subagent_attempt_limit");
         ValidateContinuationIdentity(previous.Run, next);
         if (await HarnessSqliteQueries.SessionDeletedAsync(connection, transaction, root.SessionId, ct).ConfigureAwait(false)
             || await HarnessSqliteQueries.SessionDeletedAsync(connection, transaction, next.Run.SessionId, ct).ConfigureAwait(false))
@@ -74,6 +73,7 @@ public sealed partial class SqliteSubagentStore
         command.Parameters.AddWithValue("$created", next.Run.CreatedAt.ToUniversalTime().ToString("O"));
         command.CommandText = """
             INSERT INTO agent_subagent_attempts(agent_id,attempt_number,run_id,created_at_utc) VALUES($agent,$attempt,$run,$created);
+            UPDATE agent_subagents SET canceled=0 WHERE agent_id=$agent;
             UPDATE agent_subagent_messages SET continuation_run_id=$run
                 WHERE agent_id=$agent AND consumed_run_id IS NULL AND continuation_run_id IS NULL AND continuation_error_code IS NULL;
             """;

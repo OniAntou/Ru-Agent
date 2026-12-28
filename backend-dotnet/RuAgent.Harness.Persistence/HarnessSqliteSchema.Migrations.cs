@@ -89,6 +89,7 @@ public static partial class HarnessSqliteSchema
             new(48, 49, SubagentSharedWorkspaceMigration),
             new(49, 50, SubagentTaskBoardMigration),
             new(50, 51, SubagentIdentityInboxMigration),
+            new(51, 52, SubagentContinuableMigration),
         ];
     }
 }

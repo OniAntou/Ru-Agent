@@ -40,11 +40,7 @@ public sealed class SubagentSingleCancellationTests
         var denied = await Assert.ThrowsAsync<HarnessStoreException>(() => agents.CancelAsync(other.Run.RunId, "agent_one", default));
         Assert.Equal("subagent_not_found", denied.Code);
         Assert.All(await agents.ListAsync(root.Run.RunId, default), a => Assert.False(a.Canceled));
-        async Task Send()
-        {
-            try { await agents.AppendMessageAsync(root.Run.RunId, "agent_one", "racing_message", "Late message", default); }
-            catch (HarnessStoreException error) { Assert.Equal("subagent_root_inactive", error.Code); }
-        }
+        async Task Send() => await agents.AppendMessageAsync(root.Run.RunId, "agent_one", "racing_message", "Late message", default);
         if (concurrentMessage) await Task.WhenAll(Send(), agents.CancelAsync(root.Run.RunId, "agent_one", default));
         else await agents.CancelAsync(root.Run.RunId, "agent_one", default);
         Assert.Equal(first.Run.RunId, Assert.Single(await agents.CancelAsync(root.Run.RunId, "agent_one", default)));
@@ -53,7 +49,10 @@ public sealed class SubagentSingleCancellationTests
         Assert.False(Assert.Single(owned, a => a.AgentId == "agent_two").Canceled);
         Assert.False(await agents.TryAdmitAsync("agent_one", HarnessStoreTestFixture.Timestamp, default));
         Assert.True(await agents.TryAdmitAsync("agent_two", HarnessStoreTestFixture.Timestamp, default));
-        await Assert.ThrowsAsync<HarnessStoreException>(() => agents.AppendMessageAsync(root.Run.RunId, "agent_one", "late_message", "No revival", default));
+        // A follow-up is accepted after the stop and is available for a continuation to revive the child.
+        await agents.AppendMessageAsync(root.Run.RunId, "agent_one", "late_message", "Continue later", default);
+        Assert.Contains(await agents.ReadPendingMessagesAsync(root.Run.RunId, "agent_one", default),
+            message => message.MessageId == "late_message" && message.ContinuationErrorCode is null);
         await agents.AppendMessageAsync(root.Run.RunId, "agent_two", "valid_message", "Still active", default);
         Assert.Equal(root.Run.State, (await events.GetRunAsync(root.Run.RunId, default))!.State);
     }

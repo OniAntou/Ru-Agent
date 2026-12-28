@@ -108,7 +108,7 @@ public sealed class SubagentLaunchTests
     }
 
     [Fact]
-    public async Task Followup_queued_during_attempt_three_becomes_visible_attempt_limit_failure_and_later_sends_are_refused()
+    public async Task Followup_queued_during_attempt_three_schedules_a_fourth_attempt_and_later_sends_stay_accepted()
     {
         await using var storage = await BackendHarnessTestFixture.CreateAsync();
         var root = await storage.SeedRunWithEncryptedWorkspaceAsync(new(HarnessRunState.Running),
@@ -152,28 +152,20 @@ public sealed class SubagentLaunchTests
         await FailLatestAsync('d');
         await ticker.TickAsync(default);
         var status = await agents.GetMessageStatusAsync(root.Run.RunId, agent.AgentId, default);
-        Assert.Equal((0, 2, 1), (status.Pending, status.Unread, status.Failed));
-        Assert.Equal("subagent_attempt_limit", status.LastFailureCode);
-        Assert.Equal("subagent_attempt_limit", Assert.Single(
-            await agents.ReadPendingMessagesAsync(root.Run.RunId, agent.AgentId, default),
-            message => message.MessageId == "message_three").ContinuationErrorCode);
-        Assert.Empty(await agents.ListContinuationCandidatesAsync(null, default));
-        Assert.Equal(3, (await agents.GetLatestAttemptAsync(root.Run.RunId, agent.AgentId, default))!.AttemptNumber);
+        Assert.Equal((1, 2, 0), (status.Pending, status.Unread, status.Failed));
+        Assert.Null(status.LastFailureCode);
+        var fourth = (await agents.GetLatestAttemptAsync(root.Run.RunId, agent.AgentId, default))!;
+        Assert.Equal(4, fourth.AttemptNumber);
         var note = SubagentRunStateNote.Describe([
             new SubagentRunStateFact(agent.AgentId, agent.Role, "failed", null, null, status)
         ]);
-        Assert.Contains("1 follow-up failed: subagent_attempt_limit", note, StringComparison.Ordinal);
-        // No fourth follow-up is stored or accepted for the exhausted child.
+        Assert.DoesNotContain("follow-up failed", note, StringComparison.Ordinal);
+        // A later follow-up is accepted and the main agent's send validation allows it too.
         var dispatcher = new SubagentControlDispatcher(storage.EventStore, agents, null!, null!, null!);
-        var refused = await Assert.ThrowsAsync<SubagentControlRejectedException>(() =>
-            dispatcher.ValidateAsync(SendProposal(root.Run.RunId, agent.AgentId), default));
-        Assert.Equal("subagent_attempt_limit", refused.Code);
-        var stored = await Assert.ThrowsAsync<HarnessStoreException>(() =>
-            agents.AppendMessageAsync(root.Run.RunId, agent.AgentId, "message_four", "One too many", default));
-        Assert.Equal("subagent_attempt_limit", stored.Code);
-        Assert.DoesNotContain(await agents.ReadPendingMessagesAsync(root.Run.RunId, agent.AgentId, default),
-            message => message.MessageId == "message_four");
-        Assert.True(SubagentControlFailures.IsDeterministic("subagent_attempt_limit"));
+        await dispatcher.ValidateAsync(SendProposal(root.Run.RunId, agent.AgentId), default);
+        await agents.AppendMessageAsync(root.Run.RunId, agent.AgentId, "message_four", "One more", default);
+        Assert.Contains(await agents.ReadPendingMessagesAsync(root.Run.RunId, agent.AgentId, default),
+            message => message.MessageId == "message_four" && message.ContinuationErrorCode is null);
     }
 
     private static ToolProposal SendProposal(RunId run, string agent) =>

@@ -98,15 +98,60 @@ public sealed class SubagentContinuationContextTests
         Assert.Equal(context.ObservedFilePaths, thirdContext.ObservedFilePaths);
         await events.CommitAsync(SubagentAdmission.CreateTerminalCommit(third.Run, new("evt_" + new string('d', 32)),
             false, "fixture_failure", HarnessStoreTestFixture.Timestamp), default);
-        // The third attempt already ended, so a fourth follow-up is refused before storage and
-        // leaves nothing for a continuation to consume.
-        var limit = await Assert.ThrowsAsync<HarnessStoreException>(() => agents.AppendMessageAsync(
-            root.Run.RunId, "agent_one", "message_three", "One too many", default));
-        Assert.Equal("subagent_attempt_limit", limit.Code);
-        Assert.DoesNotContain(await agents.ReadPendingMessagesAsync(root.Run.RunId, "agent_one", default),
-            message => message.MessageId == "message_three");
+        // Attempts are not capped: a fourth follow-up is accepted and schedules a fourth attempt.
+        await agents.AppendMessageAsync(root.Run.RunId, "agent_one", "message_three", "One more", default);
+        Assert.Equal(third.Run.RunId, Assert.Single(await agents.ListContinuationCandidatesAsync(null, default)).PreviousRunId);
         var fourth = fixture.NewRun(5, 2, 1, idempotencyHashCharacter: '1', requestHashCharacter: '2');
-        Assert.Null(await agents.CreateContinuationAsync(root.Run.RunId, "agent_one", third.Run.RunId, fourth, default));
-        Assert.Null(await events.GetRunAsync(fourth.Run.RunId, default));
+        var fourthAttempt = await agents.CreateContinuationAsync(root.Run.RunId, "agent_one", third.Run.RunId, fourth, default);
+        Assert.NotNull(fourthAttempt);
+        Assert.Equal(4, fourthAttempt!.AttemptNumber);
+        Assert.NotNull(await events.GetRunAsync(fourth.Run.RunId, default));
+    }
+
+    [Fact]
+    public async Task Continuation_after_a_cancelled_attempt_drops_an_open_tool_call_tail()
+    {
+        await using var fixture = await HarnessStoreTestFixture.CreateAsync();
+        await fixture.RegisterWorkspaceAsync(1);
+        var events = fixture.CreateEventStore();
+        var root = fixture.NewRun(1, 1, 1);
+        await events.TryCreateRunAsync(root, default);
+        var agents = new SqliteSubagentStore(fixture.Options, fixture.PayloadStore);
+        var seed = fixture.NewRun(2, 2, 1);
+        var original = seed.Run;
+        var run = new AgentRun(original.RunId, original.SessionId, original.WorkspaceId, original.Status, 0, 2, 1, 0, 0,
+            original.Preset, original.PolicySnapshotVersion, original.PolicySnapshotSha256, original.CreatedAt, original.UpdatedAt);
+        using var arguments = JsonDocument.Parse("{\"path\":\"src/x.txt\"}");
+        var step = new ModelStepId("step_" + new string('a', 32));
+        var assistant = AssistantStepJsonCodec.Serialize(new AssistantStep("inspect",
+            [new("provider_read", "read", "1.0.0", arguments.RootElement)], AssistantFinishReason.ToolCalls, 16));
+        var promptId = new PayloadId("payload_" + new string('a', 32));
+        var assistantId = new PayloadId("payload_" + new string('b', 32));
+        var audience = HarnessPayloadAudience.AuthenticatedClient | HarnessPayloadAudience.ModelContext;
+        var first = new NewAgentRun(run,
+            [new(new("evt_" + new string('a', 32)), HarnessEventKind.RunStateChanged, payloadId: promptId),
+             new(new("evt_" + new string('b', 32)), HarnessEventKind.ModelStepCompleted, modelStepId: step, payloadId: assistantId)],
+            [new(promptId, HarnessPayloadKind.UserPrompt, audience, HarnessPayloadEncoding.Utf8Text, 100, Encoding.UTF8.GetBytes("Child task")),
+             new(assistantId, HarnessPayloadKind.AssistantStep, audience, HarnessPayloadEncoding.Json, assistant.Length, assistant)],
+            [], seed.CreationIdentity);
+        await agents.CreateAsync(new("agent_one", root.Run.RunId, "spawn_one", SubagentRole.Review, first), default);
+        await new SqliteAgentRunProviderSelectionStore(fixture.Options).PinAsync(run.RunId,
+            new("Custom OpenAI", "custom", "chat_completions", "https://example.invalid/v1/", "fixture", null, "{}", null), default);
+        await fixture.PayloadStore.CaptureBaseContextAsync(run.RunId, [], HarnessStoreTestFixture.Timestamp, default);
+        await events.CommitAsync(SubagentAdmission.CreateTerminalCommit(run, new("evt_" + new string('f', 32)),
+            true, "subagent_canceled", HarnessStoreTestFixture.Timestamp), default);
+        await agents.AppendMessageAsync(root.Run.RunId, "agent_one", "message_one", "Continue", default);
+        var next = fixture.NewRun(3, 2, 1, idempotencyHashCharacter: 'c', requestHashCharacter: 'd');
+        Assert.NotNull(await agents.CreateContinuationAsync(root.Run.RunId, "agent_one", run.RunId, next, default));
+        await fixture.PayloadStore.CaptureBaseContextAsync(next.Run.RunId, [], HarnessStoreTestFixture.Timestamp, default);
+        var source = new SqliteModelContextSource(fixture.Options, fixture.PayloadStore);
+        var strict = await Assert.ThrowsAsync<HarnessStoreException>(() =>
+            source.LoadForSubagentContinuationAsync(run.RunId, default));
+        Assert.Equal("subagent_continuation_history_incomplete", strict.Code);
+        await source.LoadForSubagentContinuationAsync(run.RunId, default, allowIncompleteTail: true);
+        var context = await source.LoadAsync(next.Run.RunId, default);
+        var inherited = Assert.Single(context.SessionBase);
+        Assert.Equal("Child task", inherited.Content);
+        Assert.DoesNotContain(context.SessionBase, entry => entry.Kind == ModelContextEntryKind.AssistantStep);
     }
 }

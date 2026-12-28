@@ -45,8 +45,10 @@ public sealed partial class SubagentCancellationTests
         Assert.Equal(root.Run, await fixture.EventStore.GetRunAsync(root.Run.RunId, default));
         Assert.Equal(sibling, await fixture.EventStore.GetRunAsync(sibling.RunId, default));
         await agents.AppendMessageAsync(root.Run.RunId, "agent_two", "message_two", "Sibling still usable", default);
-        await Assert.ThrowsAsync<RuAgent.Harness.Persistence.HarnessStoreException>(() =>
-            agents.AppendMessageAsync(root.Run.RunId, "agent_one", "message_one", "Cannot revive", default));
+        // A later follow-up is accepted and can revive the stopped child with the next attempt.
+        await agents.AppendMessageAsync(root.Run.RunId, "agent_one", "message_one", "Continue later", default);
+        Assert.Contains(await agents.ReadPendingMessagesAsync(root.Run.RunId, "agent_one", default),
+            message => message.MessageId == "message_one" && message.ContinuationErrorCode is null);
     }
 
     private sealed class SingleCleanup(SqliteSubagentStore agents, RunId root, RunId target) : IAgentRuntimeRunCleanup

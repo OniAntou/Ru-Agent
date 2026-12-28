@@ -112,8 +112,13 @@ sender indexes) and `agent_subagent_message_senders` (sender attribution for chi
 messages, cascading with the message). They are replay-safe `CREATE TABLE/INDEX IF NOT
 EXISTS` statements over side tables, never `ALTER TABLE`; v50's two task-board indexes
 (including the unique idempotency guard) and v51's four inbox-attribution indexes are locked,
-so the schema validator's index count rises from 28 to 34. Versions below v18 fail with `harness_schema_incompatible` before any
-owned data is changed. Development v19-v51 databases remain eligible sources; adding a
+so the schema validator's index count rises from 28 to 34. Version 52 makes subagents
+always continuable by rebuilding `agent_subagent_attempts`, `agent_subagent_user_applies`
+and `agent_subagent_apply_resolutions` without the hard-coded three-attempt/result-version
+CHECK ceilings (attempts stay positive; the result version remains the attempt number); the
+foreign-key-off migration batch copies every row before renaming the replacements. Versions
+below v18 fail with `harness_schema_incompatible` before any
+owned data is changed. Development v19-v52 databases remain eligible sources; adding a
 migration extends one ordered
 catalog instead of every historical branch. Fresh installs use the same released
 baseline and upgrade batch. Tests cover every retained source, identical schema,
@@ -435,9 +440,13 @@ Internal children cannot use the Host's `ask_user` interception. The model-facin
 tool projection uses their durable role, removes questions/delegation controls,
 and removes filesystem mutations/terminal execution for review. Role eligibility
 is shared with the Broker; it does not replace execution policy. Single-child Stop
-atomically marks only the owning identity cancelled before runtime cleanup, so
-late messages/admission/continuations cannot revive it and siblings remain usable.
-Cleanup failures retain the tombstone for explicit retry. The schema includes
+atomically marks only the owning identity cancelled before runtime cleanup and settles its
+queued follow-ups, so late admission cannot slip in and siblings remain usable. Cleanup
+failures retain the tombstone for explicit retry. A later follow-up revives a stopped or
+canceled detached child: the attempt chain is uncapped, schema v52 lifts the three-attempt
+CHECK ceilings, cancellation clears the child tombstone as the next attempt is created, and
+continuation history walks the attempt chain linearly and drops an open trailing tool call
+from a canceled or interrupted attempt. The schema includes
 an encrypted immutable coding change-set store: manifests and ordered 1 MiB
 content chunks commit together, with a 32 MiB per-file integration limit and the
 256 MiB snapshot size limit. Completed coding result publication requires this
@@ -498,11 +507,12 @@ an existing RuApp instance and drives only the `agent-*` scenarios.
 
 
 The parent model's Broker-authorized tools are the only way to message, apply or
-answer for a child. Public HTTP exposes read-only list/detail/changes views and two
-user controls: stop one child (`POST /agent/v1/runs/{runId}/subagents/{agentId}/cancel`)
-and choose its next attempt's model and reasoning effort
-(`PUT`/`DELETE /agent/v1/runs/{runId}/subagents/{agentId}/model`). Neither control
-messages or starts the child, and neither grants authority. Generic run mutation
+answer for a child. Public HTTP exposes read-only list/detail/changes/attempt views and the
+user actions: durable follow-up (`POST .../subagents/{agentId}/message`), next attempt's
+model and reasoning effort (`PUT`/`DELETE .../{agentId}/model`), cancel (`POST .../cancel`)
+and soft interrupt (`POST .../interrupt`). A follow-up revives a stopped or canceled child
+and starts another attempt; none of these grants authority. The desktop UI offers only the
+follow-up composer and next-attempt pickers, with no Interrupt/Stop buttons. Generic run mutation
 endpoints reject internal children (including marker-only ownership). A child tool
 requiring approval is denied with `subagent_parent_action_required` so the parent can
 handle the blocker under its own normal policy; no child approval is auto-granted.
@@ -529,8 +539,8 @@ from ChatView. AgentSidePanelControl bridges its snapshots into the session summ
 and hosts a closable Subagents tab. SubagentPresentation supplies grouped task labels;
 SubagentTreeModel binds root/selection/version read tickets. Detail and export have separate
 partials, and the existing MarkdownBlock renders a bounded 256 KiB preview. A compact
-ChatView entry opens the same reader as an overlay at narrow widths. The Stop and
-next-attempt model/effort controls above are the only child mutations offered to users.
+ChatView entry opens the same reader as an overlay at narrow widths. The follow-up composer
+and next-attempt model/effort controls are the only child mutations offered in the desktop UI.
 
 
 
@@ -773,8 +783,8 @@ _Avoid_: treating projected output as a new receipt, complete history, or author
 
 ## Subagent
 
-A stable child identity owned by one root run, with an internal session and bounded
-attempts. There is one general child; the parent preset picks its stored mode. Outside
+A stable child identity owned by one root run, with an internal session and unlimited
+attempts (always continuable). There is one general child; the parent preset picks its stored mode. Outside
 Plan the child (`coding`) uses a private worktree by default, or with
 `agent_spawn.workspace="shared"` works directly in the parent workspace under the same
 root and policy snapshot (schema v49 `agent_subagent_shared`; no copy, worktree, change
@@ -785,8 +795,8 @@ coding children include `run_code`, `mcp`, `computer`, `browser`, the inherited 
 `coding_v5` child of either role also receives `agent_send` and `agent_list`. Review
 children stay read-only, and user questions, goals, deliverables, `agent_spawn`/`agent_wait`/`agent_cancel`/`agent_apply` stay root-only. A single child
 Stop persists its tombstone before runtime cleanup and preserves siblings; a soft
-interrupt instead settles only the current attempt as `Interrupted` and keeps the child
-continuable.
+interrupt instead settles only the current attempt as `Interrupted`. Neither is permanent:
+a follow-up accepted for a stopped or canceled child revives it and starts another attempt.
 Delegation is tied to the exact live lease generation: cancellation survives
 duplicate opens and policy rebinds, and reopening a closed parent cannot revive
 its old children. Session close releases that session's bindings; retained bindings
@@ -854,10 +864,10 @@ root-only (a child attempt gets `subagent_depth_denied`), and a child `agent_app
 sees no `agent_*` collaboration tool; `coding_v3` (32) and `coding_v2` (30) see neither
 the task board nor `agent_list`. Pinned inventories never gain tools from an update; the
 catalog has 37 definitions and the Broker 35 bindings. HTTP serves read-only list, task-board,
-detail, attempt activity/context and change pages plus user controls: stop, interrupt (soft
-Stop turn), follow-up message and the next attempt's model and effort. CLI `/subagents` and
-RPC/SDK expose observation/export only; the WinUI panel also offers those controls and a
-read-only **Shared work** panel. The session card and narrow-window button open a
+detail, attempt activity/context and change pages plus user actions: follow-up message, next
+attempt model/effort, cancel and soft interrupt. CLI `/subagents` and
+RPC/SDK expose observation/export only; the WinUI panel offers the follow-up composer, the
+next-attempt pickers and a read-only **Shared work** panel, with no Interrupt or Stop button. The session card and narrow-window button open a
 Subagents tab with grouped tasks, stable branch glyphs and a version-bound Markdown reader.
 Stopped work remains distinct from successful completion. Generic run mutations also reject internal children.
 Approval-required child tools are denied with `subagent_parent_action_required`; the parent
@@ -878,8 +888,8 @@ operations never wake agents, apply results, grant permission or count as verifi
 evidence. The user reads the same board through `GET /agent/v1/runs/{runId}/subagents/tasks`
 and the read-only WinUI **Shared work** panel; `run_state` carries no task count. Follow-up
 state (pending/unread/failed counts and the last failure code) rides the bounded `run_state`
-note and the public `messages` object; an ended final attempt refuses `agent_send` with
-`subagent_attempt_limit`.
+note and the public `messages` object; attempts are unlimited and a follow-up revives a
+stopped or canceled child instead of refusing with an attempt limit.
 Schema v51 adds chat-unique immutable names (`agent_subagent_names`) and inbox attribution
 (`agent_subagent_root_messages`, `agent_subagent_message_senders`). A name is resolved to an
 id before authorization; `agent_send` is direction-neutral (root to child, child to lead via
@@ -899,18 +909,21 @@ with the coding role, the same canonical root and the same policy snapshot versi
 (`subagent_workspace_invalid` otherwise), keep the parent policy ceiling and approval
 denial, and publish no change set; `agent_apply` refuses them with
 `subagent_apply_shared_workspace` as a deterministic deny. Soft interrupt (user-only
-`POST .../subagents/{agentId}/interrupt`, soft Stop turn; no model-facing tool) closes the
+`POST .../subagents/{agentId}/interrupt`; no model-facing tool, no WinUI button) closes the
 current attempt as terminal `Interrupted` (`subagent_interrupted`) without the child
 tombstone; the attempt gets its ordinary terminal result row, which is never applyable; queued
-and new follow-ups may continue the child within the attempt limit.
+and new follow-ups may continue the child, and attempts are not capped. Cancel keeps the
+child tombstone, but a follow-up accepted afterwards revives it as the next attempt.
 A detached child ([ADR 0045](../adr/0045-detached-background-subagents.md), schema v43
 `agent_subagent_detached`): since the 2026-12-17 amendment every spawn is detached and has the
 Broker retain the live parent snapshot first. A normal root end cancels only attached children
 (recorded before then); the scheduler admits and drives detached ones without a live
 parent, and the Broker holds them to the parent snapshot retained at spawn. Explicit root
-cancel, session deletion and Host exit still stop them; recovery ends an interrupted one with
-`subagent_detached_interrupted`. Later roots of the session may wait for, cancel or apply them;
-results and journals stay keyed by the creating root.
+cancel, session deletion and Host exit still stop running work; recovery ends an interrupted
+one with `subagent_detached_interrupted`. A stopped or canceled detached child stays
+continuable: a later follow-up revives it under the creating root's family, policy and
+workspace, including through an ended or canceled root. Later roots of the session may wait
+for, cancel or apply them; results and journals stay keyed by the creating root.
 See [ADR 0022](../adr/0022-delegated-subagent-runs.md) and the
 [implementation evidence](../operations/verification.md).
 _Avoid_: a new execution authority, a user conversation, or an OS sandbox

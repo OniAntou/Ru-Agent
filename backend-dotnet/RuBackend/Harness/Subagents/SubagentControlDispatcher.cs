@@ -46,7 +46,7 @@ public sealed class SubagentControlDispatcher(IHarnessEventStore events, SqliteS
             case "agent_list":
                 return;
             case "agent_send":
-                await ValidateSendTargetAsync(caller.RunId, await ResolveVisibleAsync(caller.RunId, TargetToken(proposal.Arguments), ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+                _ = await ResolveVisibleAsync(caller.RunId, TargetToken(proposal.Arguments), ct).ConfigureAwait(false);
                 return;
             case "agent_wait":
             {
@@ -82,26 +82,10 @@ public sealed class SubagentControlDispatcher(IHarnessEventStore events, SqliteS
             throw new SubagentControlRejectedException("subagent_name_conflict");
     }
 
-    private async Task ValidateSendTargetAsync(RunId callerRoot, SubagentRecord target, CancellationToken ct)
-    {
-        if (target.Canceled) throw new SubagentControlRejectedException("subagent_canceled");
-        // A detached child of an earlier root keeps its creating root's family and policy;
-        // the later root may message it, but only while that family is not cancelled.
-        if (target.Detached && target.RootRunId != callerRoot
-            && await agents.IsFamilyCanceledAsync(target.RootRunId, ct).ConfigureAwait(false))
-            throw new SubagentControlRejectedException("subagent_canceled");
-        // An ended child at its last attempt can never schedule another run, so refuse
-        // before a message is stored. AppendMessageAsync checks again inside its write
-        // transaction in case a running final attempt ends in between.
-        if (await agents.IsAttemptLimitExhaustedAsync(target.RootRunId, target.AgentId, ct).ConfigureAwait(false))
-            throw new SubagentControlRejectedException("subagent_attempt_limit");
-    }
-
     private async Task ValidateChildAsync(ToolProposal proposal, AgentRun caller, SubagentAttempt attempt, CancellationToken ct)
     {
         var sender = attempt.Agent;
-        if (caller.State != HarnessRunState.Running || sender.Canceled
-            || await agents.IsFamilyCanceledAsync(sender.RootRunId, ct).ConfigureAwait(false))
+        if (caller.State != HarnessRunState.Running || sender.Canceled)
             throw new SubagentControlRejectedException("subagent_root_inactive");
         // Children may only message the lead/a sibling or list the family; spawn, wait,
         // cancel and apply stay root-only (also denied by the Broker depth guard).
@@ -113,12 +97,6 @@ public sealed class SubagentControlDispatcher(IHarnessEventStore events, SqliteS
         var target = await ResolveVisibleAsync(sender.RootRunId, token, ct).ConfigureAwait(false);
         if (target.AgentId == sender.AgentId)
             throw new SubagentControlRejectedException("subagent_self_send_denied");
-        if (target.Canceled)
-            throw new SubagentControlRejectedException("subagent_canceled");
-        if (await agents.IsFamilyCanceledAsync(target.RootRunId, ct).ConfigureAwait(false))
-            throw new SubagentControlRejectedException("subagent_canceled");
-        if (await agents.IsAttemptLimitExhaustedAsync(target.RootRunId, target.AgentId, ct).ConfigureAwait(false))
-            throw new SubagentControlRejectedException("subagent_attempt_limit");
     }
 
     private async Task<SubagentRecord> ResolveVisibleAsync(RunId root, string token, CancellationToken ct) =>

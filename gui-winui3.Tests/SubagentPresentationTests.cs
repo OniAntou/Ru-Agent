@@ -183,7 +183,7 @@ public sealed class SubagentPresentationTests
             Agent("completed") with { Messages = new SubagentMessageSummary(1, 0, 0) })));
         // A failed/unread follow-up no longer starts anything, so the snapshot may settle.
         Assert.Null(SubagentPresentation.RefreshInterval(Snapshot("completed",
-            Agent("completed") with { Messages = new SubagentMessageSummary(0, 1, 1, "subagent_attempt_limit") })));
+            Agent("completed") with { Messages = new SubagentMessageSummary(0, 1, 1, "subagent_canceled") })));
         Assert.Null(SubagentPresentation.RefreshInterval(Snapshot("cancelled")));
         // A failed or cancelled attempt's result is published on a later Host tick.
         Assert.Equal(SubagentPresentation.IdleRefresh, SubagentPresentation.RefreshInterval(Snapshot("cancelled", Agent("cancelled", publish: false))));
@@ -199,20 +199,6 @@ public sealed class SubagentPresentationTests
             SubagentPresentation.Row(Agent("cancelled")).StateGlyph);
     }
 
-    [Theory]
-    [InlineData("running", true, false, true)]
-    [InlineData("created", false, false, true)]
-    [InlineData("waiting_history_final", false, false, true)]
-    [InlineData("completed", false, false, false)]
-    [InlineData("completed", true, false, false)]
-    [InlineData("failed", true, false, false)]
-    [InlineData("cancelled", true, false, false)]
-    [InlineData("running", true, true, false)]
-    public void Only_a_queued_or_working_child_that_is_not_cancelled_can_be_stopped(string status, bool publish, bool canceled, bool stoppable)
-    {
-        var agent = Agent(status, publish: publish, detached: true) with { Canceled = canceled };
-        Assert.Equal(stoppable, SubagentPresentation.CanStop(agent));
-    }
 
     [Fact]
     public void A_finished_detached_child_reads_as_done_with_no_background_label_or_result_ready()

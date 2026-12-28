@@ -5,10 +5,12 @@ attempts, pinned model/provider/protocol, reported usage and versioned results. 
 page or export results; the main agent remains the only actor allowed to call `agent_apply`,
 and Ru never pushes, commits or opens a pull request automatically. The Host's read-only
 change review (below) has no desktop control. Users cannot approve a child's tool or apply a
-child's result; the user controls are Stop (terminal cancel), Interrupt turn (soft Stop of the
-current attempt), a durable follow-up message, the next attempt's model/reasoning choice, and
-the read-only Shared work task board (all below). Ask the main agent to change a child task.
-Stopping the parent still stops its family, including detached children.
+child's result; subagents are always continuable, so the user controls are a durable follow-up
+message, the next attempt's model/reasoning choice, and the read-only Shared work task board
+(all below). The desktop composer exposes only the follow-up box and those pickers — no
+Interrupt or Stop buttons. Ask the main agent to change a child task or stop one. Stopping the
+parent still stops its running family, including detached children; a follow-up can revive a
+stopped or canceled child.
 
 ## Detached background children
 
@@ -23,17 +25,16 @@ A later turn in the same chat sees detached children in its run state and can
 `agent_wait` for them, `agent_cancel` them, or `agent_apply` a coding result when you ask.
 A later turn may also `agent_send` a follow-up: the message is queued and the child resumes as
 a new attempt under its creating root's family and pinned policy, so the later turn authorizes
-the send but cannot widen what the child may do. The applying turn's own permissions and
-approvals govern a write. Errors:
+the send but cannot widen what the child may do. A follow-up sent to a stopped or canceled
+child revives it; attempts are not capped. The applying turn's own permissions and approvals
+govern a write. Errors and legacy codes:
 
 - `subagent_detached_unavailable`: the Broker could not retain the parent's policy.
 - `subagent_delegation_capacity`: too many retained parents are still in use.
-- `subagent_canceled`: the child or its family was cancelled; it cannot be continued.
-  - `subagent_attempt_limit`: the child's latest attempt already ended after its last
-    allowed attempt (three), so `agent_send` refuses before storing a message. A message
-    queued while the final attempt was still running is accepted (it may be read at a step
-    boundary); if that attempt ends before reading it, the failed follow-up is recorded on
-    the message and named by the child's status instead of disappearing.
+- `subagent_canceled`: legacy messages settled by a cancel carry this code; a new follow-up
+  after the cancel is accepted and revives the child.
+- `subagent_attempt_limit`: no longer produced; attempts are unlimited. Legacy stored
+  messages may still display the historical code.
 - `subagent_not_found`: the child belongs to another session.
 - `subagent_root_inactive`: an attached child (recorded before 2026-12-17) whose root already
   ended cannot be continued.
@@ -50,9 +51,11 @@ approvals govern a write. Errors:
   match the parent's exact canonical root and policy snapshot (a different preset is refused
   earlier with `subagent_delegation_denied`).
 
-Stopping it yourself (the subagent composer's Stop button), asking the main agent to cancel it,
+Cancelling the child (the main agent's `agent_cancel` or the HTTP cancel route for API clients),
 cancelling the parent run (the cancel endpoint also accepts a parent that already finished),
-deleting the chat, or exiting the Host stops it. A detached child gets no extra permission: it keeps the policy it was
+deleting the chat, or exiting the Host stops its running work. A follow-up accepted afterwards
+revives a stopped or canceled detached child as a new attempt under the same family, policy and
+workspace. A detached child gets no extra permission: it keeps the policy it was
 spawned with and fails closed on anything needing approval. A coding result's read-only
 change review works the same way for detached children.
 
@@ -64,7 +67,7 @@ mark an unapplied result as ready or send a notification for it.
 
 Follow-up state is visible without exposing message bodies. `run_state` adds bounded clauses to
 a child's entry (`1 pending follow-up`, `2 unread follow-ups`, `1 follow-up failed:
-subagent_attempt_limit`); public list/detail responses carry the optional additive `messages`
+subagent_continuation_history_incomplete`); public list/detail responses carry the optional additive `messages`
 object with `pending`, `unread`, `failed` and `last_failure_code` counts, and `/subagents` prints
 a `Follow-ups:` line when any count is nonzero. A pending message is queued or waiting at a step
 boundary (for example while a coding result is still being sealed); an unread message is bound to
@@ -164,8 +167,8 @@ board through the tools and the user through that route/panel.
 Soft interrupt stops only the child's current attempt and leaves the child and its family
 intact. The attempt settles in the terminal `Interrupted` state with the named code
 `subagent_interrupted`: its runtime execution is cancelled and cleaned up like a stop, the
-child is not marked cancelled and the family is not cancelled. The interrupted attempt still
-counts toward the three-attempt limit, and it gets its ordinary terminal result row through the
+child is not marked cancelled and the family is not cancelled. The interrupted attempt gets
+its ordinary terminal result row through the
 normal terminal publisher (state `interrupted`, code `subagent_interrupted`). That result is
 never applyable: apply requires a completed result (`subagent_apply_result_unavailable`), and
 a shared-workspace child refuses with `subagent_apply_shared_workspace`.
@@ -179,9 +182,8 @@ whose latest attempt is already terminal is an accepted no-op; a cancelled child
 child `subagent_not_found`. A cleanup failure answers `subagent_interrupt_incomplete`; a
 concurrent conflict answers `subagent_interrupt_conflict`.
 
-The user interrupts a working child through the user-only
-`POST /agent/v1/runs/{runId}/subagents/{agentId}/interrupt` route (200, no body), the soft
-**Stop turn**; WinUI offers it as **Interrupt turn** (below). It accepts an id or a name and
+The user or an API client interrupts a working child through the user-only
+`POST /agent/v1/runs/{runId}/subagents/{agentId}/interrupt` route (200, no body). It accepts an id or a name and
 resolves the child through its creating root (a later root of the same chat may address it),
 then returns `{interrupted: bool, detail: SubagentDetailResponse}`. `interrupted=false` is an
 accepted no-op when the latest attempt is already terminal, and `detail.root_run_id` is the
@@ -191,8 +193,9 @@ id), 404 `subagent_not_found`, 409 `subagent_canceled` (tombstoned child), 409
 `subagent_interrupt_incomplete`.
 
 There is no model-facing `agent_interrupt` tool: the root model can only `agent_cancel` a
-child. Interrupt is not cancel: `agent_cancel`, the user's Stop, deleting the chat and exiting
-the Host still end the child permanently, and a cancelled child cannot be continued.
+child. Interrupt is not cancel: `agent_cancel`, the HTTP cancel route, deleting the chat and
+exiting the Host still stop the running work, but a stopped or canceled child can be revived by
+a later follow-up. The desktop composer has no Interrupt or Stop buttons.
 
 ## Names and addressing
 
@@ -241,25 +244,25 @@ and a message never grants authority.
 
 - **Root → child.** A root messages a visible child (owned, or a detached child from an earlier
   turn of the same chat) by id or name. Queueing, continuation and the 64-message / 1 MiB bounds
-  are the existing inbox path.
+  are the existing inbox path; a message to a stopped or canceled child revives it.
 - **Child → lead.** A child in a `coding_v5` run addresses the lead with `agent_id` `lead`,
   `root` or its creating root's run id. The message is stored per chat session in
   `agent_subagent_root_messages` (schema v51), idempotent by message id, and accepted while
-  the sender child is live even if the creating root ended normally; a non-live sender or a
-  cancelled family is refused (`subagent_root_inactive`). The receipt is
+  the sender child is live, including a revived child after its family or root was canceled
+  and even if the creating root ended normally; only a non-live or tombstoned sender is
+  refused (`subagent_root_inactive`). The receipt is
   `subagent_message_queued` with `{target:"lead", from, from_name, accepted}`.
 - **Child → sibling.** A child in a `coding_v5` run messages another child of the same chat by
   id or name. The message is stored in `agent_subagent_messages` with its sender row in
   `agent_subagent_message_senders`; the target keeps its creating root's family and policy.
-  A terminal sibling target resumes through the existing continuation path and an exhausted
-  target fails fast (`subagent_attempt_limit`). The receipt is
+  A terminal, stopped or canceled sibling target resumes through the existing continuation
+  path and is revived. The receipt is
   `{agent_id, name, from, accepted}`; a root → child receipt likewise adds the target
   `name`.
 - **Refusals.** A self-send fails `subagent_self_send_denied`. A child attempting
   `agent_spawn`, `agent_wait` or `agent_cancel` fails `subagent_depth_denied` (the Broker
   depth guard also denies it); a child `agent_apply` keeps its existing ownership denial. A
-  cross-chat sibling is `subagent_not_found`; a cancelled target `subagent_canceled`; an
-  ended final-attempt target `subagent_attempt_limit`; a full queue
+  cross-chat sibling is `subagent_not_found`; a full queue
   `subagent_message_queue_full` (64 messages / 1 MiB per child or lead inbox); an empty,
   oversized or non-UTF-8 message `subagent_message_invalid`.
 - **Lead inbox delivery.** Pending child-to-lead mail is delivered only to a live root, at its
@@ -361,9 +364,10 @@ run instead of switching providers.
 
 ### The next attempt's model
 
-The desktop app's subagent detail has a composer drawn as the chat's: its follow-up box
-queues a user message while the child can still take one (below), while attaching remains
-unavailable. Its context meter is the chat's, read from the attempt on screen: that run's pinned
+The desktop app's subagent detail has a composer drawn as the chat's: its follow-up box is
+always available and queues a user message for any listed child (below); sending it to a
+stopped or canceled child revives that child. Attaching remains unavailable, and there is no
+Interrupt or Stop button. Its context meter is the chat's, read from the attempt on screen: that run's pinned
 context window and the usage of its last completed model request. Its model and reasoning pickers
 choose what the child's **next** attempt is pinned with (ADR 0022 amendment,
 `PUT`/`DELETE /agent/v1/runs/{runId}/subagents/{agentId}/model`). The Host resolves the
@@ -373,41 +377,38 @@ spawn-time model override is, so an unavailable model or effort is refused then
 Inherited history reaches the new model as provider-neutral context; provider-native
 continuation items replay only to the provider, protocol and model that produced them. The running attempt
 keeps its pin; the choice applies only if the main agent or the user sends the child a
-follow-up, and picking the latest attempt's own model again drops it. A cancelled child (`subagent_canceled`), one with no attempt left
-(`subagent_attempt_limit`) or one whose root has ended without detaching it
-(`subagent_root_inactive`) cannot take a choice. The row shows it as `pending_model`, and
+follow-up, and picking the latest attempt's own model again drops it. Any listed child can
+take a choice; a stopped or canceled child's choice is consumed when a follow-up revives it
+(a legacy attached child of an ended root still cannot continue). The row shows it as `pending_model`, and
 each attempt reports the `reasoning_effort` it was pinned with (none for an attempt pinned
 before the Host recorded effort names), which the reasoning picker shows when nothing is pending.
 While a choice is stored the composer shows a visible `Next run` caption beside the model and
 reasoning pickers, so the pending model is not mistaken for the running attempt's pin.
 
-### User controls: follow-up, interrupt and stop
+### User controls: follow-up
 
-The desktop subagent composer is interactive for a child that still accepts user actions. Its
-follow-up box and **Send follow-up** button queue a durable user message
-(`POST /agent/v1/runs/{runId}/subagents/{agentId}/message`, 202 Accepted) with body
-`{message}` (1–65,536 characters). The Host stores it through the existing inbox with a
-generated `user_<32hex>` id, response author `user` and delivery `queued`; the child reads
-it at its next step boundary, or a continuation attempt starts after the current attempt ends.
-The composer clears only on acceptance and shows "Follow-up queued. The subagent reads it at its
-next step." Failures are named (`subagent_not_found`, `subagent_attempt_limit`,
-`subagent_message_queue_full`, `subagent_root_inactive`, `subagent_message_invalid`). The
-box is disabled with a specific placeholder when the main run was cancelled, an ended
-non-detached child's family is closed, the child is stopped, or its final attempt is spent.
+Subagents are always continuable, so the desktop subagent composer has one user action: its
+follow-up box and **Send follow-up** button, available for every listed child. They queue a
+durable user message (`POST /agent/v1/runs/{runId}/subagents/{agentId}/message`, 202 Accepted)
+with body `{message}` (1–65,536 characters). The Host stores it through the existing inbox with
+a generated `user_<32hex>` id, response author `user` and delivery `queued`; the child reads it
+at its next step boundary, or a continuation attempt starts after the current attempt ends —
+including after a stop or cancel, which the follow-up revives. The composer clears only on
+acceptance and shows "Follow-up queued. The subagent reads it at its next step." A refused
+follow-up stays visible in fixed copy. Failures that still apply are `subagent_not_found`,
+`subagent_message_queue_full`, `subagent_message_invalid` and request-size limits; legacy
+attached children of an ended root still answer `subagent_root_inactive`.
 
-While a child is queued or working and not stopped, **Interrupt turn**
-(`POST /agent/v1/runs/{runId}/subagents/{agentId}/interrupt`, soft; see "Soft interrupt") ends
-only the current attempt ("Turn interrupted. The subagent can still receive follow-ups.") and
-**Stop** (`POST /agent/v1/runs/{runId}/subagents/{agentId}/cancel`) terminally cancels the
-child ("Subagent stopped. It can't be continued."). Stop is the same cancellation as the main
-agent's `agent_cancel`: only that child stops (`subagent_canceled`), never the main run or a
-sibling, and a stopped child cannot be continued. Interrupt and Stop are separate visible buttons
-with distinct copy and automation names ("Interrupt turn", "Stop subagent permanently"); a child
-that is finished, failed, stopped or only collecting its result has no controls. The root may be
-the child's own root or a later root of the same chat (a detached child is the chat's); another
-chat's root gets `subagent_not_found`. Stopping twice is harmless; a cancel whose cleanup did
-not finish answers 409 `subagent_cancel_incomplete`. Each answer is the child's row read back
-under its creating root, even when the request addressed a later root of the same chat.
+The desktop app deliberately has no **Interrupt turn** or **Stop** button. The main agent still
+owns `agent_cancel`, and the HTTP surface still exposes cancel
+(`POST /agent/v1/runs/{runId}/subagents/{agentId}/cancel`) and interrupt
+(`POST /agent/v1/runs/{runId}/subagents/{agentId}/interrupt`) for API clients: cancel stops the
+child's running work and settles its queued follow-ups, while interrupt ends only the current
+attempt. Neither prevents a later follow-up from reviving a detached child. Both routes resolve
+the root's creating root or a later root of the same chat; another chat's root gets
+`subagent_not_found`, and stopping twice is harmless. A cancel whose cleanup did not finish
+answers 409 `subagent_cancel_incomplete`. Each answer is the child's row read back under its
+creating root, even when the request addressed a later root of the same chat.
 
 ## Execution and permissions
 
@@ -471,7 +472,7 @@ The parent alone uses `agent_spawn`, `agent_wait`, `agent_cancel` and `agent_app
 and children of a `coding_v4`/`coding_v5` run may use the `team_task_*` board tools (section
 "Shared task board") and the root may `agent_send`. In `coding_v5` a child may also `agent_send`
 to the lead or a sibling and call `agent_list` (section "Messaging and the lead inbox"). Depth
-is one, with any number of children and three attempts each. Child role, immutable parent policy ceiling, budgets, deadlines and
+is one, with any number of children and no attempt cap. Child role, immutable parent policy ceiling, budgets, deadlines and
 Broker lease lifetime intersect; none grant additional permissions.
 Each child attempt has four hours to be admitted and, once running, no work limit (its row is reclaimed as stale after 30 days), and is not bounded by its own counters: like a root, a
 child opens budget windows as it works, so only a real failure, its parent's cancel or
@@ -544,16 +545,12 @@ change-review control, since what a child proposed is the main agent's to integr
 activity timeline follows the attempt that produced the
 selected result and is not re-read once that attempt has ended.
 
-The subagent composer is interactive for a child that still accepts user actions: an editable
-follow-up TextBox with **Send follow-up** clears only on acceptance and shows "Follow-up queued.
-The subagent reads it at its next step."; separate **Interrupt turn** and **Stop** buttons show
-while the child is queued or working and not cancelled, with the notes "Turn interrupted. The
-subagent can still receive follow-ups." and "Subagent stopped. It can't be continued." and
-automation names "Interrupt turn" and "Stop subagent permanently". The follow-up box is disabled
-with a specific placeholder when the child cannot take a message (cancelled main run, ended
-non-detached child, stopped child, exhausted attempts), and refusals stay visible in fixed copy
-naming the reason. A child working in the parent workspace shows `shared workspace` after its
-role label and **Shared workspace** in its run details.
+The subagent composer is always interactive: an editable follow-up TextBox with **Send
+follow-up** stays enabled for every child state, clears only on acceptance and shows
+"Follow-up queued. The subagent reads it at its next step." There are no Interrupt turn or Stop
+buttons; a refused follow-up stays visible in fixed copy naming the reason. A child working in
+the parent workspace shows `shared workspace` after its role label and **Shared workspace** in
+its run details.
 
 The side-panel list view also carries the read-only **Shared work** board: task subject, status,
 owner, Ready, Blocked by, write scopes, overlap warnings and local Created/Updated/Completed
@@ -580,9 +577,9 @@ while main-agent approval/question overlays retain priority. Back/Escape returns
 list collapses the panel. Closing a tab or switching sessions does not stop children.
 One root-bound observer supplies both summary and browser, rejects stale responses,
 and retains the selected immutable version as newer results arrive. Markdown preview
-is capped at 256 KiB; Export saves the full selected result. The follow-up box, Interrupt
-turn, Stop and the next-attempt model/reasoning picker are the user controls; no apply or child
-approval controls are exposed. The observer re-reads the snapshot when the root's
+is capped at 256 KiB; Export saves the full selected result. The follow-up box and the
+next-attempt model/reasoning picker are the user controls; no Interrupt/Stop button, apply or
+child approval control is exposed. The observer re-reads the snapshot when the root's
 `subagent.changed` hint arrives; otherwise it polls every 2 seconds while a child is
 working, collecting or preparing, every 10 seconds while the root can still delegate, and
 otherwise keeps the 2-second cadence while a child has a pending follow-up (a queued follow-up
@@ -603,8 +600,10 @@ the read-only `GET /agent/v1/runs/{runId}/subagents/{agentId}/changes?result_ver
 desktop caller), the read-only child-attempt reads
 `GET /agent/v1/runs/{runId}/subagents/{agentId}/attempts/{attempt}/activity` (optional
 `before_sequence`, `limit`) and `GET .../attempts/{attempt}/context`, the next attempt's model
-choice `PUT`/`DELETE .../{agentId}/model`, Stop `POST .../{agentId}/cancel`, the user
+choice `PUT`/`DELETE .../{agentId}/model`, cancel `POST .../{agentId}/cancel`, the user
 interrupt `POST .../{agentId}/interrupt` and the user follow-up `POST .../{agentId}/message`.
+The desktop app calls only the follow-up and model routes; cancel and interrupt remain API
+controls.
 
 Cancel, interrupt, message and the model PUT/DELETE resolve an agent id or a short name for a
 visible child (a later root of the same chat may address a detached child); their answers use
@@ -629,11 +628,11 @@ checkpoint report). An unknown attempt or another root's agent answers 404.
   returns `{accepted: true, message_id: "user_<32hex>", author: "user", delivery: "queued",
   detail}`. The id is generated per request and there is no persisted author column; `detail`
   is read under the creating root and `messages.pending` includes the message while it waits.
-  Errors: 404 `subagent_not_found`, 409 `subagent_attempt_limit`, 409
-  `subagent_message_queue_full`, 409 `subagent_root_inactive`, 400. A detached child's
-  follow-up is also accepted when addressed through its ended creating root (completed, failed
-  or interrupted, never cancelled); a terminal later root or an attached child of a finished
-  root still fails `subagent_root_inactive`.
+  Errors: 404 `subagent_not_found`, 409 `subagent_message_queue_full`, 409 legacy
+  `subagent_root_inactive` for an attached child of a finished root, 400. A follow-up to a
+  detached child is accepted through its creating root even after it ended (completed, failed,
+  interrupted or cancelled) and revives a stopped or canceled child; a terminal later root
+  still fails `subagent_root_inactive`.
 - **Read-only task board** `GET /agent/v1/runs/{runId}/subagents/tasks` (200) works for any
   run in the chat (creating root, later root or child run) and returns `{tasks, total,
   next_cursor}`; each row is `{task_id, revision, subject, description, status, owner,

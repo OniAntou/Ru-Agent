@@ -78,12 +78,22 @@ public sealed partial class SubagentTreeView
         });
         SubagentContextRing.Value = readout.Percentage;
         if (brush is not null) SubagentContextRing.Foreground = brush;
-        SubagentContextHeadline.Text = readout.Headline;
+        SubagentContextHeadline.Text = readout.Headline switch
+        {
+            "No context reading yet" => "No reading yet",
+            "Context size unknown" => "Context unknown",
+            var h when h.EndsWith("% of context used", StringComparison.Ordinal)
+                => h[..^" of context used".Length] + " used",
+            var h => h,
+        };
+        SubagentContextHeadline.Foreground = (readout.Severity == AgentContextMeterSeverity.Normal
+            ? Brush(readout.UsedTokens > 0 ? "RuInkBrush" : "RuMutedBrush")
+            : brush) ?? SubagentContextHeadline.Foreground;
         SubagentContextUsed.Text = readout.Used;
         SubagentContextSystem.Text = readout.Breakdown.System;
         SubagentContextTools.Text = readout.Breakdown.Tools;
         SubagentContextMessages.Text = readout.Breakdown.Messages;
-        SubagentContextNote.Text = readout.Breakdown.Note;
+        SubagentContextBreakdownRow.Visibility = readout.Breakdown.HasBreakdown ? Visibility.Visible : Visibility.Collapsed;
         SubagentContextSegments.Visibility = readout.Breakdown.HasBreakdown ? Visibility.Visible : Visibility.Collapsed;
         SubagentContextFill.Background = Brush("RuMutedBrush");
         SubagentContextFill.Visibility = readout.MaximumTokens > 0 && readout.UsedTokens > 0 ? Visibility.Visible : Visibility.Collapsed;

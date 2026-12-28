@@ -201,8 +201,8 @@ public sealed class AgentContextMeterPolicyTests
     public void The_pin_identity_wraps_inside_a_width_bounded_well()
     {
         // The identity string carries unbreakable model ids, so without an explicit
-        // content width the flyout clipped it mid-id instead of wrapping. The well
-        // is the seam: the meter update shows and hides it, never the bare text.
+        // content width the flyout clipped it mid-id instead of wrapping. The header
+        // well stays visible while the tooltip itself is enabled only for a retained run.
         var document = GuiSource.Xml("Views", "ChatView.xaml");
         var well = GuiSource.Require(document, "RetainedRunPinWell");
         var identity = GuiSource.Require(document, "RetainedRunIdentityText");
@@ -214,7 +214,7 @@ public sealed class AgentContextMeterPolicyTests
 
         string code = GuiSource.ViewText("ChatView");
         string update = GuiSource.MethodBody(code, "UpdateContextUsage");
-        Assert.Contains("RetainedRunPinWell", update, StringComparison.Ordinal);
+        Assert.Contains("RetainedRunToolTip", update, StringComparison.Ordinal);
     }
 
     [Fact]

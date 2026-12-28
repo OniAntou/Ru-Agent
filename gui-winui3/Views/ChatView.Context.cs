@@ -61,12 +61,12 @@ namespace RuApp.Views
             if (isRetainedRun)
             {
                 RetainedRunIdentityText.Text = RetainedRunPresentation.Identity(retainedRun!);
-                RetainedRunPinWell.Visibility = Visibility.Visible;
+                RetainedRunToolTip.IsEnabled = true;
             }
             else
             {
                 RetainedRunIdentityText.Text = string.Empty;
-                RetainedRunPinWell.Visibility = Visibility.Collapsed;
+                RetainedRunToolTip.IsEnabled = false;
             }
 
             // Include draft input so the meter moves while typing, not only after send.
@@ -109,12 +109,13 @@ namespace RuApp.Views
                 requestFailed: string.Equals(retainedRun?.Status, "failed", StringComparison.OrdinalIgnoreCase),
                 hasReportedUsage: _retainedContextMeter.HasReportedUsage,
                 baselineTokens: measured.BaselineTokens);
-            PaintContextBreakdown(reading, usedTokens, meter.MaximumTokens);
+            PaintContextBreakdown(reading, usedTokens, meter.MaximumTokens, measured.BaselineTokens);
             AutomationProperties.SetHelpText(ContextMeterButton,
                 (isRetainedRun ? RetainedRunIdentityText.Text + ". " : string.Empty)
                 + (reading.NextRequestOnly
-                    ? $"Context estimated for the next request ~{ModelContextSpecs.FormatTokens(usedTokens)} tokens. "
-                    : $"Context used ~{ModelContextSpecs.FormatTokens(usedTokens)} tokens. ")
+                    ? $"Context estimated for the next request ~{ModelContextSpecs.FormatTokens(usedTokens)} tokens"
+                    : $"Context used ~{ModelContextSpecs.FormatTokens(usedTokens)} tokens")
+                + ContextCompactionNote(meter.MaximumTokens) + ". "
                 + $"System prompt {reading.System}; Tool definitions {reading.Tools}; Messages {reading.Messages}. "
                 + reading.Note);
 
@@ -136,21 +137,19 @@ namespace RuApp.Views
                 ContextProgressRing.Foreground = brush;
 
                 ContextUsedLabel.Text = reading.NextRequestOnly
-                    ? $"~{ModelContextSpecs.FormatTokens(usedTokens)} / {meter.DisplayLimit} (estimated)"
+                    ? $"~{ModelContextSpecs.FormatTokens(usedTokens)} / {meter.DisplayLimit} (est.)"
                     : $"~{ModelContextSpecs.FormatTokens(usedTokens)} / {meter.DisplayLimit}";
-                ContextPercentLabel.Text = (reading.NextRequestOnly
-                    ? percentage.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "% estimated for next request"
-                    : percentage.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "% of context used")
-                    + ContextCompactionNote(meter.MaximumTokens);
+                ContextPercentLabel.Text = percentage.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)
+                    + (reading.NextRequestOnly ? "% est." : "% used");
                 ContextPercentLabel.Foreground = meter.Severity == AgentContextMeterSeverity.Normal
-                    ? (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RuMutedBrush"]
+                    ? (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RuInkBrush"]
                     : brush;
             }
             else
             {
                 ContextProgressRing.Value = 0;
                 ContextUsedLabel.Text = $"~{ModelContextSpecs.FormatTokens(usedTokens)} tokens";
-                ContextPercentLabel.Text = "Context size unknown";
+                ContextPercentLabel.Text = "Context unknown";
                 ContextPercentLabel.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RuMutedBrush"];
             }
         }
@@ -190,12 +189,17 @@ namespace RuApp.Views
             return string.IsNullOrWhiteSpace(text) || text.StartsWith("~0 tokens", StringComparison.Ordinal) ? null : text;
         }
 
-        private void PaintContextBreakdown(ContextPanelReading reading, int usedTokens, int maximumTokens)
+        private void PaintContextBreakdown(ContextPanelReading reading, int usedTokens, int maximumTokens, int baselineTokens)
         {
             ContextSystemLabel.Text = reading.System;
             ContextToolsLabel.Text = reading.Tools;
             ContextMessagesLabel.Text = reading.Messages;
-            ContextEstimateNote.Text = reading.Note;
+            ContextBaseLabel.Text = baselineTokens > 0 ? "~" + ModelContextSpecs.FormatTokens(baselineTokens) : "—";
+            ContextBaseRow.Visibility = !reading.HasBreakdown && baselineTokens > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ContextSystemRow.Visibility = reading.HasBreakdown ? Visibility.Visible : Visibility.Collapsed;
+            ContextToolsRow.Visibility = reading.HasBreakdown ? Visibility.Visible : Visibility.Collapsed;
+            ContextMessagesRow.Visibility = Visibility.Visible;
+            ContextMessagesCaption.Text = reading.HasBreakdown ? "Msg" : "Messages";
             ContextSegments.Visibility = reading.HasBreakdown ? Visibility.Visible : Visibility.Collapsed;
             ContextBreakdownFill.Background = (Brush)Application.Current.Resources["RuMutedBrush"];
             ContextBreakdownFill.Visibility = maximumTokens > 0 && usedTokens > 0 ? Visibility.Visible : Visibility.Collapsed;

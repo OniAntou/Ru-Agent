@@ -106,18 +106,29 @@ public sealed partial class SubagentScheduler(IHarnessEventStore events, SqliteS
                     var (scope, childPolicy) = read;
                     if (!parentAuthorityRestored && gateways is not null)
                     {
-                        // A recovered waiting parent has no coordinator to open
-                        // its lease. Restore that authority before a child binds.
-                        try
+                        // A live coordinator already holds the parent's gateway. Re-creating
+                        // it here would rebound that gateway if a session approval was
+                        // remembered after the coordinator opened its lease, dropping the
+                        // batch's remaining prepared tool decisions as stale.
+                        if (roots.TryGetCoordinator(rootId, out _))
                         {
-                            await SubagentParentLeaseRestorer.EnsureAsync(gateways, parent!, parentRoot, parentPolicy, now, ct).ConfigureAwait(false);
                             parentAuthorityRestored = true;
                         }
-                        catch (Exception error) when (error is AgentProtocolException or ToolTransportException or InvalidOperationException or HarnessStoreException)
+                        else
                         {
-                            await TerminateAsync(attempt.Run.RunId, false,
-                                error is HarnessStoreException storeError ? storeError.Code : "subagent_parent_authority_unavailable", cleanup, ct).ConfigureAwait(false);
-                            continue;
+                            // A recovered waiting parent has no coordinator to open
+                            // its lease. Restore that authority before a child binds.
+                            try
+                            {
+                                await SubagentParentLeaseRestorer.EnsureAsync(gateways, parent!, parentRoot, parentPolicy, now, ct).ConfigureAwait(false);
+                                parentAuthorityRestored = true;
+                            }
+                            catch (Exception error) when (error is AgentProtocolException or ToolTransportException or InvalidOperationException or HarnessStoreException)
+                            {
+                                await TerminateAsync(attempt.Run.RunId, false,
+                                    error is HarnessStoreException storeError ? storeError.Code : "subagent_parent_authority_unavailable", cleanup, ct).ConfigureAwait(false);
+                                continue;
+                            }
                         }
                     }
                     if (attempt.AdmittedAt is null && !await agents.TryAdmitAsync(agent.AgentId, now, ct).ConfigureAwait(false)) continue;

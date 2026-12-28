@@ -705,7 +705,6 @@
                  caps it at the window's height. -->
             <Border x:Name="SessionUsageCard"
                     Width="560"
-                    MinHeight="300"
                     MaxHeight="780"
                     Margin="24,20"
                     HorizontalAlignment="Center"

@@ -375,7 +375,7 @@ namespace RuApp
         /// that its content does not fill leaves a band of bare surface below the
         /// footer, which reads as a rendering fault rather than as space. The panel
         /// is read in one await and rendered in one pass, so letting the height
-        /// follow the content does not make the card jitter while rows arrive.
+        /// follow the content does not make the card jitter while the summary arrives.
         /// </remarks>
         private void ApplySessionUsageCardSize()
         {

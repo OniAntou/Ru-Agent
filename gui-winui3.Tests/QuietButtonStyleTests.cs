@@ -22,7 +22,6 @@ public sealed class QuietButtonStyleTests
     [InlineData("CloseSessionUsageButton", "MainWindow.xaml")]
     [InlineData("ZoomInButton", "Controls", "DocumentPreviewControl.xaml")]
     [InlineData("PreviousPage", "Controls", "DocumentPreviewControl.xaml")]
-    [InlineData("RunsToggleButton", "Controls", "SessionUsagePanel.xaml")]
     [InlineData("UserMessageRewind", "Views", "ChatView.xaml")]
     [InlineData("AttachImageButton", "Views", "ChatView.xaml")]
     [InlineData("ContextMeterButton", "Views", "ChatView.xaml")]

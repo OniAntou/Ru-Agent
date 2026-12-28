@@ -176,7 +176,8 @@ alongside OpenAI-style cached-token details; contradictory counts are rejected.
 Legacy records remain readable without inventing an accounting mode. Cached
 legacy reports with unknown accounting are not assigned a guessed price.
 
-The session usage panel covers the newest eight runs and says so. It sums distinct
+The session usage panel covers the newest eight runs, labels the subtitle `Recent usage`
+when the read reaches that bound, and shows no run count or per-run rows. It sums distinct
 durable usage reports within each covered run, including paid steps of running or
 parked runs, while the context peak remains the largest individual step. At most
 4,096 usage payload references per run and four concurrent payload reads are used;

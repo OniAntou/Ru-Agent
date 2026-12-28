@@ -279,12 +279,12 @@ namespace RuApp.Services
 
         /// <summary>
         /// The newest runs of a session with the usage each one reported, oldest
-        /// first, so the panel can show both the per-run figures and their totals.
+        /// first, so the panel can sum their totals.
         ///
         /// Bounded on purpose: each run reads its events and distinct step-usage
         /// payloads, so the walk covers a tail of the session rather than all of it.
-        /// A run that cannot be read stays as a row with no report instead of taking
-        /// the panel down, and a transport failure returns null so the flyout can say
+        /// A run that cannot be read contributes no report instead of taking the
+        /// panel down, and a transport failure returns null so the panel can say
         /// it could not read rather than claim there was nothing to read.
         /// </summary>
         public async Task<IReadOnlyList<SessionUsageRow>?> ListSessionUsageAsync(

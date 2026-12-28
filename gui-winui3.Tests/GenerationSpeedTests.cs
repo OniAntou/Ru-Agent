@@ -128,15 +128,4 @@ public sealed class GenerationSpeedTests
         Assert.Equal("OnAssistantMessagePointerExited", GuiSource.AttributeValue(column, "PointerExited"));
         Assert.Equal("Transparent", GuiSource.AttributeValue(column, "Background"));
     }
-
-    [Fact]
-    public void The_runs_table_has_a_speed_column_between_tokens_and_hit()
-    {
-        var xaml = GuiSource.Text("Controls", "SessionUsagePanel.xaml");
-        Assert.Contains("ColumnDefinitions=\"44,*,64,64,56,56\"", xaml);
-        Assert.Contains("Grid.Column=\"3\" Text=\"Speed\"", xaml);
-        Assert.Contains("Grid.Column=\"5\" Text=\"Cost\"", xaml);
-        var row = GuiSource.Text("Controls", "SessionUsagePanel.xaml.cs");
-        Assert.Contains("new[] { 44d, double.NaN, 64d, 64d, 56d, 56d }", row);
-    }
 }

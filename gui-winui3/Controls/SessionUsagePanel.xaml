@@ -9,15 +9,15 @@
     AutomationProperties.Name="Session usage">
 
     <!--
-      What one session's runs cost. The context meter answers "how full is the window
-      right now" from a single step; this answers "what has this session cost", which
-      the meter cannot know, so the panel shows both and the two figures stop looking
-      like a disagreement: a session re-sends its whole context on every step, so the
-      total is many windows, not one.
+      What one session's recent usage cost. The context meter answers "how full is the
+      window right now" from a single step; this answers "what has this session cost",
+      which the meter cannot know, so the panel shows both and the two figures stop
+      looking like a disagreement: a session re-sends its whole context on every step,
+      so the total is many windows, not one.
 
-      Flat on purpose: no rules, no cards. Cost, tokens and cache hit side by side, one
-      bar and its list for where the tokens went, the current context when this session
-      is open, and the runs folded behind a header.
+      Flat on purpose: no rules, no cards, no run counts or per-run table. Cost, tokens
+      and cache hit side by side, one bar and its list for where the tokens went, and
+      the current context when this session is open.
     -->
     <Grid>
         <Grid.RowDefinitions>
@@ -33,7 +33,7 @@
                        Foreground="{StaticResource RuInkBrush}"
                        TextTrimming="CharacterEllipsis"
                        MaxLines="1" />
-            <!-- Which runs the figures cover, and how long they took. -->
+            <!-- Elapsed time and, when needed, non-counting scope notes. -->
             <TextBlock x:Name="CoverageText"
                        FontFamily="{StaticResource RuUiFontFamily}"
                        FontSize="{StaticResource RuFontSize12}"
@@ -171,45 +171,13 @@
                                Foreground="{StaticResource RuInkBrush}" />
                 </Grid>
 
-                <!-- The runs, folded. The header is the toggle; the rows open beneath it. -->
-                <StackPanel Spacing="0">
-                    <Button x:Name="RunsToggleButton"
-                            Click="OnRunsToggleClick"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Stretch"
-                            Padding="0,8"
-                            Style="{StaticResource RuQuietButtonStyle}"
-                            BorderThickness="0"
-                            AutomationProperties.Name="Show runs">
-                        <Grid ColumnSpacing="12" ColumnDefinitions="*,Auto">
-                            <TextBlock x:Name="RunsHeaderText"
-                                       Text="Runs"
-                                       FontFamily="{StaticResource RuUiFontFamily}"
-                                       FontSize="{StaticResource RuFontSize12_5}"
-                                       Foreground="{StaticResource RuMutedBrush}" />
-                            <FontIcon x:Name="RunsChevron" Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize11}"
-                                      Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
-                        </Grid>
-                    </Button>
-                    <!-- The column widths are repeated by BuildRow. -->
-                    <Grid x:Name="RunsColumnsHeader" ColumnDefinitions="44,*,64,64,56,56" ColumnSpacing="8"
-                          Margin="0,4,0,0" Visibility="Collapsed">
-                        <TextBlock Grid.Column="0" Text="Time" HorizontalAlignment="Left" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
-                        <TextBlock Grid.Column="1" Text="Duration" HorizontalAlignment="Left" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
-                        <TextBlock Grid.Column="2" Text="Tokens" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
-                        <TextBlock Grid.Column="3" Text="Speed" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
-                        <TextBlock Grid.Column="4" Text="Hit" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
-                        <TextBlock Grid.Column="5" Text="Cost" HorizontalAlignment="Right" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
-                    </Grid>
-                    <StackPanel x:Name="RowsPanel" Visibility="Collapsed" />
-                    <TextBlock x:Name="EmptyText"
-                               FontFamily="{StaticResource RuUiFontFamily}"
-                               FontSize="{StaticResource RuFontSize12}"
-                               Foreground="{StaticResource RuMutedBrush}"
-                               TextWrapping="Wrap"
-                               Margin="0,8,0,2"
-                               Visibility="Collapsed" />
-                </StackPanel>
+                <!-- Read failures and missing reports state their own status; totals stay dashes. -->
+                <TextBlock x:Name="EmptyText"
+                           FontFamily="{StaticResource RuUiFontFamily}"
+                           FontSize="{StaticResource RuFontSize12}"
+                           Foreground="{StaticResource RuMutedBrush}"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

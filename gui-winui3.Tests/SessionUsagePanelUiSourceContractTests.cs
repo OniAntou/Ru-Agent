@@ -108,7 +108,7 @@ public sealed class SessionUsagePanelUiSourceContractTests
     }
 
     [Fact]
-    public void The_panel_states_its_headline_figures_its_split_and_its_rows()
+    public void The_panel_states_its_headline_figures_its_split_and_its_status()
     {
         var document = GuiSource.Xml("Controls", "SessionUsagePanel.xaml");
 
@@ -117,13 +117,11 @@ public sealed class SessionUsagePanelUiSourceContractTests
         GuiSource.Require(document, "CostValueText");
         GuiSource.Require(document, "BilledValueText");
         GuiSource.Require(document, "ContextNowRow");
-        GuiSource.Require(document, "RunsToggleButton");
         GuiSource.Require(document, "ShareBarGrid");
         GuiSource.Require(document, "InputValueText");
         GuiSource.Require(document, "OutputValueText");
         GuiSource.Require(document, "CacheReadValueText");
         GuiSource.Require(document, "CacheWriteValueText");
-        GuiSource.Require(document, "RowsPanel");
         GuiSource.Require(document, "EmptyText");
         GuiSource.Require(document, "CacheHitValueText");
         GuiSource.Require(document, "CacheHitNoteText");
@@ -190,7 +188,7 @@ public sealed class SessionUsagePanelUiSourceContractTests
     }
 
     [Fact]
-    public void The_panel_shows_the_session_total_beside_the_current_window_and_folds_the_runs()
+    public void The_panel_shows_the_session_total_beside_the_current_window()
     {
         // The total is many windows (every step re-sends the context), so the panel puts
         // the open session's current window on the same screen, and says "tokens", not
@@ -199,30 +197,30 @@ public sealed class SessionUsagePanelUiSourceContractTests
         Assert.Contains("ContextNowRow", GuiSource.MethodBody(code, "Render"), StringComparison.Ordinal);
         var document = GuiSource.Xml("Controls", "SessionUsagePanel.xaml");
         Assert.Contains("Tokens", GuiSource.AttributeValues(document, "Text"));
-        Assert.Equal("Collapsed", GuiSource.AttributeValue(GuiSource.Require(document, "RowsPanel"), "Visibility"));
         Assert.DoesNotContain(
             GuiSource.AttributeValues(document, "Text"),
             value => value == "Billed tokens" || value == "Peak context");
     }
 
     [Fact]
-    public void A_run_row_reports_when_it_ran_how_it_ended_and_how_long_it_took()
+    public void The_panel_neither_counts_nor_lists_individual_runs()
     {
-        // All three are already on the wire. The row used to describe a run that
-        // reported no usage as "no provider report", which is true of a failed run and
-        // of a successful one and so says nothing about either.
         var document = GuiSource.Xml("Controls", "SessionUsagePanel.xaml");
-        var columns = GuiSource.Require(document, "RunsColumnsHeader")
-            .Elements()
-            .Select(element => GuiSource.AttributeValue(element, "Text"));
-        Assert.Equal(new[] { "Time", "Duration", "Tokens", "Speed", "Hit", "Cost" }, columns);
+        var named = GuiSource.NamedElements(document);
+        foreach (string removed in new[]
+        {
+            "RunsToggleButton", "RunsHeaderText", "RunsChevron", "RunsColumnsHeader", "RowsPanel",
+        })
+        {
+            Assert.False(named.ContainsKey(removed), $"{removed} should not exist in the summary panel");
+        }
+
+        Assert.DoesNotContain(GuiSource.ClickHandlers(document), handler => handler == "OnRunsToggleClick");
 
         string code = GuiSource.Text("Controls", "SessionUsagePanel.xaml.cs");
-        string row = GuiSource.MethodBody(code, "BuildRow");
-        Assert.Contains("row.Outcome", row, StringComparison.Ordinal);
-        Assert.Contains("FormatDuration", row, StringComparison.Ordinal);
-        Assert.Contains("CacheHitPercent", row, StringComparison.Ordinal);
-        Assert.DoesNotContain("no provider report", row, StringComparison.Ordinal);
+        Assert.False(GuiSource.HasMember(code, "OnRunsToggleClick"));
+        Assert.False(GuiSource.HasMember(code, "BuildRow"));
+        Assert.Contains("FormatElapsed", GuiSource.MethodBody(code, "Render"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -264,7 +262,7 @@ public sealed class SessionUsagePanelUiSourceContractTests
     }
 
     [Fact]
-    public void The_panel_reads_the_shared_summary_and_names_every_row()
+    public void The_panel_reads_the_shared_summary()
     {
         string code = GuiSource.Text("Controls", "SessionUsagePanel.xaml.cs");
 
@@ -284,9 +282,6 @@ public sealed class SessionUsagePanelUiSourceContractTests
 
         string split = GuiSource.MethodBody(code, "PaintSplit");
         Assert.Contains("Math.Max(0, shares[index])", split, StringComparison.Ordinal);
-
-        string row = GuiSource.MethodBody(code, "BuildRow");
-        Assert.Contains("AutomationProperties.SetName", row, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -296,11 +291,13 @@ public sealed class SessionUsagePanelUiSourceContractTests
         string size = GuiSource.MethodBody(code, "ApplySessionUsageCardSize");
 
         // A fixed Height here wins over the panel's own layout: the panel sizes itself
-        // to its rows, and the slack the fixed height added rendered as a band of bare
-        // card surface below the footer, which reads as a fault rather than as space.
-        // Capping MaxHeight is what keeps the card inside the window.
+        // to its summary, and the slack a fixed or minimum height added rendered as a
+        // band of bare card surface below the content. Capping MaxHeight is what keeps
+        // the card inside the window.
         Assert.DoesNotContain("SessionUsageCard.Height", size, StringComparison.Ordinal);
         Assert.Contains("SessionUsageCard.MaxHeight", size, StringComparison.Ordinal);
+        var card = GuiSource.Require(GuiSource.Xml("MainWindow.xaml"), "SessionUsageCard");
+        Assert.Null(GuiSource.AttributeValue(card, "MinHeight"));
     }
 
     [Fact]

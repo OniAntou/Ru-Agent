@@ -101,9 +101,7 @@ public sealed record SessionUsageRow(
     /// </summary>
     /// <remarks>
     /// No bare total at the end. One more number with no word in front of it reads as
-    /// a fourth quantity rather than as the sum of the two beside it, and the sum is
-    /// already on screen twice: as the session's billed figure, and as this run's
-    /// share of it.
+    /// a fourth quantity rather than as the sum of the input and output beside it.
     /// </remarks>
     public string Detail => HasUsage
         ? $"in {ModelContextSpecs.FormatTokens(Usage!.InputTokens ?? 0)}"

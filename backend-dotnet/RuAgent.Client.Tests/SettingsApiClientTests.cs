@@ -194,23 +194,23 @@ public sealed class SettingsApiClientTests
     }
 
     [Fact]
-    public async Task Ai_titles_capability_reads_from_each_get_and_stays_null_when_omitted()
+    public async Task Ai_session_titles_capability_reads_from_each_get_and_stays_null_when_omitted()
     {
         var bodies = new Queue<string>(new[]
         {
             """{"status":"ok"}""",
-            """{"status":"ok","ai_titles_and_summaries_enabled":true}""",
-            """{"status":"ok","ai_titles_and_summaries_enabled":false}""",
+            """{"status":"ok","ai_session_titles_enabled":true}""",
+            """{"status":"ok","ai_session_titles_enabled":false}""",
         });
         var client = Client(_ => Json(HttpStatusCode.OK, bodies.Dequeue()));
 
-        Assert.Null(client.LastAiTitlesAndSummariesEnabled);
+        Assert.Null(client.LastAiSessionTitlesEnabled);
         await client.GetAsync(default);
-        Assert.Null(client.LastAiTitlesAndSummariesEnabled);
+        Assert.Null(client.LastAiSessionTitlesEnabled);
         await client.GetAsync(default);
-        Assert.True(client.LastAiTitlesAndSummariesEnabled);
+        Assert.True(client.LastAiSessionTitlesEnabled);
         await client.GetAsync(default);
-        Assert.False(client.LastAiTitlesAndSummariesEnabled);
+        Assert.False(client.LastAiSessionTitlesEnabled);
     }
 
     private sealed class FakeHandler : HttpMessageHandler

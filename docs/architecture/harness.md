@@ -118,8 +118,8 @@ and `agent_subagent_apply_resolutions` without the hard-coded three-attempt/resu
 CHECK ceilings (attempts stay positive; the result version remains the attempt number); the
 foreign-key-off migration batch copies every row before renaming the replacements. Version 53 adds
 `business_sessions.title_source` (default/prompt/ai/manual provenance, backfilled from existing titles)
-and the `agent_ai_summaries` side table (`(subject_kind, subject_id)` primary key for at-most-once AI turn
-summaries and per-session title jobs, cascading on session delete; ADR 0076). Its session index is
+and the `agent_ai_summaries` side table (`(subject_kind, subject_id)` primary key, used for
+at-most-once per-session AI title jobs, cascading on session delete; ADR 0076). Its session index is
 outside the locked 34-index list, so that validator count stays 34. Versions
 below v18 fail with `harness_schema_incompatible` before any
 owned data is changed. Development v19-v53 databases remain eligible sources; adding a

@@ -86,9 +86,7 @@ internal static class AgentActivityReplayLoader
                             run.IsTerminal ? replay.OlderCount : 0,
                             run.CreatedAt,
                             EndedAt(run),
-                            FallbackNotice(run),
-                            replay.ActivitySummary,
-                            replay.ActivitySummaryStatus);
+                            FallbackNotice(run));
                 }
                 finally
                 {

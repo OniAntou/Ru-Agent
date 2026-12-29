@@ -8,13 +8,13 @@ namespace RuAgent.Client;
 /// <param name="PayloadRef">Handle for the report's payload.</param>
 /// <param name="Advisor">An advisor consultation (ADR 0047): billed on the advisor model, never the run's context.</param>
 /// <param name="Checkpoint">A compaction checkpoint request: billed with the run, never its context.</param>
-/// <param name="AiSummary">An AI session-title or turn-summary call: billed with the run, never its context.</param>
+/// <param name="AiTitle">An AI session-title call: billed with the run, never its context.</param>
 public readonly record struct SessionUsageReport(
     long Sequence, string? ModelStepId, string PayloadRef,
-    bool Advisor = false, bool Checkpoint = false, bool AiSummary = false)
+    bool Advisor = false, bool Checkpoint = false, bool AiTitle = false)
 {
     /// <summary>Whether the report measures the run's own next-request context.</summary>
-    public bool IsContextReading => !Advisor && !Checkpoint && !AiSummary;
+    public bool IsContextReading => !Advisor && !Checkpoint && !AiTitle;
 }
 
 /// <summary>
@@ -37,18 +37,22 @@ public static class SessionUsageReplayPolicy
     /// <summary>The safe code of a compaction checkpoint request's usage report.</summary>
     public const string CheckpointUsageSafeCode = "checkpoint_usage";
 
-    /// <summary>The safe code of an AI session-title or turn-summary request's usage report.</summary>
-    public const string AiSummaryUsageSafeCode = "ai_summary_usage";
+    /// <summary>The safe code of an AI session-title request's usage report.</summary>
+    public const string AiTitleUsageSafeCode = "ai_title_usage";
+
+    /// <summary>Code written by an earlier build before activity summaries were removed; still never a context reading.</summary>
+    public const string LegacyAiSummaryUsageSafeCode = "ai_summary_usage";
 
     /// <summary>
     /// Whether a usage report with this safe code measures the run's own context. An advisor
-    /// consultation and a compaction checkpoint each send their own separate request; both
-    /// are billed, but neither says how full the run's next request is.
+    /// consultation, a compaction checkpoint and an AI session-title call each send their own
+    /// separate request; all are billed, but none says how full the run's next request is.
     /// </summary>
     public static bool IsContextReading(string? safeSummary) =>
         !string.Equals(safeSummary, AdvisorUsageSafeCode, StringComparison.Ordinal)
         && !string.Equals(safeSummary, CheckpointUsageSafeCode, StringComparison.Ordinal)
-        && !string.Equals(safeSummary, AiSummaryUsageSafeCode, StringComparison.Ordinal);
+        && !string.Equals(safeSummary, AiTitleUsageSafeCode, StringComparison.Ordinal)
+        && !string.Equals(safeSummary, LegacyAiSummaryUsageSafeCode, StringComparison.Ordinal);
 
     /// <summary>Bound on distinct reports read from one run's log.</summary>
     private const int MaximumReports = 4096;
@@ -167,7 +171,8 @@ public static class SessionUsageReplayPolicy
             report = new SessionUsageReport(sequence, stepId, payloadRef.GetString()!,
                 Advisor: string.Equals(safeSummary, AdvisorUsageSafeCode, StringComparison.Ordinal),
                 Checkpoint: string.Equals(safeSummary, CheckpointUsageSafeCode, StringComparison.Ordinal),
-                AiSummary: string.Equals(safeSummary, AiSummaryUsageSafeCode, StringComparison.Ordinal));
+                AiTitle: string.Equals(safeSummary, AiTitleUsageSafeCode, StringComparison.Ordinal)
+                    || string.Equals(safeSummary, LegacyAiSummaryUsageSafeCode, StringComparison.Ordinal));
             return true;
         }
     }

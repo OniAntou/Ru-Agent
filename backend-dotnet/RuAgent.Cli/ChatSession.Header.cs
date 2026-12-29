@@ -78,7 +78,7 @@ public sealed partial class AgentCommands
         // Best effort and bounded: a fresh session may not have a title until the host has
         // seen a message, so the header keeps the plain caption until one arrives. The probe
         // only runs where the header exists and has its own short HTTP deadline.
-        bool AiTitleRefreshSupported => _settingsClient.LastAiTitlesAndSummariesEnabled == true;
+        bool AiTitleRefreshSupported => _settingsClient.LastAiSessionTitlesEnabled == true;
 
         async Task RefreshSessionTitleAsync()
         {

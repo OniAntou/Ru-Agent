@@ -45,17 +45,17 @@ public sealed partial class SettingsApiClient
 
     private readonly HttpClient _httpClient;
     private readonly PublicHostSession _session;
-    private int _lastAiTitlesAndSummariesEnabled = -1;
+    private int _lastAiSessionTitlesEnabled = -1;
 
     /// <summary>
-    /// The AI titles/summaries toggle read on the latest <see cref="GetAsync"/> response;
+    /// The AI session-titles toggle read on the latest <see cref="GetAsync"/> response;
     /// null when that response (or a legacy host) omitted the field.
     /// </summary>
-    public bool? LastAiTitlesAndSummariesEnabled
+    public bool? LastAiSessionTitlesEnabled
     {
         get
         {
-            var value = System.Threading.Volatile.Read(ref _lastAiTitlesAndSummariesEnabled);
+            var value = System.Threading.Volatile.Read(ref _lastAiSessionTitlesEnabled);
             return value < 0 ? null : value == 1;
         }
     }
@@ -92,10 +92,10 @@ public sealed partial class SettingsApiClient
             // Optional host capability read on an already-performed GET (ADR 0076): null when
             // a host or fixture omits the field, never guessed true.
             int aiFlag = -1;
-            if (root.TryGetProperty("ai_titles_and_summaries_enabled", out var aiNode)
+            if (root.TryGetProperty("ai_session_titles_enabled", out var aiNode)
                 && (aiNode.ValueKind == JsonValueKind.True || aiNode.ValueKind == JsonValueKind.False))
                 aiFlag = aiNode.ValueKind == JsonValueKind.True ? 1 : 0;
-            System.Threading.Volatile.Write(ref _lastAiTitlesAndSummariesEnabled, aiFlag);
+            System.Threading.Volatile.Write(ref _lastAiSessionTitlesEnabled, aiFlag);
             return root;
         }
     }

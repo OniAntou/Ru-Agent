@@ -4,8 +4,8 @@ public static partial class HarnessSqliteSchema
 {
     /// <summary>
     /// Schema v53: explicit title provenance for AI session titles (ADR 0076) and the
-    /// side table holding at-most-once AI turn summaries and title jobs outside the
-    /// run's optimistic event-version chain. Session deletion cascades its insight rows.
+    /// side table holding at-most-once AI session-title jobs outside the run's optimistic
+    /// event-version chain. Session deletion cascades its title-job rows.
     /// </summary>
     internal const string AiInsightSchemaMigration = """
         ALTER TABLE business_sessions ADD COLUMN title_source TEXT NOT NULL DEFAULT 'default'

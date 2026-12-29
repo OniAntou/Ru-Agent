@@ -17,21 +17,20 @@ using Xunit;
 
 namespace RuBackend.Tests.Insights;
 
-public sealed class AiSessionInsightEndpointTests
+public sealed class AiSessionTitleEndpointTests
 {
     [Fact]
-    public async Task Opted_in_host_publishes_summary_to_activities_and_title_to_activate_over_http()
+    public async Task Opted_in_host_saves_title_setting_and_publishes_ai_title_to_activate_over_http()
     {
         var generator = new FakeGenerator();
         using var factory = new BackendWebApplicationFactory(
             configureServices: services =>
             {
-                services.RemoveAll<AiSessionInsightService>();
-                services.AddSingleton<AiSessionInsightService>(provider =>
-                    new AiSessionInsightService(
-                        provider.GetRequiredService<AgentAiSummaryStore>(),
+                services.RemoveAll<AiSessionTitleService>();
+                services.AddSingleton<AiSessionTitleService>(provider =>
+                    new AiSessionTitleService(
+                        provider.GetRequiredService<AgentAiTitleStore>(),
                         provider.GetRequiredService<ISessionStore>(),
-                        provider.GetRequiredService<RuBackend.Harness.AgentActivitiesService>(),
                         generator,
                         provider.GetRequiredService<SqliteAgentRunProviderSelectionStore>(),
                         provider.GetRequiredService<RuBackend.Harness.AgentV1SubagentGuard>(),
@@ -41,14 +40,17 @@ public sealed class AiSessionInsightEndpointTests
             });
         using var client = factory.CreateAuthenticatedClient();
 
-        // Global setting is on by default and saves/reads partial booleans; non-bool refused.
+        // Global setting is on by default and saves/reads partial booleans; legacy field is dropped.
         var settings = await client.GetFromJsonAsync<JsonObject>("/settings");
-        Assert.True(settings!["ai_titles_and_summaries_enabled"]!.GetValue<bool>());
-        var saved = await client.PostAsJsonAsync("/settings", new { ai_titles_and_summaries_enabled = false });
+        Assert.True(settings!["ai_session_titles_enabled"]!.GetValue<bool>());
+        Assert.False(settings.ContainsKey("ai_titles_and_summaries_enabled"));
+        var saved = await client.PostAsJsonAsync("/settings", new { ai_session_titles_enabled = false });
         var savedBody = await saved.Content.ReadFromJsonAsync<JsonObject>();
         Assert.Equal("success", savedBody!["status"]!.GetValue<string>());
-        Assert.False((await client.GetFromJsonAsync<JsonObject>("/settings"))!["ai_titles_and_summaries_enabled"]!.GetValue<bool>());
-        await client.PostAsJsonAsync("/settings", new { ai_titles_and_summaries_enabled = true });
+        var afterSave = await client.GetFromJsonAsync<JsonObject>("/settings");
+        Assert.False(afterSave!["ai_session_titles_enabled"]!.GetValue<bool>());
+        Assert.False(afterSave.ContainsKey("ai_titles_and_summaries_enabled"));
+        await client.PostAsJsonAsync("/settings", new { ai_session_titles_enabled = true });
 
         var sessions = factory.Services.GetRequiredService<ISessionStore>();
         var sessionId = (await sessions.CreateForClientAsync("gui", default))!;
@@ -90,26 +92,20 @@ public sealed class AiSessionInsightEndpointTests
         Assert.Equal(HarnessCommitOutcome.Committed, committed.Outcome);
 
         // Enqueue through the DI-resolved singleton; its hosted loop (started by Host) drains it.
-        await factory.Services.GetRequiredService<AiSessionInsightService>()
+        await factory.Services.GetRequiredService<AiSessionTitleService>()
             .ScheduleRunCompletedAsync(completed, default);
 
-        using var summaryDoc = await WaitForJsonAsync(
-            async () => await client.GetAsync($"/agent/v1/runs/{runId.Value}/activities?summary_only=1"),
-            root => root.GetProperty("activity_summary_status").ValueKind == JsonValueKind.String
-                && root.GetProperty("activity_summary_status").GetString() == "succeeded");
-        Assert.Equal("Tóm tắt lượt tự nhiên", summaryDoc.RootElement.GetProperty("activity_summary").GetString());
-
-        using var replay = await client.GetAsync($"/agent/v1/runs/{runId.Value}/activities");
-        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
-        using var replayDoc = JsonDocument.Parse(await replay.Content.ReadAsStringAsync());
-        Assert.Equal("Tóm tắt lượt tự nhiên", replayDoc.RootElement.GetProperty("activity_summary").GetString());
-        Assert.Equal("succeeded", replayDoc.RootElement.GetProperty("activity_summary_status").GetString());
-        Assert.True(replayDoc.RootElement.TryGetProperty("activities", out var rows) && rows.ValueKind == JsonValueKind.Array);
-
-        using var activate = await client.PostAsync($"/sessions/{sessionId}/activate", content: null);
-        using var activateDoc = JsonDocument.Parse(await activate.Content.ReadAsStringAsync());
+        using var activateDoc = await WaitForJsonAsync(
+            async () => await client.PostAsync($"/sessions/{sessionId}/activate", content: null),
+            root => root.GetProperty("session").GetProperty("title_source").GetString() == "ai");
         Assert.Equal("Tên chat từ AI", activateDoc.RootElement.GetProperty("session").GetProperty("title").GetString());
-        Assert.Equal("ai", activateDoc.RootElement.GetProperty("session").GetProperty("title_source").GetString());
+
+        // Run activity responses stay activity-only after removing AI turn summaries.
+        using var activities = await client.GetAsync($"/agent/v1/runs/{runId.Value}/activities");
+        Assert.Equal(HttpStatusCode.OK, activities.StatusCode);
+        using var activitiesDoc = JsonDocument.Parse(await activities.Content.ReadAsStringAsync());
+        Assert.False(activitiesDoc.RootElement.TryGetProperty("activity_summary", out _));
+        Assert.False(activitiesDoc.RootElement.TryGetProperty("activity_summary_status", out _));
     }
 
     private static async Task<JsonDocument> WaitForJsonAsync(Func<Task<HttpResponseMessage>> send, Func<JsonElement, bool> ready)
@@ -132,12 +128,9 @@ public sealed class AiSessionInsightEndpointTests
         throw new Xunit.Sdk.XunitException("Expected JSON condition not met in time.");
     }
 
-    private sealed class FakeGenerator : ISessionInsightGenerator
+    private sealed class FakeGenerator : ISessionTitleGenerator
     {
-        public Task<SessionInsightCallResult> GenerateTitleAsync(AgentRun run, string userRequest, string outcome, CancellationToken cancellationToken) =>
-            Task.FromResult(new SessionInsightCallResult("Tên chat từ AI", new ModelUsage(20, 5, 25, null, null, "model-a", true), null, "model-a"));
-
-        public Task<SessionInsightCallResult> GenerateTurnSummaryAsync(AgentRun run, string userRequest, string activityDigest, string replyExcerpt, CancellationToken cancellationToken) =>
-            Task.FromResult(new SessionInsightCallResult("Tóm tắt lượt tự nhiên", new ModelUsage(40, 8, 48, null, null, "model-a", true), null, "model-a"));
+        public Task<SessionTitleCallResult> GenerateTitleAsync(AgentRun run, string userRequest, string outcome, CancellationToken cancellationToken) =>
+            Task.FromResult(new SessionTitleCallResult("Tên chat từ AI", new ModelUsage(20, 5, 25, null, null, "model-a", true), null, "model-a"));
     }
 }

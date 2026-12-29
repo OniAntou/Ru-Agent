@@ -74,7 +74,7 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
     private readonly AgentRuntimeWakeSignal? _wake;
     private readonly Hooks.RunLifecycleHooks? _lifecycleHooks;
     private readonly Providers.AgentProviderSnapshotFactory? _providerSnapshots;
-    private readonly Insights.AiSessionInsightService? _insights;
+    private readonly Insights.AiSessionTitleService? _aiTitles;
 
     public AgentRuntimeLoopService(
         AgentConversationOutboxDispatcher dispatcher,
@@ -97,12 +97,12 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
         AgentRuntimeWakeSignal? wake = null,
         Hooks.RunLifecycleHooks? lifecycleHooks = null,
         Providers.AgentProviderSnapshotFactory? providerSnapshots = null,
-        Insights.AiSessionInsightService? insights = null)
+        Insights.AiSessionTitleService? aiTitles = null)
     {
         _wake = wake;
         _lifecycleHooks = lifecycleHooks;
         _providerSnapshots = providerSnapshots;
-        _insights = insights;
+        _aiTitles = aiTitles;
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _coordinatorFactory = coordinatorFactory ?? throw new ArgumentNullException(nameof(coordinatorFactory));
@@ -1125,7 +1125,7 @@ public sealed partial class AgentRuntimeLoopService : BackgroundService, RuAgent
             _lifecycleHooks.RunFinished(run, AgentV1Shared.MapRunState(run.Status), workspaceRoot);
         }
 
-        if (_insights is not null)
-            await _insights.ScheduleRunCompletedAsync(run, cancellationToken).ConfigureAwait(false);
+        if (_aiTitles is not null)
+            await _aiTitles.ScheduleRunCompletedAsync(run, cancellationToken).ConfigureAwait(false);
     }
 }

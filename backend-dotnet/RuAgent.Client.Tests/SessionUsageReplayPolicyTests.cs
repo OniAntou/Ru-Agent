@@ -61,19 +61,21 @@ public sealed class SessionUsageReplayPolicyTests
     }
 
     [Fact]
-    public void An_ai_summary_report_is_billed_but_never_context_or_reply_usage()
+    public void An_ai_title_report_and_legacy_summary_code_are_billed_but_never_context_readings()
     {
         string[] lines =
         [
             """{"event_type":"model.usage_recorded","sequence":4,"model_step_id":"step_a","payload_ref":"pay_main"}""",
-            """{"event_type":"model.usage_recorded","sequence":90,"safe_summary":"ai_summary_usage","payload_ref":"pay_ai"}""",
+            """{"event_type":"model.usage_recorded","sequence":90,"safe_summary":"ai_title_usage","payload_ref":"pay_ai"}""",
         ];
 
         Assert.Equal("pay_main", SessionUsageReplayPolicy.FindLatestUsageReport(lines)!.Value.PayloadRef);
         var reports = SessionUsageReplayPolicy.FindUsageReports(lines);
         Assert.Equal([true, false], reports.Select(report => report.IsContextReading));
-        Assert.True(reports[1].AiSummary);
-        Assert.False(SessionUsageReplayPolicy.IsContextReading(SessionUsageReplayPolicy.AiSummaryUsageSafeCode));
+        Assert.True(reports[1].AiTitle);
+        Assert.False(SessionUsageReplayPolicy.IsContextReading(SessionUsageReplayPolicy.AiTitleUsageSafeCode));
+        Assert.False(SessionUsageReplayPolicy.IsContextReading(SessionUsageReplayPolicy.LegacyAiSummaryUsageSafeCode));
+        Assert.Equal("ai_title_usage", SessionUsageReplayPolicy.AiTitleUsageSafeCode);
     }
 
     [Fact]

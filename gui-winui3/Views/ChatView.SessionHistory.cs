@@ -298,7 +298,6 @@ namespace RuApp.Views
                     }
 
                     UpdateViewMode();
-                    TrackTurnActivitySummariesFromReplay(sessionId, sessionGeneration, replayedRuns);
                 }
                 finally
                 {
@@ -820,7 +819,6 @@ namespace RuApp.Views
                         PositionOpenedTranscript();
                     }
                 }
-                TrackTurnActivitySummariesFromReplay(sessionId, generation, replayedRuns);
                 UpdateLoadEarlierHistoryButton();
 
                 // A message no run has read is still with the session, and the latest step's
@@ -1400,7 +1398,6 @@ namespace RuApp.Views
 
         public void Dispose()
         {
-            _turnSummaryPoller?.Dispose();
             StopTodoMotion();
             ClearChangeNavigation();
             SidePanel.SubagentsChanged -= OnSubagentsChanged;

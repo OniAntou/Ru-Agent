@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Microsoft.Data.Sqlite;
 using RuAgent.Client;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Persistence;
@@ -9,7 +8,6 @@ using RuAgent.Harness.Persistence.Workspace;
 using RuAgent.Protocol.Harness;
 using RuBackend.Business;
 using RuBackend.Business.Sessions;
-using RuBackend.Conversation;
 using RuBackend.Harness;
 using RuBackend.Harness.Insights;
 using RuBackend.Providers;
@@ -18,10 +16,10 @@ using Xunit;
 
 namespace RuBackend.Tests.Insights;
 
-public sealed class AiSessionInsightServiceTests
+public sealed class AiSessionTitleServiceTests
 {
     [Fact]
-    public async Task Completed_pinned_run_gets_turn_summary_and_ai_title_once_and_bills_non_context_usage()
+    public async Task Completed_pinned_run_gets_ai_title_once_and_bills_non_context_usage()
     {
         await using var fixture = await BackendHarnessTestFixture.CreateAsync();
         var sessions = SessionStoreFor(fixture);
@@ -38,23 +36,21 @@ public sealed class AiSessionInsightServiceTests
             await service.ScheduleRunCompletedAsync(run, default); // Duplicate notification never double-pays.
 
             await WaitUntilAsync(async () =>
-                (await sessions.GetAsync(sessionId, default))?.TitleSource == "ai"
-                && (await new AgentAiSummaryStore(fixture.Options).GetTurnSummaryAsync(run.RunId.Value, default))?.Text is not null);
+                (await sessions.GetAsync(sessionId, default))?.TitleSource == "ai");
 
             var session = (await sessions.GetAsync(sessionId, default))!;
             Assert.Equal("Tên tiếng Việt", session.Title);
             Assert.Equal("ai", session.TitleSource);
-            var summary = await new AgentAiSummaryStore(fixture.Options).GetTurnSummaryAsync(run.RunId.Value, default);
-            Assert.Equal(new TurnSummarySnapshot("Đã sửa cache của phiên", "succeeded"), summary);
-            Assert.Equal(1, generator.TurnCalls);
             Assert.Equal(1, generator.TitleCalls);
             Assert.Contains("Fix session cache", generator.LastUserRequest, StringComparison.Ordinal);
+            Assert.Contains("Đã sửa cache", generator.LastOutcome, StringComparison.Ordinal);
 
             var events = await AllEventsAsync(fixture.EventStore, run.RunId);
-            Assert.Equal(2, events.Count(evt => evt.Event.Kind == "model.usage_recorded"
-                && evt.Event.SafeCode == AiTitlesAndSummariesPolicy.UsageSafeCode));
+            Assert.Equal(1, events.Count(evt => evt.Event.Kind == "model.usage_recorded"
+                && evt.Event.SafeCode == AiSessionTitlesPolicy.UsageSafeCode));
             Assert.Equal(0, events.Count(evt => evt.Event.Kind is "model.step_started" or "model.step_completed"));
-            Assert.False(SessionUsageReplayPolicy.IsContextReading(AiTitlesAndSummariesPolicy.UsageSafeCode));
+            Assert.False(SessionUsageReplayPolicy.IsContextReading(AiSessionTitlesPolicy.UsageSafeCode));
+            Assert.Equal(1, await CountJobRowsAsync(fixture, sessionId));
         }
         finally
         {
@@ -63,14 +59,13 @@ public sealed class AiSessionInsightServiceTests
     }
 
     [Fact]
-    public async Task Later_turns_get_summaries_but_session_title_is_named_at_most_once()
+    public async Task Session_title_is_named_at_most_once_across_later_turns_and_failures()
     {
         await using var fixture = await BackendHarnessTestFixture.CreateAsync();
         var sessions = SessionStoreFor(fixture);
         var sessionId = (await sessions.CreateAsync(default))!;
         await AppendTurnMessagesAsync(sessions, sessionId, "Prompt one", "Reply one");
         var run1 = await SeedCompletedRunAsync(fixture, sessionId, pinned: true);
-        var store = new AgentAiSummaryStore(fixture.Options);
         var generator = new FakeGenerator();
         using var service = CreateService(fixture, sessions, generator);
         try
@@ -82,12 +77,11 @@ public sealed class AiSessionInsightServiceTests
             await AppendTurnMessagesAsync(sessions, sessionId, "Prompt two", "Reply two");
             var run2 = await SeedCompletedRunAsync(fixture, sessionId, pinned: true);
             await service.ScheduleRunCompletedAsync(run2, default);
+            await Task.Delay(100);
 
-            await WaitUntilAsync(async () =>
-                (await store.GetTurnSummaryAsync(run2.RunId.Value, default))?.Status == "succeeded");
-            Assert.Equal(2, generator.TurnCalls);
             Assert.Equal(1, generator.TitleCalls);
             Assert.Equal("Tên tiếng Việt", (await sessions.GetAsync(sessionId, default))!.Title);
+            Assert.Equal(1, await CountJobRowsAsync(fixture, sessionId));
         }
         finally
         {
@@ -104,20 +98,21 @@ public sealed class AiSessionInsightServiceTests
         await AppendTurnMessagesAsync(sessions, sessionId, "Prompt", "Reply");
 
         var unpinned = await SeedCompletedRunAsync(fixture, sessionId, pinned: false);
-        var store = new AgentAiSummaryStore(fixture.Options);
         var generator = new FakeGenerator();
         using var service = CreateService(fixture, sessions, generator);
         await service.ScheduleRunCompletedAsync(unpinned, default);
-        Assert.Null(await store.GetTurnSummaryAsync(unpinned.RunId.Value, default));
-        Assert.Equal(0, generator.TurnCalls);
+        Assert.Equal(0, generator.TitleCalls);
+        Assert.Equal(0, await CountJobRowsAsync(fixture, sessionId));
 
+        var pinned = await SeedCompletedRunAsync(fixture, sessionId, pinned: true);
         using var disabledService = CreateService(fixture, sessions, generator: null);
-        await disabledService.ScheduleRunCompletedAsync(unpinned, default);
-        Assert.Null(await store.GetTurnSummaryAsync(unpinned.RunId.Value, default));
+        await disabledService.ScheduleRunCompletedAsync(pinned, default);
+        Assert.Equal(0, generator.TitleCalls);
+        Assert.Equal(0, await CountJobRowsAsync(fixture, sessionId));
     }
 
     [Fact]
-    public async Task Model_failure_keeps_deterministic_title_records_usage_and_never_retries()
+    public async Task Model_failure_keeps_prompt_title_records_usage_and_never_retries()
     {
         await using var fixture = await BackendHarnessTestFixture.CreateAsync();
         var sessions = SessionStoreFor(fixture);
@@ -125,28 +120,30 @@ public sealed class AiSessionInsightServiceTests
         await AppendTurnMessagesAsync(sessions, sessionId, "Prompt tiếng Việt", "Reply");
         var run = await SeedCompletedRunAsync(fixture, sessionId, pinned: true);
         var promptTitle = (await sessions.GetAsync(sessionId, default))!.Title;
-        var store = new AgentAiSummaryStore(fixture.Options);
-        var generator = new FakeGenerator { FailureCode = "ai_summary_provider_failed", FailText = true };
+        var generator = new FakeGenerator { FailureCode = "ai_title_provider_failed", FailText = true };
         using var service = CreateService(fixture, sessions, generator);
         try
         {
             await service.StartAsync(default);
             await service.ScheduleRunCompletedAsync(run, default);
 
-            await WaitUntilAsync(async () =>
-                (await store.GetTurnSummaryAsync(run.RunId.Value, default))?.Status == "failed");
-            // Give the title job a moment in case it were still queued (it completes in the same drain).
             await WaitUntilAsync(async () => generator.TitleCalls >= 1);
+            await WaitUntilAsync(async () =>
+                (await JobStatusAsync(fixture, sessionId)) == "failed");
 
             Assert.Equal(promptTitle, (await sessions.GetAsync(sessionId, default))!.Title);
             Assert.Equal("prompt", (await sessions.GetAsync(sessionId, default))!.TitleSource);
-            var turn = await store.GetTurnSummaryAsync(run.RunId.Value, default);
-            Assert.Null(turn!.Text);
-            Assert.Equal("failed", turn.Status);
-            Assert.Equal(1, generator.TurnCalls);
             Assert.Equal(1, generator.TitleCalls);
-            Assert.Equal(2, (await AllEventsAsync(fixture.EventStore, run.RunId))
-                .Count(evt => evt.Event.Kind == "model.usage_recorded" && evt.Event.SafeCode == "ai_summary_usage"));
+            Assert.Equal(1, (await AllEventsAsync(fixture.EventStore, run.RunId))
+                .Count(evt => evt.Event.Kind == "model.usage_recorded" && evt.Event.SafeCode == "ai_title_usage"));
+
+            // A later completed turn never inserts a second paid title job.
+            await AppendTurnMessagesAsync(sessions, sessionId, "Second", "Reply two");
+            var run2 = await SeedCompletedRunAsync(fixture, sessionId, pinned: true);
+            await service.ScheduleRunCompletedAsync(run2, default);
+            await Task.Delay(100);
+            Assert.Equal(1, generator.TitleCalls);
+            Assert.Equal(1, await CountJobRowsAsync(fixture, sessionId));
         }
         finally
         {
@@ -160,27 +157,38 @@ public sealed class AiSessionInsightServiceTests
         await using var fixture = await BackendHarnessTestFixture.CreateAsync();
         var sessions = SessionStoreFor(fixture);
         var sessionId = (await sessions.CreateAsync(default))!;
+        await AppendTurnMessagesAsync(sessions, sessionId, "Prompt", "Reply");
         var run = await SeedCompletedRunAsync(fixture, sessionId, pinned: true);
-        var store = new AgentAiSummaryStore(fixture.Options);
+        var store = new AgentAiTitleStore(fixture.Options);
 
-        var inserted = await store.EnsureJobsForCompletedRunAsync(run.RunId.Value, sessionId, default);
-        Assert.Equal(2, inserted.Count);
-        var runningKey = inserted.Single(key => key.Kind == InsightJobKey.TurnKind);
+        var key = await store.EnsureTitleJobAsync(run.RunId.Value, sessionId, default);
+        Assert.NotNull(key);
+        Assert.Null(await store.EnsureTitleJobAsync(run.RunId.Value, sessionId, default));
 
-        var options = fixture.Options;
-        await using (var connection = await options.OpenConnectionAsync(default))
+        await using (var connection = await fixture.Options.OpenConnectionAsync(default))
         {
             await using var command = connection.CreateCommand();
-            command.CommandText = "UPDATE agent_ai_summaries SET status = 'running' WHERE subject_kind = 'turn';";
+            command.CommandText = "UPDATE agent_ai_summaries SET status = 'running' WHERE subject_kind = 'session_title';";
             await command.ExecuteNonQueryAsync();
         }
 
         var remaining = await store.RecoverOnStartupAsync(TimeSpan.FromMinutes(5), default);
-        Assert.DoesNotContain(remaining, key => key.Kind == InsightJobKey.TurnKind);
-        Assert.False(await store.TryClaimAsync(runningKey, default));
-        var snapshot = await store.GetTurnSummaryAsync(run.RunId.Value, default);
-        Assert.Equal("failed", snapshot!.Status);
-        Assert.Null(snapshot.Text);
+        Assert.Empty(remaining);
+        Assert.False(await store.TryClaimAsync(key!, default));
+        Assert.Equal("failed", await JobStatusAsync(fixture, sessionId));
+        Assert.Equal("ai_title_interrupted", await JobFailureCodeAsync(fixture, sessionId));
+
+        // A pending job never dispatched is returned once and can be claimed exactly once.
+        var secondSession = (await sessions.CreateAsync(default))!;
+        await AppendTurnMessagesAsync(sessions, secondSession, "Second prompt", "Reply");
+        var secondRun = await SeedCompletedRunAsync(fixture, secondSession, pinned: true);
+        var pending = await store.EnsureTitleJobAsync(secondRun.RunId.Value, secondSession, default);
+        Assert.NotNull(pending);
+        var recovered = await store.RecoverOnStartupAsync(TimeSpan.FromMinutes(5), default);
+        var recoveredKey = Assert.Single(recovered);
+        Assert.Equal(secondSession, recoveredKey.SessionId);
+        Assert.True(await store.TryClaimAsync(recoveredKey, default));
+        Assert.False(await store.TryClaimAsync(recoveredKey, default));
     }
 
     private static SessionStore SessionStoreFor(BackendHarnessTestFixture fixture) =>
@@ -220,7 +228,7 @@ public sealed class AiSessionInsightServiceTests
                 Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"), 1)), default);
         Assert.Equal(CreateRunOutcome.Created, created.Outcome);
 
-        var optionsJson = new JsonObject { [AiTitlesAndSummariesPolicy.PinField] = pinned }.ToJsonString();
+        var optionsJson = new JsonObject { [AiSessionTitlesPolicy.PinField] = pinned }.ToJsonString();
         await new SqliteAgentRunProviderSelectionStore(fixture.Options).PinAsync(runId,
             new AgentRunProviderSelection("Custom", "custom", "chat_completions", "https://provider.invalid/v1",
                 "model-a", null, optionsJson, 8192), default);
@@ -239,13 +247,39 @@ public sealed class AiSessionInsightServiceTests
         return completed;
     }
 
-    private static AiSessionInsightService CreateService(
-        BackendHarnessTestFixture fixture, SessionStore sessions, ISessionInsightGenerator? generator) =>
-        new(new AgentAiSummaryStore(fixture.Options), sessions,
-            new AgentActivitiesService(fixture.EventStore, fixture.PayloadStore, new MetadataPolicy()),
-            generator, new SqliteAgentRunProviderSelectionStore(fixture.Options),
+    private static AiSessionTitleService CreateService(
+        BackendHarnessTestFixture fixture, SessionStore sessions, ISessionTitleGenerator? generator) =>
+        new(new AgentAiTitleStore(fixture.Options), sessions, generator,
+            new SqliteAgentRunProviderSelectionStore(fixture.Options),
             new AgentV1SubagentGuard(fixture.Options, fixture.PayloadStore),
             fixture.EventStore, new CryptographicIdGenerator());
+
+    private static async Task<int> CountJobRowsAsync(BackendHarnessTestFixture fixture, string sessionId)
+    {
+        await using var connection = await fixture.Options.OpenConnectionAsync(default);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM agent_ai_summaries WHERE subject_kind = 'session_title' AND session_id = $s;";
+        command.Parameters.AddWithValue("$s", sessionId);
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
+    private static async Task<string?> JobStatusAsync(BackendHarnessTestFixture fixture, string sessionId)
+    {
+        await using var connection = await fixture.Options.OpenConnectionAsync(default);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT status FROM agent_ai_summaries WHERE subject_kind = 'session_title' AND session_id = $s;";
+        command.Parameters.AddWithValue("$s", sessionId);
+        return await command.ExecuteScalarAsync() as string;
+    }
+
+    private static async Task<string?> JobFailureCodeAsync(BackendHarnessTestFixture fixture, string sessionId)
+    {
+        await using var connection = await fixture.Options.OpenConnectionAsync(default);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT failure_code FROM agent_ai_summaries WHERE subject_kind = 'session_title' AND session_id = $s;";
+        command.Parameters.AddWithValue("$s", sessionId);
+        return await command.ExecuteScalarAsync() as string;
+    }
 
     private static async Task<List<HarnessEventEnvelope>> AllEventsAsync(IHarnessEventStore store, RunId runId)
     {
@@ -267,32 +301,23 @@ public sealed class AiSessionInsightServiceTests
 
     private static EventId NewEventId() => new("evt_" + Guid.NewGuid().ToString("N"));
 
-    private sealed class FakeGenerator : ISessionInsightGenerator
+    private sealed class FakeGenerator : ISessionTitleGenerator
     {
-        private int _turnCalls;
         private int _titleCalls;
-        public int TurnCalls => Volatile.Read(ref _turnCalls);
         public int TitleCalls => Volatile.Read(ref _titleCalls);
         public string? FailureCode { get; init; }
         public bool FailText { get; init; }
         public string LastUserRequest { get; private set; } = string.Empty;
+        public string LastOutcome { get; private set; } = string.Empty;
 
-        public Task<SessionInsightCallResult> GenerateTitleAsync(AgentRun run, string userRequest, string outcome, CancellationToken cancellationToken)
+        public Task<SessionTitleCallResult> GenerateTitleAsync(AgentRun run, string userRequest, string outcome, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _titleCalls);
             LastUserRequest = userRequest;
+            LastOutcome = outcome;
             return Task.FromResult(FailText
-                ? new SessionInsightCallResult(null, new ModelUsage(30, 5, 35, null, null, "model-a", true), FailureCode ?? "ai_summary_invalid", "model-a")
-                : new SessionInsightCallResult("Tên tiếng Việt", new ModelUsage(30, 5, 35, null, null, "model-a", true), null, "model-a"));
-        }
-
-        public Task<SessionInsightCallResult> GenerateTurnSummaryAsync(AgentRun run, string userRequest, string activityDigest, string replyExcerpt, CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _turnCalls);
-            LastUserRequest = userRequest;
-            return Task.FromResult(FailText
-                ? new SessionInsightCallResult(null, new ModelUsage(40, 6, 46, null, null, "model-a", true), FailureCode ?? "ai_summary_invalid", "model-a")
-                : new SessionInsightCallResult("Đã sửa cache của phiên", new ModelUsage(40, 6, 46, null, null, "model-a", true), null, "model-a"));
+                ? new SessionTitleCallResult(null, new ModelUsage(30, 5, 35, null, null, "model-a", true), FailureCode ?? "ai_title_invalid", "model-a")
+                : new SessionTitleCallResult("Tên tiếng Việt", new ModelUsage(30, 5, 35, null, null, "model-a", true), null, "model-a"));
         }
     }
 }

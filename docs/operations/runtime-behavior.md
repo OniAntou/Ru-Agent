@@ -183,8 +183,8 @@ parked runs, while the context peak remains the largest individual step. At most
 4,096 usage payload references per run and four concurrent payload reads are used;
 a failed read makes that run unavailable rather than a cheaper partial total.
 The chat context meter still uses the latest step, not the run's token sum.
-Post-turn AI title and turn-summary calls (ADR 0076) bill `ai_summary_usage` on the run's own
-pinned model; they are included in session cost/tokens but excluded from context-meter readings
+Post-turn AI session-title calls (ADR 0076) bill `ai_title_usage` on the run's own pinned model;
+they are included in session cost/tokens but excluded from context-meter readings
 (`SessionUsageReplayPolicy.IsContextReading`) and from session speed reports, and never emit
 `model.step_started`/`model.step_completed`.
 Cache hit is cache-read input divided by total prompt input, weighted by tokens
@@ -390,8 +390,8 @@ Workspace `+` and New Chat create and open a session immediately. The sidebar
 shows `New Session` in the chosen workspace even before any messages exist;
 session polling preserves this temporary row. The first accepted chat uses the
 same ID and replaces the placeholder with its first prompt, then adopts the
-durable server title. When the new root run pinned `ai_titles_and_summaries_enabled`
-(default on, Settings › General › AI session titles & activity, ADR 0076), the Host makes
+durable server title. When the new root run pinned `ai_session_titles_enabled`
+(default on, Settings › General › AI session titles, ADR 0076), the Host makes
 one post-turn tool-less call on that run's pinned model at its lowest published reasoning
 effort to replace the prompt-derived title in the prompt's language once the first root turn
 completes; manual/`ai` titles and titles changed while the call ran are never overwritten,

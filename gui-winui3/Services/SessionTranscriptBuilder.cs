@@ -103,9 +103,7 @@ internal sealed record SessionRunReplay(
     int OlderCount = 0,
     DateTimeOffset? StartedAt = null,
     DateTimeOffset? EndedAt = null,
-    string? ModelFallbackNotice = null,
-    string? ActivitySummary = null,
-    string? ActivitySummaryStatus = null)
+    string? ModelFallbackNotice = null)
 {
     /// <summary>Older activity of this run is still unread on the Host.</summary>
     public bool HasMore => NextBeforeSequence is not null;
@@ -238,7 +236,6 @@ internal static class SessionTranscriptBuilder
             messages.Add(item);
         }
         if (completeHistory) AppendUnansweredRun();
-        ApplyActivitySummaries(messages, byId);
         return messages;
     }
 
@@ -260,11 +257,7 @@ internal static class SessionTranscriptBuilder
         var steered = message.Segments?.Any(segment => segment is ActivitySegment { IsSteer: true }) == true;
         var startedAt = steered && replay.HasMore ? null : replay.StartedAt?.LocalDateTime;
         var parts = TranscriptSteerSplitter.Split(message, startedAt, replay.EndedAt?.LocalDateTime);
-        foreach (var part in parts)
-        {
-            part.OlderActivity = null;
-            if (replay.ActivitySummary is { Length: > 0 } summary) part.AiActivitySummary = summary;
-        }
+        foreach (var part in parts) part.OlderActivity = null;
         if (replay.NextBeforeSequence is { } next
             && parts.FirstOrDefault(part => part.Role == "assistant") is { } first)
         {
@@ -272,17 +265,6 @@ internal static class SessionTranscriptBuilder
         }
 
         return parts;
-    }
-
-    private static void ApplyActivitySummaries(
-        IEnumerable<ChatMessageItem> messages, IReadOnlyDictionary<string, SessionRunReplay> byId)
-    {
-        foreach (var part in messages)
-        {
-            if (part.Role == "assistant" && part.SourceRunId is { } runId
-                && byId.TryGetValue(runId, out var replay) && replay.ActivitySummary is { Length: > 0 } summary)
-                part.AiActivitySummary = summary;
-        }
     }
 
     private static void ApplyReplay(ChatMessageItem message, SessionRunReplay replay)

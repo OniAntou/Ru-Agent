@@ -134,11 +134,7 @@ namespace RuApp.Models
             get => _isError;
             set
             {
-                if (SetProperty(ref _isError, value))
-                {
-                    OnPropertyChanged(nameof(ShowReplyMeta));
-                    NotifyProcessSummaryChanged();
-                }
+                if (SetProperty(ref _isError, value)) OnPropertyChanged(nameof(ShowReplyMeta));
             }
         }
 

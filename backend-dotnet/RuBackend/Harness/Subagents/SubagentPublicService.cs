@@ -172,11 +172,13 @@ public sealed class SubagentPublicService(SqliteSubagentSnapshotReader snapshots
         return (entry.Agent.AgentId, found);
     }
 
-    // The same two exclusions as the client's SessionUsageReplayPolicy: neither an advisor
-    // consultation nor a compaction checkpoint measures the run's own next-request context.
+    // The same exclusions as the client's SessionUsageReplayPolicy: an advisor consultation,
+    // a compaction checkpoint or an AI session-title call measures its own separate request,
+    // never the run's next-request context. The old ai_summary_usage code stays excluded too.
     private const string AdvisorUsageSafeCode = "advisor_usage";
     private const string CheckpointUsageSafeCode = "checkpoint_usage";
-    private const string AiSummaryUsageSafeCode = "ai_summary_usage";
+    private const string AiTitleUsageSafeCode = "ai_title_usage";
+    private const string LegacyAiSummaryUsageSafeCode = "ai_summary_usage";
     private const int MaxUsageReportBytes = 64 * 1024;
 
     /// <summary>The newest own context usage report's payload, in durable event order.</summary>
@@ -187,7 +189,7 @@ public sealed class SubagentPublicService(SqliteSubagentSnapshotReader snapshots
         {
             var evt = envelope.Event;
             if (evt.Kind != "model.usage_recorded" || evt.PayloadId is not { } payloadId) continue;
-            if (evt.SafeCode is AdvisorUsageSafeCode or CheckpointUsageSafeCode or AiSummaryUsageSafeCode) continue;
+            if (evt.SafeCode is AdvisorUsageSafeCode or CheckpointUsageSafeCode or AiTitleUsageSafeCode or LegacyAiSummaryUsageSafeCode) continue;
             latest = payloadId;
         }
         return latest;

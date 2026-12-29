@@ -560,7 +560,8 @@ public static partial class BusinessEndpoints
         result.Remove(RuBackend.Providers.ComputerUsePolicy.RetiredSettingField);
         result[RuBackend.Providers.BrowserPolicy.ProfileSettingField] = RuBackend.Providers.BrowserPolicy.IsPersistentProfileEnabled(value);
         result[RuBackend.Providers.ProviderWebSearchPolicy.SettingField] = RuBackend.Providers.ProviderWebSearchPolicy.IsEnabled(value);
-        result[RuBackend.Providers.AiTitlesAndSummariesPolicy.SettingField] = RuBackend.Providers.AiTitlesAndSummariesPolicy.IsEnabled(value);
+        result[RuBackend.Providers.AiSessionTitlesPolicy.SettingField] = RuBackend.Providers.AiSessionTitlesPolicy.IsEnabled(value);
+        result.Remove(RuBackend.Providers.AiSessionTitlesPolicy.LegacySettingField);
         // The advisor belongs to each session (GET /agent/v1/sessions/{id}/advisor).
         result.Remove(RuBackend.Providers.AdvisorPolicy.BackendField);
         result.Remove(RuBackend.Providers.AdvisorPolicy.ModelField);

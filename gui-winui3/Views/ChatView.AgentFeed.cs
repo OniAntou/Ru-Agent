@@ -449,7 +449,6 @@ namespace RuApp.Views
             }
 
             activeRunId ??= run.RunId;
-            activeAssistantMessage.SourceRunId ??= activeRunId;
             lock (_accumulatorLock)
             {
                 _activeAgentRunId = activeRunId;

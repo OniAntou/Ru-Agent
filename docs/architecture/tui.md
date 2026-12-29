@@ -819,7 +819,7 @@ their own action after another tool settles. Settled rows preserve outcome text
 and metrics when shortening targets. Frames below
 20 rows keep a single heading row. The header projects session data and catalog
 metadata; optional title probes read the session while its title is missing. When the Host's
-existing `/settings` reads explicitly advertise `ai_titles_and_summaries_enabled: true`
+existing `/settings` reads explicitly advertise `ai_session_titles_enabled: true`
 (ADR 0076) and `title_source` is not `'ai'`/`'manual'`, turn-end probes also refresh a prompt-derived
 title to its one-time AI title using three deferred probes (`4s`, `8s`, `14s` delays, 250 ms per-request
 deadline, cancelled and epoch-guarded on session switch). Hosts omitting that setting field keep

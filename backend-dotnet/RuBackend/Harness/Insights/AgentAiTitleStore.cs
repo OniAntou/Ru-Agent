@@ -4,23 +4,17 @@ using RuAgent.Harness.Persistence;
 
 namespace RuBackend.Harness.Insights;
 
-public sealed record InsightJobKey(string Kind, string SubjectId, string RunId, string SessionId)
-{
-    public const string TurnKind = "turn";
-    public const string TitleKind = "session_title";
-}
-
-public sealed record TurnSummarySnapshot(string? Text, string Status);
+public sealed record TitleJobKey(string SessionId, string RunId);
 
 /// <summary>
-/// SQLite state for at-most-once AI insight jobs (ADR 0076). Kept outside
+/// SQLite state for at-most-once AI session-title jobs (ADR 0076). Kept outside
 /// <c>IHarnessEventStore</c> so a post-run model call never races run-version CAS or
 /// creates durable step events that replay would turn into Thinking rows or prose.
 /// </summary>
-public sealed class AgentAiSummaryStore(HarnessSqliteOptions options)
+public sealed class AgentAiTitleStore(HarnessSqliteOptions options)
 {
-    public const string InterruptedCode = "ai_summary_interrupted";
-    public const string ExpiredCode = "ai_summary_expired";
+    public const string InterruptedCode = "ai_title_interrupted";
+    public const string ExpiredCode = "ai_title_expired";
 
     private readonly HarnessSqliteOptions _options = options ?? throw new ArgumentNullException(nameof(options));
 
@@ -33,16 +27,17 @@ public sealed class AgentAiSummaryStore(HarnessSqliteOptions options)
     }
 
     /// <summary>
-    /// Inserts pending rows for a completed root run in one write transaction. A turn row
-    /// is created at most once per run; a title row at most once per session while the
-    /// session title is still prompt/default-derived. Returns only newly inserted jobs.
+    /// Inserts the pending title job for a completed root run in one write transaction.
+    /// At most one job exists per session while its title is still prompt/default-derived;
+    /// once inserted (even if it later fails) a later turn never retries the paid call.
+    /// Returns the new job, or null when none was admitted.
     /// </summary>
-    public async Task<IReadOnlyList<InsightJobKey>> EnsureJobsForCompletedRunAsync(
+    public async Task<TitleJobKey?> EnsureTitleJobAsync(
         string runId, string sessionId, CancellationToken ct)
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         using var transaction = connection.BeginTransaction(deferred: false);
-        string? titleSource = null;
+        string? titleSource;
         await using (var read = connection.CreateCommand())
         {
             read.Transaction = transaction;
@@ -51,100 +46,66 @@ public sealed class AgentAiSummaryStore(HarnessSqliteOptions options)
             titleSource = await read.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
         }
 
-        if (titleSource is null) return Array.Empty<InsightJobKey>();
-
-        var created = new List<InsightJobKey>(2);
-        if (await InsertPendingAsync(connection, transaction,
-            new InsightJobKey(InsightJobKey.TurnKind, runId, runId, sessionId), ct).ConfigureAwait(false))
+        if (titleSource is not ("default" or "prompt"))
         {
-            created.Add(new InsightJobKey(InsightJobKey.TurnKind, runId, runId, sessionId));
+            transaction.Commit();
+            return null;
         }
 
-        if (titleSource is "default" or "prompt")
-        {
-            var titleJob = new InsightJobKey(InsightJobKey.TitleKind, sessionId, runId, sessionId);
-            if (await InsertPendingAsync(connection, transaction, titleJob, ct).ConfigureAwait(false))
-                created.Add(titleJob);
-        }
-
-        transaction.Commit();
-        return created;
-    }
-
-    private async Task<bool> InsertPendingAsync(
-        SqliteConnection connection, SqliteTransaction transaction, InsightJobKey key, CancellationToken ct)
-    {
-        await using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = """
+        await using var insert = connection.CreateCommand();
+        insert.Transaction = transaction;
+        insert.CommandText = """
             INSERT OR IGNORE INTO agent_ai_summaries
                 (subject_kind, subject_id, run_id, session_id, status, created_at_utc, updated_at_utc)
-            VALUES ($kind, $id, $run, $session, 'pending', $now, $now);
+            VALUES ('session_title', $id, $run, $session, 'pending', $now, $now);
             """;
-        var now = Timestamp(DateTimeOffset.UtcNow);
-        command.Parameters.AddWithValue("$kind", key.Kind);
-        command.Parameters.AddWithValue("$id", key.SubjectId);
-        command.Parameters.AddWithValue("$run", key.RunId);
-        command.Parameters.AddWithValue("$session", key.SessionId);
-        command.Parameters.AddWithValue("$now", now);
-        return await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+
+        insert.Parameters.AddWithValue("$id", sessionId);
+        insert.Parameters.AddWithValue("$run", runId);
+        insert.Parameters.AddWithValue("$session", sessionId);
+        insert.Parameters.AddWithValue("$now", Timestamp(DateTimeOffset.UtcNow));
+        var inserted = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+        transaction.Commit();
+        return inserted ? new TitleJobKey(sessionId, runId) : null;
     }
 
-    public async Task<bool> TryClaimAsync(InsightJobKey key, CancellationToken ct)
+    public async Task<bool> TryClaimAsync(TitleJobKey key, CancellationToken ct)
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE agent_ai_summaries SET status = 'running', updated_at_utc = $now
-            WHERE subject_kind = $kind AND subject_id = $id AND status = 'pending';
+            WHERE subject_kind = 'session_title' AND subject_id = $id AND status = 'pending';
             """;
-        command.Parameters.AddWithValue("$kind", key.Kind);
-        command.Parameters.AddWithValue("$id", key.SubjectId);
+        command.Parameters.AddWithValue("$id", key.SessionId);
         command.Parameters.AddWithValue("$now", Timestamp(DateTimeOffset.UtcNow));
         return await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 1;
     }
 
     public async Task CompleteAsync(
-        InsightJobKey key, string? text, string? failureCode, CancellationToken ct)
+        TitleJobKey key, string? text, string? failureCode, CancellationToken ct)
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE agent_ai_summaries SET status = $status, text = $text, failure_code = $code, updated_at_utc = $now
-            WHERE subject_kind = $kind AND subject_id = $id;
+            WHERE subject_kind = 'session_title' AND subject_id = $id;
             """;
         command.Parameters.AddWithValue("$status", text is not null ? "succeeded" : "failed");
         command.Parameters.AddWithValue("$text", text is null ? DBNull.Value : text);
         command.Parameters.AddWithValue("$code",
-            text is null ? failureCode ?? "ai_summary_failed" : DBNull.Value);
+            text is null ? failureCode ?? "ai_title_failed" : DBNull.Value);
         command.Parameters.AddWithValue("$now", Timestamp(DateTimeOffset.UtcNow));
-        command.Parameters.AddWithValue("$kind", key.Kind);
-        command.Parameters.AddWithValue("$id", key.SubjectId);
+        command.Parameters.AddWithValue("$id", key.SessionId);
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-    }
-
-    public async Task<TurnSummarySnapshot?> GetTurnSummaryAsync(string runId, CancellationToken ct)
-    {
-        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT status, text FROM agent_ai_summaries
-            WHERE subject_kind = 'turn' AND subject_id = $run;
-            """;
-        command.Parameters.AddWithValue("$run", runId);
-        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        if (!await reader.ReadAsync(ct).ConfigureAwait(false)) return null;
-        var status = reader.GetString(0);
-        var text = status == "succeeded" && !reader.IsDBNull(1) ? reader.GetString(1) : null;
-        return new TurnSummarySnapshot(text, status);
     }
 
     /// <summary>
     /// Never re-sends a paid call left in flight by a crash (running -> interrupted).
     /// Pending rows never dispatched (never started) stay runnable if recent; stale ones
-    /// expire with a named code. Returns the surviving pending rows to enqueue.
+    /// expire with a named code. Returns the surviving pending title jobs to enqueue.
     /// </summary>
-    public async Task<IReadOnlyList<InsightJobKey>> RecoverOnStartupAsync(
+    public async Task<IReadOnlyList<TitleJobKey>> RecoverOnStartupAsync(
         TimeSpan pendingMaxAge, CancellationToken ct)
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
@@ -156,7 +117,7 @@ public sealed class AgentAiSummaryStore(HarnessSqliteOptions options)
             failRunning.CommandText = """
                 UPDATE agent_ai_summaries
                 SET status = 'failed', failure_code = $code, updated_at_utc = $now
-                WHERE status = 'running';
+                WHERE subject_kind = 'session_title' AND status = 'running';
                 """;
             failRunning.Parameters.AddWithValue("$code", InterruptedCode);
             failRunning.Parameters.AddWithValue("$now", Timestamp(now));
@@ -169,7 +130,7 @@ public sealed class AgentAiSummaryStore(HarnessSqliteOptions options)
             failOldPending.CommandText = """
                 UPDATE agent_ai_summaries
                 SET status = 'failed', failure_code = $code, updated_at_utc = $now
-                WHERE status = 'pending' AND created_at_utc < $cutoff;
+                WHERE subject_kind = 'session_title' AND status = 'pending' AND created_at_utc < $cutoff;
                 """;
             failOldPending.Parameters.AddWithValue("$code", ExpiredCode);
             failOldPending.Parameters.AddWithValue("$now", Timestamp(now));
@@ -177,17 +138,18 @@ public sealed class AgentAiSummaryStore(HarnessSqliteOptions options)
             await failOldPending.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
-        var pending = new List<InsightJobKey>();
+        var pending = new List<TitleJobKey>();
         await using (var read = connection.CreateCommand())
         {
             read.Transaction = transaction;
             read.CommandText = """
-                SELECT subject_kind, subject_id, run_id, session_id FROM agent_ai_summaries
-                WHERE status = 'pending' ORDER BY created_at_utc ASC LIMIT 64;
+                SELECT session_id, run_id FROM agent_ai_summaries
+                WHERE subject_kind = 'session_title' AND status = 'pending'
+                ORDER BY created_at_utc ASC LIMIT 64;
                 """;
             await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                pending.Add(new InsightJobKey(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3)));
+                pending.Add(new TitleJobKey(reader.GetString(0), reader.GetString(1)));
         }
 
         transaction.Commit();

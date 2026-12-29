@@ -171,36 +171,41 @@ namespace RuApp.Services
             }
         }
 
-        /// <summary>Whether new runs generate AI session titles and turn summaries (ADR 0076); null on read failure.</summary>
-        public async Task<bool?> GetAiTitlesAndSummariesEnabledAsync()
+        /// <summary>Whether new runs generate AI session titles (ADR 0076); null on read failure.</summary>
+        public async Task<bool?> GetAiSessionTitlesEnabledAsync()
         {
             try
             {
                 using var document = JsonDocument.Parse(await _httpClient.GetStringAsync($"{_baseUrl}/settings"));
-                return !document.RootElement.TryGetProperty("ai_titles_and_summaries_enabled", out var value)
-                    || value.ValueKind != JsonValueKind.False;
+                var root = document.RootElement;
+                if (root.TryGetProperty("ai_session_titles_enabled", out var value))
+                    return value.ValueKind != JsonValueKind.False;
+                // Tolerate an older Host that still returned the combined field.
+                if (root.TryGetProperty("ai_titles_and_summaries_enabled", out var legacy))
+                    return legacy.ValueKind != JsonValueKind.False;
+                return true;
             }
             catch (Exception ex)
             {
-                LogApiError("GetAiTitlesAndSummariesEnabledAsync", ex);
+                LogApiError("GetAiSessionTitlesEnabledAsync", ex);
                 return null;
             }
         }
 
-        /// <summary>Saves only the AI titles and turn summaries choice; it applies to new runs (ADR 0076).</summary>
-        public async Task<bool> SaveAiTitlesAndSummariesEnabledAsync(bool enabled)
+        /// <summary>Saves only the AI session titles choice; it applies to new runs (ADR 0076).</summary>
+        public async Task<bool> SaveAiSessionTitlesEnabledAsync(bool enabled)
         {
             try
             {
-                var payload = new System.Text.Json.Nodes.JsonObject { ["ai_titles_and_summaries_enabled"] = enabled };
+                var payload = new System.Text.Json.Nodes.JsonObject { ["ai_session_titles_enabled"] = enabled };
                 using var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}/settings", payload);
                 if (await HasOkEnvelopeAsync(response)) return true;
-                GuiDiagnosticWriter.WriteGuiError("ai_titles_and_summaries_save", await RejectionCodeAsync(response));
+                GuiDiagnosticWriter.WriteGuiError("ai_session_titles_save", await RejectionCodeAsync(response));
                 return false;
             }
             catch (Exception ex)
             {
-                LogApiError("SaveAiTitlesAndSummariesEnabledAsync", ex);
+                LogApiError("SaveAiSessionTitlesEnabledAsync", ex);
                 return false;
             }
         }

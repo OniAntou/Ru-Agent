@@ -394,10 +394,10 @@ install; an existing preference file keeps the user's last choice. The device-lo
 messages; it does not enter backend settings, model context, durable activity records
 or execution policy.
 
-Below that card, **Settings › General › AI session titles & activity** toggles Host setting
-`ai_titles_and_summaries_enabled` (default on, partial save via `GET`/`POST /settings` with
+Below that card, **Settings › General › AI session titles** toggles Host setting
+`ai_session_titles_enabled` (default on, partial save via `GET`/`POST /settings` with
 read-back after each save; ADR 0076). It is pinned on new root runs as `_ru_ai_titles_v1` and
-controls both one-time AI session titles and post-turn AI process summaries.
+controls the one-time AI session title only.
 
 Verbose still streams every row while a turn runs, then auto-collapses that turn once
 it has an answer and no row remains running or waiting. A failed turn without an
@@ -405,17 +405,21 @@ answer stays expanded so the failure is visible without a click; expanding a col
 turn is per-message and survives new activity.
 
 Each assistant message with activity gets one quiet disclosure line in compact mode,
-with no surface or border of its own. A finished turn's deterministic title is
-`Worked for X` (or `Took X · failed` / `Failed` when `IsError`), and its deterministic meta
-tail carries a failed-step count when any step failed. A live turn's header names the
-inferred phase from `LivePhase` (`Exploring codebase`, `Updating files`, …) with the
-current subject as meta detail and live reasoning line where present. Once a completed
-non-error, non-waiting turn's Host AI summary arrives (ADR 0076), `AiActivitySummary`
-replaces `ProcessHeader` with the natural one-line description of the turn in the prompt's
-language and `ProcessMeta` keeps duration plus any failed-step count; live, waiting and
-error turns never show the AI summary so it cannot hide what is running, waiting or broken.
-Rows themselves keep their individual deterministic verbs and subjects. The reply text after
-the last activity row stays visible; narration written between rows folds into the line
+with no surface or border of its own. A finished turn reads as a sentence of its
+three most frequent kinds of work, ranked by count with ties in first-appearance
+order and no counts ("Edited files, ran commands and read files", "… and more" past
+three); thinking, status and narration rows do not rank. A live turn shows the
+running activity's own text under the aurora shimmer (activity rows use a
+Composition gradient-mask prototype with the legacy timer/brush fallback; off when
+Windows animations are off, with a static ink tint), holds each title at least 150 ms so fast tool bursts do not flicker, and
+ends in an elapsed clock measured from the reply's creation. Waits add a tail
+("waiting for you · 1 failed") and tint the line warning. Only a failed turn tints
+the shared summary line danger; a failed activity row keeps its own danger tone and
+adds its count to the tail, so one tool error does not repaint the whole recap. The
+leading glyph names the main kind of work and turns into the disclosure chevron on
+hover, keyboard focus or while open. No total duration is shown for a finished turn,
+because the transcript does not record when a turn ended. The reply text after the
+last activity row stays visible; narration written between rows folds into the line
 with those rows instead of stacking under it. A settled turn that ended on a row
 shows its last prose. Expanding the line restores the original interleaved
 text/activity timeline; collapsing reuses the same live text objects.
@@ -433,24 +437,22 @@ line keeps its paragraph rule: preview frames are coalesced into one dispatcher 
 in on the row and in the folded header's tail, and its shimmer is measured in pixels so
 a line of another length does not move or speed up the beam.
 
-`AgentActivitySummaryProjection` owns the deterministic header wording. `LivePhase`
-infers a phase title and current subject detail from the turn's step history so gaps
-between tools never flash a blank `"Working…"` label; `ForSteps` computes the shared
-failed/waiting counts and recap facts (`ChatMessageItem` follows row `PropertyChanged`
-via `NotifyProcessSummaryChanged`, and `IsError` changes also raise `ProcessHeader` /
-`ProcessMeta`). `ChatMessageItem.ActivityDisplay` adds the `AiActivitySummary` property and
-`ShowAiProcessHeader` gate described above; it never touches `RowVerb`/`RowSubject`.
-
-`activity_summary` arrives on `GET /agent/v1/runs/{runId}/activities` (`ApiService.RunActivityReplay`
-→ `SessionRunReplay.ActivitySummary` → `SessionTranscriptBuilder` assigns it to matching
-`SourceRunId` assistant parts, and `TranscriptReconciler.AdoptIdentity` carries it across
-rebuilds). For summaries still generating when a turn settles, `TurnActivitySummaryPoller`
-(pure .NET, no WinUI types) polls `?summary_only=1` immediately and after `2s, 4s, 7s, 11s`,
-stopping on a summary, `failed` status, exhausted retries or cancellation; it resets on
-session switch and disposes in `ChatView.Dispose`, and callbacks re-check the captured
-session id before updating `Messages` on the UI dispatcher. The disclosure uses a keyboard-operable
-button with an accessible action and expanded/collapsed status. The stored style preference is
-bounded and written atomically; absent/invalid preferences default to compact.
+`AgentActivitySummaryProjection` owns the process header's wording for live runs,
+replay and the subagent view alike. While a turn streams the header names the step in
+progress with its row's verb and subject (`Reading ChatView.xaml…`, `Searching for "steer"
+in src…`, `Running dotnet test…`, `Waiting for 2 subagents…`, `Thinking…`), subjects cut to
+60 characters; `ChatMessageItem` follows each row's `PropertyChanged`, so a row that settles
+in place moves the header too. A finished turn keeps `Worked for …` and follows it with a counted recap
+of its three most frequent kinds of work (`Read 5 files, searched 3 times and edited 2
+files`), with no step count; files count once however often they were opened. A turn
+where a step failed adds how many (`· 1 failed`) so the reader can find the red row;
+the shared header only takes the danger tone when the turn itself failed (`IsError`). Only tool
+actions are recapped: thinking, narration, steers, retries, compaction and status rows
+that name no tool are not counted. `ChatMessageItem.ActivityDisplay` keeps the text-only projection,
+using incremental appends for live segments. The disclosure uses a keyboard-operable
+button with an accessible action and expanded/collapsed status; it adds no motion.
+The stored preference is bounded and written atomically; absent/invalid preferences
+fall back to detailed mode.
 
 ## Customize page
 

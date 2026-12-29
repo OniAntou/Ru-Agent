@@ -140,11 +140,6 @@ namespace RuApp.Views
             if (!_sessionPresentation.IsCurrent(completion.Value)
                 || !string.Equals(runId, _activeAgentRunId, StringComparison.Ordinal)
                 || !ReferenceEquals(placeholder, _activeAgentAssistantMessage)) return;
-            if (placeholder is { IsError: false } settledPlaceholder && endedRunId is { Length: > 0 })
-            {
-                settledPlaceholder.SourceRunId ??= endedRunId;
-                TrackCompletedTurnActivitySummary(endedRunId);
-            }
             if (latestAssistant is null
                 && !_activeAgentReplyReceived
                 && placeholder is not null

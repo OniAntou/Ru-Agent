@@ -13,21 +13,21 @@ using RuBackend.Providers;
 namespace RuBackend.Harness.Insights;
 
 /// <summary>
-/// Tool-less model calls on the run's own pinned provider/model/protocol and lowest
+/// Tool-less title call on the run's own pinned provider/model/protocol and lowest
 /// published reasoning effort (ADR 0076). Never substitutes another model, never
 /// executes returned tool calls, and never commits model.step_started/completed.
 /// </summary>
-public sealed class SessionInsightGenerator : ISessionInsightGenerator
+public sealed class SessionTitleGenerator : ISessionTitleGenerator
 {
     private const long RequestSafetyMarginTokens = 64;
-    private const int MaxInsightOutputTokens = 2_048;
+    private const int MaxTitleOutputTokens = 2_048;
 
     private readonly ModelStepService _stepService;
     private readonly Func<RunId, CancellationToken, Task<ProviderBootstrapData>> _resolveSnapshot;
     private readonly IIdGenerator _ids;
     private readonly KnownSecretRedactor _secrets;
 
-    public SessionInsightGenerator(
+    public SessionTitleGenerator(
         ModelStepService stepService, AgentProviderSnapshotFactory snapshots, IIdGenerator ids, KnownSecretRedactor? secrets = null)
     {
         _stepService = stepService ?? throw new ArgumentNullException(nameof(stepService));
@@ -37,7 +37,7 @@ public sealed class SessionInsightGenerator : ISessionInsightGenerator
         _resolveSnapshot = snapshots.GetAsync;
     }
 
-    internal SessionInsightGenerator(
+    internal SessionTitleGenerator(
         ModelStepService stepService,
         Func<RunId, CancellationToken, Task<ProviderBootstrapData>> resolveSnapshot,
         IIdGenerator ids,
@@ -51,29 +51,26 @@ public sealed class SessionInsightGenerator : ISessionInsightGenerator
 
     internal TimeSpan TimeoutOverride { get; set; } = TimeSpan.FromSeconds(40);
 
-    public Task<SessionInsightCallResult> GenerateTitleAsync(
-        AgentRun run, string userRequest, string outcome, CancellationToken cancellationToken) =>
-        GenerateAsync(run, SessionInsightText.BuildTitlePrompt(userRequest, outcome), title: true, cancellationToken);
-
-    public Task<SessionInsightCallResult> GenerateTurnSummaryAsync(
-        AgentRun run, string userRequest, string activityDigest, string replyExcerpt, CancellationToken cancellationToken) =>
-        GenerateAsync(run, SessionInsightText.BuildTurnSummaryPrompt(userRequest, activityDigest, replyExcerpt),
-            title: false, cancellationToken);
-
-    private async Task<SessionInsightCallResult> GenerateAsync(
-        AgentRun run, string prompt, bool title, CancellationToken cancellationToken)
+    public Task<SessionTitleCallResult> GenerateTitleAsync(
+        AgentRun run, string userRequest, string outcome, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
+        var prompt = SessionTitleText.BuildTitlePrompt(userRequest, outcome);
         if (string.IsNullOrWhiteSpace(prompt) || prompt.Contains('\0'))
-            return new SessionInsightCallResult(null, null, "ai_summary_input_invalid", string.Empty);
+            return Task.FromResult(new SessionTitleCallResult(null, null, "ai_title_input_invalid", string.Empty));
+        return GenerateAsync(run, prompt, cancellationToken);
+    }
 
+    private async Task<SessionTitleCallResult> GenerateAsync(
+        AgentRun run, string prompt, CancellationToken cancellationToken)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeoutOverride);
         try
         {
             var bootstrap = (await _resolveSnapshot(run.RunId, timeout.Token).ConfigureAwait(false)).WithReducedEffort();
             var cap = RequestedOutputCap(bootstrap);
-            var summaryBootstrap = new ProviderBootstrapData(
+            var titleBootstrap = new ProviderBootstrapData(
                 bootstrap.Backend, bootstrap.Protocol, bootstrap.Endpoint, bootstrap.Model, bootstrap.Credential,
                 bootstrap.RequestOptions, cap,
                 useMaxCompletionTokens: bootstrap.UseMaxCompletionTokens,
@@ -83,31 +80,31 @@ public sealed class SessionInsightGenerator : ISessionInsightGenerator
                 acceptsImageInput: false,
                 sessionHeaderName: bootstrap.SessionHeaderName);
 
-            var promptContext = BuildPromptContext(summaryBootstrap.Model);
+            var promptContext = BuildPromptContext(titleBootstrap.Model);
             var stepId = _ids.NewModelStepId();
             var generation = new ModelGenerationRequest(
                 prompt, Array.Empty<ModelTurn>(), promptContext, new ModelGenerationSettings(),
-                summaryBootstrap, sessionId: run.SessionId);
+                titleBootstrap, sessionId: run.SessionId);
             var prepared = _stepService.PrepareRequest(generation, stepId.Value, requireExactProjection: false);
             if (prepared.EstimatedInputTokens >= 0
                 && prepared.EstimatedInputTokens > prepared.MaxPromptTokens - RequestSafetyMarginTokens)
             {
-                return new SessionInsightCallResult(null, null, "ai_summary_input_too_large", summaryBootstrap.Model);
+                return new SessionTitleCallResult(null, null, "ai_title_input_too_large", titleBootstrap.Model);
             }
 
             var result = await _stepService.RunPreparedAsync(prepared, null, timeout.Token, stepId.Value).ConfigureAwait(false);
             // Auxiliary usage deliberately omits generation_ms so it can never be read as reply speed.
-            var usage = NormalizeUsage(result.Usage, summaryBootstrap.Model);
+            var usage = NormalizeUsage(result.Usage, titleBootstrap.Model);
             if (result.ToolCalls.Count > 0)
-                return new SessionInsightCallResult(null, usage, "ai_summary_tool_rejected", summaryBootstrap.Model);
+                return new SessionTitleCallResult(null, usage, "ai_title_tool_rejected", titleBootstrap.Model);
             if (result.FinishReason != "stop" || string.IsNullOrWhiteSpace(result.Text))
-                return new SessionInsightCallResult(null, usage, "ai_summary_incomplete", summaryBootstrap.Model);
+                return new SessionTitleCallResult(null, usage, "ai_title_incomplete", titleBootstrap.Model);
 
             var redacted = _secrets.Redact(result.Text);
-            var cleaned = title ? SessionInsightText.CleanTitle(redacted) : SessionInsightText.CleanSummary(redacted);
+            var cleaned = SessionTitleText.CleanTitle(redacted);
             return cleaned is { Length: > 0 }
-                ? new SessionInsightCallResult(cleaned, usage, null, summaryBootstrap.Model)
-                : new SessionInsightCallResult(null, usage, "ai_summary_invalid", summaryBootstrap.Model);
+                ? new SessionTitleCallResult(cleaned, usage, null, titleBootstrap.Model)
+                : new SessionTitleCallResult(null, usage, "ai_title_invalid", titleBootstrap.Model);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -115,24 +112,24 @@ public sealed class SessionInsightGenerator : ISessionInsightGenerator
         }
         catch (OperationCanceledException)
         {
-            return new SessionInsightCallResult(null, null, "ai_summary_timeout", string.Empty);
+            return new SessionTitleCallResult(null, null, "ai_title_timeout", string.Empty);
         }
         catch (ModelStepException error)
         {
-            var code = error.Code == "context_window_exceeded" ? "ai_summary_input_too_large"
+            var code = error.Code == "context_window_exceeded" ? "ai_title_input_too_large"
                 : error.Code is "provider_rate_limited" or "provider_timeout" or "provider_server_error"
-                    or "provider_transport_error" or "provider_quota_exhausted" ? "ai_summary_provider_busy"
-                : "ai_summary_provider_failed";
-            return new SessionInsightCallResult(null, null, code, string.Empty);
+                    or "provider_transport_error" or "provider_quota_exhausted" ? "ai_title_provider_busy"
+                : "ai_title_provider_failed";
+            return new SessionTitleCallResult(null, null, code, string.Empty);
         }
         catch (Exception error) when (error is ModelRunnerProtocolException or ProviderCatalogException or ArgumentException)
         {
-            return new SessionInsightCallResult(null, null, "ai_summary_unavailable", string.Empty);
+            return new SessionTitleCallResult(null, null, "ai_title_unavailable", string.Empty);
         }
     }
 
     internal static int RequestedOutputCap(ProviderBootstrapData bootstrap) =>
-        (int)Math.Min(MaxInsightOutputTokens, Math.Max(1, bootstrap.OutputTokenReserve));
+        (int)Math.Min(MaxTitleOutputTokens, Math.Max(1, bootstrap.OutputTokenReserve));
 
     private static ModelUsage? NormalizeUsage(ModelUsage? usage, string modelId) =>
         usage is null ? null : new ModelUsage(

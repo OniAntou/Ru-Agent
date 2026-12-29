@@ -244,7 +244,7 @@ visible text; an id still being looked up shows a neutral placeholder, then its 
 warning, never the raw id. While a run is in hand a message with inline references is queued as
 the next turn, because a steer is never parsed for references. The session menu's **Reference
 in new chat** places a title link at the caret in a fresh draft and sends nothing by itself.
-Session titles start as the typed text after canonical mentions are removed (`title_source` `'default'` then `'prompt'`). When the run pinned `ai_titles_and_summaries_enabled` (ADR 0076, default on), a title job runs once after the session's first completed root run and atomically replaces that prompt title (`title_source = 'ai'`) in the user's prompt language if it is still unmodified; failures keep the prompt title and never retry on later turns. Stored
+Session titles start as the typed text after canonical mentions are removed (`title_source` `'default'` then `'prompt'`). When the run pinned `ai_session_titles_enabled` (ADR 0076, default on), a title job runs once after the session's first completed root run and atomically replaces that prompt title (`title_source = 'ai'`) in the user's prompt language if it is still unmodified; failures keep the prompt title and never retry on later turns. Stored
 user prompts keep those mentions for later runs; the desktop transcript replaces a known mention
 with an `@`-prefixed, underlined chat-title link that opens the source chat and removes an
 unknown one, so live and reloaded history show the same styled reference, never a raw id.

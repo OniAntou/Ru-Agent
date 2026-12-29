@@ -136,31 +136,13 @@ public static partial class AgentV1Endpoints
         return Results.Json(result.Body, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> GetRunActivitiesAsync(string runId, HttpContext context, AgentActivitiesService service, AgentV1SubagentGuard subagentGuard, Insights.AgentAiSummaryStore summaries, CancellationToken ct)
+    private static async Task<IResult> GetRunActivitiesAsync(string runId, HttpContext context, AgentActivitiesService service, AgentV1SubagentGuard subagentGuard, CancellationToken ct)
     {
         if (AgentV1Shared.IsRunId(runId)
             && await subagentGuard.IsInternalRunAsync(new RunId(runId), ct).ConfigureAwait(false))
         {
             var blocked = AgentV1Shared.BoundedError(409, "subagent_read_only", "Subagents are controlled by the main agent. Send your request to the parent.");
             return Results.Json(blocked.Body, statusCode: blocked.StatusCode);
-        }
-
-        // Lightweight status read for post-turn AI summaries (ADR 0076): never replays activity rows.
-        var summaryOnlyRaw = context.Request.Query["summary_only"].ToString();
-        if (summaryOnlyRaw is "1" || string.Equals(summaryOnlyRaw, "true", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!AgentV1Shared.IsRunId(runId))
-            {
-                var invalid = AgentV1Shared.BoundedError(400, "invalid_run_id", "run_id invalid.");
-                return Results.Json(invalid.Body, statusCode: invalid.StatusCode);
-            }
-
-            var snapshot = await summaries.GetTurnSummaryAsync(runId, ct).ConfigureAwait(false);
-            return Results.Json(new
-            {
-                activity_summary = snapshot?.Text,
-                activity_summary_status = snapshot?.Status,
-            });
         }
 
         // Optional paging: before_sequence reads the page older than that durable sequence and
@@ -192,15 +174,7 @@ public static partial class AgentV1Endpoints
         }
 
         var result = await service.ListRunActivitiesAsync(runId, before, limit, ct);
-        if (result.StatusCode != 200 || result.Body is null)
-            return Results.Json(result.Body, statusCode: result.StatusCode);
-
-        // Additive top-level fields: older clients read named keys and ignore these.
-        var turnSummary = await summaries.GetTurnSummaryAsync(runId, ct).ConfigureAwait(false);
-        var body = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(result.Body))!.AsObject();
-        body["activity_summary"] = turnSummary?.Text is { } summaryText ? System.Text.Json.Nodes.JsonValue.Create(summaryText) : null;
-        body["activity_summary_status"] = turnSummary?.Status is { } summaryStatus ? System.Text.Json.Nodes.JsonValue.Create(summaryStatus) : null;
-        return Results.Json(body, statusCode: result.StatusCode);
+        return Results.Json(result.Body, statusCode: result.StatusCode);
     }
 
     private static async Task GetEventsAsync(string runId, HttpContext context, AgentRunQueryService service, IHarnessEventStore store, HarnessLiveEventHub hub, AgentRunSummaryLivePublisher summaryPublisher, CancellationToken ct)

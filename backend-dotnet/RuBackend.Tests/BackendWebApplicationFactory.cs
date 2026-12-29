@@ -115,15 +115,14 @@ public sealed class BackendWebApplicationFactory : WebApplicationFactory<Program
                 services.AddSingleton(_diagnosticEmitter);
             }
 
-            // Background AI titles/summaries (ADR 0076) default on in production and would
+            // Background AI session titles (ADR 0076) default on in production and would
             // otherwise fire extra post-turn model calls into fake provider handlers during
             // loop tests. Off by default here; a test opts in through _configureServices below.
-            services.RemoveAll<RuBackend.Harness.Insights.AiSessionInsightService>();
-            services.AddSingleton<RuBackend.Harness.Insights.AiSessionInsightService>(provider =>
-                new RuBackend.Harness.Insights.AiSessionInsightService(
-                    provider.GetRequiredService<RuBackend.Harness.Insights.AgentAiSummaryStore>(),
+            services.RemoveAll<RuBackend.Harness.Insights.AiSessionTitleService>();
+            services.AddSingleton<RuBackend.Harness.Insights.AiSessionTitleService>(provider =>
+                new RuBackend.Harness.Insights.AiSessionTitleService(
+                    provider.GetRequiredService<RuBackend.Harness.Insights.AgentAiTitleStore>(),
                     provider.GetRequiredService<RuBackend.Business.Sessions.ISessionStore>(),
-                    provider.GetRequiredService<RuBackend.Harness.AgentActivitiesService>(),
                     generator: null,
                     provider.GetRequiredService<SqliteAgentRunProviderSelectionStore>(),
                     provider.GetRequiredService<RuBackend.Harness.AgentV1SubagentGuard>(),

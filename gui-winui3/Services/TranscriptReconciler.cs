@@ -145,7 +145,6 @@ internal static class TranscriptReconciler
         // History carries no usage for older turns; dropping the label would collapse
         // its row and shift everything below it.
         existing.Usage = next.Usage ?? existing.Usage;
-        existing.AiActivitySummary = next.AiActivitySummary ?? existing.AiActivitySummary;
         existing.IsStreaming = next.IsStreaming;
         // A row kept on screen with no end of its own takes the recorded span, start and end
         // together, so its header says how long that part of the turn worked.

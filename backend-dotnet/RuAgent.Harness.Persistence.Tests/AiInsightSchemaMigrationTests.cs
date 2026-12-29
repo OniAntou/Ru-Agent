@@ -48,7 +48,7 @@ public sealed class AiInsightSchemaMigrationTests
 
             await ExecuteAsync(connection, """
                 INSERT INTO agent_ai_summaries(subject_kind, subject_id, run_id, session_id, status, text, created_at_utc, updated_at_utc)
-                VALUES ('turn', 'run_a', 'run_a', 's-prompt', 'succeeded', 'Đã sửa', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');
+                VALUES ('session_title', 's-prompt', 'run_a', 's-prompt', 'succeeded', 'Tên đã đặt', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');
                 DELETE FROM business_sessions WHERE session_id = 's-prompt';
                 """);
             Assert.Equal(0L, await ScalarLongAsync(connection, "SELECT COUNT(*) FROM agent_ai_summaries;"));

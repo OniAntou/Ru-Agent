@@ -114,8 +114,8 @@ namespace RuApp.Views
             _autoCompactApi = apiService;
             _ = LoadAutoCompactAsync();
             AttachModelFallback(apiService);
-            _aiTitlesAndSummariesApi = apiService;
-            _ = LoadAiTitlesAndSummariesAsync();
+            _aiSessionTitlesApi = apiService;
+            _ = LoadAiSessionTitlesAsync();
         }
 
         public Task RefreshProviderCatalogAsync()
@@ -124,7 +124,7 @@ namespace RuApp.Views
             _ = ViewModel.DetectLocalModelsCommand.ExecuteAsync(null);
             _ = LoadAutoCompactAsync();
             _ = LoadModelFallbackAsync();
-            _ = LoadAiTitlesAndSummariesAsync();
+            _ = LoadAiSessionTitlesAsync();
             return ViewModel.RefreshCatalogAsync();
         }
 

@@ -56,6 +56,7 @@ public sealed partial class MainWindow
         _sessionWaveAnimationsEnabled = enabled;
         InitializeSidebarMotion();
         RefreshSessionTitleWaves();
+        RefreshSessionTitleMarquees();
     }
 
     private void OnSessionTitleLoaded(object sender, RoutedEventArgs e) => AttachSessionTitle((TextBlock)sender);
@@ -151,5 +152,6 @@ public sealed partial class MainWindow
             title.Foreground = binding.Normal;
         }
         _sessionTitleWaves.Clear();
+        StopSessionTitleMarquees();
     }
 }

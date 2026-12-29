@@ -679,6 +679,18 @@ switching chats, and rewind invalidates obsolete history cursors.
 Workspaces, Recents and CLI Sessions headings pair their labels with decorative
 grid, history and minimal terminal-prompt icons; the labels and existing controls
 remain the accessible interaction targets.
+Session titles keep `CharacterEllipsis` at rest. Hovering a title wider than its
+slot slides the full text left, holds at the end, returns and repeats while the
+pointer stays over the title; a short hover delay avoids motion on pointer fly-by,
+fitting titles never move, and the row tooltip is cleared while an overflowing
+title is armed or scrolling so it cannot cover the text (it returns when the hover
+ends or the title fits). A periodic sidebar render leaves an unchanged marquee
+running instead of restarting it.
+`SessionTitleMarqueePlan` owns the timing and `MainWindow.SessionTitleMarquee.cs`
+owns the clipped viewport and lifecycle: leaving the title, recycling/unloading the
+row, turning off Windows animations or closing the window stops the storyboard and
+timer, resets the ellipsis, restores the tooltip and releases the session
+subscription. Reduced motion keeps the static ellipsis and tooltip.
 List rows are named for UI Automation by their data object's `ToString()`: a session
 reads as its title, sidebar headings as their label, and a transcript message as the
 speaker plus at most 120 characters of its text. These strings are accessibility

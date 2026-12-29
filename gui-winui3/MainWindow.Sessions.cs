@@ -46,6 +46,7 @@ namespace RuApp
 
             _sessionWaveAnimationsEnabled = UiTiming.AnimationsEnabled;
             RefreshSessionTitleWaves();
+            RefreshSessionTitleMarquees();
         }
 
         private void OnWorkspaceGroupClick(object sender, RoutedEventArgs e)

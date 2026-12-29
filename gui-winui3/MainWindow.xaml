@@ -222,11 +222,23 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{x:Bind Title, Mode=OneWay}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuInkBrush}"
-                           Loaded="OnSessionTitleLoaded" Unloaded="OnSessionTitleUnloaded" DataContextChanged="OnSessionTitleDataContextChanged"
-                           AutomationProperties.ItemStatus="{x:Bind AgentStatusText, Mode=OneWay}"
-                           TextTrimming="CharacterEllipsis"
-                           VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <!-- The viewport clips the title while it slides on hover; the text keeps
+                     its ellipsis at rest. Hovering the title itself, rather than the
+                     clock or action buttons, starts the marquee only when it overflows.
+                     MinHeight fills the 34px row's inner height (34 - 2*4 padding) so a
+                     small vertical drift while reading does not cancel the hover. -->
+                <Grid x:Name="SessionTitleViewport" Grid.Column="0" Margin="0,0,6,0" Background="Transparent"
+                      MinHeight="26" VerticalAlignment="Center"
+                      PointerEntered="SessionTitle_PointerEntered" PointerExited="SessionTitle_PointerExited"
+                      SizeChanged="SessionTitleViewport_SizeChanged"
+                      Loaded="SessionTitleViewport_Loaded" Unloaded="SessionTitleViewport_Unloaded"
+                      DataContextChanged="SessionTitleViewport_DataContextChanged">
+                    <TextBlock x:Name="SessionTitleText" Text="{x:Bind Title, Mode=OneWay}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuInkBrush}"
+                               Loaded="OnSessionTitleLoaded" Unloaded="OnSessionTitleUnloaded" DataContextChanged="OnSessionTitleDataContextChanged"
+                               AutomationProperties.ItemStatus="{x:Bind AgentStatusText, Mode=OneWay}"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"/>
+                </Grid>
                 <!-- A run paused on the user (approval, question, folder trust) gets a
                      static warning dot: it is not working, so it never wears the running
                      wave. The row's status text names the wait for screen readers; the
@@ -242,7 +254,7 @@
                      paints underneath a glyph. The control is hidden by opacity
                      rather than by collapsing it so its width still reserves the
                      cell's edge. -->
-                <Grid Grid.Column="2" VerticalAlignment="Center">
+                <Grid x:Name="SessionRowActionsCell" Grid.Column="2" VerticalAlignment="Center">
                     <TextBlock x:Name="SessionTimeText" HorizontalAlignment="Right"
                                Text="{x:Bind DisplayTimeText, Mode=OneWay}"
                                FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}"

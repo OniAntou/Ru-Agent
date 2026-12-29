@@ -166,7 +166,7 @@ namespace RuApp
                 return;
             }
 
-            var cell = grid.Children.OfType<Grid>().FirstOrDefault();
+            var cell = grid.FindName("SessionRowActionsCell") as Grid;
             if (cell is null)
             {
                 return;

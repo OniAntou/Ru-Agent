@@ -115,7 +115,7 @@ public sealed class AgentShimmerPlanTests
         Assert.Contains("LayoutUpdated -= OnPreviewLayoutUpdated", preview, StringComparison.Ordinal);
 
         var side = GuiSource.Text("MainWindow.SidePanel.cs");
-        Assert.Contains("_closed", GuiSource.MethodBody(side, "OnTitleBarLayoutUpdated"), StringComparison.Ordinal);
-        Assert.Contains("AppTitleBar.LayoutUpdated -= OnTitleBarLayoutUpdated", GuiSource.ViewText("MainWindow"), StringComparison.Ordinal);
+        Assert.DoesNotContain("AppTitleBar.LayoutUpdated +=", side, StringComparison.Ordinal);
+        Assert.Contains("_closed", GuiSource.MethodBody(side, "QueueSidePanelToggleRegion"), StringComparison.Ordinal);
     }
 }

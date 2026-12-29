@@ -791,7 +791,6 @@ namespace RuApp
             ShutdownNotifications();
             _navContentSwap.Cancel();
             DisposeCustomizeView();
-            AppTitleBar.LayoutUpdated -= OnTitleBarLayoutUpdated;
             StopSessionTitleWaves();
             WelcomeOverlay?.Dispose();
             NebulaSky.Dispose();

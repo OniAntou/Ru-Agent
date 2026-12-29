@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:converters="using:RuApp.Converters"
+    xmlns:views="using:RuApp.Views"
     mc:Ignorable="d">
 
     <UserControl.Resources>
@@ -168,41 +169,41 @@
                     </Style>
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
-                    <DataTemplate>
+                    <DataTemplate x:DataType="views:DiagnosticRow">
                         <Border Background="{StaticResource RuAccentSoftBrush}" BorderBrush="{StaticResource RuHairlineBrush}"
                                 BorderThickness="1" CornerRadius="{StaticResource AppControlCornerRadius}" Padding="14,10">
                             <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*">
                                 <!-- Dot -->
                                 <Ellipse Grid.Column="0" Width="9" Height="9"
-                                         Fill="{Binding DotBrush}" VerticalAlignment="Top" Margin="0,5,12,0"/>
+                                         Fill="{x:Bind DotBrush}" VerticalAlignment="Top" Margin="0,5,12,0"/>
 
                                 <!-- Time -->
-                                <TextBlock Grid.Column="1" Text="{Binding Time}" FontFamily="Consolas, Cascadia Code, Courier New"
+                                <TextBlock Grid.Column="1" Text="{x:Bind Time}" FontFamily="Consolas, Cascadia Code, Courier New"
                                            FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Top" Margin="0,3,8,0"/>
 
                                 <!-- Level badge -->
-                                <Border Grid.Column="2" Background="{Binding LevelBrush}" CornerRadius="6"
+                                <Border Grid.Column="2" Background="{x:Bind LevelBrush}" CornerRadius="6"
                                         Padding="8,2" Margin="0,1,8,0" VerticalAlignment="Top">
-                                    <TextBlock Text="{Binding Level}" FontSize="{StaticResource RuFontSize11}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                    <TextBlock Text="{x:Bind Level}" FontSize="{StaticResource RuFontSize11}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                                 </Border>
 
                                 <!-- Component badge -->
                                  <Border Grid.Column="3" Background="#2038BDF8" BorderBrush="{StaticResource RuInfoBrush}" BorderThickness="1" CornerRadius="6"
                                         Padding="6,2" Margin="0,1,12,0" VerticalAlignment="Top">
-                                    <TextBlock Text="{Binding Component}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuInfoBrush}"/>
+                                    <TextBlock Text="{x:Bind Component}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuInfoBrush}"/>
                                 </Border>
 
                                 <!-- Content + Detail -->
                                 <StackPanel Grid.Column="4" MinWidth="0">
-                                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="{StaticResource RuInkBrush}"
+                                    <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" Foreground="{StaticResource RuInkBrush}"
                                                FontSize="{StaticResource RuFontSize13_5}" VerticalAlignment="Top" Margin="0,2,0,4"/>
 
                                     <Border Background="{StaticResource RuCanvasBrush}" BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
                                             CornerRadius="6" Padding="12,10" Margin="0,6,0,4"
-                                            Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
+                                            Visibility="{x:Bind IsExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel Spacing="4">
                                             <TextBlock Text="DIAGNOSTIC DETAILS" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuAccentBrush}" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding Detail}" FontFamily="Consolas, Cascadia Code, Courier New"
+                                            <TextBlock Text="{x:Bind Detail}" FontFamily="Consolas, Cascadia Code, Courier New"
                                                        FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>

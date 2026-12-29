@@ -212,10 +212,27 @@ public sealed class GuiDiagnosticWriter : IDisposable
         }
     }
 
+    private static readonly object SharedWriterGate = new();
+    private static GuiDiagnosticWriter? _sharedDefaultWriter;
+
+    private static GuiDiagnosticWriter GetSharedDefaultWriter()
+    {
+        if (_sharedDefaultWriter is { } existing) return existing;
+        lock (SharedWriterGate)
+        {
+            return _sharedDefaultWriter ??= new GuiDiagnosticWriter(logRoot: null, capacity: 256);
+        }
+    }
+
     public static bool WriteApiError(string method, string errorType, int? statusCode = null, string? logRoot = null)
     {
         try
         {
+            if (logRoot is null)
+            {
+                return GetSharedDefaultWriter().TryEnqueueApiError(method, errorType, statusCode);
+            }
+
             using var writer = new GuiDiagnosticWriter(logRoot, capacity: 4);
             return writer.TryEnqueueApiError(method, errorType, statusCode)
                 && writer.Flush(TimeSpan.FromMilliseconds(500));
@@ -230,6 +247,11 @@ public sealed class GuiDiagnosticWriter : IDisposable
     {
         try
         {
+            if (logRoot is null)
+            {
+                return GetSharedDefaultWriter().TryEnqueueGuiError(component, errorCode);
+            }
+
             using var writer = new GuiDiagnosticWriter(logRoot, capacity: 4);
             return writer.TryEnqueueGuiError(component, errorCode)
                 && writer.Flush(TimeSpan.FromMilliseconds(500));

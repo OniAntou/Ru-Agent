@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -18,7 +19,7 @@ namespace RuApp.Views
         private DispatcherTimer? _refreshTimer;
         private List<ActivityLogEventDto> _allEvents = new();
 
-        public ObservableCollection<LogRow> Rows { get; } = new();
+        public BatchObservableCollection<LogRow> Rows { get; } = new();
 
         private static readonly TimeZoneInfo VietnamZone =
             TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time");
@@ -79,10 +80,12 @@ namespace RuApp.Views
         }
 
         private string? _lastRefreshErrorType;
+        private bool _isRefreshing;
 
         private async Task RefreshAsync()
         {
-            if (_apiService == null) return;
+            if (_apiService == null || _isRefreshing) return;
+            _isRefreshing = true;
             try
             {
                 var events = await _apiService.GetActivityLogAsync(LogFetchLimit);
@@ -100,8 +103,12 @@ namespace RuApp.Views
                 if (!string.Equals(errorType, _lastRefreshErrorType, StringComparison.Ordinal))
                 {
                     _lastRefreshErrorType = errorType;
-                    GuiDiagnosticWriter.WriteCrashEvent(ex);
+                    GuiDiagnosticWriter.WriteGuiError("log_view", errorType);
                 }
+            }
+            finally
+            {
+                _isRefreshing = false;
             }
         }
 
@@ -112,37 +119,50 @@ namespace RuApp.Views
         {
             bool showChat = FilterChat.IsChecked == true;
 
-            var rows = _allEvents
-                .Where(e => showChat || !IsChatType(e.Type))
-                .Select(ToRow)
-                .ToList();
+            var filtered = showChat
+                ? _allEvents
+                : _allEvents.Where(e => !IsChatType(e.Type)).ToList();
 
-            string signature = $"{showChat}_{rows.Count}_{(rows.Count > 0 ? rows[^1].Time + rows[^1].Content : string.Empty)}";
+            string signature;
+            if (filtered.Count > 0)
+            {
+                var last = filtered[^1];
+                signature = $"{showChat}_{filtered.Count}_{last.Ts}_{last.Type}_{last.Iso}";
+            }
+            else
+            {
+                signature = $"{showChat}_0";
+            }
+
             if (!isUserAction && !_isFirstLoad && string.Equals(signature, _lastFilterSignature, StringComparison.Ordinal))
             {
                 return;
             }
             _lastFilterSignature = signature;
 
-            Rows.Clear();
-            if (rows.Count == 0)
+            if (filtered.Count == 0)
             {
-                Rows.Add(new LogRow(
-                    TimeVietnam(DateTimeOffset.UtcNow),
-                    "…",
-                    LogRowKind.Info,
-                    "No activity yet.",
-                    ""));
+                Rows.ReplaceAll(new[]
+                {
+                    new LogRow(
+                        TimeVietnam(DateTimeOffset.UtcNow),
+                        "…",
+                        LogRowKind.Info,
+                        "No activity yet.",
+                        "")
+                });
             }
             else
             {
-                foreach (var row in rows)
+                var rows = new List<LogRow>(filtered.Count);
+                foreach (var item in filtered)
                 {
-                    Rows.Add(row);
+                    rows.Add(ToRow(item));
                 }
+                Rows.ReplaceAll(rows);
                 if (isUserAction || _isFirstLoad)
                 {
-                    TimelineList.ScrollIntoView(rows[rows.Count - 1]);
+                    TimelineList.ScrollIntoView(rows[^1]);
                 }
             }
 
@@ -217,13 +237,7 @@ namespace RuApp.Views
         private void OnRowClicked(object sender, ItemClickEventArgs e)
         {
             if (e.ClickedItem is not LogRow row) return;
-
-            int index = Rows.IndexOf(row);
-            if (index < 0) return;
-
             row.IsExpanded = !row.IsExpanded;
-            Rows.RemoveAt(index);
-            Rows.Insert(index, row);
         }
 
         private async void OnClearClicked(object sender, RoutedEventArgs e)
@@ -288,7 +302,7 @@ namespace RuApp.Views
         Info,
     }
 
-    public sealed class LogRow
+    public sealed class LogRow : INotifyPropertyChanged
     {
         // Rows paint from the theme palette; any other recorded type is an Info row.
         private static SolidColorBrush Brush(string key) =>
@@ -300,7 +314,20 @@ namespace RuApp.Views
         public string Detail { get; }
         public SolidColorBrush DotBrush { get; }
         public SolidColorBrush LabelBrush { get; }
-        public bool IsExpanded { get; set; }
+
+        private bool _isExpanded;
+        public bool IsExpanded
+        {
+            get => _isExpanded;
+            set
+            {
+                if (_isExpanded != value)
+                {
+                    _isExpanded = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
 
         public LogRow(string time, string badge, LogRowKind kind, string content, string detail)
         {
@@ -314,6 +341,12 @@ namespace RuApp.Views
                 _ => Brush("RuMutedBrush"),
             };
             LabelBrush = DotBrush;
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
     }
 }

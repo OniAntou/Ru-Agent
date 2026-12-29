@@ -21,6 +21,7 @@ namespace RuApp.Views
         private const double MessageRailJumpInset = 12;
 
         private bool _messageRailRefreshQueued;
+        private bool _messageRailViewportQueued;
         private bool _messageRailLayoutWired;
         private ScrollViewer? _messageRailScroller;
 
@@ -115,9 +116,20 @@ namespace RuApp.Views
 
         private void OnMessageRailLayoutUpdated(object? sender, object e)
         {
-            if (_scrollingDisposed || !_messageRailLayoutWired || MessageRail.Visibility != Visibility.Visible) return;
-            EnsureMessageRailScrollWired();
-            UpdateMessageRailCurrent();
+            if (_scrollingDisposed || !_messageRailLayoutWired || _messageRailViewportQueued
+                || MessageRail.Visibility != Visibility.Visible) return;
+            _messageRailViewportQueued = true;
+            if (!DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+                {
+                    _messageRailViewportQueued = false;
+                    if (_scrollingDisposed || !_messageRailLayoutWired
+                        || MessageRail.Visibility != Visibility.Visible) return;
+                    EnsureMessageRailScrollWired();
+                    UpdateMessageRailCurrent();
+                }))
+            {
+                _messageRailViewportQueued = false;
+            }
         }
 
         private void UpdateMessageRailCurrent()

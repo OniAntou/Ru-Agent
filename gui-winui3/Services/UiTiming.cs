@@ -75,6 +75,13 @@ public static class UiTiming
     public const double ReplyTextArrivalMilliseconds = 80;
 
 
+    private static readonly object AnimationsGate = new();
+    private static Windows.UI.ViewManagement.UISettings? _uiSettings;
+    private static bool _animationsEnabled = true;
+    private static bool _animationsInitialized;
+    private static bool _animationsEventWired;
+    private static long _animationsCheckedTick;
+
     /// <summary>
     /// Mirrors the OS "show animations" setting (Settings -&gt; Accessibility -&gt;
     /// Visual effects). Decorative loops (welcome art, Nebula sky, pulses)
@@ -84,13 +91,56 @@ public static class UiTiming
     {
         get
         {
-            try
+            if (_animationsInitialized && _animationsEventWired)
             {
-                return new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+                return Volatile.Read(ref _animationsEnabled);
             }
-            catch
+
+            long now = Environment.TickCount64;
+            if (_animationsInitialized && now - Volatile.Read(ref _animationsCheckedTick) < 1000)
             {
-                return true;
+                return Volatile.Read(ref _animationsEnabled);
+            }
+
+            lock (AnimationsGate)
+            {
+                try
+                {
+                    if (_uiSettings is null)
+                    {
+                        _uiSettings = new Windows.UI.ViewManagement.UISettings();
+                        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+                        {
+                            _uiSettings.AnimationsEnabledChanged += (_, _) =>
+                            {
+                                try
+                                {
+                                    if (_uiSettings is { } settings)
+                                    {
+                                        Volatile.Write(ref _animationsEnabled, settings.AnimationsEnabled);
+                                    }
+                                }
+                                catch
+                                {
+                                    // Keep the last known preference if the WinRT query fails.
+                                }
+                            };
+                            _animationsEventWired = true;
+                        }
+                    }
+
+                    Volatile.Write(ref _animationsEnabled, _uiSettings.AnimationsEnabled);
+                    Volatile.Write(ref _animationsCheckedTick, now);
+                    _animationsInitialized = true;
+                }
+                catch
+                {
+                    Volatile.Write(ref _animationsEnabled, true);
+                    Volatile.Write(ref _animationsCheckedTick, now);
+                    _animationsInitialized = true;
+                }
+
+                return Volatile.Read(ref _animationsEnabled);
             }
         }
     }

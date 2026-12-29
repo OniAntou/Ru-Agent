@@ -18,6 +18,7 @@ namespace RuApp
         private Windows.Graphics.RectInt32? _navigationSidebarRegion;
         private Windows.Graphics.RectInt32? _titleBarHistoryRegion;
         private bool _titleBarRegionRefused;
+        private bool _titleBarRegionQueued;
 
         /// <summary>
         /// Back and forward start this far inside the toggle's slot. Each slot has an empty
@@ -34,16 +35,25 @@ namespace RuApp
 
             AppTitleBar.Loaded += (_, _) => UpdateTitleBarToggleLayout();
             AppTitleBar.SizeChanged += (_, _) => UpdateTitleBarToggleLayout();
-            // Position-only layout changes need a fresh hit region; cache physical
-            // bounds so unrelated chat layout does not re-register the region.
-            AppTitleBar.LayoutUpdated += OnTitleBarLayoutUpdated;
+            NavigationSidebarToggleButton.SizeChanged += (_, _) => QueueSidePanelToggleRegion();
+            TitleBarHistory.SizeChanged += (_, _) => QueueSidePanelToggleRegion();
+            TitleBarActions.SizeChanged += (_, _) => QueueSidePanelToggleRegion();
             Activated += OnWindowActivatedForSidePanelToggle;
         }
 
-        private void OnTitleBarLayoutUpdated(object? sender, object e)
+        private void QueueSidePanelToggleRegion()
         {
-            if (_closed || AppTitleBar?.XamlRoot is not { } root) return;
-            ApplySidePanelToggleRegion(root.RasterizationScale);
+            if (_closed || _titleBarRegionQueued) return;
+            _titleBarRegionQueued = true;
+            if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                {
+                    _titleBarRegionQueued = false;
+                    if (_closed || AppTitleBar?.XamlRoot is not { } root) return;
+                    ApplySidePanelToggleRegion(root.RasterizationScale);
+                }))
+            {
+                _titleBarRegionQueued = false;
+            }
         }
 
         private void UpdateTitleBarToggleLayout()

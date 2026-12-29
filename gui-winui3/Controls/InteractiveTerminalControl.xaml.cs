@@ -28,6 +28,9 @@ namespace RuApp.Controls
         private const string TerminalPageUrl = TerminalOrigin + "terminal.html";
         private const int MaxLinkChars = 2048;
         private const int MaxTerminalDimension = 1000;
+        private const int MaxOutputBatchBytes = 64 * 1024;
+        private static readonly TimeSpan OutputFlushInterval = TimeSpan.FromMilliseconds(16);
+        private static readonly TimeSpan FitDebounceInterval = TimeSpan.FromMilliseconds(60);
         private const string ShellCommandLine = "powershell.exe -NoLogo";
         private const short DefaultColumns = 80;
         private const short DefaultRows = 24;
@@ -40,13 +43,29 @@ namespace RuApp.Controls
         private bool _shutdown;
         private bool _focusRequested;
         private readonly UiRequestLifetime _callbacks = new();
+        private readonly object _outputGate = new();
+        private readonly MemoryStream _outputBuffer = new();
+        private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _outputFlushTimer;
+        private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _fitDebounceTimer;
+        private bool _outputFlushArmed;
+        private long _outputFlushVersion;
         private Action<byte[]>? _outputHandler;
         private Action? _exitHandler;
 
         public InteractiveTerminalControl()
         {
             InitializeComponent();
-            TerminalWebView.SizeChanged += (_, _) => PostFit();
+            _outputFlushTimer = DispatcherQueue.CreateTimer();
+            _outputFlushTimer.Interval = OutputFlushInterval;
+            _outputFlushTimer.IsRepeating = false;
+            _outputFlushTimer.Tick += (_, _) => FlushOutputBuffer();
+
+            _fitDebounceTimer = DispatcherQueue.CreateTimer();
+            _fitDebounceTimer.Interval = FitDebounceInterval;
+            _fitDebounceTimer.IsRepeating = false;
+            _fitDebounceTimer.Tick += (_, _) => PostFit();
+
+            TerminalWebView.SizeChanged += (_, _) => ScheduleFit();
             ActualThemeChanged += (_, _) => PostTheme();
         }
 
@@ -237,9 +256,10 @@ namespace RuApp.Controls
             {
                 _session = ConPtyTerminalSession.Start(_workingDirectory, ShellCommandLine, DefaultColumns, DefaultRows);
                 var version = _callbacks.Replace();
-                _outputHandler = chunk => EnqueueOwned(version, () => PostData(chunk));
+                _outputHandler = chunk => BufferOutput(version, chunk);
                 _exitHandler = () => EnqueueOwned(version, () =>
                 {
+                    FlushOutputBuffer();
                     PostData(Encoding.UTF8.GetBytes("\r\n[shell exited]\r\n"));
                     StopSession();
                 });
@@ -252,6 +272,83 @@ namespace RuApp.Controls
             }
         }
 
+        private void BufferOutput(long version, byte[] chunk)
+        {
+            if (chunk.Length == 0) return;
+            bool shouldArm = false;
+            lock (_outputGate)
+            {
+                _outputBuffer.Write(chunk, 0, chunk.Length);
+                if (!_outputFlushArmed)
+                {
+                    _outputFlushArmed = true;
+                    _outputFlushVersion = version;
+                    shouldArm = true;
+                }
+            }
+
+            if (shouldArm)
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (_shutdown) return;
+                    _outputFlushTimer.Start();
+                });
+            }
+        }
+
+        private void FlushOutputBuffer()
+        {
+            byte[] batch;
+            bool hasMore;
+            long version;
+            lock (_outputGate)
+            {
+                version = _outputFlushVersion;
+                int available = (int)_outputBuffer.Length;
+                if (available == 0)
+                {
+                    _outputFlushArmed = false;
+                    return;
+                }
+
+                int take = Math.Min(available, MaxOutputBatchBytes);
+                batch = new byte[take];
+                var buffer = _outputBuffer.GetBuffer();
+                Buffer.BlockCopy(buffer, 0, batch, 0, take);
+                if (take < available)
+                {
+                    int remaining = available - take;
+                    Buffer.BlockCopy(buffer, take, buffer, 0, remaining);
+                    _outputBuffer.SetLength(remaining);
+                    hasMore = true;
+                }
+                else
+                {
+                    _outputBuffer.SetLength(0);
+                    hasMore = false;
+                    _outputFlushArmed = false;
+                }
+            }
+
+            if (_callbacks.Owns(version))
+            {
+                PostData(batch);
+            }
+
+            if (hasMore && !_shutdown)
+            {
+                _outputFlushTimer.Start();
+            }
+        }
+
+        private void ScheduleFit()
+        {
+            if (!_isWebReady || _shutdown) return;
+            _fitDebounceTimer.Stop();
+            _fitDebounceTimer.Start();
+        }
+
         private void EnqueueOwned(long version, Action apply)
         {
             var owned = _callbacks.Bind(version, apply);
@@ -261,6 +358,13 @@ namespace RuApp.Controls
         private void StopSession()
         {
             _callbacks.Replace();
+            _outputFlushTimer.Stop();
+            _fitDebounceTimer.Stop();
+            lock (_outputGate)
+            {
+                _outputBuffer.SetLength(0);
+                _outputFlushArmed = false;
+            }
             var session = _session;
             _session = null;
             if (session is null)

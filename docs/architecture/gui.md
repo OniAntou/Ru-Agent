@@ -691,6 +691,15 @@ owns the clipped viewport and lifecycle: leaving the title, recycling/unloading 
 row, turning off Windows animations or closing the window stops the storyboard and
 timer, resets the ellipsis, restores the tooltip and releases the session
 subscription. Reduced motion keeps the static ellipsis and tooltip.
+The sidebar clock is a compact relative age, never an absolute date or clock time:
+`just now` under a minute, then `30m`, `1h`, `1d`, and total days past a year
+(`365d`, `1305d`). It measures from `updated_at`, the session's last update from
+user or agent activity (AI title writes deliberately do not bump it), rather than
+`last_agent_activity_at`; rows without an updated timestamp fall back to last agent
+activity. The three-second sessions poll calls `Sidebar.RefreshDisplayTimes()`,
+which asks each row to raise `DisplayTimeText` only when its label moves to another
+unit, so ages tick in place without rebuilding the list. The `@session` context line
+formats its age through the same `SessionTimeFormatter.Format`.
 List rows are named for UI Automation by their data object's `ToString()`: a session
 reads as its title, sidebar headings as their label, and a transcript message as the
 speaker plus at most 120 characters of its text. These strings are accessibility

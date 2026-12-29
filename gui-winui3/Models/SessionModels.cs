@@ -106,11 +106,16 @@ namespace RuApp.Models
             }
         }
 
+        /// <summary>
+        /// Timestamp behind the sidebar's relative age: when the session was last
+        /// updated (a user prompt, reply or rewind). AI title writes do not bump it;
+        /// older rows without an updated timestamp fall back to last agent activity.
+        /// </summary>
         [JsonIgnore]
-        public string DisplayTime => string.IsNullOrEmpty(LastAgentActivityAt) ? UpdatedAt : LastAgentActivityAt;
+        public string DisplayTime => !string.IsNullOrEmpty(UpdatedAt) ? UpdatedAt : LastAgentActivityAt ?? string.Empty;
 
         /// <summary>
-        /// The sidebar's time label, formatted for display.
+        /// The sidebar's compact relative age label.
         /// </summary>
         /// <remarks>
         /// The formatting lives here rather than in a value converter because the
@@ -122,6 +127,21 @@ namespace RuApp.Models
         /// </remarks>
         [JsonIgnore]
         public string DisplayTimeText => Services.SessionTimeFormatter.Format(DisplayTime, DateTimeOffset.UtcNow);
+
+        private string? _lastObservedDisplayTimeText;
+
+        /// <summary>
+        /// Re-evaluates the relative age and raises <see cref="DisplayTimeText"/> only
+        /// when the label moved to another unit. The sidebar poll calls this so idle
+        /// rows tick from 30m to 31m or 23h to 1d without being rebuilt.
+        /// </summary>
+        internal void RefreshDisplayTimeText(DateTimeOffset now)
+        {
+            var text = Services.SessionTimeFormatter.Format(DisplayTime, now);
+            if (string.Equals(text, _lastObservedDisplayTimeText, StringComparison.Ordinal)) return;
+            _lastObservedDisplayTimeText = text;
+            PropertyChanged?.Invoke(this, new(nameof(DisplayTimeText)));
+        }
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -168,6 +188,7 @@ namespace RuApp.Models
             }
             if (property is nameof(UpdatedAt) or nameof(LastAgentActivityAt))
             {
+                _lastObservedDisplayTimeText = DisplayTimeText;
                 PropertyChanged?.Invoke(this, new(nameof(DisplayTime)));
                 PropertyChanged?.Invoke(this, new(nameof(DisplayTimeText)));
             }

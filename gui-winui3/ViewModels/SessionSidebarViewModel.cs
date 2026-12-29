@@ -377,6 +377,16 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
         Rendered?.Invoke();
     }
 
+    /// <summary>Refreshes the compact age labels in place without rebuilding rows.</summary>
+    internal void RefreshDisplayTimes()
+    {
+        var now = DateTimeOffset.UtcNow;
+        foreach (var session in Sessions)
+        {
+            session.RefreshDisplayTimeText(now);
+        }
+    }
+
     private static string RowKey(object row) => row switch
     {
         SessionInfo session => "session:" + session.Id,

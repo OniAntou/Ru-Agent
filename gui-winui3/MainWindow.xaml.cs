@@ -393,7 +393,11 @@ namespace RuApp
                 await _startup.RunAsync(_ => Shell.RefreshHealthAsync());
 
                 _sessionsTimer = new DispatcherTimer { Interval = Services.UiTiming.SessionsPoll };
-                _sessionsTimer.Tick += async (_, __) => await Shell.PollAsync(() => Sidebar.RefreshAsync());
+                _sessionsTimer.Tick += async (_, __) =>
+                {
+                    Sidebar.RefreshDisplayTimes();
+                    await Shell.PollAsync(() => Sidebar.RefreshAsync());
+                };
                 _sessionsTimer.Start();
 
                 if (_composition.IsHarness && WelcomeOverlay != null && !WelcomeOverlay.IsDismissed)

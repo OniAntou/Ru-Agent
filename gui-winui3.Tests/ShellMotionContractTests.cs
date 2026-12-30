@@ -200,7 +200,10 @@ public sealed class ShellMotionContractTests
     {
         var code = GuiSource.ViewText("MainWindow");
 
-        foreach (var member in new[] { "SetupNavHover", "SetActiveNav" })
+        // The button template owns nav hover; a second code-behind fill made it blink.
+        Assert.DoesNotContain("SetupNavHover", code, StringComparison.Ordinal);
+
+        foreach (var member in new[] { "SetActiveNav" })
         {
             var body = GuiSource.MethodBody(code, member);
             Assert.Contains("UiMotion.FadeBrush", body, StringComparison.Ordinal);

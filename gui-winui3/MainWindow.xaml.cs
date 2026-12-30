@@ -130,7 +130,6 @@ namespace RuApp
 
                 ApplyTheme(Shell.Theme);
                 InitializeAppearance();
-                InitializeSidebarHoverEffects();
                 InitializeSidePanelToggle();
                 InitializeNotifications();
             }
@@ -421,33 +420,6 @@ namespace RuApp
         }
 
         private Button? _activeNavButton;
-
-        private void InitializeSidebarHoverEffects()
-        {
-            SetupNavHover(NavChat);
-            SetupNavHover(NavCustomize);
-            SetupNavHover(NavSettings);
-        }
-
-        private void SetupNavHover(Button btn)
-        {
-            btn.PointerEntered += (s, e) =>
-            {
-                if (btn != _activeNavButton && (btn != NavSettings || !Shell.IsSettingsOpen))
-                {
-                    Services.UiMotion.FadeBrush(btn, Control.BackgroundProperty, (Brush)Application.Current.Resources["RuCanvasBrush"]);
-                    Services.UiMotion.FadeBrush(btn, Control.ForegroundProperty, (Brush)Application.Current.Resources["RuInkBrush"]);
-                }
-            };
-            btn.PointerExited += (s, e) =>
-            {
-                if (btn != _activeNavButton && (btn != NavSettings || !Shell.IsSettingsOpen))
-                {
-                    Services.UiMotion.FadeBrush(btn, Control.BackgroundProperty, null);
-                    Services.UiMotion.FadeBrush(btn, Control.ForegroundProperty, (Brush)Application.Current.Resources["RuMutedBrush"]);
-                }
-            };
-        }
 
         /// <summary>
         /// A nav fade leaves its own copy of a colour on the button, which would keep the

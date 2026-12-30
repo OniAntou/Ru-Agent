@@ -26,7 +26,11 @@ public sealed class TitleBarHistoryContractTests
         var text = style.ToString();
         Assert.Contains("Plate.Background", text, StringComparison.Ordinal);
         Assert.Contains("Ring.Opacity", text, StringComparison.Ordinal);
-        Assert.Contains("BrushTransition", text, StringComparison.Ordinal);
+        Assert.Contains("DoubleAnimation", text, StringComparison.Ordinal);
+        // Fading a brush from Transparent passes through pale white and reads as a blink.
+        Assert.DoesNotContain("BrushTransition", text, StringComparison.Ordinal);
+        // An implicit OpacityTransition here shipped with a crash on hover.
+        Assert.DoesNotContain("OpacityTransition", text, StringComparison.Ordinal);
         Assert.Contains(
             style.Descendants(),
             element => element.Name.LocalName == "Setter"

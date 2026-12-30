@@ -42,7 +42,7 @@ public static class RuThemePalettes
     public static readonly ThemePalette StudioLight = new(
         C(0xFF, 0xFF, 0xFF), C(0xE2, 0xE2, 0xE2), C(0xF5, 0xF5, 0xF5),
         C(0x0F, 0x17, 0x2A), C(0x58, 0x65, 0x79), C(0xCC, 0xCC, 0xCC),
-        C(0x1E, 0x29, 0x3B), C(0xDE, 0xDE, 0xDE), C(0x33, 0x41, 0x55), C(0x0B, 0x12, 0x20),
+        C(0x1E, 0x29, 0x3B), C(0xD4, 0xD4, 0xD4), C(0x33, 0x41, 0x55), C(0x0B, 0x12, 0x20),
         C(0x04, 0x78, 0x57), C(0x9A, 0x5B, 0x00), C(0xB9, 0x1C, 0x1C),
         C(0x07, 0x59, 0x85), C(0x7E, 0x22, 0xCE), C(0xBE, 0x12, 0x3C),
         C(0x1E, 0x29, 0x3B), C(0x33, 0x41, 0x55), C(0x47, 0x55, 0x69),
@@ -83,6 +83,12 @@ public static class RuThemePalettes
         UiTheme.Nebula => NebulaNight,
         _ => StudioLight,
     };
+
+    private static Windows.UI.Color Mix(Windows.UI.Color from, Windows.UI.Color to, double amount)
+    {
+        byte Step(byte a, byte b) => (byte)Math.Round(a + (b - a) * amount);
+        return C(Step(from.R, to.R), Step(from.G, to.G), Step(from.B, to.B));
+    }
 
     private static ResourceDictionary? _controlResources;
 
@@ -131,7 +137,13 @@ public static class RuThemePalettes
         }
 
         var controls = ControlTheme(BaseKey(theme));
-        var hover = theme == UiTheme.Dark ? p.Surface : p.Canvas;
+        // Light controls sit on the canvas itself, so their hover is a step toward ink.
+        var hover = theme switch
+        {
+            UiTheme.Dark => p.Surface,
+            UiTheme.Light => Mix(p.Canvas, p.Ink, 0.09),
+            _ => p.Canvas,
+        };
         SetColor(dict, "RuCanvasColor", p.Canvas);
         SetColor(dict, "RuSidebarColor", p.Sidebar);
         SetColor(dict, "RuSurfaceColor", p.Surface);

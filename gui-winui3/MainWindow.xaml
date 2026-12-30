@@ -74,11 +74,14 @@
                                         <VisualStateGroup x:Name="CommonStates">
                                             <VisualState x:Name="Normal" />
                                             <VisualState x:Name="PointerOver">
-                                                <VisualState.Setters>
-                                                    <Setter Target="Plate.Background" Value="{StaticResource RuAccentSoftBrush}" />
-                                                </VisualState.Setters>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="Plate" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12" />
+                                                </Storyboard>
                                             </VisualState>
                                             <VisualState x:Name="Pressed">
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="Plate" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                                                </Storyboard>
                                                 <VisualState.Setters>
                                                     <Setter Target="Plate.Background" Value="{StaticResource RuLineBrush}" />
                                                 </VisualState.Setters>
@@ -99,12 +102,10 @@
                                             </VisualState>
                                         </VisualStateGroup>
                                     </VisualStateManager.VisualStateGroups>
-                                    <!-- The hover fill is an inset rounded plate, not the whole 46x32 slot. -->
-                                    <Border x:Name="Plate" Margin="2" CornerRadius="6" Background="Transparent">
-                                        <Border.BackgroundTransition>
-                                            <BrushTransition Duration="0:0:0.12" />
-                                        </Border.BackgroundTransition>
-                                    </Border>
+                                    <!-- The hover fill is an inset rounded plate, not the whole 46x32 slot. It fades by
+                                         opacity: a brush fade from Transparent (white at zero alpha) flashes. -->
+                                    <Border x:Name="Plate" Margin="2" CornerRadius="6" Opacity="0"
+                                            Background="{StaticResource RuAccentSoftBrush}" />
                                     <Border x:Name="Ring" Margin="2" CornerRadius="6" Opacity="0"
                                             BorderThickness="1" BorderBrush="{StaticResource RuAccentBrush}"
                                             IsHitTestVisible="False" />

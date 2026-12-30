@@ -425,8 +425,7 @@ public sealed class AgentSessionUiSourceContractTests
         // Same deal for the secondary New Chat CTA: the template owns hover,
         // so the sidebar hover setup must not touch it either.
         var shellCode = GuiSource.ViewText("MainWindow");
-        var sidebarHover = GuiSource.MethodBody(shellCode, "InitializeSidebarHoverEffects");
-        Assert.DoesNotContain("NavNewChat", sidebarHover, StringComparison.Ordinal);
+        Assert.DoesNotContain("NavNewChat.PointerEntered", shellCode, StringComparison.Ordinal);
     }
 
     [Fact]

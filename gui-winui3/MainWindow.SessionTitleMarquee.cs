@@ -85,8 +85,26 @@ public sealed partial class MainWindow
     {
         if (sender is not Grid viewport) return;
         UpdateSessionTitleClip(viewport);
-        if (_sessionTitleMarquees.TryGetValue(viewport, out var state) && state.PointerInside)
+        bool tracked = _sessionTitleMarquees.TryGetValue(viewport, out var state);
+        if (FindSessionTitle(viewport) is { } title && state?.IsScrolling != true)
+            FitSessionTitleToSlot(viewport, title);
+        if (tracked && state!.PointerInside)
             RefreshSessionTitleMarqueeLayout(state);
+    }
+
+    // A Canvas reports no desired size, so it takes its height from the title to stay centred.
+    private void SessionTitleText_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is TextBlock { Parent: Canvas track }) track.Height = e.NewSize.Height;
+    }
+
+    private static TextBlock? FindSessionTitle(Grid viewport) =>
+        viewport.Children.OfType<Canvas>().FirstOrDefault()?.Children.OfType<TextBlock>().FirstOrDefault();
+
+    // A Canvas offers its child unlimited width; the ellipsis at rest needs the slot's width.
+    private static void FitSessionTitleToSlot(Grid viewport, TextBlock title)
+    {
+        if (viewport.ActualWidth > 0) title.MaxWidth = viewport.ActualWidth;
     }
 
     private void SessionTitle_PointerEntered(object sender, PointerRoutedEventArgs e)
@@ -112,7 +130,7 @@ public sealed partial class MainWindow
     {
         DetachSessionTitleMarquee(viewport);
         if (_closed) return;
-        if (viewport.Children.OfType<TextBlock>().FirstOrDefault() is not { } title) return;
+        if (FindSessionTitle(viewport) is not { } title) return;
 
         // The row is the first Grid ancestor: its tooltip is silenced while the title
         // scrolls, so the tooltip cannot pop over the moving text and repeat it.
@@ -126,6 +144,7 @@ public sealed partial class MainWindow
         _sessionTitleMarquees[viewport] = state;
         BindSessionTitleMarqueeSession(state, viewport.DataContext as SessionInfo);
         UpdateSessionTitleClip(viewport);
+        FitSessionTitleToSlot(viewport, title);
     }
 
     private void DetachSessionTitleMarquee(Grid viewport)
@@ -299,8 +318,7 @@ public sealed partial class MainWindow
         UpdateSessionTitleClip(state.Viewport);
         SetSessionTitleTooltipSuppressed(state, true);
         state.Title.TextTrimming = TextTrimming.None;
-        state.Title.HorizontalAlignment = HorizontalAlignment.Left;
-        state.Title.Width = state.TitleWidth;
+        state.Title.ClearValue(FrameworkElement.MaxWidthProperty);
         state.Transform ??= new TranslateTransform();
         state.Transform.X = 0;
         state.Title.RenderTransform = state.Transform;
@@ -345,8 +363,7 @@ public sealed partial class MainWindow
             state.Title.RenderTransform = null;
         }
         state.Title.TextTrimming = TextTrimming.CharacterEllipsis;
-        state.Title.HorizontalAlignment = HorizontalAlignment.Stretch;
-        state.Title.ClearValue(FrameworkElement.WidthProperty);
+        FitSessionTitleToSlot(state.Viewport, state.Title);
         SetSessionTitleTooltipSuppressed(state, false);
     }
 

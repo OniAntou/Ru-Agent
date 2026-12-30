@@ -233,11 +233,15 @@
                       SizeChanged="SessionTitleViewport_SizeChanged"
                       Loaded="SessionTitleViewport_Loaded" Unloaded="SessionTitleViewport_Unloaded"
                       DataContextChanged="SessionTitleViewport_DataContextChanged">
-                    <TextBlock x:Name="SessionTitleText" Text="{x:Bind Title, Mode=OneWay}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuInkBrush}"
-                               Loaded="OnSessionTitleLoaded" Unloaded="OnSessionTitleUnloaded" DataContextChanged="OnSessionTitleDataContextChanged"
-                               AutomationProperties.ItemStatus="{x:Bind AgentStatusText, Mode=OneWay}"
-                               TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center"/>
+                    <!-- A Canvas never layout-clips its child. In a Grid the overflow is cut before
+                         RenderTransform applies, so the tail would never slide into view. -->
+                    <Canvas VerticalAlignment="Center">
+                        <TextBlock x:Name="SessionTitleText" Text="{x:Bind Title, Mode=OneWay}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuInkBrush}"
+                                   Loaded="OnSessionTitleLoaded" Unloaded="OnSessionTitleUnloaded" DataContextChanged="OnSessionTitleDataContextChanged"
+                                   AutomationProperties.ItemStatus="{x:Bind AgentStatusText, Mode=OneWay}"
+                                   TextTrimming="CharacterEllipsis"
+                                   SizeChanged="SessionTitleText_SizeChanged"/>
+                    </Canvas>
                 </Grid>
                 <!-- A run paused on the user (approval, question, folder trust) gets a
                      static warning dot: it is not working, so it never wears the running

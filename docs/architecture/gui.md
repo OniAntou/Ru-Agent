@@ -687,7 +687,9 @@ title is armed or scrolling so it cannot cover the text (it returns when the hov
 ends or the title fits). A periodic sidebar render leaves an unchanged marquee
 running instead of restarting it.
 `SessionTitleMarqueePlan` owns the timing and `MainWindow.SessionTitleMarquee.cs`
-owns the clipped viewport and lifecycle: leaving the title, recycling/unloading the
+owns the clipped viewport and lifecycle. The title sits in a `Canvas` inside that
+viewport: a `Grid` would layout-clip the overflow before the slide transform, so
+the tail would never show; `MaxWidth` supplies the ellipsis at rest. Lifecycle: leaving the title, recycling/unloading the
 row, turning off Windows animations or closing the window stops the storyboard and
 timer, resets the ellipsis, restores the tooltip and releases the session
 subscription. Reduced motion keeps the static ellipsis and tooltip.

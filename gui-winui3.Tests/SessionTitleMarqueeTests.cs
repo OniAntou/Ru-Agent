@@ -78,7 +78,9 @@ public sealed class SessionTitleMarqueeTests
         var title = GuiSource.Require(document, "SessionTitleText");
 
         Assert.Equal("Grid", viewport.Name.LocalName);
-        Assert.Same(viewport, title.Parent);
+        // Only a Canvas parent leaves the overflowing text unclipped while it slides.
+        Assert.Equal("Canvas", title.Parent!.Name.LocalName);
+        Assert.Same(viewport, title.Parent.Parent);
         Assert.Equal("0", GuiSource.AttributeValue(viewport, "Column"));
         Assert.Equal("0,0,6,0", GuiSource.AttributeValue(viewport, "Margin"));
         Assert.Equal("Transparent", GuiSource.AttributeValue(viewport, "Background"));
@@ -146,12 +148,13 @@ public sealed class SessionTitleMarqueeTests
         Assert.Contains("DoubleAnimationUsingKeyFrames", play, StringComparison.Ordinal);
         Assert.Contains("RepeatBehavior.Forever", play, StringComparison.Ordinal);
         Assert.Contains("TextTrimming.None", play, StringComparison.Ordinal);
+        Assert.Contains("ClearValue(FrameworkElement.MaxWidthProperty)", play, StringComparison.Ordinal);
         Assert.Contains("storyboard.Begin()", play, StringComparison.Ordinal);
 
         var stop = GuiSource.MethodBody(code, "StopSessionTitleMarquee");
         Assert.Contains("Storyboard?.Stop()", stop, StringComparison.Ordinal);
         Assert.Contains("TextTrimming.CharacterEllipsis", stop, StringComparison.Ordinal);
-        Assert.Contains("ClearValue(FrameworkElement.WidthProperty)", stop, StringComparison.Ordinal);
+        Assert.Contains("FitSessionTitleToSlot", stop, StringComparison.Ordinal);
         Assert.Contains("SetSessionTitleTooltipSuppressed(state, false)", stop, StringComparison.Ordinal);
 
         var clip = GuiSource.MethodBody(code, "UpdateSessionTitleClip");

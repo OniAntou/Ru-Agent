@@ -384,10 +384,7 @@ Native drag previews, destination outlines, an insertion marker and short row
 transitions provide feedback. Hovering a collapsed group opens it after 450 ms;
 dragging near the list's top/bottom scrolls it. Cancellation clears the preview
 state, and custom motion follows Windows' animation setting. Keyboard navigation,
-visual drag feedback and smoothness remain native UI acceptance checks. The right-side
-details panel docks only beside a wide chat with conversation rows; below that width,
-or before the first message once a workspace is open, the title-bar toggle and Ctrl+J
-open it as an overlay for every tab, while approval, question and trust cards stay above it.
+visual drag feedback and smoothness remain native UI acceptance checks.
 Workspace `+` and New Chat create and open a session immediately. The sidebar
 shows `New Session` in the chosen workspace even before any messages exist;
 session polling preserves this temporary row. The first accepted chat uses the

@@ -38,6 +38,13 @@ public sealed partial class ChatView
         SidePanel.RevealChange(null);
     }
 
+    private bool IsTurnChangesOverlay() => _changesPanelExplicitlyOpened && RootGrid is not null
+        && HasConversationRows && RootGrid.ActualWidth < SidePanelMinRootWidth
+        && _sidePanelPolicy.GetMode(_activeSessionId) == AgentSidePanelMode.Panel
+        && _sidePanelPolicy.GetActiveTab(_activeSessionId) == SidePanelTabKind.Changes;
+
+    private bool IsSidePanelOverlay() => IsSubagentOverlay() || IsTurnChangesOverlay();
+
     /// <summary>
     /// The Changes tab asked to show every changed file: re-project the session
     /// without the bounded row cap. The default cap stays for every other refresh.

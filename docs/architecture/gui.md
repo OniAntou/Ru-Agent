@@ -1294,12 +1294,8 @@ the inline status counts the restored files and names the first one left unchang
 (`RewindFileReport`; [ADR 0059](../adr/0059-session-rewind-restores-files.md)). Synthetic rows cannot be rewind targets. Queued turns
 remain queued until the Host's acceptance callback, including pre-accept errors.
 The GUI right-side surface keeps its floating session summary and adjacent details
-panel. It docks only beside a chat with conversation rows and at least 1120 px of
-chat width; below that width, or before the first message once a workspace is open,
-the title-bar toggle and Ctrl+J show the same panel over the chat for every tab
-without replacing session mode, active tab or fullscreen selection. The overlay
-covers the chat and composer while approval, question and trust cards keep the
-higher layer. A tab menu opens or reopens every view. Changes joins
+panel; narrow windows temporarily hide it without replacing session mode, active
+tab or fullscreen selection. A tab menu opens or reopens every view. Changes joins
 replayed message activities with the live run by activity identity; unchanged diff
 rows retain expansion state. Visibility storyboards are owned and cancelled when
 superseded. Background tasks offer an explicit refresh action and refresh every two

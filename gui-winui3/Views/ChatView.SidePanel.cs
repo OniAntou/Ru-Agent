@@ -29,9 +29,6 @@ public sealed partial class ChatView
     private readonly SidePanelPreferenceStore _sidePanelWidthStore = new();
     private double _sidePanelWidth;
     private double _sidePanelReserveWidth;
-    // Whether the last painted surface covered the chat (overlay or fullscreen):
-    // its exit fade must not reserve docked space for a shape that had none.
-    private bool _sidePanelPaintedCovering;
 
     private void InitializeSidePanel()
     {
@@ -54,36 +51,18 @@ public sealed partial class ChatView
         SidePanel.WidthChanged += OnSidePanelWidthChanged;
         SidePanel.WidthCommitted += OnSidePanelWidthCommitted;
         SidePanel.SetPreviewOcclusion(() => ApprovalPanel.IsShown || QuestionPanel.IsShown || TrustPanel.IsShown);
-        // A prompt card shares the composer's prompt slot; when it appears or goes
-        // away the composer's layer against an overlay has to follow.
-        ApprovalHostGrid.SizeChanged += OnPromptHostSizeChanged;
         InitializeMainSubagentView();
     }
 
-    /// <summary>
-    /// Hides or restores the whole surface; the title-bar toggle's action. When the
-    /// chat cannot dock the surface (a narrow column or one with no rows yet), opening
-    /// shows the details panel over the chat instead of doing nothing, so every tab
-    /// stays reachable wherever a folder or conversation gives it something to show.
-    /// </summary>
+    /// <summary>Hides or restores the whole surface; the title-bar toggle's action.</summary>
     public void ToggleSidePanel()
     {
-        if (!HasSidePanelContent())
+        if (!CanShowSidePanel() && !_changesPanelExplicitlyOpened)
         {
             return;
         }
 
-        if (!CanShowSidePanel() && !IsSidePanelOverlay())
-        {
-            // Card and Hidden both have no shape to dock here: open the details panel
-            // as the overlay the user asked for, keeping the selected tab.
-            _sidePanelPolicy.ExpandToPanel(_activeSessionId);
-        }
-        else
-        {
-            _sidePanelPolicy.ToggleVisibility(_activeSessionId);
-        }
-
+        _sidePanelPolicy.ToggleVisibility(_activeSessionId);
         ApplySidePanelState();
     }
 
@@ -143,60 +122,8 @@ public sealed partial class ChatView
         }
     }
 
-    /// <summary>
-    /// The docked shape: a wide chat with conversation rows beside the surface. The
-    /// transcript, composer and approval card keep a comfortable column after the
-    /// surface reserves its space; below this width the surface floats as an overlay
-    /// instead, and the width threshold stays 1120px.
-    /// </summary>
     private bool CanShowSidePanel() =>
         RootGrid is not null && HasConversationRows && RootGrid.ActualWidth >= SidePanelMinRootWidth;
-
-    /// <summary>
-    /// Whether the surface has anything to open onto: a conversation to read changes,
-    /// tasks and subagents from, or an open folder for Files, Preview and Terminal.
-    /// An empty chat with no folder stays closed instead of opening an empty host.
-    /// </summary>
-    private bool HasSidePanelContent() =>
-        HasConversationRows || !string.IsNullOrWhiteSpace(_agentWorkspace) || _changesPanelExplicitlyOpened;
-
-    /// <summary>
-    /// The surface shows over the chat whenever it cannot dock beside it — a column
-    /// under <see cref="SidePanelMinRootWidth"/> or a chat with no rows yet — as long
-    /// as it has content. Every tab uses this one overlay shape, so Files, Tasks,
-    /// Terminal, Subagents, Changes and Preview all work there. A narrow window
-    /// suppresses presentation, not the user's selected mode, tab or fullscreen state.
-    /// </summary>
-    private bool IsSidePanelOverlay() =>
-        RootGrid is not null
-        && _sidePanelPolicy.GetMode(_activeSessionId) == AgentSidePanelMode.Panel
-        && !CanShowSidePanel()
-        && HasSidePanelContent();
-
-    /// <summary>
-    /// Whether the surface paints over the chat and composer: the overlay covers both,
-    /// and a fullscreen reader (Subagents, Preview, Changes) uses the same layer while
-    /// the composer keeps a docked card's shape.
-    /// </summary>
-    private bool DoesSidePanelCoverChat() =>
-        IsSidePanelOverlay() || (_sidePanelPolicy.GetMode(_activeSessionId) == AgentSidePanelMode.Panel
-            && _sidePanelPolicy.IsFullscreen(_activeSessionId)
-            && _sidePanelPolicy.GetActiveTab(_activeSessionId) is SidePanelTabKind.Subagents or SidePanelTabKind.Preview or SidePanelTabKind.Changes);
-
-    /// <summary>
-    /// The surface paints at ZIndex 10 above the chat and composer. A pending approval,
-    /// question or trust card lives in the composer's prompt slot; while one is showing
-    /// the composer is raised to the prompt layer (20) so the decision stays answerable
-    /// above an open overlay, and drops back beneath it when the prompt goes away.
-    /// </summary>
-    private void UpdateSidePanelPromptLayer(bool coversChat)
-    {
-        bool promptShowing = ApprovalPanel.IsShown || QuestionPanel.IsShown || TrustPanel.IsShown;
-        Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(InputContainer, coversChat && promptShowing ? 20 : 0);
-    }
-
-    private void OnPromptHostSizeChanged(object sender, SizeChangedEventArgs e) =>
-        UpdateSidePanelPromptLayer(DoesSidePanelCoverChat());
 
     /// <summary>The state the policy wants right now, re-checked after a fade-out.</summary>
     private bool IsSidePanelDesiredVisible() =>
@@ -254,26 +181,24 @@ public sealed partial class ChatView
         bool overlay = IsSidePanelOverlay();
         bool isVisible = (canShow || overlay) && mode != AgentSidePanelMode.Hidden;
         SidePanel.SetPreviewVisibility(isVisible);
-        bool coversChat = DoesSidePanelCoverChat();
-        bool fullscreen = _sidePanelPolicy.IsFullscreen(_activeSessionId) || overlay;
-        // Cover the composer; a pending prompt in the composer's slot is raised to
-        // the prompt layer (20) above this one by UpdateSidePanelPromptLayer.
-        Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(SidePanel, coversChat ? 10 : 0);
-        UpdateSidePanelPromptLayer(coversChat);
+        bool subagentReaderCoversChat = overlay || (mode == AgentSidePanelMode.Panel
+            && _sidePanelPolicy.GetActiveTab(_activeSessionId) is SidePanelTabKind.Subagents or SidePanelTabKind.Preview or SidePanelTabKind.Changes
+            && _sidePanelPolicy.IsFullscreen(_activeSessionId));
+        // Cover the composer while retaining the main approval/question overlay's priority (20).
+        Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(SidePanel, subagentReaderCoversChat ? 10 : 0);
         UpdateSubagentPeek();
         bool wasVisible = SidePanel.Visibility == Visibility.Visible;
         if (isVisible)
         {
             SidePanel.Visibility = Visibility.Visible;
-            _sidePanelPaintedCovering = overlay || fullscreen;
             SidePanel.ApplyState(
                 mode,
                 _sidePanelPolicy.GetOpenTabs(_activeSessionId),
                 _sidePanelPolicy.GetActiveTab(_activeSessionId),
-                fullscreen,
+                _sidePanelPolicy.IsFullscreen(_activeSessionId) || overlay,
                 _sidePanelWidth,
                 SidePanelMaximumWidth());
-            SidePanel.SetOverlay(overlay);
+            SidePanel.SetSubagentOverlay(overlay);
             if (!wasVisible)
             {
                 // The control's own entrance only covers a mode *change*, and a
@@ -298,22 +223,17 @@ public sealed partial class ChatView
             });
         }
 
-        // While the fade is in flight a docked surface keeps its reserve: the panel
-        // is still painted there, so releasing the space early would jump the column
-        // under it. A surface that was covering the chat (overlay or fullscreen) had
-        // no reserve, so its fade must not reserve docked space from the last mode.
+        // While the fade is in flight the reserve has to stay: the panel is still
+        // painted there, so releasing the space early would jump the column under
+        // it. The policy already reads Hidden, so the last rendered mode decides.
         _sidePanelReserveWidth = isVisible
             ? ReserveFor(mode)
-            : SidePanel.Visibility == Visibility.Visible && !_sidePanelPaintedCovering
-                ? ReserveFor(SidePanel.CurrentMode)
-                : 0;
+            : SidePanel.Visibility == Visibility.Visible ? ReserveFor(SidePanel.CurrentMode) : 0;
 
-        // The toggle opens the overlay too, so it follows what can actually be shown,
-        // not only the docked shape. The title bar, Ctrl+J and the palette read this.
-        bool canToggle = HasSidePanelContent();
-        MainWindow.Instance?.UpdateSidePanelToggleState(canToggle, !isVisible);
+        bool canToggle = canShow || _changesPanelExplicitlyOpened;
+        MainWindow.Instance?.UpdateSidePanelToggleState(canToggle, mode == AgentSidePanelMode.Hidden);
         SidePanelToggleButton.IsEnabled = canToggle;
-        string toggleLabel = isVisible ? "Hide side panel" : "Show side panel";
+        string toggleLabel = mode == AgentSidePanelMode.Hidden ? "Show side panel" : "Hide side panel";
         Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(SidePanelToggleButton, toggleLabel);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SidePanelToggleButton, toggleLabel);
         UpdateTaskRefreshTimer(isVisible);

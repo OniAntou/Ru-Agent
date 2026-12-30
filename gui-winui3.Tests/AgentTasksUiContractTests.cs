@@ -66,45 +66,22 @@ public sealed class AgentTasksUiContractTests
     }
 
     [Fact]
-    public void The_docked_surface_keeps_its_1120_threshold_while_narrow_and_empty_chats_use_the_overlay()
+    public void The_surface_only_shows_with_chat_content_in_a_wide_enough_window()
     {
-        // Docked layout still reserves its own space and needs a wide chat with rows:
-        // the transcript, composer and approval card keep a comfortable column.
+        // The surface reserves its own space and hides when the chat area is
+        // narrow or the chat is empty, so it can never cover the conversation.
         var code = GuiSource.ViewText("ChatView");
         string canShow = GuiSource.MethodBody(code, "CanShowSidePanel");
         // Empty means no conversation rows: a notice alone does not open the surface.
         Assert.Contains("HasConversationRows", canShow, StringComparison.Ordinal);
         Assert.Contains("SidePanelMinRootWidth", canShow, StringComparison.Ordinal);
-        Assert.Contains("private const double SidePanelMinRootWidth = 1120;", code, StringComparison.Ordinal);
-
-        // Below 1120px or before the first row the surface opens as an overlay for
-        // every tab once a conversation or a workspace gives it content to show.
-        string overlay = GuiSource.MethodBody(code, "IsSidePanelOverlay");
-        Assert.Contains("AgentSidePanelMode.Panel", overlay, StringComparison.Ordinal);
-        Assert.Contains("!CanShowSidePanel()", overlay, StringComparison.Ordinal);
-        Assert.Contains("HasSidePanelContent()", overlay, StringComparison.Ordinal);
-        string content = GuiSource.MethodBody(code, "HasSidePanelContent");
-        Assert.Contains("HasConversationRows", content, StringComparison.Ordinal);
-        Assert.Contains("_agentWorkspace", content, StringComparison.Ordinal);
-        Assert.Contains("_changesPanelExplicitlyOpened", content, StringComparison.Ordinal);
-        string toggle = GuiSource.MethodBody(code, "ToggleSidePanel");
-        Assert.Contains("HasSidePanelContent()", toggle, StringComparison.Ordinal);
-        Assert.Contains("ExpandToPanel", toggle, StringComparison.Ordinal);
-        Assert.Contains("ToggleVisibility", toggle, StringComparison.Ordinal);
-        Assert.DoesNotContain("if (!CanShowSidePanel() && !_changesPanelExplicitlyOpened)", toggle, StringComparison.Ordinal);
 
         string layout = GuiSource.MethodBody(code, "UpdateSidePanelLayout");
         Assert.Contains("AgentSidePanelMode.Hidden", layout, StringComparison.Ordinal);
         Assert.Contains("_sidePanelReserveWidth", layout, StringComparison.Ordinal);
-        Assert.Contains("bool canToggle = HasSidePanelContent();", layout, StringComparison.Ordinal);
-        Assert.Contains("UpdateSidePanelToggleState(canToggle, !isVisible)", layout, StringComparison.Ordinal);
-        Assert.Contains("string toggleLabel = isVisible ? \"Hide side panel\" : \"Show side panel\";", layout, StringComparison.Ordinal);
-        Assert.Contains("SidePanel.SetOverlay(overlay)", layout, StringComparison.Ordinal);
-        Assert.Contains("IsSidePanelOverlay()", GuiSource.MethodBody(code, "IsSidePanelDesiredVisible"), StringComparison.Ordinal);
 
         string reserve = GuiSource.MethodBody(code, "ReserveFor");
         Assert.Contains("EffectiveSidePanelReserve", reserve, StringComparison.Ordinal);
-        Assert.Contains("IsSidePanelOverlay()", reserve, StringComparison.Ordinal);
 
         // The reserve math lives in ApplyComposerWidth, which ApplyInputWidth
         // delegates the column-following widths to.

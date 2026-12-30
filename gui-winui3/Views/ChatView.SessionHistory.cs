@@ -1405,7 +1405,6 @@ namespace RuApp.Views
             ClearChangeNavigation();
             SidePanel.SubagentsChanged -= OnSubagentsChanged;
             SidePanel.ShowAllChangesRequested -= OnShowAllChangesRequested;
-            ApprovalHostGrid.SizeChanged -= OnPromptHostSizeChanged;
             DisposeMainSubagentView();
         SidePanel.DisposeSubagents();
             ModelSelection.PickerProjectionReady -= OnModelSelectionPickerReady;

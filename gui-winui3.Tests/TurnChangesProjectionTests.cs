@@ -211,13 +211,7 @@ public sealed class TurnChangesProjectionTests
         Assert.Contains("SidePanel.RevealChange(_focusedChangeActivityId)", open, StringComparison.Ordinal);
         Assert.Contains("ClearChangeNavigation", GuiSource.MethodBody(view, "ResetAgentState"), StringComparison.Ordinal);
         Assert.Contains("ClearChangeNavigation", GuiSource.MethodBody(view, "Dispose"), StringComparison.Ordinal);
-        // Changes now uses the same overlay as every tab whenever the chat cannot dock:
-        // narrow or empty chats open it over the conversation instead of only when a
-        // turn card explicitly asked for it.
-        string overlay = GuiSource.MethodBody(view, "IsSidePanelOverlay");
-        Assert.Contains("AgentSidePanelMode.Panel", overlay, StringComparison.Ordinal);
-        Assert.Contains("!CanShowSidePanel()", overlay, StringComparison.Ordinal);
-        Assert.Contains("HasSidePanelContent()", overlay, StringComparison.Ordinal);
+        Assert.Contains("IsTurnChangesOverlay()", GuiSource.MethodBody(view, "IsSidePanelOverlay"), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -30,6 +30,11 @@ public sealed partial class MainWindow
         SidebarDividerColumn.Width = new GridLength(_sidebarLayout.IsHidden ? 0 : SidebarResizer.Width);
         SidebarResizer.Visibility = NavigationSidebar.Visibility;
         SidebarResizer.SidebarWidth = _sidebarLayout.ExpandedWidth;
+        // The resizer column is the gap on the sidebar's side; every other edge keeps its own.
+        bool right = _appliedSidebarSide == AppearanceSidebarSide.Right;
+        ContentSurface.Margin = new Thickness(
+            _sidebarLayout.IsHidden || right ? 8 : 0, 0,
+            _sidebarLayout.IsHidden || !right ? 8 : 0, 8);
         string label = _sidebarLayout.IsHidden ? "Show workspace sidebar" : "Hide workspace sidebar";
         AutomationProperties.SetName(NavigationSidebarToggleButton, label);
         Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(NavigationSidebarToggleButton, label);
@@ -93,7 +98,7 @@ public sealed partial class MainWindow
     {
         UiMotion.SlideX(NavigationSidebar, x, animate);
         UiMotion.SlideX(SidebarResizer, x, animate);
-        UiMotion.SlideX(ContentFrame, x, animate);
+        UiMotion.SlideX(ContentSurface, x, animate);
     }
 
     private void OnSidebarWidthRequested(object? sender, double width) => SetSidebarWidth(width);

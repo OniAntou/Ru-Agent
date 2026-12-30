@@ -122,12 +122,9 @@ public sealed partial class MainWindow
         }
 
         Microsoft.UI.Xaml.Controls.Grid.SetColumn(NavigationSidebar, right ? 2 : 0);
-        Microsoft.UI.Xaml.Controls.Grid.SetColumn(ContentFrame, right ? 0 : 2);
-        // Mirror the markup's asymmetric radius (square on the window edge) instead of
-        // restating it, so the radius stays the one App.xaml/markup define.
-        var radius = NavigationSidebar.CornerRadius;
-        NavigationSidebar.CornerRadius = new CornerRadius(radius.TopRight, radius.TopLeft, radius.BottomLeft, radius.BottomRight);
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(ContentSurface, right ? 0 : 2);
         SidebarResizer.IsOnRight = right;
+        ApplySidebarLayout();
     }
 
     /// <summary>

@@ -13,7 +13,7 @@
             <!-- Studio Minimalist palette (Clean Light & Graphite Dark) -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <Color x:Key="RuCanvasColor">#ECECEC</Color>
+                    <Color x:Key="RuCanvasColor">#FFFFFF</Color>
                     <Color x:Key="RuSidebarColor">#E2E2E2</Color>
                     <Color x:Key="RuSurfaceColor">#F5F5F5</Color>
                     <Color x:Key="RuInkColor">#0F172A</Color>

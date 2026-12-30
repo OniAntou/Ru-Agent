@@ -12,14 +12,13 @@
         <MicaBackdrop Kind="Base" />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="ShellRoot" Background="{StaticResource RuCanvasBrush}" PreviewKeyDown="OnShellPreviewKeyDown">
+    <Grid x:Name="ShellRoot" Background="{StaticResource RuSidebarBrush}" PreviewKeyDown="OnShellPreviewKeyDown">
         <Grid.Resources>
             <Style x:Key="SidebarNewChatButtonStyle" TargetType="Button">
                 <Setter Property="Foreground" Value="{StaticResource RuInkBrush}" />
-                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
-                <Setter Property="Background" Value="{StaticResource RuSurfaceBrush}" />
-                <Setter Property="BorderBrush" Value="{StaticResource RuHairlineBrush}" />
+                <Setter Property="Background" Value="Transparent" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
@@ -208,10 +207,9 @@
                 <ColumnDefinition x:Name="ContentColumn" Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Navigation Sidebar. Asymmetric on purpose: the left edge is the
-                 window edge, so only the two corners that meet the content get
-                 the control radius. -->
-            <Border x:Name="NavigationSidebar" Grid.Column="0" Background="{StaticResource RuBackdropSidebarBrush}" BorderThickness="0" CornerRadius="0,6,6,0">
+            <!-- Navigation Sidebar: flat on the window, so no border or corners.
+                 The content card below is the one raised surface. -->
+            <Border x:Name="NavigationSidebar" Grid.Column="0" Background="{StaticResource RuBackdropSidebarBrush}" BorderThickness="0">
                 <Border.Resources>
         <DataTemplate x:Key="WorkspaceSessionTemplate" x:DataType="models:SessionInfo">
             <Grid Margin="{x:Bind ItemMargin, Mode=OneTime}" ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneWay}"
@@ -639,9 +637,14 @@
             </controls:SidebarResizerControl>
 
             <!-- Content Frame: screen switches are dip-faded by UiMotion.SwapContent -->
-            <ContentControl x:Name="ContentFrame" Grid.Column="2" Margin="0"
-                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                            Background="Transparent" />
+            <Border x:Name="ContentSurface" Grid.Column="2" Margin="0,0,8,8"
+                    Background="{StaticResource RuBackdropCanvasBrush}"
+                    BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
+                    CornerRadius="{StaticResource AppCardCornerRadius}">
+                <ContentControl x:Name="ContentFrame"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                Background="Transparent" />
+            </Border>
         </Grid>
 
         </ContentControl>

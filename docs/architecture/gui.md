@@ -589,8 +589,10 @@ like paths or URIs, and background names Ru did not generate fall back to defaul
   since a sealed setter throws inside the XAML runtime. These two apply on the next
   launch; Settings says so while a restart is pending. A failure here is logged and Ru
   starts with the stock look.
-- **Layout.** The sidebar can sit on either edge: `MainWindow.ApplySidebarSide` reorders
-  the shell columns and mirrors the sidebar's asymmetric radius. The sidebar edge then
+- **Layout.** The sidebar is flat on the window (`RuSidebarBrush`, no border or corners)
+  and `ContentSurface`, a rounded hairline card, holds every screen. The sidebar can sit
+  on either edge: `MainWindow.ApplySidebarSide` reorders the shell columns, and
+  `ApplySidebarLayout` sets the card's margins. The sidebar edge then
   follows the input on either side: pointer drags, the splitter's arrow keys and
   Ctrl+Left/Right all flip with it. It applies live.
 - **Theme files and reset.** Export writes colors, fonts and layout to JSON without the

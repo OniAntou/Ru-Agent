@@ -92,12 +92,6 @@ internal abstract record SessionDeletionFollowUp
 internal sealed record SessionDeletionResult(
     SessionDeletionFollowUp FollowUp, bool IsRemoved = false, bool IsPartial = false, string? PartialMessage = null);
 
-/// <summary>A sidebar "move to" menu entry for one session.</summary>
-internal sealed record SidebarMoveTarget(string Text, string SessionId, string GroupKey, string? GroupPath, string? BeforeId)
-{
-    internal bool IsSeparator => Text.Length == 0;
-}
-
 /// <summary>
 /// The sidebar's session list: server rows merged with local drafts, workspace grouping,
 /// pins, manual organization, refresh and the create/select/delete workflows.
@@ -523,39 +517,6 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
         if (ActiveSessionId == sessionId) SelectedWorkspaceKey = key;
         Render();
         return true;
-    }
-
-    /// <summary>
-    /// The "move to" entries for a session's menu: other groups (not for CLI sessions),
-    /// then up/down within its own group. An empty text marks a separator.
-    /// </summary>
-    internal IReadOnlyList<SidebarMoveTarget> MoveTargets(string sessionId)
-    {
-        var row = Sessions.FirstOrDefault(session => session.Id == sessionId);
-        if (row is null) return [];
-        var targets = new List<SidebarMoveTarget>();
-        if (row.ClientSource != "cli")
-        {
-            targets.Add(new("Recents", sessionId, SidebarSessionOrganization.RecentsKey, null, null));
-            foreach (var group in _groups.Where(group => group.Path is not null))
-            {
-                targets.Add(new(group.Label, sessionId, group.Key, group.Path, null));
-            }
-        }
-
-        var identity = GroupFor(row);
-        var siblings = _groups.FirstOrDefault(group => group.Key == identity.Key)?.Sessions.ToList();
-        var index = siblings?.FindIndex(session => session.Id == sessionId) ?? -1;
-        if (siblings is null || index < 0) return targets;
-        if (targets.Count > 0 && siblings.Count > 1) targets.Add(new(string.Empty, sessionId, string.Empty, null, null));
-        if (index > 0) targets.Add(new("Move up", sessionId, identity.Key, identity.Path, siblings[index - 1].Id));
-        if (index < siblings.Count - 1)
-        {
-            targets.Add(new("Move down", sessionId, identity.Key, identity.Path,
-                index + 2 < siblings.Count ? siblings[index + 2].Id : null));
-        }
-
-        return targets;
     }
 
     /// <summary>

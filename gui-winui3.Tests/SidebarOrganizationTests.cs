@@ -169,7 +169,7 @@ public sealed class SidebarOrganizationTests : IDisposable
     }
 
     [Fact]
-    public void Sidebar_has_one_drag_surface_and_a_keyboard_move_menu()
+    public void Sidebar_has_one_drag_surface_and_no_move_to_menu()
     {
         var document = GuiSource.Xml("MainWindow.xaml");
         Assert.Equal("Recents", GuiSource.AttributeValue(GuiSource.Require(document, "RecentsHeader"), "Text"));
@@ -177,7 +177,7 @@ public sealed class SidebarOrganizationTests : IDisposable
         var list = GuiSource.Require(document, "SidebarSessionList");
         Assert.Equal("True", GuiSource.AttributeValue(list, "CanDragItems"));
         Assert.Equal("OnSidebarDrop", GuiSource.AttributeValue(list, "Drop"));
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "MenuFlyoutSubItem"
+        Assert.DoesNotContain(document.Descendants(), element => element.Name.LocalName == "MenuFlyoutSubItem"
             && GuiSource.AttributeValue(element, "Text") == "Move to");
     }
 

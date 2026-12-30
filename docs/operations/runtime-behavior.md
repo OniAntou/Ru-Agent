@@ -374,10 +374,9 @@ the hit area and does not inherit session-row hover or selection fills.
 Sessions whose working directory is the app's default root, or has not yet
 been assigned, appear under Recents rather than a folder named after the app
 root. Pinned root directories do not create a duplicate workspace group.
-Sessions can be dragged into Recents or a workspace, or before/after a sibling;
-the More actions → Move to menu provides the same grouping and up/down ordering
-without dragging. These moves change sidebar organization only: the session's
-working directory, history, run metadata and permissions stay unchanged. The row
+Sessions can be dragged into Recents or a workspace, or before/after a sibling.
+These moves change sidebar organization only: the session's working directory,
+history, run metadata and permissions stay unchanged. The row
 tooltip shows its actual working directory. Local placement/order preferences
 are stored atomically in `%LOCALAPPDATA%\Ru\sidebar-organization.json` and survive
 polling and app restarts; a failed save leaves the existing order intact.

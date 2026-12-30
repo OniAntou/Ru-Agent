@@ -326,21 +326,6 @@ public sealed partial class SessionSidebarViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task A_cli_session_can_only_move_within_its_own_group()
-    {
-        var cli = Session("cli", "Terminal run");
-        cli.ClientSource = "cli";
-        var backend = new FakeSessions(cli, Session("gui", "Desktop"));
-        var viewModel = NewViewModel(backend);
-        viewModel.SetAppRoot(AppRoot);
-        viewModel.SetRefreshActive(true);
-        await viewModel.RefreshAsync();
-
-        Assert.DoesNotContain(viewModel.MoveTargets("cli"), target => target.Text == "Recents");
-        Assert.Contains(viewModel.MoveTargets("gui"), target => target.Text == "Recents");
-    }
-
-    [Fact]
     public async Task Moving_into_a_group_expands_it_and_keeps_the_open_session_in_it()
     {
         var backend = new FakeSessions(Session("a", "First"), Session("b", "Second"));

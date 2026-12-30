@@ -277,8 +277,6 @@
                                        Foreground="{StaticResource RuInkBrush}" Margin="0,-6,0,0" />
                             <Button.Flyout>
                                 <MenuFlyout AreOpenCloseAnimationsEnabled="False" Opening="OnSessionMenuOpening" Closed="OnSessionMenuClosed">
-                                    <MenuFlyoutSubItem Text="Move to" Tag="{x:Bind Id}"/>
-                                    <MenuFlyoutSeparator/>
                                     <MenuFlyoutItem Text="Copy reference"
                                                     Click="OnSessionCopyReferenceClick"
                                                     Tag="{x:Bind Id}" />

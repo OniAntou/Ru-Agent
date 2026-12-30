@@ -209,7 +209,7 @@
 
             <!-- Navigation Sidebar: flat on the window, so no border or corners.
                  The content card below is the one raised surface. -->
-            <Border x:Name="NavigationSidebar" Grid.Column="0" Background="{StaticResource RuBackdropSidebarBrush}" BorderThickness="0">
+            <Border x:Name="NavigationSidebar" Grid.Column="0" Background="Transparent" BorderThickness="0">
                 <Border.Resources>
         <DataTemplate x:Key="WorkspaceSessionTemplate" x:DataType="models:SessionInfo">
             <Grid Margin="{x:Bind ItemMargin, Mode=OneTime}" ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneWay}"
@@ -638,7 +638,7 @@
 
             <!-- Content Frame: screen switches are dip-faded by UiMotion.SwapContent -->
             <Border x:Name="ContentSurface" Grid.Column="2" Margin="0,0,8,8"
-                    Background="{StaticResource RuBackdropCanvasBrush}"
+                    Background="{StaticResource RuBackdropCardBrush}"
                     BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
                     CornerRadius="{StaticResource AppCardCornerRadius}">
                 <ContentControl x:Name="ContentFrame"

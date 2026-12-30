@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(gui)**: Over a custom background or the Nebula sky the sidebar no longer shows as a separate dark panel, and the content card stays visible.
 - **feat(gui)**: The sidebar now sits flat on the window and the chat (and every other screen) is one raised, rounded card. The light theme's canvas is now white so the card stands out.
 - **feat(gui)**: Unsent drafts no longer block switching chats: the draft store retains up to 32 sessions (4 MiB of text per chat, 256 MiB total; 18 attachments / 32 MiB per chat unchanged) and evicts the least-recently-used other drafts, never the current or destination chat; only a single draft over its own per-chat limit refuses the switch with a specific message.
 - **feat(gui)**: Files separates sensitive paths (`.ssh`, `secrets`, `credentials`, `.env*`, `.npmrc`, `.netrc`, `id_rsa`, `id_ed25519`) that stay hidden and un-previewable from generated/build folders (`.git`, `.ru`, `.venv`, `venv`, `node_modules`, `bin`, `obj`, `artifacts`, `target`, `dist`, `build`, `coverage`, `.cache`) that stay hidden from the tree by default but are previewable and can be revealed with the new Generated toggle; `packages/` is normal source. The tree cap rises to 1,024 entries per directory and 4,096 rows; Changes keeps its 100-row default but reports the true file count with a Show all action; the turn queue holds 16 waiting turns.

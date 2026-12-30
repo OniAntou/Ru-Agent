@@ -551,9 +551,10 @@ like paths or URIs, and background names Ru did not generate fall back to defaul
   extension); the preferences store only that name, never the source path. Images are
   capped at 40 MB and videos at 300 MB. `AppearanceBackdrop` sits under the whole shell
   with a scrim of the theme canvas at the chosen panel opacity (30-100 %). Only the two
-  root canvases (`RuBackdropCanvasBrush` on the chat root and the docked side panel,
-  `RuBackdropSidebarBrush` on the sidebar) become transparent, and the same panel opacity
-  lowers the fills that sit on them: `RuBackdropSurfaceBrush` (composer, task shelf, side
+  root canvas (`RuBackdropCanvasBrush` on the chat root and the docked side panel)
+  becomes transparent. The sidebar has no fill of its own, so it matches the title bar;
+  the content card keeps a faint `RuBackdropCardBrush` so it still reads as the raised
+  surface. The same panel opacity lowers the fills that sit on them: `RuBackdropSurfaceBrush` (composer, task shelf, side
   summary card and tabs, message bubbles, terminal and changes cards, approval, question
   and trust prompts, markdown code blocks and table headers), `RuBackdropInsetBrush` (the
   canvas-toned insets inside those) and `RuBackdropCodeBrush` (file edit previews). The side panel keeps the opaque
@@ -576,8 +577,8 @@ like paths or URIs, and background names Ru did not generate fall back to defaul
 - **Nebula sky.** `NebulaSky` sits under the whole window and draws with Direct3D 11
   (`NebulaRenderer`, `NebulaShader`; the meteor motion is `NebulaMeteors`). The shell shows
   it only for an empty conversation under the Nebula theme with no user background, and
-  it fades out on the first message. While it shows, the canvas brush is clear and the
-  sidebar thins to 0.7; `ApplySurfaceOpacity` is the one writer of those opacities. The
+  it fades out on the first message. While it shows, the canvas and card brushes
+  are clear; `ApplySurfaceOpacity` is the one writer of those opacities. The
   clouds are drawn at up to half resolution about 15 times a second, the stars once per
   size, and frames at about 30. It stops while the window is hidden, frees its GPU objects
   when not wanted, shows one still frame without meteors when Windows animations are off,

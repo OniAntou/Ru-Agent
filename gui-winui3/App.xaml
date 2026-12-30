@@ -264,7 +264,8 @@
                  brushes above so popups, menus and inputs stay opaque; the shell
                  lowers only these two (AppearanceBackdrop draws the scrim). -->
             <SolidColorBrush x:Key="RuBackdropCanvasBrush" Color="{ThemeResource RuCanvasColor}" />
-            <SolidColorBrush x:Key="RuBackdropSidebarBrush" Color="{ThemeResource RuSidebarColor}" />
+            <!-- The content card's own fill: it stays faintly over a picture so the card still reads. -->
+            <SolidColorBrush x:Key="RuBackdropCardBrush" Color="{ThemeResource RuCanvasColor}" />
             <!-- The fills that sit on the chat canvas and the docked side panel: surfaces
                  (composer, task shelf, side card, message bubbles, transcript cards, tabs),
                  canvas-toned insets inside them, and code. Over a background the shell

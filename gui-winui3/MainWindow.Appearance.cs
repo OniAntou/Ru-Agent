@@ -11,9 +11,8 @@ namespace RuApp;
 /// </summary>
 public sealed partial class MainWindow
 {
-    /// <summary>The sidebar keeps some of its own tint over a background so the two areas stay distinct.</summary>
-    private const double SidebarOpacityOverBackground = 0.55;
-    private const double SidebarOpacityOverSky = 0.7;
+    // Enough to lift the card off the picture without hiding it.
+    private const double CardOpacityOverBackground = 0.35;
 
     /// <summary>The fills on the chat and docked side panel that follow the panel opacity over a background.</summary>
     private static readonly string[] BackdropSurfaceBrushKeys =
@@ -80,8 +79,8 @@ public sealed partial class MainWindow
         bool showing = AppearanceBackdrop.IsShowing;
         double sky = NebulaSky.Presence;
         SetBrushOpacity("RuBackdropCanvasBrush", showing || sky > 0 ? 0 : 1);
-        SetBrushOpacity("RuBackdropSidebarBrush",
-            showing ? SidebarOpacityOverBackground : 1 - (1 - SidebarOpacityOverSky) * sky);
+        SetBrushOpacity("RuBackdropCardBrush",
+            showing ? CardOpacityOverBackground : sky > 0 ? 0 : 1);
         double surfaceOpacity = showing ? preferences.PanelOpacity : 1;
         foreach (var key in BackdropSurfaceBrushKeys) SetBrushOpacity(key, surfaceOpacity);
     }

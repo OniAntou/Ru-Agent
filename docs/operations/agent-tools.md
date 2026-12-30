@@ -113,10 +113,15 @@ never permissions.
 Use `write_file` to create, `edit_file` with an `edits` array to modify an existing
 file atomically, or `apply_patch` for unified diffs across several files. Keep
 replacements exact and disjoint. Patch paths must remain inside the run workspace;
-all targets are checked, and patch approval is one-time. Each call's text field is bounded by the
-1 MiB tool-call argument transport and a 163,840-character schema bound chosen so even heavy JSON
-escaping keeps the call inside that transport; a call whose total arguments would exceed 1 MiB, and
-content beyond one call, must be split across calls. For Windows command text
+all targets are checked, and patch approval is one-time. One model tool call's argument
+JSON is bounded to 1 MiB end to end; each text field (`content`, `old_string`,
+`new_string`, `patch`) has a 983,040-character schema bound
+(`AgentToolArgumentLimits.MaximumContentChars`), so an ASCII-heavy write or edit can
+use nearly the whole bound. A call whose total encoded arguments would exceed 1 MiB,
+or whose content or batch exceeds the bounds, must be split across calls; an oversized
+call is rejected as non-retryable, model-repairable `model_tool_call_invalid` with a
+shorten/split hint, and a schema-breaching field is refused by argument diagnostics
+with the same guidance. For Windows command text
 use `powershell` with `script`; for literal argv use `run_process`. Read retained
 output with `terminal_read` and stop a background task with `terminal_stop`.
 These operations retain terminal lifetime/output/process-tree bounds.
@@ -230,9 +235,12 @@ Native declarations carry full tool descriptions, schemas and argument examples;
 the system prompt lists only each tool's purpose. Native history holds up to 4,096 messages / 32 MiB, with
 128 Ki-character result pages; encoded prompt context has an 8 MiB cap and
 128 KiB references fitted collectively. Broker tool output now has a 4 MiB ceiling; adapter-specific result, time and network bounds still apply. One model tool call's argument JSON is bounded to 1 MiB end to end
-(`AgentToolArgumentLimits.MaximumArgumentBytes`), and the write/edit/patch text fields are
-capped at 163,840 characters (`AgentToolArgumentLimits.MaximumContentChars`) so JSON escaping keeps a schema-valid call inside that bound;
-these are memory ceilings; exact
+(`AgentToolArgumentLimits.MaximumArgumentBytes`); the write/edit/patch text fields
+are capped at 983,040 characters (`AgentToolArgumentLimits.MaximumContentChars`),
+the whole 1 MiB minus the 64 KiB envelope. An encoded call over 1 MiB is rejected as
+a non-retryable, model-repairable `model_tool_call_invalid` with a shorten/split
+recovery note, and a field over its schema cap is refused by argument diagnostics
+with the same guidance; these are memory ceilings; exact
 provider-token preflight and compaction decide how much fits the selected model.
 Existing instruction files omitted for invalid encoding, size or containment
 produce a safe source-ID/reason notice. Workspace guidance cannot override the
@@ -334,7 +342,7 @@ Exact command identities and failed receipts are retained, and no argument or au
 
 `web_search` takes `query` (1–512 chars) plus optional `max_results` (1–10,
 default 10); `web_fetch` takes `url` plus optional `offset` (0–4194304,
-default 0) and `limit` (1–32000, default 32000); `skill` supports catalog query
+default 0) and `limit` (1–64000, default 32000); `skill` supports catalog query
 or loading a canonical ID with arguments and a revision check. Its exact body,
 resource base and digest remain untrusted guidance; see [skills](skills.md).
 `ask_user` takes
@@ -429,7 +437,7 @@ article's extracted text. Markdown, JSON
 and source text preserve newlines and indentation. HTTP charset and BOM are
 honored; invalid encodings fail as `web_encoding_invalid`. Returned content
 is explicitly untrusted and limited to 32000 extracted UTF-16 characters per
-page, separate from the download bound. Output includes `offset`, `next_offset`
+page by default (up to 64000 when `limit` asks), separate from the download bound. Output includes `offset`, `next_offset`
 and `truncated`; pass `next_offset` as the next request's `offset`. Each page
 fetches the source again, so a changed page can shift offsets. Offsets beyond
 the extracted document fail as `web_offset_out_of_range`. Recognized challenge
@@ -461,9 +469,9 @@ they do not make a retired public identity executable.
 
 | Capability family | Model exposure | Broker behavior |
 | --- | --- | --- |
-| `glob`, `grep`, `list` | always advertised | `plan`: trusted-workspace read auto, external ask; `standard`: trusted/session-granted read auto, external ask; `full_access`: external structured read auto, protected paths allowed |
+| `glob`, `grep`, `list` | always advertised | `plan`: trusted-workspace read auto, external read ask; `standard`: trusted/session-granted and external read auto (`external_read_allow`); `full_access`: external structured read auto, protected paths allowed |
 | `read` | always advertised | same canonical read matrix; `read` carries no `op` discriminator. An image read also needs the run's pinned model to accept image input, otherwise `image_unsupported_by_model` |
-| `write_file`, `edit_file`, `file_delete`, `file_restore` | present in supported coding profiles | `plan`: mutation deny; `standard`: trusted-workspace mutation auto, external structured ask; `full_access`: external structured mutation auto, protected paths allowed; preimage mismatch returns `workspace_changed` |
+| `write_file`, `edit_file`, `file_delete`, `file_restore` | present in supported coding profiles | `plan`: mutation deny; `standard`: trusted-workspace mutation auto, external structured mutation ask; `full_access`: external structured mutation auto, protected paths allowed; preimage mismatch returns `workspace_changed` |
 | `apply_patch` | `coding_v3`, `coding_v4`, `coding_v5` | workspace-scoped unified patches, including renames (checked as a delete plus a create); all targets are checked under the same policy, approval is one-time, and patch rollback preserves intervening edits |
 | `agent_spawn`, `agent_send`, `agent_wait`, `agent_cancel`, `agent_apply`, `agent_list` | `agent_spawn`/`agent_wait`/`agent_cancel`/`agent_apply` root-only; `agent_send` root in every supported profile (`coding_v2`–`coding_v5`), plus children in `coding_v5`; `agent_list` root and children in `coding_v5` only | Host-orchestrated native controls through the call-bound callback; names resolve to ids before authorization and sender is inferred from the live caller. `agent_list` is read-only and paged; child-to-lead mail uses the chat inbox and never starts a turn. See [Messaging and the lead inbox](subagents.md#messaging-and-the-lead-inbox) |
 | `team_task_create`, `team_task_list`, `team_task_get`, `team_task_update` | `coding_v4`, `coding_v5`, roots and both child roles | Host-orchestrated metadata through the native subagent control callback; the Broker admits policy and callback binding, the Host owns the session-scoped task table. Tasks are limited to 200-character subjects, 16,384-character descriptions, 64 dependencies and 64 advisory write scopes; CAS revisions and a validated DAG guard every update. Task state never grants permission, wakes an agent, applies a result or counts as verification evidence. See [Shared task board](subagents.md#shared-task-board) |
@@ -698,8 +706,12 @@ launch directories. Hard timeout, output cap, cancellation, redaction and proces
 cleanup remain. API keys stay in credential storage. See
 [ADR 0017](../adr/0017-workspace-terminal-policy.md).
 
-An explicit absolute structured-file path outside the trusted root asks for
-`external_directory_required` under `standard`. `allow_once` authorizes exactly the call the user was
+In `standard`, read-only structured access to an explicit absolute path outside the
+trusted root (`read`, `read_file`, `list`, `grep`, `glob`) is automatic
+(`external_read_allow`) and creates no approval or grant; `plan` still asks for those
+reads. A structured mutation (`write_file`, `edit_file`, `file_delete`,
+`file_restore`) to an outside path asks for `external_directory_required` under
+`standard`. `allow_once` authorizes exactly the call the user was
 shown with a single-use token: it creates no session folder grant, so another file in the same folder
 asks again. Choosing `allow_session_directory` (or `allow_always`) records a session-scoped
 `CanonicalDirectoryIdentity` for structured descendants of the target's own folder, so the same session
@@ -1026,9 +1038,9 @@ search for new runs.
 Agent is the only supported generation path. The desktop composer uses the
 known project root and exposes one bounded preset selector (`Plan` /
 `Standard` / `Full Access`) plus the model picker; there is no Chat mode switch
-and no workspace editor. The `Full Access` choice needs one explicit
-confirmation per session, is stored server-side with a monotonic version, and
-flows into runs;
+and no workspace editor. The `Full Access` choice needs one explicit confirmation per open session in the
+desktop app (re-asked after switching or reopening the session, starting a new chat,
+or declining), is stored server-side with a monotonic version, and flows into runs;
 a version conflict surfaces as `preset_mismatch` / `preset_version_conflict`.
 A run request that pins a preset version but names a different preset than the
 stored selection is rejected as `preset_mismatch` before any run is created: the
@@ -1049,9 +1061,10 @@ Every Agent run is session-scoped. The chat composer offers canonical `Plan`,
 authority remains the only authority. The selection is stored per session: opening
 a session loads its stored preset into the composer, so a `plan` session opened
 later still shows `Plan` and the next send keeps it. Plan is read-only: workspace
-read/Web auto, terminal/mutation denied outright, external structured access
-asks. Standard auto-allows workspace mutations and workspace executable/shell launches;
-external structured targets and external terminal cwd ask. Terminal/git children
+read/Web auto, terminal/mutation denied outright, external structured reads ask.
+Standard auto-allows workspace mutations, workspace executable/shell launches and
+read-only external structured access; external structured mutations and external
+terminal cwd ask. Terminal/git children
 in both execution presets run as the current Windows user without OS
 filesystem/network confinement. Full
 Access is the skip-all mode: external structured files, arbitrary terminal, and
@@ -1328,7 +1341,11 @@ and the file is a structured protected path, so the agent cannot change it in `p
 ```
 
 Names are `[a-z][a-z0-9_-]` up to 32 characters; `cwd`, when given, must be absolute;
-`"enabled": false` hides a server; at most 16 servers are read from a file of at most 64 KB.
+`"enabled": false` hides a server; at most 32 servers are read from a file of at most 256 KB,
+and at most 64 servers are merged with plugin servers. Oversized, unreadable or malformed
+files and server truncation add bounded diagnostic codes to `mcp list_servers`
+(`mcp_config_oversized`, `mcp_config_unreadable`, `mcp_config_malformed`,
+`mcp_config_servers_truncated`, `mcp_config_merged_truncated`).
 An `env` value is literal text or `{"credential": "<name>"}`, a Windows Credential Manager
 generic entry (for example `cmdkey /generic:ru-mcp-github /user:mcp /pass:<token>`) read
 only when the server starts. Resolved credential values are redacted from every result and

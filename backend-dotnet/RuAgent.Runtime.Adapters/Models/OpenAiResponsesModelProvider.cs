@@ -393,7 +393,7 @@ public sealed partial class OpenAiResponsesModelProvider : IModelProvider, IMode
             throw new ModelProviderException("malformed_payload", false);
         if (!isFinal)
         {
-            call.Arguments.Append(delta);
+            AppendBounded(call, delta);
         }
         else if (call.Arguments.Length == 0)
         {
@@ -401,7 +401,7 @@ public sealed partial class OpenAiResponsesModelProvider : IModelProvider, IMode
             // `.done` payload. The done value is then the source of truth for
             // the arguments rather than a redundant echo that must match
             // deltas that never arrived.
-            call.Arguments.Append(delta);
+            AppendBounded(call, delta);
         }
         else if (call.Arguments.ToString() != delta)
         {
@@ -410,8 +410,19 @@ public sealed partial class OpenAiResponsesModelProvider : IModelProvider, IMode
             throw new ModelProviderException("malformed_payload", false);
         }
 
-        if (call.Arguments.Length > AgentToolArgumentLimits.MaximumArgumentBytes) throw new ModelProviderException("response_too_large", false);
         if (isFinal) call.IsFinal = true;
+    }
+
+    private static void AppendBounded(FunctionCallStream call, string delta)
+    {
+        // Count UTF-8 bytes, not UTF-16 characters: the argument transport is bounded in
+        // encoded bytes. Going over the whole-call 1 MiB bound is a model-repairable size
+        // mistake, not a broken stream, so name it for the step service mapping.
+        var bytes = Encoding.UTF8.GetByteCount(delta);
+        if (bytes > AgentToolArgumentLimits.MaximumArgumentBytes - call.ArgumentsBytes)
+            throw new ModelProviderException(ModelProviderException.ToolArgumentsTooLargeCode, retryable: false);
+        call.Arguments.Append(delta);
+        call.ArgumentsBytes += bytes;
     }
 
     private static IReadOnlyList<ModelToolFragment> AssembleFunctionCalls(Dictionary<int, FunctionCallStream> streams, JsonArray? output)
@@ -442,6 +453,7 @@ public sealed partial class OpenAiResponsesModelProvider : IModelProvider, IMode
         public string CallId { get; } = callId;
         public string Name { get; } = name;
         public StringBuilder Arguments { get; } = new();
+        public int ArgumentsBytes { get; set; }
         public bool IsFinal { get; set; }
     }
 

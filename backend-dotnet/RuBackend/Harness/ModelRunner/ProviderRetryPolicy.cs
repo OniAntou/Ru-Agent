@@ -1,14 +1,17 @@
 namespace RuBackend.Harness.ModelRunner;
 
 /// <summary>
-/// One bounded retry policy for a logical provider step; selection never changes. The budget
-/// rides out a provider outage of about twelve minutes before the run fails with the provider's code: it
-/// used to give up after about 37 seconds, so an unattended long run stopped on a short blip.
+/// One bounded retry policy for a logical provider step; selection never changes. The ten
+/// attempts and escalating backoff ride out a provider outage of about sixteen minutes (about
+/// nineteen with jitter) before the run fails with the provider's code: the budget began at
+/// about 37 seconds, was raised to about twelve minutes, and an unattended long run still
+/// stopped on a longer blip. A server-supplied Retry-After is honored up to
+/// <see cref="MaximumAutomaticDelay"/>; a longer requested wait is not retried automatically.
 /// </summary>
 internal static class ProviderRetryPolicy
 {
     public const int MaximumAttempts = 10;
-    public static readonly TimeSpan MaximumAutomaticDelay = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan MaximumAutomaticDelay = TimeSpan.FromMinutes(15);
 
     public static bool CanRetry(bool retryable, TimeSpan? retryAfter, int attempt, bool cancelled) =>
         retryable && !cancelled && attempt >= 0 && attempt + 1 < MaximumAttempts

@@ -39,10 +39,12 @@ public static class AgentTurnQueuePolicy
 {
     /// <summary>
     /// Turns that may wait behind the run in hand. A queue is a convenience for the
-    /// next thought, not a backlog: past a handful the user is composing a plan, and
-    /// silently running five turns on their behalf is not what they asked for.
+    /// next thoughts, not an unbounded backlog: past this the user is composing a
+    /// plan, and silently running a larger batch on their behalf is not what they
+    /// asked for. Sixteen matches the composer's message limit without turning the
+    /// strip into a list that scrolls for pages.
     /// </summary>
-    public const int MaxTurns = 5;
+    public const int MaxTurns = 16;
 
     /// <summary>Longest chip label before it is trimmed, ellipsis included.</summary>
     public const int MaxLabelLength = 48;

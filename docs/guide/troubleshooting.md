@@ -33,7 +33,7 @@ the error code and the `(at …)` text shown on screen.
 
 - **Only plain text:** make the window at least 80 × 24. Redirected output, `NO_COLOR` and
   `TERM=dumb` also turn on plain text.
-- **Cannot paste:** the draft would exceed 16,000 characters. Save it to a file and attach the file.
+- **Cannot paste:** the draft would exceed 1,000,000 characters. Save it to a file and attach the file.
 
 ## Updates
 

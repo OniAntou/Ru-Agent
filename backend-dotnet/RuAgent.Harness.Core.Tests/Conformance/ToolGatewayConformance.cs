@@ -207,7 +207,7 @@ public abstract class ToolGatewayConformance : IDisposable
     }
 
     [Fact]
-    public async Task AbsolutePath_outside_root_asks_external_directory_required()
+    public async Task AbsolutePath_outside_root_read_allows_without_approval()
     {
         var outsidePath = Path.Combine(Path.GetTempPath(), "conformance-outside-target.txt");
 
@@ -215,8 +215,27 @@ public abstract class ToolGatewayConformance : IDisposable
             Proposal("read", new JsonObject { ["path"] = outsidePath }),
             CancellationToken.None);
 
+        Assert.Equal(PolicyDecision.Allow, decision.Decision);
+        Assert.Equal("allowed", decision.SafeCode);
+        Assert.Null(decision.ApprovalId);
+    }
+
+    [Fact]
+    public async Task AbsolutePath_outside_root_write_asks_external_directory_required()
+    {
+        var outsidePath = Path.Combine(Path.GetTempPath(), "conformance-outside-target.txt");
+
+        var decision = await Gateway.EvaluateAsync(
+            Proposal("write_file", new JsonObject
+            {
+                ["path"] = outsidePath,
+                ["content"] = "x",
+            }),
+            CancellationToken.None);
+
         Assert.Equal(PolicyDecision.Ask, decision.Decision);
         Assert.Equal("external_directory_required", decision.SafeCode);
+        Assert.NotNull(decision.ApprovalId);
     }
 
     // ---- execute: files.read ----

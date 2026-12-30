@@ -163,7 +163,7 @@ public sealed class AgentSidePanelUiContractTests
     public void The_files_tab_lists_the_workspace_through_the_bounded_lister()
     {
         var document = GuiSource.Xml("Controls", "AgentSidePanelControl.xaml");
-        foreach (var name in new[] { "FilesChip", "FilesBody", "FilesList", "FilesRefreshButton", "FilesRootText" })
+        foreach (var name in new[] { "FilesChip", "FilesBody", "FilesList", "FilesRefreshButton", "FilesRootText", "FilesGeneratedToggle" })
         {
             GuiSource.Require(document, name);
         }
@@ -177,6 +177,19 @@ public sealed class AgentSidePanelUiContractTests
             StringComparison.Ordinal);
 
         var code = GuiSource.Text("Controls", "AgentSidePanelControl.Files.cs");
+        Assert.Contains("OnShowGeneratedClick", GuiSource.ClickHandlers(document));
+        Assert.Contains(
+            "_showGeneratedFolders = FilesGeneratedToggle.IsChecked == true",
+            GuiSource.MethodBody(code, "OnShowGeneratedClick"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "FileTreeLister.List(path, depth, includeGenerated: _showGeneratedFolders)",
+            code,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "FileTreeSnapshotLoader.Load(root, expanded, _showGeneratedFolders)",
+            code,
+            StringComparison.Ordinal);
         Assert.Contains(
             "FilesRefresh.RefreshAsync",
             GuiSource.MethodBody(code, "RefreshFilesAsync"),
@@ -440,7 +453,25 @@ public sealed class AgentSidePanelUiContractTests
         Assert.Contains("OnChangeCopyPathClick", clicks);
         Assert.Equal("OnShowScratchClick", GuiSource.AttributeValue(GuiSource.Require(document, "ShowScratchToggle"), "Click"));
         GuiSource.Require(document, "ChangesSummaryText");
+        Assert.Equal("OnShowAllChangesClick", GuiSource.AttributeValue(GuiSource.Require(document, "ShowAllChangesButton"), "Click"));
         Assert.DoesNotContain("CardRecentFilesPanel", GuiSource.XamlNames(document));
+
+        // Never silently hide changed files: the header carries the true session count
+        // and "Show all" lifts the bounded row cap for the session view.
+        var changes = GuiSource.Text("Controls", "AgentSidePanelControl.Changes.cs");
+        Assert.Contains(
+            "ShowAllChangesRequested",
+            GuiSource.MethodBody(changes, "OnShowAllChangesClick"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "SidePanelSummary.ChangesLabel(visible.Count, _totalChangeFiles)",
+            GuiSource.MethodBody(changes, "ApplyChangeRows"),
+            StringComparison.Ordinal);
+        var view = GuiSource.ViewText("ChatView");
+        Assert.Contains(
+            "SidePanel.ShowAllChangesRequested += OnShowAllChangesRequested",
+            view,
+            StringComparison.Ordinal);
 
         var code = GuiSource.Text("Controls", "AgentSidePanelControl.Changes.cs");
         // Actions resolve against the workspace root and never open a bare basename.

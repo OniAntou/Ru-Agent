@@ -13,7 +13,7 @@ namespace RuAgent.Cli.Rpc;
 public sealed partial class RpcDispatcher
 {
     /// <summary>Fallback models after the selected one, as the Host allows (ADR 0066).</summary>
-    private const int MaxFallbacks = 2;
+    private const int MaxFallbacks = 4;
 
     private const string FallbackField = "model_fallback_chain";
     private const string RunTriggerField = "compaction_trigger_tokens";
@@ -61,7 +61,7 @@ public sealed partial class RpcDispatcher
 
     /// <summary>
     /// Saves the whole chain the client shows: <c>chain</c> is an array of
-    /// <c>{backend, model, reasoning_effort?}</c>, at most two; empty clears it. A client keeps
+    /// <c>{backend, model, reasoning_effort?}</c>, at most four; empty clears it. A client keeps
     /// each entry's effort as it read it, so a change to one model leaves the other's alone.
     /// </summary>
     private async Task<JsonNode> SettingsFallbackSetAsync(RpcRequest request, CancellationToken ct)

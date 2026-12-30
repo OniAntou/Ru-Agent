@@ -55,4 +55,13 @@ public sealed class AgentComposerPresentationTests
             Assert.InRange(glyph[0], '\uE000', '\uF8FF');
         }
     }
+
+    [Fact]
+    public void The_queue_full_status_names_the_raised_turn_limit()
+    {
+        Assert.Equal(16, AgentTurnQueuePolicy.MaxTurns);
+        Assert.Equal(
+            "Queue is full (16). Wait for this turn or remove one.",
+            AgentComposerPresentation.QueueFullStatus);
+    }
 }

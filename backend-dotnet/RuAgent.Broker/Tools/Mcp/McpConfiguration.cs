@@ -36,19 +36,35 @@ public sealed record McpServerDefinition(
 ///   "env":{"GITHUB_TOKEN":{"credential":"ru-mcp-github"}},"description":"GitHub issues and PRs"},
 ///   "remote":{"transport":"streamable_http","url":"https://mcp.example.com/mcp",
 ///     "bearer_credential":"ru-mcp-remote"}}}</code>
-/// Unreadable, oversized or malformed files contribute nothing; an invalid entry is skipped, and
-/// a disabled one (<c>"enabled": false</c>) is left out.
+/// Unreadable, oversized or malformed files contribute nothing and are reported through
+/// <see cref="McpConfiguration.Diagnostics"/>; an invalid entry is skipped, and a disabled one
+/// (<c>"enabled": false</c>) is left out.
 /// </remarks>
 public sealed class McpConfiguration
 {
-    public const int MaxFileBytes = 64 * 1024;
-    public const int MaxServers = 16;
+    public const int MaxFileBytes = 256 * 1024;
+    public const int MaxServers = 32;
     public const int MaxArguments = 64;
     public const int MaxArgumentLength = 4096;
     public const int MaxCommandLength = 1024;
     public const int MaxEnvironmentEntries = 32;
     public const int MaxDescriptionLength = 256;
     public static readonly TimeSpan DefaultCallTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>The file is larger than <see cref="MaxFileBytes"/>; it was not read.</summary>
+    public const string OversizedCode = "mcp_config_oversized";
+
+    /// <summary>The file could not be read (I/O, permissions, or a reparse point).</summary>
+    public const string UnreadableCode = "mcp_config_unreadable";
+
+    /// <summary>The file was not valid JSON or not a <c>{"servers":{...}}</c> object.</summary>
+    public const string MalformedCode = "mcp_config_malformed";
+
+    /// <summary>More than <see cref="MaxServers"/> enabled servers were declared; the rest were ignored.</summary>
+    public const string ServersTruncatedCode = "mcp_config_servers_truncated";
+
+    /// <summary>Plugin servers beyond <see cref="MaxMergedServers"/> were not added.</summary>
+    public const string MergedTruncatedCode = "mcp_config_merged_truncated";
     /// <summary>
     /// The longest a server's declared timeout_seconds may make one call. It matches the foreground
     /// terminal maximum, so a server that runs a long build or test suite can finish it; it was ten
@@ -61,9 +77,22 @@ public sealed class McpConfiguration
 
     public static McpConfiguration Empty { get; } = new([]);
 
-    public McpConfiguration(IReadOnlyList<McpServerDefinition> servers) => Servers = servers;
+    public McpConfiguration(IReadOnlyList<McpServerDefinition> servers) : this(servers, []) { }
+
+    private McpConfiguration(IReadOnlyList<McpServerDefinition> servers, IReadOnlyList<string> diagnostics)
+    {
+        Servers = servers;
+        Diagnostics = diagnostics;
+    }
 
     public IReadOnlyList<McpServerDefinition> Servers { get; }
+
+    /// <summary>
+    /// Bounded fixed codes for what a load or merge dropped: an oversized, unreadable or
+    /// malformed file, servers beyond <see cref="MaxServers"/>, or plugin servers beyond
+    /// <see cref="MaxMergedServers"/>. Empty when the whole declaration was read.
+    /// </summary>
+    public IReadOnlyList<string> Diagnostics { get; }
 
     public bool IsEmpty => Servers.Count == 0;
 
@@ -73,7 +102,7 @@ public sealed class McpConfiguration
     public static string PathFor(string userHome) => Path.Combine(userHome, ".ru", "mcp.json");
 
     /// <summary>The servers a plugin may add on top of the user's own file, and at most this many in all.</summary>
-    public const int MaxMergedServers = 32;
+    public const int MaxMergedServers = 64;
 
     public static McpConfiguration Load(string? userHome) =>
         string.IsNullOrWhiteSpace(userHome) ? Empty : LoadFile(PathFor(userHome));
@@ -84,12 +113,18 @@ public sealed class McpConfiguration
         try
         {
             var info = new FileInfo(path);
-            if (!info.Exists || info.Length > MaxFileBytes || (info.Attributes & FileAttributes.ReparsePoint) != 0) return Empty;
+            if (!info.Exists) return Empty;
+            if ((info.Attributes & FileAttributes.ReparsePoint) != 0) return Diagnostic(UnreadableCode);
+            if (info.Length > MaxFileBytes) return Diagnostic(OversizedCode);
             return Parse(File.ReadAllText(info.FullName));
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        catch (JsonException)
         {
-            return Empty;
+            return Diagnostic(MalformedCode);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return Diagnostic(UnreadableCode);
         }
     }
 
@@ -102,13 +137,20 @@ public sealed class McpConfiguration
         if (plugins.Count == 0) return user;
         var names = user.Servers.Select(server => server.Name).ToHashSet(StringComparer.Ordinal);
         var merged = user.Servers.ToList();
+        var diagnostics = user.Diagnostics.ToList();
         foreach (var server in plugins)
         {
-            if (merged.Count >= MaxMergedServers) break;
-            if (names.Add(server.Name)) merged.Add(server);
+            if (!names.Add(server.Name)) continue;
+            if (merged.Count >= MaxMergedServers)
+            {
+                if (!diagnostics.Contains(MergedTruncatedCode, StringComparer.Ordinal)) diagnostics.Add(MergedTruncatedCode);
+                break;
+            }
+
+            merged.Add(server);
         }
 
-        return merged.Count == 0 ? Empty : new McpConfiguration(merged);
+        return merged.Count == 0 && diagnostics.Count == 0 ? Empty : new McpConfiguration(merged, diagnostics);
     }
 
     public static bool IsValidServerName(string name) => ServerName.IsMatch(name);
@@ -121,10 +163,11 @@ public sealed class McpConfiguration
             || !document.RootElement.TryGetProperty("servers", out var servers)
             || servers.ValueKind != JsonValueKind.Object)
         {
-            return Empty;
+            return Diagnostic(MalformedCode);
         }
 
         var result = new List<McpServerDefinition>();
+        var truncated = false;
         var duplicateNames = servers.EnumerateObject()
             .GroupBy(entry => entry.Name, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)
@@ -133,12 +176,24 @@ public sealed class McpConfiguration
         foreach (var entry in servers.EnumerateObject())
         {
             if (duplicateNames.Contains(entry.Name)) continue;
-            if (result.Count >= MaxServers) break;
-            if (TryReadServer(entry.Name, entry.Value) is { } server) result.Add(server);
+            // Invalid and disabled entries are skipped without consuming the server budget; only
+            // a valid server beyond the cap makes the list truncated.
+            if (TryReadServer(entry.Name, entry.Value) is not { } server) continue;
+            if (result.Count >= MaxServers)
+            {
+                truncated = true;
+                break;
+            }
+
+            result.Add(server);
         }
 
-        return result.Count == 0 ? Empty : new McpConfiguration(result);
+        return result.Count == 0 && !truncated
+            ? Empty
+            : new McpConfiguration(result, truncated ? [ServersTruncatedCode] : []);
     }
+
+    private static McpConfiguration Diagnostic(string code) => new([], [code]);
 
     private static McpServerDefinition? TryReadServer(string name, JsonElement entry)
     {

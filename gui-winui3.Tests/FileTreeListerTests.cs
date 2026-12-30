@@ -38,26 +38,83 @@ public sealed class FileTreeListerTests
     }
 
     [Fact]
-    public void Build_trees_and_credential_names_are_skipped()
+    public void Generated_folders_are_hidden_by_default_but_shown_on_request()
     {
         var root = TempRoot();
         try
         {
-            Directory.CreateDirectory(Path.Combine(root, ".git"));
-            Directory.CreateDirectory(Path.Combine(root, "node_modules"));
-            Directory.CreateDirectory(Path.Combine(root, "src"));
-            File.WriteAllText(Path.Combine(root, "id_rsa"), string.Empty);
-            File.WriteAllText(Path.Combine(root, ".env"), string.Empty);
+            foreach (string name in new[] { ".git", "node_modules", "bin", "dist", "build", "packages", "src" })
+                Directory.CreateDirectory(Path.Combine(root, name));
             File.WriteAllText(Path.Combine(root, "Program.cs"), string.Empty);
 
-            var listing = FileTreeLister.List(root, depth: 0);
+            // packages is source in a JS monorepo: it is ordinary content and shows by default.
+            Assert.Equal(
+                new[] { "packages", "src", "Program.cs" },
+                FileTreeLister.List(root, depth: 0).Rows.Select(row => row.Name));
 
-            Assert.Equal(new[] { "src", "Program.cs" }, listing.Rows.Select(row => row.Name));
+            Assert.Equal(
+                new[] { ".git", "bin", "build", "dist", "node_modules", "packages", "src", "Program.cs" },
+                FileTreeLister.List(root, depth: 0, includeGenerated: true).Rows.Select(row => row.Name));
         }
         finally
         {
             Cleanup(root);
         }
+    }
+
+    [Fact]
+    public void Sensitive_names_stay_hidden_even_when_generated_folders_are_shown()
+    {
+        var root = TempRoot();
+        try
+        {
+            foreach (string name in new[] { ".ssh", "secrets", "credentials", "node_modules" })
+                Directory.CreateDirectory(Path.Combine(root, name));
+            foreach (string name in new[] { ".env", ".env.local", ".npmrc", ".netrc", "id_rsa", "id_ed25519" })
+                File.WriteAllText(Path.Combine(root, name), string.Empty);
+            File.WriteAllText(Path.Combine(root, "Program.cs"), string.Empty);
+
+            Assert.Equal(new[] { "Program.cs" }, FileTreeLister.List(root, 0).Rows.Select(row => row.Name));
+            Assert.Equal(
+                new[] { "node_modules", "Program.cs" },
+                FileTreeLister.List(root, 0, includeGenerated: true).Rows.Select(row => row.Name));
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    [Fact]
+    public void Sensitive_and_generated_names_are_classified_apart()
+    {
+        // Sensitive: hidden from the tree and refused by the preview.
+        Assert.True(FileTreeLister.IsSensitive(".ssh", isDirectory: true));
+        Assert.True(FileTreeLister.IsSensitive("secrets", isDirectory: true));
+        Assert.True(FileTreeLister.IsSensitive("credentials", isDirectory: true));
+        Assert.True(FileTreeLister.IsSensitive(".env", isDirectory: false));
+        Assert.True(FileTreeLister.IsSensitive(".env.local", isDirectory: false));
+        Assert.True(FileTreeLister.IsSensitive(".npmrc", isDirectory: false));
+        Assert.True(FileTreeLister.IsSensitive(".netrc", isDirectory: false));
+        Assert.True(FileTreeLister.IsSensitive("id_rsa", isDirectory: false));
+        Assert.True(FileTreeLister.IsSensitive("id_ed25519", isDirectory: false));
+        Assert.True(FileTreeLister.IsSensitive("credentials", isDirectory: false));
+        Assert.True(FileTreeLister.IsSensitive("secrets", isDirectory: false));
+
+        // Generated/noisy: hidden from the default tree, still previewable.
+        Assert.True(FileTreeLister.IsGenerated("node_modules", isDirectory: true));
+        Assert.True(FileTreeLister.IsGenerated(".git", isDirectory: true));
+        Assert.True(FileTreeLister.IsGenerated("dist", isDirectory: true));
+        Assert.True(FileTreeLister.IsSkipped("build", isDirectory: true));
+        Assert.False(FileTreeLister.IsSensitive("node_modules", isDirectory: true));
+        Assert.False(FileTreeLister.IsSensitive("dist", isDirectory: true));
+
+        // packages is ordinary source, and a generated directory name used as a file is ordinary too.
+        Assert.False(FileTreeLister.IsSkipped("packages", isDirectory: true));
+        Assert.False(FileTreeLister.IsSkipped("packages", isDirectory: false));
+        Assert.False(FileTreeLister.IsGenerated("build", isDirectory: false));
+        Assert.False(FileTreeLister.IsSkipped("build", isDirectory: false));
+        Assert.Equal(1024, FileTreeLister.MaxEntriesPerDirectory);
     }
 
     [Fact]

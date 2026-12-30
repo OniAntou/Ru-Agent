@@ -12,8 +12,8 @@ using RuApp.Services;
 namespace RuApp.Views;
 
 /// <summary>
-/// The "Model fallback" card (ADR 0066): up to two models Ru moves to, in order, when a run
-/// ends on a quota, payment or rate limit. Both rows empty, the default, means never. Each
+/// The "Model fallback" card (ADR 0066): up to four models Ru moves to, in order, when a run
+/// ends on a quota, payment or rate limit. All four rows empty, the default, means never. Each
 /// row opens the same provider/model picker as the chat. The card keeps its own catalog
 /// controller, so searching or marking a model here never moves the chat's picker. The Host
 /// validates every save, and the card reads the stored chain back after each one.
@@ -22,6 +22,9 @@ public sealed partial class SettingsView
 {
     private sealed record ModelFallbackRow(Button Pick, FontIcon AddIcon, TextBlock Label, TextBlock Provider, Button Effort,
         TextBlock EffortLabel, Button Remove, FrameworkElement Warning, TextBlock WarningText);
+
+    private static readonly string[] ModelFallbackOrdinals =
+        ["First fallback", "Second fallback", "Third fallback", "Fourth fallback"];
 
     private ApiService? _modelFallbackApi;
     private GroupedProviderCatalogController? _modelFallbackCatalogs;
@@ -40,6 +43,10 @@ public sealed partial class SettingsView
             FirstFallbackEffortText, FirstFallbackRemoveButton, FirstFallbackWarning, FirstFallbackWarningText),
         new(SecondFallbackButton, SecondFallbackIcon, SecondFallbackText, SecondFallbackProvider, SecondFallbackEffortButton,
             SecondFallbackEffortText, SecondFallbackRemoveButton, SecondFallbackWarning, SecondFallbackWarningText),
+        new(ThirdFallbackButton, ThirdFallbackIcon, ThirdFallbackText, ThirdFallbackProvider, ThirdFallbackEffortButton,
+            ThirdFallbackEffortText, ThirdFallbackRemoveButton, ThirdFallbackWarning, ThirdFallbackWarningText),
+        new(FourthFallbackButton, FourthFallbackIcon, FourthFallbackText, FourthFallbackProvider, FourthFallbackEffortButton,
+            FourthFallbackEffortText, FourthFallbackRemoveButton, FourthFallbackWarning, FourthFallbackWarningText),
     ];
 
     private void AttachModelFallback(ApiService api)
@@ -160,15 +167,17 @@ public sealed partial class SettingsView
             string? problem = entry is null ? null : ModelFallbackProblem(entry);
             row.WarningText.Text = problem ?? string.Empty;
             row.Warning.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
-            string ordinal = index == 0 ? "First fallback" : "Second fallback";
+            string ordinal = ModelFallbackOrdinals[index];
             string named = entry is null ? row.Label.Text : $"{entry.Model} · {row.Provider.Text}";
             AutomationProperties.SetName(row.Pick, problem is null ? $"{ordinal}: {named}" : $"{ordinal}: {named}. {problem}");
             AutomationProperties.SetName(row.Effort, $"{ordinal} reasoning effort: {row.EffortLabel.Text}");
         }
 
-        // The second fallback follows the first: an empty first row would only be skipped.
-        FirstFallbackButton.IsEnabled = !_modelFallbackSaving;
-        SecondFallbackButton.IsEnabled = _modelFallbackChain.Count > 0 && !_modelFallbackSaving;
+        // A row can be filled only when every row before it is: an empty earlier fallback would
+        // only be skipped. The row after the last saved model stays enabled so a model can be added.
+        for (int index = 0; index < ModelFallbackRows.Length; index++)
+            ModelFallbackRows[index].Pick.IsEnabled = !_modelFallbackSaving
+                && (index == 0 || _modelFallbackChain.Count >= index);
         ClearModelFallbackButton.IsEnabled = _modelFallbackChain.Count > 0 && !_modelFallbackSaving;
     }
 

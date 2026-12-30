@@ -38,6 +38,12 @@ public sealed partial class ModelStepService
         // right response. A response that is simply too large is a ceiling --
         // retrying spends the attempt budget to reach the same ceiling.
         "malformed_payload" => new ModelStepException("protocol_failure", retryable: true, error),
+        // A tool call whose encoded arguments went over the 1 MiB argument bound is a model
+        // size mistake, not a provider/protocol fault. Non-retryable at the runner so the
+        // harness hands back the split/shorten recovery note (model_tool_call_invalid)
+        // immediately instead of a provider retry loop.
+        ModelProviderException.ToolArgumentsTooLargeCode =>
+            new ModelStepException("model_tool_call_invalid", retryable: false, error),
         "provider_continuation_too_large" => new ModelStepException(error.Code, false, error),
         "response_too_large" => new ModelStepException("protocol_failure", retryable: false, error),
         "http_error" or "redirect_rejected" or "vision_unsupported" or "empty_model_reply"

@@ -794,6 +794,50 @@ public sealed class AnthropicMessagesModelProviderTests
         Assert.Contains(deltas, d => d.Text == "hi");
     }
 
+    [Fact]
+    public async Task GenerateAsync_rejects_tool_use_input_over_the_whole_call_byte_bound()
+    {
+        // Each SSE event stays under the 256 KiB event cap; together the streamed input JSON
+        // goes over the 1 MiB argument bound and must be a model-repairable size mistake.
+        var chunk = new string('a', 200_000);
+        var lifecycle = MessageStart()
+            + Sse("content_block_start", new JsonObject { ["type"] = "content_block_start", ["index"] = 0, ["content_block"] = new JsonObject { ["type"] = "tool_use", ["id"] = "toolu_big", ["name"] = "write_file", ["input"] = new JsonObject() } })
+            + string.Concat(Enumerable.Range(0, 6).Select(_ => Sse("content_block_delta", new JsonObject { ["type"] = "content_block_delta", ["index"] = 0, ["delta"] = new JsonObject { ["type"] = "input_json_delta", ["partial_json"] = chunk } })));
+        var provider = new AnthropicMessagesModelProvider(new HttpClient(new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent(lifecycle, Encoding.UTF8, "text/event-stream") })));
+
+        var failure = await Assert.ThrowsAsync<ModelProviderException>(async () => await CollectAsync(
+            provider.GenerateAsync(Request(NativeToolSettings(), 8192), CancellationToken.None)));
+
+        Assert.Equal("tool_arguments_too_large", failure.Code);
+        Assert.False(failure.Retryable);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_rejects_multibyte_tool_input_whose_json_encoding_exceeds_the_argument_bound()
+    {
+        // 300,000 CJK characters are 900,000 raw UTF-8 bytes, so the streamed input stays
+        // under 1 MiB. The canonical encoding the continuation and replay bounds measure
+        // escapes each character to six bytes (1.8 MB), so the call is a model-repairable
+        // size overrun, not a malformed stream.
+        const int charactersPerChunk = 30_000;
+        var chunk = new string('\u4e2d', charactersPerChunk);
+        var lifecycle = MessageStart()
+            + Sse("content_block_start", new JsonObject { ["type"] = "content_block_start", ["index"] = 0, ["content_block"] = new JsonObject { ["type"] = "tool_use", ["id"] = "toolu_raw", ["name"] = "write_file", ["input"] = new JsonObject() } })
+            + Sse("content_block_delta", new JsonObject { ["type"] = "content_block_delta", ["index"] = 0, ["delta"] = new JsonObject { ["type"] = "input_json_delta", ["partial_json"] = "{\"content\":\"" } })
+            + string.Concat(Enumerable.Repeat(Sse("content_block_delta", new JsonObject { ["type"] = "content_block_delta", ["index"] = 0, ["delta"] = new JsonObject { ["type"] = "input_json_delta", ["partial_json"] = chunk } }), 10))
+            + Sse("content_block_delta", new JsonObject { ["type"] = "content_block_delta", ["index"] = 0, ["delta"] = new JsonObject { ["type"] = "input_json_delta", ["partial_json"] = "\"}" } })
+            + ContentBlockStop(0) + MessageDelta("tool_use") + MessageStop();
+        var provider = new AnthropicMessagesModelProvider(new HttpClient(new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent(lifecycle, Encoding.UTF8, "text/event-stream") })));
+
+        var failure = await Assert.ThrowsAsync<ModelProviderException>(async () => await CollectAsync(
+            provider.GenerateAsync(Request(NativeToolSettings(), 8192), CancellationToken.None)));
+
+        Assert.Equal("tool_arguments_too_large", failure.Code);
+        Assert.False(failure.Retryable);
+    }
+
     private static JsonObject NativeToolSettings() => new()
     {
         ["model_tools"] = new JsonArray(new JsonObject

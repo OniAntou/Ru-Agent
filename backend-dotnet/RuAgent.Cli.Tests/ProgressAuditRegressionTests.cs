@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using System.Globalization;
 using RuAgent.Cli.TerminalGui;
 using RuAgent.Cli.Tui;
 using RuAgent.Client;
@@ -61,18 +62,27 @@ public sealed class ProgressAuditRegressionTests
         RunUi((app, window, _) =>
         {
             TgTerminalPaste.Attach(app);
-            window.Composer.Input.Text = new string('x', TgPromptEditor.MaxDraftChars - 1);
+            Assert.Equal(ChatSubmissionState.MaxComposedPromptChars, TgPromptEditor.MaxDraftChars);
+            Assert.Equal(TgPromptEditor.MaxDraftChars, window.Composer.Input.MaxPasteCharacters);
+            Assert.Contains(
+                TgPromptEditor.MaxDraftChars.ToString("N0", CultureInfo.InvariantCulture),
+                window.Composer.Input.PasteTooLargeMessage, StringComparison.Ordinal);
+            // Exercise the atomic paste boundary with a small configured bound rather than a
+            // million-character draft; the production bound is MaxDraftChars above.
+            window.Composer.Input.MaxPasteCharacters = 8;
+            window.Composer.Input.Text = new string('x', 7);
             window.Composer.Input.InsertionPoint = window.Composer.Input.Text.Length;
             Assert.True(app.RaisePasteEvent("y"));
             var previous = window.Composer.Input.Text;
             var cursor = window.Composer.Input.InsertionPoint;
-            Assert.Equal(TgPromptEditor.MaxDraftChars, previous.Length);
+            Assert.Equal(8, previous.Length);
 
             Assert.True(app.RaisePasteEvent("z"));
 
             Assert.Equal(previous, window.Composer.Input.Text);
             Assert.Equal(cursor, window.Composer.Input.InsertionPoint);
             Assert.Contains("paste too large", window.Hints.FeedbackMessage);
+            Assert.Contains("limit 8 characters", window.Hints.FeedbackMessage);
             Assert.True(window.Hints.FeedbackIsError);
         });
     }

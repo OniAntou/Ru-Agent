@@ -37,7 +37,14 @@ public sealed class AgentPolicyProfileParityTests
                     context,
                     BrokerPolicy.PolicyRequestInvariants.Valid,
                     Now);
-                Assert.Equal(Describe(expected), evaluation.Decision);
+                // Plan's read-only gate denies every mutation before the external
+                // fallback, so an external write under plan yields deny even though
+                // the profile's external_structured_file fallback is ask.
+                var expectedEffective = string.Equals(profile.Preset, "plan", StringComparison.Ordinal)
+                    && subject == AgentPolicySubject.ExternalStructuredFile
+                        ? "deny"
+                        : Describe(expected);
+                Assert.Equal(expectedEffective, evaluation.Decision);
             }
         }
     }
@@ -111,10 +118,18 @@ public sealed class AgentPolicyProfileParityTests
                 ["arguments"] = new JsonArray("test"),
                 ["working_directory"] = ".",
             }),
-        AgentPolicySubject.ExternalStructuredFile => factory.Create(
+        AgentPolicySubject.ExternalStructuredRead => factory.Create(
             "read",
             "1.0.0",
-            new JsonObject { ["path"] = outsidePath }),
+            new JsonObject { ["path"] = Path.Combine(outsidePath, "read.txt") }),
+        AgentPolicySubject.ExternalStructuredFile => factory.Create(
+            "write_file",
+            "1.0.0",
+            new JsonObject
+            {
+                ["path"] = Path.Combine(outsidePath, "write.txt"),
+                ["content"] = "x",
+            }),
         AgentPolicySubject.ExternalTerminal => factory.Create(
             "run_process",
             "1.0.0",

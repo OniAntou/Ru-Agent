@@ -608,7 +608,7 @@ public sealed class FileDiscoveryAdapterTests : IDisposable
     }
 
     [Fact]
-    public void Policy_denies_protected_and_asks_for_ungranted_external_path()
+    public void Policy_denies_protected_allows_standard_external_read_only_and_asks_for_external_write()
     {
         var lease = CreateLease("standard", _root);
         var factory = new PolicyContextFactory(lease);
@@ -625,8 +625,17 @@ public sealed class FileDiscoveryAdapterTests : IDisposable
         {
             var outsideCtx = factory.Create("read", "1.0.0", new JsonObject { ["path"] = outsidePath });
             var outEval = evaluator.Evaluate(lease.Snapshot, outsideCtx, PolicyRequestInvariants.Valid, DateTimeOffset.UtcNow);
-            Assert.Equal("ask", outEval.Decision);
-            Assert.Equal("external_directory_required", outEval.ReasonCode);
+            Assert.Equal("allow", outEval.Decision);
+            Assert.Equal("external_read_allow", outEval.ReasonCode);
+
+            var writeCtx = factory.Create("write_file", "1.0.0", new JsonObject
+            {
+                ["path"] = outsidePath,
+                ["content"] = "changed",
+            });
+            var writeEval = evaluator.Evaluate(lease.Snapshot, writeCtx, PolicyRequestInvariants.Valid, DateTimeOffset.UtcNow);
+            Assert.Equal("ask", writeEval.Decision);
+            Assert.Equal("external_directory_required", writeEval.ReasonCode);
         }
         finally { File.Delete(outsidePath); }
     }

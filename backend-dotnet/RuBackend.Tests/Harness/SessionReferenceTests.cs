@@ -72,6 +72,57 @@ public sealed class SessionReferenceTests
     }
 
     [Fact]
+    public void A_session_longer_than_sixty_four_turns_keeps_the_newest_sixty_four()
+    {
+        var turns = Enumerable.Range(1, SessionReferences.MaximumTurns + 6)
+            .Select(index => ($"question {index}", $"answer {index}")).ToArray();
+
+        var rendered = SessionReferences.Render(Document("src", "Long", turns), Captured);
+
+        using var json = JsonDocument.Parse(rendered.Split('\n')[2]);
+        Assert.Equal(turns.Length, json.RootElement.GetProperty("turns_read").GetInt32());
+        Assert.Equal(SessionReferences.MaximumTurns, json.RootElement.GetProperty("turns_included").GetInt32());
+        Assert.Equal(turns.Length - SessionReferences.MaximumTurns, json.RootElement.GetProperty("turns_omitted").GetInt32());
+        var included = json.RootElement.GetProperty("turns").EnumerateArray().ToArray();
+        Assert.Equal("question 7", included[0].GetProperty("user").GetString());
+        Assert.Equal("answer 70", included[^1].GetProperty("assistant").GetString());
+    }
+
+    [Fact]
+    public void A_single_message_keeps_its_head_and_tail_within_sixteen_thousand_characters()
+    {
+        var message = new string('h', 100) + new string('m', 20_000) + new string('t', 100);
+
+        var rendered = SessionReferences.Render(Document("src", "Long message", (message, "ok")), Captured);
+
+        using var json = JsonDocument.Parse(rendered.Split('\n')[2]);
+        var user = json.RootElement.GetProperty("turns")[0].GetProperty("user").GetString()!;
+        Assert.True(user.Length <= SessionReferences.MaximumMessageChars);
+        Assert.True(user.Length > 15_000);
+        Assert.StartsWith("hhhh", user, StringComparison.Ordinal);
+        Assert.EndsWith("tttt", user, StringComparison.Ordinal);
+        Assert.Contains("characters omitted", user, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_rendered_budget_allows_more_than_the_old_sixty_four_kilobytes_and_stays_within_128()
+    {
+        var turns = Enumerable.Range(0, 12)
+            .Select(_ => (new string('q', SessionReferences.MaximumMessageChars), new string('a', SessionReferences.MaximumMessageChars)))
+            .ToArray();
+
+        var rendered = SessionReferences.Render(Document("src", "Huge", turns), Captured);
+
+        var bytes = System.Text.Encoding.UTF8.GetByteCount(rendered);
+        Assert.InRange(bytes, (64 * 1024) + 1, SessionReferences.MaximumBytes);
+        using var json = JsonDocument.Parse(rendered.Split('\n')[2]);
+        var included = json.RootElement.GetProperty("turns_included").GetInt32();
+        Assert.InRange(included, 1, turns.Length - 1);
+        Assert.Equal(turns.Length, json.RootElement.GetProperty("turns_read").GetInt32());
+        Assert.Equal(turns.Length - included, json.RootElement.GetProperty("turns_omitted").GetInt32());
+    }
+
+    [Fact]
     public async Task A_referenced_session_reaches_the_model_once_as_framed_user_context_and_stays_frozen()
     {
         using var tmp = TempWorkspace.Create();
@@ -117,8 +168,9 @@ public sealed class SessionReferenceTests
         using var factory = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths, modelStepRunner: new CapturingRunner());
         using var client = factory.CreateAuthenticatedClient();
         var target = await CreateSessionAsync(client);
-        var others = new[] { await CreateSessionAsync(client), await CreateSessionAsync(client),
-            await CreateSessionAsync(client), await CreateSessionAsync(client) };
+        var others = new List<string>();
+        for (var index = 0; index < SessionReferences.MaximumReferences + 1; index++)
+            others.Add(await CreateSessionAsync(client));
 
         await AssertRefusedAsync(client, target, tmp.Path, "see @session:" + B, HttpStatusCode.NotFound, "session_reference_not_found");
         await AssertRefusedAsync(client, target, tmp.Path, $"see @session:{target}", HttpStatusCode.BadRequest, "session_reference_self");
@@ -127,6 +179,34 @@ public sealed class SessionReferenceTests
 
         var runs = await client.GetStringAsync($"/agent/v1/sessions/{target}/runs");
         Assert.DoesNotContain("\"run_id\"", runs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Eight_distinct_references_are_accepted_and_stored_in_order()
+    {
+        using var tmp = TempWorkspace.Create();
+        var runner = new CapturingRunner();
+        using var factory = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths, modelStepRunner: runner);
+        using var client = factory.CreateAuthenticatedClient();
+        var target = await CreateSessionAsync(client);
+        var sources = new List<string>();
+        for (var index = 0; index < SessionReferences.MaximumReferences; index++)
+            sources.Add(await CreateSessionAsync(client));
+
+        var runId = await RunToCompletionAsync(client, target, tmp.Path,
+            "compare " + string.Join(" ", sources.Select(id => "@session:" + id)) + ".");
+
+        var payloads = factory.Services.GetRequiredService<HarnessPayloadStore>();
+        var stored = await payloads.ListPayloadIdsAsync(new RunId(runId), HarnessPayloadKind.SessionReference, default);
+        Assert.Equal(SessionReferences.MaximumReferences, stored.Count);
+        var rendered = new List<string>();
+        foreach (var id in stored)
+            rendered.Add(System.Text.Encoding.UTF8.GetString((await payloads.ReadForModelAsync(new RunId(runId), id, default)).Plaintext.Span));
+        Assert.Equal(SessionReferences.MaximumReferences, rendered.Count);
+        for (var index = 0; index < sources.Count; index++)
+            Assert.StartsWith($"[session_reference id={sources[index]} untrusted=true]", rendered[index], StringComparison.Ordinal);
+        Assert.Equal(SessionReferences.MaximumReferences,
+            runner.Contexts.Last().Count(entry => entry.Content?.StartsWith("[session_reference ", StringComparison.Ordinal) == true));
     }
 
     private static async Task AssertRefusedAsync(HttpClient client, string sessionId, string workspace, string prompt,

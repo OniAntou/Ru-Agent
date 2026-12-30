@@ -6,7 +6,9 @@ date: 2026-10-17
 # Full access is literally full
 
 `full_access` is the explicit danger mode: the GUI gates it behind a guarded
-confirmation and the CLI behind `--confirm-full-access`. It already delegates
+confirmation and the CLI behind `--confirm-full-access`. In the desktop app the
+confirmation is remembered for the currently open session; switching or reopening the
+session, starting a new chat or declining asks again. It already delegates
 arbitrary terminal execution to the current Windows user. Keeping one
 structured-file carve-out — the catalog-protected set (harness key/database
 files, runtime descriptors, and user-added `RU_PROTECTED_PATHS` entries) — made

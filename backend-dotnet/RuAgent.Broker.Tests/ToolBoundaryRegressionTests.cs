@@ -67,6 +67,7 @@ public sealed class ToolBoundaryRegressionTests : IDisposable
     [Theory]
     [InlineData(1, 2)]
     [InlineData(31999, 32000)]
+    [InlineData(63999, 64000)]
     public void Web_pages_roundtrip_unicode_and_cover_the_document(int prefixLength, int limit)
     {
         var source = new string('A', prefixLength) + "\U0001F600B";
@@ -104,6 +105,35 @@ public sealed class ToolBoundaryRegressionTests : IDisposable
         var error = Assert.Throws<InvalidDataException>(() => new WebContentSanitizer().Extract(
             "demo", new Uri("https://example.com/"), "\U0001F600", false, 2, 1));
         Assert.Equal("web_offset_invalid_boundary", error.Message);
+    }
+
+    [Fact]
+    public void File_mutation_schemas_accept_a_large_ascii_field_and_reject_an_over_cap_one()
+    {
+        var content = new string('a', 900_000);
+        Assert.True(content.Length <= AgentToolArgumentLimits.MaximumContentChars);
+        Assert.True(Encoding.UTF8.GetByteCount(new JsonObject { ["path"] = "src\\Big.cs", ["content"] = content }.ToJsonString())
+            <= AgentToolArgumentLimits.MaximumArgumentBytes);
+
+        var writeSchema = AgentToolDefinitionCatalog.Find("write_file", "1.0.0")!.InputSchema;
+        var editSchema = AgentToolDefinitionCatalog.Find("edit_file", "1.0.0")!.InputSchema;
+        var patchSchema = AgentToolDefinitionCatalog.Find("apply_patch", "1.0.0")!.InputSchema;
+        ToolSchemaValidator.Validate(writeSchema, new JsonObject { ["path"] = "src\\Big.cs", ["content"] = content });
+        ToolSchemaValidator.Validate(patchSchema, new JsonObject { ["patch"] = content });
+        var edits = new JsonArray(new JsonObject { ["old_string"] = content, ["new_string"] = content });
+        // Each text field individually fits the schema; together the encoded batch is over the
+        // 1 MiB whole-call transport bound, which the provider assemblers and the step model
+        // reject by name. The schema cannot express a sum across fields, so the descriptions
+        // tell the model to split a large edit batch.
+        ToolSchemaValidator.Validate(editSchema, new JsonObject { ["path"] = "src\\Big.cs", ["edits"] = edits.DeepClone() });
+        var encodedBatch = new JsonObject { ["path"] = "src\\Big.cs", ["edits"] = edits.DeepClone() }.ToJsonString();
+        Assert.True(Encoding.UTF8.GetByteCount(encodedBatch) > AgentToolArgumentLimits.MaximumArgumentBytes);
+
+        var over = new string('a', AgentToolArgumentLimits.MaximumContentChars + 1);
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(writeSchema, new JsonObject { ["path"] = "src\\Big.cs", ["content"] = over }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(patchSchema, new JsonObject { ["patch"] = over }));
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(editSchema,
+            new JsonObject { ["path"] = "src\\Big.cs", ["edits"] = new JsonArray(new JsonObject { ["old_string"] = over, ["new_string"] = "x" }) }));
     }
 
     [Fact]

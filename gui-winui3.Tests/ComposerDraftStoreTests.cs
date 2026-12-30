@@ -185,17 +185,135 @@ public sealed class ComposerDraftStoreTests
     }
 
     [Fact]
-    public void Retained_session_limit_refuses_new_drafts_without_eviction()
+    public void Raised_defaults_retain_more_sessions_and_larger_text()
+    {
+        Assert.Equal(32, ComposerDraftStore.MaxRetainedSessions);
+        Assert.Equal(4 * 1024 * 1024, ComposerDraftStore.MaxTextBytesPerSession);
+        Assert.Equal(256 * 1024 * 1024, ComposerDraftStore.MaxRetainedBytes);
+        // Per-session attachment caps are unchanged for now: a full turn plus eight files.
+        Assert.Equal(18, ComposerDraftStore.MaxAttachmentsPerSession);
+        Assert.Equal(32 * 1024 * 1024, ComposerDraftStore.MaxAttachmentBytesPerSession);
+
+        // The old store refused the 9th draft and any text over 1 MiB; both now fit.
+        var store = new ComposerDraftStore();
+        Assert.True(store.Save("session-0", new string('x', 1024 * 1024 + 1)));
+        for (int index = 1; index < 12; index++)
+        {
+            Assert.True(store.Save("session-" + index, "draft-" + index));
+        }
+
+        Assert.Equal(12, store.Count);
+        Assert.True(store.HasDraft("session-0"));
+        Assert.Equal(1024 * 1024 + 1, store.Restore("session-0").Length);
+        // Exactly the raised text limit fits; one ASCII byte more does not.
+        Assert.True(store.Save("session-large", new string('y', ComposerDraftStore.MaxTextBytesPerSession)));
+        Assert.True(store.HasDraft("session-large"));
+        Assert.False(store.Save("session-too-large", new string('y', ComposerDraftStore.MaxTextBytesPerSession + 1)));
+        Assert.False(store.HasDraft("session-too-large"));
+    }
+
+    [Fact]
+    public void Retained_session_limit_evicts_the_least_recently_used_other_draft()
     {
         var store = new ComposerDraftStore();
         for (int index = 0; index < ComposerDraftStore.MaxRetainedSessions; index++)
         {
-            Assert.True(store.Save("session-" + index, "draft"));
+            Assert.True(store.Save("session-" + index, "draft-" + index));
         }
 
-        Assert.False(store.Save("session-new", "draft"));
+        // A new session past the count makes room from the oldest draft instead of
+        // refusing the save: other sessions' drafts never block switching.
+        Assert.True(store.CanSave("session-new", "draft-new", Array.Empty<ImageAttachmentItem>()));
+        Assert.True(store.Save("session-new", "draft-new"));
+
         Assert.Equal(ComposerDraftStore.MaxRetainedSessions, store.Count);
-        Assert.Equal("draft", store.Restore("session-0"));
+        Assert.False(store.HasDraft("session-0"));
+        Assert.True(store.HasDraft("session-1"));
+        Assert.Equal("draft-1", store.Restore("session-1"));
+        Assert.Equal("draft-new", store.Restore("session-new"));
+    }
+
+    [Fact]
+    public void Restoring_a_draft_marks_it_recent_so_it_outlives_older_drafts()
+    {
+        var store = new ComposerDraftStore();
+        for (int index = 0; index < ComposerDraftStore.MaxRetainedSessions; index++)
+        {
+            Assert.True(store.Save("session-" + index, "draft-" + index));
+        }
+
+        // Returning to the oldest draft makes it the most recently used; the next
+        // save evicts the next oldest instead.
+        Assert.Equal("draft-0", store.Restore("session-0"));
+
+        Assert.True(store.Save("session-new", "draft-new"));
+
+        Assert.True(store.HasDraft("session-0"));
+        Assert.False(store.HasDraft("session-1"));
+        Assert.Equal("draft-0", store.Restore("session-0"));
+    }
+
+    [Fact]
+    public void Switching_to_a_session_keeps_its_draft_even_when_it_is_the_least_recently_used()
+    {
+        var store = new ComposerDraftStore();
+        for (int index = 0; index < ComposerDraftStore.MaxRetainedSessions; index++)
+        {
+            Assert.True(store.Save("session-" + index, "draft-" + index));
+        }
+
+        // session-0 is the oldest draft. Saving the outgoing draft for the switch
+        // names session-0 as the destination, so the evicted draft is session-1.
+        Assert.True(store.CanSave("session-out", "outgoing", Array.Empty<ImageAttachmentItem>(), null, "session-0"));
+        // A check-only save never evicts anything.
+        Assert.True(store.HasDraft("session-0"));
+        Assert.True(store.HasDraft("session-1"));
+        Assert.True(store.TrySave("session-out", "outgoing", Array.Empty<ImageAttachmentItem>(), null, "session-0"));
+
+        Assert.True(store.HasDraft("session-0"));
+        Assert.Equal("draft-0", store.Restore("session-0"));
+        Assert.True(store.HasDraft("session-out"));
+        Assert.Equal("outgoing", store.Restore("session-out"));
+        Assert.False(store.HasDraft("session-1"));
+        Assert.Equal(ComposerDraftStore.MaxRetainedSessions, store.Count);
+    }
+
+    [Fact]
+    public void The_shared_byte_budget_evicts_old_other_drafts_instead_of_refusing()
+    {
+        // A small budget exercises the same rule as the shipped 256 MiB one without
+        // allocating a quarter of a gigabyte in the test process.
+        var store = new ComposerDraftStore(maxRetainedSessions: 8, maxRetainedBytes: 100);
+        Assert.True(store.Save("session-a", new string('a', 60)));
+        Assert.True(store.Save("session-b", new string('b', 30)));
+
+        // 60 + 30 + 40 = 130 > 100: session-c fits its own caps, so session-a (oldest)
+        // is evicted to make room instead of the save being refused.
+        Assert.True(store.CanSave("session-c", new string('c', 40), Array.Empty<ImageAttachmentItem>()));
+        Assert.True(store.TrySave("session-c", new string('c', 40), Array.Empty<ImageAttachmentItem>()));
+
+        Assert.False(store.HasDraft("session-a"));
+        Assert.True(store.HasDraft("session-b"));
+        Assert.True(store.HasDraft("session-c"));
+        Assert.Equal(new string('b', 30), store.Restore("session-b"));
+        Assert.Equal(new string('c', 40), store.Restore("session-c"));
+    }
+
+    [Fact]
+    public void The_shared_byte_budget_never_evicts_the_destination()
+    {
+        var store = new ComposerDraftStore(maxRetainedSessions: 8, maxRetainedBytes: 100);
+        Assert.True(store.Save("destination", new string('d', 60)));
+        Assert.True(store.Save("other", new string('o', 30)));
+
+        // 60 + 30 + 40 = 130 > 100; the destination's 60 bytes stay, so the other
+        // draft is the one evicted for the outgoing draft.
+        Assert.True(store.TrySave("outgoing", new string('x', 40), Array.Empty<ImageAttachmentItem>(), null, "destination"));
+
+        Assert.True(store.HasDraft("destination"));
+        Assert.Equal(new string('d', 60), store.Restore("destination"));
+        Assert.True(store.HasDraft("outgoing"));
+        Assert.False(store.HasDraft("other"));
     }
 
     [Fact]

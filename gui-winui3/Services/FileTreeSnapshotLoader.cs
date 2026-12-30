@@ -5,9 +5,9 @@ namespace RuApp.Services;
 /// <summary>Refreshes just the expanded branches of a bounded, presentation-only tree.</summary>
 internal static class FileTreeSnapshotLoader
 {
-    internal const int MaxRows = 1500;
+    internal const int MaxRows = 4096;
 
-    internal static FileTreeListing Load(string root, IReadOnlySet<string> expanded)
+    internal static FileTreeListing Load(string root, IReadOnlySet<string> expanded, bool includeGenerated = false)
     {
         var rows = new List<FileTreeRow>();
         bool truncated = false;
@@ -18,7 +18,7 @@ internal static class FileTreeSnapshotLoader
         void Append(string directory, int depth)
         {
             FileTreeListing listing;
-            try { listing = FileTreeLister.List(directory, depth); }
+            try { listing = FileTreeLister.List(directory, depth, includeGenerated: includeGenerated); }
             catch (Exception ex) when (depth > 0 && ex is IOException or UnauthorizedAccessException)
             {
                 Add(FileTreeRow.Note("Cannot read this folder. Collapse and reopen to retry.", depth));

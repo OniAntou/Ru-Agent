@@ -79,8 +79,9 @@ public sealed class McpServerHost : IAsyncDisposable
     /// <summary>The declared servers, without starting any.</summary>
     public JsonObject ListServers()
     {
+        var configuration = Configuration;
         var servers = new JsonArray();
-        foreach (var server in Configuration.Servers)
+        foreach (var server in configuration.Servers)
         {
             var credentialsConfigured = server.BearerCredential is not null
                 || server.Environment.Values.Any(value => value.Credential is not null);
@@ -98,7 +99,11 @@ public sealed class McpServerHost : IAsyncDisposable
             });
         }
 
-        return new JsonObject { ["servers"] = servers };
+        var result = new JsonObject { ["servers"] = servers };
+        if (configuration.Diagnostics.Count > 0)
+            result["diagnostics"] = new JsonArray(configuration.Diagnostics
+                .Select(code => (JsonNode?)JsonValue.Create(code)).ToArray());
+        return result;
     }
 
     public async Task<JsonObject> ListToolsAsync(string serverName, CancellationToken cancellationToken)

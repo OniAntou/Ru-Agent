@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using RuAgent.Harness.Core;
@@ -47,7 +46,7 @@ public sealed class InProcessToolGatewayApprovalTests : IDisposable
     public async Task Ask_session_directory_grant_resumes_executes_and_replays_through_the_grant()
     {
         var gateway = await CreateGateway();
-        var ask = await gateway.EvaluateAsync(ReadProposal(), CancellationToken.None);
+        var ask = await gateway.EvaluateAsync(WriteProposal(), CancellationToken.None);
         Assert.Equal(PolicyDecision.Ask, ask.Decision);
         Assert.Equal("external_directory_required", ask.SafeCode);
 
@@ -62,31 +61,32 @@ public sealed class InProcessToolGatewayApprovalTests : IDisposable
         // The resolved approval is cached under the original intent key: the
         // resumed proposal allows without a second ask and carries the exact
         // authorization token the authority issued.
-        var resumed = ReadProposal();
+        var resumed = WriteProposal();
         var allow = await gateway.EvaluateAsync(resumed, CancellationToken.None);
         Assert.Equal(PolicyDecision.Allow, allow.Decision);
         Assert.Equal("auth:" + token, allow.CanonicalIntentToken);
 
         var first = await ExecutePreparedAsync(gateway, resumed, allow);
         Assert.Equal(ToolExecutionOutcome.Succeeded, first.Outcome);
-        Assert.Equal("external-content", ParseModelContent(first)["content"]!.GetValue<string>());
+        Assert.Contains("external-written", await File.ReadAllTextAsync(_externalPath));
 
         // The authority consumes its authorization token on first use, so the
         // cached copy is single-use too: a repeated identical proposal must
         // re-evaluate through the session directory grant instead of replaying
         // the consumed token into decision_stale.
-        var secondProposal = ReadProposal();
+        var secondProposal = WriteProposal();
         var secondAllow = await gateway.EvaluateAsync(secondProposal, CancellationToken.None);
         Assert.Equal(PolicyDecision.Allow, secondAllow.Decision);
         var second = await ExecutePreparedAsync(gateway, secondProposal, secondAllow);
         Assert.Equal(ToolExecutionOutcome.Succeeded, second.Outcome);
+        Assert.Contains("external-written", await File.ReadAllTextAsync(_externalPath));
     }
 
     [Fact]
     public async Task RevokeApproval_denies_pending_and_unknown_answers_false()
     {
         var gateway = await CreateGateway();
-        var ask = await gateway.EvaluateAsync(ReadProposal(), CancellationToken.None);
+        var ask = await gateway.EvaluateAsync(WriteProposal(), CancellationToken.None);
         Assert.Equal(PolicyDecision.Ask, ask.Decision);
 
         Assert.True(await gateway.RevokeApprovalAsync(ask.ApprovalId!.Value, CancellationToken.None));
@@ -285,20 +285,21 @@ public sealed class InProcessToolGatewayApprovalTests : IDisposable
                 agentSessionId: "session-inprocess-approval",
                 CancellationToken.None));
 
-    private ToolProposal ReadProposal() =>
+    private ToolProposal WriteProposal() =>
         new(
             _runId,
             new ModelStepId("step_" + new string('0', 32)),
             new ToolCallId("call_" + new string('0', 32)),
             "provider_call_1",
             modelOrder: 1,
-            "read",
+            "write_file",
             "1.0.0",
-            JsonSerializer.SerializeToElement(new JsonObject { ["path"] = _externalPath }));
-
-    private static JsonNode ParseModelContent(ToolExecutionReceipt receipt) =>
-        JsonNode.Parse(Encoding.UTF8.GetString(receipt.ModelContent.Span))
-        ?? throw new InvalidOperationException("receipt model content is empty");
+            JsonSerializer.SerializeToElement(new JsonObject
+            {
+                ["path"] = _externalPath,
+                ["content"] = "external-written",
+                ["overwrite"] = true,
+            }));
 
     private static PolicySnapshot Snapshot() =>
         PolicySnapshotCanonicalizer.Create(

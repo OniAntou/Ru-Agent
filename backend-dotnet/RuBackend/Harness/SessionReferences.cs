@@ -16,16 +16,19 @@ internal sealed record SessionReferenceResult(IReadOnlyList<string> Snapshots, s
 /// </summary>
 internal static partial class SessionReferences
 {
-    public const int MaximumReferences = 3;
+    public const int MaximumReferences = 8;
 
-    /// <summary>The bound on one rendered reference, and the payload cap of its kind.</summary>
-    public const int MaximumBytes = 64 * 1024;
+    /// <summary>
+    /// The bound on one rendered reference, and the payload cap of its kind. The model-only
+    /// SessionReference payload policy in HarnessPayloadStore carries the same 128 KiB cap.
+    /// </summary>
+    public const int MaximumBytes = 128 * 1024;
 
     /// <summary>The newest turns considered from a referenced session.</summary>
-    public const int MaximumTurns = 32;
+    public const int MaximumTurns = 64;
 
     /// <summary>Characters one message keeps; a longer one keeps its head and tail.</summary>
-    public const int MaximumMessageChars = 8_000;
+    public const int MaximumMessageChars = 16_000;
 
     public const string NoteSafeCode = "session_referenced";
     public const string Close = "[/session_reference]";

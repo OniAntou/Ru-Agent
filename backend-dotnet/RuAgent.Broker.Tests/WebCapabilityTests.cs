@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using RuAgent.Broker.Configuration;
 using RuAgent.Broker.Policy;
 using RuAgent.Broker.Tools;
+using RuAgent.Broker.Tools.Web;
 using RuAgent.Protocol;
 using Xunit;
 
@@ -43,6 +44,27 @@ public sealed class WebCapabilityTests
             new PolicyGrant("session-web", agentScopes, DateTimeOffset.UtcNow.AddMinutes(5)), search);
         Assert.True(v1.Allowed);
         Assert.True(v1.RequiresApproval);
+    }
+
+    [Fact]
+    public void Web_fetch_limit_schema_matches_the_broker_default_and_ceiling()
+    {
+        var fetch = AgentToolDefinitionCatalog.Find("web_fetch", "1.0.0")!;
+        var limit = fetch.InputSchema["properties"]!["limit"]!;
+
+        // The Protocol schema and the Broker sanitizer/adapter must advertise one range:
+        // 32,000 characters by default, at most 64,000 per call.
+        Assert.Equal(32_000, WebContentSanitizer.DefaultMaxCharacters);
+        Assert.Equal(64_000, WebContentSanitizer.MaximumCharacters);
+        Assert.Equal(AgentToolDefinitionCatalog.DefaultWebFetchLimit, WebContentSanitizer.DefaultMaxCharacters);
+        Assert.Equal(AgentToolDefinitionCatalog.MaximumWebFetchLimit, WebContentSanitizer.MaximumCharacters);
+        Assert.Equal(1, limit["minimum"]!.GetValue<int>());
+        Assert.Equal(WebContentSanitizer.MaximumCharacters, limit["maximum"]!.GetValue<int>());
+        Assert.True(WebContentSanitizer.DefaultMaxCharacters < WebContentSanitizer.MaximumCharacters);
+
+        ToolSchemaValidator.Validate(fetch.InputSchema, new JsonObject { ["url"] = "https://example.com", ["limit"] = WebContentSanitizer.MaximumCharacters });
+        Assert.Throws<ToolSchemaException>(() => ToolSchemaValidator.Validate(fetch.InputSchema,
+            new JsonObject { ["url"] = "https://example.com", ["limit"] = WebContentSanitizer.MaximumCharacters + 1 }));
     }
 
     [Fact]

@@ -7,28 +7,53 @@ public sealed record FileTreeListing(IReadOnlyList<FileTreeRow> Rows, bool Trunc
 
 /// <summary>
 /// Lists one directory level for the side panel's Files tab: folders first,
-/// then files, ordinal case-insensitive, bounded per directory. Build trees
-/// and credential-name files stay out of this presentation-only listing.
+/// then files, ordinal case-insensitive, bounded per directory.
+///
+/// Three name groups are kept apart on purpose. Sensitive names (keys, credentials,
+/// environment files) stay out of the tree and are refused by the preview. Generated
+/// or noisy folders (.git, node_modules, build output) stay out of the default tree
+/// but remain previewable through Markdown links, presented files and Changes rows,
+/// and can be shown in the tree on request. Everything else — including
+/// <c>packages</c>, which is source in a JavaScript monorepo — is ordinary content.
 /// </summary>
 public static class FileTreeLister
 {
-    public const int MaxEntriesPerDirectory = 256;
+    /// <summary>Entries listed per directory by default; a cut directory reports truncation.</summary>
+    public const int MaxEntriesPerDirectory = 1024;
 
-    private static readonly HashSet<string> SkippedDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>Credentials, keys and environment folders: hidden from the tree and refused by the preview.</summary>
+    private static readonly HashSet<string> SensitiveDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".git", ".ru", ".venv", "venv", "node_modules", "bin", "obj", "packages", "artifacts",
-        "target", "dist", "build", "coverage", ".cache", ".ssh", "secrets", "credentials",
+        ".ssh", "secrets", "credentials",
     };
 
-    private static readonly HashSet<string> SkippedFileNames = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>Key, credential and environment files: hidden from the tree and refused by the preview.</summary>
+    private static readonly HashSet<string> SensitiveFileNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ".env", ".env.local", ".npmrc", ".netrc", "id_rsa", "id_ed25519", "credentials", "secrets",
     };
 
-    public static bool IsSkipped(string name, bool isDirectory) =>
-        isDirectory ? SkippedDirectoryNames.Contains(name) : SkippedFileNames.Contains(name);
+    /// <summary>Build output, caches and tool folders: hidden from the default tree, previewable.</summary>
+    private static readonly HashSet<string> GeneratedDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".git", ".ru", ".venv", "venv", "node_modules", "bin", "obj", "artifacts",
+        "target", "dist", "build", "coverage", ".cache",
+    };
 
-    public static FileTreeListing List(string directoryPath, int depth, int maxEntries = MaxEntriesPerDirectory)
+    /// <summary>True for a directory or file whose name holds secrets: hidden and refused by the preview.</summary>
+    public static bool IsSensitive(string name, bool isDirectory) =>
+        isDirectory ? SensitiveDirectoryNames.Contains(name) : SensitiveFileNames.Contains(name);
+
+    /// <summary>True for a generated or noisy folder: hidden from the default tree, still previewable.</summary>
+    public static bool IsGenerated(string name, bool isDirectory) =>
+        isDirectory && GeneratedDirectoryNames.Contains(name);
+
+    /// <summary>True when the default tree listing leaves the entry out: sensitive names plus generated folders.</summary>
+    public static bool IsSkipped(string name, bool isDirectory) =>
+        IsSensitive(name, isDirectory) || IsGenerated(name, isDirectory);
+
+    /// <param name="includeGenerated">Show generated folders such as node_modules and dist in the listing.</param>
+    public static FileTreeListing List(string directoryPath, int depth, int maxEntries = MaxEntriesPerDirectory, bool includeGenerated = false)
     {
         directoryPath = Path.GetFullPath(directoryPath);
         var entries = new List<FileTreeRow>();
@@ -56,7 +81,7 @@ public static class FileTreeLister
                 continue;
             }
 
-            if (IsSkipped(name, isDirectory))
+            if (IsSensitive(name, isDirectory) || (!includeGenerated && IsGenerated(name, isDirectory)))
             {
                 continue;
             }

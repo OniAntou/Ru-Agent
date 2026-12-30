@@ -30,9 +30,10 @@ canonical identity. Full Access additionally requires the GUI gate or CLI
 `--confirm-full-access`.
 
 The canonical profiles are `plan` (workspace read/Web auto; terminal and
-mutation deny outright, read-only; external structured access asks), `standard`
-(bounded-local in-workspace mutation auto; external/escape ask; terminal uses
-the existing classifier and approval rules), and
+mutation deny outright, read-only; external structured reads ask), `standard`
+(bounded-local in-workspace mutation auto; read-only external structured access
+auto; external mutations/escape ask; terminal uses the existing classifier and
+approval rules), and
 `full_access` (external structured files, arbitrary terminal, and structured
 protected paths — harness key/database files, runtime descriptors and Ru hook and MCP configuration files, user plugins and their consent record — are
 automatic). Full Access terminal runs as

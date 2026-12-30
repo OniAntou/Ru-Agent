@@ -56,7 +56,12 @@ public sealed class Phase1RemediationTests
     public async Task Trust_approval_with_returned_challenge_moves_run_to_waiting_history()
     {
         using var tmp = TempWorkspace.Create();
-        using var factory = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
+        // Hold the dispatched run in a live model step so the poll below deterministically sees
+        // Running (or the retained user-before-first-step wait) instead of racing a fast
+        // provider/selection failure on a loaded machine.
+        using var factory = new BackendWebApplicationFactory(
+            dataPaths: tmp.DataPaths,
+            modelStepRunner: new WaitingStepRunner());
         using var client = factory.CreateAuthenticatedClient();
         var sessionId = await CreateSessionAsync(client);
         var created = await CreateRunAsync(client, sessionId, tmp.Path, "prompt", "key-" + Guid.NewGuid().ToString("N"));
@@ -418,6 +423,19 @@ public sealed class Phase1RemediationTests
                 .Compose(request.PromptContext)
                 .Receipt;
             return Task.FromResult(new ModelStepResult(_steps.Dequeue(), receipt));
+        }
+    }
+
+    /// <summary>Keeps a dispatched run alive in Running until the host cancels it.</summary>
+    private sealed class WaitingStepRunner : RuAgent.Harness.Core.IModelStepRunner
+    {
+        public async Task<ModelStepResult> RunStepAsync(
+            RuAgent.Harness.Core.ModelStepRequest request,
+            Func<RuAgent.Harness.Core.AssistantDelta, ValueTask> publishDelta,
+            CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new OperationCanceledException(cancellationToken);
         }
     }
 

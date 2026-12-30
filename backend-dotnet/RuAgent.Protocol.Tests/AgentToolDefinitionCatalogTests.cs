@@ -185,6 +185,8 @@ public sealed class AgentToolDefinitionCatalogTests
     [Fact]
     public void File_mutation_schemas_are_explicit_and_bounded()
     {
+        // The schema cap is the whole-call 1 MiB argument byte bound less its envelope.
+        Assert.Equal(983_040, AgentToolArgumentLimits.MaximumContentChars);
         var write = Properties("write_file");
         Assert.Equal(["path", "content"], Required("write_file"));
         Assert.Equal(AgentToolArgumentLimits.MaximumContentChars, write["content"]!["maxLength"]!.GetValue<int>());
@@ -363,6 +365,13 @@ public sealed class AgentToolDefinitionCatalogTests
         Assert.Contains("truncated=true", fetch, StringComparison.Ordinal);
         Assert.Contains("next_offset", fetch, StringComparison.Ordinal);
         Assert.Contains("web_content_type_not_supported", fetch, StringComparison.Ordinal);
+        // The page default stays 32,000 characters; a call may now ask up to 64,000.
+        Assert.Contains("1-64000", fetch, StringComparison.Ordinal);
+        Assert.Contains("default 32000", fetch, StringComparison.Ordinal);
+        Assert.DoesNotContain("1-32000", fetch, StringComparison.Ordinal);
+        var limit = Properties("web_fetch")["limit"]!;
+        Assert.Equal(1, limit["minimum"]!.GetValue<int>());
+        Assert.Equal(AgentToolDefinitionCatalog.MaximumWebFetchLimit, limit["maximum"]!.GetValue<int>());
     }
 
     [Fact]

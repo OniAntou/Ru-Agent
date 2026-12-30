@@ -93,8 +93,9 @@ public sealed class IndexedChatToolCallTests
     [Fact]
     public async Task Argument_byte_limit_applies_to_the_whole_call_across_chunks() =>
         // Five 220,000-byte chunks are over the 1 MiB whole-call bound while each
-        // individual SSE event stays under the 256 KiB provider event cap.
-        await AssertRejectedAsync(Chunk(Call(0, "call-a", "files.read", new string('a', 220_000))),
+        // individual SSE event stays under the 256 KiB provider event cap. The overrun is
+        // a model-repairable size mistake, not a broken stream.
+        await AssertOverrunAsync(Chunk(Call(0, "call-a", "files.read", new string('a', 220_000))),
             Chunk(Call(0, null, null, new string('a', 220_000))),
             Chunk(Call(0, null, null, new string('a', 220_000))),
             Chunk(Call(0, null, null, new string('a', 220_000))),
@@ -131,6 +132,14 @@ public sealed class IndexedChatToolCallTests
         var error = await Assert.ThrowsAsync<ModelStepException>(() => RunAsync(chunks));
         Assert.Equal("protocol_failure", error.Code);
         Assert.Equal("malformed_payload", Assert.IsType<ModelProviderException>(error.InnerException).Code);
+    }
+
+    private static async Task AssertOverrunAsync(params string[] chunks)
+    {
+        var error = await Assert.ThrowsAsync<ModelStepException>(() => RunAsync(chunks));
+        Assert.Equal("model_tool_call_invalid", error.Code);
+        Assert.False(error.Retryable);
+        Assert.Equal("tool_arguments_too_large", Assert.IsType<ModelProviderException>(error.InnerException).Code);
     }
 
     private static JsonObject Call(int index, string? id, string? name, string arguments)

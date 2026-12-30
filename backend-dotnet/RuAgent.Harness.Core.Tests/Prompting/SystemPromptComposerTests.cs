@@ -147,7 +147,7 @@ public sealed class SystemPromptComposerTests
         Assert.True(instructionIndex >= 0);
         Assert.True(profileIndex < instructionIndex);
         Assert.Contains(
-            "effective_policy:\nprofile_version: 2\npreset: plan\nterminal_authority: denied\nworkspace_read=allow\nweb=allow\nworkspace_mutation=deny\nworkspace_terminal=deny\nexternal_structured_file=ask\nexternal_terminal=deny\nstructured_protected_path=deny\nhard_invalid=deny\nbroker_authority: true",
+            "effective_policy:\nprofile_version: 2\npreset: plan\nterminal_authority: denied\nworkspace_read=allow\nweb=allow\nworkspace_mutation=deny\nworkspace_terminal=deny\nexternal_structured_read=ask\nexternal_structured_file=ask\nexternal_terminal=deny\nstructured_protected_path=deny\nhard_invalid=deny\nbroker_authority: true",
             snapshot.Text,
             StringComparison.Ordinal);
     }
@@ -168,6 +168,7 @@ public sealed class SystemPromptComposerTests
         Assert.Contains(boundedTerminal, snapshot.Text, StringComparison.Ordinal);
         Assert.Contains(externalFile, snapshot.Text, StringComparison.Ordinal);
         Assert.Contains(protectedPath, snapshot.Text, StringComparison.Ordinal);
+        Assert.Contains("external_structured_read=allow", snapshot.Text, StringComparison.Ordinal);
     }
 
     [Fact]

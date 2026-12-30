@@ -232,16 +232,16 @@ public sealed partial class RememberedApprovalIdentityTests
         Assert.True(sameFolder.ApprovalId is null,
             $"write to the approved external folder asked again in a new session (status {sameFolder.Status}); the folder rule should cover it.");
 
-        // Probes are reads: an ask is denied, so neither probe can change the filesystem if the policy is wrong.
-        var sibling = await RunUntilAskOrEndAsync(env, second, "external read sibling", ToolCall("read_file", ReadFile(Path.Combine(folderB, "c.txt"))));
+        // Probes are edits: an ask is denied, so neither probe can change the filesystem if the policy is wrong.
+        var sibling = await RunUntilAskOrEndAsync(env, second, "external edit sibling", ToolCall("edit_file", EditFile(Path.Combine(folderB, "c.txt"))));
         Assert.True(sibling.ApprovalId is not null,
-            $"read in a sibling external folder ran without asking (status {sibling.Status}); the folder rule must not widen to siblings.");
+            $"edit in a sibling external folder ran without asking (status {sibling.Status}); the folder rule must not widen to siblings.");
         await DenyAndEndAsync(env, sibling);
 
         var driveRoot = Path.Combine(Path.GetPathRoot(folderA)!, "ru-remembered-drive-root-probe.txt");
-        var root = await RunUntilAskOrEndAsync(env, second, "external read drive root", ToolCall("read_file", ReadFile(driveRoot)));
+        var root = await RunUntilAskOrEndAsync(env, second, "external edit drive root", ToolCall("edit_file", EditFile(driveRoot)));
         Assert.True(root.ApprovalId is not null,
-            $"read at the drive root ran without asking (status {root.Status}); a folder rule must never cover a whole volume.");
+            $"edit at the drive root ran without asking (status {root.Status}); a folder rule must never cover a whole volume.");
         await DenyAndEndAsync(env, root);
     }
 
@@ -344,7 +344,7 @@ public sealed partial class RememberedApprovalIdentityTests
     // ---- Case 11: a drive root is never remembered -------------------------
 
     [Fact]
-    public async Task Case11_Allow_always_on_a_drive_root_read_is_one_time_and_grants_no_session_folder()
+    public async Task Case11_Allow_always_on_a_drive_root_edit_is_one_time_and_grants_no_session_folder()
     {
         await using var env = await Scenario.StartAsync();
         var session = await env.NewSessionAsync();
@@ -352,20 +352,20 @@ public sealed partial class RememberedApprovalIdentityTests
         var first = Path.Combine(volume, "ru-remembered-root-a-" + Guid.NewGuid().ToString("N") + ".txt");
         var sibling = Path.Combine(volume, "ru-remembered-root-b-" + Guid.NewGuid().ToString("N") + ".txt");
 
-        var view = await RunUntilAskOrEndAsync(env, session, "drive root read", ToolCall("read_file", ReadFile(first)));
-        Assert.True(view.ApprovalId is not null, $"the drive-root read was not asked (status {view.Status}).");
+        var view = await RunUntilAskOrEndAsync(env, session, "drive root edit", ToolCall("edit_file", EditFile(first)));
+        Assert.True(view.ApprovalId is not null, $"the drive-root edit was not asked (status {view.Status}).");
 
         using var decision = await env.DecideAsync(view.RunId, view.ApprovalId!, "allow_always");
         var body = await decision.Content.ReadAsStringAsync();
         Assert.True(decision.StatusCode == HttpStatusCode.OK,
-            $"allow_always on a drive-root read returned {(int)decision.StatusCode}, expected 200 with a one-time approval: {body}");
+            $"allow_always on a drive-root edit returned {(int)decision.StatusCode}, expected 200 with a one-time approval: {body}");
         var json = JsonSerializer.Deserialize<JsonElement>(body);
-        Assert.False(json.GetProperty("rule_saved").GetBoolean(), "allow_always on a drive-root read saved a folder rule.");
+        Assert.False(json.GetProperty("rule_saved").GetBoolean(), "allow_always on a drive-root edit saved a folder rule.");
         await env.WaitForEndAsync(view.RunId);
 
-        var next = await RunUntilAskOrEndAsync(env, session, "drive root sibling read", ToolCall("read_file", ReadFile(sibling)));
+        var next = await RunUntilAskOrEndAsync(env, session, "drive root sibling edit", ToolCall("edit_file", EditFile(sibling)));
         Assert.True(next.ApprovalId is not null,
-            $"a sibling file at the drive root ran without asking (status {next.Status}): the volume was granted for the session.");
+            $"a sibling file edit at the drive root ran without asking (status {next.Status}): the volume was granted for the session.");
         await DenyAndEndAsync(env, next);
     }
 
@@ -505,6 +505,11 @@ public sealed partial class RememberedApprovalIdentityTests
     private static string WriteFile(string path, string content) =>
         JsonSerializer.Serialize(new { path, content, overwrite = false });
 
-    private static string ReadFile(string path) => JsonSerializer.Serialize(new { path });
+    private static string EditFile(string path) =>
+        JsonSerializer.Serialize(new
+        {
+            path,
+            edits = new[] { new { old_string = "before", new_string = "after" } },
+        });
 
 }

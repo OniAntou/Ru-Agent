@@ -29,14 +29,36 @@ public sealed class ContractBoundsTests
     }
 
     [Fact]
-    public void Schema_bound_and_json_escaping_fit_the_whole_call_transport_bound()
+    public void Schema_content_cap_is_the_transport_bound_less_the_envelope()
     {
-        // One character can reach six bytes in the provider's argument JSON (a control
-        // character or non-ASCII emitted as \uXXXX), and the envelope still needs room.
+        // One encoded tool call may carry at most 1 MiB. The per-field schema cap is that
+        // whole-call byte budget less the envelope, so ordinary ASCII text can use the whole
+        // call instead of a sixth of it. JSON escaping (up to six bytes per character) and
+        // multi-field edit batches share the same encoded bound; the provider assemblers and
+        // the step model enforce it as the authoritative limit, and the tool descriptions
+        // say to split a call that would exceed it.
+        Assert.Equal(983_040, AgentToolArgumentLimits.MaximumContentChars);
+        Assert.Equal(
+            AgentToolArgumentLimits.MaximumArgumentBytes - AgentToolArgumentLimits.MaximumEnvelopeBytes,
+            AgentToolArgumentLimits.MaximumContentChars);
         Assert.True(
-            (6L * AgentToolArgumentLimits.MaximumContentChars) + AgentToolArgumentLimits.MaximumEnvelopeBytes
+            (long)AgentToolArgumentLimits.MaximumContentChars + AgentToolArgumentLimits.MaximumEnvelopeBytes
                 <= AgentToolArgumentLimits.MaximumArgumentBytes,
-            "a schema-valid text field could overflow the tool-call argument transport");
+            "a schema-valid ASCII text field plus the envelope must fit the tool-call argument transport");
+    }
+
+    [Fact]
+    public void Web_fetch_limit_schema_matches_the_default_and_per_call_ceiling()
+    {
+        var limit = AgentToolDefinitionCatalog.Find("web_fetch", "1.0.0")!.InputSchema["properties"]!["limit"]!;
+        Assert.Equal(1, limit["minimum"]!.GetValue<int>());
+        Assert.Equal(AgentToolDefinitionCatalog.MaximumWebFetchLimit, limit["maximum"]!.GetValue<int>());
+        Assert.Equal(64_000, AgentToolDefinitionCatalog.MaximumWebFetchLimit);
+        Assert.Equal(32_000, AgentToolDefinitionCatalog.DefaultWebFetchLimit);
+        // The default page stays below the per-call ceiling, and the ceiling stays below the
+        // Broker's 4 MiB response bound.
+        Assert.True(AgentToolDefinitionCatalog.DefaultWebFetchLimit < AgentToolDefinitionCatalog.MaximumWebFetchLimit);
+        Assert.True(AgentToolDefinitionCatalog.MaximumWebFetchLimit < 4 * 1024 * 1024);
     }
 
     [Fact]

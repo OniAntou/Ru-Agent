@@ -784,7 +784,12 @@ image still being prepared, and a message over the 1,000,000-character or 1 MiB-
 reading go back to the composer.
 `ChatComposerViewModel` owns the composer's unsent content: attachments, the
 per-session draft (`ComposerDraftStore`), the turn queue and its strip state, and
-the effective prompt that inlines text attachments. The text box stays the live
+the effective prompt that inlines text attachments. The queue holds up to 16 waiting
+turns and refuses a further turn while keeping the typed message in the composer.
+The draft store retains up to 32 sessions (4 MiB text each, 256 MiB total, plus the
+unchanged attachment caps) and evicts the least-recently-used other drafts on save,
+never the current or destination chat; only a single draft over its own per-chat
+limits refuses a switch. The text box stays the live
 source of the typed text, because WinUI raises `TextChanged` after an edit: methods
 that compare or save text take the box's current value, so text typed while a send
 awaits the Host is never cleared by that send. The view model writes text back only
@@ -910,6 +915,10 @@ preset still matches the user's choice, so choosing a different preset after ado
 writes it instead of sending a stale pin. A write that completes after a switch fails as
 `session_changed`. An unknown stored value reads as Standard. Transcript loading, run
 adoption and the activity feed remain in `ChatView` partials and their presenters.
+`ChatView.AgentSession.cs` records a Full Access confirmation by `(session id, open
+generation)`: the first Full Access send in an open session shows the dialog, later
+sends in the same open session reuse it, and switching or reopening the session,
+starting a new chat or declining clears it so the next send asks again.
 `ShellViewModel` owns the window shell's state and decisions. Startup resolves the
 project root and publishes it before it starts the Host, so the sidebar's section
 chrome never waits for the Host. It owns the status line, which has one writer: startup,
@@ -1285,8 +1294,12 @@ the inline status counts the restored files and names the first one left unchang
 (`RewindFileReport`; [ADR 0059](../adr/0059-session-rewind-restores-files.md)). Synthetic rows cannot be rewind targets. Queued turns
 remain queued until the Host's acceptance callback, including pre-accept errors.
 The GUI right-side surface keeps its floating session summary and adjacent details
-panel; narrow windows temporarily hide it without replacing session mode, active
-tab or fullscreen selection. A tab menu opens or reopens every view. Changes joins
+panel. It docks only beside a chat with conversation rows and at least 1120 px of
+chat width; below that width, or before the first message once a workspace is open,
+the title-bar toggle and Ctrl+J show the same panel over the chat for every tab
+without replacing session mode, active tab or fullscreen selection. The overlay
+covers the chat and composer while approval, question and trust cards keep the
+higher layer. A tab menu opens or reopens every view. Changes joins
 replayed message activities with the live run by activity identity; unchanged diff
 rows retain expansion state. Visibility storyboards are owned and cancelled when
 superseded. Background tasks offer an explicit refresh action and refresh every two
@@ -1512,6 +1525,12 @@ The Files tree hides installer-owned payload using `ru-install.json` and
 `ru-files.lst`, including payload-only subfolders. Unknown files and mixed folders
 remain visible; unreadable or missing inventories leave files visible. This is
 presentation filtering, not execution permission or filesystem confinement.
+Files also separates sensitive names (`.ssh`, `secrets`, `credentials`, `.env*`,
+`.npmrc`, `.netrc`, `id_rsa`, `id_ed25519`), which stay hidden from the tree and
+un-previewable, from generated/build directories (`.git`, `.ru`, `.venv`, `venv`,
+`node_modules`, `bin`, `obj`, `artifacts`, `target`, `dist`, `build`, `coverage`,
+`.cache`), which are hidden from the tree by default, previewable, and revealed by the
+Files Generated toggle; `packages/` is normal source.
 During history I/O the outgoing transcript stays intact; replacement happens as
 one collection reset without row entrance/exit transitions. Sends and rewind
 wait until the current session load finishes.
@@ -1558,6 +1577,9 @@ next run's edits. The session-wide Changes tab keeps its independent projection:
 running edits changed nothing and are not listed or counted), one row per file,
 most recently edited file first. A file whose latest recorded edit is a deletion
 is omitted from the rows and the totals; a later write or restore brings it back.
+The projection reports the true changed-file count and keeps a default 100-row view:
+when more files changed, the header reads "Showing X of N files" and a Show all
+action lifts the cap for that session view, while the card uses the true total.
 Rows group by the edit's `relative_path`; an edit
 made through an absolute path carries only its basename and joins the one relative
 path with that name when exactly one exists, otherwise it groups by name alone. A row carries the newest recorded edit's
@@ -1579,8 +1601,8 @@ and dimmed when shown; totals still count them. The header carries the file coun
 instead of repeating the tab's name. Edit and write line counts
 count lines, not line breaks, so a one-line edit reads `+1 −1` instead of `+0 −0`.
 
-The session-wide Changes list is a virtualizing ListView: the tab's cap of 100 file
-rows is realized as the panel scrolls rather than all at once when the panel first
+The session-wide Changes list is a virtualizing ListView: the tab's default 100-row
+view is realized as the panel scrolls rather than all at once when the panel first
 opens, a row creates its edit preview only while expanded (collapsed rows build no
 diff, syntax runs or line visuals), and recycled containers reset their hover and
 actions state. Revealing a row off screen measures the list first, then scrolls it
@@ -1625,8 +1647,9 @@ unload, and respect Windows animation settings.
 Tab drags observe handled pointer events and release the label button's capture
 before the chip captures the gesture; an ordinary click keeps its normal action.
 Files refresh keeps the current rows visible but disables tree interaction while
-reading. `FileTreeSnapshotLoader` revisits only expanded branches within the 1,500-row
-bound and existing directory filters. A failed same-workspace refresh retains the
+reading. `FileTreeSnapshotLoader` revisits only expanded branches within the 4,096-row
+bound and existing directory filters, and lists at most 1,024 entries per directory;
+truncation is reported instead of silently dropping rows. A failed same-workspace refresh retains the
 last listing with retry guidance; switching workspace clears it immediately.
 Individual branch reads check both refresh generation and expansion version, so a
 collapse/reopen cannot insert an older result. Status messages occupy a separate row

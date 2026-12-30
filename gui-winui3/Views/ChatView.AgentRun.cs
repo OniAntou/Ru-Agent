@@ -60,6 +60,13 @@ namespace RuApp.Views
 
         public void SetAgentPreset(AgentPermissionPreset preset)
         {
+            if (preset != AgentPermissionPreset.FullAccess)
+            {
+                // Leaving Full Access drops this open session's confirmation, so
+                // choosing it again later asks before committing the elevation.
+                _fullAccessConfirmation.Clear();
+            }
+
             Presets.Choose(preset);
             UpdateAgentInlineState();
         }
@@ -989,9 +996,15 @@ namespace RuApp.Views
                 AgentPermissionPreset preset = Presets.Preset;
                 if (preset == AgentPermissionPreset.FullAccess && !await ConfirmFullAccessAsync())
                 {
+                    _fullAccessConfirmation.Clear();
                     Presets.DeclineFullAccess();
                     UpdateAgentInlineState();
                     return false;
+                }
+
+                if (preset != AgentPermissionPreset.FullAccess)
+                {
+                    _fullAccessConfirmation.Clear();
                 }
 
                 // The confirmed choice wins over a change made while the dialog was open.

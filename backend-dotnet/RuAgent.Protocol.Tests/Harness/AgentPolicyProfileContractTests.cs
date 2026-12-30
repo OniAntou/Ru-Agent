@@ -12,6 +12,7 @@ public sealed class AgentPolicyProfileContractTests
     [InlineData("plan", AgentPolicySubject.Web, AgentPolicyDecision.Allow)]
     [InlineData("plan", AgentPolicySubject.WorkspaceMutation, AgentPolicyDecision.Deny)]
     [InlineData("plan", AgentPolicySubject.WorkspaceTerminal, AgentPolicyDecision.Deny)]
+    [InlineData("plan", AgentPolicySubject.ExternalStructuredRead, AgentPolicyDecision.Ask)]
     [InlineData("plan", AgentPolicySubject.ExternalStructuredFile, AgentPolicyDecision.Ask)]
     [InlineData("plan", AgentPolicySubject.ExternalTerminal, AgentPolicyDecision.Deny)]
     [InlineData("plan", AgentPolicySubject.StructuredProtectedPath, AgentPolicyDecision.Deny)]
@@ -20,6 +21,7 @@ public sealed class AgentPolicyProfileContractTests
     [InlineData("standard", AgentPolicySubject.Web, AgentPolicyDecision.Allow)]
     [InlineData("standard", AgentPolicySubject.WorkspaceMutation, AgentPolicyDecision.Allow)]
     [InlineData("standard", AgentPolicySubject.WorkspaceTerminal, AgentPolicyDecision.Allow)]
+    [InlineData("standard", AgentPolicySubject.ExternalStructuredRead, AgentPolicyDecision.Allow)]
     [InlineData("standard", AgentPolicySubject.ExternalStructuredFile, AgentPolicyDecision.Ask)]
     [InlineData("standard", AgentPolicySubject.ExternalTerminal, AgentPolicyDecision.Ask)]
     [InlineData("standard", AgentPolicySubject.StructuredProtectedPath, AgentPolicyDecision.Deny)]
@@ -28,6 +30,7 @@ public sealed class AgentPolicyProfileContractTests
     [InlineData("full_access", AgentPolicySubject.Web, AgentPolicyDecision.Allow)]
     [InlineData("full_access", AgentPolicySubject.WorkspaceMutation, AgentPolicyDecision.Allow)]
     [InlineData("full_access", AgentPolicySubject.WorkspaceTerminal, AgentPolicyDecision.Allow)]
+    [InlineData("full_access", AgentPolicySubject.ExternalStructuredRead, AgentPolicyDecision.Allow)]
     [InlineData("full_access", AgentPolicySubject.ExternalStructuredFile, AgentPolicyDecision.Allow)]
     [InlineData("full_access", AgentPolicySubject.ExternalTerminal, AgentPolicyDecision.Allow)]
     [InlineData("full_access", AgentPolicySubject.StructuredProtectedPath, AgentPolicyDecision.Allow)]
@@ -56,8 +59,8 @@ public sealed class AgentPolicyProfileContractTests
     {
         foreach (var profile in AgentPolicyProfileCatalog.Profiles)
         {
-            Assert.Equal(8, profile.Rules.Count);
-            Assert.Equal(8, profile.Rules.Select(rule => rule.Subject).Distinct().Count());
+            Assert.Equal(9, profile.Rules.Count);
+            Assert.Equal(9, profile.Rules.Select(rule => rule.Subject).Distinct().Count());
             Assert.Equal(
                 Enum.GetValues<AgentPolicySubject>().OrderBy(subject => (int)subject),
                 profile.Rules.Select(rule => rule.Subject).OrderBy(subject => (int)subject));
@@ -140,7 +143,7 @@ public sealed class AgentPolicyProfileContractTests
         var node = ProfileJson();
         node["preset"] = "full_access";
         node["terminal_authority"] = "windows_current_user";
-        ((JsonObject)((JsonArray)node["rules"]!)[5]!)["decision"] = "deny";
+        ((JsonObject)((JsonArray)node["rules"]!)[6]!)["decision"] = "deny";
         AssertProfileJsonRejected(node);
     }
 
@@ -152,7 +155,7 @@ public sealed class AgentPolicyProfileContractTests
 
         source.Clear();
 
-        Assert.Equal(8, profile.Rules.Count);
+        Assert.Equal(9, profile.Rules.Count);
         Assert.Throws<NotSupportedException>(() =>
             ((IList<AgentPolicyRule>)profile.Rules).Add(
                 new AgentPolicyRule(AgentPolicySubject.WorkspaceRead, AgentPolicyDecision.Allow)));
@@ -260,6 +263,7 @@ public sealed class AgentPolicyProfileContractTests
         new(AgentPolicySubject.Web, AgentPolicyDecision.Allow),
         new(AgentPolicySubject.WorkspaceMutation, AgentPolicyDecision.Allow),
         new(AgentPolicySubject.WorkspaceTerminal, AgentPolicyDecision.Allow),
+        new(AgentPolicySubject.ExternalStructuredRead, AgentPolicyDecision.Allow),
         new(AgentPolicySubject.ExternalStructuredFile, AgentPolicyDecision.Ask),
         new(AgentPolicySubject.ExternalTerminal, AgentPolicyDecision.Ask),
         new(AgentPolicySubject.StructuredProtectedPath, AgentPolicyDecision.Deny),
@@ -276,6 +280,7 @@ public sealed class AgentPolicyProfileContractTests
             new JsonObject { ["subject"] = "web", ["decision"] = "allow" },
             new JsonObject { ["subject"] = "workspace_mutation", ["decision"] = "allow" },
             new JsonObject { ["subject"] = "workspace_terminal", ["decision"] = "allow" },
+            new JsonObject { ["subject"] = "external_structured_read", ["decision"] = "allow" },
             new JsonObject { ["subject"] = "external_structured_file", ["decision"] = "ask" },
             new JsonObject { ["subject"] = "external_terminal", ["decision"] = "ask" },
             new JsonObject { ["subject"] = "structured_protected_path", ["decision"] = "deny" },

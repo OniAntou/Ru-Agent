@@ -14,11 +14,12 @@ internal sealed record ModelFallbackPin(int Hop, IReadOnlyList<ModelFallbackCand
 
 /// <summary>
 /// The user-configured model fallback chain (ADR 0066). The setting is an ordered list of up to
-/// two provider/model pairs, each with an optional reasoning effort, empty by default, which means a run never falls back. When a root
+/// four provider/model pairs, each with an optional reasoning effort, empty by default, which means a run never falls back. When a root
 /// run pins its selection, the chain minus the run's own model is stored in the
 /// <c>_ru_model_fallback_v1</c> marker, which is removed before any option reaches a provider.
 /// A fallback run pins its parent's remaining chain, never the current setting, so a chain is
-/// bounded once it starts: at most three models answer one request.
+/// bounded once it starts: at most five models answer one request (the selected model and four
+/// fallbacks).
 /// </summary>
 internal static class ModelFallbackPolicy
 {
@@ -26,7 +27,7 @@ internal static class ModelFallbackPolicy
     internal const string PinField = "_ru_model_fallback_v1";
 
     /// <summary>The selected model plus its fallbacks.</summary>
-    internal const int MaximumModels = 3;
+    internal const int MaximumModels = 5;
 
     internal const int MaximumFallbacks = MaximumModels - 1;
 

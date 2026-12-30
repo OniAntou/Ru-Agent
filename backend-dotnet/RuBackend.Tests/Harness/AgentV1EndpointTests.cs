@@ -37,6 +37,9 @@ public sealed class AgentV1EndpointTests
         ("PUT", "/agent/v1/runs/{runId}/subagents/{agentId}/model"),
         ("DELETE", "/agent/v1/runs/{runId}/subagents/{agentId}/model"),
         ("POST", "/agent/v1/runs/{runId}/subagents/{agentId}/cancel"),
+        ("POST", "/agent/v1/runs/{runId}/subagents/{agentId}/interrupt"),
+        ("POST", "/agent/v1/runs/{runId}/subagents/{agentId}/message"),
+        ("GET", "/agent/v1/runs/{runId}/subagents/tasks"),
 
         ("GET", "/agent/v1/runs/{runId}/events"),
         ("GET", "/agent/v1/runs/{runId}/activities"),
@@ -77,7 +80,7 @@ public sealed class AgentV1EndpointTests
 
         var expected = ExpectedRoutes.ToHashSet();
         Assert.Equal(expected, routes);
-        Assert.Equal(71, doc.RootElement.GetArrayLength()); // Steering adds three run/session routes (ADR 0056); rewind preview (ADR 0059) and the three ChatGPT sign-in routes (ADR 0060) follow; skills, user plugins and selected admission remain; external session exchange is retired; a subagent's next-attempt model adds two and stopping one adds one (ADR 0022 amendment); its read-only attempt activity and context reads add two more.
+        Assert.Equal(74, doc.RootElement.GetArrayLength()); // Steering adds three run/session routes (ADR 0056); rewind preview (ADR 0059) and the three ChatGPT sign-in routes (ADR 0060) follow; skills, user plugins and selected admission remain; external session exchange is retired; a subagent's next-attempt model adds two and stopping one adds one (ADR 0022 amendment); its read-only attempt activity and context reads add two more; its durable follow-up, interrupt and shared task-board routes add three.
     }
 
     [Theory]

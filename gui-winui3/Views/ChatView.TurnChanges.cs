@@ -7,6 +7,9 @@ public sealed partial class ChatView
 {
     private string? _focusedChangeActivityId;
     private bool _changesPanelExplicitlyOpened;
+    // "Show all" lifts the Changes tab's row cap for the session now on screen; a
+    // session switch or closing the tab restores the bounded default.
+    private bool _showAllChanges;
 
     private void OnTurnChangesRequested(object? sender, TurnChangesRequestedEventArgs args)
     {
@@ -35,10 +38,15 @@ public sealed partial class ChatView
         SidePanel.RevealChange(null);
     }
 
-    private bool IsTurnChangesOverlay() => _changesPanelExplicitlyOpened && RootGrid is not null
-        && HasConversationRows && RootGrid.ActualWidth < SidePanelMinRootWidth
-        && _sidePanelPolicy.GetMode(_activeSessionId) == AgentSidePanelMode.Panel
-        && _sidePanelPolicy.GetActiveTab(_activeSessionId) == SidePanelTabKind.Changes;
-
-    private bool IsSidePanelOverlay() => IsSubagentOverlay() || IsTurnChangesOverlay();
+    /// <summary>
+    /// The Changes tab asked to show every changed file: re-project the session
+    /// without the bounded row cap. The default cap stays for every other refresh.
+    /// </summary>
+    private void OnShowAllChangesRequested(object? sender, EventArgs e)
+    {
+        if (_showAllChanges) return;
+        _showAllChanges = true;
+        _sidePanelEditsDirty = true;
+        RefreshSidePanelEdits();
+    }
 }

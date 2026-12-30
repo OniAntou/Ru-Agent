@@ -170,7 +170,8 @@ public sealed partial class HarnessPayloadStore
                 HarnessPayloadAudience.ModelContext,
                 [HarnessPayloadEncoding.Utf8Text]),
             [HarnessPayloadKind.SessionReference] = new(
-                64 * 1024,
+                // Matches SessionReferences.MaximumBytes (ADR 0071): one rendered, framed copy.
+                128 * 1024,
                 HarnessPayloadAudience.ModelContext,
                 [HarnessPayloadEncoding.Utf8Text]),
             [HarnessPayloadKind.SkillInvocation] = new(

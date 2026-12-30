@@ -29,15 +29,15 @@ conversation, framed as untrusted background, and records that copy with the mes
      `/skill` prompt. Steers, model output, tool results and workspace files are never
      resolved, so no content can pull another session into a run.
 2. **The Host resolves every mention or none, before anything of the run is written.**
-   - At most three distinct sessions; a repeated mention counts once.
+   - At most eight distinct sessions; a repeated mention counts once.
    - Refusals: `session_reference_not_found` (404; includes subagent sessions, which are
      internal), `session_reference_self` (400) and `session_reference_limit` (400). A refused
      prompt leaves no run behind.
 3. **Each reference is a frozen, bounded copy.**
-   - The newest 32 turns of the session's user and assistant text, through the same turn
+   - The newest 64 turns of the session's user and assistant text, through the same turn
      selection as a run's own history. Tool calls, results, reasoning and images are not
-     included. A message over 8,000 characters keeps its head and tail with an omission line.
-   - One reference is at most 64 KiB of UTF-8: older turns are dropped first. The copy counts
+     included. A message over 16,000 characters keeps its head and tail with an omission line.
+   - One reference is at most 128 KiB of UTF-8: older turns are dropped first. The copy counts
      the turns it read, holds and left out, and how many older messages the session store did
      not read (it reads a bounded tail of a long session).
    - The copy is taken when the run is created. Later changes to the source, its rewind or
@@ -99,7 +99,7 @@ conversation, framed as untrusted background, and records that copy with the mes
 
 - A user can bring a decision from another chat into a message without forking or resuming
   it, and the run's record shows exactly what the model was given.
-- A reference adds up to 64 KiB per source to the run's context; ordinary compaction can
+- A reference adds up to 128 KiB per source to the run's context; ordinary compaction can
   summarize it later.
 - The desktop picker and inline title links are presentation over the same protocol: the
   terminal UI and SDK pass the mention like any other prompt text. Inline links are readable

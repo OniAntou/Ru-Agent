@@ -94,7 +94,7 @@ public sealed partial class AgentRunIdempotencyTests
     }
 
     [Fact]
-    public async Task Fallback_skips_a_model_it_cannot_pin_and_counts_it()
+    public async Task Fallback_skips_a_model_it_cannot_pin_without_spending_a_hop()
     {
         using var tmp = TempWorkspace.Create();
         using var factory = FallbackFactory(tmp, new Candidates("model-b"));
@@ -107,10 +107,93 @@ public sealed partial class AgentRunIdempotencyTests
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var body = await created.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("model-c", body.GetProperty("provider_model").GetString());
-        Assert.Equal(2, body.GetProperty("model_fallback").GetProperty("hop").GetInt32());
+        // The skipped model never ran, so the model that answered is the first fallback (hop 1).
+        Assert.Equal(1, body.GetProperty("model_fallback").GetProperty("hop").GetInt32());
         var selections = factory.Services.GetRequiredService<SqliteAgentRunProviderSelectionStore>();
         var record = await selections.GetModelFallbackAsync(new RunId(body.GetProperty("run_id").GetString()!), default);
         Assert.Empty(record!.Remaining);
+    }
+
+    [Fact]
+    public async Task A_chain_of_four_fallbacks_skips_an_unusable_first_candidate_and_still_reaches_the_rest()
+    {
+        using var tmp = TempWorkspace.Create();
+        using var factory = FallbackFactory(tmp, new Candidates("model-b"));
+        using var client = factory.CreateAuthenticatedClient();
+        var session = await CreateSessionAsync(client);
+        var failed = await CreateFailedRunAsync(factory, client, session, tmp.Path, "provider_quota_exhausted",
+            ("OpenAI", "model-b"), ("OpenAI", "model-c"), ("OpenAI", "model-d"), ("OpenAI", "model-e"));
+        var selections = factory.Services.GetRequiredService<SqliteAgentRunProviderSelectionStore>();
+        var events = factory.Services.GetRequiredService<IHarnessEventStore>();
+
+        using var first = await PostFallbackAsync(client, session, tmp.Path, failed, "skip-four-1");
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var firstBody = await first.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("model-c", firstBody.GetProperty("provider_model").GetString());
+        Assert.Equal(1, firstBody.GetProperty("model_fallback").GetProperty("hop").GetInt32());
+        var firstRun = new RunId(firstBody.GetProperty("run_id").GetString()!);
+        var firstRecord = (await selections.GetModelFallbackAsync(firstRun, default))!;
+        Assert.Equal([new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "model-d")),
+            new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "model-e"))], firstRecord.Remaining);
+
+        await PinFallbackRunAsync(factory, firstRun, "model-c", 1, firstRecord.Remaining.ToArray());
+        await new AgentRunFailureTransition(events).FailAsync(firstRun, "provider_rate_limited", default);
+
+        using var second = await PostFallbackAsync(client, session, tmp.Path, firstRun, "skip-four-2");
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        var secondBody = await second.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("model-d", secondBody.GetProperty("provider_model").GetString());
+        Assert.Equal(2, secondBody.GetProperty("model_fallback").GetProperty("hop").GetInt32());
+        var secondRun = new RunId(secondBody.GetProperty("run_id").GetString()!);
+        var secondRecord = (await selections.GetModelFallbackAsync(secondRun, default))!;
+        Assert.Equal([new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "model-e"))], secondRecord.Remaining);
+
+        await PinFallbackRunAsync(factory, secondRun, "model-d", 2, secondRecord.Remaining.ToArray());
+        await new AgentRunFailureTransition(events).FailAsync(secondRun, "provider_payment_required", default);
+
+        using var third = await PostFallbackAsync(client, session, tmp.Path, secondRun, "skip-four-3");
+        Assert.Equal(HttpStatusCode.Created, third.StatusCode);
+        var thirdBody = await third.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("model-e", thirdBody.GetProperty("provider_model").GetString());
+        Assert.Equal(3, thirdBody.GetProperty("model_fallback").GetProperty("hop").GetInt32());
+        var thirdRun = new RunId(thirdBody.GetProperty("run_id").GetString()!);
+        Assert.Empty((await selections.GetModelFallbackAsync(thirdRun, default))!.Remaining);
+
+        await PinFallbackRunAsync(factory, thirdRun, "model-e", 3, []);
+        await new AgentRunFailureTransition(events).FailAsync(thirdRun, "provider_quota_exhausted", default);
+        Assert.Equal("model_fallback_exhausted", await RefusalAsync(client, session, tmp.Path, thirdRun));
+    }
+
+    [Fact]
+    public async Task Four_usable_fallbacks_run_in_order_through_hop_four_and_then_exhaust()
+    {
+        using var tmp = TempWorkspace.Create();
+        using var factory = FallbackFactory(tmp, new Candidates());
+        using var client = factory.CreateAuthenticatedClient();
+        var session = await CreateSessionAsync(client);
+        var failed = await CreateFailedRunAsync(factory, client, session, tmp.Path, "provider_quota_exhausted",
+            ("OpenAI", "model-b"), ("OpenAI", "model-c"), ("OpenAI", "model-d"), ("OpenAI", "model-e"));
+        var selections = factory.Services.GetRequiredService<SqliteAgentRunProviderSelectionStore>();
+        var events = factory.Services.GetRequiredService<IHarnessEventStore>();
+        var models = new[] { "model-b", "model-c", "model-d", "model-e" };
+        var current = failed;
+
+        for (var hop = 1; hop <= 4; hop++)
+        {
+            using var response = await PostFallbackAsync(client, session, tmp.Path, current, $"four-hops-{hop}");
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(models[hop - 1], body.GetProperty("provider_model").GetString());
+            Assert.Equal(hop, body.GetProperty("model_fallback").GetProperty("hop").GetInt32());
+            current = new RunId(body.GetProperty("run_id").GetString()!);
+            var record = (await selections.GetModelFallbackAsync(current, default))!;
+            Assert.Equal(4 - hop, record.Remaining.Count);
+            await PinFallbackRunAsync(factory, current, models[hop - 1], hop, record.Remaining.ToArray());
+            await new AgentRunFailureTransition(events).FailAsync(current, "provider_quota_exhausted", default);
+        }
+
+        Assert.False((await GetRunAsync(client, current)).TryGetProperty("model_fallback_available", out _));
+        Assert.Equal("model_fallback_exhausted", await RefusalAsync(client, session, tmp.Path, current));
     }
 
     [Theory]
@@ -166,7 +249,7 @@ public sealed partial class AgentRunIdempotencyTests
     }
 
     [Theory]
-    [InlineData(true, "model-c", 2)]
+    [InlineData(true, "model-c", 1)]
     [InlineData(false, "model-b", 1)]
     public async Task Fallback_with_images_the_failed_model_saw_skips_a_text_only_model(
         bool sourceSawImages, string expectedModel, int expectedHop)
@@ -278,6 +361,17 @@ public sealed partial class AgentRunIdempotencyTests
         using var response = await client.GetAsync($"/agent/v1/runs/{runId.Value}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    /// <summary>Pins a fallback run's own marker so it can fail and be followed by another fallback.</summary>
+    private static async Task PinFallbackRunAsync(BackendWebApplicationFactory factory, RunId runId, string model,
+        int hop, ModelFallbackCandidate[] remaining)
+    {
+        var options = new JsonObject { [ModelFallbackPolicy.PinField] = ModelFallbackPolicy.Marker(hop, remaining) };
+        await factory.Services.GetRequiredService<SqliteAgentRunProviderSelectionStore>().PinAsync(runId,
+            new AgentRunProviderSelection("OpenAI", "openai", "openai_responses", "https://api.openai.com/v1",
+                model, null, options.ToJsonString(), null, model, "native", 32_000,
+                "provider_catalog", "catalog-test-v1", 4096), default);
     }
 
     private static async Task<string> ReadPromptAsync(BackendWebApplicationFactory factory, RunId runId) =>

@@ -1,4 +1,5 @@
 using RuAgent.Harness.Core.Context;
+using RuAgent.Protocol;
 
 namespace RuAgent.Harness.Core.Prompting;
 
@@ -252,17 +253,26 @@ public static class AgentRecoveryNotes
     /// <summary>A tool batch larger than one budget window; the model repairs it by splitting.</summary>
     public const string ToolBatchTooLargeCode = "model_tool_batch_too_large";
 
+    // A call rejected for size may be over the encoded argument bound (heavy JSON escaping
+    // or a multi-field edit batch) or over a text field's schema cap. Name both limits and
+    // the repair so the model shortens or splits instead of resending the same call.
+    private static readonly string OversizedCallGuidance =
+        "If the call was rejected for size, shorten the value or split the content or edit batch across several smaller calls: "
+        + $"one call's arguments, including JSON escaping, must fit {AgentToolArgumentLimits.MaximumArgumentBytes / (1024 * 1024)} MiB, "
+        + $"and one text field holds at most {AgentToolArgumentLimits.MaximumContentChars} characters.";
+
     public static string BuildModelRepairableNote(string? code)
     {
         var stable = string.IsNullOrWhiteSpace(code) ? "invalid_selection" : code;
         var guidance = stable switch
         {
             "model_tool_call_invalid" =>
-                "Re-issue the call with complete JSON arguments that match the tool's schema.",
+                "Re-issue the call with complete JSON arguments that match the tool's schema. " + OversizedCallGuidance,
             "model_tool_call_unavailable" =>
                 "Choose a tool id and version from the advertised tool list, then re-issue the call with complete JSON arguments.",
             "invalid_selection" =>
-                "A tool call written out as text could not be read. Call the tool through the native tool-calling interface, or answer in plain text.",
+                "A tool call written out as text could not be read. Call the tool through the native tool-calling interface, or answer in plain text. "
+                + OversizedCallGuidance,
             ToolBatchTooLargeCode =>
                 $"One step may make at most {AgentBudgetPolicy.ToolCallLimit} tool calls. Split the work into several smaller batches and send the first one.",
             _ =>

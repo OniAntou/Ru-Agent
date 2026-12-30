@@ -193,9 +193,32 @@ public sealed class ChangesTabProjectionTests
         var projection = ChangesTabProjection.Project(edits);
 
         Assert.Equal(ChangesTabProjection.MaxRows, projection.Rows.Count);
+        Assert.Equal(ChangesTabProjection.MaxRows + 5, projection.TotalFiles);
         Assert.Equal($"file-{ChangesTabProjection.MaxRows + 4}.txt", projection.Rows[0].FileName);
         Assert.Equal(ChangesTabProjection.MaxRows + 5, projection.Added);
         Assert.Equal((ChangesTabProjection.MaxRows + 5) * 2, projection.Removed);
+    }
+
+    [Fact]
+    public void Show_all_lifts_the_row_cap_and_returns_every_file_with_its_true_count()
+    {
+        var edits = Enumerable.Range(0, ChangesTabProjection.MaxRows + 5)
+            .Select(index => Edit($"file-{index}.txt", added: 1, removed: 2)).ToArray();
+
+        var projection = ChangesTabProjection.Project(edits, maxRows: int.MaxValue);
+
+        Assert.Equal(ChangesTabProjection.MaxRows + 5, projection.Rows.Count);
+        Assert.Equal(ChangesTabProjection.MaxRows + 5, projection.TotalFiles);
+        Assert.Equal($"file-{ChangesTabProjection.MaxRows + 4}.txt", projection.Rows[0].FileName);
+        Assert.True(projection.Rows[^1].Contains(edits[0].ActivityId));
+        Assert.Equal(ChangesTabProjection.MaxRows + 5, projection.Added);
+        Assert.Equal((ChangesTabProjection.MaxRows + 5) * 2, projection.Removed);
+
+        // With the cap lifted the focused older edit keeps its natural recency place.
+        var focused = ChangesTabProjection.Project(edits, edits[0].ActivityId, maxRows: int.MaxValue);
+        Assert.Equal(edits.Length, focused.Rows.Count);
+        Assert.True(focused.Rows[^1].Contains(edits[0].ActivityId));
+        Assert.Equal(ChangesTabProjection.MaxRows + 5, focused.TotalFiles);
     }
 
     [Fact]
@@ -219,6 +242,7 @@ public sealed class ChangesTabProjectionTests
         var projection = ChangesTabProjection.Project(edits, edits[0].ActivityId);
 
         Assert.Equal(ChangesTabProjection.MaxRows, projection.Rows.Count);
+        Assert.Equal(ChangesTabProjection.MaxRows + 5, projection.TotalFiles);
         Assert.True(projection.Rows[0].Contains(edits[^1].ActivityId));
         Assert.True(projection.Rows[^1].Contains(edits[0].ActivityId));
         Assert.Equal(ChangesTabProjection.MaxRows + 5, projection.Added);

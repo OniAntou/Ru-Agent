@@ -1757,11 +1757,13 @@ public sealed class HarnessRecoveryScannerTests
                         JsonDocument.Parse("{\"path\":\"one.txt\"}").RootElement.Clone()),
                     new ModelToolCall(
                         "provider_restart_2",
-                        "read",
+                        "write_file",
                         "1",
                         JsonSerializer.SerializeToElement(new
                         {
                             path = _externalPath ?? "two.txt",
+                            content = "updated",
+                            overwrite = true,
                         }).Clone()),
                     new ModelToolCall(
                         "provider_restart_3",

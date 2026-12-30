@@ -10,10 +10,15 @@ namespace RuAgent.Cli.TerminalGui;
 #pragma warning disable CS0618 // Keep the shipped Terminal.Gui editor; a separate editor dependency is outside this repair.
 public sealed class TgPromptEditor : TextView
 {
-    public const int MaxDraftChars = 16_000;
+    /// <summary>The draft bound: the Host's composed-prompt bound, so the TUI accepts what the GUI does.</summary>
+    public const int MaxDraftChars = ChatSubmissionState.MaxComposedPromptChars;
     internal int MaxPasteCharacters { get; set; } = MaxDraftChars;
     private Point _sourceCursor;
     public event Action? DraftInsertionRejected;
+
+    /// <summary>The hint shown when an insertion would exceed <see cref="MaxPasteCharacters"/>.</summary>
+    public string PasteTooLargeMessage =>
+        $"paste too large · draft unchanged · limit {MaxPasteCharacters.ToString("N0", CultureInfo.InvariantCulture)} characters";
 
     public TgPromptEditor()
     {

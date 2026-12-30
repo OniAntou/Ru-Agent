@@ -46,7 +46,6 @@ public sealed partial class AgentApprovalEndpointTests
     }
 
     [Theory]
-    [InlineData("read_file")]
     [InlineData("write_file")]
     [InlineData("powershell")]
     [InlineData("run_process")]
@@ -56,10 +55,8 @@ public sealed partial class AgentApprovalEndpointTests
         var external = Path.Combine(Path.GetTempPath(), "ru-coding-approval-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(external);
         var target = Path.Combine(external, "target.txt");
-        if (tool == "read_file") File.WriteAllText(target, "approved-content");
         var arguments = tool switch
         {
-            "read_file" => JsonSerializer.Serialize(new { path = target }),
             "write_file" => JsonSerializer.Serialize(new { path = target, content = "approved-content" }),
             "run_process" => JsonSerializer.Serialize(new { executable = "cmd.exe", arguments = new[] { "/d", "/c", "echo", "approved-content" }, working_directory = external }),
             _ => JsonSerializer.Serialize(new { script = "Write-Output approved-content", working_directory = external }),

@@ -286,7 +286,7 @@ public sealed partial class AgentApprovalEndpointTests
         try
         {
             var runner = new ScriptedRunner(
-                ToolCall("read", JsonSerializer.Serialize(new { path = externalFile })),
+                ToolCall("edit_file", EditFile(externalFile, "external", "edited")),
                 FinalStep("done"));
             factory = new BackendWebApplicationFactory(dataPaths: dataPaths, modelStepRunner: runner);
             var client = factory.CreateAuthenticatedClient();
@@ -331,13 +331,14 @@ public sealed partial class AgentApprovalEndpointTests
         var externalPath = Path.Combine(dataRoot, "external");
         Directory.CreateDirectory(externalPath);
         var externalFile = Path.Combine(externalPath, "note.txt");
+        var secondFile = Path.Combine(externalPath, "second.txt");
         File.WriteAllText(externalFile, "external content");
         BackendWebApplicationFactory? factory = null;
         try
         {
             var runner = new ScriptedRunner(
-                ToolCall("read", JsonSerializer.Serialize(new { path = externalFile })),
-                ToolCall("list", JsonSerializer.Serialize(new { path = externalPath })),
+                ToolCall("edit_file", EditFile(externalFile, "external", "edited")),
+                ToolCall("write_file", JsonSerializer.Serialize(new { path = secondFile, content = "second" })),
                 FinalStep("done"));
             factory = new BackendWebApplicationFactory(dataPaths: dataPaths, modelStepRunner: runner);
             var client = factory.CreateAuthenticatedClient();
@@ -387,11 +388,11 @@ public sealed partial class AgentApprovalEndpointTests
             // call it has already proposed. Polling the durable stream therefore
             // also proves the right leg asked: a grant from an earlier leg can
             // never produce an approval event on the new run's stream.
-            string externalArguments = JsonSerializer.Serialize(new { path = externalFile });
+            string externalArguments = JsonSerializer.Serialize(new { path = externalFile, content = "updated", overwrite = true });
             var runner = new ScriptedRunner(
-                ToolCall("read", externalArguments),
+                ToolCall("write_file", externalArguments),
                 FinalStep("done"),
-                ToolCall("read", externalArguments),
+                ToolCall("write_file", externalArguments),
                 FinalStep("done"));
             factory = new BackendWebApplicationFactory(dataPaths: dataPaths, modelStepRunner: runner);
             var client = factory.CreateAuthenticatedClient();
@@ -442,9 +443,9 @@ public sealed partial class AgentApprovalEndpointTests
         try
         {
             var runner = new ScriptedRunner(
-                ToolCall("read", JsonSerializer.Serialize(new { path = externalFile })),
+                ToolCall("write_file", JsonSerializer.Serialize(new { path = externalFile, content = "updated", overwrite = true })),
                 FinalStep("done"),
-                ToolCall("read", JsonSerializer.Serialize(new { path = externalFile })),
+                ToolCall("write_file", JsonSerializer.Serialize(new { path = externalFile, content = "updated", overwrite = true })),
                 FinalStep("done"));
             factory = new BackendWebApplicationFactory(dataPaths: dataPaths, modelStepRunner: runner);
             var client = factory.CreateAuthenticatedClient();
@@ -1019,7 +1020,7 @@ public sealed partial class AgentApprovalEndpointTests
         try
         {
             var runner = new ScriptedRunner(
-                ToolCall("read", JsonSerializer.Serialize(new { path = externalFile })),
+                ToolCall("edit_file", EditFile(externalFile, "external", "edited")),
                 FinalStep("done"));
             factory = new BackendWebApplicationFactory(dataPaths: dataPaths, modelStepRunner: runner);
             var client = factory.CreateAuthenticatedClient();
@@ -1066,9 +1067,9 @@ public sealed partial class AgentApprovalEndpointTests
         try
         {
             var runner = new ScriptedRunner(
-                ToolCall("read", JsonSerializer.Serialize(new { path = firstFile })),
+                ToolCall("edit_file", EditFile(firstFile, "external", "edited")),
                 FinalStep("done"),
-                ToolCall("read", JsonSerializer.Serialize(new { path = secondFile })),
+                ToolCall("edit_file", EditFile(secondFile, "later", "edited")),
                 FinalStep("done"));
             factory = new BackendWebApplicationFactory(dataPaths: dataPaths, modelStepRunner: runner);
             var client = factory.CreateAuthenticatedClient();
@@ -1116,7 +1117,7 @@ public sealed partial class AgentApprovalEndpointTests
 
             // A different file in the same folder must not ask again, even in a
             // new session: the remembered folder rule survives the session boundary
-            // and the read must actually execute, not merely avoid an approval prompt.
+            // and the edit must actually execute, not merely avoid an approval prompt.
             var otherSessionId = await CreateSessionAsync(client);
             var created2 = await CreateRunAndTrustAsync(client, otherSessionId, wsPath, "external always");
             var runId2 = created2.GetProperty("run_id").GetString()!;

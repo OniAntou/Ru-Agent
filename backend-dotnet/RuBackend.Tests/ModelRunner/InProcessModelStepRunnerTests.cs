@@ -262,14 +262,21 @@ public sealed partial class InProcessModelStepRunnerTests
     [Fact]
     public void Default_retry_backoffs_escalate_to_the_ten_attempt_budget()
     {
-        // About twelve minutes of waiting before the step parks for Continue, so an unattended
-        // long run rides out a short provider outage instead of stopping on it.
+        // About sixteen minutes of nominal waiting (about nineteen with jitter) before the step
+        // parks for Continue, so an unattended long run rides out a provider outage instead of
+        // stopping on it. Every wait and the total stay inside the fifteen-to-twenty-minute budget.
         Assert.Equal(
             [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20),
-             TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(180),
-             TimeSpan.FromSeconds(300)],
+             TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(240),
+             TimeSpan.FromSeconds(480)],
             InProcessModelStepRunner.DefaultStepRetryBackoffs);
         Assert.Equal(10, InProcessModelStepRunner.DefaultStepRetryBackoffs.Count + 1);
+        var nominal = InProcessModelStepRunner.DefaultStepRetryBackoffs
+            .Aggregate(TimeSpan.Zero, (total, delay) => total + delay);
+        Assert.InRange(nominal, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(20));
+        var jittered = InProcessModelStepRunner.DefaultStepRetryBackoffs
+            .Aggregate(TimeSpan.Zero, (total, delay) => total + InProcessModelStepRunner.ComputeRetryDelay(delay, null, 1));
+        Assert.InRange(jittered, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(20));
     }
 
     [Fact]
@@ -277,10 +284,33 @@ public sealed partial class InProcessModelStepRunnerTests
     {
         Assert.Equal(TimeSpan.FromSeconds(4), InProcessModelStepRunner.ComputeRetryDelay(
             TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), jitterSample: 0.5));
+        Assert.Equal(TimeSpan.FromMinutes(15), InProcessModelStepRunner.ComputeRetryDelay(
+            TimeSpan.FromSeconds(2), TimeSpan.FromMinutes(15), jitterSample: 1));
+        // CanRetry refuses a server wait beyond the cap before Delay is asked for it; Delay itself
+        // still never shortens a server minimum it is handed.
         Assert.Equal(TimeSpan.FromHours(1), InProcessModelStepRunner.ComputeRetryDelay(
             TimeSpan.FromSeconds(2), TimeSpan.FromHours(1), jitterSample: 1));
         Assert.Equal(TimeSpan.FromSeconds(1.6), InProcessModelStepRunner.ComputeRetryDelay(
             TimeSpan.FromSeconds(2), null, jitterSample: 0));
+        Assert.Equal(TimeSpan.FromMinutes(15), InProcessModelStepRunner.ComputeRetryDelay(
+            TimeSpan.FromMinutes(20), null, jitterSample: 0.5));
+    }
+
+    [Fact]
+    public void Retry_after_policy_accepts_up_to_fifteen_minutes_and_refuses_longer_waits()
+    {
+        Assert.Equal(TimeSpan.FromMinutes(15), ProviderRetryPolicy.MaximumAutomaticDelay);
+        Assert.True(ProviderRetryPolicy.CanRetry(true, null, 0, cancelled: false));
+        Assert.True(ProviderRetryPolicy.CanRetry(true, TimeSpan.FromMinutes(5), 0, cancelled: false));
+        Assert.True(ProviderRetryPolicy.CanRetry(true, TimeSpan.FromMinutes(10), 0, cancelled: false));
+        Assert.True(ProviderRetryPolicy.CanRetry(true, TimeSpan.FromMinutes(15), 0, cancelled: false));
+        Assert.False(ProviderRetryPolicy.CanRetry(true, TimeSpan.FromMinutes(15) + TimeSpan.FromSeconds(1), 0, cancelled: false));
+        Assert.False(ProviderRetryPolicy.CanRetry(true, TimeSpan.FromMinutes(30), 0, cancelled: false));
+        Assert.True(ProviderRetryPolicy.CanRetry(true, null, ProviderRetryPolicy.MaximumAttempts - 2, cancelled: false));
+        Assert.False(ProviderRetryPolicy.CanRetry(true, null, ProviderRetryPolicy.MaximumAttempts - 1, cancelled: false));
+        Assert.False(ProviderRetryPolicy.CanRetry(false, null, 0, cancelled: false));
+        Assert.False(ProviderRetryPolicy.CanRetry(true, null, 0, cancelled: true));
+        Assert.False(ProviderRetryPolicy.CanRetry(true, null, -1, cancelled: false));
     }
 
     [Fact]
@@ -297,28 +327,31 @@ public sealed partial class InProcessModelStepRunnerTests
     [Fact]
     public async Task Long_server_delay_parks_without_an_early_automatic_second_attempt()
     {
-        // Beyond the five-minute automatic wait budget the hint is kept and the step parks.
+        // Beyond the fifteen-minute automatic wait budget the hint is kept and the step parks.
         var provider = new ScriptedProvider((_, _) => Throws(new ModelProviderException(
-            "rate_limited", true, retryAfter: TimeSpan.FromMinutes(10))));
+            "rate_limited", true, retryAfter: TimeSpan.FromMinutes(16))));
         var error = await Assert.ThrowsAsync<ModelRunnerProtocolException>(() =>
             Runner(provider).RunStepAsync(Request(), _ => ValueTask.CompletedTask, default));
         Assert.Equal("provider_rate_limited", error.Code);
         Assert.True(error.Retryable);
         Assert.Equal(1, provider.Calls);
-        Assert.Equal(TimeSpan.FromMinutes(10), Assert.IsType<ModelStepException>(error.InnerException).RetryAfter);
+        Assert.Equal(TimeSpan.FromMinutes(16), Assert.IsType<ModelStepException>(error.InnerException).RetryAfter);
     }
 
     [Fact]
-    public async Task Cancellation_interrupts_retry_after_wait_before_the_next_provider_attempt()
+    public async Task Cancellation_interrupts_a_ten_minute_retry_after_wait_before_the_next_provider_attempt()
     {
+        // Ten minutes is inside the raised fifteen-minute budget, so the wait is entered; the
+        // cancellation proves it is interruptible and no second provider attempt starts.
         var provider = new ScriptedProvider((_, _) =>
-            Throws(new ModelProviderException("rate_limited", retryable: true, retryAfter: TimeSpan.FromSeconds(30))));
+            Throws(new ModelProviderException("rate_limited", retryable: true, retryAfter: TimeSpan.FromMinutes(10))));
         using var cancellation = new CancellationTokenSource();
         var retryReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var runner = Runner(provider);
         runner.RetryJitterSample = () => { retryReady.TrySetResult(); return 0.5; };
         var operation = runner.RunStepAsync(Request(), _ => ValueTask.CompletedTask, cancellation.Token);
         await retryReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(operation.IsCompleted);
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation);
         Assert.Equal(1, provider.Calls);

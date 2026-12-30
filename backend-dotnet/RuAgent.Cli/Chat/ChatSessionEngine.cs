@@ -21,7 +21,6 @@ public partial class ChatSessionEngine
     private const string StateChangeQueuedHint = "prompts are still queued · wait for them to start before changing session or model";
     private const string StateChangePausedHint = "finish the pending approval, question or retry before changing session or model";
     private const long MaxQueuedSubmissionBytes = 32L * 1024 * 1024;
-    private const int MaxSubmissionPromptChars = 16_000;
 
     /// <summary>How long <see cref="Stop"/> lets an in-flight turn finish before releasing UI waiters.</summary>
     private static readonly TimeSpan StopDrainTimeout = TimeSpan.FromSeconds(2);
@@ -336,7 +335,7 @@ public partial class ChatSessionEngine
         if (_snapshotFactory is not null && submission is null)
         {
             // The factory refuses for two different reasons: a command carrying pending
-            // attachments, and a composed prompt over the 16k budget. Reporting the
+            // attachments, and a composed prompt over the Host prompt budget. Reporting the
             // attachment wording for an oversized prompt sent the operator looking in the
             // wrong place.
             var isCommandLine = line.TrimStart().StartsWith('/');
@@ -345,7 +344,7 @@ public partial class ChatSessionEngine
         }
 
         submission ??= ChatSubmissionSnapshot.Create(line, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, [], []);
-        if (submission.Prompt.Length > MaxSubmissionPromptChars
+        if (submission.Prompt.Length > ChatSubmissionState.MaxComposedPromptChars
             || submission.OwnedBytes > MaxQueuedSubmissionBytes)
         {
             TuiDebug.Log("submit", "refused: submission exceeds the bounded prompt or attachment cap");

@@ -50,6 +50,25 @@ public sealed class ChatComposerViewModelTests
     }
 
     [Fact]
+    public void Retaining_the_outgoing_draft_keeps_the_session_being_switched_to()
+    {
+        for (int index = 0; index < ComposerDraftStore.MaxRetainedSessions; index++)
+            Assert.True(_drafts.Save("session-" + index, "draft-" + index));
+
+        // session-0 is the oldest draft; the switch saves the outgoing composer under
+        // a new session id and names session-0 as the destination.
+        Assert.True(_composer.RetainDraft("session-out", "outgoing", checkOnly: true, destinationSessionId: "session-0"));
+        Assert.True(_drafts.HasDraft("session-0"));
+        Assert.True(_drafts.HasDraft("session-1"));
+
+        Assert.True(_composer.RetainDraft("session-out", "outgoing", checkOnly: false, destinationSessionId: "session-0"));
+        Assert.True(_drafts.HasDraft("session-0"));
+        Assert.Equal("draft-0", _drafts.Restore("session-0"));
+        Assert.True(_drafts.HasDraft("session-out"));
+        Assert.False(_drafts.HasDraft("session-1"));
+    }
+
+    [Fact]
     public void Typing_keeps_the_draft_and_the_retention_limit_is_shown_then_withdrawn()
     {
         _composer.EditDraft("sess-a", "hello");

@@ -52,7 +52,7 @@ public sealed class InProcessToolGatewayFactoryTests : IDisposable
         var snapshot = Snapshot(1);
         var first = await Create(runId, snapshot, "session-inprocess-reuse");
 
-        var proposal = ExternalReadProposal(runId);
+        var proposal = ExternalWriteProposal(runId);
         var ask = await first.EvaluateAsync(proposal, CancellationToken.None);
         Assert.Equal(PolicyDecision.Ask, ask.Decision);
         var (authorized, _, _) = await _fixture.Factory.RespondApprovalAsync(
@@ -316,16 +316,21 @@ public sealed class InProcessToolGatewayFactoryTests : IDisposable
         Assert.IsType<global::RuBackend.Harness.Broker.InProcessToolGateway>(
             await _fixture.Factory.CreateAsync(_fixture.WorkspaceRoot, snapshot, runId, agentSessionId, CancellationToken.None));
 
-    private ToolProposal ExternalReadProposal(RunId runId) =>
+    private ToolProposal ExternalWriteProposal(RunId runId) =>
         new(
             runId,
             new ModelStepId("step_" + new string('0', 32)),
             new ToolCallId("call_" + new string('0', 32)),
             "provider_call_1",
             modelOrder: 1,
-            "read",
+            "write_file",
             "1.0.0",
-            JsonSerializer.SerializeToElement(new JsonObject { ["path"] = _externalPath }));
+            JsonSerializer.SerializeToElement(new JsonObject
+            {
+                ["path"] = _externalPath,
+                ["content"] = "updated",
+                ["overwrite"] = true,
+            }));
 
     private static ToolProposal WorkspaceReadProposal(RunId runId) =>
         new(

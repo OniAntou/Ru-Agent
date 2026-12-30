@@ -64,7 +64,7 @@ implementation](https://github.com/dotnet/efcore/blob/v10.0.11/src/Microsoft.Dat
 disposes the reader in `ExecuteNonQuery`, which can suppress errors from later
 batch statements. Release migration tests build the original released v18 DDL and frozen
 development DDL independently of current schema creation. The selected upgrade suffix commits atomically
-at v53. Version 29 consolidated earlier development changes; v30
+at v54. Version 29 consolidated earlier development changes; v30
 normalizes retained conversation history and source receipts. Version 31 adds
 context mutation fences and indexed compaction/intent lookup; v32 indexes exact
 execution-request provenance. The schema keeps this index, but verification no longer reads the
@@ -120,9 +120,12 @@ foreign-key-off migration batch copies every row before renaming the replacement
 `business_sessions.title_source` (default/prompt/ai/manual provenance, backfilled from existing titles)
 and the `agent_ai_summaries` side table (`(subject_kind, subject_id)` primary key, used for
 at-most-once per-session AI title jobs, cascading on session delete; ADR 0076). Its session index is
-outside the locked 34-index list, so that validator count stays 34. Versions
+outside the locked 34-index list, so that validator count stays 34. Version 54 rebuilds
+`agent_run_model_fallbacks` so a fallback hop can be 1–4 and `remaining_json` holds up
+to 16 KiB, matching the four-fallback chain (ADR 0066); the foreign-key-off migration
+batch copies every row before renaming the replacement. Versions
 below v18 fail with `harness_schema_incompatible` before any
-owned data is changed. Development v19-v53 databases remain eligible sources; adding a
+owned data is changed. Development v19-v54 databases remain eligible sources; adding a
 migration extends one ordered
 catalog instead of every historical branch. Fresh installs use the same released
 baseline and upgrade batch. Tests cover every retained source, identical schema,
@@ -327,7 +330,7 @@ text through PdfPig (parse only, at most 500 pages), preserves code and plain
 text, and pages extracted text through optional `offset`/`limit`. Requests name
 Ru in the User-Agent rather than posing as a browser.
 The default download bound is 4 MiB; output defaults to 32000 UTF-16 characters
-with `next_offset`/`truncated` metadata. Pages refetch the source rather than
+(a caller may ask for up to 64000 via `limit`) with `next_offset`/`truncated` metadata. Pages refetch the source rather than
 retaining a snapshot. Structured Host projection retains the untrusted web
 wrapper and advances a clipped page by extracted text characters, excluding
 the wrapper/marker; its cursor takes precedence over the original page cursor.
@@ -644,9 +647,12 @@ import after its response is lost.
 WinUI gives Creating its own cancellation lifetime, including the period before
 a run ID arrives. A late accepted response is canceled rather than attached to
 a different session. Composer text and attachments clear only after acceptance
-for the matching session/draft. Unsent drafts retain at most eight sessions and
-64 MiB of retained content (1 MiB text and 32 MiB attachments per session);
-exceeding a cap refuses the switch and leaves the active draft intact.
+for the matching session/draft. Unsent drafts retain up to 32 sessions and 256 MiB
+of retained content (4 MiB text, 18 attachments and 32 MiB attachments per session).
+Saving a draft that would exceed either shared cache bound evicts the
+least-recently-used other drafts, never the session being saved or the destination
+being switched to; only a single draft over its own per-session limits refuses the
+switch and leaves the active draft intact.
 Picker and clipboard image intake share validation and normalization before
 the request's ten-image/4 MiB decoded-per-image/16 MiB decoded-total boundary
 (at most four images for a model on this machine or the local network).

@@ -248,7 +248,10 @@ public sealed partial class ModelStepService
             var argumentsText = group.Arguments.ToString();
             if (Encoding.UTF8.GetByteCount(argumentsText) > ModelGenerationBounds.MaxToolArgumentsBytes)
             {
-                throw new ModelStepException("model_tool_call_invalid", retryable: true);
+                // Over the whole-call 1 MiB argument bound: a model size mistake. Non-retryable
+                // at the runner so the harness answers with the split/shorten recovery note
+                // (model_tool_call_invalid) instead of a provider retry loop.
+                throw new ModelStepException("model_tool_call_invalid", retryable: false);
             }
 
             JsonElement arguments;
@@ -370,7 +373,7 @@ public sealed partial class ModelStepService
             {
                 if (string.IsNullOrWhiteSpace(prose))
                 {
-                    throw new ModelStepException("invalid_selection", retryable: true, error);
+                    throw SelectionFailure(error);
                 }
 
                 return (null, prose);
@@ -398,7 +401,7 @@ public sealed partial class ModelStepService
             }
             catch (ModelToolSelectionException error)
             {
-                throw new ModelStepException("invalid_selection", retryable: true, error);
+                throw SelectionFailure(error);
             }
         }
 
@@ -444,7 +447,7 @@ public sealed partial class ModelStepService
         }
         catch (ModelToolSelectionException error)
         {
-            throw new ModelStepException("invalid_selection", retryable: true, error);
+            throw SelectionFailure(error);
         }
 
         return BuildSelectionCall(modelTools, selection, modelStepId);
@@ -479,6 +482,15 @@ public sealed partial class ModelStepService
             throw new ModelStepException("invalid_selection", retryable: true, error);
         }
     }
+
+    // A written-out call that overran the candidate or argument size bound is a model size
+    // mistake: keep the repairable invalid_selection code but make it non-retryable at the
+    // runner so the harness's recovery note (with split/shorten guidance) reaches the model
+    // immediately instead of a provider retry loop.
+    private static ModelStepException SelectionFailure(ModelToolSelectionException error) =>
+        new("invalid_selection",
+            retryable: error.Code is not ("arguments_too_large" or "input_too_large"),
+            error);
 
     private static bool IsJsonObjectWithoutToolFields(string candidate)
     {

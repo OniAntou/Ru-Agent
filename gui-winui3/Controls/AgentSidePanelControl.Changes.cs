@@ -10,7 +10,11 @@ public sealed partial class AgentSidePanelControl
 {
     private int _changeRevealGeneration;
     private IReadOnlyList<ChangesTabRow> _allChangeRows = Array.Empty<ChangesTabRow>();
+    private int _totalChangeFiles;
     private bool _showScratchChanges;
+
+    /// <summary>The tab's "Show all" button asked for the session's complete change list.</summary>
+    public event EventHandler? ShowAllChangesRequested;
 
     public void RevealChange(string? activityId)
     {
@@ -41,17 +45,18 @@ public sealed partial class AgentSidePanelControl
         });
     }
 
-    public void RenderChanges(IReadOnlyList<ChangesTabRow> rows, int added, int removed)
+    public void RenderChanges(IReadOnlyList<ChangesTabRow> rows, int added, int removed, int totalFiles)
     {
         _allChangeRows = rows;
+        _totalChangeFiles = Math.Max(totalFiles, rows.Count);
         ApplyChangeRows();
-        CardChangesLabel.Text = SidePanelSummary.ChangesLabel(rows);
-        CardChangeDeltas.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // The card names the session's whole change set, not only the bounded preview.
+        CardChangesLabel.Text = SidePanelSummary.ChangesLabel(_totalChangeFiles, _totalChangeFiles);
+        CardChangeDeltas.Visibility = _totalChangeFiles > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // One number format for the totals and the rows below them.
         CardAddedText.Text = PanelAddedText.Text = TurnChangesProjection.FormatCount(added, "+");
         CardRemovedText.Text = PanelRemovedText.Text = TurnChangesProjection.FormatCount(removed, "−");
-        ChangesSummaryText.Text = SidePanelSummary.ChangesLabel(rows);
     }
 
     /// <summary>Shows the rows, holding scratch files back unless the user asked for them.</summary>
@@ -64,9 +69,16 @@ public sealed partial class AgentSidePanelControl
         ShowScratchToggle.Visibility = scratch > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowScratchToggle.IsChecked = _showScratchChanges;
         ShowScratchToggle.Content = scratch == 1 ? "1 scratch file" : $"{scratch} scratch files";
-        ChangesEmptyDetail.Text = _allChangeRows.Count > 0
-            ? "Only scratch files changed. Show them with the button above."
-            : "Files the agent edits in this session appear here.";
+        // The header carries the true session file count and how many of those files
+        // the list shows now; "Show all" lifts the projection's row cap for this view.
+        bool moreFiles = _allChangeRows.Count < _totalChangeFiles;
+        ShowAllChangesButton.Visibility = moreFiles ? Visibility.Visible : Visibility.Collapsed;
+        ChangesSummaryText.Text = SidePanelSummary.ChangesLabel(visible.Count, _totalChangeFiles);
+        ChangesEmptyDetail.Text = _allChangeRows.Count == 0
+            ? "Files the agent edits in this session appear here."
+            : moreFiles && visible.Count == 0
+                ? "The most recent files are scratch files. Select Show all to list every changed file."
+                : "Only scratch files changed. Show them with the button above.";
         ChangesEmptyText.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ChangesList.Visibility = visible.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -225,6 +237,9 @@ public sealed partial class AgentSidePanelControl
         _showScratchChanges = ShowScratchToggle.IsChecked == true;
         ApplyChangeRows();
     }
+
+    private void OnShowAllChangesClick(object sender, RoutedEventArgs e) =>
+        ShowAllChangesRequested?.Invoke(this, EventArgs.Empty);
 
     private async void OnChangeOpenPreviewClick(object sender, RoutedEventArgs e)
     {

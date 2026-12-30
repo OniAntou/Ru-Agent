@@ -94,10 +94,16 @@ internal sealed class AnthropicNativeContentAssembly
 
     public void AppendInputJson(string partialJson)
     {
+        var bytes = Encoding.UTF8.GetByteCount(partialJson);
+        if (bytes > MaximumInputBytes - _inputByteCount)
+        {
+            // Over the whole-call argument bound is a model-repairable size mistake, not a
+            // response-size failure: name it so the model gets the split/shorten guidance.
+            throw new ModelProviderException(ModelProviderException.ToolArgumentsTooLargeCode, false);
+        }
+
         _input.Append(partialJson);
-        _inputByteCount += Encoding.UTF8.GetByteCount(partialJson);
-        if (_inputByteCount > MaximumInputBytes)
-            throw new ModelProviderException("response_too_large", false);
+        _inputByteCount += bytes;
     }
 
     public void CompleteBlock()
@@ -163,6 +169,10 @@ internal sealed class AnthropicNativeContentAssembly
     {
         var arguments = ParseInput();
         CurrentBlock!["input"] = arguments.DeepClone();
+        // The canonical encoding is the parsed object serialized the same way the continuation
+        // and replay bounds measure it. A multibyte call whose raw stream fit under 1 MiB but
+        // whose JSON encoding expands over it is therefore a model-repairable size overrun,
+        // surfaced by ModelToolFragment's named code rather than as a malformed stream.
         _toolFragments.Add(new ModelToolFragment(
             ReadString(CurrentBlock["id"]), ReadString(CurrentBlock["name"])!, arguments.ToJsonString()));
     }

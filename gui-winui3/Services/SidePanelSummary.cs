@@ -10,11 +10,15 @@ internal static class SidePanelSummary
     internal static IReadOnlyList<AgentTaskRow> PreviewTasks(IReadOnlyList<AgentTaskRow> rows) =>
         rows.OrderByDescending(row => row.State == "running").Take(TaskPreviewLimit).ToArray();
 
-    internal static string ChangesLabel(IReadOnlyList<ChangesTabRow> rows)
+    /// <summary>
+    /// The Changes header: the session's true file count, and how many of those files
+    /// are on screen when the row cap or the scratch filter holds some back.
+    /// </summary>
+    internal static string ChangesLabel(int visibleFiles, int totalFiles)
     {
-        // One row per file: by relative path when the edits carried one, by name otherwise.
-        int count = rows.Count;
-        return count == 0 ? "No file changes" : count == 1 ? "1 file changed"
-            : count >= ChangesTabProjection.MaxRows ? $"{count} recent files changed" : $"{count} files changed";
+        if (totalFiles <= 0) return "No file changes";
+        if (visibleFiles >= totalFiles) return totalFiles == 1 ? "1 file changed" : $"{totalFiles} files changed";
+        if (totalFiles == 1 && visibleFiles <= 0) return "1 file hidden";
+        return $"Showing {visibleFiles} of {totalFiles} files";
     }
 }

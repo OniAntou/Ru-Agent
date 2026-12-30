@@ -163,12 +163,16 @@ public sealed partial class ChatComposerViewModel : ObservableObject
     /// shown) when it is over the retention bound, so the switch can be refused
     /// instead of silently dropping the draft.
     /// </summary>
-    internal bool RetainDraft(string? sessionId, string text, bool checkOnly)
+    /// <param name="destinationSessionId">
+    /// The session being switched to: its saved draft is never evicted to make room
+    /// for the outgoing one.
+    /// </param>
+    internal bool RetainDraft(string? sessionId, string text, bool checkOnly, string? destinationSessionId = null)
     {
         var references = References.ToList();
         bool retained = checkOnly
-            ? _drafts.CanSave(sessionId, text, Attachments.ToList(), references)
-            : _drafts.TrySave(sessionId, text, Attachments, references);
+            ? _drafts.CanSave(sessionId, text, Attachments.ToList(), references, destinationSessionId)
+            : _drafts.TrySave(sessionId, text, Attachments, references, destinationSessionId);
         if (!retained) _runPanel.ShowLocalStatus(ComposerDraftStore.RetentionLimitStatus);
         return retained;
     }

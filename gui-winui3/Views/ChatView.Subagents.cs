@@ -7,11 +7,6 @@ namespace RuApp.Views;
 
 public sealed partial class ChatView
 {
-    private bool IsSubagentOverlay() => RootGrid is not null && HasConversationRows &&
-        RootGrid.ActualWidth < SidePanelMinRootWidth &&
-        _sidePanelPolicy.GetMode(_activeSessionId) == AgentSidePanelMode.Panel &&
-        _sidePanelPolicy.GetActiveTab(_activeSessionId) is SidePanelTabKind.Subagents or SidePanelTabKind.Preview;
-
     private void OnSubagentsChanged(object? sender, EventArgs e) => UpdateSubagentPeek();
 
     /// <summary>The root's live hint: the observer re-reads its durable snapshot now.</summary>

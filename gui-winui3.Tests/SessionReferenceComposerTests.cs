@@ -99,7 +99,7 @@ public sealed class SessionReferenceComposerTests
     }
 
     [Fact]
-    public void A_referenced_row_is_marked_and_the_fourth_chat_cannot_be_added()
+    public void A_referenced_row_is_marked_and_the_ninth_chat_cannot_be_added()
     {
         var sessions = WorkspaceSessions();
         var one = SessionReferenceComposer.Suggest(sessions, Current, null, null, [PlanB], Now);
@@ -108,14 +108,19 @@ public sealed class SessionReferenceComposerTests
         Assert.False(already.CanAdd);
         Assert.Contains("already referenced", already.AutomationName);
 
-        var full = SessionReferenceComposer.Suggest(sessions, Current, null, null, [PlanA, PlanB, PlanD], Now);
+        var fullIds = new[] { PlanA, PlanB, PlanD }
+            .Concat(Enumerable.Range(0, SessionReferenceText.MaximumReferences - 3)
+                .Select(index => new string((char)('a' + index), 32)))
+            .ToArray();
+        Assert.Equal(SessionReferenceText.MaximumReferences, fullIds.Length);
+        var full = SessionReferenceComposer.Suggest(sessions, Current, null, null, fullIds, Now);
         var next = full.Single(row => row.SessionId == PlanC);
         Assert.False(next.AlreadyReferenced);
         Assert.False(next.CanAdd);
         Assert.Contains("reference limit reached", next.AutomationName);
-        var existing = full.Single(row => row.SessionId == PlanA);
-        Assert.True(existing.AlreadyReferenced);
-        Assert.DoesNotContain("limit reached", existing.AutomationName);
+        var alreadyInFull = full.Single(row => row.SessionId == PlanA);
+        Assert.True(alreadyInFull.AlreadyReferenced);
+        Assert.DoesNotContain("limit reached", alreadyInFull.AutomationName);
     }
 
     [Fact]
@@ -148,7 +153,7 @@ public sealed class SessionReferenceComposerTests
     }
 
     [Fact]
-    public void A_self_reference_or_a_fourth_distinct_chat_is_an_inline_warning_not_a_link()
+    public void A_self_reference_or_a_ninth_distinct_chat_is_an_inline_warning_not_a_link()
     {
         var sessions = WorkspaceSessions();
         var self = Assert.Single(SessionReferenceComposer.InlineViews([Span("The chat being typed in", Current)], Current, sessions, loading: false));
@@ -156,18 +161,25 @@ public sealed class SessionReferenceComposerTests
         Assert.False(self.CanOpen);
         Assert.Equal("Can't reference this chat", self.Title);
 
-        var titles = new[] { "Recent plan", PlanTitle, "Fix login bug", "Untitled chat" };
-        var ids = new[] { PlanA, PlanB, PlanC, PlanD };
+        var ids = Enumerable.Range(1, SessionReferenceText.MaximumReferences + 1)
+            .Select(index => index.ToString("x32")).ToArray();
+        var titles = Enumerable.Range(1, ids.Length).Select(index => $"Chat {index}").ToArray();
+        var manySessions = ids.Select((id, index) =>
+            Session(id, titles[index], @"D:\work\alpha", "2026-12-24T02:00:00+07:00")).ToArray();
         var cursor = 0;
         var spans = titles.Select((title, index) => { var span = Span(title, ids[index], cursor); cursor += title.Length + 1; return span; }).ToArray();
-        var views = SessionReferenceComposer.InlineViews(spans, Current, sessions, loading: false);
+        var views = SessionReferenceComposer.InlineViews(spans, Current, manySessions, loading: false);
 
-        Assert.Equal(4, views.Count);
-        Assert.All(views.Take(3), view => Assert.True(view.CanOpen));
-        Assert.True(views[3].HasWarning);
-        Assert.False(views[3].CanOpen);
-        Assert.Equal("Over the 3-chat limit", views[3].Title);
-        Assert.Contains("at most 3", views[3].Tooltip, StringComparison.Ordinal);
+        Assert.Equal(SessionReferenceText.MaximumReferences + 1, views.Count);
+        Assert.All(views.Take(SessionReferenceText.MaximumReferences), view =>
+        {
+            Assert.True(view.CanOpen);
+            Assert.False(view.HasWarning);
+        });
+        Assert.True(views[^1].HasWarning);
+        Assert.False(views[^1].CanOpen);
+        Assert.Equal("Over the 8-chat limit", views[^1].Title);
+        Assert.Contains("at most 8", views[^1].Tooltip, StringComparison.Ordinal);
     }
 
     [Fact]

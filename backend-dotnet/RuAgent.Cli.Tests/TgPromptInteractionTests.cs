@@ -82,9 +82,14 @@ public sealed class TgPromptInteractionTests
     {
         Render((_, window, _) =>
         {
+            Assert.Equal(ChatSubmissionState.MaxComposedPromptChars, TgPromptEditor.MaxDraftChars);
+            Assert.Equal(TgPromptEditor.MaxDraftChars, window.Composer.Input.MaxPasteCharacters);
+            // Shrink the per-editor paste bound so the boundary is exercised without building a
+            // million-character draft; production keeps MaxDraftChars, the Host prompt bound.
+            window.Composer.Input.MaxPasteCharacters = 12;
             window.Composer.Input.Text = "keep draft";
             window.Composer.Input.InsertionPoint = 4;
-            Assert.False(window.Composer.Input.TryInsertDraft(new string('x', TgPromptEditor.MaxDraftChars)));
+            Assert.False(window.Composer.Input.TryInsertDraft("abc"));
         }, (_, window, _) =>
         {
             Assert.Equal("keep draft", window.Composer.Input.Text);
@@ -133,7 +138,12 @@ public sealed class TgPromptInteractionTests
     {
         Render((_, window, loop) =>
         {
-            window.Composer.Input.Text = new string('x', TgPromptEditor.MaxDraftChars + 1);
+            // The engine refuses a composed snapshot over the Host prompt bound; return one from
+            // the snapshot factory so the boundary is tested without a million-character editor.
+            loop.SetSubmissionSnapshotFactory(_ => ChatSubmissionSnapshot.Create(
+                new string('x', ChatSubmissionState.MaxComposedPromptChars + 1), string.Empty, string.Empty,
+                "standard", "OpenAI", "model", [], []));
+            window.Composer.Input.Text = "x";
             loop.Submit();
         }, (_, window, _) =>
         {
@@ -141,7 +151,7 @@ public sealed class TgPromptInteractionTests
             Assert.False(window.Hints.IsRunning);
             Assert.True(window.Hints.FeedbackIsError);
             Assert.Contains("submission too large", window.Hints.FeedbackMessage);
-            Assert.Equal(TgPromptEditor.MaxDraftChars + 1, window.Composer.Input.Text.Length);
+            Assert.Equal("x", window.Composer.Input.Text);
         });
     }
 

@@ -6,6 +6,10 @@ namespace RuApp.Tests;
 
 public sealed class SessionReferenceTextTests
 {
+    [Fact]
+    public void The_gui_mirrors_the_hosts_eight_reference_limit() =>
+        Assert.Equal(8, SessionReferenceText.MaximumReferences);
+
     private const string A = "0123456789abcdef0123456789abcdef";
     private const string B = "fedcba9876543210fedcba9876543210";
 

@@ -9,8 +9,8 @@ source for the effective-policy prompt projection and Broker fallback:
 
 | Preset | Canonical behavior |
 | --- | --- |
-| `plan` | Workspace read and Web are automatic; terminal and mutation are denied outright (read-only, no per-change asks); external structured access asks like Standard. |
-| `standard` | Workspace reads, Web, workspace mutations and executable/shell launches from a workspace cwd are automatic; external structured access and external terminal cwd ask. Explicit rules and long foreground approval still apply. |
+| `plan` | Workspace read and Web are automatic; terminal and mutation are denied outright (read-only, no per-change asks); external structured reads ask like Standard. |
+| `standard` | Workspace reads, Web, workspace mutations, read-only external structured access and executable/shell launches from a workspace cwd are automatic; external structured mutations and external terminal cwd ask. Explicit rules and long foreground approval still apply. |
 | `full_access` | The skip-all mode: external structured files, arbitrary terminal, and structured protected paths (harness key/database files, runtime descriptors and Ru hook and MCP configuration files, user plugins and their consent record, Ru-managed plugin runtimes under `%LOCALAPPDATA%\Ru\runtimes`, plus user-added `RU_PROTECTED_PATHS` entries) are automatic; hard-invalid requests remain denied. |
 
 These are preset defaults. Explicit deny and ask rules still take precedence,
@@ -136,7 +136,10 @@ The public Agent path uses the in-process typed model runner:
   - `PolicySnapshotEvaluator` applies hard invariants, ordered explicit rules, then the canonical
     `AgentPolicyProfileCatalog`;
   - repository cleanliness and prompt text are never fallback inputs.
-  - Standard external structured access uses a single-use approval token for the exact approved call,
+  - Standard read-only external structured access (`read`, `read_file`, `list`, `grep`,
+    `glob`) is automatic through the profile's `ExternalStructuredRead` subject
+    (`external_read_allow`) and needs no approval or directory grant.
+    Standard external structured mutations use a single-use approval token for the exact approved call,
     session-scoped `CanonicalDirectoryIdentity` grants (explicit `allow_session_directory` or
     `allow_always`), or, when the user clicked "always", a durable project allow rule whose canonical
     path pattern (`<folder>\**`) the evaluator honors for external targets
@@ -465,11 +468,12 @@ to the immutable `AgentPolicyProfileCatalog` in `RuAgent.Protocol`. The catalog,
 not prompt text or a client switch, is the canonical source used by both the
 effective-policy prompt projector and Broker fallback evaluation. `plan` is a
 read-only preset: workspace reads and Web are automatic, terminal and mutation
-are denied outright (no per-change asks), and external structured files ask like
+are denied outright (no per-change asks), and external structured reads ask like
 Standard. Profile version 2 defines `standard` by the canonical launch directory:
-workspace reads, Web, structured workspace mutations, and executable/shell launches
-from a workspace cwd are automatic. External structured files and terminal launch
-directories outside the workspace ask; an approved external folder can be
+workspace reads, Web, structured workspace mutations, read-only external structured
+access (`ExternalStructuredRead`), and executable/shell launches from a workspace
+cwd are automatic. External structured mutations and terminal launch directories
+outside the workspace ask; an approved external folder for a mutation can be
 remembered as a durable project-scope path pattern (or kept as a session-scoped
 Broker grant), and remembered ask decisions store a bounded reviewed pattern
 (see Approval Token). There is no language, command-form,

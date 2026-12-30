@@ -7,6 +7,114 @@ namespace RuAgent.Broker.Tests.Mcp;
 public sealed class McpConfigurationTests
 {
     [Fact]
+    public void Caps_are_256_kib_for_the_file_and_32_servers_with_64_merged()
+    {
+        Assert.Equal(256 * 1024, McpConfiguration.MaxFileBytes);
+        Assert.Equal(32, McpConfiguration.MaxServers);
+        Assert.Equal(64, McpConfiguration.MaxMergedServers);
+        Assert.Equal(64, McpConfiguration.MaxArguments);
+    }
+
+    [Fact]
+    public void Reads_32_servers_without_a_diagnostic_and_reports_the_33rd_as_truncated()
+    {
+        var full = McpConfiguration.Parse(ServersJson(McpConfiguration.MaxServers));
+        Assert.Equal(McpConfiguration.MaxServers, full.Servers.Count);
+        Assert.Empty(full.Diagnostics);
+
+        var over = McpConfiguration.Parse(ServersJson(McpConfiguration.MaxServers + 1));
+        Assert.Equal(McpConfiguration.MaxServers, over.Servers.Count);
+        Assert.Equal([McpConfiguration.ServersTruncatedCode], over.Diagnostics);
+        Assert.Equal("s0", over.Servers[0].Name);
+        Assert.Equal("s31", Assert.Single(over.Servers, server => server.Name == "s31").Name);
+        Assert.DoesNotContain(over.Servers, server => server.Name == "s32");
+    }
+
+    [Fact]
+    public void Invalid_and_disabled_entries_do_not_fill_the_server_budget_or_report_truncation()
+    {
+        var json = ServersJson(McpConfiguration.MaxServers, extra: """
+            ,"bad name":{"command":"x.exe"},"off":{"command":"x.exe","enabled":false},"broken":{"args":["a"]}
+            """);
+
+        var configuration = McpConfiguration.Parse(json);
+
+        Assert.Equal(McpConfiguration.MaxServers, configuration.Servers.Count);
+        Assert.Empty(configuration.Diagnostics);
+    }
+
+    [Fact]
+    public void Load_reports_oversized_malformed_and_unreadable_files_with_bounded_codes()
+    {
+        var home = Directory.CreateTempSubdirectory("ru-mcp-limits").FullName;
+        try
+        {
+            var path = McpConfiguration.PathFor(home);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var valid = """{"servers":{"local":{"command":"server.exe"}}}""";
+            var exact = valid + new string(' ', McpConfiguration.MaxFileBytes - valid.Length);
+            Assert.Equal(McpConfiguration.MaxFileBytes, exact.Length);
+
+            File.WriteAllText(path, exact);
+            var loaded = McpConfiguration.Load(home);
+            Assert.Equal("local", Assert.Single(loaded.Servers).Name);
+            Assert.Empty(loaded.Diagnostics);
+
+            File.WriteAllText(path, exact + " ");
+            var oversized = McpConfiguration.Load(home);
+            Assert.True(oversized.IsEmpty);
+            Assert.Equal([McpConfiguration.OversizedCode], oversized.Diagnostics);
+
+            File.WriteAllText(path, "{not json");
+            var malformed = McpConfiguration.Load(home);
+            Assert.True(malformed.IsEmpty);
+            Assert.Equal([McpConfiguration.MalformedCode], malformed.Diagnostics);
+
+            File.WriteAllText(path, """{"servers":[]}""");
+            var wrongShape = McpConfiguration.Load(home);
+            Assert.True(wrongShape.IsEmpty);
+            Assert.Equal([McpConfiguration.MalformedCode], wrongShape.Diagnostics);
+
+            File.Delete(path);
+            Assert.Empty(McpConfiguration.Load(home).Diagnostics);
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Merge_adds_plugin_servers_up_to_64_and_reports_plugin_truncation()
+    {
+        var user = new McpConfiguration(Enumerable.Range(0, McpConfiguration.MaxServers)
+            .Select(index => Definition($"user-{index}")).ToArray());
+        var plugins = Enumerable.Range(0, 40).Select(index => Definition($"plugin-{index}")).ToArray();
+
+        var merged = McpConfiguration.Merge(user, plugins);
+
+        Assert.Equal(McpConfiguration.MaxMergedServers, merged.Servers.Count);
+        Assert.Equal([McpConfiguration.MergedTruncatedCode], merged.Diagnostics);
+        Assert.Contains(merged.Servers, server => server.Name == "plugin-31");
+        Assert.DoesNotContain(merged.Servers, server => server.Name == "plugin-32");
+
+        var fits = McpConfiguration.Merge(user, plugins.Take(32).ToArray());
+        Assert.Equal(McpConfiguration.MaxMergedServers, fits.Servers.Count);
+        Assert.Empty(fits.Diagnostics);
+    }
+
+    private static string ServersJson(int count, string extra = "")
+    {
+        var entries = string.Join(",", Enumerable.Range(0, count)
+            .Select(index => $"\"s{index}\":{{\"command\":\"s{index}.exe\"}}"));
+        return "{\"servers\":{" + entries + extra + "}}";
+    }
+
+    private static McpServerDefinition Definition(string name) =>
+        new(name, "server.exe", [], null, new Dictionary<string, McpEnvironmentValue>(), null,
+            McpConfiguration.DefaultCallTimeout);
+
+    [Fact]
     public void Reads_servers_and_skips_invalid_or_disabled_entries()
     {
         var configuration = McpConfiguration.Parse("""
@@ -110,6 +218,37 @@ public sealed class McpServerHostTests : IDisposable
         var listed = host.ListServers();
 
         Assert.Equal("demo", listed["servers"]![0]!["name"]!.GetValue<string>());
+        Assert.Null(listed["diagnostics"]);
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task Listing_servers_reports_a_malformed_configuration_file()
+    {
+        await using var server = new FakeMcpServer(FakeMcpServer.Standard);
+        await using var host = Host(server);
+        File.WriteAllText(McpConfiguration.PathFor(_home), "{not json");
+
+        var listed = host.ListServers();
+
+        Assert.Empty(listed["servers"]!.AsArray());
+        Assert.Equal([McpConfiguration.MalformedCode],
+            listed["diagnostics"]!.AsArray().Select(code => code!.GetValue<string>()));
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public async Task Listing_servers_reports_an_oversized_configuration_file()
+    {
+        await using var server = new FakeMcpServer(FakeMcpServer.Standard);
+        await using var host = Host(server);
+        File.WriteAllText(McpConfiguration.PathFor(_home), new string(' ', McpConfiguration.MaxFileBytes + 1));
+
+        var listed = host.ListServers();
+
+        Assert.Empty(listed["servers"]!.AsArray());
+        Assert.Equal([McpConfiguration.OversizedCode],
+            listed["diagnostics"]!.AsArray().Select(code => code!.GetValue<string>()));
         Assert.Empty(server.Requests);
     }
 

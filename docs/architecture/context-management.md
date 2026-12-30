@@ -215,9 +215,10 @@ deterministic prompt.
 
 A run's prompt can name other root sessions as `@session:<id>` (ADR 0071). At run creation
 the Host resolves every mention or refuses the run (`session_reference_not_found`,
-`session_reference_self`, `session_reference_limit`, at most three), then stores one
-`SessionReference` payload per source: the newest turns of its user and assistant text, at
-most 64 KiB, framed as `[session_reference id=… untrusted=true]` with a fixed warning and a
+`session_reference_self`, `session_reference_limit`, at most eight), then stores one
+`SessionReference` payload per source: the newest 64 turns of its user and assistant text
+(each message clipped to 16,000 characters, keeping head and tail), at most 128 KiB, framed as
+`[session_reference id=… untrusted=true]` with a fixed warning and a
 single JSON line. The payload binds to the user role, is model-only and is frozen with the
 run; the text handoff does not carry it, a native continuation replays it, and a model fallback
 copies the failed run's references instead of reading the sources again.
@@ -233,7 +234,7 @@ capsule, label, badge or session id is shown. The text box holds those visible t
 structured `SessionReferenceSpan` entries record each title's range and chat id beside the
 draft text. A link opens its source chat. Typing around it moves its span, editing through the
 title detaches the id, and Backspace or Delete at a link boundary removes the whole inline
-link and its adjacent space. A self, unknown or fourth distinct chat is underlined as a
+link and its adjacent space. A self, unknown or ninth distinct chat is underlined as a
 warning in place instead of acting as a link. Canonical mentions exist only in the outgoing
 prompt: at send or queue time each valid title span is replaced in place by its
 `@session:<id>`, so the model sees every mention where the user wrote it. Repeating one chat

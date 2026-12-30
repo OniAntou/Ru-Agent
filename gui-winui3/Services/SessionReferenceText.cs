@@ -24,8 +24,8 @@ public readonly record struct SessionReferenceEdit(string Text, int CaretIndex);
 /// </summary>
 public static partial class SessionReferenceText
 {
-    /// <summary>Mirrors the Host's per-message bound; the Host still refuses a fourth mention.</summary>
-    public const int MaximumReferences = 3;
+    /// <summary>Mirrors the Host's per-message bound; the Host still refuses a ninth mention.</summary>
+    public const int MaximumReferences = 8;
 
     /// <summary>Long enough for a title with spaces, short enough not to swallow an ordinary paragraph after '@'.</summary>
     public const int MaximumQueryLength = 64;

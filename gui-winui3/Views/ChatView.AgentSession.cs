@@ -29,6 +29,13 @@ namespace RuApp.Views
 {
     public sealed partial class ChatView
     {
+        /// <summary>
+        /// Full Access is confirmed once per open session: keyed by the active session
+        /// id and open generation, so switching away, reopening the session or starting
+        /// a new chat asks again, and a declined dialog clears it.
+        /// </summary>
+        private readonly FullAccessConfirmation _fullAccessConfirmation = new();
+
         private async Task<SessionInfo> CreateValidatedAgentSessionAsync(CancellationToken cancellationToken)
         {
             if (_apiService is null)
@@ -126,6 +133,16 @@ namespace RuApp.Views
 
         private async Task<bool> ConfirmFullAccessAsync()
         {
+            // Capture the open session before the dialog: a confirmation belongs to
+            // the session/open it was shown for, never to whatever becomes active
+            // while the dialog is up.
+            string sessionId = _activeSessionId;
+            long generation = _sessionOpenGeneration;
+            if (_fullAccessConfirmation.IsConfirmed(sessionId, generation))
+            {
+                return true;
+            }
+
             if (XamlRoot is null)
             {
                 return false;
@@ -140,7 +157,19 @@ namespace RuApp.Views
                 DefaultButton = ContentDialogButton.Close,
                 XamlRoot = XamlRoot,
             };
-            return await ContentDialogGate.ShowAsync(dialog) == ContentDialogResult.Primary;
+            bool allowed = await ContentDialogGate.ShowAsync(dialog) == ContentDialogResult.Primary;
+            if (allowed
+                && string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal)
+                && generation == _sessionOpenGeneration)
+            {
+                _fullAccessConfirmation.Confirm(sessionId, generation);
+                return true;
+            }
+
+            // A cancelled dialog, or one answered after the open session changed,
+            // permits nothing and leaves no earlier confirmation set.
+            _fullAccessConfirmation.Clear();
+            return false;
         }
 
         private bool IsProjectRootWorkspace(string? workspace)
@@ -172,6 +201,35 @@ namespace RuApp.Views
             }
 
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Remembers the one open conversation the user confirmed Full Access for. The
+    /// key is the active session id plus its open generation, so a session switch,
+    /// reopen, new chat or declined dialog asks again; a confirmation can never
+    /// cover another session.
+    /// </summary>
+    internal sealed class FullAccessConfirmation
+    {
+        private string? _sessionId;
+        private long _generation;
+
+        internal bool IsConfirmed(string? sessionId, long generation) =>
+            !string.IsNullOrEmpty(sessionId)
+            && _generation == generation
+            && string.Equals(_sessionId, sessionId, StringComparison.Ordinal);
+
+        internal void Confirm(string sessionId, long generation)
+        {
+            _sessionId = sessionId;
+            _generation = generation;
+        }
+
+        internal void Clear()
+        {
+            _sessionId = null;
+            _generation = 0;
         }
     }
 }

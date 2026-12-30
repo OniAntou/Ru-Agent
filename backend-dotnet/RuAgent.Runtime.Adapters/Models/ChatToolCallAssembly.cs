@@ -32,8 +32,11 @@ internal sealed class ChatToolCallAssembly
             call.Id = id;
         }
         var bytes = Encoding.UTF8.GetByteCount(arguments);
+        // Over the whole-call 1 MiB argument bound is a model-repairable size mistake (the
+        // model shortens or splits the call), not a malformed stream. Keep the memory bound
+        // and name the overrun so the step service can hand back the right repair guidance.
+        if (bytes > MaximumArgumentsBytes - call.ArgumentsBytes) throw TooLarge();
         if (call.Name.Length + name.Length > 128
-            || bytes > MaximumArgumentsBytes - call.ArgumentsBytes
             || name.Contains('\0') || arguments.Contains('\0')) throw Invalid();
         call.Name.Append(name);
         call.Arguments.Append(arguments);
@@ -46,6 +49,8 @@ internal sealed class ChatToolCallAssembly
             call.Name.ToString(), call.Arguments.ToString())).ToList();
 
     private static ModelProviderException Invalid() => new("malformed_payload", retryable: false);
+    private static ModelProviderException TooLarge() =>
+        new(ModelProviderException.ToolArgumentsTooLargeCode, retryable: false);
 
     private sealed class Call
     {

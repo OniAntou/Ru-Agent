@@ -19,11 +19,14 @@ namespace RuBackend.Harness.ModelRunner;
 /// </summary>
 public sealed partial class InProcessModelStepRunner : IProviderBackedModelStepRunner, IModelStepRequestPreparer, IContextCheckpointSummarizer
 {
+    // Nine waits between ten attempts: 967 seconds nominal (about sixteen minutes, about
+    // nineteen with the +20% jitter), each below the fifteen-minute per-delay cap. A server's
+    // Retry-After may replace a wait up to the same cap (ProviderRetryPolicy).
     private static readonly TimeSpan[] ModelStepRetryBackoffs =
     [
         TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20),
-        TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(180),
-        TimeSpan.FromSeconds(300),
+        TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(240),
+        TimeSpan.FromSeconds(480),
     ];
 
     // Conversation blocks stay small; untrusted runtime references carry bounded

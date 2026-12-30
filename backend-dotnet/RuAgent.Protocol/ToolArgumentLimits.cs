@@ -15,13 +15,16 @@ public static class AgentToolArgumentLimits
     public const int MaximumEnvelopeBytes = 64 * 1024;
 
     /// <summary>
-    /// Characters a single text field in a tool argument may carry. The schema has to
-    /// promise only what the byte transport can deliver: one character can reach six
-    /// bytes when JSON escapes it (control characters, non-ASCII emitted as <c>\uXXXX</c>),
-    /// so this is the whole-call byte bound minus the envelope divided by six. A call
-    /// with several text fields (an <c>edit_file</c> batch) must still keep its total
-    /// arguments under the byte bound; the tool description says to split such calls.
+    /// Characters a single text field in a tool argument may carry. <see cref="MaximumArgumentBytes"/>
+    /// is the authoritative limit: the provider assemblers, the step model and the payload store
+    /// reject a call whose encoded argument JSON exceeds it by name. This schema cap is that
+    /// whole-call byte budget minus the envelope, so ordinary one-byte-per-character text (ASCII,
+    /// or a provider that streams raw UTF-8 with narrow characters) fits the transport at the
+    /// schema limit instead of only a sixth of it. JSON escaping still counts against the byte
+    /// bound, and a call with several text fields (an <c>edit_file</c> batch) shares it, so the
+    /// tool descriptions tell the model to split such calls into smaller ones when the encoded
+    /// arguments would exceed 1 MiB.
     /// </summary>
     public const int MaximumContentChars =
-        (MaximumArgumentBytes - MaximumEnvelopeBytes) / 6;
+        MaximumArgumentBytes - MaximumEnvelopeBytes;
 }

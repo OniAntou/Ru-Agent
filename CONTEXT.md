@@ -406,7 +406,7 @@ _Avoid_: current settings as restart fallback
 
 
 **Model Fallback**:
-A new run, on the next model of the user's own fallback chain (up to two models, empty by default), that repeats the request of a run which failed on a quota, payment or rate limit. The Host decides eligibility and the model; an attached client only asks for it. Each fallback run is pinned on its own and named in the transcript; nothing inside a run is substituted.
+A new run, on the next model of the user's own fallback chain (up to four fallbacks, five models including the selected one, empty by default), that repeats the request of a run which failed on a quota, payment or rate limit. The Host decides eligibility and the model; an attached client only asks for it. Each fallback run is pinned on its own and named in the transcript; nothing inside a run is substituted.
 Implementation: [providers](docs/architecture/providers.md#model-fallback).
 _Avoid_: automatic retry on another backend, silent model switch, fallback within a run
 

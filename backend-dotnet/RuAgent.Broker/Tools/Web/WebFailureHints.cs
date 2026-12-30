@@ -56,6 +56,12 @@ internal static class WebFailureHints
             "The page is larger than the download bound. Fetch a more specific URL or another source.",
         "web_offset_out_of_range" =>
             "offset is past the end of the extracted text; use next_offset from the previous result.",
+        "web_offset_invalid_boundary" =>
+            "offset points inside a surrogate pair. Use an offset returned as next_offset, or 0 to start over.",
+        "web_limit_too_small" =>
+            $"limit left no room for one whole character at this offset. Use a larger limit (up to {WebContentSanitizer.MaximumCharacters}) or omit it for the {WebContentSanitizer.DefaultMaxCharacters} default.",
+        "web_extracted_content_too_large" =>
+            "The page's extracted text is larger than the sanitizer bound. Fetch a more specific URL or another source.",
         "web_redirect_limit" or "web_redirect_invalid" =>
             "The URL redirects too often or to an invalid location. " + UseAnotherSource,
         "web_encoding_invalid" =>

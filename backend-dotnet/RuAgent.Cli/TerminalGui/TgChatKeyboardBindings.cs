@@ -49,7 +49,7 @@ internal sealed class TgChatKeyboardBindings
         window.ClipboardPasteRequested += _paste;
         window.Composer.Input.KeyDown += OnComposerKey;
         window.Composer.Input.DraftInsertionRejected += () =>
-            window.Hints.ShowFeedback("paste too large · draft unchanged · limit 16000 characters", true);
+            window.Hints.ShowFeedback(window.Composer.Input.PasteTooLargeMessage, true);
         window.IsRunningChanged += OnWindowIsRunningChanged;
     }
 

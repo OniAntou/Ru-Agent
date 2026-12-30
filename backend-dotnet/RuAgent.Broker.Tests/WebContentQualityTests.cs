@@ -214,6 +214,41 @@ public sealed class WebContentQualityTests
     }
 
     [Fact]
+    public async Task Fetch_default_keeps_the_32000_page_and_limit_reaches_the_64000_ceiling()
+    {
+        using var http = Client(new string('a', 100_000), "text/plain");
+        var adapter = new WebFetchAdapter(http, Policy(), new WebContentSanitizer());
+
+        // Omitting limit still yields the 32,000-character default page.
+        var defaultPage = await adapter.FetchAsync(new Uri("https://example.com/text"), CancellationToken.None);
+        Assert.Equal(WebContentSanitizer.DefaultMaxCharacters, PageBody(defaultPage.SanitizedText).Length);
+        Assert.Equal(32_000, defaultPage.NextOffset);
+
+        // limit may now ask for the 64,000-character per-call ceiling, and pages on next_offset.
+        var large = await adapter.FetchAsync(new Uri("https://example.com/text"), CancellationToken.None,
+            0, WebContentSanitizer.MaximumCharacters);
+        Assert.Equal(WebContentSanitizer.MaximumCharacters, PageBody(large.SanitizedText).Length);
+        Assert.Equal(64_000, large.NextOffset);
+        var rest = await adapter.FetchAsync(new Uri("https://example.com/text"), CancellationToken.None,
+            large.NextOffset!.Value, WebContentSanitizer.MaximumCharacters);
+        Assert.Equal(36_000, PageBody(rest.SanitizedText).Length);
+        Assert.Null(rest.NextOffset);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(64_001)]
+    public async Task Fetch_rejects_a_limit_outside_the_per_call_range(int limit)
+    {
+        using var http = Client("short", "text/plain");
+        var error = await Assert.ThrowsAsync<ArgumentException>(() =>
+            new WebFetchAdapter(http, Policy(), new WebContentSanitizer()).FetchAsync(
+                new Uri("https://example.com/"), CancellationToken.None, 0, limit));
+        Assert.StartsWith("web_limit_invalid", error.Message, StringComparison.Ordinal);
+        Assert.Equal("limit", error.ParamName);
+    }
+
+    [Fact]
     public async Task Fetch_pages_cover_the_whole_document_without_gaps()
     {
         const string source = "first line\n    second <T> line\nlast line";
@@ -260,6 +295,12 @@ public sealed class WebContentQualityTests
             }
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "text/html") };
         }
+    }
+
+    private static string PageBody(string sanitizedText)
+    {
+        var body = sanitizedText.Split("content: ", 2)[1].Split("\n[/untrusted_web_reference]", 2)[0];
+        return body.EndsWith("...[truncated]", StringComparison.Ordinal) ? body[..^"...[truncated]".Length] : body;
     }
 
     private static WebPolicy Policy() => new((_, _) => Task.FromResult(new[] { IPAddress.Parse("93.184.216.34") }));

@@ -131,6 +131,19 @@ namespace RuApp.Controls
             CardMoreTasksButton.Visibility = remaining > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        /// <summary>
+        /// The surface is showing over the chat (a narrow column or an empty chat)
+        /// instead of docked beside it: fullscreen is already the shape, and closing it
+        /// hides the whole surface rather than collapsing to a card the overlay cannot
+        /// show. Restores the docked labels otherwise.
+        /// </summary>
+        public void SetOverlay(bool overlay)
+        {
+            FullscreenButton.Visibility = overlay ? Visibility.Collapsed : Visibility.Visible;
+            ToolTipService.SetToolTip(CollapseButton, overlay ? "Close side panel" : "Collapse to summary");
+            AutomationProperties.SetName(CollapseButton, overlay ? "Close side panel" : "Collapse side panel");
+        }
+
         public void ApplyState(
             AgentSidePanelMode mode,
             IReadOnlyList<SidePanelTabKind> openTabs,

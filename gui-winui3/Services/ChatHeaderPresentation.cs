@@ -43,7 +43,7 @@ namespace RuApp.Services
                 "Permission: Full Access. Commands skip approval prompts." + ChangeHint),
             _ => new(
                 "Standard", "RuSuccessBrush",
-                "Permission: Standard. Workspace edits and terminal commands run automatically; external directories and explicit rules ask." + ChangeHint),
+                "Permission: Standard. Workspace edits, terminal commands and external reads run automatically; external writes, external working directories and explicit rules ask." + ChangeHint),
         };
     }
 }

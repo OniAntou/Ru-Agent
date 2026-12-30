@@ -21,13 +21,16 @@ namespace RuApp.Controls
         public BatchObservableCollection<FileTreeRow> Files { get; } = new();
 
         private string? _workspacePath;
+        // Generated/build folders stay hidden from the tree unless the user asks for
+        // them; the preview accepts them either way.
+        private bool _showGeneratedFolders;
         private FileTreeRefreshController? _filesRefresh;
         private FileTreeRefreshController FilesRefresh => _filesRefresh ??= new(
             root =>
             {
                 var expanded = Files.Where(row => row.IsExpanded).Select(row => row.FullPath)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                return Task.Run(() => FileTreeSnapshotLoader.Load(root, expanded));
+                return Task.Run(() => FileTreeSnapshotLoader.Load(root, expanded, _showGeneratedFolders));
             }, ApplyFilesListing, SetFilesLoading);
 
         private void SetFilesLoading(bool loading)
@@ -35,6 +38,7 @@ namespace RuApp.Controls
             FilesLoadingRing.IsActive = loading;
             FilesLoadingRing.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
             FilesRefreshButton.IsEnabled = !loading && _workspacePath is not null;
+            FilesGeneratedToggle.IsEnabled = !loading && _workspacePath is not null;
             FilesList.IsEnabled = !loading;
         }
 
@@ -71,6 +75,20 @@ namespace RuApp.Controls
         {
             ShowFilesStatus(Files.Count > 0 ? null : _workspacePath is null ? "No workspace open." : "Loading…");
             return FilesRefresh.RefreshAsync(_workspacePath);
+        }
+
+        /// <summary>Shows or hides generated/build folders in the tree, reloading the listing.</summary>
+        private async void OnShowGeneratedClick(object sender, RoutedEventArgs e)
+        {
+            _showGeneratedFolders = FilesGeneratedToggle.IsChecked == true;
+            try
+            {
+                await RefreshFilesAsync();
+            }
+            catch (Exception ex)
+            {
+                GuiDiagnosticWriter.AppendTraceLine($"[AgentSidePanel] Files refresh failed: {ex.Message}");
+            }
         }
 
         private void ApplyFilesListing(FileTreeListing? listing, bool failed)
@@ -126,7 +144,7 @@ namespace RuApp.Controls
                 {
                     string path = row.FullPath;
                     int depth = row.Depth + 1;
-                    listing = await Task.Run(() => FileTreeLister.List(path, depth));
+                    listing = await Task.Run(() => FileTreeLister.List(path, depth, includeGenerated: _showGeneratedFolders));
                 }
                 catch (Exception)
                 {

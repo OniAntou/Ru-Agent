@@ -265,9 +265,13 @@ public sealed partial class AgentSessionRunsTests
         using var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
         using var client = host.CreateAuthenticatedClient();
         var session = await CreateSessionAsync(client);
-        var seeded = await SeedObservedChildAsync(host, client, tmp, session);
+        // Detached children are always continuable, so the follow-up is accepted even if the
+        // creating root has already reached a terminal state while the test runs.
+        var seeded = await SeedObservedChildAsync(host, client, tmp, session, detached: true);
         var rootId = seeded.Root.Value;
         var agents = host.Services.GetRequiredService<SqliteSubagentStore>();
+        var secondRun = "run_" + new string('2', 32);
+        var thirdRun = "run_" + new string('3', 32);
         await using (var connection = new SqliteConnection($"Data Source={tmp.DataPaths.AgentHarnessDatabase};Pooling=False"))
         {
             await connection.OpenAsync();
@@ -275,20 +279,50 @@ public sealed partial class AgentSessionRunsTests
             exhaust.CommandText = """
                 UPDATE agent_runs SET state=$failed, terminal_error_code='fixture_failure',
                     terminal_at_utc=$now, updated_at_utc=$now WHERE run_id=$run;
-                UPDATE agent_subagent_attempts SET attempt_number=3 WHERE agent_id=$agent;
                 """;
             exhaust.Parameters.AddWithValue("$failed", (int)HarnessRunState.Failed);
             exhaust.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O"));
             exhaust.Parameters.AddWithValue("$run", seeded.Child.Value);
-            exhaust.Parameters.AddWithValue("$agent", "agent_one");
-            Assert.Equal(2, await exhaust.ExecuteNonQueryAsync());
+            Assert.Equal(1, await exhaust.ExecuteNonQueryAsync());
+            // The snapshot requires contiguous attempt numbers: give the child valid second and
+            // third attempts (the second/third internal runs reuse its internal session) so the
+            // follow-up below exercises the post-attempt-three continuation path.
+            await using var attempts = connection.CreateCommand();
+            attempts.CommandText = """
+                INSERT INTO agent_runs(run_id,session_id,workspace_id,state,version,last_sequence,budget_window,
+                    model_steps_in_window,tool_calls_in_window,preset,permission_profile_version,session_preset_version,
+                    policy_snapshot_version,policy_snapshot_sha256,idempotency_key_sha256,normalized_request_sha256,
+                    created_at_utc,updated_at_utc,terminal_at_utc,terminal_error_code)
+                SELECT $second,session_id,workspace_id,$failed,version,last_sequence,budget_window,0,0,preset,
+                    permission_profile_version,session_preset_version,policy_snapshot_version,policy_snapshot_sha256,
+                    lower(hex(randomblob(32))),lower(hex(randomblob(32))),created_at_utc,$now,$now,'fixture_failure'
+                FROM agent_runs WHERE run_id=$run;
+                INSERT INTO agent_runs(run_id,session_id,workspace_id,state,version,last_sequence,budget_window,
+                    model_steps_in_window,tool_calls_in_window,preset,permission_profile_version,session_preset_version,
+                    policy_snapshot_version,policy_snapshot_sha256,idempotency_key_sha256,normalized_request_sha256,
+                    created_at_utc,updated_at_utc,terminal_at_utc,terminal_error_code)
+                SELECT $third,session_id,workspace_id,$failed,version,last_sequence,budget_window,0,0,preset,
+                    permission_profile_version,session_preset_version,policy_snapshot_version,policy_snapshot_sha256,
+                    lower(hex(randomblob(32))),lower(hex(randomblob(32))),created_at_utc,$now,$now,'fixture_failure'
+                FROM agent_runs WHERE run_id=$run;
+                INSERT INTO agent_subagent_attempts(agent_id,attempt_number,run_id,created_at_utc)
+                    VALUES('agent_one',2,$second,$now),('agent_one',3,$third,$now);
+                """;
+            attempts.Parameters.AddWithValue("$failed", (int)HarnessRunState.Failed);
+            attempts.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O"));
+            attempts.Parameters.AddWithValue("$run", seeded.Child.Value);
+            attempts.Parameters.AddWithValue("$second", secondRun);
+            attempts.Parameters.AddWithValue("$third", thirdRun);
+            Assert.Equal(4, await attempts.ExecuteNonQueryAsync());
         }
         var basePath = $"/agent/v1/runs/{rootId}/subagents/agent_one";
         // Attempts are not capped: the fourth follow-up is queued and ready for a fourth attempt.
         using (var accepted = await client.PostAsJsonAsync(basePath + "/message", new { message = "One more thing" }))
         {
-            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
-            var body = await accepted.Content.ReadFromJsonAsync<JsonElement>();
+            var bodyText = await accepted.Content.ReadAsStringAsync();
+            Assert.True(accepted.StatusCode == HttpStatusCode.Accepted,
+                $"follow-up returned {(int)accepted.StatusCode}: {bodyText}");
+            var body = JsonDocument.Parse(bodyText).RootElement;
             Assert.True(body.GetProperty("accepted").GetBoolean());
             Assert.Equal(1, body.GetProperty("detail").GetProperty("agent").GetProperty("messages").GetProperty("pending").GetInt32());
         }
@@ -538,9 +572,10 @@ public sealed partial class AgentSessionRunsTests
     }
 
     [Fact]
-    public async Task Followup_through_cancelled_or_terminal_later_root_is_refused_while_creating_root_stays_valid()
+    public async Task Followup_through_cancelled_creating_root_is_accepted_and_terminal_later_root_is_refused()
     {
-        // A cancelled creating root refuses even for a detached child.
+        // A detached child is always continuable: a follow-up is accepted after its cancelled
+        // creating root, just as after a stopped or completed one.
         using (var tmp = TempWorkspace.Create())
         using (var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths))
         using (var client = host.CreateAuthenticatedClient())
@@ -548,10 +583,12 @@ public sealed partial class AgentSessionRunsTests
             var session = await CreateSessionAsync(client);
             var seeded = await SeedObservedChildAsync(host, client, tmp, session, detached: true, childName: "researcher");
             await EndRootAsync(tmp, seeded.Root.Value, HarnessRunState.Cancelled);
-            using var refused = await client.PostAsJsonAsync($"/agent/v1/runs/{seeded.Root.Value}/subagents/researcher/message",
-                new { message = "Do not revive" });
-            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
-            Assert.Equal("subagent_root_inactive", await ErrorCodeAsync(refused));
+            using var revived = await client.PostAsJsonAsync($"/agent/v1/runs/{seeded.Root.Value}/subagents/researcher/message",
+                new { message = "Revive after cancel" });
+            Assert.Equal(HttpStatusCode.Accepted, revived.StatusCode);
+            var agents = host.Services.GetRequiredService<SqliteSubagentStore>();
+            var pending = Assert.Single(await agents.ReadPendingMessagesAsync(seeded.Root, "agent_one", default));
+            Assert.Equal("Revive after cancel", pending.Content);
         }
         // A later root can address the detached child by name through controls, but a terminal
         // later root is not a valid follow-up caller; the ended creating root still is.

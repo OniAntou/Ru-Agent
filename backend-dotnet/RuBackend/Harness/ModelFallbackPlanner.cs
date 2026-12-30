@@ -63,8 +63,10 @@ public sealed record ModelFallbackRefusal(int StatusCode, string Code, string Me
 /// <summary>
 /// Decides a model fallback (ADR 0066). The client only names the failed run; the Host checks
 /// that it is a root run of the session that failed with an eligible code, takes the next model
-/// of the chain the run pinned, skips a model it cannot pin now (each skipped model still counts
-/// toward the three-model cap), and repeats the failed run's own request.
+/// of the chain the run pinned, skips a model it cannot pin now, and repeats the failed run's
+/// own request. A skipped model never runs, so it consumes neither a hop nor a model slot: a
+/// chain whose first candidate is unusable still reaches the later ones, and at most five models
+/// answer one request (the selected model and four fallbacks).
 /// </summary>
 public sealed class ModelFallbackPlanner(
     IHarnessEventStore store,
@@ -116,7 +118,9 @@ public sealed class ModelFallbackPlanner(
         {
             var candidate = pin.Remaining[index];
             if (!await candidates.IsPinnableAsync(current, candidate, needsImageInput, ct).ConfigureAwait(false)) continue;
-            var fallback = new RunModelFallback(runId, pin.Hop + index + 1, run.TerminalErrorCode!,
+            // Only an actual fallback run advances the hop: skipped candidates above were not
+            // tried, so they do not consume the four-fallback budget.
+            var fallback = new RunModelFallback(runId, pin.Hop + 1, run.TerminalErrorCode!,
                 pin.Remaining.Skip(index + 1).ToArray());
             var prompt = await ReadPromptAsync(runId, ct).ConfigureAwait(false);
             return (new ModelFallbackPlan(fallback, candidate.Intent, run.WorkspaceId, prompt, images,

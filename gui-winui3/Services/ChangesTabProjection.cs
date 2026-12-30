@@ -7,13 +7,15 @@ namespace RuApp.Services;
 /// The Changes tab's projection of the transcript's edit activities, plus the
 /// session totals the card and the tab header share.
 /// </summary>
-/// <param name="Rows">One row per file, most recently edited first, capped at <see cref="ChangesTabProjection.MaxRows"/>.</param>
+/// <param name="Rows">One row per file, most recently edited first, capped at the requested row limit (by default <see cref="ChangesTabProjection.MaxRows"/>).</param>
 /// <param name="Added">Added lines of the hunks every row shows, summed over every file.</param>
 /// <param name="Removed">Removed lines of the hunks every row shows, summed over every file.</param>
+/// <param name="TotalFiles">Every changed file in the session, including ones beyond the row cap, so the header can say how many are not shown.</param>
 public sealed record ChangesTabProjectionResult(
     IReadOnlyList<ChangesTabRow> Rows,
     int Added,
-    int Removed);
+    int Removed,
+    int TotalFiles);
 
 /// <summary>
 /// Builds the Changes tab from the feed's edit activities: completed edits only,
@@ -37,15 +39,25 @@ public static class ChangesTabProjection
     public static ChangesTabProjectionResult ProjectSession(
         IEnumerable<ChatMessageItem> messages,
         IEnumerable<AgentActivityItem> liveActivities,
-        string? focusedActivityId = null) =>
+        string? focusedActivityId = null,
+        int maxRows = MaxRows) =>
         Project(messages.SelectMany(message =>
             message.AgentActivities is { } activities
                 ? (IEnumerable<AgentActivityItem>)activities
-                : Array.Empty<AgentActivityItem>()).Concat(liveActivities), focusedActivityId);
+                : Array.Empty<AgentActivityItem>()).Concat(liveActivities), focusedActivityId, maxRows);
 
-    public static ChangesTabProjectionResult Project(IEnumerable<AgentActivityItem> activities, string? focusedActivityId = null)
+    /// <summary>
+    /// Projects the session's changed files. <paramref name="maxRows"/> bounds the rows
+    /// built (the default keeps a long session cheap); passing a lifted limit, as the
+    /// Changes tab's "Show all" does, returns every file while keeping the same totals.
+    /// </summary>
+    public static ChangesTabProjectionResult Project(
+        IEnumerable<AgentActivityItem> activities,
+        string? focusedActivityId = null,
+        int maxRows = MaxRows)
     {
         ArgumentNullException.ThrowIfNull(activities);
+        int rowLimit = Math.Max(0, maxRows);
         var edits = new List<AgentActivityItem>();
         var positions = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var activity in activities)
@@ -113,10 +125,10 @@ public static class ChangesTabProjection
         int added = previews.Values.Sum(preview => preview.Added ?? 0);
         int removed = previews.Values.Sum(preview => preview.Removed ?? 0);
 
-        var visible = groups.Take(MaxRows).ToList();
+        var visible = groups.Take(rowLimit).ToList();
         // A click on an older turn must still reveal its edit without lifting
         // the session panel's row bound or changing its session-wide totals.
-        if (focusedActivityId is not null && groups.Count > MaxRows
+        if (focusedActivityId is not null && groups.Count > rowLimit && visible.Count > 0
             && !visible.Any(group => group.Any(item => item.Edit.ActivityId == focusedActivityId))
             && groups.FirstOrDefault(group => group.Any(item => item.Edit.ActivityId == focusedActivityId)) is { } focused)
         {
@@ -125,7 +137,7 @@ public static class ChangesTabProjection
 
         var rows = visible.Select(group => Row(group.Select(item => item.Edit).ToList(), previews[group],
             focusedActivityId, group.Any(item => item.Edit.RelativePath is not null) ? group.Key : null)).ToList();
-        return new ChangesTabProjectionResult(rows, added, removed);
+        return new ChangesTabProjectionResult(rows, added, removed, groups.Count);
     }
 
     /// <summary>

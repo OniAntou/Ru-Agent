@@ -15,9 +15,9 @@ identity: a silent switch would hide which model answered. This ADR changes that
 ## Decision
 
 - **Off unless the user sets it.** The global setting `model_fallback_chain` is an
-  ordered list of up to two `{backend, model, reasoning_effort?}` entries, empty by default. Empty means a
-  run never falls back. At most three models answer one request: the selected model
-  and two fallbacks. A pair equal to the run's own model is skipped. A backend must
+  ordered list of up to four `{backend, model, reasoning_effort?}` entries, empty by default. Empty means a
+  run never falls back. At most five models answer one request: the selected model
+  and four fallbacks. A pair equal to the run's own model is skipped. A backend must
   normalize like any provider choice, and a pair may appear only once.
 - **Each fallback names its own effort.** An entry may carry `reasoning_effort`. A
   fallback run pins that level, or the provider's default when the entry names none
@@ -42,13 +42,15 @@ identity: a silent switch would hide which model answered. This ADR changes that
   `fallback_of_run_id` and no `provider_selection`.
   - **What the Host checks.** The source run must be this session's newest run and
     must have failed with an eligible code. Some candidate left in its chain must still
-    resolve to a catalog model; a candidate that does not is skipped and counts as a hop.
+    resolve to a catalog model; a candidate that does not is skipped without consuming a
+    hop or model slot, so a later usable candidate is still reached.
     When the source model read the request's images, a candidate that cannot read
     images is skipped the same way, so the images are never silently dropped.
   - **What the new run gets.** The Host creates a new run with the next model and the
     source run's own prompt and prompt images. It adds a `model_fallback` context note
-    for the model, and records `agent_run_model_fallbacks` (`hop` 1–2, `source_code`,
-    remaining chain).
+    for the model, and records `agent_run_model_fallbacks` (`hop` 1–4, `source_code`,
+    remaining chain). Schema v54 rebuilds that table for hop 1–4 and a 16 KiB
+    `remaining_json` bound.
   - **Refusals.** Each ends with a named code:
     - `model_fallback_ineligible`
     - `model_fallback_unavailable`

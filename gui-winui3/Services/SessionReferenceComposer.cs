@@ -151,8 +151,8 @@ public static class SessionReferenceComposer
             if (distinct.IndexOf(span.SessionId) >= SessionReferenceText.MaximumReferences)
             {
                 views.Add(new SessionReferenceInlineView(span.SessionId, span.Start, span.Length, false, true,
-                    "Over the 3-chat limit",
-                    "Ru accepts at most 3 referenced chats per message. Backspace or Delete removes a link."));
+                    $"Over the {SessionReferenceText.MaximumReferences}-chat limit",
+                    $"Ru accepts at most {SessionReferenceText.MaximumReferences} referenced chats per message. Backspace or Delete removes a link."));
                 continue;
             }
             var session = known.FirstOrDefault(item => string.Equals(item.Id, span.SessionId, StringComparison.OrdinalIgnoreCase));

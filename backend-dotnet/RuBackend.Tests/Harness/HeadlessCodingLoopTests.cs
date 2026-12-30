@@ -375,7 +375,7 @@ public sealed partial class HeadlessCodingLoopTests
         try
         {
             var runner = new ScriptedRunner();
-            runner.Enqueue(ToolCall("read", $$"""{"path":{{JsonSerializer.Serialize(outside)}}}"""));
+            runner.Enqueue(ToolCall("edit_file", $$"""{"path":{{JsonSerializer.Serialize(outside)}},"edits":[{"old_string":"outside","new_string":"approved"}]}"""));
 
             using var factory = new BackendWebApplicationFactory(dataPaths: workspace.DataPaths, modelStepRunner: runner);
             using var client = factory.CreateAuthenticatedClient();
@@ -513,8 +513,12 @@ public sealed partial class HeadlessCodingLoopTests
             {
                 0 => NativeBatch("call-read-a", "item-read-a", "read", "{\"path\":\"seed.txt\"}",
                     "call-read-b", "item-read-b", "read", "{\"path\":\"other.txt\"}"),
-                1 => NativeBatch("call-approval", "item-approval", "read",
-                    JsonSerializer.Serialize(new { path = approvalReadPath })),
+                1 => NativeBatch("call-approval", "item-approval", "edit_file",
+                    JsonSerializer.Serialize(new
+                    {
+                        path = approvalReadPath,
+                        edits = new[] { new { old_string = "offline", new_string = "approved" } },
+                    })),
                 _ => TextCompletion("native continuation resumed"),
             };
             return new HttpResponseMessage(HttpStatusCode.OK)

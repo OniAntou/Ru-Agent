@@ -39,6 +39,7 @@ public sealed class AgentTurnQueueTests
     public void Enqueue_refuses_a_turn_past_the_limit()
     {
         var queue = new AgentTurnQueue();
+        Assert.Equal(16, AgentTurnQueuePolicy.MaxTurns);
         for (int index = 0; index < AgentTurnQueuePolicy.MaxTurns; index++)
         {
             Assert.True(queue.TryEnqueue($"turn {index}", $"turn {index}", null, Selection));

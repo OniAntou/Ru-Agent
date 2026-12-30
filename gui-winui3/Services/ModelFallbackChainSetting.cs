@@ -15,7 +15,7 @@ public sealed record ModelFallbackEntry(string Backend, string Model, string? Re
 }
 
 /// <summary>
-/// The user's model fallback chain (ADR 0066): up to two models tried, in order, when a run
+/// The user's model fallback chain (ADR 0066): up to four models tried, in order, when a run
 /// fails on a quota, payment or rate limit. Empty, the default, means a run never falls back.
 /// The Host stores and validates the chain; this is only its wire shape.
 /// </summary>
@@ -25,8 +25,8 @@ public static class ModelFallbackChainSetting
 
     private const string EffortField = "reasoning_effort";
 
-    /// <summary>Fallback models after the selected one: three models answer a request at most.</summary>
-    public const int MaximumEntries = 2;
+    /// <summary>Fallback models after the selected one: five models answer a request at most.</summary>
+    public const int MaximumEntries = 4;
 
     /// <summary>Reads the chain off a <c>/settings</c> response; anything malformed reads as no chain.</summary>
     public static IReadOnlyList<ModelFallbackEntry> Read(JsonElement settings)

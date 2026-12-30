@@ -14,7 +14,8 @@ public sealed partial class AgentCommands
         /// rate limit while the chain still has a model, picks that model and repeats the
         /// failed run's request. This only names the failed run, says the model changed,
         /// keeps the chat on the new model and follows the new run. The Host caps a chain at
-        /// three models, so the loop ends on its own; any read or create failure ends it too.
+        /// five models (the selected model and four fallbacks), so the loop ends on its own;
+        /// any read or create failure ends it too.
         /// </summary>
         async Task FollowModelFallbacksAsync(
             string failedRunId,

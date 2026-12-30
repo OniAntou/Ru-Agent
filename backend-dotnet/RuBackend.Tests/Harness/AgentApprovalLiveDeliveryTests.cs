@@ -40,7 +40,7 @@ public sealed class AgentApprovalLiveDeliveryTests
             var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var runner = new GatedRunner(
                 gate,
-                ToolCall("files.read", JsonSerializer.Serialize(new { path = externalFile })),
+                ToolCall("write_file", JsonSerializer.Serialize(new { path = externalFile, content = "updated", overwrite = true })),
                 FinalStep("done"));
 
             factory = new BackendWebApplicationFactory(

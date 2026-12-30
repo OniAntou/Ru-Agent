@@ -86,17 +86,35 @@ public sealed partial class RpcDispatchSurfaceTests
     }
 
     [Fact]
-    public async Task A_fallback_chain_longer_than_two_is_refused_before_the_host()
+    public async Task A_fallback_chain_longer_than_four_is_refused_before_the_host()
     {
         List<string> seen = [];
         var dispatcher = await CreateInitializedAsync(_ => Task.FromResult(RpcTestHost.Json("{\"status\":\"ok\"}")), seen);
 
         var error = await Assert.ThrowsAsync<RpcDispatchException>(() => dispatcher.DispatchAsync(Req("settings.fallback.set",
-            "{\"chain\":[{\"backend\":\"a\",\"model\":\"1\"},{\"backend\":\"a\",\"model\":\"2\"},{\"backend\":\"a\",\"model\":\"3\"}]}"),
+            "{\"chain\":[{\"backend\":\"a\",\"model\":\"1\"},{\"backend\":\"a\",\"model\":\"2\"},{\"backend\":\"a\",\"model\":\"3\"},{\"backend\":\"a\",\"model\":\"4\"},{\"backend\":\"a\",\"model\":\"5\"}]}"),
             CancellationToken.None));
 
         Assert.Equal(RpcProtocol.InvalidParams, error.RpcErrorCode);
         Assert.DoesNotContain("POST /settings", seen);
+    }
+
+    [Fact]
+    public async Task A_four_model_fallback_chain_is_passed_through_to_the_host()
+    {
+        string? posted = null;
+        var dispatcher = await CreateInitializedAsync(async request =>
+        {
+            if (request.Method == HttpMethod.Post) posted = await request.Content!.ReadAsStringAsync();
+            return RpcTestHost.Json("{\"status\":\"ok\"}");
+        });
+
+        await dispatcher.DispatchAsync(Req("settings.fallback.set",
+            "{\"chain\":[{\"backend\":\"a\",\"model\":\"1\"},{\"backend\":\"a\",\"model\":\"2\"},{\"backend\":\"a\",\"model\":\"3\"},{\"backend\":\"a\",\"model\":\"4\"}]}"),
+            CancellationToken.None);
+
+        using var document = JsonDocument.Parse(posted!);
+        Assert.Equal(4, document.RootElement.GetProperty("model_fallback_chain").GetArrayLength());
     }
 
     [Fact]

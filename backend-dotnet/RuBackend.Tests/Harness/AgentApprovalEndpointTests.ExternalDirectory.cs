@@ -29,8 +29,8 @@ public sealed partial class AgentApprovalEndpointTests
         try
         {
             var runner = new ScriptedRunner(
-                ToolCall("read", JsonSerializer.Serialize(new { path = firstFile })),
-                ToolCall("read", JsonSerializer.Serialize(new { path = secondFile })),
+                ToolCall("edit_file", EditFile(firstFile, "external", "edited")),
+                ToolCall("edit_file", EditFile(secondFile, "sibling", "edited")),
                 FinalStep("done"));
             factory = new BackendWebApplicationFactory(dataPaths: dataPaths, modelStepRunner: runner);
             var client = factory.CreateAuthenticatedClient();
@@ -100,8 +100,8 @@ public sealed partial class AgentApprovalEndpointTests
         try
         {
             var runner = new ScriptedRunner(
-                ToolCall("read", JsonSerializer.Serialize(new { path = firstFile })),
-                ToolCall("read", JsonSerializer.Serialize(new { path = secondFile })),
+                ToolCall("edit_file", EditFile(firstFile, "external", "edited")),
+                ToolCall("edit_file", EditFile(secondFile, "sibling", "edited")),
                 FinalStep("done"));
             factory = new BackendWebApplicationFactory(dataPaths: dataPaths, modelStepRunner: runner);
             var client = factory.CreateAuthenticatedClient();
@@ -138,6 +138,13 @@ public sealed partial class AgentApprovalEndpointTests
             SqliteConnectionClear(dataPaths);
         }
     }
+
+    private static string EditFile(string path, string oldValue, string newValue) =>
+        JsonSerializer.Serialize(new
+        {
+            path,
+            edits = new[] { new { old_string = oldValue, new_string = newValue } },
+        });
 
     private static void AssertToolCompletionsSucceeded(IReadOnlyList<JsonElement> events, int expected)
     {

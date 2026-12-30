@@ -692,6 +692,31 @@ public sealed class OpenAiResponsesModelProviderTests
         Assert.Equal("{\"path\":\"a.txt\"}", fragment.ArgumentsFragment);
     }
 
+    [Theory]
+    [InlineData(6, 200_000, 'a')]
+    [InlineData(14, 30_000, '\u4e2d')]
+    public async Task GenerateAsync_rejects_function_arguments_over_the_whole_call_byte_bound(
+        int chunks, int chunkLength, char fill)
+    {
+        // 1.2M ASCII bytes, and 420k CJK characters that encode to 1.26M UTF-8 bytes: both
+        // exceed the 1 MiB encoded argument bound even though the second stays under the
+        // old UTF-16 character count. Each SSE event stays under the 256 KiB event cap.
+        var chunk = new string(fill, chunkLength);
+        var sse =
+            SseEvent("response.output_item.added", new JsonObject { ["type"] = "response.output_item.added", ["output_index"] = 0, ["item"] = new JsonObject { ["id"] = "item-big", ["type"] = "function_call", ["call_id"] = "call-big", ["name"] = "write_file", ["arguments"] = "" } })
+            + string.Concat(Enumerable.Range(0, chunks).Select(_ =>
+                SseEvent("response.function_call_arguments.delta", new JsonObject { ["type"] = "response.function_call_arguments.delta", ["output_index"] = 0, ["item_id"] = "item-big", ["delta"] = chunk })));
+        var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent(sse, Encoding.UTF8, "text/event-stream") });
+        var provider = new OpenAiResponsesModelProvider(new HttpClient(handler));
+
+        var error = await Assert.ThrowsAsync<ModelProviderException>(async () =>
+            await CollectAsync(provider.GenerateAsync(Request(), CancellationToken.None)));
+
+        Assert.Equal("tool_arguments_too_large", error.Code);
+        Assert.False(error.Retryable);
+    }
+
     [Fact]
     public void ProjectRequestBody_omits_tools_when_the_tool_list_is_empty()
     {

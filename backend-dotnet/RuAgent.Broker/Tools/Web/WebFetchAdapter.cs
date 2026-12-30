@@ -34,7 +34,9 @@ public sealed class WebFetchAdapter
     {
         if (offset is < 0 or > WebOptions.MaxConfiguredResponseBytes)
             throw new ArgumentException("web_offset_invalid", nameof(offset));
-        if (limit is < 1 or > WebContentSanitizer.DefaultMaxCharacters)
+        // The default page size stays DefaultMaxCharacters; a caller may ask up to the
+        // sanitizer's separate per-call ceiling (64,000 characters) through web_fetch limit.
+        if (limit is < 1 or > WebContentSanitizer.MaximumCharacters)
             throw new ArgumentException("web_limit_invalid", nameof(limit));
         var current = uri;
         for (var redirect = 0; redirect <= 5; redirect++)

@@ -91,6 +91,7 @@ public static partial class HarnessSqliteSchema
             new(50, 51, SubagentIdentityInboxMigration),
             new(51, 52, SubagentContinuableMigration),
             new(52, 53, AiInsightSchemaMigration),
+            new(53, 54, ModelFallbackFourFallbacksMigration),
         ];
     }
 }

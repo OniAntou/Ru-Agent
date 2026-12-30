@@ -217,7 +217,13 @@ public static partial class AgentToolDefinitionCatalog
             ("status", StringSchema(maxLength: 32))),
     };
     internal static JsonObject WebSearchSchema() => ObjectSchema(["query"], [("query", StringSchema(512)), ("max_results", IntegerSchema(1, 10))]);
-    internal static JsonObject WebFetchSchema() => ObjectSchema(["url"], [("url", StringSchema(2048)), ("offset", IntegerSchema(0, 16 * 1024 * 1024)), ("limit", IntegerSchema(1, 32_000))]);
+    // The web_fetch per-call limit ceiling, mirrored by WebContentSanitizer.MaximumCharacters
+    // in RuAgent.Broker (the adapter is the authority; Protocol cannot reference the Broker
+    // layer). The default stays 32,000 characters; a Broker test pins both equalities.
+    public const int DefaultWebFetchLimit = 32_000;
+    public const int MaximumWebFetchLimit = 64_000;
+
+    internal static JsonObject WebFetchSchema() => ObjectSchema(["url"], [("url", StringSchema(2048)), ("offset", IntegerSchema(0, 16 * 1024 * 1024)), ("limit", IntegerSchema(1, MaximumWebFetchLimit))]);
     internal static JsonObject McpSchema() => ObjectSchema(
         ["op"],
         ("op", EnumSchema("list_servers", "list_tools", "call")),

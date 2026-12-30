@@ -518,7 +518,7 @@ public sealed partial class ChatView
             _sessionReferenceSessions, _activeSessionId, _agentWorkspace, trigger.Query, existing, DateTimeOffset.UtcNow);
         bool atLimit = existing.Count >= SessionReferenceText.MaximumReferences;
         SessionReferenceHintText.Text = atLimit
-            ? "3-chat limit reached  ·  remove a link to add another"
+            ? $"{SessionReferenceText.MaximumReferences}-chat limit reached  ·  remove a link to add another"
             : "↑↓ select  ·  Enter or Tab add  ·  Esc close";
         SessionReferenceHintText.Foreground = BrushOf(atLimit ? "RuWarningBrush" : "RuMutedBrush");
         SessionReferenceList.ItemsSource = matches;

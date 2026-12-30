@@ -11,8 +11,11 @@ public sealed record ToolArgumentIssue(string Field, string Expected, string Rec
     // missing-field case stays short enough to survive intact.
     public string Hint => Received == "missing"
         ? $"Missing required argument {Field}."
-        : $"Invalid argument {Field}: expected {Expected}; received {Received}. "
-            + "Send the exact schema value without added quotes or whitespace; changing the path/content does not repair this field.";
+        : Received == "a longer string"
+            ? $"Invalid argument {Field}: expected {Expected}; received {Received}. "
+                + $"Shorten the value or split large content across several smaller calls; one call's arguments, including JSON escaping, must fit {AgentToolArgumentLimits.MaximumArgumentBytes / (1024 * 1024)} MiB."
+            : $"Invalid argument {Field}: expected {Expected}; received {Received}. "
+                + "Send the exact schema value without added quotes or whitespace; changing the path/content does not repair this field.";
 }
 
 public static class ToolArgumentDiagnostics
@@ -63,6 +66,12 @@ public static class ToolArgumentDiagnostics
             if (actual.ValueKind == JsonValueKind.String && definition["minLength"] is JsonValue minimum
                 && minimum.TryGetValue<int>(out var minLength) && actual.GetString()!.Length < minLength)
                 return Issue(property.Key, $"a string of at least {minLength} characters", "a shorter string");
+            // A too-long text field is the schema's half of the 1 MiB argument transport
+            // bound: report it by name so the model shortens or splits instead of getting
+            // only a generic rejection. The value itself is never echoed.
+            if (actual.ValueKind == JsonValueKind.String && definition["maxLength"] is JsonValue maximum
+                && maximum.TryGetValue<int>(out var maxLength) && actual.GetString()!.Length > maxLength)
+                return Issue(property.Key, $"a string of at most {maxLength} characters", "a longer string");
             if (definition["enum"] is JsonArray choices
                 && !choices.Any(choice => choice!.GetValue<string>() == actual.GetString()))
             {

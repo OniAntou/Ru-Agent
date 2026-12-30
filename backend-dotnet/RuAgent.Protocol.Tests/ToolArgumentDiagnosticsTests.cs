@@ -69,4 +69,39 @@ public sealed class ToolArgumentDiagnosticsTests
         using var json = JsonDocument.Parse("""{"query":"x","context_lines":10,"output_mode":"count"}""");
         Assert.Null(ToolArgumentDiagnostics.Find("grep", "1.0.0", json.RootElement));
     }
+
+    [Fact]
+    public void A_web_fetch_limit_above_the_ceiling_names_the_advertised_range()
+    {
+        using var json = JsonDocument.Parse("""{"url":"https://example.com","limit":64001}""");
+        var issue = Assert.IsType<ToolArgumentIssue>(ToolArgumentDiagnostics.Find("web_fetch", "1.0.0", json.RootElement));
+
+        Assert.Equal("limit", issue.Field);
+        Assert.Contains("from 1 to 64000", issue.Hint);
+        Assert.Contains("received 64001", issue.Hint);
+    }
+
+    [Fact]
+    public void A_text_field_over_the_schema_cap_gets_a_shorten_or_split_hint_without_echoing_content()
+    {
+        var content = new string('a', AgentToolArgumentLimits.MaximumContentChars + 1);
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(new { path = "a.txt", content }));
+        var issue = Assert.IsType<ToolArgumentIssue>(ToolArgumentDiagnostics.Find("write_file", "1.0.0", json.RootElement));
+
+        Assert.Equal("content", issue.Field);
+        Assert.Contains($"at most {AgentToolArgumentLimits.MaximumContentChars} characters", issue.Hint);
+        Assert.Contains("Shorten the value or split large content", issue.Hint);
+        Assert.Contains("1 MiB", issue.Hint);
+        Assert.DoesNotContain("aaaaaaaaaaaaaaaaaaaa", issue.Hint);
+    }
+
+    [Fact]
+    public void A_schema_valid_large_ascii_text_field_is_not_a_diagnostic_issue()
+    {
+        // 900,000 ASCII characters fit both the 983,040-character schema cap and the
+        // 1 MiB encoded argument transport; the diagnosis must not flag it.
+        var content = new string('a', 900_000);
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(new { path = "a.txt", content }));
+        Assert.Null(ToolArgumentDiagnostics.Find("write_file", "1.0.0", json.RootElement));
+    }
 }

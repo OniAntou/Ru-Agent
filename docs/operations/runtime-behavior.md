@@ -384,7 +384,10 @@ Native drag previews, destination outlines, an insertion marker and short row
 transitions provide feedback. Hovering a collapsed group opens it after 450 ms;
 dragging near the list's top/bottom scrolls it. Cancellation clears the preview
 state, and custom motion follows Windows' animation setting. Keyboard navigation,
-visual drag feedback and smoothness remain native UI acceptance checks.
+visual drag feedback and smoothness remain native UI acceptance checks. The right-side
+details panel docks only beside a wide chat with conversation rows; below that width,
+or before the first message once a workspace is open, the title-bar toggle and Ctrl+J
+open it as an overlay for every tab, while approval, question and trust cards stay above it.
 Workspace `+` and New Chat create and open a session immediately. The sidebar
 shows `New Session` in the chosen workspace even before any messages exist;
 session polling preserves this temporary row. The first accepted chat uses the
@@ -434,8 +437,10 @@ path. Workspace trust is explicit once per canonical identity: the GUI shows a
 guarded confirmation, while CLI `run`/`chat` use `--trust-workspace`. A moved or
 recreated identity requires trust again. Windows identity resolution requires
 native final-path, volume and directory file-ID evidence; an unavailable lookup
-fails instead of substituting a hash of the path. Full Access requires the GUI gate or
-CLI `--confirm-full-access`. Workspace trust, approval, Stop and
+fails instead of substituting a hash of the path. Full Access requires the GUI gate
+(confirmed once when you first send in an open session; switching away and reopening
+the session, starting a new chat, or declining asks again) or CLI `--confirm-full-access`.
+Workspace trust, approval, Stop and
 bounded Agent status remain inline above the input. Replaying a run an older build
 parked, the terminal client shows `▲ run paused · <reason>` with one notice
 to send a new message. The reason comes from one shared
@@ -581,12 +586,14 @@ arguments and availability; old or unversioned pins cannot resume execution. The
 owns preset behavior, explicit-rule precedence and approval reasons. The Host
 projects that contract; documentation never grants the run additional authority.
 
-Standard structured-file access outside the trusted root may create a
-session-scoped canonical folder grant; it is not shared with a new
-session and is lost on restart. Remembering the folder with `allow_always`
-saves a durable project-scope path pattern instead, which survives restarts
-and is reused within the same workspace identity. Neither authorizes
-terminal. Full Access uses an
+Standard read-only structured access outside the trusted root (`read`, `read_file`,
+`list`, `grep`, `glob`) is automatic and creates no grant. Standard external writes,
+edits, deletes and restores (apply_patch stays workspace-only) may create a
+session-scoped canonical folder grant; it is not shared with a new session and is lost on restart. Remembering the
+folder with `allow_always` saves a durable project-scope path pattern instead, which
+survives restarts and is reused within the same workspace identity. Neither authorizes
+terminal or any read-only call, and Plan still asks for external structured reads and
+denies external mutations. Full Access uses an
 ephemeral structured root per external call. Terminal children in `standard`
 and `full_access` run as the current Windows user without OS filesystem or
 network confinement, including outside the workspace (ADR-0015). Standard
@@ -634,9 +641,11 @@ original code. Exact repeated calls and short failed cycles receive at most two
 is audit-only; its calls never enter native history without matching receipts.
 Trailing advice does not hide the earlier receipt from repetition detection. After its
 holds, a failed verification completes the run as `unverified`; it is never labelled `verified`.
-A provider that is still failing after the runner's bounded retries (about twelve
-minutes for `provider_rate_limited`, `provider_timeout`, `provider_server_error`
-and `provider_transport_error`; never retried for `provider_quota_exhausted`) fails
+A provider that is still failing after the runner's bounded retries (about sixteen
+minutes nominal, up to about nineteen with jitter, for `provider_rate_limited`,
+`provider_timeout`, `provider_server_error` and `provider_transport_error`; a
+`Retry-After` over 15 minutes is not waited out; never retried for
+`provider_quota_exhausted`) fails
 the run with the provider's code. The same holds for `context_limit_reached` after
 compaction and for a required checkpoint that cannot be made: the run ends with its
 named code instead of waiting for a Continue.
@@ -700,7 +709,9 @@ read-only managed capabilities without a settings flag or separate deployment
 switch; Broker
 policy remains authoritative for each call. MCP servers declared in the user's
 `~/.ru/mcp.json` are reached through the `mcp` tool, advertised only while one is
-declared (see [Agent tools](agent-tools.md#mcp-servers)); the mail/calendar/task
+declared; `mcp list_servers` reports bounded diagnostic codes when a config file is
+oversized, unreadable or malformed or server limits truncate it (see
+[Agent tools](agent-tools.md#mcp-servers)); the mail/calendar/task
 connector libraries are not production-composed or advertised as Agent tools. The built-in
 `browser` tool is advertised to a root run pinned with its marker and drives an installed
 Chromium-family browser or Firefox through `BrowserUseService` (CDP or WebDriver BiDi);

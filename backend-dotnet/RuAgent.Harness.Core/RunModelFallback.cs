@@ -40,12 +40,13 @@ public sealed record ModelFallbackCandidate
 
 /// <summary>
 /// What makes a root run the model fallback of another (ADR 0066): the failed run it continues,
-/// its place in the chain (1 or 2), the code that ended that run, and the models still left to
+/// its place in the chain (1 to 4), the code that ended that run, and the models still left to
 /// try after this one, in the user's order.
 /// </summary>
 public sealed record RunModelFallback
 {
-    public const int MaximumHop = 2;
+    /// <summary>At most four fallback runs after the selected model (ADR 0066).</summary>
+    public const int MaximumHop = 4;
 
     public RunModelFallback(RunId fallbackOf, int hop, string sourceCode, IReadOnlyList<ModelFallbackCandidate> remaining)
     {

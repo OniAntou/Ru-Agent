@@ -382,11 +382,34 @@ public sealed class AgentApprovalUiContractTests
     {
         var body = GuiSource.MethodBody(GuiSource.ViewText("ChatView"), "ConfirmFullAccessAsync");
 
+        Assert.Contains("Allow Full Access for this session?", body, StringComparison.Ordinal);
         Assert.Contains("current Windows user", body, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("outside the workspace", body, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("timeout", body, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("output", body, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("cancellation", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Full_access_confirmation_is_remembered_only_for_the_open_session()
+    {
+        // The dialog is asked once per open session: a confirmation is keyed by the
+        // active session id plus its open generation, cleared when declined or when
+        // the user leaves Full Access, and the send path still checks it before the
+        // preset commit.
+        string code = GuiSource.ViewText("ChatView");
+        string confirm = GuiSource.MethodBody(code, "ConfirmFullAccessAsync");
+        Assert.Contains("_fullAccessConfirmation.IsConfirmed(sessionId, generation)", confirm, StringComparison.Ordinal);
+        Assert.Contains("_fullAccessConfirmation.Confirm(sessionId, generation)", confirm, StringComparison.Ordinal);
+        Assert.Contains("_fullAccessConfirmation.Clear()", confirm, StringComparison.Ordinal);
+        Assert.Contains("_sessionOpenGeneration", confirm, StringComparison.Ordinal);
+
+        string send = GuiSource.MethodBody(code, "SendAgentTurnAsync");
+        Assert.Contains("_fullAccessConfirmation.Clear()", send, StringComparison.Ordinal);
+        Assert.Contains("Presets.DeclineFullAccess()", send, StringComparison.Ordinal);
+
+        string preset = GuiSource.MethodBody(code, "SetAgentPreset");
+        Assert.Contains("_fullAccessConfirmation.Clear()", preset, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -434,7 +457,7 @@ public sealed class AgentApprovalUiContractTests
             "Reads and web run automatically; edits and terminal are refused.",
             OptionSubtitle(named["PresetPlanText"]));
         Assert.Equal(
-            "Workspace edits and terminal commands run automatically. External working directories and explicit rules ask.",
+            "Workspace edits, terminal commands and external reads run automatically. External writes, external working directories and explicit rules ask.",
             OptionSubtitle(named["PresetStandardText"]));
         Assert.Equal(
             "Skips approval prompts; terminal runs as your Windows user.",

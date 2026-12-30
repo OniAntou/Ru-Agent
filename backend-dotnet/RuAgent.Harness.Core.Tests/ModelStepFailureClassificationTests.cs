@@ -2,6 +2,7 @@ using RuAgent.Harness.Core.Context;
 using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Core.Prompting;
 using RuAgent.Harness.Core.Tests.Fakes;
+using RuAgent.Protocol;
 using Xunit;
 using RuAgent.Protocol.Harness;
 
@@ -92,6 +93,27 @@ public sealed class ModelStepFailureClassificationTests
         // native or written out, is model_tool_call_unavailable.
         Assert.False(AgentRecoveryNotes.IsModelRepairableCode("capability_unavailable"));
         Assert.DoesNotContain("provider", unavailable, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Rejected_size_guidance_names_both_limits_and_says_to_split_or_shorten()
+    {
+        var invalid = AgentRecoveryNotes.BuildModelRepairableNote("model_tool_call_invalid");
+        Assert.Contains("complete JSON arguments", invalid, StringComparison.Ordinal);
+        Assert.Contains("shorten", invalid, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("split", invalid, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("1 MiB", invalid, StringComparison.Ordinal);
+        Assert.Contains(AgentToolArgumentLimits.MaximumContentChars.ToString(System.Globalization.CultureInfo.InvariantCulture), invalid, StringComparison.Ordinal);
+
+        // A written-out call that was too large to parse gets the same repair advice.
+        var selection = AgentRecoveryNotes.BuildModelRepairableNote("invalid_selection");
+        Assert.Contains("native tool-calling interface", selection, StringComparison.Ordinal);
+        Assert.Contains("split", selection, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("1 MiB", selection, StringComparison.Ordinal);
+
+        // The unavailable-tool note stays about the advertised list and tool identity.
+        var unavailable = AgentRecoveryNotes.BuildModelRepairableNote("model_tool_call_unavailable");
+        Assert.DoesNotContain("1 MiB", unavailable, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -17,7 +17,7 @@ can stop it at any time.
 | Mode | What Ru may do |
 | --- | --- |
 | `plan` | Look, but not touch. It reads your project and the web. It cannot edit files or run commands, and asks before reading outside the project. |
-| `standard` | Work in your project. It edits and runs commands without asking. It asks before using files or starting commands outside the project. |
+| `standard` | Work in your project. It edits and runs commands without asking. It also reads files outside the project without asking, but asks before changing files outside the project or starting commands outside it. |
 | `full_access` | Do anything without asking, including outside your project and in protected files. |
 
 Choose a mode in **Settings → Permissions → Permission preset** (desktop), or with `--preset` in the
@@ -26,6 +26,10 @@ terminal. In the terminal, `full_access` also needs you to confirm:
 ```text
 ru agent chat --preset full_access --confirm-full-access
 ```
+
+In the desktop app, Full Access asks for confirmation when you first send in an open
+session. Later sends in that same session do not ask again; switching away and reopening
+the session, starting a new chat, or declining asks again.
 
 ## Trusting a folder
 

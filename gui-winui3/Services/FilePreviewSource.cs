@@ -77,7 +77,7 @@ public static class FilePreviewSource
             if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) throw new UnauthorizedAccessException("preview_link_not_allowed");
             string name = Path.GetFileName(current);
             if (current.StartsWith(root, StringComparison.OrdinalIgnoreCase)
-                && FileTreeLister.IsSkipped(name, Directory.Exists(current))) throw new UnauthorizedAccessException("preview_hidden_path");
+                && FileTreeLister.IsSensitive(name, Directory.Exists(current))) throw new UnauthorizedAccessException("preview_hidden_path");
         }
         var kind = Classify(full);
         var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.Asynchronous);

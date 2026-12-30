@@ -130,6 +130,7 @@ public sealed partial class PolicyEvaluationTests
         { "plan", AgentPolicySubject.Web, "allow" },
         { "plan", AgentPolicySubject.WorkspaceMutation, "deny" },
         { "plan", AgentPolicySubject.WorkspaceTerminal, "deny" },
+        { "plan", AgentPolicySubject.ExternalStructuredRead, "ask" },
         { "plan", AgentPolicySubject.ExternalStructuredFile, "ask" },
         { "plan", AgentPolicySubject.ExternalTerminal, "deny" },
         { "plan", AgentPolicySubject.StructuredProtectedPath, "deny" },
@@ -138,6 +139,7 @@ public sealed partial class PolicyEvaluationTests
         { "standard", AgentPolicySubject.Web, "allow" },
         { "standard", AgentPolicySubject.WorkspaceMutation, "allow" },
         { "standard", AgentPolicySubject.WorkspaceTerminal, "allow" },
+        { "standard", AgentPolicySubject.ExternalStructuredRead, "allow" },
         { "standard", AgentPolicySubject.ExternalStructuredFile, "ask" },
         { "standard", AgentPolicySubject.ExternalTerminal, "ask" },
         { "standard", AgentPolicySubject.StructuredProtectedPath, "deny" },
@@ -146,6 +148,7 @@ public sealed partial class PolicyEvaluationTests
         { "full_access", AgentPolicySubject.Web, "allow" },
         { "full_access", AgentPolicySubject.WorkspaceMutation, "allow" },
         { "full_access", AgentPolicySubject.WorkspaceTerminal, "allow" },
+        { "full_access", AgentPolicySubject.ExternalStructuredRead, "allow" },
         { "full_access", AgentPolicySubject.ExternalStructuredFile, "allow" },
         { "full_access", AgentPolicySubject.ExternalTerminal, "allow" },
         { "full_access", AgentPolicySubject.StructuredProtectedPath, "allow" },
@@ -220,6 +223,9 @@ public sealed partial class PolicyEvaluationTests
         string expectedDecision)
     {
         var (lease, factory) = Bind(PolicyEvalSnapshots.Empty(preset));
+        var profile = AgentPolicyProfileCatalog.Get(preset);
+
+        Assert.Equal(expectedDecision, DecisionText(profile.DecisionFor(subject)));
 
         var evaluation = new PolicySnapshotEvaluator().Evaluate(
             lease.Snapshot,
@@ -227,7 +233,13 @@ public sealed partial class PolicyEvaluationTests
             PolicyRequestInvariants.Valid,
             Now);
 
-        Assert.Equal(expectedDecision, evaluation.Decision);
+        // Plan's read-only gate denies a mutation before the external fallback, so
+        // an external write under plan is denied rather than reaching the ask value.
+        var expectedEffective = string.Equals(preset, "plan", StringComparison.Ordinal)
+            && subject == AgentPolicySubject.ExternalStructuredFile
+                ? "deny"
+                : expectedDecision;
+        Assert.Equal(expectedEffective, evaluation.Decision);
     }
 
     [Fact]
@@ -862,12 +874,29 @@ public sealed partial class PolicyEvaluationTests
     }
 
     [Fact]
-    public void External_file_operation_asks_without_a_session_directory_grant()
+    public void Standard_external_read_only_operation_allows_without_a_session_directory_grant()
     {
         var (lease, factory) = Bind(PolicyEvalSnapshots.Empty());
         var evaluation = new PolicySnapshotEvaluator().Evaluate(
             lease.Snapshot,
             factory.Create("read", "1.0.0", new JsonObject { ["path"] = @"C:\Windows\outside.txt" }),
+            PolicyRequestInvariants.Valid,
+            Now);
+
+        Assert.Equal("allow", evaluation.Decision);
+        Assert.Equal("external_read_allow", evaluation.ReasonCode);
+    }
+
+    [Fact]
+    public void External_write_operation_asks_without_a_session_directory_grant()
+    {
+        var (lease, factory) = Bind(PolicyEvalSnapshots.Empty());
+        var evaluation = new PolicySnapshotEvaluator().Evaluate(
+            lease.Snapshot,
+            factory.Create("write_file", "1.0.0", new JsonObject
+            {
+                ["path"] = @"C:\Windows\outside.txt", ["content"] = "x",
+            }),
             PolicyRequestInvariants.Valid,
             Now);
 
@@ -1016,10 +1045,13 @@ public sealed partial class PolicyEvaluationTests
             PolicyEvalSnapshots.Rule(
                 "r-allow-other",
                 "allow",
-                PolicyEvalSnapshots.Matcher(toolId: "read", pathPattern: @"C:\OtherFolder\**"))));
+                PolicyEvalSnapshots.Matcher(toolId: "write_file", pathPattern: @"C:\OtherFolder\**"))));
         var evaluation = new PolicySnapshotEvaluator().Evaluate(
             lease.Snapshot,
-            factory.Create("read", "1.0.0", new JsonObject { ["path"] = @"C:\ClientSecrets\layout.docx" }),
+            factory.Create("write_file", "1.0.0", new JsonObject
+            {
+                ["path"] = @"C:\ClientSecrets\layout.docx", ["content"] = "x",
+            }),
             PolicyRequestInvariants.Valid,
             Now);
 
@@ -1081,12 +1113,14 @@ public sealed partial class PolicyEvaluationTests
     }
 
     [Theory]
-    [InlineData("read", "read", @"C:\Users\Someone\.ssh\id_ed25519")]
-    [InlineData(null, "write_file", @"C:\Windows\Temp\dropped.txt")]
+    [InlineData("read", "read", @"C:\Users\Someone\.ssh\id_ed25519", "allow", "external_read_allow")]
+    [InlineData(null, "write_file", @"C:\Windows\Temp\dropped.txt", "ask", "external_directory_required")]
     public void Allow_rule_without_a_path_pattern_does_not_grant_an_external_path(
         string? ruleToolId,
         string requestToolId,
-        string externalPath)
+        string externalPath,
+        string expectedDecision,
+        string expectedReason)
     {
         // An allow with no path pattern is a workspace rule. Honoring it outside
         // the workspace would turn {tool_id:"read"} (or an empty matcher) into
@@ -1109,8 +1143,12 @@ public sealed partial class PolicyEvaluationTests
             PolicyRequestInvariants.Valid,
             Now);
 
-        Assert.Equal("ask", evaluation.Decision);
-        Assert.Equal("external_directory_required", evaluation.ReasonCode);
+        // A pathless allow never becomes a folder grant; read-only external
+        // access falls through to standard's own ExternalStructuredRead allow,
+        // while an external write still takes the external-directory ask.
+        Assert.Equal(expectedDecision, evaluation.Decision);
+        Assert.Equal(expectedReason, evaluation.ReasonCode);
+        Assert.Null(evaluation.MatchedRuleId);
     }
 
     [Fact]
@@ -2176,6 +2214,14 @@ public sealed partial class PolicyEvaluationTests
         Assert.Equal("rule_denied", evaluation.ReasonCode);
     }
 
+    private static string DecisionText(AgentPolicyDecision decision) => decision switch
+    {
+        AgentPolicyDecision.Allow => "allow",
+        AgentPolicyDecision.Ask => "ask",
+        AgentPolicyDecision.Deny => "deny",
+        _ => throw new ArgumentOutOfRangeException(nameof(decision)),
+    };
+
     private static PolicyContext ProfileMatrixContext(
         PolicyContextFactory factory,
         AgentPolicySubject subject) => subject switch
@@ -2193,10 +2239,14 @@ public sealed partial class PolicyEvaluationTests
             "1.0.0",
             new JsonObject { ["path"] = "src/write.txt", ["content"] = "x" }),
         AgentPolicySubject.WorkspaceTerminal => Terminal(factory, "git", "status"),
-        AgentPolicySubject.ExternalStructuredFile => factory.Create(
+        AgentPolicySubject.ExternalStructuredRead => factory.Create(
             "read",
             "1.0.0",
             new JsonObject { ["path"] = Path.Combine(Path.GetTempPath(), "ru-policy-outside.txt") }),
+        AgentPolicySubject.ExternalStructuredFile => factory.Create(
+            "write_file",
+            "1.0.0",
+            new JsonObject { ["path"] = Path.Combine(Path.GetTempPath(), "ru-policy-outside.txt"), ["content"] = "x" }),
         AgentPolicySubject.ExternalTerminal => factory.Create("run_process", "1.0.0", new JsonObject
         { ["executable"] = "git", ["arguments"] = new JsonArray("status"), ["working_directory"] = Path.GetTempPath() }),
         AgentPolicySubject.StructuredProtectedPath => factory.Create(

@@ -17,12 +17,16 @@ public sealed class SidePanelSummaryTests
     }
 
     [Fact]
-    public void Summary_counts_changed_file_rows()
+    public void Summary_counts_changed_files_and_says_how_many_of_them_are_shown()
     {
-        ChangesTabRow Row(string path) => new(path, 1, 0, [new ChangesTabEdit("e-" + path, "", "x", 1, 1, 0)]);
-        Assert.Equal("No file changes", SidePanelSummary.ChangesLabel([]));
-        Assert.Equal("1 file changed", SidePanelSummary.ChangesLabel([Row("a.cs")]));
-        Assert.Equal("2 files changed", SidePanelSummary.ChangesLabel([Row("a.cs"), Row("b.cs")]));
+        Assert.Equal("No file changes", SidePanelSummary.ChangesLabel(0, 0));
+        Assert.Equal("1 file changed", SidePanelSummary.ChangesLabel(1, 1));
+        Assert.Equal("2 files changed", SidePanelSummary.ChangesLabel(2, 2));
+        // A capped list (or hidden scratch rows) names how many of the session's files
+        // it shows instead of pretending the visible rows are all the files changed.
+        Assert.Equal("Showing 2 of 5 files", SidePanelSummary.ChangesLabel(2, 5));
+        Assert.Equal("Showing 0 of 7 files", SidePanelSummary.ChangesLabel(0, 7));
+        Assert.Equal("1 file hidden", SidePanelSummary.ChangesLabel(0, 1));
     }
 
     [Fact]

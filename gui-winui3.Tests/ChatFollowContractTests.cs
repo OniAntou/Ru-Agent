@@ -211,7 +211,12 @@ public sealed class ChatFollowContractTests
         Assert.DoesNotContain("ComposerDraftStore", code, StringComparison.Ordinal);
         Assert.Contains("Composer.RestoreDraft", GuiSource.MethodBody(code, "RestoreComposerDraft"), StringComparison.Ordinal);
         Assert.Contains("Composer.EditDraft", GuiSource.MethodBody(code, "OnChatInputTyping"), StringComparison.Ordinal);
-        Assert.Contains("RetainComposerDraft(checkOnly: false)", GuiSource.MethodBody(code, "OpenSessionAsync"), StringComparison.Ordinal);
+        // The outgoing save names the incoming session as the destination, so the
+        // draft of the session being switched to is never evicted to make room.
+        string open = GuiSource.MethodBody(code, "OpenSessionAsync");
+        Assert.Contains("RetainComposerDraft(checkOnly: true, destinationSessionId: sessionId)", open, StringComparison.Ordinal);
+        Assert.Contains("RetainComposerDraft(checkOnly: false, destinationSessionId: sessionId)", open, StringComparison.Ordinal);
         Assert.Contains("Composer.RetainDraft", GuiSource.MethodBody(code, "RetainComposerDraft"), StringComparison.Ordinal);
+        Assert.Contains("destinationSessionId", GuiSource.MethodBody(code, "RetainComposerDraft"), StringComparison.Ordinal);
     }
 }

@@ -11,6 +11,7 @@ public static class EffectivePolicyPromptProjector
         AgentPolicySubject.Web,
         AgentPolicySubject.WorkspaceMutation,
         AgentPolicySubject.WorkspaceTerminal,
+        AgentPolicySubject.ExternalStructuredRead,
         AgentPolicySubject.ExternalStructuredFile,
         AgentPolicySubject.ExternalTerminal,
         AgentPolicySubject.StructuredProtectedPath,

@@ -14,15 +14,21 @@ public sealed record ModelToolFragment
             throw new ArgumentException("Tool name exceeds the adapter cap.", nameof(toolName));
         }
 
+        if (argumentsFragment is null || argumentsFragment.Contains('\0'))
+        {
+            throw new ArgumentException("Tool argument fragment is invalid.", nameof(argumentsFragment));
+        }
+
         // The assembled call's argument count is bounded once by
         // AgentToolArgumentLimits.MaximumArgumentBytes; a 64 KiB fragment cap here would
         // reject legal large write_file/edit_file calls after the streaming assembler
-        // already accepted them, before the model step can even see the call.
-        if (argumentsFragment is null
-            || System.Text.Encoding.UTF8.GetByteCount(argumentsFragment) > RuAgent.Protocol.AgentToolArgumentLimits.MaximumArgumentBytes
-            || argumentsFragment.Contains('\0'))
+        // already accepted them, before the model step can even see the call. The 1 MiB
+        // memory bound stays, but going over it is a model-repairable size mistake: the
+        // named provider code lets ModelStepService hand back the split/shorten guidance.
+        if (System.Text.Encoding.UTF8.GetByteCount(argumentsFragment)
+            > RuAgent.Protocol.AgentToolArgumentLimits.MaximumArgumentBytes)
         {
-            throw new ArgumentException("Tool argument fragment exceeds the adapter cap.", nameof(argumentsFragment));
+            throw new ModelProviderException(ModelProviderException.ToolArgumentsTooLargeCode, retryable: false);
         }
 
         ProviderCallId = providerCallId;

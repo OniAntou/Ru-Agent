@@ -845,7 +845,7 @@
                         <!-- The tab already says "Changes", so the header carries the
                              summary instead: files, totals and the scratch-file toggle. -->
                         <!-- The totals end at the same right edge as the rows' counts. -->
-                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6" Margin="6,0,6,8">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6" Margin="6,0,6,8">
                             <TextBlock x:Name="ChangesSummaryText"
                                        Text="No file changes"
                                        FontFamily="{StaticResource RuUiFontFamily}"
@@ -854,8 +854,20 @@
                                        Foreground="{StaticResource RuInkBrush}"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
+                            <Button x:Name="ShowAllChangesButton"
+                                    Grid.Column="1"
+                                    Visibility="Collapsed"
+                                    Click="OnShowAllChangesClick"
+                                    Padding="6,2"
+                                    MinHeight="0"
+                                    FontFamily="{StaticResource RuUiFontFamily}"
+                                    FontSize="{StaticResource RuFontSize11}"
+                                    CornerRadius="{StaticResource AppControlCornerRadius}"
+                                    Content="Show all"
+                                    ToolTipService.ToolTip="Show every changed file, not only the most recent ones"
+                                    AutomationProperties.Name="Show all changed files" />
                             <TextBlock x:Name="PanelAddedText"
-                                       Grid.Column="2"
+                                       Grid.Column="3"
                                        Text="+0"
                                        FontFamily="{StaticResource RuMonoFontFamily}"
                                        FontSize="{StaticResource RuFontSize12}"
@@ -863,7 +875,7 @@
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center" />
                             <TextBlock x:Name="PanelRemovedText"
-                                       Grid.Column="3"
+                                       Grid.Column="4"
                                        Text="−0"
                                        FontFamily="{StaticResource RuMonoFontFamily}"
                                        FontSize="{StaticResource RuFontSize12}"
@@ -871,7 +883,7 @@
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center" />
                             <ToggleButton x:Name="ShowScratchToggle"
-                                          Grid.Column="1"
+                                          Grid.Column="2"
                                           Visibility="Collapsed"
                                           Click="OnShowScratchClick"
                                           Padding="6,2"
@@ -1133,7 +1145,7 @@
                     </Grid>
 
                     <Grid x:Name="FilesBody" Visibility="Collapsed" RowDefinitions="Auto,Auto,*">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="6,0,0,0">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4" Margin="6,0,0,0">
                             <TextBlock x:Name="FilesRootText"
                                        Text="No workspace"
                                        FontFamily="{StaticResource RuUiFontFamily}"
@@ -1141,11 +1153,22 @@
                                        Foreground="{StaticResource RuMutedBrush}"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
-                            <ProgressRing x:Name="FilesLoadingRing" Grid.Column="1" Width="14" Height="14"
+                            <ToggleButton x:Name="FilesGeneratedToggle"
+                                          Grid.Column="1"
+                                          Click="OnShowGeneratedClick"
+                                          Padding="6,2"
+                                          MinHeight="0"
+                                          FontFamily="{StaticResource RuUiFontFamily}"
+                                          FontSize="{StaticResource RuFontSize11}"
+                                          CornerRadius="{StaticResource AppControlCornerRadius}"
+                                          Content="Generated"
+                                          ToolTipService.ToolTip="Show generated and build folders (.git, node_modules, bin, obj, dist, build and similar)"
+                                          AutomationProperties.Name="Show generated folders" />
+                            <ProgressRing x:Name="FilesLoadingRing" Grid.Column="2" Width="14" Height="14"
                                           IsActive="False" Visibility="Collapsed" Foreground="{StaticResource RuMutedBrush}"
                                           AutomationProperties.Name="Refreshing workspace files" />
                             <Button x:Name="FilesRefreshButton"
-                                    Grid.Column="2"
+                                    Grid.Column="3"
                                     Click="OnFilesRefreshClick"
                                     Style="{StaticResource SidePanelStripButtonStyle}"
                                     Width="28"

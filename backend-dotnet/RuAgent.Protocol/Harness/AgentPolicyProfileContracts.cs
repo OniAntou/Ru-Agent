@@ -8,6 +8,7 @@ public enum AgentPolicySubject
     Web,
     WorkspaceMutation,
     WorkspaceTerminal,
+    ExternalStructuredRead,
     ExternalStructuredFile,
     ExternalTerminal,
     StructuredProtectedPath,
@@ -40,6 +41,7 @@ public sealed record AgentPolicyProfile
         AgentPolicySubject.Web,
         AgentPolicySubject.WorkspaceMutation,
         AgentPolicySubject.WorkspaceTerminal,
+        AgentPolicySubject.ExternalStructuredRead,
         AgentPolicySubject.ExternalStructuredFile,
         AgentPolicySubject.ExternalTerminal,
         AgentPolicySubject.StructuredProtectedPath,
@@ -158,6 +160,7 @@ public sealed record AgentPolicyProfile
             or AgentPolicySubject.Web
             or AgentPolicySubject.WorkspaceMutation
             or AgentPolicySubject.WorkspaceTerminal
+            or AgentPolicySubject.ExternalStructuredRead
             or AgentPolicySubject.ExternalStructuredFile
             or AgentPolicySubject.ExternalTerminal
             or AgentPolicySubject.StructuredProtectedPath
@@ -173,6 +176,10 @@ public sealed record AgentPolicyProfile
 
 public static class AgentPolicyProfileCatalog
 {
+    // Also the persisted session permission_profile_version (through
+    // AgentPermissionPresetMapper), and existing sessions only upgrade from 1 to
+    // current; additive subject extensions therefore keep this version so an
+    // upgrade never strands a saved Standard/Plan/Full Access selection.
     public const string Version = "2";
     public const string PlanPresetWireValue = BrokerPolicyContracts.PlanPresetWireValue;
     public const string StandardPresetWireValue = BrokerPolicyContracts.StandardPresetWireValue;
@@ -239,6 +246,7 @@ public static class AgentPolicyProfileCatalog
         (PlanPresetWireValue, AgentPolicySubject.Web) => AgentPolicyDecision.Allow,
         (PlanPresetWireValue, AgentPolicySubject.WorkspaceMutation) => AgentPolicyDecision.Deny,
         (PlanPresetWireValue, AgentPolicySubject.WorkspaceTerminal) => AgentPolicyDecision.Deny,
+        (PlanPresetWireValue, AgentPolicySubject.ExternalStructuredRead) => AgentPolicyDecision.Ask,
         (PlanPresetWireValue, AgentPolicySubject.ExternalStructuredFile) => AgentPolicyDecision.Ask,
         (PlanPresetWireValue, AgentPolicySubject.ExternalTerminal) => AgentPolicyDecision.Deny,
         (PlanPresetWireValue, AgentPolicySubject.StructuredProtectedPath) => AgentPolicyDecision.Deny,
@@ -247,6 +255,7 @@ public static class AgentPolicyProfileCatalog
         (StandardPresetWireValue, AgentPolicySubject.Web) => AgentPolicyDecision.Allow,
         (StandardPresetWireValue, AgentPolicySubject.WorkspaceMutation) => AgentPolicyDecision.Allow,
         (StandardPresetWireValue, AgentPolicySubject.WorkspaceTerminal) => AgentPolicyDecision.Allow,
+        (StandardPresetWireValue, AgentPolicySubject.ExternalStructuredRead) => AgentPolicyDecision.Allow,
         (StandardPresetWireValue, AgentPolicySubject.ExternalStructuredFile) => AgentPolicyDecision.Ask,
         (StandardPresetWireValue, AgentPolicySubject.ExternalTerminal) => AgentPolicyDecision.Ask,
         (StandardPresetWireValue, AgentPolicySubject.StructuredProtectedPath) => AgentPolicyDecision.Deny,
@@ -255,6 +264,7 @@ public static class AgentPolicyProfileCatalog
         (FullAccessPresetWireValue, AgentPolicySubject.Web) => AgentPolicyDecision.Allow,
         (FullAccessPresetWireValue, AgentPolicySubject.WorkspaceMutation) => AgentPolicyDecision.Allow,
         (FullAccessPresetWireValue, AgentPolicySubject.WorkspaceTerminal) => AgentPolicyDecision.Allow,
+        (FullAccessPresetWireValue, AgentPolicySubject.ExternalStructuredRead) => AgentPolicyDecision.Allow,
         (FullAccessPresetWireValue, AgentPolicySubject.ExternalStructuredFile) => AgentPolicyDecision.Allow,
         (FullAccessPresetWireValue, AgentPolicySubject.ExternalTerminal) => AgentPolicyDecision.Allow,
         (FullAccessPresetWireValue, AgentPolicySubject.StructuredProtectedPath) => AgentPolicyDecision.Allow,
@@ -308,6 +318,7 @@ public static class AgentPolicyProfileCatalog
         AgentPolicySubject.Web => "web",
         AgentPolicySubject.WorkspaceMutation => "workspace_mutation",
         AgentPolicySubject.WorkspaceTerminal => "workspace_terminal",
+        AgentPolicySubject.ExternalStructuredRead => "external_structured_read",
         AgentPolicySubject.ExternalStructuredFile => "external_structured_file",
         AgentPolicySubject.ExternalTerminal => "external_terminal",
         AgentPolicySubject.StructuredProtectedPath => "structured_protected_path",
@@ -391,6 +402,7 @@ public static class AgentPolicyProfileCatalog
                     new AgentPolicyRule(AgentPolicySubject.Web, AgentPolicyDecision.Allow),
                     new AgentPolicyRule(AgentPolicySubject.WorkspaceMutation, AgentPolicyDecision.Deny),
                     new AgentPolicyRule(AgentPolicySubject.WorkspaceTerminal, AgentPolicyDecision.Deny),
+                    new AgentPolicyRule(AgentPolicySubject.ExternalStructuredRead, AgentPolicyDecision.Ask),
                     new AgentPolicyRule(AgentPolicySubject.ExternalStructuredFile, AgentPolicyDecision.Ask),
                     new AgentPolicyRule(AgentPolicySubject.ExternalTerminal, AgentPolicyDecision.Deny),
                     new AgentPolicyRule(AgentPolicySubject.StructuredProtectedPath, AgentPolicyDecision.Deny),
@@ -405,6 +417,7 @@ public static class AgentPolicyProfileCatalog
                     new AgentPolicyRule(AgentPolicySubject.Web, AgentPolicyDecision.Allow),
                     new AgentPolicyRule(AgentPolicySubject.WorkspaceMutation, AgentPolicyDecision.Allow),
                     new AgentPolicyRule(AgentPolicySubject.WorkspaceTerminal, AgentPolicyDecision.Allow),
+                    new AgentPolicyRule(AgentPolicySubject.ExternalStructuredRead, AgentPolicyDecision.Allow),
                     new AgentPolicyRule(AgentPolicySubject.ExternalStructuredFile, AgentPolicyDecision.Ask),
                     new AgentPolicyRule(AgentPolicySubject.ExternalTerminal, AgentPolicyDecision.Ask),
                     new AgentPolicyRule(AgentPolicySubject.StructuredProtectedPath, AgentPolicyDecision.Deny),
@@ -419,6 +432,7 @@ public static class AgentPolicyProfileCatalog
                     new AgentPolicyRule(AgentPolicySubject.Web, AgentPolicyDecision.Allow),
                     new AgentPolicyRule(AgentPolicySubject.WorkspaceMutation, AgentPolicyDecision.Allow),
                     new AgentPolicyRule(AgentPolicySubject.WorkspaceTerminal, AgentPolicyDecision.Allow),
+                    new AgentPolicyRule(AgentPolicySubject.ExternalStructuredRead, AgentPolicyDecision.Allow),
                     new AgentPolicyRule(AgentPolicySubject.ExternalStructuredFile, AgentPolicyDecision.Allow),
                     new AgentPolicyRule(AgentPolicySubject.ExternalTerminal, AgentPolicyDecision.Allow),
                     new AgentPolicyRule(AgentPolicySubject.StructuredProtectedPath, AgentPolicyDecision.Allow),
@@ -445,6 +459,7 @@ public static class AgentPolicyProfileCatalog
             case "web": subject = AgentPolicySubject.Web; return true;
             case "workspace_mutation": subject = AgentPolicySubject.WorkspaceMutation; return true;
             case "workspace_terminal": subject = AgentPolicySubject.WorkspaceTerminal; return true;
+            case "external_structured_read": subject = AgentPolicySubject.ExternalStructuredRead; return true;
             case "external_structured_file": subject = AgentPolicySubject.ExternalStructuredFile; return true;
             case "external_terminal": subject = AgentPolicySubject.ExternalTerminal; return true;
             case "structured_protected_path": subject = AgentPolicySubject.StructuredProtectedPath; return true;

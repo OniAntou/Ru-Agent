@@ -100,6 +100,27 @@ public sealed class ModelFallbackPresentationTests
         Assert.Equal(new[] { new ModelFallbackEntry("models.dev:openai", "b") }, chain);
     }
 
+    [Fact]
+    public void Chain_setting_allows_four_fallbacks_and_rejects_five()
+    {
+        Assert.Equal(4, ModelFallbackChainSetting.MaximumEntries);
+        using var four = JsonDocument.Parse(
+            """{"model_fallback_chain":[{"backend":"OpenAI","model":"m1"},{"backend":"OpenAI","model":"m2"},{"backend":"OpenAI","model":"m3"},{"backend":"OpenAI","model":"m4"}]}""");
+        Assert.Equal(["m1", "m2", "m3", "m4"],
+            ModelFallbackChainSetting.Read(four.RootElement).Select(entry => entry.Model));
+
+        using var five = JsonDocument.Parse(
+            """{"model_fallback_chain":[{"backend":"OpenAI","model":"m1"},{"backend":"OpenAI","model":"m2"},{"backend":"OpenAI","model":"m3"},{"backend":"OpenAI","model":"m4"},{"backend":"OpenAI","model":"m5"}]}""");
+        Assert.Empty(ModelFallbackChainSetting.Read(five.RootElement));
+
+        var rows = Enumerable.Range(1, 5).Select(index => ((string?)"OpenAI", (string?)$"m{index}")).ToArray();
+        var chain = ModelFallbackChainSetting.FromRows(rows);
+        Assert.Equal(["m1", "m2", "m3", "m4"], chain.Select(entry => entry.Model));
+        Assert.Equal(["m1", "m2", "m3", "m4"],
+            ModelFallbackChainSetting.FromRows(chain.Select(entry => ((string?)entry.Backend, (string?)entry.Model, entry.ReasoningEffort)))
+                .Select(entry => entry.Model));
+    }
+
     [Theory]
     [InlineData(1, "OpenAI", "gpt-5", true)]
     [InlineData(0, "OpenAI", "gpt-5", false)]

@@ -41,6 +41,21 @@ public sealed partial class AgentProviderSnapshotTests
     }
 
     [Fact]
+    public async Task Root_pin_carries_four_fallbacks_in_order_and_strips_the_marker_from_the_wire()
+    {
+        var (pinned, bootstrap) = await PinWithFallbackChainAsync(new JsonArray(
+            Entry("Custom OpenAI", "b"), Entry("Custom OpenAI", "c", "high"),
+            Entry("Custom OpenAI", "d"), Entry("Custom OpenAI", "e")));
+
+        var pin = ModelFallbackPolicy.ReadPinned(pinned);
+        Assert.NotNull(pin);
+        Assert.Equal(0, pin!.Hop);
+        Assert.Equal(["b", "c", "d", "e"], pin.Remaining.Select(candidate => candidate.Intent.Model));
+        Assert.Equal("high", pin.Remaining[1].ReasoningEffort);
+        Assert.False(bootstrap.RequestOptions?.ContainsKey(ModelFallbackPolicy.PinField) ?? false);
+    }
+
+    [Fact]
     public void Settings_save_validates_and_normalizes_the_chain()
     {
         var raw = new JsonObject();
@@ -66,9 +81,20 @@ public sealed partial class AgentProviderSnapshotTests
         ModelFallbackPolicy.Apply(new JsonObject { [ModelFallbackPolicy.SettingField] = new JsonArray() }, raw);
         Assert.False(raw.ContainsKey(ModelFallbackPolicy.SettingField));
 
+        // Four fallbacks save and read back in order; a fifth is refused.
+        ModelFallbackPolicy.Apply(new JsonObject
+        {
+            [ModelFallbackPolicy.SettingField] = new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "b"),
+                Entry("OpenAI", "c"), Entry("OpenAI", "d")),
+        }, raw);
+        Assert.Equal(["a", "b", "c", "d"],
+            ModelFallbackPolicy.Read(new SettingsSnapshot(raw, "OpenAI", "m", "m", "", "m", "m"))
+                .Select(candidate => candidate.Intent.Model));
+
         foreach (var invalid in new JsonNode?[]
                  {
-                     new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "b"), Entry("OpenAI", "c")),
+                     new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "b"), Entry("OpenAI", "c"),
+                         Entry("OpenAI", "d"), Entry("OpenAI", "e")),
                      new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "a")),
                      // The same pair with another effort is still the same model twice.
                      new JsonArray(Entry("OpenAI", "a", "low"), Entry("OpenAI", "a", "high")),
@@ -97,15 +123,42 @@ public sealed partial class AgentProviderSnapshotTests
         Assert.Equal(eligible, ModelFallbackPolicy.IsEligibleCode(code));
 
     [Fact]
-    public void A_marker_beyond_the_three_model_cap_does_not_parse()
+    public void A_marker_beyond_the_four_fallback_cap_does_not_parse()
     {
+        // A fallback run's hop is 1..4 and its remaining list at most four minus the hop used.
         Assert.Null(ModelFallbackPolicy.ParseMarker(new JsonObject
         {
             ["hop"] = 1,
-            ["remaining"] = new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "b")),
+            ["remaining"] = new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "b"),
+                Entry("OpenAI", "c"), Entry("OpenAI", "d")),
         }));
-        Assert.Null(ModelFallbackPolicy.ParseMarker(new JsonObject { ["hop"] = 3, ["remaining"] = new JsonArray() }));
-        Assert.NotNull(ModelFallbackPolicy.ParseMarker(new JsonObject { ["hop"] = 2, ["remaining"] = new JsonArray() }));
+        Assert.Null(ModelFallbackPolicy.ParseMarker(new JsonObject { ["hop"] = 2, ["remaining"] = new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "b"), Entry("OpenAI", "c")) }));
+        Assert.Null(ModelFallbackPolicy.ParseMarker(new JsonObject { ["hop"] = 5, ["remaining"] = new JsonArray() }));
+        Assert.NotNull(ModelFallbackPolicy.ParseMarker(new JsonObject { ["hop"] = 4, ["remaining"] = new JsonArray() }));
+        Assert.NotNull(ModelFallbackPolicy.ParseMarker(new JsonObject { ["hop"] = 3, ["remaining"] = new JsonArray(Entry("OpenAI", "a")) }));
+        Assert.NotNull(ModelFallbackPolicy.ParseMarker(new JsonObject { ["hop"] = 1, ["remaining"] = new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "b"), Entry("OpenAI", "c")) }));
+        Assert.NotNull(ModelFallbackPolicy.ParseMarker(new JsonObject
+        {
+            ["hop"] = 0,
+            ["remaining"] = new JsonArray(Entry("OpenAI", "a"), Entry("OpenAI", "b"), Entry("OpenAI", "c"), Entry("OpenAI", "d")),
+        }));
+    }
+
+    [Fact]
+    public void A_fallback_run_record_allows_four_hops_and_rejects_more()
+    {
+        var runId = new RunId("run_" + new string('a', 32));
+        Assert.Equal(4, new RunModelFallback(runId, 4, "provider_quota_exhausted", []).Hop);
+        Assert.Equal(3, new RunModelFallback(runId, 1, "provider_quota_exhausted",
+            [new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "b")),
+             new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "c")),
+             new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "d"))]).Remaining.Count);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RunModelFallback(runId, 5, "provider_quota_exhausted", []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RunModelFallback(runId, 0, "provider_quota_exhausted", []));
+        Assert.Throws<ArgumentException>(() => new RunModelFallback(runId, 2, "provider_quota_exhausted",
+            [new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "b")),
+             new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "c")),
+             new ModelFallbackCandidate(new RunProviderIntent("OpenAI", "d"))]));
     }
 
     [Fact]

@@ -250,7 +250,7 @@ public sealed partial class AgentCommands
                     var input = tgWindow!.Composer.Input;
                     if (!input.TryInsertDraft(text))
                     {
-                        tgWindow.Hints.ShowFeedback("paste too large · draft unchanged · limit 16000 characters", true);
+                        tgWindow.Hints.ShowFeedback(input.PasteTooLargeMessage, true);
                     }
                     else
                     {

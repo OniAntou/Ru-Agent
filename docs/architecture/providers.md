@@ -37,11 +37,11 @@ generation separately uses its declared reduced effort. Step diagnostics expose
 bounded `provider.attempts`, `provider.selected_effort` and
 `provider.effective_effort` tags; they contain no prompts or credentials.
 
-Generation retries stay bounded to ten attempts, about twelve minutes of waiting,
-so an unattended long run rides out a short provider outage. The
-2/5/10/20/30/60/120/180/300-second backoff bases use 0.8–1.2 jitter, honor a
-longer positive HTTP `Retry-After` delta or date. The automatic wait budget is
-five minutes per retry: a longer server hint
+Generation retries stay bounded to ten attempts, about sixteen minutes nominal
+(up to about nineteen with jitter), so an unattended long run rides out a short
+provider outage. The 2/5/10/20/30/60/120/240/480-second backoff bases use 0.8–1.2
+jitter, honor a longer positive HTTP `Retry-After` delta or date. The automatic
+wait budget is fifteen minutes per retry: a longer server hint
 is preserved and fails the logical step immediately with its original provider
 code, rather than shortening the hint and retrying early. A new message starts a
 fresh run; there is no automatic cooldown timer across user actions or Host
@@ -66,7 +66,10 @@ distinct generated id when omitted. Assembly is bounded to 16 calls, 128-charact
 names and 1 MiB of UTF-8 arguments per call. Conflicting ids and mixed indexed
 and unindexed call metadata are rejected; wholly unindexed compatibility streams
 retain their existing sequential parsing. Text and reasoning still stream as
-they arrive, and usage on argument-only chunks remains available.
+they arrive, and usage on argument-only chunks remains available. An over-bound
+argument stream is rejected with `tool_arguments_too_large`, mapped to a
+non-retryable, model-repairable `model_tool_call_invalid` so the model gets a
+shorten/split recovery note rather than a provider protocol failure.
 
 
 
@@ -387,7 +390,7 @@ fields together: two strings select, two nulls clear, a half is rejected.
 ## Model Fallback
 
 The user's `model_fallback_chain` setting ([ADR 0066](../adr/0066-user-configured-model-fallback.md))
-lists up to two `{backend, model, reasoning_effort?}` entries, empty by default. A new root pin stores the chain
+lists up to four `{backend, model, reasoning_effort?}` entries, empty by default. A new root pin stores the chain
 without the run's own model as the `_ru_model_fallback_v1` marker (`{hop, remaining}`); no
 chain means no marker. The marker is removed before options reach a provider, and a
 malformed one fails closed as `provider_selection_invalid`.
@@ -399,9 +402,11 @@ candidate left and no fallback run exists. A client follows it with
 the first that still resolves to a catalog model with the source
 run's prompt and images, records `agent_run_model_fallbacks`, and pins the remaining
 chain for that run rather than the current setting. Candidates that no longer resolve
-are skipped and count as hops, and so is a text-only candidate when the source model
-read the request's images, or a candidate whose model no longer offers its entry's
-`reasoning_effort`; a chain never reaches past hop 2. A fallback run pins its entry's
+are skipped without consuming a hop or model slot, and so is a text-only candidate when
+the source model read the request's images, or a candidate whose model no longer offers
+its entry's `reasoning_effort`; a chain reaches at most four fallback runs (five models
+total), and schema v54 widens `agent_run_model_fallbacks.hop` to 1–4 and
+`remaining_json` to 16 KiB. A fallback run pins its entry's
 effort (none means the provider default), never the effort saved for that model in the
 chat. The new run is an
 ordinary pinned run; nothing in the failed run changes. Its `model_fallback` read names

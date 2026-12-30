@@ -6,9 +6,9 @@ namespace RuAgent.Harness.Persistence.Tests;
 public sealed class AiInsightSchemaMigrationTests
 {
     [Fact]
-    public void Current_schema_is_v53()
+    public void Current_schema_is_v54()
     {
-        Assert.Equal(53, HarnessSqliteSchema.CurrentVersion);
+        Assert.Equal(54, HarnessSqliteSchema.CurrentVersion);
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class AiInsightSchemaMigrationTests
 
         var health = await HarnessSqliteSchema.InitializeAsync(fixture.Options, default);
         Assert.True(health.IsAvailable, health.ErrorCode);
-        Assert.Equal(53, health.SchemaVersion);
+        Assert.Equal(54, health.SchemaVersion);
 
         await using (var connection = fixture.CreateRawConnection())
         {

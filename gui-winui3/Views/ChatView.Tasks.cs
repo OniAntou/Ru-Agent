@@ -96,8 +96,12 @@ public sealed partial class ChatView
             return;
         }
 
-        var projection = ChangesTabProjection.ProjectSession(Messages, AgentActivities, _focusedChangeActivityId);
-        SidePanel.RenderChanges(projection.Rows, projection.Added, projection.Removed);
+        var projection = ChangesTabProjection.ProjectSession(
+            Messages,
+            AgentActivities,
+            _focusedChangeActivityId,
+            _showAllChanges ? int.MaxValue : ChangesTabProjection.MaxRows);
+        SidePanel.RenderChanges(projection.Rows, projection.Added, projection.Removed, projection.TotalFiles);
         _sidePanelEditsDirty = false;
     }
 

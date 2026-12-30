@@ -7,7 +7,16 @@ namespace RuAgent.Broker.Tools.Web;
 
 public sealed class WebContentSanitizer
 {
+    /// <summary>The page size a web_fetch call gets when it omits <c>limit</c>.</summary>
     public const int DefaultMaxCharacters = 32_000;
+
+    /// <summary>
+    /// The largest page a web_fetch call may request with <c>limit</c>. The model-visible
+    /// schema advertises the same ceiling and the adapter rejects anything larger as
+    /// <c>web_limit_invalid</c>; <see cref="Extract"/> keeps a wider internal cap for
+    /// callers that need it.
+    /// </summary>
+    public const int MaximumCharacters = 64_000;
     private static readonly HashSet<string> BlockElements = new(StringComparer.Ordinal)
     {
         "p", "div", "section", "article", "main", "h1", "h2", "h3", "h4", "h5", "h6",

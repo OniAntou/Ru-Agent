@@ -97,6 +97,44 @@ public sealed class FilePreviewSourceTests : IDisposable
     }
 
     [Fact]
+    public void Generated_folders_are_previewable_while_sensitive_paths_stay_refused()
+    {
+        string module = Path.Combine(_root, "node_modules", "pkg");
+        Directory.CreateDirectory(module);
+        File.WriteAllText(Path.Combine(module, "index.js"), "module.exports = 1;");
+        string packages = Path.Combine(_root, "packages", "lib");
+        Directory.CreateDirectory(packages);
+        File.WriteAllText(Path.Combine(packages, "index.ts"), "export const one = 1;");
+        string ssh = Path.Combine(_root, ".ssh");
+        Directory.CreateDirectory(ssh);
+        File.WriteAllText(Path.Combine(ssh, "id_rsa"), "synthetic key");
+        string secrets = Path.Combine(_root, "secrets");
+        Directory.CreateDirectory(secrets);
+        File.WriteAllText(Path.Combine(secrets, "token.txt"), "synthetic secret");
+        File.WriteAllText(Path.Combine(_root, ".npmrc"), "synthetic token");
+        File.WriteAllText(Path.Combine(_root, "credentials"), "synthetic credential");
+
+        // Generated build folders and monorepo package folders are previewable through
+        // Markdown links, presented files and Changes rows even though the default tree
+        // hides build output.
+        using (var source = FilePreviewSource.Open(_root, Path.Combine(module, "index.js")))
+        {
+            Assert.True(source.CanRead);
+        }
+        using (var source = FilePreviewSource.Open(_root, Path.Combine(packages, "index.ts")))
+        {
+            Assert.True(source.CanRead);
+        }
+
+        // Sensitive directories and files stay refused with the hidden-path code.
+        var sshRefusal = Assert.Throws<UnauthorizedAccessException>(() => FilePreviewSource.Open(_root, Path.Combine(ssh, "id_rsa")));
+        Assert.Contains("preview_hidden_path", sshRefusal.Message, StringComparison.Ordinal);
+        Assert.Throws<UnauthorizedAccessException>(() => FilePreviewSource.Open(_root, Path.Combine(secrets, "token.txt")));
+        Assert.Throws<UnauthorizedAccessException>(() => FilePreviewSource.Open(_root, Path.Combine(_root, ".npmrc")));
+        Assert.Throws<UnauthorizedAccessException>(() => FilePreviewSource.Open(_root, Path.Combine(_root, "credentials")));
+    }
+
+    [Fact]
     public void A_directory_junction_cannot_redirect_a_preview_read()
     {
         string actual = Path.Combine(_root, "actual");

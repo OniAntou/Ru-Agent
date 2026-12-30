@@ -96,9 +96,12 @@ moved or recreated identity is untrusted again, and the GUI re-asks with a
 one-click "trust again" prompt that names the change while `--trust-workspace`
 re-approves it for scripts. The GUI presents a guarded
 confirmation and CLI `run`/`chat` use `--trust-workspace`. Full Access requires
-the GUI gate or CLI `--confirm-full-access`.
+the GUI gate (once per open session; switching or reopening the session, a new chat
+or a decline asks again) or CLI `--confirm-full-access`.
 
-Standard external structured access asks for `external_directory_required`:
+In Standard, read-only structured access outside the workspace (`read`, `read_file`,
+`list`, `grep`, `glob`) is automatic (`external_read_allow`). External writes and other
+structured mutations still ask for `external_directory_required`:
 `allow_once` authorizes only the exact call with a single-use token and creates
 no folder grant, so another file in the same folder asks again;
 `allow_session_directory` or `allow_always` creates a session-scoped canonical

@@ -311,7 +311,11 @@ public sealed partial class BrokerExecutionRuntimeTests
             Assert.Null(opened.Error);
 
             var firstAsk = await fixture.Runtime.EvaluateAsync(
-                Evaluate("evaluate-runtime-close-1", sessionId, runId, "read", new JsonObject { ["path"] = Path.Combine(external, "probe.txt") }),
+                Evaluate("evaluate-runtime-close-1", sessionId, runId, "write_file", new JsonObject
+                {
+                    ["path"] = Path.Combine(external, "probe.txt"),
+                    ["content"] = "x",
+                }),
                 default);
             Assert.Equal("ask", firstAsk.Decision!.Decision);
             var firstApprovalId = firstAsk.Decision.ApprovalId!;
@@ -326,7 +330,11 @@ public sealed partial class BrokerExecutionRuntimeTests
             // A second, unanswered approval proves the close also drops pending
             // v2 state instead of leaking it past the session lifetime.
             var secondAsk = await fixture.Runtime.EvaluateAsync(
-                Evaluate("evaluate-runtime-close-2", sessionId, runId, "read", new JsonObject { ["path"] = Path.Combine(externalNext, "probe.txt") }),
+                Evaluate("evaluate-runtime-close-2", sessionId, runId, "write_file", new JsonObject
+                {
+                    ["path"] = Path.Combine(externalNext, "probe.txt"),
+                    ["content"] = "x",
+                }),
                 default);
             Assert.Equal("ask", secondAsk.Decision!.Decision);
             var secondApprovalId = secondAsk.Decision.ApprovalId!;
@@ -874,7 +882,15 @@ public sealed partial class BrokerExecutionRuntimeTests
             Assert.Null(opened.Error);
 
             var ask = await fixture.Runtime.EvaluateAsync(
-                Evaluate("evaluate-grant-read", sessionId, runId, "read", new JsonObject { ["path"] = Path.Combine(external, "probe.txt") }),
+                Evaluate("evaluate-grant-edit", sessionId, runId, "edit_file", new JsonObject
+                {
+                    ["path"] = Path.Combine(external, "probe.txt"),
+                    ["edits"] = new JsonArray(new JsonObject
+                    {
+                        ["old_string"] = "external",
+                        ["new_string"] = "changed",
+                    }),
+                }),
                 default);
             Assert.Equal("external_directory_required", ask.Decision!.ReasonCode);
 
@@ -918,7 +934,11 @@ public sealed partial class BrokerExecutionRuntimeTests
             Assert.Null(opened.Error);
 
             var ask = await fixture.Runtime.EvaluateAsync(
-                Evaluate("evaluate-grant-gone", sessionId, runId, "read", new JsonObject { ["path"] = Path.Combine(external, "probe.txt") }),
+                Evaluate("evaluate-grant-gone", sessionId, runId, "write_file", new JsonObject
+                {
+                    ["path"] = Path.Combine(external, "probe.txt"),
+                    ["content"] = "x",
+                }),
                 default);
             Assert.Equal("external_directory_required", ask.Decision!.ReasonCode);
 
@@ -989,9 +1009,13 @@ public sealed partial class BrokerExecutionRuntimeTests
                 default);
             Assert.Null(opened.Error);
 
-            var arguments = new JsonObject { ["path"] = Path.Combine(external, "probe.txt") };
+            var arguments = new JsonObject
+            {
+                ["path"] = Path.Combine(external, "probe.txt"),
+                ["content"] = "x",
+            };
             var ask = await fixture.Runtime.EvaluateAsync(
-                Evaluate("evaluate-revoke-1", sessionId, runId, "read", arguments),
+                Evaluate("evaluate-revoke-1", sessionId, runId, "write_file", arguments),
                 default);
             var approved = await fixture.Runtime.RespondApprovalAsync(
                 ApprovalRespond("approve-revoke", sessionId, runId, ask.Decision!.ApprovalId!, "allow_session_directory"),
@@ -1002,14 +1026,14 @@ public sealed partial class BrokerExecutionRuntimeTests
             var other = await fixture.Runtime.RevokeSessionGrantsAsync(sessionId, "session-other", default);
             Assert.True(other.Revoked);
             var stillAllowed = await fixture.Runtime.EvaluateAsync(
-                Evaluate("evaluate-revoke-2", sessionId, runId, "read", arguments),
+                Evaluate("evaluate-revoke-2", sessionId, runId, "write_file", arguments),
                 default);
             Assert.Equal("allow", stillAllowed.Decision!.Decision);
 
             var self = await fixture.Runtime.RevokeSessionGrantsAsync(sessionId, sessionId, default);
             Assert.True(self.Revoked);
             var asksAgain = await fixture.Runtime.EvaluateAsync(
-                Evaluate("evaluate-revoke-3", sessionId, runId, "read", arguments),
+                Evaluate("evaluate-revoke-3", sessionId, runId, "write_file", arguments),
                 default);
             Assert.Equal("ask", asksAgain.Decision!.Decision);
             Assert.Equal("external_directory_required", asksAgain.Decision.ReasonCode);
@@ -1036,9 +1060,13 @@ public sealed partial class BrokerExecutionRuntimeTests
                 default);
             Assert.Null(opened.Error);
 
-            var arguments = new JsonObject { ["path"] = Path.Combine(external, "probe.txt") };
+            var arguments = new JsonObject
+            {
+                ["path"] = Path.Combine(external, "probe.txt"),
+                ["content"] = "x",
+            };
             var ask = await fixture.Runtime.EvaluateAsync(
-                Evaluate("evaluate-stale", sessionId, runId, "read", arguments),
+                Evaluate("evaluate-stale", sessionId, runId, "write_file", arguments),
                 default);
             var approvalId = ask.Decision!.ApprovalId!;
 
@@ -1062,7 +1090,7 @@ public sealed partial class BrokerExecutionRuntimeTests
             Assert.Empty(fixture.Session.DirectoryGrants.GetGrantedDirectories(sessionId));
 
             var again = await fixture.Runtime.EvaluateAsync(
-                Evaluate("evaluate-stale-again", sessionId, runId, "read", arguments),
+                Evaluate("evaluate-stale-again", sessionId, runId, "write_file", arguments),
                 default);
             Assert.Equal("ask", again.Decision!.Decision);
             Assert.Equal("external_directory_required", again.Decision.ReasonCode);

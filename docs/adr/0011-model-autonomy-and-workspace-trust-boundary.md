@@ -34,13 +34,16 @@ The accepted matrix is:
 
 | Preset | Profile behavior |
 | --- | --- |
-| `plan` | Workspace read and Web are automatic; terminal and mutation are denied outright (read-only, no per-change asks); external structured access asks like Standard. |
-| `standard` | Workspace mutation and executable/shell launches from a workspace cwd are automatic; external structured paths and external launch directories ask (terminal semantics updated by ADR-0017). |
+| `plan` | Workspace read and Web are automatic; terminal and mutation are denied outright (read-only, no per-change asks); external structured reads ask like Standard. |
+| `standard` | Workspace mutation, read-only external structured access and executable/shell launches from a workspace cwd are automatic; external structured mutations and external launch directories ask (terminal semantics updated by ADR-0017; read-only external access relaxed by the profile's ExternalStructuredRead subject). |
 | `full_access` | The skip-all mode: external structured files, arbitrary terminal, and structured protected paths (harness key/database files and runtime descriptors, plus user-added `RU_PROTECTED_PATHS` entries) are automatic; hard-invalid requests remain denied. |
 
 `standard` is the session-scoped default. `full_access` requires an explicit
 GUI confirmation or CLI `--confirm-full-access`; `--json` does not bypass that
 confirmation.
+
+In the desktop app, one confirmation covers later sends in the same open session;
+switching or reopening the session, starting a new chat, or declining asks again.
 
 ## Explicit workspace trust
 

@@ -407,6 +407,50 @@ public sealed partial class ModelStepServiceTests
     }
 
     [Fact]
+    public async Task Step_service_rejects_reassembled_arguments_over_the_whole_call_byte_bound()
+    {
+        // Each fragment is under ModelToolFragment's 1 MiB cap, but the reassembled call is
+        // over AgentToolArgumentLimits.MaximumArgumentBytes; the step service names it as a
+        // model-repairable invalid call so the model can split or shorten it.
+        var half = new string('a', 600_000);
+        var provider = new FakeModelProvider(
+            new ModelDelta(null, new[] { new ModelToolFragment("call-over", "files.read", $"{{\"path\":\"{half}") }, false, null),
+            new ModelDelta(null, new[] { new ModelToolFragment(null, string.Empty, $"{half}\"}}") }, true, "tool_calls"));
+
+        var error = await Assert.ThrowsAsync<ModelStepException>(() =>
+            new ModelStepService(provider).RunAsync(Request(includeTool: true), CancellationToken.None));
+
+        Assert.Equal("model_tool_call_invalid", error.Code);
+        // Size overruns are non-retryable at the runner so the harness answers with the
+        // split/shorten recovery note instead of a provider retry loop.
+        Assert.False(error.Retryable);
+    }
+
+    [Fact]
+    public async Task Step_service_marks_a_size_overrun_written_out_selection_as_non_retryable()
+    {
+        // 400,000 CJK characters are 1.2 MB of UTF-8 inside a written-out call whose text is
+        // under the 1M-character step cap: the parser rejects it as input_too_large and the
+        // runner must hand it to the split/shorten recovery note immediately.
+        var huge = new string('\u4e2d', 400_000);
+        var text = "{\"tool_id\":\"files.read\",\"tool_version\":\"1.0.0\",\"arguments\":{\"path\":\"" + huge + "\"}}";
+        var deltas = new List<ModelDelta>();
+        for (var offset = 0; offset < text.Length; offset += 60_000)
+        {
+            var piece = text.Substring(offset, Math.Min(60_000, text.Length - offset));
+            var last = offset + piece.Length >= text.Length;
+            deltas.Add(new ModelDelta(piece, Array.Empty<ModelToolFragment>(), last, last ? "stop" : null));
+        }
+        var provider = new FakeModelProvider(deltas.ToArray());
+
+        var error = await Assert.ThrowsAsync<ModelStepException>(() =>
+            new ModelStepService(provider).RunAsync(Request(includeTool: true), CancellationToken.None));
+
+        Assert.Equal("invalid_selection", error.Code);
+        Assert.False(error.Retryable);
+    }
+
+    [Fact]
     public async Task Step_service_accepts_parallel_native_calls_and_returns_them_in_order()
     {
         var provider = new FakeModelProvider(
@@ -1259,6 +1303,7 @@ public sealed partial class ModelStepServiceTests
     [InlineData("transport_error", false, "provider_transport_error", true)]
     [InlineData("malformed_payload", false, "protocol_failure", true)]
     [InlineData("response_too_large", false, "protocol_failure", false)]
+    [InlineData("tool_arguments_too_large", false, "model_tool_call_invalid", false)]
     [InlineData("context_window_exceeded", false, "context_window_exceeded", false)]
     [InlineData("model_unavailable", false, "model_unavailable", false)]
     [InlineData("provider_payment_required", false, "provider_payment_required", false)]

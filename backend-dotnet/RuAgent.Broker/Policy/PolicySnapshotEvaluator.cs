@@ -261,10 +261,24 @@ public sealed class PolicySnapshotEvaluator
                 return new PolicyEvaluation("allow", "external_directory_rule_allow", externalGrantRuleId);
             }
 
+            // Read-only external structured access has its own profile subject:
+            // plan still asks, standard auto-allows it, and full_access allows it.
+            // Every mutation stays on ExternalStructuredFile, so standard still asks
+            // for external writes, edits, deletes, patches and restores.
+            var readOnly = IsReadOnlyOperationClass(context.OperationClass);
             var external = ProfileDecision(
                 snapshot,
-                AgentPolicySubject.ExternalStructuredFile,
+                readOnly ? AgentPolicySubject.ExternalStructuredRead : AgentPolicySubject.ExternalStructuredFile,
                 "external_directory_required");
+            if (readOnly
+                && string.Equals(external.Decision, BrokerPolicyContracts.AllowWireValue, StringComparison.Ordinal)
+                && !string.Equals(snapshot.Preset, BrokerPolicyContracts.FullAccessPresetWireValue, StringComparison.Ordinal))
+            {
+                // Full access keeps its profile-wide full_access_allow reason; standard's
+                // read-only auto-allow carries its own stable reason.
+                external = external with { ReasonCode = "external_read_allow" };
+            }
+
             if (string.Equals(external.Decision, "ask", StringComparison.Ordinal)
                 && _directoryGrants.Contains(context.SessionId, structuredTarget.CanonicalPath))
             {
@@ -317,6 +331,13 @@ public sealed class PolicySnapshotEvaluator
         || string.Equals(context.OperationClass, PolicyOperationClasses.Restore, StringComparison.Ordinal)
         || string.Equals(context.OperationClass, PolicyOperationClasses.Mutation, StringComparison.Ordinal)
         || string.Equals(context.OperationClass, PolicyOperationClasses.Terminal, StringComparison.Ordinal);
+
+    private static bool IsReadOnlyOperationClass(string operationClass) =>
+        operationClass is PolicyOperationClasses.Read
+            or PolicyOperationClasses.List
+            or PolicyOperationClasses.Glob
+            or PolicyOperationClasses.Search
+            or PolicyOperationClasses.Discovery;
 
     private PolicyEvaluation ProfileFallback(BoundPolicySnapshot snapshot, PolicyContext context)
     {
@@ -381,11 +402,7 @@ public sealed class PolicySnapshotEvaluator
             return ProfileDecision(snapshot, AgentPolicySubject.Web, reasonCode);
         }
 
-        var workspaceSubject = context.OperationClass is PolicyOperationClasses.Read
-            or PolicyOperationClasses.List
-            or PolicyOperationClasses.Glob
-            or PolicyOperationClasses.Search
-            or PolicyOperationClasses.Discovery
+        var workspaceSubject = IsReadOnlyOperationClass(context.OperationClass)
             ? AgentPolicySubject.WorkspaceRead
             : AgentPolicySubject.WorkspaceMutation;
         return ProfileDecision(snapshot, workspaceSubject, "standard_workspace_allow");

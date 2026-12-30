@@ -691,9 +691,11 @@ namespace RuApp.Views
                 if (_apiService == null) return false;
                 var openedSession = await _sessionPresentation.OpenAsync(
                     sessionId,
-                    () => RetainComposerDraft(checkOnly: true),
+                    // The incoming session is the destination: its own saved draft must
+                    // survive the outgoing save even when it is the least recently used.
+                    () => RetainComposerDraft(checkOnly: true, destinationSessionId: sessionId),
                     DetachAgentForSessionSwitchAsync,
-                    () => RetainComposerDraft(checkOnly: false));
+                    () => RetainComposerDraft(checkOnly: false, destinationSessionId: sessionId));
                 if (openedSession is not { } open) return false;
                 // The switch is accepted: only now may the requested workspace move
                 // to the incoming session. A refused switch leaves it on the chat shown.
@@ -704,6 +706,7 @@ namespace RuApp.Views
                 // it. Edits projection waits for that commit instead of walking rows
                 // that are about to be thrown away.
                 DeferSidePanelEdits();
+                _showAllChanges = false;
                 var openToken = open.Cancellation;
                 _historyOpenCancellation = openToken;
                 _isLoadingEarlierHistory = false;
@@ -1078,8 +1081,8 @@ namespace RuApp.Views
 
         private void ActivateSession(string sessionId) => _sessionPresentation.Activate(sessionId);
 
-        private bool RetainComposerDraft(bool checkOnly) =>
-            Composer.RetainDraft(_activeSessionId, ChatInputTextBox?.Text ?? string.Empty, checkOnly);
+        private bool RetainComposerDraft(bool checkOnly, string? destinationSessionId = null) =>
+            Composer.RetainDraft(_activeSessionId, ChatInputTextBox?.Text ?? string.Empty, checkOnly, destinationSessionId);
 
         private static double HorizontalInsetFor(double width) =>
             width < NarrowWidthThreshold
@@ -1401,6 +1404,8 @@ namespace RuApp.Views
             StopTodoMotion();
             ClearChangeNavigation();
             SidePanel.SubagentsChanged -= OnSubagentsChanged;
+            SidePanel.ShowAllChangesRequested -= OnShowAllChangesRequested;
+            ApprovalHostGrid.SizeChanged -= OnPromptHostSizeChanged;
             DisposeMainSubagentView();
         SidePanel.DisposeSubagents();
             ModelSelection.PickerProjectionReady -= OnModelSelectionPickerReady;

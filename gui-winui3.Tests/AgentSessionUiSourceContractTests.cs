@@ -257,14 +257,22 @@ public sealed class AgentSessionUiSourceContractTests
 
         var groupTemplate = document.Descendants()
             .First(element => element.Attribute(GuiSource.Xaml + "Key")?.Value == "WorkspaceGroupTemplate");
+        var groupRow = groupTemplate.Elements().Single();
+        Assert.Equal("Grid", groupRow.Name.LocalName);
+        Assert.Equal("*,Auto", GuiSource.AttributeValue(groupRow, "ColumnDefinitions"));
+        Assert.Equal("SidebarRow_PointerEntered", GuiSource.AttributeValue(groupRow, "PointerEntered"));
+        Assert.Equal("SidebarRow_PointerExited", GuiSource.AttributeValue(groupRow, "PointerExited"));
+        Assert.Equal("SidebarRow_GotFocus", GuiSource.AttributeValue(groupRow, "GotFocus"));
+        Assert.Equal("SidebarRow_LostFocus", GuiSource.AttributeValue(groupRow, "LostFocus"));
         var toggle = groupTemplate.Descendants()
             .First(element => element.Attribute(GuiSource.Xaml + "Name")?.Value == "WorkspaceGroupToggle");
         Assert.Equal("Button", toggle.Name.LocalName);
         Assert.Equal("OnWorkspaceGroupClick", GuiSource.AttributeValue(toggle, "Click"));
         Assert.Contains("IsExpanded", GuiSource.AttributeValue(toggle, "CommandParameter"));
-        Assert.Equal("WorkspaceGroupToggle_PointerEntered", GuiSource.AttributeValue(toggle, "PointerEntered"));
-        Assert.Equal("WorkspaceGroupToggle_PointerExited", GuiSource.AttributeValue(toggle, "PointerExited"));
+        Assert.Null(GuiSource.AttributeValue(toggle, "PointerEntered"));
+        Assert.Null(GuiSource.AttributeValue(toggle, "PointerExited"));
         Assert.Equal("{StaticResource WorkspaceRowButtonStyle}", GuiSource.AttributeValue(toggle, "Style"));
+        Assert.Equal("0", GuiSource.AttributeValue(toggle, "Padding"));
         Assert.Null(GuiSource.AttributeValue(toggle, "Margin"));
 
         // One hover frame only: the row button paints nothing itself, so the
@@ -293,6 +301,9 @@ public sealed class AgentSessionUiSourceContractTests
         Assert.Equal("Button", groupAdd.Name.LocalName);
         Assert.Equal("OnWorkspaceGroupAddClick", GuiSource.AttributeValue(groupAdd, "Click"));
         Assert.Equal("{StaticResource WorkspaceAddButtonStyle}", GuiSource.AttributeValue(groupAdd, "Style"));
+        Assert.Equal("1", GuiSource.AttributeValue(groupAdd, "Column"));
+        Assert.Equal("28", GuiSource.AttributeValue(groupAdd, "Width"));
+        Assert.Equal("28", GuiSource.AttributeValue(groupAdd, "Height"));
 
         // One confirmed workspace deletion owns both chat deletion and unpinning.
         var deleteItem = Assert.Single(groupTemplate.Descendants(),
@@ -316,11 +327,16 @@ public sealed class AgentSessionUiSourceContractTests
         Assert.Contains(setters, setter =>
             GuiSource.AttributeValue(setter, "Target") == "Glyph.Foreground");
 
-        // The inline plus and chevron only appear on row hover.
-        Assert.Equal("0.55", GuiSource.AttributeValue(groupAdd, "Opacity"));
+        // The add button stays invisible and out of hit testing until the row is
+        // hovered or focused; the chevron replaces the leading icon in place.
+        Assert.Equal("0", GuiSource.AttributeValue(groupAdd, "Opacity"));
+        Assert.Equal("False", GuiSource.AttributeValue(groupAdd, "IsHitTestVisible"));
         var chevron = groupTemplate.Descendants()
             .First(element => element.Attribute(GuiSource.Xaml + "Name")?.Value == "WorkspaceGroupChevron");
-        Assert.Equal("0.55", GuiSource.AttributeValue(chevron, "Opacity"));
+        var groupIcon = groupTemplate.Descendants()
+            .First(element => element.Attribute(GuiSource.Xaml + "Name")?.Value == "WorkspaceGroupIcon");
+        Assert.Equal("0", GuiSource.AttributeValue(chevron, "Opacity"));
+        Assert.Same(chevron.Parent, groupIcon.Parent);
 
         // No zoom on hover: the style carries no Scale setters at all.
         Assert.DoesNotContain(
@@ -351,6 +367,125 @@ public sealed class AgentSessionUiSourceContractTests
         var timeText = GuiSource.NamedElements(document)["SessionTimeText"];
         Assert.Contains("DisplayTime", GuiSource.AttributeValue(timeText, "Text"));
 
+    }
+
+    [Fact]
+    public void Sidebar_row_chevrons_overlay_the_leading_icon_and_add_buttons_stay_hidden_until_hover_or_focus()
+    {
+        var document = GuiSource.Xml("MainWindow.xaml");
+        var groupTemplate = document.Descendants()
+            .First(element => element.Attribute(GuiSource.Xaml + "Key")?.Value == "WorkspaceGroupTemplate");
+        var recentsTemplate = document.Descendants()
+            .First(element => element.Attribute(GuiSource.Xaml + "Key")?.Value == "SidebarRecentsTemplate");
+        var cliTemplate = document.Descendants()
+            .First(element => element.Attribute(GuiSource.Xaml + "Key")?.Value == "SidebarCliTemplate");
+
+        // Workspace groups and Recents keep a trailing 28px add column; the chevron
+        // no longer owns a trailing column. CLI has no trailing control at all.
+        foreach (var template in new[] { groupTemplate, recentsTemplate })
+        {
+            var row = template.Elements().Single();
+            Assert.Equal("Grid", row.Name.LocalName);
+            Assert.Equal("*,Auto", GuiSource.AttributeValue(row, "ColumnDefinitions"));
+            Assert.Equal("12", GuiSource.AttributeValue(row, "ColumnSpacing"));
+            Assert.Equal("10,0,6,0", GuiSource.AttributeValue(row, "Margin"));
+            Assert.Equal("34", GuiSource.AttributeValue(row, "MinHeight"));
+            Assert.Equal("SidebarRow_PointerEntered", GuiSource.AttributeValue(row, "PointerEntered"));
+            Assert.Equal("SidebarRow_PointerExited", GuiSource.AttributeValue(row, "PointerExited"));
+            Assert.Equal("SidebarRow_GotFocus", GuiSource.AttributeValue(row, "GotFocus"));
+            Assert.Equal("SidebarRow_LostFocus", GuiSource.AttributeValue(row, "LostFocus"));
+        }
+
+        var cliRow = cliTemplate.Elements().Single();
+        Assert.Equal("Grid", cliRow.Name.LocalName);
+        Assert.Equal("10,0,6,0", GuiSource.AttributeValue(cliRow, "Margin"));
+        Assert.Equal("34", GuiSource.AttributeValue(cliRow, "MinHeight"));
+        Assert.Equal("SidebarRow_PointerEntered", GuiSource.AttributeValue(cliRow, "PointerEntered"));
+        Assert.Equal("SidebarRow_PointerExited", GuiSource.AttributeValue(cliRow, "PointerExited"));
+        Assert.Equal("SidebarRow_GotFocus", GuiSource.AttributeValue(cliRow, "GotFocus"));
+        Assert.Equal("SidebarRow_LostFocus", GuiSource.AttributeValue(cliRow, "LostFocus"));
+        Assert.Null(GuiSource.AttributeValue(cliRow, "ColumnDefinitions"));
+        Assert.DoesNotContain("CliChevronSpacer", GuiSource.NamedElements(document).Keys);
+
+        var groupAdd = GuiSource.Require(document, "WorkspaceGroupAddButton");
+        var recentsAdd = GuiSource.Require(document, "RecentsAddButton");
+        foreach (var add in new[] { groupAdd, recentsAdd })
+        {
+            Assert.Equal("1", GuiSource.AttributeValue(add, "Column"));
+            Assert.Equal("28", GuiSource.AttributeValue(add, "Width"));
+            Assert.Equal("28", GuiSource.AttributeValue(add, "Height"));
+        }
+
+        // Every leading icon and its disclosure chevron share one 14x14 overlay cell
+        // at the left of the row, so the chevron appears in the icon's place on hover.
+        foreach (var (iconName, chevronName) in new[]
+                 {
+                     ("WorkspaceGroupIcon", "WorkspaceGroupChevron"),
+                     ("RecentsIcon", "RecentsChevron"),
+                     ("CliIcon", "CliChevron"),
+                 })
+        {
+            var icon = GuiSource.Require(document, iconName);
+            var chevron = GuiSource.Require(document, chevronName);
+            Assert.Null(GuiSource.AttributeValue(icon, "Column"));
+            Assert.Null(GuiSource.AttributeValue(chevron, "Column"));
+            Assert.Same(icon.Parent, chevron.Parent);
+            var overlay = chevron.Parent!;
+            Assert.Equal("Grid", overlay.Name.LocalName);
+            Assert.Equal("0", GuiSource.AttributeValue(overlay, "Column"));
+            Assert.Equal("14", GuiSource.AttributeValue(overlay, "Width"));
+            Assert.Equal("14", GuiSource.AttributeValue(overlay, "Height"));
+            Assert.Equal("False", GuiSource.AttributeValue(overlay, "IsHitTestVisible"));
+            Assert.Equal("Auto,*", GuiSource.AttributeValue(overlay.Parent!, "ColumnDefinitions"));
+            Assert.Equal("8", GuiSource.AttributeValue(overlay.Parent!, "ColumnSpacing"));
+            Assert.Null(GuiSource.AttributeValue(icon, "Opacity"));
+            Assert.Equal("0", GuiSource.AttributeValue(chevron, "Opacity"));
+            Assert.True(GuiSource.DocumentOrder(document, icon) < GuiSource.DocumentOrder(document, chevron));
+        }
+
+        // Workspace groups and Recents hide their trailing + at rest; the Workspaces
+        // heading keeps its add button visible and is not a hover row.
+        foreach (var button in new[] { groupAdd, recentsAdd })
+        {
+            Assert.Equal("0", GuiSource.AttributeValue(button, "Opacity"));
+            Assert.Equal("False", GuiSource.AttributeValue(button, "IsHitTestVisible"));
+        }
+        var workspaceAdd = GuiSource.Require(document, "WorkspaceNewButton");
+        Assert.Null(GuiSource.AttributeValue(workspaceAdd, "Opacity"));
+        Assert.Null(GuiSource.AttributeValue(workspaceAdd, "IsHitTestVisible"));
+        var workspacesTemplate = document.Descendants()
+            .First(element => element.Attribute(GuiSource.Xaml + "Key")?.Value == "SidebarWorkspacesTemplate");
+        var headerRow = workspacesTemplate.Elements().Single();
+        Assert.Equal("10,0,6,0", GuiSource.AttributeValue(headerRow, "Margin"));
+        Assert.Null(GuiSource.AttributeValue(headerRow, "PointerEntered"));
+        Assert.Null(GuiSource.AttributeValue(headerRow, "GotFocus"));
+
+        var code = GuiSource.ViewText("MainWindow");
+        var enter = GuiSource.MethodBody(code, "SidebarRow_PointerEntered");
+        Assert.Contains("PointerInside = true", enter, StringComparison.Ordinal);
+        Assert.Contains("UpdateSidebarRowActions", enter, StringComparison.Ordinal);
+        var exit = GuiSource.MethodBody(code, "SidebarRow_PointerExited");
+        Assert.Contains("PointerInside = false", exit, StringComparison.Ordinal);
+        var update = GuiSource.MethodBody(code, "UpdateSidebarRowActions");
+        Assert.Contains("PointerInside", update, StringComparison.Ordinal);
+        Assert.Contains("FocusManager.GetFocusedElement", update, StringComparison.Ordinal);
+        Assert.Contains("SetSidebarRowActionsVisible", update, StringComparison.Ordinal);
+        var reveal = GuiSource.MethodBody(code, "SetSidebarRowActionsVisible");
+        foreach (var name in new[]
+                 {
+                     "WorkspaceGroupAddButton", "RecentsAddButton",
+                     "WorkspaceGroupIcon", "RecentsIcon", "CliIcon",
+                     "WorkspaceGroupChevron", "RecentsChevron", "CliChevron",
+                 })
+        {
+            Assert.Contains(name, reveal, StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain("WorkspaceNewButton", reveal, StringComparison.Ordinal);
+        Assert.Contains("UiMotion.FadeOpacity(icon, visible ? 0.0 : 1.0)", reveal, StringComparison.Ordinal);
+        Assert.Contains("UiMotion.FadeOpacity(chevron, visible ? 1.0 : 0.0)", reveal, StringComparison.Ordinal);
+        Assert.Contains("button.IsHitTestVisible = visible", reveal, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetWorkspaceGroupChromeVisible", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("WorkspaceGroupToggle_PointerEntered", code, StringComparison.Ordinal);
     }
 
     [Fact]

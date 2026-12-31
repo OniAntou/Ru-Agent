@@ -220,37 +220,6 @@ namespace RuApp
             }
         }
 
-        private void WorkspaceGroupToggle_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
-        {
-            if (sender is Button button)
-            {
-                // Hover fill comes from the ListViewItem container alone; the
-                // row button paints nothing so there is never a double border.
-                SetWorkspaceGroupChromeVisible(button, visible: true);
-            }
-        }
-
-        private void WorkspaceGroupToggle_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
-        {
-            if (sender is Button button)
-            {
-                SetWorkspaceGroupChromeVisible(button, visible: false);
-            }
-        }
-
-        private static void SetWorkspaceGroupChromeVisible(Button button, bool visible)
-        {
-            if (button.FindName("WorkspaceGroupAddButton") is Button addButton)
-            {
-                addButton.Opacity = visible ? 1.0 : 0.55;
-            }
-
-            if (button.FindName("WorkspaceGroupChevron") is UIElement chevron)
-            {
-                chevron.Opacity = visible ? 1.0 : 0.55;
-            }
-        }
-
         private void OnShellPreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
         {
             if (e.Key == Windows.System.VirtualKey.Escape && Palette.IsOpen)

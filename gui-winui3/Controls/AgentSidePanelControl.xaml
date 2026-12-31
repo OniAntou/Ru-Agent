@@ -1145,7 +1145,7 @@
                     </Grid>
 
                     <Grid x:Name="FilesBody" Visibility="Collapsed" RowDefinitions="Auto,Auto,*">
-                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4" Margin="6,0,0,0">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="6,0,0,0">
                             <TextBlock x:Name="FilesRootText"
                                        Text="No workspace"
                                        FontFamily="{StaticResource RuUiFontFamily}"
@@ -1153,22 +1153,11 @@
                                        Foreground="{StaticResource RuMutedBrush}"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
-                            <ToggleButton x:Name="FilesGeneratedToggle"
-                                          Grid.Column="1"
-                                          Click="OnShowGeneratedClick"
-                                          Padding="6,2"
-                                          MinHeight="0"
-                                          FontFamily="{StaticResource RuUiFontFamily}"
-                                          FontSize="{StaticResource RuFontSize11}"
-                                          CornerRadius="{StaticResource AppControlCornerRadius}"
-                                          Content="Generated"
-                                          ToolTipService.ToolTip="Show generated and build folders (.git, node_modules, bin, obj, dist, build and similar)"
-                                          AutomationProperties.Name="Show generated folders" />
-                            <ProgressRing x:Name="FilesLoadingRing" Grid.Column="2" Width="14" Height="14"
-                                          IsActive="False" Visibility="Collapsed" Foreground="{StaticResource RuMutedBrush}"
-                                          AutomationProperties.Name="Refreshing workspace files" />
+                            <ProgressRing x:Name="FilesLoadingRing" Grid.Column="1" Width="14" Height="14"
+                                           IsActive="False" Visibility="Collapsed" Foreground="{StaticResource RuMutedBrush}"
+                                           AutomationProperties.Name="Refreshing workspace files" />
                             <Button x:Name="FilesRefreshButton"
-                                    Grid.Column="3"
+                                    Grid.Column="2"
                                     Click="OnFilesRefreshClick"
                                     Style="{StaticResource SidePanelStripButtonStyle}"
                                     Width="28"

@@ -1528,8 +1528,8 @@ Files also separates sensitive names (`.ssh`, `secrets`, `credentials`, `.env*`,
 `.npmrc`, `.netrc`, `id_rsa`, `id_ed25519`), which stay hidden from the tree and
 un-previewable, from generated/build directories (`.git`, `.ru`, `.venv`, `venv`,
 `node_modules`, `bin`, `obj`, `artifacts`, `target`, `dist`, `build`, `coverage`,
-`.cache`), which are hidden from the tree by default, previewable, and revealed by the
-Files Generated toggle; `packages/` is normal source.
+`.cache`), which stay hidden from the tree but remain previewable; `packages/` is
+normal source.
 During history I/O the outgoing transcript stays intact; replacement happens as
 one collection reset without row entrance/exit transitions. Sends and rewind
 wait until the current session load finishes.

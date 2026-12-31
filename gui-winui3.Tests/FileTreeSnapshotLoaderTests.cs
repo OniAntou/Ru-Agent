@@ -54,7 +54,7 @@ public sealed class FileTreeSnapshotLoaderTests
     }
 
     [Fact]
-    public void Generated_folders_join_the_snapshot_only_when_requested()
+    public void Generated_folders_stay_out_of_the_snapshot()
     {
         string root = Path.Combine(Path.GetTempPath(), "ru-tree-generated-" + Guid.NewGuid().ToString("N"));
         try
@@ -66,9 +66,6 @@ public sealed class FileTreeSnapshotLoaderTests
             var expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.Combine(root, "node_modules") };
 
             Assert.Equal(["src"], FileTreeSnapshotLoader.Load(root, expanded).Rows.Select(row => row.Name));
-            Assert.Equal(
-                ["node_modules", "index.js", "src"],
-                FileTreeSnapshotLoader.Load(root, expanded, includeGenerated: true).Rows.Select(row => row.Name));
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }

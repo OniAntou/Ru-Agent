@@ -7,7 +7,7 @@ internal static class FileTreeSnapshotLoader
 {
     internal const int MaxRows = 4096;
 
-    internal static FileTreeListing Load(string root, IReadOnlySet<string> expanded, bool includeGenerated = false)
+    internal static FileTreeListing Load(string root, IReadOnlySet<string> expanded)
     {
         var rows = new List<FileTreeRow>();
         bool truncated = false;
@@ -18,7 +18,7 @@ internal static class FileTreeSnapshotLoader
         void Append(string directory, int depth)
         {
             FileTreeListing listing;
-            try { listing = FileTreeLister.List(directory, depth, includeGenerated: includeGenerated); }
+            try { listing = FileTreeLister.List(directory, depth); }
             catch (Exception ex) when (depth > 0 && ex is IOException or UnauthorizedAccessException)
             {
                 Add(FileTreeRow.Note("Cannot read this folder. Collapse and reopen to retry.", depth));

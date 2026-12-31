@@ -38,7 +38,7 @@ public sealed class FileTreeListerTests
     }
 
     [Fact]
-    public void Generated_folders_are_hidden_by_default_but_shown_on_request()
+    public void Generated_folders_are_hidden_from_the_tree()
     {
         var root = TempRoot();
         try
@@ -51,10 +51,6 @@ public sealed class FileTreeListerTests
             Assert.Equal(
                 new[] { "packages", "src", "Program.cs" },
                 FileTreeLister.List(root, depth: 0).Rows.Select(row => row.Name));
-
-            Assert.Equal(
-                new[] { ".git", "bin", "build", "dist", "node_modules", "packages", "src", "Program.cs" },
-                FileTreeLister.List(root, depth: 0, includeGenerated: true).Rows.Select(row => row.Name));
         }
         finally
         {
@@ -63,7 +59,7 @@ public sealed class FileTreeListerTests
     }
 
     [Fact]
-    public void Sensitive_names_stay_hidden_even_when_generated_folders_are_shown()
+    public void Sensitive_names_stay_hidden_alongside_generated_folders()
     {
         var root = TempRoot();
         try
@@ -75,9 +71,6 @@ public sealed class FileTreeListerTests
             File.WriteAllText(Path.Combine(root, "Program.cs"), string.Empty);
 
             Assert.Equal(new[] { "Program.cs" }, FileTreeLister.List(root, 0).Rows.Select(row => row.Name));
-            Assert.Equal(
-                new[] { "node_modules", "Program.cs" },
-                FileTreeLister.List(root, 0, includeGenerated: true).Rows.Select(row => row.Name));
         }
         finally
         {
@@ -101,7 +94,7 @@ public sealed class FileTreeListerTests
         Assert.True(FileTreeLister.IsSensitive("credentials", isDirectory: false));
         Assert.True(FileTreeLister.IsSensitive("secrets", isDirectory: false));
 
-        // Generated/noisy: hidden from the default tree, still previewable.
+        // Generated/noisy: hidden from the tree, still previewable.
         Assert.True(FileTreeLister.IsGenerated("node_modules", isDirectory: true));
         Assert.True(FileTreeLister.IsGenerated(".git", isDirectory: true));
         Assert.True(FileTreeLister.IsGenerated("dist", isDirectory: true));

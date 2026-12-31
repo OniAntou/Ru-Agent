@@ -11,9 +11,9 @@ public sealed record FileTreeListing(IReadOnlyList<FileTreeRow> Rows, bool Trunc
 ///
 /// Three name groups are kept apart on purpose. Sensitive names (keys, credentials,
 /// environment files) stay out of the tree and are refused by the preview. Generated
-/// or noisy folders (.git, node_modules, build output) stay out of the default tree
-/// but remain previewable through Markdown links, presented files and Changes rows,
-/// and can be shown in the tree on request. Everything else — including
+/// or noisy folders (.git, node_modules, build output) stay out of the tree but
+/// remain previewable through Markdown links, presented files and Changes rows.
+/// Everything else — including
 /// <c>packages</c>, which is source in a JavaScript monorepo — is ordinary content.
 /// </summary>
 public static class FileTreeLister
@@ -33,7 +33,7 @@ public static class FileTreeLister
         ".env", ".env.local", ".npmrc", ".netrc", "id_rsa", "id_ed25519", "credentials", "secrets",
     };
 
-    /// <summary>Build output, caches and tool folders: hidden from the default tree, previewable.</summary>
+    /// <summary>Build output, caches and tool folders: hidden from the tree, previewable.</summary>
     private static readonly HashSet<string> GeneratedDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ".git", ".ru", ".venv", "venv", "node_modules", "bin", "obj", "artifacts",
@@ -44,16 +44,15 @@ public static class FileTreeLister
     public static bool IsSensitive(string name, bool isDirectory) =>
         isDirectory ? SensitiveDirectoryNames.Contains(name) : SensitiveFileNames.Contains(name);
 
-    /// <summary>True for a generated or noisy folder: hidden from the default tree, still previewable.</summary>
+    /// <summary>True for a generated or noisy folder: hidden from the tree, still previewable.</summary>
     public static bool IsGenerated(string name, bool isDirectory) =>
         isDirectory && GeneratedDirectoryNames.Contains(name);
 
-    /// <summary>True when the default tree listing leaves the entry out: sensitive names plus generated folders.</summary>
+    /// <summary>True when the tree listing leaves the entry out: sensitive names plus generated folders.</summary>
     public static bool IsSkipped(string name, bool isDirectory) =>
         IsSensitive(name, isDirectory) || IsGenerated(name, isDirectory);
 
-    /// <param name="includeGenerated">Show generated folders such as node_modules and dist in the listing.</param>
-    public static FileTreeListing List(string directoryPath, int depth, int maxEntries = MaxEntriesPerDirectory, bool includeGenerated = false)
+    public static FileTreeListing List(string directoryPath, int depth, int maxEntries = MaxEntriesPerDirectory)
     {
         directoryPath = Path.GetFullPath(directoryPath);
         var entries = new List<FileTreeRow>();
@@ -81,7 +80,7 @@ public static class FileTreeLister
                 continue;
             }
 
-            if (IsSensitive(name, isDirectory) || (!includeGenerated && IsGenerated(name, isDirectory)))
+            if (IsSkipped(name, isDirectory))
             {
                 continue;
             }

@@ -163,10 +163,13 @@ public sealed class AgentSidePanelUiContractTests
     public void The_files_tab_lists_the_workspace_through_the_bounded_lister()
     {
         var document = GuiSource.Xml("Controls", "AgentSidePanelControl.xaml");
-        foreach (var name in new[] { "FilesChip", "FilesBody", "FilesList", "FilesRefreshButton", "FilesRootText", "FilesGeneratedToggle" })
+        foreach (var name in new[] { "FilesChip", "FilesBody", "FilesList", "FilesRefreshButton", "FilesRootText" })
         {
             GuiSource.Require(document, name);
         }
+        // The Generated toggle is gone: build folders stay hidden from the tree and
+        // remain previewable on their own.
+        Assert.DoesNotContain("FilesGeneratedToggle", GuiSource.XamlNames(document));
 
         // The list must be bound to the collection; an unbound ListView renders
         // nothing while every other contract still passes.
@@ -177,17 +180,15 @@ public sealed class AgentSidePanelUiContractTests
             StringComparison.Ordinal);
 
         var code = GuiSource.Text("Controls", "AgentSidePanelControl.Files.cs");
-        Assert.Contains("OnShowGeneratedClick", GuiSource.ClickHandlers(document));
+        Assert.DoesNotContain("OnShowGeneratedClick", GuiSource.ClickHandlers(document));
+        Assert.DoesNotContain("FilesGeneratedToggle", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("_showGeneratedFolders", code, StringComparison.Ordinal);
         Assert.Contains(
-            "_showGeneratedFolders = FilesGeneratedToggle.IsChecked == true",
-            GuiSource.MethodBody(code, "OnShowGeneratedClick"),
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "FileTreeLister.List(path, depth, includeGenerated: _showGeneratedFolders)",
+            "FileTreeLister.List(path, depth)",
             code,
             StringComparison.Ordinal);
         Assert.Contains(
-            "FileTreeSnapshotLoader.Load(root, expanded, _showGeneratedFolders)",
+            "FileTreeSnapshotLoader.Load(root, expanded)",
             code,
             StringComparison.Ordinal);
         Assert.Contains(

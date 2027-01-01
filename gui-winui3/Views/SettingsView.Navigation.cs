@@ -89,12 +89,12 @@ namespace RuApp.Views
             PanelAboutScrollViewer.Visibility = tab == SettingsTab.About ? Visibility.Visible : Visibility.Collapsed;
             var (title, subtitle, active) = tab switch
             {
-                SettingsTab.General => ("General", "Theme, reading size, and notifications.", NavGeneralBtn),
-                SettingsTab.Appearance => ("Appearance", "Background, colors, fonts, and layout.", NavAppearanceBtn),
-                SettingsTab.Models => ("Models", "Connect providers and manage access to their models.", NavModelsBtn),
-                SettingsTab.Permissions => ("Permissions", "What Ru can do without asking, and the approvals it remembers.", NavRulesBtn),
-                SettingsTab.Shortcuts => ("Keyboard shortcuts", "Every shortcut Ru binds. Ctrl+K opens the command palette.", NavShortcutsBtn),
-                _ => ("About", "Application information and updates.", NavAboutBtn),
+                SettingsTab.General => (Localization.Instance.Get("settings.general.title"), Localization.Instance.Get("settings.general.subtitle"), NavGeneralBtn),
+                SettingsTab.Appearance => (Localization.Instance.Get("settings.appearance.title"), Localization.Instance.Get("settings.appearance.subtitle"), NavAppearanceBtn),
+                SettingsTab.Models => (Localization.Instance.Get("settings.models.title"), Localization.Instance.Get("settings.models.subtitle"), NavModelsBtn),
+                SettingsTab.Permissions => (Localization.Instance.Get("settings.permissions.title"), Localization.Instance.Get("settings.permissions.subtitle"), NavRulesBtn),
+                SettingsTab.Shortcuts => (Localization.Instance.Get("settings.shortcuts.title"), Localization.Instance.Get("settings.shortcuts.subtitle"), NavShortcutsBtn),
+                _ => (Localization.Instance.Get("settings.about.title"), Localization.Instance.Get("settings.about.subtitle"), NavAboutBtn),
             };
             CategoryTitleText.Text = title;
             CategorySubtitleText.Text = subtitle;

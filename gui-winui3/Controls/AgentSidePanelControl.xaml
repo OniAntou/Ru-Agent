@@ -258,11 +258,11 @@
                     Translation="0,0,16"
                     Shadow="{StaticResource RuRaisedShadow}"
                     Padding="12"
-                    AutomationProperties.Name="Session panel">
+                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_681a7989}">
                 <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto" Margin="8,0,0,8">
                         <TextBlock x:Name="CardTitleText"
-                                   Text="Session"
+                                   Text="{Binding Source={StaticResource Loc}, Path=S_f7f1997c}"
                                    FontFamily="{StaticResource RuUiFontFamily}"
                                    FontSize="{StaticResource RuFontSize14}"
                                    FontWeight="SemiBold"
@@ -274,8 +274,8 @@
                                 Click="OnExpandClick"
                                 Style="{StaticResource RuToolbarButtonStyle}"
                                 CornerRadius="{StaticResource AppControlCornerRadius}"
-                                ToolTipService.ToolTip="Open details panel"
-                                AutomationProperties.Name="Open details panel">
+                                ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_8f1308e7}"
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_8f1308e7}">
                             <FontIcon Glyph="&#xE76C;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                         </Button>
                     </Grid>
@@ -285,14 +285,14 @@
                     <Button x:Name="CardChangesRow"
                             Click="OnCardChangesRowClick"
                             Style="{StaticResource SidePanelCardRowStyle}"
-                            AutomationProperties.Name="Open changes panel">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d6c0d0c4}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                             <FontIcon Glyph="&#xE70F;"
                                       FontSize="{StaticResource RuFontSize12}"
                                       Foreground="{StaticResource RuMutedBrush}"
                                       VerticalAlignment="Center" />
                             <TextBlock x:Name="CardChangesLabel" Grid.Column="1"
-                                       Text="No file changes"
+                                       Text="{Binding Source={StaticResource Loc}, Path=S_32bfb9a3}"
                                        FontFamily="{StaticResource RuUiFontFamily}"
                                        FontSize="{StaticResource RuFontSize12}"
                                        Foreground="{StaticResource RuInkBrush}"
@@ -321,7 +321,7 @@
                     <StackPanel>
                         <Button x:Name="CardSubagentsRow" Click="OnCardSubagentsRowClick"
                                 Style="{StaticResource SidePanelCardRowStyle}"
-                                AutomationProperties.Name="View subagents">
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_ee34d974}">
                             <StackPanel Spacing="6">
                                 <Grid ColumnDefinitions="12,*" ColumnSpacing="6">
                                     <FontIcon Glyph="&#xE716;"
@@ -329,7 +329,7 @@
                                               Foreground="{StaticResource RuMutedBrush}"
                                               VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="1"
-                                               Text="Subagents"
+                                               Text="{Binding Source={StaticResource Loc}, Path=S_c44b69d3}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize12}"
                                                Foreground="{StaticResource RuInkBrush}"
@@ -375,7 +375,7 @@
                             Visibility="Collapsed"
                             Click="OnCardTasksRowClick"
                             Style="{StaticResource SidePanelCardRowStyle}"
-                            AutomationProperties.Name="Open tasks panel">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_63ea6813}">
                         <StackPanel Spacing="4">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                                 <FontIcon Glyph="&#xE7C4;"
@@ -383,7 +383,7 @@
                                           Foreground="{StaticResource RuMutedBrush}"
                                           VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1"
-                                           Text="Background tasks"
+                                           Text="{Binding Source={StaticResource Loc}, Path=S_3a783601}"
                                            FontFamily="{StaticResource RuUiFontFamily}"
                                            FontSize="{StaticResource RuFontSize12}"
                                            Foreground="{StaticResource RuInkBrush}"
@@ -430,7 +430,7 @@
                             HorizontalContentAlignment="Left" Margin="18,0,0,4"
                             Style="{StaticResource SidePanelCardRowStyle}"
                             FontSize="{StaticResource RuFontSize11_5}" Foreground="{StaticResource RuMutedBrush}"
-                            AutomationProperties.Name="View all background tasks" />
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d0be02e7}" />
                 </StackPanel>
             </Border>
 
@@ -443,14 +443,14 @@
                     Shadow="{StaticResource RuRaisedShadow}"
                     Padding="14,12"
                     Visibility="Collapsed"
-                    AutomationProperties.Name="Provider quota">
+                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_99c9c7bb}">
                 <Border.Resources>
                     <x:Double x:Key="ProgressBarMinHeight">6</x:Double>
                     <x:Double x:Key="ProgressBarTrackHeight">6</x:Double>
                 </Border.Resources>
                 <StackPanel Spacing="10" Margin="2,0">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                        <TextBlock Text="Quota"
+                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_c6ecc23d}"
                                    FontFamily="{StaticResource RuUiFontFamily}"
                                    FontSize="{StaticResource RuFontSize13}"
                                    FontWeight="SemiBold"
@@ -513,7 +513,7 @@
         <Grid x:Name="PanelHost"
               Visibility="Collapsed"
               Background="{StaticResource RuCanvasBrush}"
-              AutomationProperties.Name="Details panel">
+              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_6c86c8d8}">
             <Grid.RenderTransform>
                 <TranslateTransform x:Name="PanelSlide" />
             </Grid.RenderTransform>
@@ -521,8 +521,8 @@
             <controls:PanelResizerControl x:Name="PanelResizeGrip"
                                             Width="10" MinWidth="0" Padding="0" BorderThickness="0"
                                             Canvas.ZIndex="20" IsTabStop="True" UseSystemFocusVisuals="True"
-                                            AutomationProperties.Name="Resize details panel"
-                                            AutomationProperties.HelpText="Left or Up widens; Right or Down narrows; Home sets the narrowest width and End the widest this window allows."
+                                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_f0f211db}"
+                                            AutomationProperties.HelpText="{Binding Source={StaticResource Loc}, Path=S_5d4746d3}"
                                             Margin="-4,0,0,0"
                                             HorizontalAlignment="Left"
                                             VerticalAlignment="Stretch" Height="Auto"
@@ -562,8 +562,8 @@
                                   VerticalScrollMode="Disabled">
                         <StackPanel x:Name="ChipStrip" Orientation="Horizontal" Spacing="2"
                                     KeyDown="OnTabStripKeyDown"
-                                    AutomationProperties.Name="Details tabs"
-                                    AutomationProperties.HelpText="Ctrl+Tab switches tabs; Ctrl+W closes the selected tab.">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_aec1734a}"
+                                    AutomationProperties.HelpText="{Binding Source={StaticResource Loc}, Path=S_95a67331}">
                     <!-- The chip wrapper is a Border, not the label button: the whole
                          chip is one hover/active surface, so the label and the close
                          control share a single block instead of two fills. -->
@@ -581,11 +581,11 @@
                             <Button x:Name="ChangesTabButton"
                                     Click="OnChangesTabClick"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    AutomationProperties.Name="Changes tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d90ad68c}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE70F;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                                     <TextBlock x:Name="ChangesTabLabel"
-                                               Text="Changes"
+                                               Text="{Binding Source={StaticResource Loc}, Path=S_8aa57de6}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize12}"
                                                Foreground="{StaticResource RuInkBrush}" />
@@ -596,7 +596,7 @@
                                     Style="{StaticResource SidePanelChipButtonStyle}"
                                     Width="24"
                                     Padding="0"
-                                    AutomationProperties.Name="Close Changes tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_f4e4beff}">
                                 <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </StackPanel>
@@ -616,11 +616,11 @@
                             <Button x:Name="TasksTabButton"
                                     Click="OnTasksTabClick"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    AutomationProperties.Name="Background tasks tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_f4371d97}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE7C4;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                                     <TextBlock x:Name="TasksTabLabel"
-                                               Text="Tasks"
+                                               Text="{Binding Source={StaticResource Loc}, Path=S_090ec5f5}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize12}"
                                                Foreground="{StaticResource RuInkBrush}" />
@@ -631,7 +631,7 @@
                                     Style="{StaticResource SidePanelChipButtonStyle}"
                                     Width="24"
                                     Padding="0"
-                                    AutomationProperties.Name="Close Tasks tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_3e4f30a4}">
                                 <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </StackPanel>
@@ -651,11 +651,11 @@
                             <Button x:Name="SubagentsTabButton"
                                     Click="OnSubagentsTabClick"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    AutomationProperties.Name="Subagents tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9a86b24e}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE716;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                                     <TextBlock x:Name="SubagentsTabLabel"
-                                               Text="Subagents"
+                                               Text="{Binding Source={StaticResource Loc}, Path=S_c44b69d3}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize12}"
                                                Foreground="{StaticResource RuInkBrush}" />
@@ -666,7 +666,7 @@
                                     Style="{StaticResource SidePanelChipButtonStyle}"
                                     Width="24"
                                     Padding="0"
-                                    AutomationProperties.Name="Close Subagents tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_475fae52}">
                                 <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </StackPanel>
@@ -686,11 +686,11 @@
                             <Button x:Name="FilesTabButton"
                                     Click="OnFilesTabClick"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    AutomationProperties.Name="Files tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9c8d0d1b}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE8B7;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                                     <TextBlock x:Name="FilesTabLabel"
-                                               Text="Files"
+                                               Text="{Binding Source={StaticResource Loc}, Path=S_6ce6c512}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize12}"
                                                Foreground="{StaticResource RuInkBrush}" />
@@ -701,7 +701,7 @@
                                     Style="{StaticResource SidePanelChipButtonStyle}"
                                     Width="24"
                                     Padding="0"
-                                    AutomationProperties.Name="Close Files tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_5e35f1e5}">
                                 <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </StackPanel>
@@ -719,17 +719,17 @@
                             Background="Transparent">
                         <StackPanel Orientation="Horizontal" Spacing="2">
                             <Button x:Name="PreviewTabButton" Click="OnPreviewTabClick" Style="{StaticResource SidePanelChipButtonStyle}"
-                                    AutomationProperties.Name="File preview tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_1d310677}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE890;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
-                                    <TextBlock x:Name="PreviewTabLabel" Text="Preview"
+                                    <TextBlock x:Name="PreviewTabLabel" Text="{Binding Source={StaticResource Loc}, Path=S_f1fbb2b4}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuInkBrush}" />
                                 </StackPanel>
                             </Button>
                             <Button x:Name="PreviewTabCloseButton" Click="OnPreviewTabCloseClick" Width="24" Padding="0"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    AutomationProperties.Name="Close Preview tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_cd5196e0}">
                                 <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </StackPanel>
@@ -749,7 +749,7 @@
                             <Button x:Name="TerminalTabButton"
                                     Click="OnTerminalTabClick"
                                     Style="{StaticResource SidePanelChipButtonStyle}"
-                                    AutomationProperties.Name="Terminal tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_313715b7}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <!-- The terminal's mark is the prompt itself, set in the app's
                                          mono font: two strokes that match the folder and pencil
@@ -762,7 +762,7 @@
                                                Foreground="{StaticResource RuMutedBrush}"
                                                VerticalAlignment="Center" />
                                     <TextBlock x:Name="TerminalTabLabel"
-                                               Text="Terminal"
+                                               Text="{Binding Source={StaticResource Loc}, Path=S_a1f52cdc}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize12}"
                                                Foreground="{StaticResource RuInkBrush}" />
@@ -773,7 +773,7 @@
                                     Style="{StaticResource SidePanelChipButtonStyle}"
                                     Width="24"
                                     Padding="0"
-                                    AutomationProperties.Name="Close Terminal tab">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_a98f8d69}">
                                 <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </StackPanel>
@@ -787,17 +787,17 @@
                             Style="{StaticResource SidePanelStripButtonStyle}"
                             Width="28"
                             Padding="0"
-                            ToolTipService.ToolTip="All panel views"
-                            AutomationProperties.Name="Open panel tab">
+                            ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_711a7e2b}"
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_b6912808}">
                         <Button.Flyout>
                             <MenuFlyout AreOpenCloseAnimationsEnabled="False">
-                                <MenuFlyoutItem Text="Files" Tag="Files" Click="OnOpenPanelTabClick" AutomationProperties.Name="Open Files tab" />
-                                <MenuFlyoutItem Text="Changes" Tag="Changes" Click="OnOpenPanelTabClick" AutomationProperties.Name="Open Changes tab" />
-                                <MenuFlyoutItem Text="Background tasks" Tag="Tasks" Click="OnOpenPanelTabClick" AutomationProperties.Name="Open Background tasks tab" />
-                                <MenuFlyoutItem Text="Subagents" Tag="Subagents" Click="OnOpenPanelTabClick" AutomationProperties.Name="Open Subagents tab" />
-                                <MenuFlyoutItem Text="Preview" Tag="Preview" Click="OnOpenPanelTabClick" AutomationProperties.Name="Open Preview tab" />
+                                <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_6ce6c512}" Tag="Files" Click="OnOpenPanelTabClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_26bb82e1}" />
+                                <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_8aa57de6}" Tag="Changes" Click="OnOpenPanelTabClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_2870b1d1}" />
+                                <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_3a783601}" Tag="Tasks" Click="OnOpenPanelTabClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_fde39685}" />
+                                <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_c44b69d3}" Tag="Subagents" Click="OnOpenPanelTabClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_a51443f8}" />
+                                <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_f1fbb2b4}" Tag="Preview" Click="OnOpenPanelTabClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_1a22c904}" />
                                 <MenuFlyoutSeparator />
-                                <MenuFlyoutItem Text="Terminal" Tag="Terminal" Click="OnOpenPanelTabClick" AutomationProperties.Name="Open Terminal tab" />
+                                <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_a1f52cdc}" Tag="Terminal" Click="OnOpenPanelTabClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_a3187a48}" />
                             </MenuFlyout>
                         </Button.Flyout>
                         <FontIcon Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
@@ -809,8 +809,8 @@
                             Style="{StaticResource SidePanelStripButtonStyle}"
                             Width="28"
                             Padding="0"
-                            ToolTipService.ToolTip="Fullscreen panel"
-                            AutomationProperties.Name="Fullscreen panel">
+                            ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_23cb93f6}"
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_23cb93f6}">
                         <FontIcon x:Name="FullscreenIcon" Glyph="&#xE740;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                     </Button>
 
@@ -820,8 +820,8 @@
                             Style="{StaticResource SidePanelStripButtonStyle}"
                             Width="28"
                             Padding="0"
-                            ToolTipService.ToolTip="Collapse to summary"
-                            AutomationProperties.Name="Collapse side panel">
+                            ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_e66cf549}"
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_29237d59}">
                         <Viewbox Width="14" Height="14">
                             <Path Data="M2.5,3.5 H13.5 V12.5 H2.5 Z M10.5,3.5 V12.5"
                                   Stroke="{StaticResource RuMutedBrush}"
@@ -847,7 +847,7 @@
                         <!-- The totals end at the same right edge as the rows' counts. -->
                         <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6" Margin="6,0,6,8">
                             <TextBlock x:Name="ChangesSummaryText"
-                                       Text="No file changes"
+                                       Text="{Binding Source={StaticResource Loc}, Path=S_32bfb9a3}"
                                        FontFamily="{StaticResource RuUiFontFamily}"
                                        FontSize="{StaticResource RuFontSize12}"
                                        FontWeight="SemiBold"
@@ -863,9 +863,9 @@
                                     FontFamily="{StaticResource RuUiFontFamily}"
                                     FontSize="{StaticResource RuFontSize11}"
                                     CornerRadius="{StaticResource AppControlCornerRadius}"
-                                    Content="Show all"
-                                    ToolTipService.ToolTip="Show every changed file, not only the most recent ones"
-                                    AutomationProperties.Name="Show all changed files" />
+                                    Content="{Binding Source={StaticResource Loc}, Path=S_50a279de}"
+                                    ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_e6817d2f}"
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_1c402010}" />
                             <TextBlock x:Name="PanelAddedText"
                                        Grid.Column="3"
                                        Text="+0"
@@ -891,8 +891,8 @@
                                           FontFamily="{StaticResource RuUiFontFamily}"
                                           FontSize="{StaticResource RuFontSize11}"
                                           CornerRadius="{StaticResource AppControlCornerRadius}"
-                                          ToolTipService.ToolTip="Show or hide the agent's scratch files: probe scripts, patch drafts and backups"
-                                          AutomationProperties.Name="Show scratch files" />
+                                          ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_d5703f7f}"
+                                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d1041ed3}" />
                         </Grid>
 
                         <StackPanel x:Name="ChangesEmptyText"
@@ -901,14 +901,14 @@
                                     Spacing="6"
                                     HorizontalAlignment="Center">
                             <FontIcon Glyph="&#xE70F;" FontSize="{StaticResource RuFontSize20}" Foreground="{StaticResource RuMutedBrush}" Opacity="0.7" />
-                            <TextBlock Text="No changes yet"
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_645576a9}"
                                        HorizontalAlignment="Center"
                                        FontFamily="{StaticResource RuUiFontFamily}"
                                        FontSize="{StaticResource RuFontSize12}"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource RuInkBrush}" />
                             <TextBlock x:Name="ChangesEmptyDetail"
-                                       Text="Files the agent edits in this session appear here."
+                                       Text="{Binding Source={StaticResource Loc}, Path=S_a44ac593}"
                                        HorizontalAlignment="Center"
                                        TextAlignment="Center"
                                        MaxWidth="220"
@@ -995,16 +995,16 @@
                                                     Opacity="0"
                                                     VerticalAlignment="Center"
                                                     CornerRadius="{StaticResource AppControlCornerRadius}"
-                                                    ToolTipService.ToolTip="File actions"
-                                                    AutomationProperties.Name="File actions">
+                                                    ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_9e1b94c5}"
+                                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9e1b94c5}">
                                                 <FontIcon Glyph="&#xE712;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                                                 <Button.Flyout>
                                                     <MenuFlyout AreOpenCloseAnimationsEnabled="False">
-                                                        <MenuFlyoutItem Text="Open preview" Tag="{x:Bind}" Click="OnChangeOpenPreviewClick"
+                                                        <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_7a3aa872}" Tag="{x:Bind}" Click="OnChangeOpenPreviewClick"
                                                                         IsEnabled="{x:Bind HasRelativePath}" />
-                                                        <MenuFlyoutItem Text="Reveal in File Explorer" Tag="{x:Bind}" Click="OnChangeRevealClick"
+                                                        <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_9ad6b88d}" Tag="{x:Bind}" Click="OnChangeRevealClick"
                                                                         IsEnabled="{x:Bind HasRelativePath}" />
-                                                        <MenuFlyoutItem Text="Copy path" Tag="{x:Bind}" Click="OnChangeCopyPathClick" />
+                                                        <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_9804556f}" Tag="{x:Bind}" Click="OnChangeCopyPathClick" />
                                                     </MenuFlyout>
                                                 </Button.Flyout>
                                             </Button>
@@ -1051,14 +1051,14 @@
 
                     <Grid x:Name="TasksBody" Visibility="Collapsed" RowDefinitions="Auto,Auto,*">
                         <Grid ColumnDefinitions="*,Auto,Auto" Margin="6,0,6,8">
-                            <TextBlock Text="Background tasks" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_3a783601}" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
                                        Foreground="{StaticResource RuInkBrush}" VerticalAlignment="Center" />
                             <ProgressRing x:Name="TasksLoadingRing" Grid.Column="1" Width="14" Height="14"
                                           IsActive="False" Visibility="Collapsed" Foreground="{StaticResource RuMutedBrush}"
-                                          AutomationProperties.Name="Refreshing background tasks" />
+                                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_fbc6bc77}" />
                             <Button Grid.Column="2" x:Name="TasksRefreshButton" Click="OnTasksRefreshClick"
                                     Style="{StaticResource SidePanelStripButtonStyle}" Width="28" Padding="0"
-                                    AutomationProperties.Name="Refresh background tasks">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_eb165387}">
                                 <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </Grid>
@@ -1077,7 +1077,7 @@
                                   ItemContainerStyle="{StaticResource TaskRowContainerStyle}"
                                   ContainerContentChanging="OnTaskContainerContentChanging"
                                   ItemsSource="{x:Bind Tasks, Mode=OneWay}"
-                                  AutomationProperties.Name="Background tasks">
+                                  AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_3a783601}">
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="models:AgentTaskRow">
                                         <Border x:Name="TaskRowSurface" Margin="6,0,6,8" Padding="10,8"
@@ -1125,7 +1125,7 @@
                                                         Click="OnTaskStopClick"
                                                         Padding="8,2" CornerRadius="{StaticResource AppControlCornerRadius}"
                                                         Visibility="{x:Bind StopVisibility}"
-                                                        AutomationProperties.Name="Stop background task" />
+                                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_0b55f239}" />
                                                 </StackPanel>
                                             </Grid>
                                             <ScrollViewer MaxHeight="180" Margin="24,0,0,2"
@@ -1147,7 +1147,7 @@
                     <Grid x:Name="FilesBody" Visibility="Collapsed" RowDefinitions="Auto,Auto,*">
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="6,0,0,0">
                             <TextBlock x:Name="FilesRootText"
-                                       Text="No workspace"
+                                       Text="{Binding Source={StaticResource Loc}, Path=S_df398e4c}"
                                        FontFamily="{StaticResource RuUiFontFamily}"
                                        FontSize="{StaticResource RuFontSize11}"
                                        Foreground="{StaticResource RuMutedBrush}"
@@ -1155,14 +1155,14 @@
                                        VerticalAlignment="Center" />
                             <ProgressRing x:Name="FilesLoadingRing" Grid.Column="1" Width="14" Height="14"
                                            IsActive="False" Visibility="Collapsed" Foreground="{StaticResource RuMutedBrush}"
-                                           AutomationProperties.Name="Refreshing workspace files" />
+                                           AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9d589c4f}" />
                             <Button x:Name="FilesRefreshButton"
                                     Grid.Column="2"
                                     Click="OnFilesRefreshClick"
                                     Style="{StaticResource SidePanelStripButtonStyle}"
                                     Width="28"
                                     Padding="0"
-                                    AutomationProperties.Name="Refresh file list">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_09b6a160}">
                                 <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </Grid>
@@ -1175,7 +1175,7 @@
                                   ItemClick="OnFileRowClick"
                                   ItemsSource="{x:Bind Files, Mode=OneWay}"
                                   ItemContainerStyle="{StaticResource FileRowContainerStyle}"
-                                  AutomationProperties.Name="Workspace files">
+                                  AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_7e02947a}">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="models:FileTreeRow">
                                     <Grid ColumnDefinitions="12,Auto,*" ColumnSpacing="6"
@@ -1224,7 +1224,7 @@
                     <Grid x:Name="TerminalBody" Visibility="Collapsed" RowDefinitions="Auto,*">
                         <TextBlock x:Name="TerminalWorkspaceText" Margin="6,0,0,8" FontSize="{StaticResource RuFontSize11}"
                                    Foreground="{StaticResource RuMutedBrush}" TextTrimming="CharacterEllipsis"
-                                   ToolTipService.ToolTip="The terminal follows this workspace. Changing workspace restarts the shell." />
+                                   ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_5b98bd4c}" />
                         <controls:InteractiveTerminalControl x:Name="TerminalTabView" Grid.Row="1"
                                                              HorizontalAlignment="Stretch"
                                                              VerticalAlignment="Stretch" />

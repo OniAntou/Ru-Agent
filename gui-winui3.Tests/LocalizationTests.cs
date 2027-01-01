@@ -13,9 +13,12 @@ public sealed class LocalizationTests
     {
         var english = new Localization(Localization.English);
         var vietnamese = new Localization(Localization.Vietnamese);
+        var chinese = new Localization(Localization.Chinese);
         Assert.Equal("New Chat", english.NavNewChat);
         Assert.Equal("Trò chuyện mới", vietnamese.NavNewChat);
+        Assert.Equal("新建对话", chinese.NavNewChat);
         Assert.Equal("Không gian làm việc", vietnamese.Get("sidebar.workspaces"));
+        Assert.Equal("工作区", chinese.Get("sidebar.workspaces"));
         Assert.Equal("Ẩn thanh bên", vietnamese.SidebarHide);
         foreach (var key in new[]
                  {
@@ -61,6 +64,7 @@ public sealed class LocalizationTests
     public void Appearance_language_is_sanitized_and_survives_preset_apply()
     {
         Assert.Equal("vi-VN", new AppearancePreferences { Language = "vi-VN" }.Sanitized().Language);
+        Assert.Equal("zh-CN", new AppearancePreferences { Language = "zh-CN" }.Sanitized().Language);
         Assert.Equal("en-US", new AppearancePreferences { Language = "xx-YY" }.Sanitized().Language);
         var preset = new AppearancePreset("Test look", new AppearancePreferences { Language = "en-US" });
         var applied = AppearancePresetStore.Apply(new AppearancePreferences { Language = "vi-VN" }, preset);
@@ -76,9 +80,26 @@ public sealed class LocalizationTests
             .Select(element => GuiSource.AttributeValue(element, "Tag")).ToList();
         Assert.Contains("en-US", tags);
         Assert.Contains("vi-VN", tags);
+        Assert.Contains("zh-CN", tags);
         var code = GuiSource.ViewText("SettingsView");
         var changed = GuiSource.MethodBody(code, "OnAppearanceLanguageChanged");
         Assert.Contains("SaveAppearance(current => current with { Language = language })", changed, StringComparison.Ordinal);
     }
-}
 
+    [Fact]
+    public void Xaml_views_bind_their_static_copy_to_the_catalog()
+    {
+        var main = GuiSource.Xml("MainWindow.xaml");
+        var label = GuiSource.Require(main, "LabelNewChat");
+        var raw = label.Attribute("Text")?.Value ?? string.Empty;
+        Assert.Contains("Loc", raw, StringComparison.Ordinal);
+        var settings = GuiSource.Xml("Views", "SettingsView.xaml");
+        var general = GuiSource.Require(settings, "NavGeneralBtn");
+        var generalRaw = general.Attribute("Content")?.Value ?? string.Empty;
+        Assert.StartsWith("{Binding Source={StaticResource Loc}, Path=S_", generalRaw, StringComparison.Ordinal);
+        Assert.Equal("General", GuiSource.AttributeValue(general, "Content"));
+        var settingsText = settings.Descendants().Count(element =>
+            (element.Attribute("Text")?.Value ?? string.Empty).StartsWith("{Binding Source={StaticResource Loc}, Path=S_", StringComparison.Ordinal));
+        Assert.True(settingsText > 100, $"expected SettingsView to bind its static copy, found {settingsText}");
+    }
+}

@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:viewmodels="using:RuApp.ViewModels"
     IsTabStop="False"
-    AutomationProperties.Name="Custom model API">
+    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_2098f031}">
 
     <UserControl.Resources>
         <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
@@ -23,48 +23,48 @@
 
     <StackPanel x:Name="EditorRoot" Spacing="20" MaxWidth="640" HorizontalAlignment="Stretch">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <Button x:Name="BackButton" Content="Back" Command="{x:Bind ViewModel.CancelCommand, Mode=OneWay}"
-                    Style="{StaticResource RuToolbarButtonStyle}" AutomationProperties.Name="Back to providers" />
+            <Button x:Name="BackButton" Content="{Binding Source={StaticResource Loc}, Path=S_b52b36b7}" Command="{x:Bind ViewModel.CancelCommand, Mode=OneWay}"
+                    Style="{StaticResource RuToolbarButtonStyle}" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_514f2b74}" />
             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Title, Mode=OneWay}" FontFamily="{StaticResource RuUiFontFamily}"
                        FontSize="{StaticResource RuFontSize18}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </Grid>
 
         <TextBlock Style="{StaticResource FieldHintStyle}"
-                   Text="Connect a relay, a self-hosted server such as Ollama, LM Studio or vLLM, or any other OpenAI- or Anthropic-compatible endpoint by its base URL, protocol and models." />
+                   Text="{Binding Source={StaticResource Loc}, Path=S_fe734a53}" />
 
         <StackPanel Spacing="6">
-            <TextBlock x:Name="ProviderIdLabel" Text="Provider ID" Style="{StaticResource FieldLabelStyle}" />
+            <TextBlock x:Name="ProviderIdLabel" Text="{Binding Source={StaticResource Loc}, Path=S_610992ef}" Style="{StaticResource FieldLabelStyle}" />
             <TextBox x:Name="ProviderIdBox"
                      Text="{x:Bind ViewModel.ProviderId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                      IsEnabled="{x:Bind ViewModel.IsNew, Mode=OneWay}"
-                     PlaceholderText="home-ollama" MaxLength="32" IsSpellCheckEnabled="False"
+                     PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_ec58acb6}" MaxLength="32" IsSpellCheckEnabled="False"
                      AutomationProperties.LabeledBy="{Binding ElementName=ProviderIdLabel}" />
             <TextBlock Style="{StaticResource FieldHintStyle}"
-                       Text="Lowercase identifier, starting with a letter, that names this provider in requests and its saved key. It cannot be changed later." />
+                       Text="{Binding Source={StaticResource Loc}, Path=S_d06468d1}" />
         </StackPanel>
 
         <StackPanel Spacing="6">
-            <TextBlock x:Name="DisplayNameLabel" Text="Display name" Style="{StaticResource FieldLabelStyle}" />
+            <TextBlock x:Name="DisplayNameLabel" Text="{Binding Source={StaticResource Loc}, Path=S_c7874aaa}" Style="{StaticResource FieldLabelStyle}" />
             <TextBox x:Name="DisplayNameBox"
                      Text="{x:Bind ViewModel.DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                     PlaceholderText="Ollama at home" MaxLength="64"
+                     PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_d62ad027}" MaxLength="64"
                      IsSpellCheckEnabled="False"
                      AutomationProperties.LabeledBy="{Binding ElementName=DisplayNameLabel}" />
         </StackPanel>
 
         <StackPanel Spacing="6">
-            <TextBlock x:Name="BaseUrlLabel" Text="Base URL" Style="{StaticResource FieldLabelStyle}" />
+            <TextBlock x:Name="BaseUrlLabel" Text="{Binding Source={StaticResource Loc}, Path=S_1dbd61f5}" Style="{StaticResource FieldLabelStyle}" />
             <TextBox x:Name="BaseUrlBox"
                      Text="{x:Bind ViewModel.BaseUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                      PlaceholderText="http://localhost:11434/v1" IsSpellCheckEnabled="False"
                      AutomationProperties.LabeledBy="{Binding ElementName=BaseUrlLabel}" />
             <TextBlock Style="{StaticResource FieldHintStyle}"
-                       Text="A pasted …/chat/completions or …/models address is trimmed to its base, and /v1 is added to a bare host when saving." />
+                       Text="{Binding Source={StaticResource Loc}, Path=S_f44dae45}" />
         </StackPanel>
 
         <StackPanel Spacing="6">
-            <TextBlock x:Name="ProtocolLabel" Text="API protocol" Style="{StaticResource FieldLabelStyle}" />
+            <TextBlock x:Name="ProtocolLabel" Text="{Binding Source={StaticResource Loc}, Path=S_583dc9bf}" Style="{StaticResource FieldLabelStyle}" />
             <ComboBox x:Name="ProtocolBox" MinWidth="240"
                       ItemsSource="{x:Bind ViewModel.ProtocolLabels}"
                       SelectedIndex="{x:Bind ViewModel.ProtocolIndex, Mode=TwoWay}"
@@ -72,14 +72,14 @@
         </StackPanel>
 
         <StackPanel Spacing="6">
-            <TextBlock x:Name="ApiKeyLabel" Text="API key" Style="{StaticResource FieldLabelStyle}" />
+            <TextBlock x:Name="ApiKeyLabel" Text="{Binding Source={StaticResource Loc}, Path=S_cf678cab}" Style="{StaticResource FieldLabelStyle}" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <PasswordBox x:Name="ApiKeyBox"
                              Password="{x:Bind ViewModel.ApiKey, Mode=TwoWay}"
                              PlaceholderText="{x:Bind ViewModel.KeyPlaceholder, Mode=OneWay}"
                              PasswordRevealMode="Peek"
                              AutomationProperties.LabeledBy="{Binding ElementName=ApiKeyLabel}" />
-                <Button Grid.Column="1" Content="Remove key" Command="{x:Bind ViewModel.RemoveKeyCommand}"
+                <Button Grid.Column="1" Content="{Binding Source={StaticResource Loc}, Path=S_582d9a78}" Command="{x:Bind ViewModel.RemoveKeyCommand}"
                         Visibility="{x:Bind ViewModel.HasSavedKey, Mode=OneWay}"
                         IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                         Style="{StaticResource RuSecondaryButtonStyle}" />
@@ -97,11 +97,11 @@
 
         <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Models" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
-                <HyperlinkButton x:Name="FetchModelsButton" Grid.Column="1" Content="Fetch available models" Style="{StaticResource RuLinkStyle}"
+                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_f3798f81}" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
+                <HyperlinkButton x:Name="FetchModelsButton" Grid.Column="1" Content="{Binding Source={StaticResource Loc}, Path=S_dabafdb6}" Style="{StaticResource RuLinkStyle}"
                                  Command="{x:Bind ViewModel.FetchModelsCommand}"
                                  IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
-                                 ToolTipService.ToolTip="Saves this provider, then asks the server which models it serves" />
+                                 ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_0407901b}" />
             </Grid>
 
             <Grid x:Name="ModelsEmptyState" Visibility="{x:Bind ViewModel.HasNoModels, Mode=OneWay}" MinHeight="52">
@@ -109,7 +109,7 @@
                            RadiusX="8" RadiusY="8" />
                 <TextBlock Margin="16,12" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
                            Style="{StaticResource FieldHintStyle}"
-                           Text="No models yet. Add a model ID, or fetch the list from the server. The selector shows only listed models." />
+                           Text="{Binding Source={StaticResource Loc}, Path=S_00083c5b}" />
             </Grid>
 
             <ItemsControl x:Name="ModelsList" ItemsSource="{x:Bind ViewModel.Models}">
@@ -120,16 +120,16 @@
                     <DataTemplate x:DataType="viewmodels:CustomModelRow">
                         <Grid ColumnDefinitions="*,160,Auto" ColumnSpacing="8">
                             <TextBox Text="{x:Bind Id, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     PlaceholderText="Model ID, e.g. qwen3:8b" IsSpellCheckEnabled="False"
-                                     AutomationProperties.Name="Model ID" />
+                                     PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_a543ca31}" IsSpellCheckEnabled="False"
+                                     AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_c7eb22a3}" />
                             <TextBox Grid.Column="1" Text="{x:Bind ContextWindow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     PlaceholderText="Context (optional)" InputScope="Number"
+                                     PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_4b86af13}" InputScope="Number"
                                      IsSpellCheckEnabled="False"
-                                     ToolTipService.ToolTip="The context window in tokens the server really serves. For Ollama this is its num_ctx or OLLAMA_CONTEXT_LENGTH."
-                                     AutomationProperties.Name="Context window in tokens" />
+                                     ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_03d6e6ff}"
+                                     AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_e1ba5537}" />
                             <Button Grid.Column="2" Click="OnRemoveModelClick" Tag="{x:Bind}"
                                     Style="{StaticResource RuToolbarButtonStyle}" Padding="8,6"
-                                    AutomationProperties.Name="Remove model" ToolTipService.ToolTip="Remove model">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_22a6033e}" ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_22a6033e}">
                                 <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" />
                             </Button>
                         </Grid>
@@ -138,17 +138,17 @@
             </ItemsControl>
 
             <Button x:Name="AddModelButton" Command="{x:Bind ViewModel.AddModelCommand}"
-                    Style="{StaticResource RuSecondaryButtonStyle}" AutomationProperties.Name="Add model">
+                    Style="{StaticResource RuSecondaryButtonStyle}" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_b6a86ca1}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon Glyph="&#xE710;" FontSize="{StaticResource RuFontSize12}" />
-                    <TextBlock Text="Add model" />
+                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_b6a86ca1}" />
                 </StackPanel>
             </Button>
 
             <StackPanel x:Name="DiscoveredPanel" Spacing="8" Visibility="{x:Bind ViewModel.HasDiscovered, Mode=OneWay}">
                 <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Served by this server" Style="{StaticResource FieldHintStyle}" VerticalAlignment="Center" />
-                    <HyperlinkButton Grid.Column="1" Content="Add all" Style="{StaticResource RuLinkStyle}" Command="{x:Bind ViewModel.AddAllDiscoveredCommand}" />
+                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_0cb25ab9}" Style="{StaticResource FieldHintStyle}" VerticalAlignment="Center" />
+                    <HyperlinkButton Grid.Column="1" Content="{Binding Source={StaticResource Loc}, Path=S_0c29b8bb}" Style="{StaticResource RuLinkStyle}" Command="{x:Bind ViewModel.AddAllDiscoveredCommand}" />
                 </Grid>
                 <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Discovered}">
@@ -161,10 +161,10 @@
                                                VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="1" Text="{x:Bind Detail}" FontSize="{StaticResource RuFontSize12}"
                                                Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
-                                    <Button Grid.Column="2" Content="Add" Click="OnAddDiscoveredClick" Tag="{x:Bind}"
+                                    <Button Grid.Column="2" Content="{Binding Source={StaticResource Loc}, Path=S_61cc55aa}" Click="OnAddDiscoveredClick" Tag="{x:Bind}"
                                             IsEnabled="{x:Bind CanAdd, Mode=OneWay}"
                                             Style="{StaticResource RuToolbarButtonStyle}" Padding="10,4"
-                                            AutomationProperties.Name="Add this model" />
+                                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_7420c824}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -179,14 +179,14 @@
                    IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite" />
 
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-            <Button x:Name="DeleteButton" Content="Delete provider" Command="{x:Bind ViewModel.DeleteCommand}"
+            <Button x:Name="DeleteButton" Content="{Binding Source={StaticResource Loc}, Path=S_5724c7b6}" Command="{x:Bind ViewModel.DeleteCommand}"
                     Visibility="{x:Bind ViewModel.IsExisting, Mode=OneWay}"
                     IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                     Foreground="{StaticResource RuDangerBrush}"
                     Style="{StaticResource RuToolbarButtonStyle}" />
-            <Button Grid.Column="2" Content="Cancel" Command="{x:Bind ViewModel.CancelCommand}"
+            <Button Grid.Column="2" Content="{Binding Source={StaticResource Loc}, Path=S_77dfd213}" Command="{x:Bind ViewModel.CancelCommand}"
                     Style="{StaticResource RuSecondaryButtonStyle}" />
-            <Button x:Name="SaveButton" Grid.Column="3" Content="Save" Command="{x:Bind ViewModel.SaveCommand}"
+            <Button x:Name="SaveButton" Grid.Column="3" Content="{Binding Source={StaticResource Loc}, Path=S_efc007a3}" Command="{x:Bind ViewModel.SaveCommand}"
                     IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                     Style="{StaticResource RuPrimaryButtonStyle}" />
         </Grid>

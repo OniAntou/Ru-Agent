@@ -22,7 +22,7 @@
             Margin="0,0,0,4"
             KeyDown="OnPanelKeyDown"
             AutomationProperties.AutomationId="WorkspaceTrustPanel"
-            AutomationProperties.Name="Workspace trust">
+            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_a4f254ff}">
         <Grid>
             <StackPanel Spacing="8">
                 <TextBlock x:Name="TitleText"
@@ -76,14 +76,14 @@
                     <Button x:Name="CancelButton"
                             Click="OnCancelClick"
                             AutomationProperties.AutomationId="WorkspaceTrustCancelButton"
-                            AutomationProperties.Name="Cancel, do not trust this workspace"
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_4c8c5db8}"
                             Background="{StaticResource RuBackdropBubbleBrush}"
                             Foreground="{StaticResource RuInkBrush}"
                             BorderThickness="0"
                             CornerRadius="{StaticResource AppControlCornerRadius}"
                             Padding="14,6"
                             Height="32">
-                        <TextBlock Text="Cancel"
+                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_77dfd213}"
                                    FontFamily="{StaticResource RuUiFontFamily}"
                                    FontSize="{StaticResource RuFontSize12_5}"
                                    FontWeight="Medium"

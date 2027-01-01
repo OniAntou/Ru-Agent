@@ -593,11 +593,14 @@ like paths or URIs, and background names Ru did not generate fall back to defaul
 - **Icons.** `Icons.xaml` holds the Lucide font and named glyphs. So far only New Chat,
   Customize and Workspaces use them.
 - **Localization.** `Services/Localization.cs` loads the embedded
-  `Localization/en-US.json` and `vi-VN.json` catalogs. `AppearancePreferences.Language`
-  is the live preference in Settings › Appearance; named properties notify x:Bind
-  labels, and row models plus the sidebar presenter read the current catalog. The
-  first slice covers primary navigation, sidebar headings/controls, empty/show-more
-  states and the sidebar toggle; other views still carry their English literals.
+  `Localization/en-US.json`, `vi-VN.json` and `zh-CN.json` catalogs. `AppearancePreferences.Language`
+  is the live preference in Settings › Appearance; `App.xaml` exposes the singleton as
+  the `Loc` resource (replaced with the live instance in `OnLaunched` before the window
+  loads) so every view binds its static copy with
+  `{Binding Source={StaticResource Loc}, Path=S_…}` and switches live. The Settings
+  language row shows only the active language. Dynamic Settings headings/background
+  statuses and the workspace chip read semantic keys through `Localization.Get/T`;
+  generated engine activity and dialog copy in C# is the remaining migration.
 - **Layout.** The sidebar is flat on the window (`RuSidebarBrush`, no border or corners)
   and `ContentSurface`, a rounded hairline card, holds every screen. The sidebar can sit
   on either edge: `MainWindow.ApplySidebarSide` reorders the shell columns, and

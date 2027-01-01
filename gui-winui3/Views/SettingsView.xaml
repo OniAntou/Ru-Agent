@@ -109,10 +109,10 @@
                               HorizontalScrollMode="Disabled"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="SettingsNavigationButtons" Spacing="4">
-                        <TextBlock x:Name="SettingsNavigationHeading" Text="Settings" Style="{StaticResource SidebarCategoryHeadingStyle}" Margin="8,0,8,6" />
+                        <TextBlock x:Name="SettingsNavigationHeading" Text="{Binding Source={StaticResource Loc}, Path=S_c7f73bb5}" Style="{StaticResource SidebarCategoryHeadingStyle}" Margin="8,0,8,6" />
                         <TextBox x:Name="SettingsSearchBox"
-                                 PlaceholderText="Search settings"
-                                 AutomationProperties.Name="Search settings"
+                                 PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_9a6f37a7}"
+                                 AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9a6f37a7}"
                                  FontFamily="{StaticResource RuUiFontFamily}"
                                  FontSize="{StaticResource RuFontSize12_5}"
                                  MinHeight="32"
@@ -122,34 +122,34 @@
                                  KeyDown="OnSettingsSearchKeyDown" />
                         <!-- General Tab Button -->
                         <Button x:Name="NavGeneralBtn"
-                                Content="General"
-                                AutomationProperties.Name="General settings"
+                                Content="{Binding Source={StaticResource Loc}, Path=S_9239ee2c}"
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_08b45ed7}"
                                 Click="OnNavGeneralClick"
                                 Style="{StaticResource SidebarNavButtonStyle}" />
                         <Button x:Name="NavAppearanceBtn"
-                                Content="Appearance"
-                                AutomationProperties.Name="Appearance settings"
+                                Content="{Binding Source={StaticResource Loc}, Path=S_41def7a0}"
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_4a3bef36}"
                                 Click="OnNavAppearanceClick"
                                 Style="{StaticResource SidebarNavButtonStyle}" />
                         <!-- Models / AI Providers Tab Button -->
                         <Button x:Name="NavModelsBtn"
-                                Content="Models &amp; Providers"
-                                AutomationProperties.Name="Models and providers settings"
+                                Content="{Binding Source={StaticResource Loc}, Path=S_d899063b}"
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_8973db64}"
                                 Click="OnNavModelsClick"
                                 Style="{StaticResource SidebarNavButtonStyle}" />
                         <Button x:Name="NavRulesBtn"
-                                Content="Permissions"
-                                AutomationProperties.Name="Permissions"
+                                Content="{Binding Source={StaticResource Loc}, Path=S_d06d5557}"
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d06d5557}"
                                 Click="OnNavRulesClick"
                                 Style="{StaticResource SidebarNavButtonStyle}" />
                         <Button x:Name="NavShortcutsBtn"
-                                Content="Keyboard shortcuts"
-                                AutomationProperties.Name="Keyboard shortcuts"
+                                Content="{Binding Source={StaticResource Loc}, Path=S_26669547}"
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_26669547}"
                                 Click="OnNavShortcutsClick"
                                 Style="{StaticResource SidebarNavButtonStyle}" />
-                        <TextBlock x:Name="SettingsNavigationRuHeading" Text="Ru" Style="{StaticResource SidebarCategoryHeadingStyle}" />
-                        <Button x:Name="NavAboutBtn" Content="About"
-                                AutomationProperties.Name="About Ru"
+                        <TextBlock x:Name="SettingsNavigationRuHeading" Text="{Binding Source={StaticResource Loc}, Path=S_6f31beb6}" Style="{StaticResource SidebarCategoryHeadingStyle}" />
+                        <Button x:Name="NavAboutBtn" Content="{Binding Source={StaticResource Loc}, Path=S_6b21fb79}"
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_b0c153fd}"
                                 Click="OnNavAboutClick" Style="{StaticResource SidebarNavButtonStyle}" />
                         <TextBlock x:Name="SettingsNoResultsText"
                                    Visibility="Collapsed"
@@ -167,13 +167,13 @@
             <Grid Grid.Row="0" Padding="28,20,56,16">
                 <StackPanel Spacing="4">
                     <TextBlock x:Name="CategoryTitleText"
-                               Text="General"
+                               Text="{Binding Source={StaticResource Loc}, Path=S_9239ee2c}"
                                FontSize="{StaticResource RuFontSize20}"
                                FontWeight="SemiBold"
                                FontFamily="{StaticResource RuDisplayFontFamily}"
                                Foreground="{StaticResource RuInkBrush}" />
                     <TextBlock x:Name="CategorySubtitleText"
-                               Text="Manage application theme and agent defaults."
+                               Text="{Binding Source={StaticResource Loc}, Path=S_cd7974a1}"
                                FontSize="{StaticResource RuFontSize12_5}"
                                FontFamily="{StaticResource RuUiFontFamily}"
                                Foreground="{StaticResource RuMutedBrush}"
@@ -194,8 +194,8 @@
                     <Border Style="{StaticResource FluentCardStyle}">
                         <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                             <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock x:Name="AgentActivityStyleLabel" Text="Agent activity" Style="{StaticResource SettingLabelStyle}" />
-                                <TextBlock Text="Verbose shows every step. Compact groups each turn’s steps into one line you can expand."
+                                <TextBlock x:Name="AgentActivityStyleLabel" Text="{Binding Source={StaticResource Loc}, Path=S_b55b97a8}" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_14ca0eda}"
                                            Style="{StaticResource SettingDescStyle}" />
                             </StackPanel>
                             <!-- A two-part choice rather than a switch: both styles are
@@ -239,14 +239,14 @@
                                         <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="Transparent" />
                                         <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="{ThemeResource RuInkColor}" />
                                     </StackPanel.Resources>
-                                    <ToggleButton x:Name="VerboseActivityOption" Content="Verbose" Tag="verbose"
+                                    <ToggleButton x:Name="VerboseActivityOption" Content="{Binding Source={StaticResource Loc}, Path=S_090b72cd}" Tag="verbose"
                                                   Style="{StaticResource ActivityStyleSegment}"
                                                   Click="OnAgentActivityStyleClick"
-                                                  AutomationProperties.Name="Verbose agent activity" />
-                                    <ToggleButton x:Name="CompactActivityOption" Content="Compact" Tag="compact"
+                                                  AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_0f925c78}" />
+                                    <ToggleButton x:Name="CompactActivityOption" Content="{Binding Source={StaticResource Loc}, Path=S_1df39aa5}" Tag="compact"
                                                   Style="{StaticResource ActivityStyleSegment}"
                                                   Click="OnAgentActivityStyleClick"
-                                                  AutomationProperties.Name="Compact agent activity" />
+                                                  AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_c355abd1}" />
                                 </StackPanel></Grid>
                             </Border>
                         </Grid>
@@ -255,9 +255,9 @@
                     <Border Style="{StaticResource FluentCardStyle}">
                         <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                             <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock x:Name="AiSessionTitlesLabel" Text="AI session titles"
+                                <TextBlock x:Name="AiSessionTitlesLabel" Text="{Binding Source={StaticResource Loc}, Path=S_aae4220a}"
                                            Style="{StaticResource SettingLabelStyle}" />
-                                <TextBlock Text="Names new chats after their first turn in your prompt’s language. Uses the chat’s pinned model at its lowest reasoning effort; applies to new runs."
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_7fbc1958}"
                                            Style="{StaticResource SettingDescStyle}" />
                             </StackPanel>
                             <ToggleSwitch x:Name="AiSessionTitlesToggle" Grid.Column="1"
@@ -272,15 +272,15 @@
                     <Border Style="{StaticResource FluentCardStyle}">
                         <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                             <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock x:Name="WhileRunningLabel" Text="Sending while Ru is working" Style="{StaticResource SettingLabelStyle}" />
-                                <TextBlock Text="Steer gives your message to the run at its next step, without stopping it. Queue holds it and sends it as the next turn when the run ends."
+                                <TextBlock x:Name="WhileRunningLabel" Text="{Binding Source={StaticResource Loc}, Path=S_5795b42d}" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_a657b313}"
                                            Style="{StaticResource SettingDescStyle}" />
                             </StackPanel>
                             <ComboBox x:Name="WhileRunningBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
                                       SelectionChanged="OnWhileRunningChanged"
                                       AutomationProperties.LabeledBy="{Binding ElementName=WhileRunningLabel}">
-                                <ComboBoxItem Content="Steer the run" Tag="Steer" />
-                                <ComboBoxItem Content="Queue the next turn" Tag="Queue" />
+                                <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_00de387a}" Tag="Steer" />
+                                <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_3ebaed1b}" Tag="Queue" />
                             </ComboBox>
                         </Grid>
                     </Border>
@@ -317,8 +317,8 @@
                             </FlyoutBase.AttachedFlyout>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="ModelFallbackLabel" Text="Model fallback" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="When a model runs out of quota or credit, or stays rate limited, Ru retries the same request with the next model here and keeps the chat on it. Leave all four empty to never switch models."
+                                    <TextBlock x:Name="ModelFallbackLabel" Text="{Binding Source={StaticResource Loc}, Path=S_f6a306de}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_aeae8af7}"
                                                Style="{StaticResource SettingDescStyle}" />
                                     <TextBlock x:Name="ModelFallbackStatus" Style="{StaticResource SettingDescStyle}"
                                                Visibility="Collapsed"
@@ -327,8 +327,8 @@
                                 <Button x:Name="ClearModelFallbackButton" Grid.Column="1" VerticalAlignment="Center"
                                         Style="{StaticResource RuSecondaryButtonStyle}" MinHeight="32" Padding="14,0"
                                         IsEnabled="False" Click="OnClearModelFallbackClick"
-                                        AutomationProperties.Name="Clear all fallback models">
-                                    <TextBlock Text="Clear all" FontSize="{StaticResource RuFontSize13}" FontWeight="Medium" />
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_cba1ab9a}">
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_c043160a}" FontSize="{StaticResource RuFontSize13}" FontWeight="Medium" />
                                 </Button>
                             </Grid>
                             <!-- Label in column 0, every control in column 1: SettingsView.Layout moves column 1
@@ -343,8 +343,8 @@
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                                        <TextBlock x:Name="FirstFallbackLabel" Text="First fallback" Style="{StaticResource SettingLabelStyle}" />
-                                        <TextBlock Text="Tried first when the chat's model hits a limit." Style="{StaticResource SettingDescStyle}" />
+                                        <TextBlock x:Name="FirstFallbackLabel" Text="{Binding Source={StaticResource Loc}, Path=S_d82b8231}" Style="{StaticResource SettingLabelStyle}" />
+                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_951ac9c5}" Style="{StaticResource SettingDescStyle}" />
                                     </StackPanel>
                                 </Grid>
                                 <!-- A fixed width keeps all rows' pickers in line whichever buttons a row shows. -->
@@ -357,7 +357,7 @@
                                                 <!-- A plus while the row is empty; hidden once it names a model. -->
                                                 <FontIcon x:Name="FirstFallbackIcon" Glyph="&#xE710;" FontSize="{StaticResource RuFontSize12}"
                                                           VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
-                                                <TextBlock x:Name="FirstFallbackText" Grid.Column="1" Text="Choose a model"
+                                                <TextBlock x:Name="FirstFallbackText" Grid.Column="1" Text="{Binding Source={StaticResource Loc}, Path=S_fefb3326}"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 <TextBlock x:Name="FirstFallbackProvider" Grid.Column="2" FontWeight="Normal"
                                                            FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}"
@@ -371,7 +371,7 @@
                                                 Style="{StaticResource RuDropdownButtonStyle}" Visibility="Collapsed"
                                                 Click="OnModelFallbackEffortClick">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                <TextBlock x:Name="FirstFallbackEffortText" Text="Default"
+                                                <TextBlock x:Name="FirstFallbackEffortText" Text="{Binding Source={StaticResource Loc}, Path=S_808d7dca}"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
                                                           VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
@@ -381,8 +381,8 @@
                                                 VerticalAlignment="Center" CornerRadius="{StaticResource AppControlCornerRadius}"
                                                 Style="{StaticResource RuToolbarButtonStyle}"
                                                 Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
-                                                AutomationProperties.Name="Remove first fallback"
-                                                ToolTipService.ToolTip="Remove">
+                                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_a2c4ac10}"
+                                                ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_e963907d}">
                                             <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}"
                                                       Foreground="{StaticResource RuMutedBrush}" />
                                         </Button>
@@ -409,8 +409,8 @@
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                                        <TextBlock x:Name="SecondFallbackLabel" Text="Second fallback" Style="{StaticResource SettingLabelStyle}" />
-                                        <TextBlock Text="Tried if the first fallback hits a limit too." Style="{StaticResource SettingDescStyle}" />
+                                        <TextBlock x:Name="SecondFallbackLabel" Text="{Binding Source={StaticResource Loc}, Path=S_20c764d7}" Style="{StaticResource SettingLabelStyle}" />
+                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_b27120a1}" Style="{StaticResource SettingDescStyle}" />
                                     </StackPanel>
                                 </Grid>
                                 <!-- A fixed width keeps both rows' pickers in line whichever buttons a row shows. -->
@@ -423,7 +423,7 @@
                                                 <!-- A plus while the row is empty; hidden once it names a model. -->
                                                 <FontIcon x:Name="SecondFallbackIcon" Glyph="&#xE710;" FontSize="{StaticResource RuFontSize12}"
                                                           VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
-                                                <TextBlock x:Name="SecondFallbackText" Grid.Column="1" Text="Choose a model"
+                                                <TextBlock x:Name="SecondFallbackText" Grid.Column="1" Text="{Binding Source={StaticResource Loc}, Path=S_fefb3326}"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 <TextBlock x:Name="SecondFallbackProvider" Grid.Column="2" FontWeight="Normal"
                                                            FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}"
@@ -437,7 +437,7 @@
                                                 Style="{StaticResource RuDropdownButtonStyle}" Visibility="Collapsed"
                                                 Click="OnModelFallbackEffortClick">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                <TextBlock x:Name="SecondFallbackEffortText" Text="Default"
+                                                <TextBlock x:Name="SecondFallbackEffortText" Text="{Binding Source={StaticResource Loc}, Path=S_808d7dca}"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
                                                           VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
@@ -447,8 +447,8 @@
                                                 VerticalAlignment="Center" CornerRadius="{StaticResource AppControlCornerRadius}"
                                                 Style="{StaticResource RuToolbarButtonStyle}"
                                                 Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
-                                                AutomationProperties.Name="Remove second fallback"
-                                                ToolTipService.ToolTip="Remove">
+                                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_489a70c2}"
+                                                ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_e963907d}">
                                             <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}"
                                                       Foreground="{StaticResource RuMutedBrush}" />
                                         </Button>
@@ -475,8 +475,8 @@
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                                        <TextBlock x:Name="ThirdFallbackLabel" Text="Third fallback" Style="{StaticResource SettingLabelStyle}" />
-                                        <TextBlock Text="Tried if the first two fallbacks hit a limit too." Style="{StaticResource SettingDescStyle}" />
+                                        <TextBlock x:Name="ThirdFallbackLabel" Text="{Binding Source={StaticResource Loc}, Path=S_776edddc}" Style="{StaticResource SettingLabelStyle}" />
+                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_6accc784}" Style="{StaticResource SettingDescStyle}" />
                                     </StackPanel>
                                 </Grid>
                                 <!-- A fixed width keeps all rows' pickers in line whichever buttons a row shows. -->
@@ -489,7 +489,7 @@
                                                 <!-- A plus while the row is empty; hidden once it names a model. -->
                                                 <FontIcon x:Name="ThirdFallbackIcon" Glyph="&#xE710;" FontSize="{StaticResource RuFontSize12}"
                                                           VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
-                                                <TextBlock x:Name="ThirdFallbackText" Grid.Column="1" Text="Choose a model"
+                                                <TextBlock x:Name="ThirdFallbackText" Grid.Column="1" Text="{Binding Source={StaticResource Loc}, Path=S_fefb3326}"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 <TextBlock x:Name="ThirdFallbackProvider" Grid.Column="2" FontWeight="Normal"
                                                            FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}"
@@ -503,7 +503,7 @@
                                                 Style="{StaticResource RuDropdownButtonStyle}" Visibility="Collapsed"
                                                 Click="OnModelFallbackEffortClick">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                <TextBlock x:Name="ThirdFallbackEffortText" Text="Default"
+                                                <TextBlock x:Name="ThirdFallbackEffortText" Text="{Binding Source={StaticResource Loc}, Path=S_808d7dca}"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
                                                           VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
@@ -513,8 +513,8 @@
                                                 VerticalAlignment="Center" CornerRadius="{StaticResource AppControlCornerRadius}"
                                                 Style="{StaticResource RuToolbarButtonStyle}"
                                                 Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
-                                                AutomationProperties.Name="Remove third fallback"
-                                                ToolTipService.ToolTip="Remove">
+                                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d62c3809}"
+                                                ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_e963907d}">
                                             <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}"
                                                       Foreground="{StaticResource RuMutedBrush}" />
                                         </Button>
@@ -541,8 +541,8 @@
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                                        <TextBlock x:Name="FourthFallbackLabel" Text="Fourth fallback" Style="{StaticResource SettingLabelStyle}" />
-                                        <TextBlock Text="Tried if the first three fallbacks hit a limit too." Style="{StaticResource SettingDescStyle}" />
+                                        <TextBlock x:Name="FourthFallbackLabel" Text="{Binding Source={StaticResource Loc}, Path=S_361dfd9b}" Style="{StaticResource SettingLabelStyle}" />
+                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_62e8a605}" Style="{StaticResource SettingDescStyle}" />
                                     </StackPanel>
                                 </Grid>
                                 <!-- A fixed width keeps all rows' pickers in line whichever buttons a row shows. -->
@@ -555,7 +555,7 @@
                                                 <!-- A plus while the row is empty; hidden once it names a model. -->
                                                 <FontIcon x:Name="FourthFallbackIcon" Glyph="&#xE710;" FontSize="{StaticResource RuFontSize12}"
                                                           VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
-                                                <TextBlock x:Name="FourthFallbackText" Grid.Column="1" Text="Choose a model"
+                                                <TextBlock x:Name="FourthFallbackText" Grid.Column="1" Text="{Binding Source={StaticResource Loc}, Path=S_fefb3326}"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 <TextBlock x:Name="FourthFallbackProvider" Grid.Column="2" FontWeight="Normal"
                                                            FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}"
@@ -569,7 +569,7 @@
                                                 Style="{StaticResource RuDropdownButtonStyle}" Visibility="Collapsed"
                                                 Click="OnModelFallbackEffortClick">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                <TextBlock x:Name="FourthFallbackEffortText" Text="Default"
+                                                <TextBlock x:Name="FourthFallbackEffortText" Text="{Binding Source={StaticResource Loc}, Path=S_808d7dca}"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 <FontIcon Grid.Column="1" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize9}"
                                                           VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
@@ -579,8 +579,8 @@
                                                 VerticalAlignment="Center" CornerRadius="{StaticResource AppControlCornerRadius}"
                                                 Style="{StaticResource RuToolbarButtonStyle}"
                                                 Visibility="Collapsed" Click="OnModelFallbackRemoveClick"
-                                                AutomationProperties.Name="Remove fourth fallback"
-                                                ToolTipService.ToolTip="Remove">
+                                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_3fee3575}"
+                                                ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_e963907d}">
                                             <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}"
                                                       Foreground="{StaticResource RuMutedBrush}" />
                                         </Button>
@@ -604,21 +604,21 @@
                         <StackPanel Spacing="12">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="AutoCompactLabel" Text="Auto-compact" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="When the conversation context reaches this size, Ru summarizes older turns. Automatic is 80% of the model's context window. Applies when a run starts or resumes."
+                                    <TextBlock x:Name="AutoCompactLabel" Text="{Binding Source={StaticResource Loc}, Path=S_33f115bb}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_d025fd8b}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="AutoCompactModeBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
                                           SelectionChanged="OnAutoCompactModeChanged"
                                           AutomationProperties.LabeledBy="{Binding ElementName=AutoCompactLabel}">
-                                    <ComboBoxItem Content="Automatic" Tag="automatic" />
-                                    <ComboBoxItem Content="At a token count" Tag="custom" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_ac9041e7}" Tag="automatic" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_9757c584}" Tag="custom" />
                                 </ComboBox>
                             </Grid>
                             <Grid x:Name="AutoCompactTokensRow" Tag="SettingsRow" ColumnDefinitions="*,Auto" Visibility="Collapsed">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="AutoCompactTokensLabel" Text="Compact at (tokens)" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="From 32,000 tokens. A model with a smaller window still compacts at 80% of it."
+                                    <TextBlock x:Name="AutoCompactTokensLabel" Text="{Binding Source={StaticResource Loc}, Path=S_fcfb9042}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_f3f08938}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <NumberBox x:Name="AutoCompactTokensBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
@@ -631,21 +631,21 @@
                                  of the subagent's budget, so they default to Automatic. -->
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="SubagentAutoCompactLabel" Text="Subagents" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Set apart from the main agent. Each compaction uses one step of the subagent's budget."
+                                    <TextBlock x:Name="SubagentAutoCompactLabel" Text="{Binding Source={StaticResource Loc}, Path=S_c44b69d3}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_6677257a}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="SubagentAutoCompactModeBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
                                           SelectionChanged="OnAutoCompactModeChanged"
                                           AutomationProperties.LabeledBy="{Binding ElementName=SubagentAutoCompactLabel}">
-                                    <ComboBoxItem Content="Automatic" Tag="automatic" />
-                                    <ComboBoxItem Content="At a token count" Tag="custom" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_ac9041e7}" Tag="automatic" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_9757c584}" Tag="custom" />
                                 </ComboBox>
                             </Grid>
                             <Grid x:Name="SubagentAutoCompactTokensRow" Tag="SettingsRow" ColumnDefinitions="*,Auto" Visibility="Collapsed">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="SubagentAutoCompactTokensLabel" Text="Subagents compact at (tokens)" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="From 32,000 tokens. A model with a smaller window still compacts at 80% of it."
+                                    <TextBlock x:Name="SubagentAutoCompactTokensLabel" Text="{Binding Source={StaticResource Loc}, Path=S_73ca4da7}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_f3f08938}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <NumberBox x:Name="SubagentAutoCompactTokensBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
@@ -662,54 +662,54 @@
                     <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <StackPanel Spacing="2">
-                                <TextBlock Text="Notifications" Style="{StaticResource SettingLabelStyle}" />
-                                <TextBlock Text="Only while Ru is minimized or another window is in front. Notifications show the session title, never your prompts or Ru's questions."
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_753a22b2}" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_3fad9736}"
                                            Style="{StaticResource SettingDescStyle}" />
                             </StackPanel>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="When a run finishes" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Including when it stops on an error. Stopping it yourself never notifies." Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_c6605935}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_cd01516d}" Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ToggleSwitch x:Name="NotifyFinishedToggle" Grid.Column="1" VerticalAlignment="Center"
                                               OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
-                                              AutomationProperties.Name="Notify when a run finishes" />
+                                              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_96694004}" />
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="When Ru needs you" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="An approval to give or a question to answer." Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_898c8f42}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_14e75348}" Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ToggleSwitch x:Name="NotifyAttentionToggle" Grid.Column="1" VerticalAlignment="Center"
                                               OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
-                                              AutomationProperties.Name="Notify when Ru needs approval or an answer" />
+                                              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_95ab0e73}" />
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Flash the taskbar button" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Ru's taskbar button flashes until you switch to it." Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_5529e078}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_4a85b28f}" Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ToggleSwitch x:Name="NotifyFlashToggle" Grid.Column="1" VerticalAlignment="Center"
                                               OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
-                                              AutomationProperties.Name="Flash the taskbar button" />
+                                              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_5529e078}" />
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Play a sound" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="The Windows notification sound." Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_00518a8d}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_024544f1}" Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ToggleSwitch x:Name="NotifySoundToggle" Grid.Column="1" VerticalAlignment="Center"
                                               OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
-                                              AutomationProperties.Name="Play a sound" />
+                                              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_00518a8d}" />
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="40">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Windows notifications" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="A banner in the corner; click it to open the session. Turning this on registers Ru with Windows notifications for your account." Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_4d5c9804}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_4d74a120}" Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ToggleSwitch x:Name="NotifyToastToggle" Grid.Column="1" VerticalAlignment="Center"
                                               OnContent="" OffContent="" MinWidth="0" Toggled="OnNotificationToggled"
-                                              AutomationProperties.Name="Show Windows notifications" />
+                                              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_19dd2712}" />
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -730,14 +730,15 @@
                     <Border Style="{StaticResource FluentCardStyle}">
                         <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock Text="Language · Ngôn ngữ" Style="{StaticResource SettingLabelStyle}" />
-                                <TextBlock Text="Interface language for the sidebar and navigation; applied immediately" Style="{StaticResource SettingDescStyle}" />
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_e050e30a}" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_b499e7f6}" Style="{StaticResource SettingDescStyle}" />
                             </StackPanel>
                             <ComboBox x:Name="AppearanceLanguageBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
                                       SelectionChanged="OnAppearanceLanguageChanged"
-                                      AutomationProperties.Name="Interface language">
-                                <ComboBoxItem Content="English" Tag="en-US" />
-                                <ComboBoxItem Content="Tiếng Việt" Tag="vi-VN" />
+                                      AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9407e9ca}">
+                                <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_649df08a}" Tag="en-US" />
+                                <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_4993440c}" Tag="vi-VN" />
+                                <ComboBoxItem Content="简体中文" Tag="zh-CN" />
                             </ComboBox>
                         </Grid>
                     </Border>
@@ -746,8 +747,8 @@
                         <StackPanel Spacing="16">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Appearance" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Light, Dark or Nebula (a moving night sky)" Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_41def7a0}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_b27965bc}" Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <Border x:Name="ThemeChoice" Grid.Column="1"
                                         VerticalAlignment="Center"
@@ -756,7 +757,7 @@
                                         BorderBrush="{StaticResource RuHairlineBrush}"
                                         BorderThickness="1"
                                         CornerRadius="{StaticResource AppControlCornerRadius}"
-                                        AutomationProperties.Name="Appearance theme">
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_6f63cacc}">
                                     <Grid x:Name="ThemeTrack">
                                         <Border x:Name="ThemeThumb"
                                                 HorizontalAlignment="Left"
@@ -787,18 +788,18 @@
                                             <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="Transparent" />
                                             <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="{ThemeResource RuInkColor}" />
                                         </StackPanel.Resources>
-                                        <ToggleButton x:Name="ThemeLightOption" Content="Light" Tag="light"
+                                        <ToggleButton x:Name="ThemeLightOption" Content="{Binding Source={StaticResource Loc}, Path=S_a36ef8ab}" Tag="light"
                                                       Style="{StaticResource ThemeSegment}"
                                                       Click="OnThemeOptionClick"
-                                                      AutomationProperties.Name="Light theme" />
-                                        <ToggleButton x:Name="ThemeDarkOption" Content="Dark" Tag="dark"
+                                                      AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9e5ba0f0}" />
+                                        <ToggleButton x:Name="ThemeDarkOption" Content="{Binding Source={StaticResource Loc}, Path=S_ae1ef014}" Tag="dark"
                                                       Style="{StaticResource ThemeSegment}"
                                                       Click="OnThemeOptionClick"
-                                                      AutomationProperties.Name="Dark theme" />
-                                        <ToggleButton x:Name="ThemeNebulaOption" Content="Nebula" Tag="nebula"
+                                                      AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d51c5960}" />
+                                        <ToggleButton x:Name="ThemeNebulaOption" Content="{Binding Source={StaticResource Loc}, Path=S_a796e9cb}" Tag="nebula"
                                                       Style="{StaticResource ThemeSegment}"
                                                       Click="OnThemeOptionClick"
-                                                      AutomationProperties.Name="Nebula theme" />
+                                                      AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9398fcc3}" />
                                     </StackPanel></Grid>
                                 </Border>
                             </Grid>
@@ -813,8 +814,8 @@
                   <Border Style="{StaticResource FluentCardStyle}">
                       <StackPanel Spacing="12">
                           <StackPanel Spacing="2">
-                              <TextBlock Text="Message text size" Style="{StaticResource SettingLabelStyle}" />
-                              <TextBlock Text="Conversation text size, used for replies and agent activity alike"
+                              <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_67448e88}" Style="{StaticResource SettingLabelStyle}" />
+                              <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_11fe1fae}"
                                          Style="{StaticResource SettingDescStyle}" />
                           </StackPanel>
                           <!-- Four equal columns: the specimens stretch the full
@@ -825,7 +826,7 @@
                           <!-- The four "Aa" specimens differ by a pixel each; a full line
                             at the chosen size makes the difference readable. -->
                           <TextBlock x:Name="TranscriptSizePreview"
-                                     Text="The quick brown fox reads the file, runs the tests and explains what changed."
+                                     Text="{Binding Source={StaticResource Loc}, Path=S_27bb78c0}"
                                      FontFamily="{StaticResource RuUiFontFamily}"
                                      Foreground="{StaticResource RuMutedBrush}"
                                      TextWrapping="Wrap"
@@ -837,18 +838,18 @@
                         <StackPanel Spacing="12">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Background" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_64dd60fe}" Style="{StaticResource SettingLabelStyle}" />
                                     <TextBlock x:Name="AppearanceBackgroundStatus"
-                                               Text="A picture or a muted, looping video behind the whole window"
+                                               Text="{Binding Source={StaticResource Loc}, Path=S_bac3aa7a}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Button x:Name="AppearanceChooseBackgroundButton" Content="Choose image or video"
+                                    <Button x:Name="AppearanceChooseBackgroundButton" Content="{Binding Source={StaticResource Loc}, Path=S_49b02c55}"
                                             Click="OnAppearanceChooseBackgroundClick"
-                                            AutomationProperties.Name="Choose a background image or video" />
-                                    <Button x:Name="AppearanceRemoveBackgroundButton" Content="Remove"
+                                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_7fd73e9b}" />
+                                    <Button x:Name="AppearanceRemoveBackgroundButton" Content="{Binding Source={StaticResource Loc}, Path=S_e963907d}"
                                             Click="OnAppearanceRemoveBackgroundClick"
-                                            AutomationProperties.Name="Remove the background" />
+                                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_ca1d1613}" />
                                 </StackPanel>
                             </Grid>
                             <TextBlock x:Name="AppearanceBackgroundError" Visibility="Collapsed" TextWrapping="Wrap"
@@ -856,22 +857,22 @@
                                        AutomationProperties.LiveSetting="Assertive" />
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="AppearanceFitLabel" Text="Fit" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="How the background fills the window" Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock x:Name="AppearanceFitLabel" Text="{Binding Source={StaticResource Loc}, Path=S_dab564d8}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_86265bf5}" Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="AppearanceFitBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
                                           SelectionChanged="OnAppearanceFitChanged"
                                           AutomationProperties.LabeledBy="{Binding ElementName=AppearanceFitLabel}">
-                                    <ComboBoxItem Content="Fill" Tag="Fill" />
-                                    <ComboBoxItem Content="Fit" Tag="Fit" />
-                                    <ComboBoxItem Content="Stretch" Tag="Stretch" />
-                                    <ComboBoxItem Content="Center" Tag="Center" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_7adb6736}" Tag="Fill" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_dab564d8}" Tag="Fit" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_b148ed24}" Tag="Stretch" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_a2391118}" Tag="Center" />
                                 </ComboBox>
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="AppearanceOpacityLabel" Text="Panel opacity" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="How much of the theme covers the background, including the message box and side panels. Higher reads more easily."
+                                    <TextBlock x:Name="AppearanceOpacityLabel" Text="{Binding Source={StaticResource Loc}, Path=S_e2eed655}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_e3d509db}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <Slider x:Name="AppearanceOpacitySlider" Grid.Column="1" Width="200" VerticalAlignment="Center"
@@ -885,26 +886,26 @@
                     <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <StackPanel Spacing="2">
-                                <TextBlock x:Name="AppearancePresetsTitle" Text="Presets" Style="{StaticResource SettingLabelStyle}" />
-                                <TextBlock Text="Switch between whole looks: colors, fonts, text size, corners and layout. Your background stays as it is."
+                                <TextBlock x:Name="AppearancePresetsTitle" Text="{Binding Source={StaticResource Loc}, Path=S_e709e76f}" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_ae147045}"
                                            Style="{StaticResource SettingDescStyle}" />
                             </StackPanel>
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                                 <ComboBox x:Name="AppearancePresetBox" HorizontalAlignment="Stretch"
-                                          PlaceholderText="Choose a preset"
+                                          PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_1a9b8928}"
                                           SelectionChanged="OnAppearancePresetSelectionChanged"
                                           AutomationProperties.LabeledBy="{Binding ElementName=AppearancePresetsTitle}" />
-                                <Button x:Name="AppearancePresetApplyButton" Grid.Column="1" Content="Apply" IsEnabled="False"
-                                        Click="OnAppearancePresetApplyClick" AutomationProperties.Name="Apply the chosen preset" />
-                                <Button x:Name="AppearancePresetDeleteButton" Grid.Column="2" Content="Delete" IsEnabled="False"
-                                        Click="OnAppearancePresetDeleteClick" AutomationProperties.Name="Delete the chosen preset" />
+                                <Button x:Name="AppearancePresetApplyButton" Grid.Column="1" Content="{Binding Source={StaticResource Loc}, Path=S_cfea419c}" IsEnabled="False"
+                                        Click="OnAppearancePresetApplyClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d1299ac5}" />
+                                <Button x:Name="AppearancePresetDeleteButton" Grid.Column="2" Content="{Binding Source={StaticResource Loc}, Path=S_f6fdbe48}" IsEnabled="False"
+                                        Click="OnAppearancePresetDeleteClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_15b0b929}" />
                             </Grid>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <TextBox x:Name="AppearancePresetNameBox" PlaceholderText="Name for the current look" MaxLength="40"
+                                <TextBox x:Name="AppearancePresetNameBox" PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_6906e1b0}" MaxLength="40"
                                          IsSpellCheckEnabled="False"
-                                         AutomationProperties.Name="Preset name" />
-                                <Button Grid.Column="1" Content="Save current look" Click="OnAppearancePresetSaveClick"
-                                        AutomationProperties.Name="Save the current look as a preset" />
+                                         AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_eb39e1d7}" />
+                                <Button Grid.Column="1" Content="{Binding Source={StaticResource Loc}, Path=S_0225b676}" Click="OnAppearancePresetSaveClick"
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_1e2e1f10}" />
                             </Grid>
                             <TextBlock x:Name="AppearancePresetStatus" Visibility="Collapsed" TextWrapping="Wrap"
                                        Style="{StaticResource SettingDescStyle}" />
@@ -915,13 +916,13 @@
                         <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="AppearanceColorsTitle" Text="Colors" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Override the current theme's colors. Text is kept readable against the backgrounds you pick."
+                                    <TextBlock x:Name="AppearanceColorsTitle" Text="{Binding Source={StaticResource Loc}, Path=S_88d5e4ca}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_e82f396d}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
-                                <Button Grid.Column="1" Content="Use theme colors" VerticalAlignment="Center"
+                                <Button Grid.Column="1" Content="{Binding Source={StaticResource Loc}, Path=S_10a5c770}" VerticalAlignment="Center"
                                         Click="OnAppearanceResetColorsClick"
-                                        AutomationProperties.Name="Use the theme's own colors" />
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d653c028}" />
                             </Grid>
                             <Grid x:Name="AppearanceColorRows" ColumnDefinitions="*,*" ColumnSpacing="16" RowSpacing="8" />
                         </StackPanel>
@@ -931,12 +932,12 @@
                         <StackPanel Spacing="12">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="AppearanceUiFontLabel" Text="Interface font" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Any installed font family. Takes effect the next time Ru starts."
+                                    <TextBlock x:Name="AppearanceUiFontLabel" Text="{Binding Source={StaticResource Loc}, Path=S_30c49d75}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_45db2664}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="AppearanceUiFontBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
-                                          IsEditable="True" PlaceholderText="Inter (default)"
+                                          IsEditable="True" PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_49198627}"
                                           TextBoxStyle="{StaticResource RuComboBoxTextBoxStyle}"
                                           TextSubmitted="OnAppearanceFontSubmitted"
                                           SelectionChanged="OnAppearanceFontSelectionChanged"
@@ -944,12 +945,12 @@
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="AppearanceCodeFontLabel" Text="Code font" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Used for code, paths and terminal output. Takes effect the next time Ru starts."
+                                    <TextBlock x:Name="AppearanceCodeFontLabel" Text="{Binding Source={StaticResource Loc}, Path=S_fd3f9657}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_e50de58e}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="AppearanceCodeFontBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
-                                          IsEditable="True" PlaceholderText="Cascadia Code (default)"
+                                          IsEditable="True" PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_2d90c963}"
                                           TextBoxStyle="{StaticResource RuComboBoxTextBoxStyle}"
                                           TextSubmitted="OnAppearanceFontSubmitted"
                                           SelectionChanged="OnAppearanceFontSelectionChanged"
@@ -957,58 +958,58 @@
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="AppearanceTextSizeLabel" Text="Text size" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Scales the text across the whole interface. Takes effect the next time Ru starts."
+                                    <TextBlock x:Name="AppearanceTextSizeLabel" Text="{Binding Source={StaticResource Loc}, Path=S_3cc6e124}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_ee5ddba6}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="AppearanceTextSizeBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
                                           SelectionChanged="OnAppearanceTextSizeChanged"
                                           AutomationProperties.LabeledBy="{Binding ElementName=AppearanceTextSizeLabel}">
-                                    <ComboBoxItem Content="Smaller (90%)" Tag="0.9" />
-                                    <ComboBoxItem Content="Default (100%)" Tag="1" />
-                                    <ComboBoxItem Content="Larger (110%)" Tag="1.1" />
-                                    <ComboBoxItem Content="Large (125%)" Tag="1.25" />
-                                    <ComboBoxItem Content="Largest (140%)" Tag="1.4" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_9b1bcb5e}" Tag="0.9" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_3b6133ed}" Tag="1" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_63e51f7c}" Tag="1.1" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_cff8e9a5}" Tag="1.25" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_56c15f10}" Tag="1.4" />
                                 </ComboBox>
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="AppearanceCornersLabel" Text="Corners" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Square, the default radii, or rounder. Takes effect the next time Ru starts."
+                                    <TextBlock x:Name="AppearanceCornersLabel" Text="{Binding Source={StaticResource Loc}, Path=S_f1fb1395}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_fa9c3b9b}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="AppearanceCornersBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
                                           SelectionChanged="OnAppearanceCornersChanged"
                                           AutomationProperties.LabeledBy="{Binding ElementName=AppearanceCornersLabel}">
-                                    <ComboBoxItem Content="Default" Tag="Default" />
-                                    <ComboBoxItem Content="Square" Tag="Square" />
-                                    <ComboBoxItem Content="Round" Tag="Round" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_808d7dca}" Tag="Default" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_82810cb9}" Tag="Square" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_ec7b5983}" Tag="Round" />
                                 </ComboBox>
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Message rail" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="The strip of ticks beside the conversation for jumping between messages."
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_6969b76a}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_7882ea35}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ToggleSwitch x:Name="AppearanceMessageRailToggle" Grid.Column="1" VerticalAlignment="Center"
                                               OnContent="" OffContent="" MinWidth="0" Toggled="OnAppearanceLayoutToggled"
-                                              AutomationProperties.Name="Show the message rail" />
+                                              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9f950d4f}" />
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="AppearanceSidebarLabel" Text="Sidebar position" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Which edge of the window the workspace sidebar sits on" Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock x:Name="AppearanceSidebarLabel" Text="{Binding Source={StaticResource Loc}, Path=S_2a37d4c7}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_d2553eb5}" Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="AppearanceSidebarBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
                                           SelectionChanged="OnAppearanceSidebarChanged"
                                           AutomationProperties.LabeledBy="{Binding ElementName=AppearanceSidebarLabel}">
-                                    <ComboBoxItem Content="Left" Tag="Left" />
-                                    <ComboBoxItem Content="Right" Tag="Right" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_8ae1c34b}" Tag="Left" />
+                                    <ComboBoxItem Content="{Binding Source={StaticResource Loc}, Path=S_954daa8b}" Tag="Right" />
                                 </ComboBox>
                             </Grid>
                             <TextBlock x:Name="AppearanceRestartNote" Visibility="Collapsed" TextWrapping="Wrap"
-                                       Text="Restart Ru to apply the new fonts or corners."
+                                       Text="{Binding Source={StaticResource Loc}, Path=S_c326cbc8}"
                                        Foreground="{StaticResource RuWarningBrush}" Style="{StaticResource SettingDescStyle}"
                                        AutomationProperties.LiveSetting="Polite" />
                         </StackPanel>
@@ -1018,23 +1019,23 @@
                         <StackPanel Spacing="12">
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Theme file" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Save your colors, fonts and layout to a file, or load one. The background stays on this PC."
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_9ea01c1b}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_203ff212}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Button Content="Export" Click="OnAppearanceExportClick" AutomationProperties.Name="Export theme file" />
-                                    <Button Content="Import" Click="OnAppearanceImportClick" AutomationProperties.Name="Import theme file" />
+                                    <Button Content="{Binding Source={StaticResource Loc}, Path=S_f3e4fadb}" Click="OnAppearanceExportClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_05661303}" />
+                                    <Button Content="{Binding Source={StaticResource Loc}, Path=S_d6fbc9d2}" Click="OnAppearanceImportClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_cce3cb59}" />
                                 </StackPanel>
                             </Grid>
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Reset appearance" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Back to the stock look: no background, theme colors, default fonts and layout. Also in the command palette."
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_f5546dd5}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_fbefe041}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
-                                <Button Grid.Column="1" Content="Reset" VerticalAlignment="Center"
-                                        Click="OnAppearanceResetClick" AutomationProperties.Name="Reset appearance" />
+                                <Button Grid.Column="1" Content="{Binding Source={StaticResource Loc}, Path=S_44c57abd}" VerticalAlignment="Center"
+                                        Click="OnAppearanceResetClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_f5546dd5}" />
                             </Grid>
                             <TextBlock x:Name="AppearanceFileStatus" Visibility="Collapsed" TextWrapping="Wrap"
                                        Style="{StaticResource SettingDescStyle}" AutomationProperties.LiveSetting="Polite" />
@@ -1061,10 +1062,10 @@
                                         Padding="16,8" CornerRadius="8"
                                         Style="{StaticResource RuPrimaryButtonStyle}"
                                         IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}"
-                                        AutomationProperties.Name="Add Provider">
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_eb3851b6}">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock x:Name="ProviderButtonLabel"
-                                                   Text="Add Provider"
+                                                   Text="{Binding Source={StaticResource Loc}, Path=S_eb3851b6}"
                                                    FontFamily="{StaticResource RuUiFontFamily}"
                                                    FontSize="{StaticResource RuFontSize13}"
                                                    FontWeight="Medium"
@@ -1094,8 +1095,8 @@
                                                               Margin="0,0,8,0" />
                                                     <TextBox x:Name="ProviderSearchBox"
                                                              Grid.Column="1"
-                                                             AutomationProperties.Name="Search providers"
-                                                             PlaceholderText="Search providers"
+                                                             AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_1a09b2d3}"
+                                                             PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_1a09b2d3}"
                                                              Text="{x:Bind ViewModel.ProviderFilter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                              FontFamily="{StaticResource RuUiFontFamily}"
                                                              FontSize="{StaticResource RuFontSize13}"
@@ -1212,14 +1213,14 @@
                                                                         <Ellipse Width="6" Height="6"
                                                                                  Fill="{StaticResource RuSuccessBrush}"
                                                                                  Visibility="{x:Bind KeyDotVisibility, Mode=OneWay}"
-                                                                                 AutomationProperties.Name="Key stored" />
+                                                                                 AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_5626ee24}" />
                                                                     </StackPanel>
                                                                 </Grid>
                                                             </DataTemplate>
                                                         </ListView.ItemTemplate>
                                                     </ListView>
                                                      <TextBlock x:Name="ProviderNoMatchText"
-                                                               Text="No provider matches"
+                                                               Text="{Binding Source={StaticResource Loc}, Path=S_b6d8ef42}"
                                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                                FontSize="{StaticResource RuFontSize12}"
                                                                Foreground="{StaticResource RuMutedBrush}"
@@ -1230,30 +1231,30 @@
                                         </Flyout>
                                     </Button.Flyout>
                                 </Button>
-                            <Button x:Name="AddCustomProviderButton" Content="Add custom model API" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}"
+                            <Button x:Name="AddCustomProviderButton" Content="{Binding Source={StaticResource Loc}, Path=S_aaff4cec}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}"
                                     Command="{x:Bind ViewModel.AddCustomProviderCommand}"
                                     IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}"
                                     MinHeight="36" Padding="16,8" CornerRadius="8"
-                                    AutomationProperties.Name="Add custom model API" />
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_aaff4cec}" />
                         </StackPanel>
                         <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-                                     AutomationProperties.Name="Loading providers" />
+                                     AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_15768be7}" />
                         <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.HasProviderOverviewMessage, Mode=OneWay}">
                             <TextBlock Text="{x:Bind ViewModel.ProviderOverviewMessage, Mode=OneWay}"
                                        Style="{StaticResource SettingDescStyle}"
                                        AutomationProperties.LiveSetting="Polite" />
-                            <Button Content="Retry" Command="{x:Bind ViewModel.ReloadProvidersCommand}"
+                            <Button Content="{Binding Source={StaticResource Loc}, Path=S_9f5cd8a2}" Command="{x:Bind ViewModel.ReloadProvidersCommand}"
                                     IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}"
                                     Style="{StaticResource RuToolbarButtonStyle}" />
                         </StackPanel>
                         <StackPanel Spacing="12">
-                            <TextBlock Text="Your providers" Style="{StaticResource SettingLabelStyle}" />
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_c285b0f5}" Style="{StaticResource SettingLabelStyle}" />
                             <Border x:Name="ProvidersEmptyState" Padding="20" BorderThickness="1"
                                     BorderBrush="{StaticResource RuHairlineBrush}" CornerRadius="12"
                                     Visibility="{x:Bind ViewModel.HasNoConfiguredProviders, Mode=OneWay}">
                                 <StackPanel Spacing="6">
-                                    <TextBlock Text="No providers added yet" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Add a provider to connect its models, or a custom model API for a self-hosted server or relay."
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_5394b078}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_fe31938d}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                             </Border>
@@ -1272,13 +1273,13 @@
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                                     <Border Padding="5,1" CornerRadius="3" BorderThickness="1"
                                                             BorderBrush="{StaticResource RuHairlineBrush}" Visibility="{x:Bind IsCustom}">
-                                                        <TextBlock Text="Custom" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
+                                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_081ae3fd}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
                                                     </Border>
                                                     <TextBlock Text="{x:Bind Status}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}"
                                                                VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </StackPanel>
-                                            <Button Grid.Column="1" Content="Edit" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}" Tag="{x:Bind Choice}" Click="OnEditProviderClick"
+                                            <Button Grid.Column="1" Content="{Binding Source={StaticResource Loc}, Path=S_5301648d}" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}" Tag="{x:Bind Choice}" Click="OnEditProviderClick"
                                                     Padding="12,5" CornerRadius="6" VerticalAlignment="Center"
                                                     AutomationProperties.Name="{x:Bind EditAutomationName}" />
                                         </Grid>
@@ -1288,39 +1289,39 @@
                         </StackPanel>
                         <!-- ChatGPT plan (ADR 0060): a browser sign-in instead of an API key. -->
                         <StackPanel x:Name="ChatGptPlanCard" Spacing="12">
-                            <TextBlock Text="ChatGPT plan" Style="{StaticResource SettingLabelStyle}" />
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_62cd1b05}" Style="{StaticResource SettingLabelStyle}" />
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Padding="16,14"
                                   Background="{StaticResource RuCanvasBrush}" CornerRadius="12">
                                 <StackPanel Spacing="5" VerticalAlignment="Center">
                                     <TextBlock Text="{x:Bind ViewModel.ChatGptPlanStatus, Mode=OneWay}"
                                                FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize13}"
                                                Foreground="{StaticResource RuInkBrush}" TextWrapping="Wrap" />
-                                    <HyperlinkButton Content="Manage usage" Style="{StaticResource RuLinkStyle}" Padding="0"
+                                    <HyperlinkButton Content="{Binding Source={StaticResource Loc}, Path=S_a8b940ad}" Style="{StaticResource RuLinkStyle}" Padding="0"
                                                      NavigateUri="{x:Bind ViewModel.ChatGptManageUsageUrl}"
                                                      Visibility="{x:Bind ViewModel.IsChatGptSignedIn, Mode=OneWay}"
-                                                     AutomationProperties.Name="Manage ChatGPT plan usage" />
+                                                     AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_6817a865}" />
                                     <TextBlock Text="{x:Bind ViewModel.ChatGptPlanMessage, Mode=OneWay}"
                                                Style="{StaticResource SettingDescStyle}" TextWrapping="Wrap"
                                                Visibility="{x:Bind ViewModel.HasChatGptPlanMessage, Mode=OneWay}"
                                                AutomationProperties.LiveSetting="Polite" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Button x:Name="ChatGptSignInButton" Content="Continue with ChatGPT"
+                                    <Button x:Name="ChatGptSignInButton" Content="{Binding Source={StaticResource Loc}, Path=S_488cd0ea}"
                                             Style="{StaticResource RuPrimaryButtonStyle}"
                                             MinHeight="36" Padding="16,8" CornerRadius="8"
                                             Command="{x:Bind ViewModel.SignInWithChatGptCommand}"
                                             IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}"
                                             Visibility="{x:Bind ViewModel.IsChatGptSignedOut, Mode=OneWay}"
-                                            AutomationProperties.Name="Continue with ChatGPT" />
-                                    <Button Content="Cancel" Padding="12,5" CornerRadius="6"
+                                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_488cd0ea}" />
+                                    <Button Content="{Binding Source={StaticResource Loc}, Path=S_77dfd213}" Padding="12,5" CornerRadius="6"
                                             Command="{x:Bind ViewModel.CancelChatGptSignInCommand}"
                                             Visibility="{x:Bind ViewModel.IsChatGptSigningIn, Mode=OneWay}"
-                                            AutomationProperties.Name="Cancel ChatGPT sign-in" />
-                                    <Button Content="Sign out" Padding="12,5" CornerRadius="6"
+                                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9e8be7c1}" />
+                                    <Button Content="{Binding Source={StaticResource Loc}, Path=S_dc1649a1}" Padding="12,5" CornerRadius="6"
                                             Command="{x:Bind ViewModel.SignOutOfChatGptCommand}"
                                             IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}"
                                             Visibility="{x:Bind ViewModel.IsChatGptSignedIn, Mode=OneWay}"
-                                            AutomationProperties.Name="Sign out of ChatGPT" />
+                                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_ef81a7ee}" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
@@ -1329,10 +1330,10 @@
                         <StackPanel x:Name="LocalModelsCard" Spacing="12"
                                     Visibility="{x:Bind ViewModel.HasLocalServers, Mode=OneWay}">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Text="Local models" Style="{StaticResource SettingLabelStyle}" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Content="Check again" Style="{StaticResource RuToolbarButtonStyle}"
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_91ab7464}" Style="{StaticResource SettingLabelStyle}" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Content="{Binding Source={StaticResource Loc}, Path=S_e185048c}" Style="{StaticResource RuToolbarButtonStyle}"
                                         Command="{x:Bind ViewModel.DetectLocalModelsCommand}"
-                                        AutomationProperties.Name="Check local models again" />
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_3cd8d80f}" />
                             </Grid>
                             <ItemsControl ItemsSource="{x:Bind ViewModel.LocalServerRows}"
                                           IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}">
@@ -1366,7 +1367,7 @@
                              key is saved, OpenRouter is listed above like any provider and this card goes. -->
                         <StackPanel x:Name="OpenRouterCard" Spacing="12"
                                     Visibility="{x:Bind ViewModel.IsOpenRouterCardVisible, Mode=OneWay}">
-                            <TextBlock Text="Free models with OpenRouter" Style="{StaticResource SettingLabelStyle}" />
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_0a8ca93d}" Style="{StaticResource SettingLabelStyle}" />
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Padding="16,14"
                                   Background="{StaticResource RuCanvasBrush}" CornerRadius="12">
                                 <StackPanel Spacing="5" VerticalAlignment="Center">
@@ -1379,21 +1380,21 @@
                                                AutomationProperties.LiveSetting="Polite" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Button x:Name="OpenRouterSignInButton" Content="Sign in with OpenRouter"
+                                    <Button x:Name="OpenRouterSignInButton" Content="{Binding Source={StaticResource Loc}, Path=S_7fa927df}"
                                             Style="{StaticResource RuPrimaryButtonStyle}"
                                             MinHeight="36" Padding="16,8" CornerRadius="8"
                                             Command="{x:Bind ViewModel.SignInWithOpenRouterCommand}"
                                             IsEnabled="{x:Bind ViewModel.IsProviderManagementEnabled, Mode=OneWay}"
                                             Visibility="{x:Bind ViewModel.IsOpenRouterSignInVisible, Mode=OneWay}"
-                                            AutomationProperties.Name="Sign in with OpenRouter" />
-                                    <Button Content="Cancel" Padding="12,5" CornerRadius="6"
+                                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_7fa927df}" />
+                                    <Button Content="{Binding Source={StaticResource Loc}, Path=S_77dfd213}" Padding="12,5" CornerRadius="6"
                                             Command="{x:Bind ViewModel.CancelOpenRouterSignInCommand}"
                                             Visibility="{x:Bind ViewModel.IsOpenRouterSigningIn, Mode=OneWay}"
-                                            AutomationProperties.Name="Cancel OpenRouter sign-in" />
+                                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_8d9a4ffb}" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
-                        <TextBlock Text="Keys stay in Windows Credential Manager. Choose a model from the chat composer after connecting."
+                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_ad419c47}"
                                    Style="{StaticResource SettingDescStyle}" />
                     </StackPanel>
                     <ContentControl x:Name="ProviderEditor"
@@ -1402,9 +1403,9 @@
                                     Visibility="{x:Bind ViewModel.IsProviderEditorOpen, Mode=OneWay}">
                         <StackPanel Spacing="24">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                            <Button x:Name="ProviderBackButton" Content="Back" Command="{x:Bind ViewModel.ReturnToProvidersCommand}"
+                            <Button x:Name="ProviderBackButton" Content="{Binding Source={StaticResource Loc}, Path=S_b52b36b7}" Command="{x:Bind ViewModel.ReturnToProvidersCommand}"
                                     IsEnabled="{x:Bind ViewModel.IsProviderNavigationEnabled, Mode=OneWay}"
-                                    Style="{StaticResource RuToolbarButtonStyle}" AutomationProperties.Name="Back to providers" />
+                                    Style="{StaticResource RuToolbarButtonStyle}" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_514f2b74}" />
                             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ProviderButtonText, Mode=OneWay}" FontFamily="{StaticResource RuUiFontFamily}"
                                        FontSize="{StaticResource RuFontSize18}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -1412,9 +1413,9 @@
                         <Border Style="{StaticResource FluentCardStyle}">
                             <StackPanel Spacing="16">
                             <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsSavedProviderKeyVisible, Mode=OneWay}">
-                                <TextBlock Text="This existing provider configuration is preserved. To enter a new key, use Add Provider and choose it from the catalog."
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_3e192f35}"
                                            Style="{StaticResource SettingDescStyle}" />
-                                <Button Content="Remove saved key" Command="{x:Bind ViewModel.SignOutCommand}"
+                                <Button Content="{Binding Source={StaticResource Loc}, Path=S_303fdfff}" Command="{x:Bind ViewModel.SignOutCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsSignOutEnabled, Mode=OneWay}" />
                             </StackPanel>
                             <!-- Provider API key row: the key comes before the test. -->
@@ -1422,7 +1423,7 @@
                                 <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                         <TextBlock x:Name="ModelsDevApiKeyLabel" Text="{x:Bind ViewModel.ModelsDevKeyLabel, Mode=OneWay}" Style="{StaticResource SettingLabelStyle}" />
-                                        <TextBlock Text="Stored in Windows Credential Manager; saving is automatic." Style="{StaticResource SettingDescStyle}" />
+                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_b333f3e6}" Style="{StaticResource SettingDescStyle}" />
                                         <TextBlock x:Name="ModelsDevKeyStatus"
                                                    Text="{x:Bind ViewModel.ModelsDevKeyStatus, Mode=OneWay}"
                                                    FontFamily="{StaticResource RuUiFontFamily}"
@@ -1434,9 +1435,9 @@
                                         <TextBox x:Name="CloudflareAccountIdBox"
                                                  AutomationProperties.LabeledBy="{Binding ElementName=ModelsDevApiKeyLabel}"
                                                  Text="{x:Bind ViewModel.CloudflareAccountId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                 PlaceholderText="Account ID"
+                                                 PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_c5e0db28}"
                                                  IsSpellCheckEnabled="False"
-                                                 ToolTipService.ToolTip="Cloudflare dashboard → Account ID (Workers AI)."
+                                                 ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_923266e0}"
                                                  Width="150"
                                                  Height="36"
                                                  CornerRadius="{StaticResource AppControlCornerRadius}"
@@ -1450,12 +1451,12 @@
                                                      CornerRadius="{StaticResource AppControlCornerRadius}"
                                                      PasswordRevealMode="Hidden" />
                                         <Button x:Name="ModelsDevSignOutButton"
-                                                Content="Sign out"
+                                                Content="{Binding Source={StaticResource Loc}, Path=S_dc1649a1}"
                                                 Command="{x:Bind ViewModel.SignOutCommand}"
                                                 Height="36"
                                                 MinWidth="96"
                                                 Visibility="{x:Bind ViewModel.IsModelsDevSignOutVisible, Mode=OneWay}"
-                                                AutomationProperties.Name="Sign out of the active provider"
+                                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_fe2dfc6e}"
                                                 CornerRadius="{StaticResource AppControlCornerRadius}" />
                                     </StackPanel>
                                 </Grid>
@@ -1465,8 +1466,8 @@
                             <StackPanel x:Name="CustomEndpointRow" Spacing="16" Visibility="{x:Bind ViewModel.IsCustomProviderVisible, Mode=OneWay}">
                                 <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                        <TextBlock x:Name="CustomServerUrlLabel" Text="Custom Server URL" Style="{StaticResource SettingLabelStyle}" />
-                                        <TextBlock Text="OpenAI-compatible endpoint URL" Style="{StaticResource SettingDescStyle}" />
+                                        <TextBlock x:Name="CustomServerUrlLabel" Text="{Binding Source={StaticResource Loc}, Path=S_9071c00b}" Style="{StaticResource SettingLabelStyle}" />
+                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_7ed9f92a}" Style="{StaticResource SettingDescStyle}" />
                                     </StackPanel>
                                     <TextBox x:Name="CustomEndpointUrlBox"
                                              Grid.Column="1"
@@ -1484,8 +1485,8 @@
                             <StackPanel x:Name="CustomApiKeyRow" Spacing="16" Visibility="{x:Bind ViewModel.IsCustomProviderVisible, Mode=OneWay}">
                                 <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                        <TextBlock x:Name="CustomApiKeyLabel" Text="Custom API Key" Style="{StaticResource SettingLabelStyle}" />
-                                        <TextBlock Text="Checked with the server, then stored in Windows Credential Manager." Style="{StaticResource SettingDescStyle}" />
+                                        <TextBlock x:Name="CustomApiKeyLabel" Text="{Binding Source={StaticResource Loc}, Path=S_8d0ece13}" Style="{StaticResource SettingLabelStyle}" />
+                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_ec84b1df}" Style="{StaticResource SettingDescStyle}" />
                                         <TextBlock x:Name="CustomKeyStatus"
                                                    Text="{x:Bind ViewModel.CustomKeyStatus, Mode=OneWay}"
                                                    FontFamily="{StaticResource RuUiFontFamily}"
@@ -1505,7 +1506,7 @@
                                                      PasswordRevealMode="Hidden" />
                                         <Button x:Name="CustomSignOutButton"
                                                 Visibility="{x:Bind ViewModel.IsCustomSignOutVisible, Mode=OneWay}"
-                                                Content="Remove key"
+                                                Content="{Binding Source={StaticResource Loc}, Path=S_582d9a78}"
                                                 Command="{x:Bind ViewModel.RemoveProviderCommand}"
                                                 CommandParameter="custom"
                                                 Height="36"
@@ -1522,7 +1523,7 @@
                             -->
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Connection" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_6512ee15}" Style="{StaticResource SettingLabelStyle}" />
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                                         <FontIcon x:Name="ProviderTestStatusIcon"
                                                   Glyph="{x:Bind ToneGlyph(ViewModel.ProviderTestTone), Mode=OneWay}"
@@ -1543,21 +1544,21 @@
                                         Grid.Column="1"
                                         Width="260"
                                         MinHeight="36"
-                                        Content="Test connection"
+                                        Content="{Binding Source={StaticResource Loc}, Path=S_ccf66f07}"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Style="{StaticResource RuPrimaryButtonStyle}"
-                                        AutomationProperties.Name="Test provider connection"
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_69318711}"
                                         Command="{x:Bind ViewModel.TestConnectionCommand}" />
                             </Grid>
 
-                            <TextBlock Text="Keys are stored in Windows Credential Manager and sent only to the provider you choose."
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_028c2f59}"
                                        Style="{StaticResource SettingDescStyle}"
                                        TextWrapping="Wrap" />
 
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="Changes save automatically. This provider will be used for new runs; choose its model in chat."
+                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_2e5bdafc}"
                                    Style="{StaticResource SettingDescStyle}" />
                         </StackPanel>
                     </ContentControl>
@@ -1576,12 +1577,12 @@
                     <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <StackPanel Spacing="2">
-                                <TextBlock Text="Permission preset" Style="{StaticResource SettingLabelStyle}" />
-                                <TextBlock Text="Applies to new turns. Full Access asks to confirm before the next one."
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_81a994c7}" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_20c55e52}"
                                            Style="{StaticResource SettingDescStyle}" />
                             </StackPanel>
                             <Grid x:Name="PresetChoice" ColumnDefinitions="*,*,*" ColumnSpacing="8"
-                                  AutomationProperties.Name="Permission preset">
+                                  AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_81a994c7}">
                                 <Grid.Resources>
                                     <Style x:Key="PresetCard" TargetType="ToggleButton">
                                         <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -1606,39 +1607,39 @@
                                 <ToggleButton x:Name="PresetPlanOption" Grid.Column="0" Tag="plan"
                                           Style="{StaticResource PresetCard}"
                                           Click="OnPresetOptionClick"
-                                          AutomationProperties.Name="Plan preset">
+                                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_7e640de9}">
                                 <StackPanel Spacing="4">
-                                    <TextBlock x:Name="PresetPlanText" Text="Plan"
+                                    <TextBlock x:Name="PresetPlanText" Text="{Binding Source={StaticResource Loc}, Path=S_ae2f98a0}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize13}" FontWeight="SemiBold"
                                                Foreground="{StaticResource RuInkBrush}" />
-                                    <TextBlock Text="Reads and web run automatically; edits and terminal are refused."
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_65918172}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                             </ToggleButton>
                                 <ToggleButton x:Name="PresetStandardOption" Grid.Column="1" Tag="standard"
                                           Style="{StaticResource PresetCard}"
                                           Click="OnPresetOptionClick"
-                                          AutomationProperties.Name="Standard preset">
+                                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_6c815888}">
                                 <StackPanel Spacing="4">
-                                    <TextBlock x:Name="PresetStandardText" Text="Standard"
+                                    <TextBlock x:Name="PresetStandardText" Text="{Binding Source={StaticResource Loc}, Path=S_2dfa6607}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize13}" FontWeight="SemiBold"
                                                Foreground="{StaticResource RuInkBrush}" />
-                                    <TextBlock Text="Workspace edits, terminal commands and external reads run automatically. External writes, external working directories and explicit rules ask."
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_48c27215}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                             </ToggleButton>
                                 <ToggleButton x:Name="PresetFullAccessOption" Grid.Column="2" Tag="full_access"
                                           Style="{StaticResource PresetCard}"
                                           Click="OnPresetOptionClick"
-                                          AutomationProperties.Name="Full Access preset">
+                                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_341b5a61}">
                                 <StackPanel Spacing="4">
-                                    <TextBlock x:Name="PresetFullAccessText" Text="Full Access"
+                                    <TextBlock x:Name="PresetFullAccessText" Text="{Binding Source={StaticResource Loc}, Path=S_b0b0baa3}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize13}" FontWeight="SemiBold"
                                                Foreground="{StaticResource RuInkBrush}" />
-                                    <TextBlock Text="Skips approval prompts; terminal runs as your Windows user."
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_249f9f3c}"
                                                Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                             </ToggleButton>
@@ -1648,7 +1649,7 @@
                                     BorderBrush="{StaticResource RuWarningBrush}"
                                     BorderThickness="1"
                                     CornerRadius="{StaticResource AppControlCornerRadius}">
-                                <TextBlock Text="Full Access skips approval prompts. Terminal commands run as your Windows user, with no filesystem or network confinement."
+                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_002b847f}"
                                            Style="{StaticResource SettingDescStyle}"
                                            Foreground="{StaticResource RuInkBrush}" />
                             </Border>
@@ -1659,23 +1660,23 @@
                         <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock Text="Remembered approvals" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Rules saved with Always allow on an approval card. Removing one makes Ru ask again."
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_7a96faf1}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_0518d9cc}"
                                                Style="{StaticResource SettingDescStyle}" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Button x:Name="RulesRefreshButton"
                                         Grid.Column="1"
-                                        Content="Refresh"
+                                        Content="{Binding Source={StaticResource Loc}, Path=S_56e3badc}"
                                         Click="OnRulesRefreshClick"
                                         VerticalAlignment="Top"
                                         Style="{StaticResource RuToolbarButtonStyle}"
-                                        AutomationProperties.Name="Refresh approval rules" />
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_320227b7}" />
                             </Grid>
                             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind Rules.IsLoading, Mode=OneWay}" />
                             <TextBlock Text="{x:Bind Rules.StatusText, Mode=OneWay}"
                                        Visibility="{x:Bind Rules.HasStatus, Mode=OneWay}"
                                        Style="{StaticResource SettingDescStyle}" TextWrapping="Wrap" />
-                            <TextBlock Text="No remembered rules. Choosing Always allow on an approval card adds one here."
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_052eb200}"
                                        Visibility="{x:Bind Rules.HasNoRules, Mode=OneWay}"
                                        Style="{StaticResource SettingDescStyle}" TextWrapping="Wrap" />
                             <ItemsControl x:Name="RulesList" ItemsSource="{x:Bind Rules.Rules}">
@@ -1715,12 +1716,12 @@
                                                            TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                             <Button Grid.Column="1"
-                                                    Content="Remove"
+                                                    Content="{Binding Source={StaticResource Loc}, Path=S_e963907d}"
                                                     VerticalAlignment="Center"
                                                     Click="OnRemoveRuleClick"
                                                     Tag="{x:Bind}"
                                                     Style="{StaticResource RuToolbarButtonStyle}"
-                                                    AutomationProperties.Name="Remove this rule" />
+                                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_558f30c2}" />
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -1747,15 +1748,15 @@
                 <StackPanel Spacing="16">
                     <!-- Plain text, no tile or badges: the name, what it is, and one line of facts. -->
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Ru Agent" FontSize="{StaticResource RuFontSize22}" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_5a66190b}" FontSize="{StaticResource RuFontSize22}" FontWeight="SemiBold"
                                    FontFamily="{StaticResource RuDisplayFontFamily}" Foreground="{StaticResource RuInkBrush}" />
-                        <TextBlock Text="Windows coding agent" Style="{StaticResource SettingDescStyle}" />
+                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_874d4b97}" Style="{StaticResource SettingDescStyle}" />
                         <TextBlock Style="{StaticResource SettingDescStyle}">
                             <Run x:Name="AboutVersionText" /><Run Text=" · " /><Run x:Name="AboutBuildText" /><Run Text=" · " /><Run x:Name="AboutPlatformText" /><Run Text=" · " /><Hyperlink NavigateUri="https://github.com/OniAntou/Ru-Agent">GitHub</Hyperlink>
                         </TextBlock>
                     </StackPanel>
 
-                    <TextBlock Text="Updates" Style="{StaticResource SidebarCategoryHeadingStyle}" Margin="0,8,0,0" />
+                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_c76d1807}" Style="{StaticResource SidebarCategoryHeadingStyle}" Margin="0,8,0,0" />
                     <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="12">
                             <!-- One row, one state: the headline names it and the buttons follow it. -->
@@ -1764,24 +1765,24 @@
                                     <TextBlock x:Name="UpdateHeadlineText" Style="{StaticResource SettingLabelStyle}"
                                                AutomationProperties.LiveSetting="Polite" />
                                     <TextBlock x:Name="UpdateStatusText" TextWrapping="Wrap" Style="{StaticResource SettingDescStyle}" />
-                                    <HyperlinkButton x:Name="UpdateNotesLink" Content="What's new" Style="{StaticResource RuLinkStyle}" Padding="0" Visibility="Collapsed"
-                                                     AutomationProperties.Name="What's new in this release" />
+                                    <HyperlinkButton x:Name="UpdateNotesLink" Content="{Binding Source={StaticResource Loc}, Path=S_4d8dc5fe}" Style="{StaticResource RuLinkStyle}" Padding="0" Visibility="Collapsed"
+                                                     AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_55684d42}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Button x:Name="CheckUpdatesButton" Content="Check for updates"
+                                    <Button x:Name="CheckUpdatesButton" Content="{Binding Source={StaticResource Loc}, Path=S_736b9062}"
                                             Style="{StaticResource RuToolbarButtonStyle}" Click="OnCheckUpdatesClick" />
-                                    <Button x:Name="InstallUpdateButton" Content="Install and restart" IsEnabled="False"
+                                    <Button x:Name="InstallUpdateButton" Content="{Binding Source={StaticResource Loc}, Path=S_47b18753}" IsEnabled="False"
                                             Visibility="Collapsed"
                                             Style="{StaticResource RuPrimaryButtonStyle}" Click="OnInstallUpdateClick" />
-                                    <Button x:Name="CancelUpdateButton" Content="Cancel" Visibility="Collapsed"
+                                    <Button x:Name="CancelUpdateButton" Content="{Binding Source={StaticResource Loc}, Path=S_77dfd213}" Visibility="Collapsed"
                                             Style="{StaticResource RuToolbarButtonStyle}" Click="OnCancelUpdateClick" />
                                 </StackPanel>
                             </Grid>
                             <ProgressBar x:Name="UpdateProgress" Minimum="0" Maximum="100" MinHeight="2" Visibility="Collapsed" />
                             <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                    <TextBlock x:Name="UpdateChannelLabel" Text="Release channel" Style="{StaticResource SettingLabelStyle}" />
-                                    <TextBlock Text="Preview includes early releases." Style="{StaticResource SettingDescStyle}" />
+                                    <TextBlock x:Name="UpdateChannelLabel" Text="{Binding Source={StaticResource Loc}, Path=S_e0656033}" Style="{StaticResource SettingLabelStyle}" />
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_5986c687}" Style="{StaticResource SettingDescStyle}" />
                                 </StackPanel>
                                 <Border x:Name="UpdateChannelChoice" Grid.Column="1"
                                         VerticalAlignment="Center"
@@ -1821,14 +1822,14 @@
                                                 <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="Transparent" />
                                                 <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="{ThemeResource RuInkColor}" />
                                             </StackPanel.Resources>
-                                            <ToggleButton x:Name="UpdateStableOption" Content="Stable" Tag="stable"
+                                            <ToggleButton x:Name="UpdateStableOption" Content="{Binding Source={StaticResource Loc}, Path=S_d96e5b2d}" Tag="stable"
                                                           Style="{StaticResource ChannelSegment}"
                                                           Click="OnUpdateChannelClick"
-                                                          AutomationProperties.Name="Stable release channel" />
-                                            <ToggleButton x:Name="UpdatePreviewOption" Content="Preview" Tag="preview"
+                                                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_e0f50d41}" />
+                                            <ToggleButton x:Name="UpdatePreviewOption" Content="{Binding Source={StaticResource Loc}, Path=S_f1fbb2b4}" Tag="preview"
                                                           Style="{StaticResource ChannelSegment}"
                                                           Click="OnUpdateChannelClick"
-                                                          AutomationProperties.Name="Preview release channel" />
+                                                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_eb3f0ede}" />
                                         </StackPanel>
                                     </Grid>
                                 </Border>

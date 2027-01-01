@@ -24,7 +24,7 @@
                 PointerExited="OnHeaderPointerExited"
                 GotFocus="OnHeaderGotFocus"
                 LostFocus="OnHeaderLostFocus"
-                AutomationProperties.Name="Toggle turn process">
+                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_317fb656}">
             <Button.Resources>
                 <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="Transparent" />
                 <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="Transparent" />

@@ -12,7 +12,7 @@
         <WebView2 x:Name="TerminalWebView"
                   HorizontalAlignment="Stretch"
                   VerticalAlignment="Stretch"
-                  AutomationProperties.Name="Interactive terminal" />
+                  AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_a0b76f34}" />
         <TextBlock x:Name="TerminalErrorText"
                    Margin="8"
                    FontFamily="{StaticResource RuUiFontFamily}"

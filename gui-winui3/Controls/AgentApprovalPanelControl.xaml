@@ -18,7 +18,7 @@
         <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
             <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <FontIcon Glyph="&#xE7BA;" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuWarningBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="Permission required"
+                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_291ee371}"
                            FontFamily="{StaticResource RuUiFontFamily}"
                            FontSize="{StaticResource RuFontSize13}"
                            FontWeight="SemiBold"
@@ -61,7 +61,7 @@
                                    TextWrapping="Wrap"
                                    IsTextSelectionEnabled="True"
                                    AutomationProperties.AutomationId="AgentApprovalCommandText"
-                                   AutomationProperties.Name="Terminal command" />
+                                   AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_7a0d9a14}" />
                     </ScrollViewer>
                 </Grid>
             </Border>
@@ -69,7 +69,7 @@
                 <Button x:Name="ApproveButton"
                         Click="OnApproveClick"
                         AutomationProperties.AutomationId="AgentApproveButton"
-                        AutomationProperties.Name="Allow and remember for this chat session"
+                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_f43cddcf}"
                         Background="{StaticResource RuAccentBrush}"
                         Foreground="{StaticResource RuSurfaceBrush}"
                         BorderThickness="0"
@@ -79,7 +79,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuSurfaceBrush}" />
                         <TextBlock x:Name="ApproveButtonLabel"
-                                   Text="Allow (remember for session)"
+                                   Text="{Binding Source={StaticResource Loc}, Path=S_08c7ce45}"
                                    FontFamily="{StaticResource RuUiFontFamily}"
                                    FontSize="{StaticResource RuFontSize12}"
                                    FontWeight="SemiBold"
@@ -91,7 +91,7 @@
                          Click="OnRememberClick"
                          Visibility="Collapsed"
                          AutomationProperties.AutomationId="AgentRememberButton"
-                         AutomationProperties.Name="Always allow and remember this action as a project rule"
+                         AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_8422881d}"
                          Background="{StaticResource RuBackdropBubbleBrush}"
                          Foreground="{StaticResource RuInkBrush}"
                          BorderThickness="0"
@@ -101,7 +101,7 @@
                      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                          <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" />
                          <TextBlock x:Name="RememberButtonLabel"
-                                    Text="Always allow"
+                                    Text="{Binding Source={StaticResource Loc}, Path=S_41325daa}"
                                     FontFamily="{StaticResource RuUiFontFamily}"
                                     FontSize="{StaticResource RuFontSize12}"
                                     FontWeight="Medium"
@@ -112,7 +112,7 @@
                  <Button x:Name="DenyButton"
                         Click="OnDenyClick"
                         AutomationProperties.AutomationId="AgentDenyButton"
-                        AutomationProperties.Name="Deny agent action"
+                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_016d14c0}"
                         Background="{StaticResource RuBackdropBubbleBrush}"
                         Foreground="{StaticResource RuInkBrush}"
                         BorderThickness="0"
@@ -121,7 +121,7 @@
                         Height="30">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" />
-                        <TextBlock Text="Deny"
+                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_53577bb5}"
                                    FontFamily="{StaticResource RuUiFontFamily}"
                                    FontSize="{StaticResource RuFontSize12}"
                                    FontWeight="Medium"
@@ -133,7 +133,7 @@
             <TextBlock x:Name="SessionScopeHint"
                        Grid.Row="4"
                        Visibility="Collapsed"
-                       Text="Opens only this path's folder (not its parents) for reading and writing, for this chat session."
+                       Text="{Binding Source={StaticResource Loc}, Path=S_21d978bd}"
                        TextWrapping="Wrap"
                        MaxLines="2"
                        FontFamily="{StaticResource RuUiFontFamily}"

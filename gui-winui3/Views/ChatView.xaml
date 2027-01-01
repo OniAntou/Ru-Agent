@@ -86,8 +86,8 @@
                                 PointerExited="OnUserMessagePointerExited">
                         <StackPanel.ContextFlyout>
                             <MenuFlyout AreOpenCloseAnimationsEnabled="False">
-                                <MenuFlyoutItem Text="Copy" Click="OnCopyMessageContentClick" Tag="{x:Bind}" />
-                                <MenuFlyoutItem Text="Rewind to here" Click="OnRewindToMessageClick" Tag="{x:Bind}"
+                                <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_af74f7c5}" Click="OnCopyMessageContentClick" Tag="{x:Bind}" />
+                                <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_483f24ca}" Click="OnRewindToMessageClick" Tag="{x:Bind}"
                                                 Visibility="{x:Bind CanRewind, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </MenuFlyout>
                         </StackPanel.ContextFlyout>
@@ -98,7 +98,7 @@
                                 Background="{StaticResource RuBackdropInsetBrush}"
                                 BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1"
                                 CornerRadius="{StaticResource AppPillCornerRadius}" Padding="10,5"
-                                ToolTipService.ToolTip="The images were stored with this turn but are not displayed after reopening the conversation.">
+                                ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_c9f2ef6a}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xEB9F;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                                 <TextBlock Text="{x:Bind MissingImagesLabel, Mode=OneWay}" FontSize="{StaticResource RuFontSize11}"
@@ -177,8 +177,8 @@
                                     Click="OnRewindToMessageClick" Tag="{x:Bind}"
                                     GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
                                     Visibility="{x:Bind CanRewind, Converter={StaticResource BoolToVisibilityConverter}}"
-                                    AutomationProperties.Name="Rewind to this message"
-                                    ToolTipService.ToolTip="Rewind to here">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_f17e909b}"
+                                    ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_483f24ca}">
                                 <FontIcon Glyph="&#xE7A7;" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                             <Button Width="24" Height="24" MinWidth="0" MinHeight="0" Padding="0"
@@ -187,7 +187,7 @@
                                     Click="OnCopyUserMessageClick" Tag="{x:Bind}"
                                     GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
                                     Visibility="{x:Bind HasText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                                    AutomationProperties.Name="Copy message">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_26902efd}">
                                 <FontIcon Glyph="&#xE8C8;" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
                         </StackPanel>
@@ -292,7 +292,7 @@
                                     PointerExited="OnActivityTogglePointerExited"
                                     GotFocus="OnActivityToggleGotFocus"
                                     LostFocus="OnActivityToggleLostFocus"
-                                    AutomationProperties.Name="Toggle thinking details">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d0894c08}">
                           <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                               <Grid Width="14" VerticalAlignment="Center">
                                   <FontIcon Glyph="{x:Bind ThinkingChevronGlyph, Mode=OneWay}"
@@ -409,7 +409,7 @@
                       -->
                       <HyperlinkButton Grid.Column="3"
                                        x:Name="DeliverableOpen"
-                                       Content="Open"
+                                       Content="{Binding Source={StaticResource Loc}, Path=S_cf9b7706}"
                                        Style="{StaticResource RuLinkStyle}"
                                        Padding="0"
                                        FontSize="{StaticResource RuFontSize11_5}"
@@ -461,12 +461,12 @@
                                    Foreground="{StaticResource RuMutedBrush}"
                                    AutomationProperties.LiveSetting="Polite"
                                    Visibility="{x:Bind HasThinkingLoadStatus, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                        <HyperlinkButton Content="Show more" Style="{StaticResource RuLinkStyle}"
+                        <HyperlinkButton Content="{Binding Source={StaticResource Loc}, Path=S_25911d48}" Style="{StaticResource RuLinkStyle}"
                                          Padding="0"
                                          FontSize="{StaticResource RuFontSize11_5}"
                                          Click="OnShowMoreThinkingClick"
                                          Tag="{x:Bind}"
-                                         AutomationProperties.Name="Show more of this thinking"
+                                         AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_b9b2c983}"
                                          Visibility="{x:Bind HasMoreThinking, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                     </StackPanel>
                 </Border>
@@ -485,7 +485,7 @@
                         Margin="0,6,0,0"
                         HorizontalAlignment="Stretch">
                     <ItemsControl ItemsSource="{x:Bind FeedGroupDetails, Mode=OneWay}"
-                                  AutomationProperties.Name="Grouped activity details">
+                                  AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_7ba86143}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Vertical" />
@@ -520,7 +520,7 @@
                                                     StartLine="{x:Bind LineStart, Mode=OneWay}"
                                                     SyntaxFile="{x:Bind FileName, Mode=OneWay}"
                                                     Margin="0,8,0,2"
-                                                   AutomationProperties.Name="File edit preview" />
+                                                   AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_fb707e85}" />
                   <controls:TerminalActivityCard x:Name="RowTerminalCard" x:Load="{x:Bind LoadTerminalCard, Mode=OneWay}"
                       Grid.Row="2"
                       Item="{x:Bind}" Margin="0,8,0,2"
@@ -556,8 +556,8 @@
             <Grid Margin="0,28" HorizontalAlignment="Stretch">
                 <Grid.ContextFlyout>
                     <MenuFlyout AreOpenCloseAnimationsEnabled="False">
-                        <MenuFlyoutItem Text="Copy" Click="OnCopyMessageContentClick" Tag="{x:Bind}" />
-                        <MenuFlyoutItem Text="Rewind to here" Click="OnRewindToMessageClick" Tag="{x:Bind}"
+                        <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_af74f7c5}" Click="OnCopyMessageContentClick" Tag="{x:Bind}" />
+                        <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_483f24ca}" Click="OnRewindToMessageClick" Tag="{x:Bind}"
                                         Visibility="{x:Bind CanRewind, Converter={StaticResource BoolToVisibilityConverter}}" />
                     </MenuFlyout>
                 </Grid.ContextFlyout>
@@ -596,7 +596,7 @@
                                        FontSize="{StaticResource RuFontSize12}"
                                        Margin="0,0,0,8" />
                             <ItemsControl AutomationProperties.AutomationId="AgentActivitySegments"
-                                          AutomationProperties.Name="Agent Activity Timeline"
+                                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_43c08ee2}"
                                           ItemsSource="{x:Bind DisplayedSegments, Mode=OneWay}"
                                           ItemTemplateSelector="{StaticResource AssistantSegmentSelector}"
                                           Visibility="{x:Bind HasSegments, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
@@ -633,7 +633,7 @@
                                FontSize="{StaticResource RuFontSize12}"
                                Margin="0,0,0,8" />
                     <ItemsControl AutomationProperties.AutomationId="AgentActivityFeed"
-                                  AutomationProperties.Name="Agent Activity Feed"
+                                  AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_304f4c07}"
                                   AutomationProperties.LiveSetting="Polite"
                                   ItemsSource="{x:Bind AgentActivities, Mode=OneWay}"
                                   ItemTemplate="{StaticResource AgentActivityTemplate}"
@@ -694,7 +694,7 @@
                                 CornerRadius="{StaticResource AppControlCornerRadius}"
                                 Click="OnCopyUserMessageClick" Tag="{x:Bind}"
                                 GotFocus="OnUserMessageActionGotFocus" LostFocus="OnUserMessageActionLostFocus"
-                                AutomationProperties.Name="Copy message">
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_26902efd}">
                             <FontIcon Glyph="&#xE8C8;" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}" />
                         </Button>
                     </StackPanel>
@@ -827,7 +827,7 @@
               BorderBrush="{StaticResource RuHairlineBrush}"
               BorderThickness="0,0,0,1"
               AutomationProperties.AutomationId="ChatHeader"
-              AutomationProperties.Name="Conversation header">
+              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_4f76f199}">
             <StackPanel x:Name="ChatHeaderLeading"
                         Orientation="Horizontal"
                         Spacing="8"
@@ -945,14 +945,14 @@
                     VerticalAlignment="Center"
                     Visibility="Collapsed"
                     AutomationProperties.AutomationId="ChatHeaderRunStatus"
-                    AutomationProperties.Name="Run in progress">
+                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_3a1231c9}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <Ellipse x:Name="ChatHeaderRunDot"
                              Width="6"
                              Height="6"
                              Fill="{StaticResource RuAccentBrush}"
                              VerticalAlignment="Center" />
-                    <TextBlock Text="Working"
+                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_3b4dfc97}"
                                FontFamily="{StaticResource RuUiFontFamily}"
                                FontSize="{StaticResource RuFontSize12_5}"
                                Foreground="{StaticResource RuMutedBrush}"
@@ -964,8 +964,8 @@
                     Width="32" Height="32" Padding="0" IsEnabled="False"
                     Style="{StaticResource RuToolbarButtonStyle}"
                     Click="OnSidePanelToggleClick"
-                    ToolTipService.ToolTip="Show side panel"
-                    AutomationProperties.Name="Show side panel">
+                    ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_de984626}"
+                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_de984626}">
                 <Viewbox Width="16" Height="16">
                     <Path Data="M2.5,3.5 H13.5 V12.5 H2.5 Z M10.5,3.5 V12.5"
                           Stroke="{StaticResource RuMutedBrush}" StrokeThickness="1.2"
@@ -990,7 +990,7 @@
                 </StackPanel.RenderTransform>
 
                 <TextBlock x:Name="WelcomeTitleText"
-                           Text="Hello. Where should we start today?"
+                           Text="{Binding Source={StaticResource Loc}, Path=S_d938b3d5}"
                            FontFamily="{StaticResource RuDisplayFontFamily}"
                            FontSize="{StaticResource RuFontSize30}"
                            FontWeight="SemiBold"
@@ -1009,7 +1009,7 @@
                             ColumnSpacing="8"
                             HorizontalAlignment="Center"
                             Visibility="{x:Bind ModelSelection.NeedsProviderSetup, Mode=OneWay}">
-                    <TextBlock Text="Choose a provider and add its API key to start."
+                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_cd3781ba}"
                                TextWrapping="Wrap"
                                FontFamily="{StaticResource RuUiFontFamily}"
                                FontSize="{StaticResource RuFontSize13}"
@@ -1020,8 +1020,8 @@
                             Click="OnWelcomeSetupClick"
                             Style="{StaticResource RuToolbarButtonStyle}"
                             Padding="8,4"
-                            AutomationProperties.Name="Open Models and Providers">
-                        <TextBlock Text="Open Models &amp; Providers"
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_674e6c41}">
+                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_fb441aea}"
                                    FontFamily="{StaticResource RuUiFontFamily}"
                                    FontSize="{StaticResource RuFontSize13}"
                                    FontWeight="SemiBold"
@@ -1077,8 +1077,8 @@
                                 Margin="0,0,0,12"
                                 Padding="12,6"
                                 Visibility="Collapsed"
-                                AutomationProperties.Name="Load earlier messages">
-                            <TextBlock Text="Load earlier messages" />
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_4ac08d16}">
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_4ac08d16}" />
                         </Button>
                     </ListView.Header>
                     <ListView.ItemContainerTransitions>
@@ -1133,7 +1133,7 @@
                           Width="32"
                           HorizontalAlignment="Left"
                           Background="Transparent"
-                          AutomationProperties.Name="Resize chat from the left"
+                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_94caf320}"
                           PointerEntered="OnConversationWidthHandlePointerEntered"
                           PointerExited="OnConversationWidthHandlePointerExited"
                           PointerPressed="OnConversationWidthHandlePointerPressed"
@@ -1156,7 +1156,7 @@
                           Width="32"
                           HorizontalAlignment="Right"
                           Background="Transparent"
-                          AutomationProperties.Name="Resize chat from the right"
+                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_b96c879b}"
                           PointerEntered="OnConversationWidthHandlePointerEntered"
                           PointerExited="OnConversationWidthHandlePointerExited"
                           PointerPressed="OnConversationWidthHandlePointerPressed"
@@ -1187,7 +1187,7 @@
                 Visibility="Collapsed"
                 Click="OnNewMessagesPillClick"
                 AutomationProperties.AutomationId="NewMessagesPill"
-                AutomationProperties.Name="Jump to latest messages"
+                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_e308ce40}"
                 Background="Transparent"
                 Foreground="{StaticResource RuInkBrush}"
                 BorderThickness="0"
@@ -1203,7 +1203,7 @@
             </Button.RenderTransform>
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <FontIcon Glyph="&#xE74B;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuAccentBrush}" />
-                <TextBlock Text="New messages"
+                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_6d867124}"
                            FontFamily="{StaticResource RuUiFontFamily}"
                            FontSize="{StaticResource RuFontSize12}"
                            FontWeight="SemiBold"
@@ -1218,7 +1218,7 @@
                                 Grid.Row="1"
                                 Grid.RowSpan="2"
                                 Visibility="Collapsed"
-                                AutomationProperties.Name="Subagent conversation, main view" />
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_e01621f8}" />
 
         <!-- The right side surface: the floating summary card and the full-height
              details panel live in one control; the view answers which host is
@@ -1275,7 +1275,7 @@
                     BorderBrush="{StaticResource RuHairlineBrush}"
                     BorderThickness="1,1,1,0"
                     CornerRadius="16,16,0,0"
-                    AutomationProperties.Name="Agent task list">
+                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_352ec356}">
                 <Border.Resources>
                     <Style x:Key="TodoToggleButtonStyle" TargetType="Button">
                         <Setter Property="Foreground" Value="{StaticResource RuMutedBrush}" />
@@ -1329,7 +1329,7 @@
                     <Button x:Name="TodoPanelToggle"
                             Click="OnTodoPanelToggleClick"
                             Style="{StaticResource TodoToggleButtonStyle}"
-                            AutomationProperties.Name="Expand or collapse task list">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_45292226}">
                         <!-- Transparent fill so the whole row, not only its glyphs, takes the click. -->
                         <Grid ColumnSpacing="10" Background="Transparent">
                             <Grid.ColumnDefinitions>
@@ -1389,14 +1389,14 @@
                                         Orientation="Horizontal"
                                         Spacing="4"
                                         VerticalAlignment="Center"
-                                        AutomationProperties.Name="Task progress" />
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_be66585d}" />
                             <Grid x:Name="TodoPanelBar"
                                   Grid.Column="2"
                                   Width="74"
                                   Height="3"
                                   VerticalAlignment="Center"
                                   Visibility="Collapsed"
-                                  AutomationProperties.Name="Task progress">
+                                  AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_be66585d}">
                                 <Border Background="{StaticResource RuLineBrush}" CornerRadius="{StaticResource AppMicroPillCornerRadius}" />
                                 <Border x:Name="TodoPanelBarFill"
                                         Width="0"
@@ -1481,14 +1481,14 @@
                          Visibility="Collapsed"
                          Click="OnAgentStopClick"
                          AutomationProperties.AutomationId="AgentStopButton"
-                         AutomationProperties.Name="Stop Coding Agent" />
+                         AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_59344e2d}" />
 
             </StackPanel>
             <Button x:Name="SubagentPeekButton" Margin="8,0,8,6" HorizontalAlignment="Right"
-                    Visibility="Collapsed" Click="OnSubagentPeekClick" AutomationProperties.Name="View subagents">
+                    Visibility="Collapsed" Click="OnSubagentPeekClick" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_ee34d974}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE8D4;" FontSize="{StaticResource RuFontSize12}" />
-                    <TextBlock x:Name="SubagentPeekText" Text="Subagents" FontSize="{StaticResource RuFontSize12}" />
+                    <TextBlock x:Name="SubagentPeekText" Text="{Binding Source={StaticResource Loc}, Path=S_c44b69d3}" FontSize="{StaticResource RuFontSize12}" />
                 </StackPanel>
             </Button>
             </StackPanel>
@@ -1516,7 +1516,7 @@
                             Grid.Row="0"
                             Visibility="Collapsed"
                             Margin="0,0,0,8"
-                            AutomationProperties.Name="Queued messages">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_32af21b4}">
                         <StackPanel Spacing="6">
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock x:Name="QueuedTurnsHeader"
@@ -1532,8 +1532,8 @@
                                         Visibility="{x:Bind Composer.CanSendQueueNow, Mode=OneWay}"
                                         Click="OnSendQueuedTurnsClick"
                                         Style="{StaticResource RuToolbarButtonStyle}"
-                                        AutomationProperties.Name="Send queued messages">
-                                    <TextBlock Text="Send now"
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_c2fec6de}">
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_dae33010}"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize11}"
                                                Foreground="{StaticResource RuAccentBrush}"
@@ -1567,7 +1567,7 @@
                                                     CornerRadius="{StaticResource AppPillCornerRadius}"
                                                     Click="OnRemoveQueuedTurnClick"
                                                     Tag="{x:Bind}"
-                                                    AutomationProperties.Name="Remove queued message">
+                                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_10e7bb90}">
                                                 <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize8}" />
                                             </Button>
                                         </Grid>
@@ -1613,7 +1613,7 @@
                                                     Background="{StaticResource RuAccentBrush}" Foreground="{StaticResource RuOnAccentBrush}"
                                                     BorderThickness="0" CornerRadius="{StaticResource AppPillCornerRadius}"
                                                     Click="OnRemoveAttachmentClick" Tag="{x:Bind Id}"
-                                                    AutomationProperties.Name="Remove attachment">
+                                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_0fcc6594}">
                                                 <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize8}"/>
                                             </Button>
                                         </Grid>
@@ -1632,7 +1632,7 @@
                                                             Style="{StaticResource RuQuietButtonStyle}" Foreground="{StaticResource RuMutedBrush}"
                                                             BorderThickness="0" CornerRadius="{StaticResource AppPillCornerRadius}"
                                                             Click="OnRemoveAttachmentClick" Tag="{x:Bind Id}"
-                                                            AutomationProperties.Name="Remove attachment">
+                                                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_0fcc6594}">
                                                         <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize8}"/>
                                                     </Button>
                                                 </StackPanel>
@@ -1664,7 +1664,7 @@
                                           AllowFocusOnInteraction="False"
                                           IsTabStop="False"
                                           ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                          AutomationProperties.Name="Chats to reference">
+                                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_e55a1201}">
                                     <ListView.Resources>
                                         <x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
                                     </ListView.Resources>
@@ -1707,7 +1707,7 @@
                                         BorderThickness="0,1,0,0"
                                         Padding="16,0">
                                     <TextBlock x:Name="SessionReferenceHintText"
-                                               Text="&#x2191;&#x2193; select  &#xB7;  Enter or Tab add  &#xB7;  Esc close"
+                                               Text="{Binding Source={StaticResource Loc}, Path=S_92a53d00}"
                                                VerticalAlignment="Center"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize11}"
@@ -1740,7 +1740,7 @@
                                           AllowFocusOnInteraction="False"
                                           IsTabStop="False"
                                           ScrollViewer.VerticalScrollBarVisibility="Hidden"
-                                          AutomationProperties.Name="Slash commands">
+                                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_efce77da}">
                                     <ListView.Resources>
                                         <x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
                                     </ListView.Resources>
@@ -1814,7 +1814,7 @@
                                                         BorderBrush="{StaticResource RuHairlineBrush}"
                                                         BorderThickness="1"
                                                         CornerRadius="{StaticResource AppMicroPillCornerRadius}">
-                                                    <TextBlock Text="args"
+                                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_3030e728}"
                                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                                FontSize="{StaticResource RuFontSize11}"
                                                                Foreground="{StaticResource RuMutedBrush}" />
@@ -1829,7 +1829,7 @@
                                         BorderBrush="{StaticResource RuHairlineBrush}"
                                         BorderThickness="0,1,0,0"
                                         Padding="16,0">
-                                    <TextBlock Text="&#x2191;&#x2193; select  &#xB7;  Tab complete  &#xB7;  Enter send  &#xB7;  Esc close"
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_cf104ddc}"
                                                VerticalAlignment="Center"
                                                FontFamily="{StaticResource RuUiFontFamily}"
                                                FontSize="{StaticResource RuFontSize11}"
@@ -1866,8 +1866,8 @@
                     <TextBox x:Name="ChatInputTextBox" services:RuTextMenu.Enabled="False"
                               Grid.Row="2"
                               AutomationProperties.AutomationId="ChatInput"
-                              AutomationProperties.Name="Message input"
-                              PlaceholderText="Message Ru…"
+                              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_49dd6b65}"
+                              PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_26354433}"
                              GotFocus="OnComposerFocusChanged"
                              LostFocus="OnComposerFocusChanged"
                              PreviewKeyDown="OnChatInputPreviewKeyDown"
@@ -1922,7 +1922,7 @@
                                 VerticalAlignment="Center"
                                 Margin="0"
                                 AutomationProperties.AutomationId="AttachImageButton"
-                                AutomationProperties.Name="Attach files or images">
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_fea4cc2f}">
                             <FontIcon x:Name="AttachImageIcon"
                                       Glyph="&#xE710;"
                                       FontSize="{StaticResource RuFontSize14}"
@@ -1933,7 +1933,7 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
                             <Button x:Name="ChatModelButton"
                                     AutomationProperties.AutomationId="ChatModelButton"
-                                    AutomationProperties.Name="Select AI Model"
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_8fa77755}"
                                     Padding="6,4"
                                     Margin="0"
                                     CornerRadius="{StaticResource AppControlCornerRadius}"
@@ -2046,7 +2046,7 @@
                         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <Button x:Name="ContextMeterButton"
                                     AutomationProperties.AutomationId="ContextMeterButton"
-                                    AutomationProperties.Name="View Context Window capacity"
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_b1d76f49}"
                                     Width="28"
                                     Height="28"
                                     Padding="0"
@@ -2124,10 +2124,10 @@
                                                     </ToolTip>
                                                 </ToolTipService.ToolTip>
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                                    <TextBlock x:Name="ContextPercentLabel" Text="0% used"
+                                                    <TextBlock x:Name="ContextPercentLabel" Text="{Binding Source={StaticResource Loc}, Path=S_222c9e43}"
                                                                FontSize="{StaticResource RuFontSize13}" FontWeight="SemiBold"
                                                                Foreground="{StaticResource RuInkBrush}" />
-                                                    <TextBlock x:Name="ContextUsedLabel" Grid.Column="1" Text="~0 tokens"
+                                                    <TextBlock x:Name="ContextUsedLabel" Grid.Column="1" Text="{Binding Source={StaticResource Loc}, Path=S_167e1690}"
                                                                FontFamily="{StaticResource RuMonoFontFamily}"
                                                                Foreground="{StaticResource RuMutedBrush}" />
                                                 </Grid>
@@ -2152,22 +2152,22 @@
                                                 </StackPanel.Resources>
                                                 <StackPanel x:Name="ContextBaseRow" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
                                                     <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
-                                                    <TextBlock Text="Base" Foreground="{StaticResource RuMutedBrush}" />
+                                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_077fe9c5}" Foreground="{StaticResource RuMutedBrush}" />
                                                     <TextBlock x:Name="ContextBaseLabel" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                 </StackPanel>
                                                 <StackPanel x:Name="ContextSystemRow" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
                                                     <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
-                                                    <TextBlock Text="Sys" Foreground="{StaticResource RuMutedBrush}" />
+                                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_eea5f653}" Foreground="{StaticResource RuMutedBrush}" />
                                                     <TextBlock x:Name="ContextSystemLabel" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                 </StackPanel>
                                                 <StackPanel x:Name="ContextToolsRow" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
                                                     <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuVioletBrush}" VerticalAlignment="Center" />
-                                                    <TextBlock Text="Tools" Foreground="{StaticResource RuMutedBrush}" />
+                                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_4fa8cc86}" Foreground="{StaticResource RuMutedBrush}" />
                                                     <TextBlock x:Name="ContextToolsLabel" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                 </StackPanel>
                                                 <StackPanel x:Name="ContextMessagesRow" Orientation="Horizontal" Spacing="4">
                                                     <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuInfoBrush}" VerticalAlignment="Center" />
-                                                    <TextBlock x:Name="ContextMessagesCaption" Text="Messages" Foreground="{StaticResource RuMutedBrush}" />
+                                                    <TextBlock x:Name="ContextMessagesCaption" Text="{Binding Source={StaticResource Loc}, Path=S_f1702b46}" Foreground="{StaticResource RuMutedBrush}" />
                                                     <TextBlock x:Name="ContextMessagesLabel" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                 </StackPanel>
                                             </StackPanel>

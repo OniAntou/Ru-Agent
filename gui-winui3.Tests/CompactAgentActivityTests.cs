@@ -473,8 +473,8 @@ public sealed class CompactAgentActivityTests
         Assert.False(GuiSource.NamedElements(settings).ContainsKey("CompactAgentActivityToggle"));
         var verbose = GuiSource.Require(settings, "VerboseActivityOption");
         var compact = GuiSource.Require(settings, "CompactActivityOption");
-        Assert.Equal("Verbose", verbose.Attribute("Content")?.Value);
-        Assert.Equal("Compact", compact.Attribute("Content")?.Value);
+        Assert.Equal("Verbose", GuiSource.AttributeValue(verbose, "Content"));
+        Assert.Equal("Compact", GuiSource.AttributeValue(compact, "Content"));
         Assert.Same(verbose.Parent, compact.Parent);
         var code = GuiSource.Text("Views", "SettingsView.ActivityStyle.cs");
         Assert.Contains("ActivityFeedPreferences.Compact = style == \"compact\"", code);

@@ -77,36 +77,36 @@
         <!-- Header & Filters Bar -->
         <Grid Grid.Row="0" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" Margin="0,0,0,16" VerticalAlignment="Center">
             <StackPanel x:Name="HeaderTitlePanel" Grid.Row="0" Grid.Column="0" Spacing="4">
-                <TextBlock Text="Technical Diagnostics" FontSize="{StaticResource RuFontSize22}" FontFamily="{StaticResource RuDisplayFontFamily}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"/>
-                <TextBlock Text="Monitor operational metrics, event codes, and correlation IDs in real time" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}"/>
+                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_9d60cfe9}" FontSize="{StaticResource RuFontSize22}" FontFamily="{StaticResource RuDisplayFontFamily}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"/>
+                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_6a307ef7}" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}"/>
             </StackPanel>
 
             <VariableSizedWrapGrid x:Name="HeaderActionsPanel" Grid.Row="0" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" MaximumRowsOrColumns="6">
-            <TextBox x:Name="ComponentFilterBox" PlaceholderText="Component…" AutomationProperties.Name="Filter by component" Width="120" Margin="4,0"
+            <TextBox x:Name="ComponentFilterBox" PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_4d76a831}" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_04cfb76c}" Width="120" Margin="4,0"
                      IsSpellCheckEnabled="False"
                      TextChanged="OnComponentFilterChanged" FontSize="{StaticResource RuFontSize12_5}" Padding="8,6"
                      CornerRadius="{StaticResource AppControlCornerRadius}" BorderThickness="1"/>
 
-            <TextBox x:Name="EventCodeFilterBox" PlaceholderText="Event code…" AutomationProperties.Name="Filter by event code" Width="130" Margin="4,0"
+            <TextBox x:Name="EventCodeFilterBox" PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_0200688a}" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_5e8acec6}" Width="130" Margin="4,0"
                      IsSpellCheckEnabled="False"
                      TextChanged="OnEventCodeFilterChanged" FontSize="{StaticResource RuFontSize12_5}" Padding="8,6"
                      CornerRadius="{StaticResource AppControlCornerRadius}" BorderThickness="1"/>
 
-            <TextBox x:Name="CorrelationFilterBox" PlaceholderText="Correlation ID…" AutomationProperties.Name="Filter by correlation ID" Width="150" Margin="4,0"
+            <TextBox x:Name="CorrelationFilterBox" PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_9f63b5fa}" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_cf12b734}" Width="150" Margin="4,0"
                      IsSpellCheckEnabled="False"
                      TextChanged="OnCorrelationFilterChanged" FontSize="{StaticResource RuFontSize12_5}" Padding="8,6"
                      CornerRadius="{StaticResource AppControlCornerRadius}" BorderThickness="1"/>
 
-            <ComboBox x:Name="LevelFilterCombo" AutomationProperties.Name="Filter by level" SelectionChanged="OnLevelSelectionChanged" SelectedIndex="0" Margin="4,0" Width="105"
+            <ComboBox x:Name="LevelFilterCombo" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_cce2f03f}" SelectionChanged="OnLevelSelectionChanged" SelectedIndex="0" Margin="4,0" Width="105"
                       ItemsSource="{x:Bind LevelFilterLabels}"
                       CornerRadius="{StaticResource AppControlCornerRadius}">
             </ComboBox>
 
-            <Button x:Name="PauseButton" AutomationProperties.Name="Pause diagnostics refresh" Content="Pause" FontSize="{StaticResource RuFontSize12_5}" Padding="12,6" Margin="4,0"
+            <Button x:Name="PauseButton" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_e687d9e8}" Content="{Binding Source={StaticResource Loc}, Path=S_781961bc}" FontSize="{StaticResource RuFontSize12_5}" Padding="12,6" Margin="4,0"
                     Click="OnPauseClicked" Foreground="{StaticResource RuInkBrush}" Background="{StaticResource RuSurfaceBrush}"
                     BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="1" CornerRadius="{StaticResource AppControlCornerRadius}"/>
 
-            <Button x:Name="ExportButton" AutomationProperties.Name="Export diagnostics as NDJSON" Content="Export NDJSON" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="8,0,0,0"
+            <Button x:Name="ExportButton" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_fa0c170f}" Content="{Binding Source={StaticResource Loc}, Path=S_fc1a37db}" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="8,0,0,0"
                     Click="OnExportClicked" Foreground="{StaticResource RuAccentBrush}" Background="{StaticResource RuAccentSoftBrush}"
                     BorderBrush="{StaticResource RuAccentBrush}" BorderThickness="1" CornerRadius="{StaticResource AppControlCornerRadius}"
                     HorizontalAlignment="Right"/>
@@ -119,7 +119,7 @@
                 CornerRadius="{StaticResource AppControlCornerRadius}" Padding="16,10" Margin="0,0,0,12">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <FontIcon Glyph="&#xE783;" FontSize="{StaticResource RuFontSize16}" Foreground="{StaticResource RuDangerBrush}"/>
-                <TextBlock x:Name="WarningBannerText" Text="Warning: Detected log write errors or dropped entries." FontSize="{StaticResource RuFontSize12_5}" FontWeight="SemiBold" Foreground="{StaticResource RuDangerBrush}"/>
+                <TextBlock x:Name="WarningBannerText" Text="{Binding Source={StaticResource Loc}, Path=S_7ba05a91}" FontSize="{StaticResource RuFontSize12_5}" FontWeight="SemiBold" Foreground="{StaticResource RuDangerBrush}"/>
             </StackPanel>
         </Border>
 
@@ -128,20 +128,20 @@
                 BorderThickness="1" CornerRadius="{StaticResource AppControlCornerRadius}" Padding="16,10" Margin="0,0,0,16">
             <Grid x:Name="StatusMetricsGrid" RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,*,*,*">
                 <StackPanel x:Name="QueueMetricPanel" Grid.Column="0" Grid.Row="0" Spacing="2">
-                    <TextBlock Text="QUEUE" FontSize="{StaticResource RuFontSize10_5}" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}"/>
-                    <TextBlock x:Name="QueueDepthText" Text="Depth: 0" FontSize="{StaticResource RuFontSize12_5}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"/>
+                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_dde20bb3}" FontSize="{StaticResource RuFontSize10_5}" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}"/>
+                    <TextBlock x:Name="QueueDepthText" Text="{Binding Source={StaticResource Loc}, Path=S_e1a4e240}" FontSize="{StaticResource RuFontSize12_5}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"/>
                 </StackPanel>
                 <StackPanel x:Name="DroppedMetricPanel" Grid.Column="1" Grid.Row="0" Spacing="2">
-                    <TextBlock Text="DROPPED ENTRIES" FontSize="{StaticResource RuFontSize10_5}" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}"/>
-                    <TextBlock x:Name="DroppedCountText" Text="0 entries" FontSize="{StaticResource RuFontSize12_5}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"/>
+                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_6205199a}" FontSize="{StaticResource RuFontSize10_5}" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}"/>
+                    <TextBlock x:Name="DroppedCountText" Text="{Binding Source={StaticResource Loc}, Path=S_4c1e3998}" FontSize="{StaticResource RuFontSize12_5}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"/>
                 </StackPanel>
                 <StackPanel x:Name="FailuresMetricPanel" Grid.Column="2" Grid.Row="0" Spacing="2">
-                    <TextBlock Text="WRITE FAILURES" FontSize="{StaticResource RuFontSize10_5}" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}"/>
-                    <TextBlock x:Name="WriteFailuresText" Text="0 errors" FontSize="{StaticResource RuFontSize12_5}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"/>
+                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_225ee5e6}" FontSize="{StaticResource RuFontSize10_5}" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}"/>
+                    <TextBlock x:Name="WriteFailuresText" Text="{Binding Source={StaticResource Loc}, Path=S_4196d6b7}" FontSize="{StaticResource RuFontSize12_5}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"/>
                 </StackPanel>
                 <StackPanel x:Name="FilesMetricPanel" Grid.Column="3" Grid.Row="0" Spacing="2">
-                    <TextBlock Text="LOG STORAGE" FontSize="{StaticResource RuFontSize10_5}" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}"/>
-                    <TextBlock x:Name="TotalFilesText" Text="0 files (0 KB)" FontSize="{StaticResource RuFontSize12_5}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"/>
+                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_94fabd18}" FontSize="{StaticResource RuFontSize10_5}" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}"/>
+                    <TextBlock x:Name="TotalFilesText" Text="{Binding Source={StaticResource Loc}, Path=S_0c137cb1}" FontSize="{StaticResource RuFontSize12_5}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -149,7 +149,7 @@
         <!-- Diagnostics Container -->
         <Border Grid.Row="3" Style="{StaticResource FluentCardStyle}" Translation="0,0,4" Padding="16">
             <ListView x:Name="DiagnosticsList"
-                      AutomationProperties.Name="Diagnostics entries"
+                      AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_ae961ee7}"
                       ItemsSource="{x:Bind Rows}"
                       IsItemClickEnabled="True"
                       ItemClick="OnRowClicked"
@@ -202,7 +202,7 @@
                                             CornerRadius="6" Padding="12,10" Margin="0,6,0,4"
                                             Visibility="{x:Bind IsExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel Spacing="4">
-                                            <TextBlock Text="DIAGNOSTIC DETAILS" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuAccentBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_ab4e4038}" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuAccentBrush}" FontWeight="SemiBold"/>
                                             <TextBlock Text="{x:Bind Detail}" FontFamily="Consolas, Cascadia Code, Courier New"
                                                        FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>

@@ -15,7 +15,8 @@ public sealed class CustomizationUiContractTests
         var panel = GuiSource.Require(document, "InstructionsPanel");
         foreach (var name in new[] { "GlobalInstructionsBox", "WorkspaceInstructionsBox", "GlobalInstructionsSave", "WorkspaceInstructionsSave" })
             Assert.Contains(GuiSource.Require(document, name), panel.Descendants());
-        Assert.Contains("never permission", panel.ToString(), StringComparison.Ordinal);
+        Assert.Contains(panel.Descendants().Select(element => GuiSource.AttributeValue(element, "Text") ?? string.Empty),
+            text => text.Contains("never permission", StringComparison.Ordinal));
 
         var code = GuiSource.Text("Views", "CustomizeView.Instructions.cs");
         // Overwriting an outside edit asks first, through the app's one dialog gate.

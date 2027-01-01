@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace RuApp.Tests;
@@ -21,6 +23,11 @@ namespace RuApp.Tests;
 internal static class GuiSource
 {
     public static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly Regex LocalizedBinding = new(
+        @"^\{Binding Source=\{StaticResource Loc\}, Path=(S_\w+)\}$", RegexOptions.Compiled);
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> EnglishCatalog = new(() =>
+        JsonSerializer.Deserialize<Dictionary<string, string>>(Text("Localization", "en-US.json"))
+        ?? new Dictionary<string, string>());
 
     /// <summary>Absolute path of a file under the gui-winui3 project root.</summary>
     public static string Path(params string[] parts)
@@ -121,7 +128,7 @@ internal static class GuiSource
                 if (string.Equals(attribute.Name.LocalName, attributeName, StringComparison.Ordinal)
                     || string.Equals(attribute.Name.LocalName, attributeName.Split('.').Last(), StringComparison.Ordinal))
                 {
-                    values.Add(attribute.Value);
+                    values.Add(ResolveLocalized(attribute.Value));
                 }
             }
         }
@@ -174,12 +181,12 @@ internal static class GuiSource
                 continue;
             }
 
-            if (string.Equals(name.LocalName, localName, StringComparison.Ordinal)
-                || string.Equals(name.ToString(), localName, StringComparison.Ordinal)
-                || name.LocalName.EndsWith("." + localName, StringComparison.Ordinal))
-            {
-                return attribute.Value;
-            }
+                if (string.Equals(name.LocalName, localName, StringComparison.Ordinal)
+                    || string.Equals(name.ToString(), localName, StringComparison.Ordinal)
+                    || name.LocalName.EndsWith("." + localName, StringComparison.Ordinal))
+                {
+                    return ResolveLocalized(attribute.Value);
+                }
         }
 
         return null;
@@ -230,6 +237,18 @@ internal static class GuiSource
         }
 
         return -1;
+    }
+
+    /// <summary>Returns the English copy behind a localized-binding value, else the raw value.</summary>
+    private static string ResolveLocalized(string value)
+    {
+        if (LocalizedBinding.Match(value) is { Success: true } match
+            && EnglishCatalog.Value.TryGetValue(match.Groups[1].Value, out var english))
+        {
+            return english;
+        }
+
+        return value;
     }
 
     /// <summary>Finds a named element, failing the assertion rather than returning null.</summary>

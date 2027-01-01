@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Border Background="{StaticResource RuBackdropSurfaceBrush}"
             CornerRadius="{StaticResource AppCardCornerRadius}"
-            HorizontalAlignment="Stretch" AutomationProperties.Name="Terminal command and output">
+            HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_15e66b4c}">
         <Grid RowDefinitions="Auto,Auto,Auto">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="12,6,8,0">
                 <Ellipse Width="6" Height="6" VerticalAlignment="Center"
@@ -17,10 +17,10 @@
                            FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize11}"
                            Foreground="{x:Bind StateBrush(Item.TerminalHasFailed, Item.State), Mode=OneWay}"
                            VerticalAlignment="Center" />
-                <Button Grid.Column="3" Content="Copy" Click="OnCopyClick"
+                <Button Grid.Column="3" Content="{Binding Source={StaticResource Loc}, Path=S_af74f7c5}" Click="OnCopyClick"
                         Style="{StaticResource RuToolbarButtonStyle}" Padding="8,4"
-                        AutomationProperties.Name="Copy terminal command and output"
-                        ToolTipService.ToolTip="Copy terminal command and output" />
+                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_7accbe1f}"
+                        ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_7accbe1f}" />
             </Grid>
             <ScrollViewer Grid.Row="1" MaxHeight="200" Padding="12,6,12,10"
                           HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
@@ -28,7 +28,7 @@
                 <TextBlock Text="{x:Bind Item.TerminalInputDisplayText, Mode=OneWay}"
                            FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize12}" LineHeight="19"
                            Foreground="{StaticResource RuInkBrush}" TextWrapping="NoWrap"
-                           IsTextSelectionEnabled="True" AutomationProperties.Name="Command preview" />
+                           IsTextSelectionEnabled="True" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_34cbb477}" />
             </ScrollViewer>
             <Border Grid.Row="2" BorderBrush="{StaticResource RuHairlineBrush}" BorderThickness="0,1,0,0" Padding="12,8,12,10">
                 <StackPanel Spacing="6">
@@ -37,9 +37,9 @@
                         <TextBlock Text="{x:Bind Item.TerminalOutputDisplayText, Mode=OneWay}"
                                    FontFamily="{StaticResource RuMonoFontFamily}" FontSize="{StaticResource RuFontSize12}" LineHeight="19"
                                    Foreground="{StaticResource RuInkBrush}" TextWrapping="NoWrap"
-                                   IsTextSelectionEnabled="True" AutomationProperties.Name="Output" />
+                                   IsTextSelectionEnabled="True" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_4bed3361}" />
                     </ScrollViewer>
-                    <TextBlock Text="Output truncated · showing the latest text" FontSize="{StaticResource RuFontSize11}"
+                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_a1d1c137}" FontSize="{StaticResource RuFontSize11}"
                                Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"
                                Visibility="{x:Bind Item.TerminalOutputTruncated, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                 </StackPanel>

@@ -109,6 +109,7 @@ public partial class App : Application
             GuiDiagnosticWriter.AppendTraceLine($"[Appearance] Startup fonts/corners not applied: {ex.GetType().Name}");
         }
         Localization.Instance.SetLanguage(AppearanceState.Instance.StartupPreferences.Language);
+        Resources["Loc"] = Localization.Instance;
         _window = new MainWindow(composition, prestartedBackend);
         _window.Closed += (_, _) =>
         {

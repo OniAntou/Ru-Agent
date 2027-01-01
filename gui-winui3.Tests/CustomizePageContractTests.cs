@@ -26,8 +26,8 @@ public sealed class CustomizePageContractTests
     public void The_page_has_a_skills_tab_and_a_plugins_tab_holding_the_browser_profile_switch()
     {
         var document = GuiSource.Xml("Views", "CustomizeView.xaml");
-        Assert.Equal("Skills", GuiSource.Require(document, "SkillsTab").Attribute("Content")?.Value);
-        Assert.Equal("Plugins", GuiSource.Require(document, "PluginsTab").Attribute("Content")?.Value);
+        Assert.Equal("Skills", GuiSource.AttributeValue(GuiSource.Require(document, "SkillsTab"), "Content"));
+        Assert.Equal("Plugins", GuiSource.AttributeValue(GuiSource.Require(document, "PluginsTab"), "Content"));
         GuiSource.Require(document, "SkillsList");
         GuiSource.Require(document, "SearchBox");
         // Computer use is always on: the page has no switch for it.

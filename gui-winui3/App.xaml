@@ -227,6 +227,8 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
+            <services:Localization x:Key="Loc" />
+
             <!-- Stock font sizes; AppearanceResources scales them at startup (Settings > Appearance > Text size). -->
             <x:Double x:Key="RuFontSize8">8</x:Double>
             <x:Double x:Key="RuFontSize9">9</x:Double>

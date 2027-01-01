@@ -83,7 +83,7 @@ public sealed class WorkspaceChoicePresenterTests
         var opening = GuiSource.MethodBody(source, "OnWorkspaceChipFlyoutOpening");
 
         int list = opening.IndexOf("foreach (var choice in choices)", StringComparison.Ordinal);
-        int add = opening.IndexOf("\"Add workspace…\"", StringComparison.Ordinal);
+        int add = opening.IndexOf("Localization.Instance.Get(\"workspace.add\")", StringComparison.Ordinal);
         int empty = opening.IndexOf("WorkspaceChoicePresenter.EmptyLabel", StringComparison.Ordinal);
 
         Assert.True(list >= 0, "workspace list row missing");

@@ -201,7 +201,10 @@ public sealed class ChatMessageAttachmentTests
             // The field searches providers as well as models, and the projection keeps
             // a whole provider's models when its name matches, so promising only models
             // was the narrower half of what the field actually does.
-            Assert.Contains("PlaceholderText=\"Search models or providers\"", pickerXaml, StringComparison.Ordinal);
+            var picker = GuiSource.Xml("Views", "ProviderModelPicker.xaml");
+            var searchBox = picker.Descendants().First(element =>
+                GuiSource.AttributeValue(element, "AutomationId") == "ModelSearchBox");
+            Assert.Equal("Search models or providers", GuiSource.AttributeValue(searchBox, "PlaceholderText"));
             Assert.Contains("HorizontalScrollBarVisibility=\"Disabled\"", pickerXaml, StringComparison.Ordinal);
         }
     }

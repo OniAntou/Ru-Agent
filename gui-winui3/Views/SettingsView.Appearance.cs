@@ -109,9 +109,9 @@ namespace RuApp.Views
             {
                 AppearanceBackgroundStatus.Text = current.BackgroundKind switch
                 {
-                    AppearanceBackgroundKind.Image when Appearance.BackgroundPath is not null => "Showing your picture behind the window",
-                    AppearanceBackgroundKind.Video when Appearance.BackgroundPath is not null => "Playing your video behind the window, muted and looping",
-                    _ => "A picture or a muted, looping video behind the whole window",
+                    AppearanceBackgroundKind.Image when Appearance.BackgroundPath is not null => Localization.Instance.Get("settings.background.image"),
+                    AppearanceBackgroundKind.Video when Appearance.BackgroundPath is not null => Localization.Instance.Get("settings.background.video"),
+                    _ => Localization.Instance.Get("settings.background.default"),
                 };
                 AppearanceRemoveBackgroundButton.IsEnabled = current.HasBackground;
                 SelectByTag(AppearanceFitBox, current.BackgroundFit.ToString());

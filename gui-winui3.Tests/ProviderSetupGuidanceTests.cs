@@ -436,7 +436,9 @@ public sealed class ProviderSetupGuidanceTests
 
         string markup = template.ToString();
         Assert.Contains("x:Bind", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("{Binding ", markup, StringComparison.Ordinal);
+        string withoutLocalizedCopy = System.Text.RegularExpressions.Regex.Replace(
+            markup, @"\{Binding Source=\{StaticResource Loc\}, Path=S_\w+\}", string.Empty);
+        Assert.DoesNotContain("{Binding ", withoutLocalizedCopy, StringComparison.Ordinal);
     }
 
     /// <summary>

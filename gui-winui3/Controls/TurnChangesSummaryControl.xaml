@@ -21,17 +21,17 @@
                                    Foreground="{StaticResource RuDangerBrush}" />
                     </StackPanel>
                 </Grid>
-                <Button Grid.Column="1" Content="View changes ›" Click="OnViewChangesClick"
+                <Button Grid.Column="1" Content="{Binding Source={StaticResource Loc}, Path=S_8c58f241}" Click="OnViewChangesClick"
                         Style="{StaticResource RuDropdownItemButtonStyle}"
                         Background="Transparent" BorderThickness="0" Foreground="{StaticResource RuMutedBrush}"
                         Padding="8,5" FontSize="{StaticResource RuFontSize11}" VerticalAlignment="Center"
-                        AutomationProperties.Name="View changes in this turn" />
+                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_c2cad40f}" />
             </Grid>
             <ListView x:Name="FilesList" SelectionMode="None" IsTabStop="False"
                       MaxHeight="320" Padding="8,0" Background="Transparent" BorderThickness="0"
                       ScrollViewer.HorizontalScrollMode="Disabled"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                      AutomationProperties.Name="Files edited in this turn">
+                      AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_103f6598}">
                 <!-- The row button draws the only hover. The list item's own hover and press
                      sat under it with a different timing, and the two flashed together as
                      the pointer crossed the rows. -->

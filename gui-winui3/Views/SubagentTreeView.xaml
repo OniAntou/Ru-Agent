@@ -36,8 +36,8 @@
                 <Button Grid.Column="3" Grid.RowSpan="2" Tag="{x:Bind AgentId}" Click="OnRowOpenInMainView"
                         Width="24" Height="24" Padding="0" VerticalAlignment="Center"
                         Style="{StaticResource RuToolbarButtonStyle}"
-                        ToolTipService.ToolTip="Open in main view"
-                        AutomationProperties.Name="Open in main view">
+                        ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_b3b4d9ea}"
+                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_b3b4d9ea}">
                     <FontIcon Glyph="&#xE8A7;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                 </Button>
             </Grid>
@@ -73,50 +73,50 @@
             <ScrollViewer x:Name="ListBody" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <StackPanel Padding="2,0,2,24" Spacing="8">
                     <Button Click="OnRefresh" Style="{StaticResource RuToolbarButtonStyle}" HorizontalAlignment="Right"
-                            AutomationProperties.Name="Refresh subagents">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_b4787749}">
                         <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource RuFontSize14}" />
                     </Button>
                     <StackPanel x:Name="EmptyState" Margin="8,28,8,0" Spacing="8">
                         <controls:SubagentGlyph AgentId="empty" HorizontalAlignment="Left" Opacity="0.65" />
-                        <TextBlock x:Name="EmptyTitle" Text="No delegated work yet" FontSize="{StaticResource RuFontSize14}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
-                        <TextBlock x:Name="EmptyDescription" Text="Subagent tasks appear here when Ru delegates work."
+                        <TextBlock x:Name="EmptyTitle" Text="{Binding Source={StaticResource Loc}, Path=S_76b90c2a}" FontSize="{StaticResource RuFontSize14}" FontWeight="SemiBold" Foreground="{StaticResource RuInkBrush}" />
+                        <TextBlock x:Name="EmptyDescription" Text="{Binding Source={StaticResource Loc}, Path=S_5a58d2bc}"
                                    FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel x:Name="TaskGroups" Visibility="Collapsed" Spacing="16">
                         <StackPanel x:Name="WorkingGroup" Spacing="4" Visibility="Collapsed">
-                            <TextBlock Text="Working" Margin="8,0,0,4" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_3b4dfc97}" Margin="8,0,0,4" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
                                        Foreground="{StaticResource RuMutedBrush}" />
                             <ListView x:Name="WorkingList" ItemsSource="{x:Bind Working, Mode=OneWay}" SelectionMode="None" IsItemClickEnabled="True"
                                       ItemClick="OnTaskClick" ItemContainerStyle="{StaticResource TaskItemStyle}" ItemTemplate="{StaticResource TaskRowTemplate}"
-                                      AutomationProperties.Name="Working subagents" />
+                                      AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_5494e5aa}" />
                         </StackPanel>
                         <StackPanel x:Name="AttentionGroup" Spacing="4" Visibility="Collapsed">
-                            <TextBlock Text="Needs attention" Margin="8,0,0,4" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_a126722e}" Margin="8,0,0,4" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
                                        Foreground="{StaticResource RuMutedBrush}" />
                             <ListView x:Name="AttentionList" ItemsSource="{x:Bind Attention, Mode=OneWay}" SelectionMode="None" IsItemClickEnabled="True"
                                       ItemClick="OnTaskClick" ItemContainerStyle="{StaticResource TaskItemStyle}" ItemTemplate="{StaticResource TaskRowTemplate}"
-                                      AutomationProperties.Name="Subagents needing attention" />
+                                      AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d2d8758d}" />
                         </StackPanel>
                         <StackPanel x:Name="FinishedGroup" Spacing="4" Visibility="Collapsed">
-                            <TextBlock Text="Finished" Margin="8,0,0,4" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_355bcc57}" Margin="8,0,0,4" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
                                        Foreground="{StaticResource RuMutedBrush}" />
                             <ListView x:Name="FinishedList" ItemsSource="{x:Bind Finished, Mode=OneWay}" SelectionMode="None" IsItemClickEnabled="True"
                                       ItemClick="OnTaskClick" ItemContainerStyle="{StaticResource TaskItemStyle}" ItemTemplate="{StaticResource TaskRowTemplate}"
-                                      AutomationProperties.Name="Finished subagents" />
+                                      AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_aa193540}" />
                         </StackPanel>
                     </StackPanel>
                     <!-- Read-only Shared work board for the chat; no claim, edit or complete control. -->
                     <StackPanel x:Name="SharedWorkGroup" Spacing="4" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0,0,2">
-                            <TextBlock Text="Shared work" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_0052c1d7}" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
                                        Foreground="{StaticResource RuMutedBrush}" />
                             <TextBlock x:Name="SharedWorkCount" FontSize="{StaticResource RuFontSize11}"
                                        Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                         <ItemsControl x:Name="SharedWorkList" ItemsSource="{x:Bind TaskRows, Mode=OneWay}"
                                       ItemTemplate="{StaticResource SharedTaskRowTemplate}"
-                                      AutomationProperties.Name="Shared work tasks" />
-                        <TextBlock x:Name="SharedWorkFailed" Text="Couldn't load shared work. Refresh to try again."
+                                      AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_cc14f191}" />
+                        <TextBlock x:Name="SharedWorkFailed" Text="{Binding Source={StaticResource Loc}, Path=S_e29d167c}"
                                    Margin="8,2,8,0" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuWarningBrush}"
                                    TextWrapping="Wrap" Visibility="Collapsed" />
                     </StackPanel>
@@ -132,7 +132,7 @@
                     <Button x:Name="BackButton" Grid.RowSpan="2" Click="OnBack"
                             Width="28" Height="32" VerticalAlignment="Top"
                             Style="{StaticResource RuToolbarButtonStyle}"
-                            AutomationProperties.Name="Back to subagent list">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_14ac8c06}">
                         <FontIcon Glyph="&#xE72B;" FontSize="{StaticResource RuFontSize14}" />
                     </Button>
                     <TextBlock x:Name="SelectedTitle" Grid.Column="1" FontSize="{StaticResource RuFontSize13}" FontWeight="SemiBold"
@@ -141,20 +141,20 @@
                     <Grid Grid.Column="1" Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <TextBlock x:Name="SingleResultVersion" Grid.Column="1" VerticalAlignment="Center"
                                    FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}"
-                                   Visibility="Collapsed" AutomationProperties.Name="Subagent result version" />
+                                   Visibility="Collapsed" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d5e07191}" />
                         <ComboBox x:Name="ResultVersions" Grid.Column="1" MaxWidth="136" MinWidth="0" MinHeight="24"
                                   FontSize="{StaticResource RuFontSize11}" Padding="8,0,24,0" Background="Transparent" BorderThickness="0"
                                   Foreground="{StaticResource RuMutedBrush}" DisplayMemberPath="Label" Visibility="Collapsed"
-                                  SelectionChanged="OnResultVersionChanged" AutomationProperties.Name="Subagent result version" />
+                                  SelectionChanged="OnResultVersionChanged" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d5e07191}" />
                     </Grid>
                     <Button x:Name="OpenInMainViewButton" Grid.Column="2" Grid.RowSpan="2" Width="28" Height="32"
                             VerticalAlignment="Top" Style="{StaticResource RuToolbarButtonStyle}" Click="OnDetailOpenInMainView"
-                            AutomationProperties.Name="Open in main view" ToolTipService.ToolTip="Open in main view">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_b3b4d9ea}" ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_b3b4d9ea}">
                         <FontIcon Glyph="&#xE8A7;" FontSize="{StaticResource RuFontSize14}" />
                     </Button>
                     <Button x:Name="DetailActionsButton" Grid.Column="3" Grid.RowSpan="2" Width="28" Height="32"
                             VerticalAlignment="Top" Style="{StaticResource RuToolbarButtonStyle}"
-                            AutomationProperties.Name="Subagent task details and export" ToolTipService.ToolTip="Task details and export">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_46781215}" ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_f15bc6e4}">
                         <FontIcon Glyph="&#xE712;" FontSize="{StaticResource RuFontSize14}" />
                         <Button.Flyout>
                             <Flyout Placement="BottomEdgeAlignedRight">
@@ -168,23 +168,23 @@
                                     </Style>
                                 </Flyout.FlyoutPresenterStyle>
                                 <StackPanel Width="280" Spacing="12">
-                                    <TextBlock Text="Task details" FontSize="{StaticResource RuFontSize14}" FontWeight="SemiBold"
+                                    <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_db9f0776}" FontSize="{StaticResource RuFontSize14}" FontWeight="SemiBold"
                                                Foreground="{StaticResource RuInkBrush}" />
                                     <ScrollViewer MaxHeight="360" HorizontalScrollBarVisibility="Disabled"
                                                   VerticalScrollBarVisibility="Auto">
                                         <StackPanel Spacing="16">
                                             <StackPanel Spacing="6">
-                                                <TextBlock Text="Run details" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
+                                                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_e6487ca7}" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuMutedBrush}" />
                                                 <TextBlock x:Name="RunDetails" FontSize="{StaticResource RuFontSize12}" TextWrapping="Wrap"
                                                            IsTextSelectionEnabled="True" Foreground="{StaticResource RuInkBrush}" />
                                             </StackPanel>
                                         </StackPanel>
                                     </ScrollViewer>
                                     <Button x:Name="ExportButton" Click="OnExportResult" HorizontalAlignment="Left"
-                                            Style="{StaticResource RuToolbarButtonStyle}" AutomationProperties.Name="Export subagent result">
+                                            Style="{StaticResource RuToolbarButtonStyle}" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_3e7a14eb}">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon Glyph="&#xE896;" FontSize="{StaticResource RuFontSize12}" />
-                                            <TextBlock Text="Export result" FontSize="{StaticResource RuFontSize12}" />
+                                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_efc6579c}" FontSize="{StaticResource RuFontSize12}" />
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -204,24 +204,24 @@
                                    Foreground="{StaticResource RuWarningBrush}" TextWrapping="Wrap"
                                    IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite" />
                         <ItemsControl x:Name="ChildTranscript"
-                                      Visibility="Collapsed" AutomationProperties.Name="Subagent conversation">
+                                      Visibility="Collapsed" AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_afbb2797}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Orientation="Vertical" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
-                        <TextBlock x:Name="PendingResult" Text="Working on this task."
+                        <TextBlock x:Name="PendingResult" Text="{Binding Source={StaticResource Loc}, Path=S_fc54a254}"
                                    FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap" />
                         <!-- The published text, shown only when the reply above holds no words. -->
                         <StackPanel x:Name="ResultTextPanel" Spacing="12">
-                            <TextBlock x:Name="ResultLoading" Text="Loading result…" Visibility="Collapsed" FontSize="{StaticResource RuFontSize12}"
+                            <TextBlock x:Name="ResultLoading" Text="{Binding Source={StaticResource Loc}, Path=S_7fe2764f}" Visibility="Collapsed" FontSize="{StaticResource RuFontSize12}"
                                        Foreground="{StaticResource RuMutedBrush}" AutomationProperties.LiveSetting="Polite" />
                             <controls:MarkdownBlock x:Name="ResultBody" MarkdownText="" FontSize="{StaticResource RuFontSize14}" Foreground="{StaticResource RuInkBrush}"
-                                                    AutomationProperties.Name="Subagent result" />
-                            <Button x:Name="MoreButton" Content="Read more" Visibility="Collapsed" Click="OnNextPage"
+                                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_00912630}" />
+                            <Button x:Name="MoreButton" Content="{Binding Source={StaticResource Loc}, Path=S_ad086cf5}" Visibility="Collapsed" Click="OnNextPage"
                                     Style="{StaticResource RuToolbarButtonStyle}" HorizontalAlignment="Left"
-                                    AutomationProperties.Name="Read more subagent result" />
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_86bfe173}" />
                             <TextBlock x:Name="PreviewNotice" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
                         </StackPanel>
                     </StackPanel>
@@ -231,7 +231,7 @@
                 <Grid x:Name="WidthHandleLayer" Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Stretch"
                       Margin="0,20,0,20" Visibility="Collapsed">
                     <Grid x:Name="WidthHandleLeft" Width="32" HorizontalAlignment="Left" Background="Transparent"
-                          AutomationProperties.Name="Resize subagent conversation from the left"
+                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d1990854}"
                           PointerEntered="OnWidthHandlePointerEntered" PointerExited="OnWidthHandlePointerExited"
                           PointerPressed="OnWidthHandlePointerPressed" PointerMoved="OnWidthHandlePointerMoved"
                           PointerReleased="OnWidthHandlePointerReleased" PointerCanceled="OnWidthHandlePointerCanceled"
@@ -241,7 +241,7 @@
                                 Background="{StaticResource RuLineBrush}" Opacity="0" IsHitTestVisible="False" />
                     </Grid>
                     <Grid x:Name="WidthHandleRight" Width="32" HorizontalAlignment="Right" Background="Transparent"
-                          AutomationProperties.Name="Resize subagent conversation from the right"
+                          AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_ddfecd6d}"
                           PointerEntered="OnWidthHandlePointerEntered" PointerExited="OnWidthHandlePointerExited"
                           PointerPressed="OnWidthHandlePointerPressed" PointerMoved="OnWidthHandlePointerMoved"
                           PointerReleased="OnWidthHandlePointerReleased" PointerCanceled="OnWidthHandlePointerCanceled"
@@ -266,15 +266,15 @@
                         Translation="0,0,6"
                         Shadow="{StaticResource RuRestShadow}"
                         Padding="12,10,12,8"
-                        AutomationProperties.Name="Subagent composer">
+                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_c041bfba}">
                     <Grid RowDefinitions="Auto,Auto">
                         <TextBox x:Name="SubagentComposerInput" Grid.Row="0" services:RuTextMenu.Enabled="False"
                                  IsReadOnly="False"
                                  IsSpellCheckEnabled="False"
                                  TextChanged="OnSubagentComposerTextChanged"
-                                 AutomationProperties.Name="Follow-up message to this subagent"
-                                 AutomationProperties.HelpText="Write a follow-up for this subagent. It is queued for the next step or a new run."
-                                 PlaceholderText="Send a follow-up to this subagent"
+                                 AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_5c6af801}"
+                                 AutomationProperties.HelpText="{Binding Source={StaticResource Loc}, Path=S_1e1b9f18}"
+                                 PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_31672767}"
                                  TextWrapping="Wrap"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -305,22 +305,22 @@
                                     CornerRadius="{StaticResource AppControlCornerRadius}"
                                     Style="{StaticResource RuQuietButtonStyle}"
                                     BorderThickness="0" VerticalAlignment="Center" Margin="0"
-                                    AutomationProperties.Name="Attach files or images, unavailable for a subagent">
+                                    AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_c1a5afb8}">
                                 <FontIcon Glyph="&#xE710;" FontSize="{StaticResource RuFontSize14}" Foreground="{StaticResource RuMutedBrush}" />
                             </Button>
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
-                                <TextBlock x:Name="SubagentNextRunLabel" Text="Next run" Visibility="Collapsed"
+                                <TextBlock x:Name="SubagentNextRunLabel" Text="{Binding Source={StaticResource Loc}, Path=S_6c03cbdc}" Visibility="Collapsed"
                                            FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuWarningBrush}"
                                            VerticalAlignment="Center" Margin="2,0,4,0" />
                                 <Button x:Name="SubagentModelButton"
-                                        AutomationProperties.Name="Subagent model for its next run"
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_d240bc73}"
                                         Padding="6,4" Margin="0"
                                         CornerRadius="{StaticResource AppControlCornerRadius}"
                                         Style="{StaticResource RuToolbarButtonStyle}"
                                         VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                        <TextBlock x:Name="SubagentModelLabel" Text="Model"
+                                        <TextBlock x:Name="SubagentModelLabel" Text="{Binding Source={StaticResource Loc}, Path=S_68c2cc7f}"
                                                    FontFamily="{StaticResource RuUiFontFamily}"
                                                    FontSize="{StaticResource RuFontSize12}"
                                                    Foreground="{StaticResource RuInkBrush}"
@@ -360,13 +360,13 @@
                                 <Border Width="1" Height="14" Background="{StaticResource RuHairlineBrush}" Margin="2,0" VerticalAlignment="Center" />
 
                                 <Button x:Name="SubagentReasoningButton"
-                                        AutomationProperties.Name="Subagent reasoning effort for its next run"
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_6f6a49ff}"
                                         Padding="6,4" Margin="0"
                                         CornerRadius="{StaticResource AppControlCornerRadius}"
                                         Style="{StaticResource RuToolbarButtonStyle}"
                                         VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                        <TextBlock x:Name="SubagentReasoningLabel" Text="Reasoning"
+                                        <TextBlock x:Name="SubagentReasoningLabel" Text="{Binding Source={StaticResource Loc}, Path=S_e272c597}"
                                                    FontFamily="{StaticResource RuUiFontFamily}"
                                                    FontSize="{StaticResource RuFontSize12}"
                                                    Foreground="{StaticResource RuInkBrush}"
@@ -404,7 +404,7 @@
                             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <!-- The chat's context meter, for the attempt on screen. -->
                                 <Button x:Name="SubagentContextButton"
-                                        AutomationProperties.Name="View subagent context window"
+                                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_14194094}"
                                         Width="28" Height="28" Padding="0"
                                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                         Style="{StaticResource RuToolbarButtonStyle}"
@@ -440,7 +440,7 @@
                                                     </Style>
                                                 </StackPanel.Resources>
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                                    <TextBlock x:Name="SubagentContextHeadline" Text="No reading yet"
+                                                    <TextBlock x:Name="SubagentContextHeadline" Text="{Binding Source={StaticResource Loc}, Path=S_af383a58}"
                                                                FontSize="{StaticResource RuFontSize13}" FontWeight="SemiBold"
                                                                Foreground="{StaticResource RuInkBrush}" />
                                                     <TextBlock x:Name="SubagentContextUsed" Grid.Column="1"
@@ -467,17 +467,17 @@
                                                     </StackPanel.Resources>
                                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                                         <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuMutedBrush}" VerticalAlignment="Center" />
-                                                        <TextBlock Text="Sys" Foreground="{StaticResource RuMutedBrush}" />
+                                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_eea5f653}" Foreground="{StaticResource RuMutedBrush}" />
                                                         <TextBlock x:Name="SubagentContextSystem" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                     </StackPanel>
                                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                                         <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuVioletBrush}" VerticalAlignment="Center" />
-                                                        <TextBlock Text="Tools" Foreground="{StaticResource RuMutedBrush}" />
+                                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_4fa8cc86}" Foreground="{StaticResource RuMutedBrush}" />
                                                         <TextBlock x:Name="SubagentContextTools" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                     </StackPanel>
                                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                                         <Border Width="6" Height="6" CornerRadius="{StaticResource AppMicroPillCornerRadius}" Background="{StaticResource RuInfoBrush}" VerticalAlignment="Center" />
-                                                        <TextBlock Text="Msg" Foreground="{StaticResource RuMutedBrush}" />
+                                                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_14766b11}" Foreground="{StaticResource RuMutedBrush}" />
                                                         <TextBlock x:Name="SubagentContextMessages" Text="—" FontFamily="{StaticResource RuMonoFontFamily}" FontWeight="Medium" Foreground="{StaticResource RuInkBrush}" />
                                                     </StackPanel>
                                                 </StackPanel>
@@ -488,8 +488,8 @@
                                 <!-- Sends the follow-up; it queues it and never applies or approves work. -->
                                 <Button x:Name="SubagentSendButton" IsEnabled="False"
                                          Click="OnSubagentSendClick"
-                                         AutomationProperties.Name="Send follow-up"
-                                         ToolTipService.ToolTip="Send follow-up"
+                                         AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_84bdafe0}"
+                                         ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_84bdafe0}"
                                          Width="32" Height="32" Padding="0"
                                         CornerRadius="{StaticResource AppControlCornerRadius}"
                                         Style="{StaticResource RuPrimaryButtonStyle}"

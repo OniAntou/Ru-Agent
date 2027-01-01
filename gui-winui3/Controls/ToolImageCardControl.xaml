@@ -51,11 +51,11 @@
                                    HorizontalAlignment="Center"
                                    IsHitTestVisible="False"
                                    AutomationProperties.LiveSetting="Polite" />
-                        <Button Content="Retry"
+                        <Button Content="{Binding Source={StaticResource Loc}, Path=S_9f5cd8a2}"
                                 HorizontalAlignment="Center"
                                 Click="OnRetryClick"
                                 Visibility="{x:Bind Item.ShowToolImageRetry, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                                AutomationProperties.Name="Retry loading the image" />
+                                AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_4cb46d11}" />
                     </StackPanel>
                 </Grid>
             </StackPanel>
@@ -84,10 +84,10 @@
                                Foreground="{StaticResource RuMutedBrush}"
                                Visibility="{x:Bind StatusVisibility(Item.ToolImageStatusText), Mode=OneWay}" />
                 </StackPanel>
-                <Button Content="Retry" VerticalAlignment="Center"
+                <Button Content="{Binding Source={StaticResource Loc}, Path=S_9f5cd8a2}" VerticalAlignment="Center"
                         Click="OnRetryClick"
                         Visibility="{x:Bind Item.ShowToolImageRetry, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                        AutomationProperties.Name="Retry loading the image" />
+                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_4cb46d11}" />
             </StackPanel>
         </Grid>
     </Border>

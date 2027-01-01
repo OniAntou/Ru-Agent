@@ -15,17 +15,17 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0"
-                   Text="Agent Audit Log"
+                   Text="{Binding Source={StaticResource Loc}, Path=S_4260ce64}"
                    FontSize="{StaticResource RuFontSize18}"
                    FontWeight="SemiBold"
                    Foreground="{StaticResource RuInkBrush}" />
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
             <TextBlock x:Name="AuditStatus" VerticalAlignment="Center" Foreground="{StaticResource RuMutedBrush}" />
-            <Button x:Name="ClearButton" Content="Clear Log" Click="OnClearClick" />
+            <Button x:Name="ClearButton" Content="{Binding Source={StaticResource Loc}, Path=S_3fc9c386}" Click="OnClearClick" />
         </StackPanel>
 
-        <ListView Grid.Row="2" x:Name="AuditList" Header="Audited Events">
+        <ListView Grid.Row="2" x:Name="AuditList" Header="{Binding Source={StaticResource Loc}, Path=S_89f5b235}">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="services:AgentEventModel">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">

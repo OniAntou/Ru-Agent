@@ -44,13 +44,13 @@ public sealed partial class ChatView
             return;
         }
 
-        var label = WorkspaceChoicePresenter.ChipLabel(_agentWorkspace, _agentWorkspaceIsScratch);
+        var label = Localization.Instance.T(WorkspaceChoicePresenter.ChipLabel(_agentWorkspace, _agentWorkspaceIsScratch));
         bool hasFolder = !WorkspaceChoicePresenter.HasNoWorkspace(_agentWorkspace, _agentWorkspaceIsScratch);
 
         WorkspaceChipText.Text = label;
         WorkspaceChipText.Foreground = (Brush)Application.Current.Resources[hasFolder ? "RuInkBrush" : "RuMutedBrush"];
-        ToolTipService.SetToolTip(WorkspaceChipButton, hasFolder ? _agentWorkspace : "No folder chosen");
-        AutomationProperties.SetName(WorkspaceChipButton, "Workspace: " + label);
+        ToolTipService.SetToolTip(WorkspaceChipButton, hasFolder ? _agentWorkspace : Localization.Instance.Get("workspace.noFolderChosen"));
+        AutomationProperties.SetName(WorkspaceChipButton, Localization.Instance.Format("workspace.label", label));
     }
 
     private void OnWorkspaceChipFlyoutOpening(object? sender, object e)
@@ -84,12 +84,12 @@ public sealed partial class ChatView
         }
 
         WorkspaceChipOptions.Children.Add(CreateWorkspaceRow(
-            "", "Add workspace…", false, null, font, ink, muted,
+            "", Localization.Instance.Get("workspace.add"), false, null, font, ink, muted,
             () => AddWorkspaceRequested?.Invoke(this, EventArgs.Empty)));
 
         bool noWorkspace = WorkspaceChoicePresenter.HasNoWorkspace(_agentWorkspace, _agentWorkspaceIsScratch);
         WorkspaceChipOptions.Children.Add(CreateWorkspaceRow(
-            "", WorkspaceChoicePresenter.EmptyLabel, noWorkspace, "Work without a project folder", font, ink, muted,
+            "", Localization.Instance.T(WorkspaceChoicePresenter.EmptyLabel), noWorkspace, Localization.Instance.Get("workspace.workWithoutFolder"), font, ink, muted,
             () =>
             {
                 if (!noWorkspace) NoWorkspaceChosen?.Invoke(this, EventArgs.Empty);

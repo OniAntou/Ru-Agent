@@ -55,17 +55,17 @@
         <!-- Header & Filters Bar -->
         <Grid Grid.Row="0" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" Margin="0,0,0,16" VerticalAlignment="Center">
             <StackPanel x:Name="HeaderTitlePanel" Grid.Row="0" Grid.Column="0" Spacing="4">
-                <TextBlock Text="Activity Timeline" Style="{StaticResource RuViewHeaderStyle}"/>
-                <TextBlock Text="Review recent chat activity and the events recorded earlier" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}"/>
+                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_b2f4be1e}" Style="{StaticResource RuViewHeaderStyle}"/>
+                <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_22e427a6}" FontSize="{StaticResource RuFontSize13}" Foreground="{StaticResource RuMutedBrush}"/>
             </StackPanel>
 
             <StackPanel x:Name="HeaderActionsPanel" Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
-            <ToggleButton x:Name="FilterChat" Content="Chat" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
+            <ToggleButton x:Name="FilterChat" Content="{Binding Source={StaticResource Loc}, Path=S_2ced57f1}" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
                           Checked="OnFilterToggled" Unchecked="OnFilterToggled" Foreground="{StaticResource RuInfoBrush}"
                           Background="{StaticResource RuAccentSoftBrush}" BorderBrush="{StaticResource RuInfoBrush}" BorderThickness="1"
                           CornerRadius="{StaticResource AppControlCornerRadius}"/>
 
-            <Button x:Name="ClearButton" Content="Clear Logs" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
+            <Button x:Name="ClearButton" Content="{Binding Source={StaticResource Loc}, Path=S_7c3089dc}" FontSize="{StaticResource RuFontSize12_5}" Padding="14,6" Margin="0"
                     Click="OnClearClicked" Foreground="{StaticResource RuDangerBrush}" Background="{StaticResource RuSidebarBrush}"
                     BorderBrush="{StaticResource RuDangerBrush}" BorderThickness="1" CornerRadius="{StaticResource AppControlCornerRadius}"
                     HorizontalAlignment="Right"/>
@@ -122,7 +122,7 @@
                                             CornerRadius="6" Padding="12,10" Margin="0,6,0,4"
                                             Visibility="{x:Bind IsExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel Spacing="4">
-                                            <TextBlock Text="DATA DETAILS" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuAccentBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_192d8242}" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuAccentBrush}" FontWeight="SemiBold"/>
                                             <TextBlock Text="{x:Bind Detail}" FontFamily="Consolas, Cascadia Code, Courier New"
                                                        FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" TextWrapping="Wrap"/>
                                         </StackPanel>

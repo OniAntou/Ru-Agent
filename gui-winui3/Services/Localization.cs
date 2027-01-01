@@ -15,11 +15,12 @@ namespace RuApp.Services;
 /// x:Bind labels and <see cref="SetLanguage"/> raises them together. Only the strings
 /// migrated so far live here; unmigrated views still carry their English literals.
 /// </summary>
-public sealed class Localization : INotifyPropertyChanged
+public sealed partial class Localization : INotifyPropertyChanged
 {
     public const string English = "en-US";
     public const string Vietnamese = "vi-VN";
-    private static readonly string[] Languages = [English, Vietnamese];
+    public const string Chinese = "zh-CN";
+    private static readonly string[] Languages = [English, Vietnamese, Chinese];
     private static readonly string[] NotifiedProperties =
     [
         nameof(NavNewChat), nameof(NavCustomize), nameof(NavChat), nameof(NavSettings),
@@ -31,7 +32,11 @@ public sealed class Localization : INotifyPropertyChanged
     private IReadOnlyDictionary<string, string> _strings;
     private readonly IReadOnlyDictionary<string, string> _fallback;
 
-    public Localization(string language = English)
+    public Localization() : this(English)
+    {
+    }
+
+    public Localization(string language)
     {
         Language = NormalizeLanguage(language);
         _fallback = Load(English);
@@ -56,6 +61,8 @@ public sealed class Localization : INotifyPropertyChanged
         _strings = Load(next);
         foreach (var property in NotifiedProperties)
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+        foreach (var property in GeneratedProperties)
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
     }
 
     public string Get(string key)
@@ -66,6 +73,14 @@ public sealed class Localization : INotifyPropertyChanged
 
     public string Format(string key, params object[] args) =>
         string.Format(CultureInfo.InvariantCulture, Get(key), args);
+
+    /// <summary>Translates a runtime English string when the catalog already has it.</summary>
+    public string T(string english)
+    {
+        foreach (var pair in _fallback)
+            if (string.Equals(pair.Value, english, StringComparison.Ordinal)) return Get(pair.Key);
+        return english;
+    }
 
     public string NavNewChat => Get("nav.newChat");
     public string NavCustomize => Get("nav.customize");

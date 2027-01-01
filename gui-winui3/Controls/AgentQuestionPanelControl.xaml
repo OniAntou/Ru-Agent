@@ -21,7 +21,7 @@
             Shadow="{StaticResource RuRestShadow}"
             KeyDown="OnPanelKeyDown"
             AutomationProperties.AutomationId="AgentQuestionPanel"
-            AutomationProperties.Name="Agent question">
+            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_22221bad}">
         <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
             <!-- The question is what the user must answer, so it opens the card. -->
             <TextBlock x:Name="QuestionText"
@@ -74,7 +74,7 @@
             <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox x:Name="AnswerTextBox"
                          Grid.Column="0"
-                         PlaceholderText="Type your answer"
+                         PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_2dd63e83}"
                          MaxHeight="120"
                          MinHeight="36"
                          VerticalContentAlignment="Center"
@@ -86,12 +86,12 @@
                          FontSize="{StaticResource RuFontSize13}"
                          CornerRadius="{StaticResource AppControlCornerRadius}"
                          AutomationProperties.AutomationId="AgentAnswerTextBox"
-                         AutomationProperties.Name="Answer" />
+                         AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_a16a4eda}" />
                 <Button x:Name="SubmitButton"
                         Grid.Column="1"
                         Click="OnSubmitClick"
                         AutomationProperties.AutomationId="AgentSubmitButton"
-                        AutomationProperties.Name="Submit answer"
+                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_bf80bc31}"
                         Background="{StaticResource RuAccentBrush}"
                         Foreground="{StaticResource RuSurfaceBrush}"
                         BorderThickness="0"
@@ -101,7 +101,7 @@
                         VerticalAlignment="Bottom">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuSurfaceBrush}" />
-                        <TextBlock Text="Submit"
+                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_2dacf659}"
                                    FontFamily="{StaticResource RuUiFontFamily}"
                                    FontSize="{StaticResource RuFontSize12}"
                                    FontWeight="SemiBold"

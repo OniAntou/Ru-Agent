@@ -139,7 +139,7 @@
                             Width="36" IsEnabled="False"
                             Click="OnHistoryBackClick"
                             Style="{StaticResource TitleBarIconButtonStyle}"
-                            AutomationProperties.Name="Back">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_b52b36b7}">
                         <Canvas Width="16" Height="16">
                             <Path Data="M10.5,2.25 L5.5,8 L10.5,13.75"
                                   Stroke="{StaticResource RuInkBrush}" StrokeThickness="1.5"
@@ -150,7 +150,7 @@
                             Width="36" IsEnabled="False"
                             Click="OnHistoryForwardClick"
                             Style="{StaticResource TitleBarIconButtonStyle}"
-                            AutomationProperties.Name="Forward">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_ba4e7226}">
                         <Canvas Width="16" Height="16">
                             <Path Data="M5.5,2.25 L10.5,8 L5.5,13.75"
                                   Stroke="{StaticResource RuInkBrush}" StrokeThickness="1.5"
@@ -162,7 +162,7 @@
             <!-- The update badge remains immediately left of the system captions. -->
             <StackPanel x:Name="TitleBarActions" Orientation="Horizontal" Spacing="2"
                         HorizontalAlignment="Right" VerticalAlignment="Top">
-                <Button x:Name="TitleBarUpdateButton" Content="Update"
+                <Button x:Name="TitleBarUpdateButton" Content="{Binding Source={StaticResource Loc}, Path=S_fb91e24f}"
                         Height="24" MinHeight="0" MinWidth="0" Padding="10,0"
                         VerticalAlignment="Center" CornerRadius="{StaticResource AppMicroPillCornerRadius}" BorderThickness="0"
                         FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}"
@@ -170,8 +170,8 @@
                         Foreground="{StaticResource RuAccentBrush}"
                         IsEnabled="{x:Bind Shell.IsSettingsReady, Mode=OneWay}"
                         Visibility="{x:Bind Shell.IsUpdateAvailable, Mode=OneWay}" Click="OnTitleBarUpdateClick"
-                        ToolTipService.ToolTip="Check for updates"
-                        AutomationProperties.Name="Check for updates" />
+                        ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_736b9062}"
+                        AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_736b9062}" />
             </StackPanel>
         </Grid>
 
@@ -271,19 +271,19 @@
                                  Style="{StaticResource RuQuietButtonStyle}" BorderThickness="0" Padding="0"
                                  Width="22" Height="22" CornerRadius="{StaticResource AppControlCornerRadius}"
                                  Tag="{x:Bind Id, Mode=OneTime}" Opacity="0" IsHitTestVisible="False" IsTabStop="True"
-                                 AutomationProperties.Name="More actions" AutomationProperties.AccessibilityView="Raw">
+                                 AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_a1e34f91}" AutomationProperties.AccessibilityView="Raw">
                             <TextBlock Text="…" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize14}"
                                        Foreground="{StaticResource RuInkBrush}" Margin="0,-6,0,0" />
                             <Button.Flyout>
                                 <MenuFlyout AreOpenCloseAnimationsEnabled="False" Opening="OnSessionMenuOpening" Closed="OnSessionMenuClosed">
-                                    <MenuFlyoutItem Text="Copy reference"
+                                    <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_955753b1}"
                                                     Click="OnSessionCopyReferenceClick"
                                                     Tag="{x:Bind Id}" />
-                                    <MenuFlyoutItem Text="Reference in new chat"
+                                    <MenuFlyoutItem Text="{Binding Source={StaticResource Loc}, Path=S_ea3e2c27}"
                                                     Click="OnSessionReferenceInNewChatClick"
                                                     Tag="{x:Bind Id}" />
                                     <MenuFlyoutItem x:Name="SessionUsageItem"
-                                                    Text="Session usage"
+                                                    Text="{Binding Source={StaticResource Loc}, Path=S_30f52668}"
                                                     Click="OnSessionUsageClick"
                                                     Tag="{x:Bind Id}" />
                                 </MenuFlyout>
@@ -293,7 +293,7 @@
                                  Style="{StaticResource RuQuietButtonStyle}" BorderThickness="0" Padding="0"
                                  Width="22" Height="22" CornerRadius="{StaticResource AppControlCornerRadius}" Click="OnDeleteSessionClick"
                                  Tag="{x:Bind Id}" Opacity="0" IsHitTestVisible="False" IsTabStop="True"
-                                 AutomationProperties.Name="Delete session" AutomationProperties.AccessibilityView="Raw">
+                                 AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_ca574702}" AutomationProperties.AccessibilityView="Raw">
                             <FontIcon Glyph="&#xE74D;" FontSize="{StaticResource RuFontSize11}" Foreground="{StaticResource RuInkBrush}"/>
                         </Button>
                     </StackPanel>
@@ -668,7 +668,7 @@
               Grid.RowSpan="2"
               Canvas.ZIndex="500"
               TabFocusNavigation="Cycle"
-              AutomationProperties.Name="Settings dialog"
+              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_9364a228}"
               Visibility="Collapsed"
               SizeChanged="OnSettingsModalOverlaySizeChanged">
             <!-- Dimmed Backdrop (Click outside card to close) -->
@@ -712,7 +712,7 @@
                             Width="32"
                             Height="32"
                             CornerRadius="{StaticResource AppControlCornerRadius}"
-                            AutomationProperties.Name="Close settings">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_6bf9c432}">
                         <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                     </Button>
                 </Grid>
@@ -763,7 +763,7 @@
                             Width="32"
                             Height="32"
                             CornerRadius="{StaticResource AppControlCornerRadius}"
-                            AutomationProperties.Name="Close session usage">
+                            AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_c13acb0a}">
                         <FontIcon Glyph="&#xE711;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" />
                     </Button>
                 </Grid>
@@ -781,7 +781,7 @@
               TabFocusNavigation="Cycle"
               SizeChanged="OnCommandPaletteOverlaySizeChanged"
               Visibility="Collapsed"
-              AutomationProperties.Name="Command palette">
+              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_7b6b539e}">
             <Border Background="{StaticResource RuCanvasBrush}"
                     Opacity="0.6"
                     PointerPressed="OnCommandPaletteBackdropPointerPressed" />
@@ -806,7 +806,7 @@
                         <TextBox x:Name="CommandPaletteQuery"
                                  Grid.Column="1"
                                  Text="{x:Bind Palette.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                 PlaceholderText="Type a command or a session name"
+                                 PlaceholderText="{Binding Source={StaticResource Loc}, Path=S_4454c228}"
                                  IsSpellCheckEnabled="False"
                                  FontFamily="{StaticResource RuUiFontFamily}"
                                  FontSize="{StaticResource RuFontSize15}"
@@ -814,7 +814,7 @@
                                  BorderThickness="0"
                                  Padding="10,10,4,10"
                                  PreviewKeyDown="OnCommandPaletteQueryKeyDown"
-                                 AutomationProperties.Name="Search commands and sessions" />
+                                 AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_24327064}" />
                     </Grid>
                     <Border Grid.Row="1" Height="1" Background="{StaticResource RuHairlineBrush}" />
                     <ListView x:Name="CommandPaletteList"
@@ -826,7 +826,7 @@
                               IsItemClickEnabled="True"
                               ItemClick="OnCommandPaletteItemClick"
                               IsTabStop="False"
-                              AutomationProperties.Name="Commands">
+                              AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_45e5f3f7}">
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
                                 <Setter Property="MinHeight" Value="40" />
@@ -881,7 +881,7 @@
                     </ListView>
                     <TextBlock Grid.Row="2"
                                Visibility="{x:Bind Palette.HasNoResults, Mode=OneWay}"
-                               Text="No command or session matches."
+                               Text="{Binding Source={StaticResource Loc}, Path=S_fedc2dbf}"
                                Margin="20,16"
                                FontFamily="{StaticResource RuUiFontFamily}"
                                FontSize="{StaticResource RuFontSize13}"
@@ -890,7 +890,7 @@
                             BorderBrush="{StaticResource RuHairlineBrush}"
                             BorderThickness="0,1,0,0"
                             Padding="16,8">
-                        <TextBlock Text="&#x2191; &#x2193; to move &#xB7; Enter to run &#xB7; Esc to close"
+                        <TextBlock Text="{Binding Source={StaticResource Loc}, Path=S_91dfe45d}"
                                    FontFamily="{StaticResource RuUiFontFamily}"
                                    FontSize="{StaticResource RuFontSize11}"
                                    Foreground="{StaticResource RuMutedBrush}" />

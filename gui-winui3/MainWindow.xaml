@@ -588,7 +588,11 @@
                                   SelectionChanged="OnSessionSelectionChanged" Margin="8,0,4,0" Padding="0,0,12,16"
                                   Background="Transparent" BorderThickness="0" ItemTemplateSelector="{StaticResource SidebarRowSelector}"
                                   ItemContainerStyleSelector="{StaticResource SidebarContainerSelector}">
-
+                            <!-- Empty on purpose. Rows reused from the recycle pool start off-screen, so a
+                                 reposition transition makes them fly in when a group is toggled quickly. -->
+                            <ListView.ItemContainerTransitions>
+                                <TransitionCollection />
+                            </ListView.ItemContainerTransitions>
                         </ListView>
                         <Border x:Name="SidebarDropIndicator" Height="2" VerticalAlignment="Top" Margin="8,0,8,0"
                                 Background="{StaticResource RuAccentBrush}" Opacity="0" IsHitTestVisible="False"/>

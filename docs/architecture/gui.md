@@ -1467,9 +1467,11 @@ closed or crashed); CLI sessions, running or waiting sessions, forks and anythin
 are left alone. A question row reads "question → answer" once the user has answered.
 Replacing an unstarted draft publishes one sidebar render, without an intermediate
 empty section. Workspace expansion state survives that render, and unchanged
-workspace headers keep their container identity. Sidebar rows use repositioning
-without overlapping add/delete entrances; changing Windows' animation preference
-reconfigures these transitions as well as the running indicators.
+workspace headers keep their container identity. Sidebar rows have no container
+transitions, because recycled rows would fly in from off-screen; changing Windows'
+animation preference reconfigures the running indicators. Reconciliation drops
+hidden rows before placing visible ones, so a chevron toggle is one bounded
+insert/remove pass and never moves unrelated rows.
 The create response identifies a known-new session: after the existing detach,
 draft-retention and preset-narrowing steps, it paints an empty transcript and
 commits the side-panel layout in one dispatcher turn. It skips activation/history,

@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using RuApp.Models;
 using RuApp.Services;
 using Xunit;
@@ -66,6 +67,47 @@ public sealed partial class SessionSidebarViewModelTests
         Assert.True(viewModel.Rows.OfType<WorkspaceGroupRow>().Single(
             row => row.Group.Key == viewModel.GroupFor(second).Key).IsExpanded);
     }
+
+    [Fact]
+    public void Toggling_a_row_chevron_only_adds_or_removes_that_rows_children()
+    {
+        var a = Session("a", "Alpha one");
+        a.WorkspacePath = @"D:\work\alpha";
+        var b = Session("b", "Alpha two");
+        b.WorkspacePath = @"D:\work\alpha";
+        var c = Session("c", "Beta one");
+        c.WorkspacePath = @"D:\work\beta";
+        var recent = Session("r", "Recent");
+        var viewModel = NewViewModel(new FakeSessions(a, b, c, recent));
+        viewModel.ApplySessions(new([a, b, c, recent], null, 1));
+        var alphaKey = viewModel.GroupFor(a).Key;
+        var alpha = viewModel.Rows.OfType<WorkspaceGroupRow>().Single(row => row.Group.Key == alphaKey);
+        var beta = viewModel.Rows.OfType<WorkspaceGroupRow>().Single(row => row.Group.Key == viewModel.GroupFor(c).Key);
+        var actions = new List<NotifyCollectionChangedAction>();
+        viewModel.Rows.CollectionChanged += (_, change) => actions.Add(change.Action);
+
+        viewModel.ToggleGroup(alphaKey, alpha.IsExpanded);
+
+        Assert.DoesNotContain(NotifyCollectionChangedAction.Move, actions);
+        Assert.Equal(2, actions.Count(action => action == NotifyCollectionChangedAction.Remove));
+        Assert.Contains(NotifyCollectionChangedAction.Replace, actions);
+        Assert.Contains(viewModel.Rows, row => ReferenceEquals(row, beta));
+
+        actions.Clear();
+        viewModel.ToggleGroup(alphaKey, false);
+
+        Assert.DoesNotContain(NotifyCollectionChangedAction.Move, actions);
+        Assert.Equal(2, actions.Count(action => action == NotifyCollectionChangedAction.Add));
+        Assert.Contains(NotifyCollectionChangedAction.Replace, actions);
+        Assert.Contains(viewModel.Rows, row => ReferenceEquals(row, beta));
+
+        actions.Clear();
+        viewModel.ToggleSection(SidebarSessionOrganization.RecentsKey);
+
+        Assert.DoesNotContain(NotifyCollectionChangedAction.Move, actions);
+        Assert.Contains(NotifyCollectionChangedAction.Remove, actions);
+        Assert.Contains(NotifyCollectionChangedAction.Replace, actions);
+    }
 }
 
 public sealed class NewSessionTransitionContractTests
@@ -96,18 +138,12 @@ public sealed class NewSessionTransitionContractTests
     }
 
     [Fact]
-    public void Sidebar_motion_avoids_add_delete_animation_competing_with_row_repositioning()
+    public void Sidebar_rows_have_no_container_transitions()
     {
-        var motion = GuiSource.MethodBody(GuiSource.ViewText("MainWindow"), "InitializeSidebarMotion");
-        Assert.Contains("UiTiming.AnimationsEnabled", motion);
-        Assert.Contains("RepositionThemeTransition", motion);
-        Assert.DoesNotContain("AddDeleteThemeTransition", motion);
-    }
-
-    [Fact]
-    public void Changing_reduced_motion_reconfigures_sidebar_transitions()
-    {
-        var changed = GuiSource.MethodBody(GuiSource.ViewText("MainWindow"), "RefreshSessionMotionPreference");
-        Assert.Contains("InitializeSidebarMotion()", changed);
+        var list = GuiSource.Require(GuiSource.Xml("MainWindow.xaml"), "SidebarSessionList");
+        var transitions = Assert.Single(list.Elements(), e => e.Name.LocalName == "ListView.ItemContainerTransitions");
+        // Any entrance or reposition here flies recycled rows in when a group is toggled.
+        Assert.Empty(Assert.Single(transitions.Elements()).Elements());
+        Assert.DoesNotContain("ItemContainerTransitions", GuiSource.ViewText("MainWindow"), StringComparison.Ordinal);
     }
 }

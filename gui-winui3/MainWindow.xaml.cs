@@ -275,7 +275,6 @@ namespace RuApp
         private async Task InitializeAppAsync()
         {
             SidebarSessionList.ItemsSource = Sidebar.Rows;
-            InitializeSidebarMotion();
 
             // The shell publishes the project root before it starts the Host, so
             // section chrome and workspace pins render without waiting for it.

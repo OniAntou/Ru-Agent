@@ -404,6 +404,15 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
     /// </summary>
     private void ReconcileRows(IReadOnlyList<object> desired)
     {
+        // Drop the rows that disappeared first. Moving every later row forward and
+        // trimming the tail would turn one collapse into a Move per row below it,
+        // restarting the list's reposition transition over and over.
+        var desiredKeys = desired.Select(RowKey).ToHashSet(StringComparer.Ordinal);
+        for (var index = Rows.Count - 1; index >= 0; index--)
+        {
+            if (!desiredKeys.Contains(RowKey(Rows[index]))) Rows.RemoveAt(index);
+        }
+
         for (var index = 0; index < desired.Count; index++)
         {
             var key = RowKey(desired[index]);

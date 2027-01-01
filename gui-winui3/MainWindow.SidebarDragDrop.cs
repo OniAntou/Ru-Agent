@@ -25,13 +25,6 @@ public sealed partial class MainWindow
     private DateTimeOffset _hoverGroupSince;
     private sealed record SidebarDropTarget(string Key, string? Path, string? BeforeId, ListViewItem Container, bool InsertAbove);
 
-    private void InitializeSidebarMotion()
-    {
-        SidebarSessionList.ItemContainerTransitions = UiTiming.AnimationsEnabled
-            ? new TransitionCollection { new RepositionThemeTransition() }
-            : new TransitionCollection();
-    }
-
     private void OnSidebarDragItemsStarting(object sender, DragItemsStartingEventArgs e)
     {
         if (e.Items.Count != 1 || e.Items[0] is not SessionInfo session) { e.Cancel = true; return; }

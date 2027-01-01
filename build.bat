@@ -249,7 +249,7 @@ if errorlevel 1 (
     echo BUILD FAILED: could not copy GUI Assets into the flat layout.
     exit /b 1
 )
-for %%A in ("%PUBLISH_DIR%\Assets\AppIcon.ico" "%PUBLISH_DIR%\Assets\Fonts\Inter-Variable.ttf") do (
+for %%A in ("%PUBLISH_DIR%\Assets\AppIcon.ico" "%PUBLISH_DIR%\Assets\Fonts\Inter-Variable.ttf" "%PUBLISH_DIR%\Assets\Fonts\lucide.ttf") do (
     if not exist "%%~A" (
         echo BUILD FAILED: %%~A is missing from the flat layout.
         exit /b 1

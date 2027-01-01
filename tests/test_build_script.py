@@ -88,7 +88,7 @@ def _run_build_script(
     )
     (build_root / "gui-winui3").mkdir()
     (build_root / "gui-winui3" / "RuApp.csproj").write_text("stub\n", encoding="utf-8")
-    for relative in ("Assets/AppIcon.ico", "Assets/Fonts/Inter-Variable.ttf"):
+    for relative in ("Assets/AppIcon.ico", "Assets/Fonts/Inter-Variable.ttf", "Assets/Fonts/lucide.ttf"):
         if relative == missing_asset:
             continue
         asset = build_root / "gui-winui3" / relative
@@ -239,7 +239,7 @@ def test_release_copies_gui_assets_into_the_flat_layout(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     assert "GUI Assets" in result.stdout
     publish = tmp_path / "checkout/gui-winui3/bin/Release/net10.0-windows10.0.26100.0/win-x64/publish"
-    for relative in ("Assets/AppIcon.ico", "Assets/Fonts/Inter-Variable.ttf"):
+    for relative in ("Assets/AppIcon.ico", "Assets/Fonts/Inter-Variable.ttf", "Assets/Fonts/lucide.ttf"):
         artifact = publish / relative
         assert artifact.is_file(), f"Missing published asset: {relative}"
         assert artifact.read_text(encoding="utf-8") == f"staged {relative}\n"

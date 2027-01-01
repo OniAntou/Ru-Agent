@@ -25,6 +25,8 @@
     <ProjectReference Include="..\backend-dotnet\RuAgent.Protocol\RuAgent.Protocol.csproj" />
     <Content Include="Assets\LockScreenLogo.scale-200.png" />
     <Content Include="Assets\Fonts\Inter-Variable.ttf" />
+    <Content Include="Assets\Fonts\lucide.ttf" />
+    <Content Include="Assets\Fonts\lucide.LICENSE.txt" />
     <Content Include="Assets\Square150x150Logo.scale-200.png" />
     <Content Include="Assets\Square44x44Logo.scale-200.png" />
     <Content Include="Assets\Square44x44Logo.targetsize-24_altform-unplated.png" />

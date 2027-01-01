@@ -24,7 +24,19 @@ public sealed class ResponsiveLayoutContractTests
     {
         var documents = LoadXamlDocuments();
         var appDocument = documents.Single(document => Path.GetFileName(document.Path) == "App.xaml");
-        var appKeys = GetResourceKeys(appDocument.Document);
+        var appKeys = GetResourceKeys(appDocument.Document).ToHashSet(StringComparer.Ordinal);
+        // Resource dictionaries merged into App.xaml are app-global too: Icons.xaml
+        // owns the Lucide font family and glyph keys referenced from views.
+        foreach (var source in appDocument.Document.Descendants()
+                     .Where(element => element.Name.LocalName == "ResourceDictionary")
+                     .Select(element => element.Attribute("Source")?.Value)
+                     .Where(source => !string.IsNullOrWhiteSpace(source)))
+        {
+            var mergedPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(appDocument.Path)!, source!));
+            var merged = documents.SingleOrDefault(document =>
+                string.Equals(document.Path, mergedPath, StringComparison.OrdinalIgnoreCase));
+            if (merged.Document is not null) appKeys.UnionWith(GetResourceKeys(merged.Document));
+        }
         var unresolved = new List<string>();
 
         foreach (var (path, document) in documents)

@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: New Chat, Customize and Workspaces use Lucide icons.
 - **fix(gui)**: Toggling sidebar groups quickly no longer makes rows fly in from the side.
 - **fix(gui)**: Repeatedly expanding and collapsing sidebar rows no longer churns the row list: hidden rows are removed before visible rows are placed, so a chevron toggle only inserts or removes that row's children instead of moving every row below.
 - **feat(gui)**: Sidebar workspace-group, Recents and CLI rows swap their leading icon for the disclosure chevron in place while hovered or keyboard-focused, and workspace-group/Recents rows fade in their trailing `+` only then; hidden `+` buttons leave hit testing so they never answer a click. The Workspaces heading's `+` stays visible, and workspace folders keep the `+` aligned at the right edge like Recents.

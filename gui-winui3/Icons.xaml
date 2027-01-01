@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide 1.91.0 (ISC, see Assets/Fonts/lucide.LICENSE.txt). Sizes stay at the call site.
+     Code points come from the package's font/codepoints.json. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <FontFamily x:Key="RuIconFontFamily">ms-appx:///Assets/Fonts/lucide.ttf#lucide</FontFamily>
+
+    <x:String x:Key="RuIconNewChat">&#xE172;</x:String>
+    <x:String x:Key="RuIconCustomize">&#xE29C;</x:String>
+    <x:String x:Key="RuIconWorkspaces">&#xE0FF;</x:String>
+</ResourceDictionary>

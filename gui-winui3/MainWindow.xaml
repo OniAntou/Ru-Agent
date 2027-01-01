@@ -428,9 +428,7 @@
             <Grid Margin="10,0,6,0">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Path Width="14" Height="14"
-                                          Data="M2,2 H6 V6 H2 Z M8,2 H12 V6 H8 Z M2,8 H6 V12 H2 Z M8,8 H12 V12 H8 Z"
-                                          Stroke="{StaticResource RuMutedBrush}" StrokeThickness="1.2" StrokeLineJoin="Round"
+                                    <FontIcon FontFamily="{StaticResource RuIconFontFamily}" Glyph="{StaticResource RuIconWorkspaces}" FontSize="{StaticResource RuFontSize16}" Foreground="{StaticResource RuMutedBrush}"
                                           IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                                     <TextBlock x:Name="WorkspaceHeader" Text="Workspaces" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold"
                                                Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center"/>
@@ -541,7 +539,7 @@
                                     AutomationProperties.AutomationId="NewSessionButton"
                                     AutomationProperties.Name="New Chat">
                                 <StackPanel x:Name="ContentNewChat" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <FontIcon x:Name="IconNewChat" Glyph="&#xE710;" FontSize="{StaticResource RuFontSize14}" Foreground="{StaticResource RuAccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <FontIcon x:Name="IconNewChat" FontFamily="{StaticResource RuIconFontFamily}" Glyph="{StaticResource RuIconNewChat}" FontSize="{StaticResource RuFontSize16}" Foreground="{StaticResource RuAccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="LabelNewChat" Text="New Chat" Style="{StaticResource RuNavLabelStyle}"/>
                                 </StackPanel>
                             </Button>
@@ -553,7 +551,7 @@
                                     AutomationProperties.AutomationId="CustomizeButton"
                                     AutomationProperties.Name="Customize">
                                 <StackPanel x:Name="ContentCustomize" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <FontIcon x:Name="IconCustomize" Glyph="&#xE771;" FontSize="{StaticResource RuFontSize14}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <FontIcon x:Name="IconCustomize" FontFamily="{StaticResource RuIconFontFamily}" Glyph="{StaticResource RuIconCustomize}" FontSize="{StaticResource RuFontSize16}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="LabelCustomize" Text="Customize" Style="{StaticResource RuNavLabelStyle}"/>
                                 </StackPanel>
                             </Button>

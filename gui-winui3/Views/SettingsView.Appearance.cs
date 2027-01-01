@@ -120,6 +120,7 @@ namespace RuApp.Views
                 SelectTextSize(current.FontScale);
                 AppearanceMessageRailToggle.IsOn = current.ShowMessageRail;
                 SelectByTag(AppearanceSidebarBox, current.SidebarSide.ToString());
+                SelectByTag(AppearanceLanguageBox, current.Language);
                 AppearanceUiFontBox.Text = current.UiFont ?? string.Empty;
                 AppearanceCodeFontBox.Text = current.CodeFont ?? string.Empty;
                 AppearanceRestartNote.Visibility = Appearance.RestartPending ? Visibility.Visible : Visibility.Collapsed;
@@ -453,6 +454,12 @@ namespace RuApp.Views
             if (AppearanceInputIgnored || SelectedTag(AppearanceSidebarBox) is not { } tag
                 || !Enum.TryParse<AppearanceSidebarSide>(tag, out var side)) return;
             SaveAppearance(current => current with { SidebarSide = side });
+        }
+
+        private void OnAppearanceLanguageChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (AppearanceInputIgnored || SelectedTag(AppearanceLanguageBox) is not { } language) return;
+            SaveAppearance(current => current with { Language = language });
         }
 
         private void OnAppearanceFontSelectionChanged(object sender, SelectionChangedEventArgs e)

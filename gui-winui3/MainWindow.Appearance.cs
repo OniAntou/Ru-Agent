@@ -1,3 +1,4 @@
+using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using RuApp.Services;
@@ -22,12 +23,15 @@ public sealed partial class MainWindow
 
     private AppearanceSidebarSide _appliedSidebarSide = AppearanceSidebarSide.Left;
     private AppearancePreferences? _appliedAppearance;
+    private string _appliedLanguage = Localization.English;
 
     private void InitializeAppearance()
     {
         Appearance.Changed += OnAppearanceChanged;
         AppearanceBackdrop.MediaFailed += OnAppearanceBackgroundFailed;
         VisibilityChanged += (_, args) => AppearanceBackdrop.SetWindowVisible(args.Visible);
+        _appliedLanguage = Appearance.Current.Language;
+        Localization.Instance.SetLanguage(_appliedLanguage);
         // The startup theme write already used these colors.
         _appliedAppearance = Appearance.Current;
         InitializeNebula();
@@ -54,6 +58,12 @@ public sealed partial class MainWindow
     private void ApplyAppearance()
     {
         var preferences = Appearance.Current;
+        bool languageChanged = !string.Equals(_appliedLanguage, preferences.Language, StringComparison.Ordinal);
+        if (languageChanged)
+        {
+            _appliedLanguage = preferences.Language;
+            Localization.Instance.SetLanguage(preferences.Language);
+        }
         bool colorsChanged = _appliedAppearance is null
             || _appliedAppearance.LightColors != preferences.LightColors
             || _appliedAppearance.DarkColors != preferences.DarkColors;
@@ -66,6 +76,11 @@ public sealed partial class MainWindow
         AppearanceBackdrop.Apply(preferences, Appearance.BackgroundPath);
         ApplySurfaceOpacity();
         ApplySidebarSide(preferences.SidebarSide);
+        if (languageChanged)
+        {
+            ApplySidebarLayout();
+            Sidebar.Render();
+        }
         NebulaSky.Refresh();
     }
 

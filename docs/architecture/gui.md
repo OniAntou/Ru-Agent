@@ -592,6 +592,12 @@ like paths or URIs, and background names Ru did not generate fall back to defaul
   starts with the stock look.
 - **Icons.** `Icons.xaml` holds the Lucide font and named glyphs. So far only New Chat,
   Customize and Workspaces use them.
+- **Localization.** `Services/Localization.cs` loads the embedded
+  `Localization/en-US.json` and `vi-VN.json` catalogs. `AppearancePreferences.Language`
+  is the live preference in Settings › Appearance; named properties notify x:Bind
+  labels, and row models plus the sidebar presenter read the current catalog. The
+  first slice covers primary navigation, sidebar headings/controls, empty/show-more
+  states and the sidebar toggle; other views still carry their English literals.
 - **Layout.** The sidebar is flat on the window (`RuSidebarBrush`, no border or corners)
   and `ContentSurface`, a rounded hairline card, holds every screen. The sidebar can sit
   on either edge: `MainWindow.ApplySidebarSide` reorders the shell columns, and
@@ -693,7 +699,12 @@ a tab stop so a focused row reveals it. The toggle fills the row edge to edge: t
 height. The trailing `+` overlays the right edge, so a click anywhere on the row
 except that button expands or collapses it.
 `MainWindow.SidebarRowActions.cs` owns the pointer/focus state and faded swap; the
-row roots wire `SidebarRow_*` handlers.
+row roots wire `SidebarRow_*` handlers. `MainWindow.SidebarRowMotion.cs` glides
+realized rows from their previous position to the new layout slot with a 160 ms
+cancelable composition translation after a chevron toggle; reducing motion snaps them
+and clears active glides. Workspace-group toggles expose a localized name and
+Expanded/Collapsed state; hidden row actions stay at AccessibilityView Raw until
+hover or keyboard focus reveals them.
 Session titles keep `CharacterEllipsis` at rest. Hovering a title wider than its
 slot slides the full text left, holds at the end, returns and repeats while the
 pointer stays over the title; a short hover delay avoids motion on pointer fly-by,

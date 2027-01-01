@@ -121,6 +121,10 @@ public sealed record SidebarSectionRow(string Key, string Label, bool IsExpanded
     public bool IsCli => Key == SidebarSessionOrganization.CliKey;
     public bool IsRecents => Key == SidebarSessionOrganization.RecentsKey;
     public string ChevronGlyph => IsExpanded ? "\uE70D" : "\uE70E";
+    public string ExpandedStateText => Localization.Instance.Get(IsExpanded ? "sidebar.expanded" : "sidebar.collapsed");
+    public string ToggleAutomationName => Localization.Instance.Get(IsCli ? "sidebar.toggleCli" : "sidebar.toggleRecents");
+    public string AddAutomationName => Localization.Instance.Get(IsRecents ? "sidebar.newRecentSession" : "sidebar.addWorkspace");
+    public string AddTooltip => Localization.Instance.Get(IsRecents ? "sidebar.newSession" : "sidebar.newChatHere");
 
     // The row's accessible name: the heading, not the record's field dump.
     public override string ToString() => Label;
@@ -134,6 +138,10 @@ public sealed record SidebarEmptyRow(string Key, string Label)
 /// <summary>Sidebar row for a workspace header; chevron follows expand state.</summary>
 public sealed record WorkspaceGroupRow(WorkspaceGroup Group, bool IsExpanded)
 {
+    public string ToggleName => Localization.Instance.Format("sidebar.toggleWorkspace", Group.Label);
+    public string ExpandedStateText => Localization.Instance.Get(IsExpanded ? "sidebar.expanded" : "sidebar.collapsed");
+    public string AddAutomationName => Localization.Instance.Get("sidebar.newChatHere");
+    public string DeleteWorkspaceText => Localization.Instance.Get("sidebar.deleteWorkspace");
     public string ChevronGlyph => IsExpanded ? "" : "";
 
     public override string ToString() => Group.Label;

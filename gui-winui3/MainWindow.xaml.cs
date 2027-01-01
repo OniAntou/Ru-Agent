@@ -55,6 +55,9 @@ namespace RuApp
 
         public ObservableCollection<SessionInfo> Sessions => Sidebar.Sessions;
 
+        /// <summary>Localized strings for the shell and sidebar x:Bind labels.</summary>
+        public Localization Loc => Localization.Instance;
+
         public MainWindow()
             : this(RuAppComposition.Production())
         {

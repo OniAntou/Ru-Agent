@@ -242,7 +242,7 @@ public sealed class AgentSessionUiSourceContractTests
         var document = GuiSource.Xml("MainWindow.xaml");
 
         var header = GuiSource.Require(document, "WorkspaceHeader");
-        Assert.Equal("Workspaces", GuiSource.AttributeValue(header, "Text"));
+        Assert.Equal("{x:Bind Label}", GuiSource.AttributeValue(header, "Text"));
 
         foreach (var name in new[] { "WorkspaceNewButton" })
         {
@@ -313,7 +313,7 @@ public sealed class AgentSessionUiSourceContractTests
         // One confirmed workspace deletion owns both chat deletion and unpinning.
         var deleteItem = Assert.Single(groupTemplate.Descendants(),
             element => element.Name.LocalName == "MenuFlyoutItem");
-        Assert.Equal("Delete workspace…", GuiSource.AttributeValue(deleteItem, "Text"));
+        Assert.Equal("{x:Bind DeleteWorkspaceText}", GuiSource.AttributeValue(deleteItem, "Text"));
         Assert.Equal("OnWorkspaceDeleteClick", GuiSource.AttributeValue(deleteItem, "Click"));
 
         // The plus never paints a frame: every state keeps a transparent root

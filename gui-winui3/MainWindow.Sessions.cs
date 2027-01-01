@@ -53,7 +53,7 @@ namespace RuApp
         {
             if (sender is Button { Tag: string key } button)
             {
-                Sidebar.ToggleGroup(key, button.CommandParameter as bool?);
+                RunSidebarRowMotion(() => Sidebar.ToggleGroup(key, button.CommandParameter as bool?));
             }
         }
 

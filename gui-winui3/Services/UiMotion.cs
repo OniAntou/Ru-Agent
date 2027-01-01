@@ -442,6 +442,53 @@ namespace RuApp.Services
             }
         }
 
+        /// <summary>
+        /// Starts an element at a vertical offset from its layout slot and glides it
+        /// back to zero. Used for sidebar rows after a chevron toggle; a new call
+        /// stops the previous glide so rapid toggles retarget instead of stacking.
+        /// </summary>
+        internal static void GlideVertically(FrameworkElement element, double offset, double milliseconds)
+        {
+            ArgumentNullException.ThrowIfNull(element);
+            try
+            {
+                var visual = ElementVisual(element);
+                visual.StopAnimation(TranslationProperty);
+                if (!UiTiming.AnimationsEnabled || Math.Abs(offset) < 0.5)
+                {
+                    visual.Properties.InsertVector3(TranslationProperty, Vector3.Zero);
+                    return;
+                }
+
+                visual.Properties.InsertVector3(TranslationProperty, new Vector3(0f, (float)offset, 0f));
+                var ease = EnterCurve(visual.Compositor);
+                var glide = visual.Compositor.CreateVector3KeyFrameAnimation();
+                glide.InsertKeyFrame(1f, Vector3.Zero, ease);
+                glide.Duration = TimeSpan.FromMilliseconds(milliseconds);
+                visual.StartAnimation(TranslationProperty, glide);
+            }
+            catch (Exception error)
+            {
+                Trace("vertical glide", error);
+            }
+        }
+
+        /// <summary>Stops a vertical glide and returns the element to its layout slot.</summary>
+        internal static void StopTranslation(FrameworkElement element)
+        {
+            ArgumentNullException.ThrowIfNull(element);
+            try
+            {
+                var visual = ElementVisual(element);
+                visual.StopAnimation(TranslationProperty);
+                visual.Properties.InsertVector3(TranslationProperty, Vector3.Zero);
+            }
+            catch (Exception error)
+            {
+                Trace("stop translation", error);
+            }
+        }
+
         /// <summary>Returns an element to full opacity and no translation.</summary>
         public static void Reset(FrameworkElement element)
         {

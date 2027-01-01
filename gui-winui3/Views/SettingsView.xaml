@@ -727,6 +727,20 @@
                           VerticalScrollBarVisibility="Auto"
                           Visibility="Collapsed">
                 <StackPanel Spacing="16">
+                    <Border Style="{StaticResource FluentCardStyle}">
+                        <Grid Tag="SettingsRow" ColumnDefinitions="*,Auto" MinHeight="44">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                <TextBlock Text="Language · Ngôn ngữ" Style="{StaticResource SettingLabelStyle}" />
+                                <TextBlock Text="Interface language for the sidebar and navigation; applied immediately" Style="{StaticResource SettingDescStyle}" />
+                            </StackPanel>
+                            <ComboBox x:Name="AppearanceLanguageBox" Grid.Column="1" Width="200" VerticalAlignment="Center"
+                                      SelectionChanged="OnAppearanceLanguageChanged"
+                                      AutomationProperties.Name="Interface language">
+                                <ComboBoxItem Content="English" Tag="en-US" />
+                                <ComboBoxItem Content="Tiếng Việt" Tag="vi-VN" />
+                            </ComboBox>
+                        </Grid>
+                    </Border>
                     <!-- Theme (moved here from General so every look setting is in one tab) -->
                     <Border Style="{StaticResource FluentCardStyle}">
                         <StackPanel Spacing="16">

@@ -68,6 +68,7 @@ public sealed class AppearancePresetStore
             BackgroundFile = current.BackgroundFile,
             BackgroundFit = current.BackgroundFit,
             PanelOpacity = current.PanelOpacity,
+            Language = current.Language,
         };
 
     /// <summary>

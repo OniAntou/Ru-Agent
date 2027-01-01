@@ -172,8 +172,8 @@ public sealed class SidebarOrganizationTests : IDisposable
     public void Sidebar_has_one_drag_surface_and_no_move_to_menu()
     {
         var document = GuiSource.Xml("MainWindow.xaml");
-        Assert.Equal("Recents", GuiSource.AttributeValue(GuiSource.Require(document, "RecentsHeader"), "Text"));
-        Assert.Contains(document.Descendants(), element => GuiSource.AttributeValue(element, "AutomationProperties.Name") == "Toggle CLI Session");
+        Assert.Equal("{x:Bind Label}", GuiSource.AttributeValue(GuiSource.Require(document, "RecentsHeader"), "Text"));
+        Assert.Contains(document.Descendants(), element => GuiSource.AttributeValue(element, "AutomationProperties.Name") == "{x:Bind ToggleAutomationName}");
         var list = GuiSource.Require(document, "SidebarSessionList");
         Assert.Equal("True", GuiSource.AttributeValue(list, "CanDragItems"));
         Assert.Equal("OnSidebarDrop", GuiSource.AttributeValue(list, "Drop"));

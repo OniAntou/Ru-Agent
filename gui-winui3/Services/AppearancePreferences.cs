@@ -59,6 +59,9 @@ public sealed record AppearancePreferences
 
     public static readonly AppearancePreferences Default = new();
 
+    /// <summary>UI language code (en-US or vi-VN); applied live, not on restart.</summary>
+    public string Language { get; init; } = Localization.English;
+
     public AppearanceBackgroundKind BackgroundKind { get; init; } = AppearanceBackgroundKind.None;
 
     /// <summary>A file name inside the Ru backgrounds folder, never a path.</summary>
@@ -136,6 +139,7 @@ public sealed record AppearancePreferences
             ShowMessageRail = ShowMessageRail,
             SidebarSide = Enum.IsDefined(SidebarSide) ? SidebarSide : AppearanceSidebarSide.Left,
             CornerStyle = Enum.IsDefined(CornerStyle) ? CornerStyle : AppearanceCornerStyle.Default,
+            Language = Localization.NormalizeLanguage(Language),
         };
     }
 

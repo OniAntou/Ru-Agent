@@ -66,9 +66,9 @@ internal static class SidebarSessionPresenter
 
         var rows = new List<object>();
         var recents = groups.FirstOrDefault(group => group.Key == SidebarSessionOrganization.RecentsKey)
-            ?? new WorkspaceGroup(SidebarSessionOrganization.RecentsKey, "Recents", null, []);
+            ?? new WorkspaceGroup(SidebarSessionOrganization.RecentsKey, Localization.Instance.Get("sidebar.recents"), null, []);
         bool recentExpanded = expanded(recents.Key, true);
-        rows.Add(new SidebarSectionRow(SidebarSessionOrganization.WorkspacesKey, "Workspaces"));
+        rows.Add(new SidebarSectionRow(SidebarSessionOrganization.WorkspacesKey, Localization.Instance.Get("sidebar.workspaces")));
 
         bool firstWorkspace = true;
         foreach (var group in groups.Where(group => group.Path is not null))
@@ -88,18 +88,18 @@ internal static class SidebarSessionPresenter
             rows.Add(new SidebarEmptyRow(SidebarSessionOrganization.WorkspacesKey, NoWorkspacesLabel));
         }
 
-        rows.Add(new SidebarSectionRow(recents.Key, "Recents", recentExpanded));
+        rows.Add(new SidebarSectionRow(recents.Key, Localization.Instance.Get("sidebar.recents"), recentExpanded));
         AppendSessions(rows, recents, recentExpanded, showAll(recents.Key), activeSessionId, pageSize);
         var cli = groups.FirstOrDefault(group => group.Key == SidebarSessionOrganization.CliKey)
             ?? new WorkspaceGroup(SidebarSessionOrganization.CliKey, "CLI Session", null, []);
         bool cliExpanded = expanded(cli.Key, true);
-        rows.Add(new SidebarSectionRow(cli.Key, "CLI sessions", cliExpanded));
+        rows.Add(new SidebarSectionRow(cli.Key, Localization.Instance.Get("sidebar.cliSessions"), cliExpanded));
         AppendSessions(rows, cli, cliExpanded, showAll(cli.Key), activeSessionId, pageSize);
 
         return new SidebarSessionProjection(groups, rows);
     }
 
-    internal const string NoWorkspacesLabel = "No other project folders yet";
+    internal static string NoWorkspacesLabel => Localization.Instance.Get("sidebar.noWorkspaces");
 
     internal static string PathStateKey(string canonicalPath) =>
         "path:" + canonicalPath.ToLowerInvariant();
@@ -123,9 +123,9 @@ internal static class SidebarSessionPresenter
             || session.AgentWait is not null);
         rows.AddRange(showAll ? group.Sessions : group.Sessions.Take(pageSize));
         if (!showAll && group.Sessions.Count > pageSize)
-            rows.Add(new WorkspaceShowMoreRow(group.Key, $"Show {group.Sessions.Count - pageSize} more"));
+            rows.Add(new WorkspaceShowMoreRow(group.Key, Localization.Instance.Format("sidebar.showMore", group.Sessions.Count - pageSize)));
         if (group.Sessions.Count == 0 && group.Path is null)
             rows.Add(new SidebarEmptyRow(group.Key,
-                group.Key == SidebarSessionOrganization.CliKey ? "No CLI sessions" : "No recent sessions"));
+                Localization.Instance.Get(group.Key == SidebarSessionOrganization.CliKey ? "sidebar.noCliSessions" : "sidebar.noRecentSessions")));
     }
 }

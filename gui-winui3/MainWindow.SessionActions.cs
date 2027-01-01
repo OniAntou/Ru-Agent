@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using RuAgent.Hosting;
 using RuApp.Models;
 using RuApp.Services;
@@ -176,12 +177,14 @@ namespace RuApp
             {
                 Services.UiMotion.FadeOpacity(moreButton, visible ? 1.0 : 0.0);
                 moreButton.IsHitTestVisible = visible;
+                AutomationProperties.SetAccessibilityView(moreButton, visible ? AccessibilityView.Content : AccessibilityView.Raw);
             }
 
             if (cell.FindName("SessionDeleteButton") is Button deleteButton)
             {
                 Services.UiMotion.FadeOpacity(deleteButton, visible ? 1.0 : 0.0);
                 deleteButton.IsHitTestVisible = visible;
+                AutomationProperties.SetAccessibilityView(deleteButton, visible ? AccessibilityView.Content : AccessibilityView.Raw);
             }
 
             if (cell.FindName("SessionTimeText") is TextBlock clock)

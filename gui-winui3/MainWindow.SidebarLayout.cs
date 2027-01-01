@@ -9,7 +9,7 @@ public sealed partial class MainWindow
 {
     private void OnSidebarSectionToggleClick(object sender, RoutedEventArgs e)
     {
-        if (sender is Microsoft.UI.Xaml.Controls.Button { Tag: string key }) Sidebar.ToggleSection(key);
+        if (sender is Microsoft.UI.Xaml.Controls.Button { Tag: string key }) RunSidebarRowMotion(() => Sidebar.ToggleSection(key));
     }
 
     private readonly SidebarLayoutState _sidebarLayout = new();
@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         ContentSurface.Margin = new Thickness(
             _sidebarLayout.IsHidden || right ? 8 : 0, 0,
             _sidebarLayout.IsHidden || !right ? 8 : 0, 8);
-        string label = _sidebarLayout.IsHidden ? "Show workspace sidebar" : "Hide workspace sidebar";
+        string label = Localization.Instance.Get(_sidebarLayout.IsHidden ? "sidebar.show" : "sidebar.hide");
         AutomationProperties.SetName(NavigationSidebarToggleButton, label);
         Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(NavigationSidebarToggleButton, label);
     }

@@ -381,7 +381,7 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
         }
     }
 
-    private static string RowKey(object row) => row switch
+    internal static string RowKey(object row) => row switch
     {
         SessionInfo session => "session:" + session.Id,
         WorkspaceGroupRow group => "group:" + group.Group.Key,
@@ -396,6 +396,8 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
             ? left.IsExpanded == right.IsExpanded && left.Group.Key == right.Group.Key
                 && left.Group.Label == right.Group.Label && left.Group.Path == right.Group.Path
                 && left.Group.Sessions.SequenceEqual(right.Group.Sessions)
+                && left.ToggleName == right.ToggleName
+                && left.ExpandedStateText == right.ExpandedStateText
             : Equals(current, incoming);
 
     /// <summary>

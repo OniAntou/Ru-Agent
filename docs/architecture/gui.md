@@ -688,8 +688,12 @@ workspace `+` visible at all times. On workspace-group, Recents and CLI rows the
 leading icon crossfades to the disclosure chevron in the same 14px cell while the
 row is hovered or receives keyboard focus; the trailing `+` on workspace-group and
 Recents rows fades in only then, stays out of hit testing while hidden, and remains
-a tab stop so a focused row reveals it. `MainWindow.SidebarRowActions.cs` owns the
-pointer/focus state and faded swap; the row roots wire `SidebarRow_*` handlers.
+a tab stop so a focused row reveals it. The toggle fills the row edge to edge: the
+10px/6px inset is padding, not margin, and the button stretches to the full 34px row
+height. The trailing `+` overlays the right edge, so a click anywhere on the row
+except that button expands or collapses it.
+`MainWindow.SidebarRowActions.cs` owns the pointer/focus state and faded swap; the
+row roots wire `SidebarRow_*` handlers.
 Session titles keep `CharacterEllipsis` at rest. Hovering a title wider than its
 slot slides the full text left, holds at the end, returns and repeats while the
 pointer stays over the title; a short hover delay avoids motion on pointer fly-by,

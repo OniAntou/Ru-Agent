@@ -361,18 +361,18 @@
             </Setter>
         </Style>
         <DataTemplate x:Key="WorkspaceGroupTemplate" x:DataType="services:WorkspaceGroupRow">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="10,0,6,0" MinHeight="34" Background="Transparent"
+            <Grid MinHeight="34" Background="Transparent"
                   PointerEntered="SidebarRow_PointerEntered" PointerExited="SidebarRow_PointerExited"
                   GotFocus="SidebarRow_GotFocus" LostFocus="SidebarRow_LostFocus">
-                <Button x:Name="WorkspaceGroupToggle" Grid.Column="0" Click="OnWorkspaceGroupClick" Tag="{x:Bind Group.Key}" CommandParameter="{x:Bind IsExpanded, Mode=OneTime}"
-                        Style="{StaticResource WorkspaceRowButtonStyle}" Padding="0"
+                <Button x:Name="WorkspaceGroupToggle" Click="OnWorkspaceGroupClick" Tag="{x:Bind Group.Key}" CommandParameter="{x:Bind IsExpanded, Mode=OneTime}"
+                        Style="{StaticResource WorkspaceRowButtonStyle}" Padding="10,0,6,0" HorizontalContentAlignment="Stretch" VerticalAlignment="Stretch"
                         ToolTipService.ToolTip="{x:Bind Group.Path}">
                     <Button.ContextFlyout>
                         <MenuFlyout AreOpenCloseAnimationsEnabled="False">
                             <MenuFlyoutItem Text="Delete workspace…" Foreground="{StaticResource RuDangerBrush}" Click="OnWorkspaceDeleteClick" Tag="{x:Bind Group.Key}" />
                         </MenuFlyout>
                     </Button.ContextFlyout>
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,0,40,0">
                         <Grid Grid.Column="0" Width="14" Height="14" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
                             <FontIcon x:Name="WorkspaceGroupIcon" Glyph="&#xE8B7;" FontSize="{StaticResource RuFontSize14}" Foreground="{StaticResource RuMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <FontIcon x:Name="WorkspaceGroupChevron" Opacity="0" Glyph="{x:Bind ChevronGlyph}" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -381,7 +381,7 @@
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     </Grid>
                 </Button>
-                <Button x:Name="WorkspaceGroupAddButton" Grid.Column="1" Click="OnWorkspaceGroupAddClick" Tag="{x:Bind Group.Key}" Width="28" Height="28" Opacity="0" IsHitTestVisible="False" IsTabStop="True" Style="{StaticResource WorkspaceAddButtonStyle}" VerticalAlignment="Center" ToolTipService.ToolTip="New chat here" AutomationProperties.Name="New chat here"/>
+                <Button x:Name="WorkspaceGroupAddButton" Click="OnWorkspaceGroupAddClick" Tag="{x:Bind Group.Key}" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0" IsHitTestVisible="False" IsTabStop="True" Style="{StaticResource WorkspaceAddButtonStyle}" ToolTipService.ToolTip="New chat here" AutomationProperties.Name="New chat here"/>
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="WorkspaceShowMoreTemplate" x:DataType="services:WorkspaceShowMoreRow">
@@ -391,11 +391,11 @@
             </Button>
         </DataTemplate>
         <DataTemplate x:Key="SidebarRecentsTemplate" x:DataType="services:SidebarSectionRow">
-            <Grid x:Name="SidebarRecentsRow" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="10,0,6,0" MinHeight="34" Background="Transparent"
+            <Grid x:Name="SidebarRecentsRow" MinHeight="34" Background="Transparent"
                   PointerEntered="SidebarRow_PointerEntered" PointerExited="SidebarRow_PointerExited"
                   GotFocus="SidebarRow_GotFocus" LostFocus="SidebarRow_LostFocus">
-                <Button Grid.Column="0" Click="OnSidebarSectionToggleClick" Tag="{x:Bind Key}" Padding="0" Style="{StaticResource WorkspaceRowButtonStyle}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Toggle Recents">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Button Click="OnSidebarSectionToggleClick" Tag="{x:Bind Key}" Padding="10,0,6,0" Style="{StaticResource WorkspaceRowButtonStyle}" HorizontalContentAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Toggle Recents">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,0,40,0">
                         <Grid Grid.Column="0" Width="14" Height="14" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
                             <FontIcon x:Name="RecentsIcon" Glyph="&#xE81C;" FontSize="{StaticResource RuFontSize12}" Foreground="{StaticResource RuMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <FontIcon x:Name="RecentsChevron" Opacity="0" Glyph="{x:Bind ChevronGlyph}" FontSize="{StaticResource RuFontSize10}" Foreground="{StaticResource RuMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -403,14 +403,14 @@
                         <TextBlock x:Name="RecentsHeader" Grid.Column="1" Text="Recents" FontFamily="{StaticResource RuUiFontFamily}" FontSize="{StaticResource RuFontSize12}" FontWeight="SemiBold" Foreground="{StaticResource RuMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </Grid>
                 </Button>
-                <Button x:Name="RecentsAddButton" Grid.Column="1" Click="OnWorkspaceGroupAddClick" Tag="{x:Bind Key}" Width="28" Height="28" Opacity="0" IsHitTestVisible="False" IsTabStop="True" Style="{StaticResource WorkspaceAddButtonStyle}" VerticalAlignment="Center" AutomationProperties.Name="New recent session" ToolTipService.ToolTip="New session"/>
+                <Button x:Name="RecentsAddButton" Click="OnWorkspaceGroupAddClick" Tag="{x:Bind Key}" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0" IsHitTestVisible="False" IsTabStop="True" Style="{StaticResource WorkspaceAddButtonStyle}" AutomationProperties.Name="New recent session" ToolTipService.ToolTip="New session"/>
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="SidebarCliTemplate" x:DataType="services:SidebarSectionRow">
-            <Grid x:Name="SidebarCliRow" Margin="10,0,6,0" MinHeight="34" Background="Transparent"
+            <Grid x:Name="SidebarCliRow" MinHeight="34" Background="Transparent"
                   PointerEntered="SidebarRow_PointerEntered" PointerExited="SidebarRow_PointerExited"
                   GotFocus="SidebarRow_GotFocus" LostFocus="SidebarRow_LostFocus">
-                <Button Click="OnSidebarSectionToggleClick" Tag="{x:Bind Key}" Padding="0" Style="{StaticResource WorkspaceRowButtonStyle}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Toggle CLI Session">
+                <Button Click="OnSidebarSectionToggleClick" Tag="{x:Bind Key}" Padding="10,0,6,0" Style="{StaticResource WorkspaceRowButtonStyle}" HorizontalContentAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Toggle CLI Session">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Grid Grid.Column="0" Width="14" Height="14" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
                             <Path x:Name="CliIcon" Width="14" Height="14" Data="M2,3.5 L6,7 L2,10.5 M8,10.5 H12"

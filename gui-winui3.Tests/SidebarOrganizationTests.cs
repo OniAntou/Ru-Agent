@@ -223,8 +223,13 @@ public sealed class SidebarOrganizationTests : IDisposable
         Assert.Contains(recents.Elements(), element => GuiSource.AttributeValue(element, "Property") == "Margin"
             && GuiSource.AttributeValue(element, "Value") == "0,36,0,6");
         var template = document.Descendants().First(element => element.Attribute(GuiSource.Xaml + "Key")?.Value == "SidebarRecentsTemplate");
-        // 8 (list margin) + 10 puts section icons on the same left edge as the rows (18).
-        Assert.Equal("10,0,6,0", GuiSource.AttributeValue(template.Elements().Single(), "Margin"));
+        // The row itself is full-bleed so clicks near its edges still toggle it; the
+        // 10px inset now lives in the toggle's padding and keeps the 18px icon edge.
+        var recentsRow = template.Elements().Single();
+        Assert.Null(GuiSource.AttributeValue(recentsRow, "Margin"));
+        var toggle = recentsRow.Elements().First(element => element.Name.LocalName == "Button"
+            && GuiSource.AttributeValue(element, "Click") == "OnSidebarSectionToggleClick");
+        Assert.Equal("10,0,6,0", GuiSource.AttributeValue(toggle, "Padding"));
     }
 
     public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true); }

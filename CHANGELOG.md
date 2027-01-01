@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(gui)**: Clicking anywhere on a workspace-group, Recents or CLI row now expands or collapses it, including the outer margins and the top/bottom edges; the trailing `+` still opens a new chat.
 - **feat(gui)**: New Chat, Customize and Workspaces use Lucide icons.
 - **fix(gui)**: Toggling sidebar groups quickly no longer makes rows fly in from the side.
 - **fix(gui)**: Repeatedly expanding and collapsing sidebar rows no longer churns the row list: hidden rows are removed before visible rows are placed, so a chevron toggle only inserts or removes that row's children instead of moving every row below.

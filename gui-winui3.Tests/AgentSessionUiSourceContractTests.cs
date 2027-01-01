@@ -259,7 +259,8 @@ public sealed class AgentSessionUiSourceContractTests
             .First(element => element.Attribute(GuiSource.Xaml + "Key")?.Value == "WorkspaceGroupTemplate");
         var groupRow = groupTemplate.Elements().Single();
         Assert.Equal("Grid", groupRow.Name.LocalName);
-        Assert.Equal("*,Auto", GuiSource.AttributeValue(groupRow, "ColumnDefinitions"));
+        Assert.Null(GuiSource.AttributeValue(groupRow, "ColumnDefinitions"));
+        Assert.Null(GuiSource.AttributeValue(groupRow, "Margin"));
         Assert.Equal("SidebarRow_PointerEntered", GuiSource.AttributeValue(groupRow, "PointerEntered"));
         Assert.Equal("SidebarRow_PointerExited", GuiSource.AttributeValue(groupRow, "PointerExited"));
         Assert.Equal("SidebarRow_GotFocus", GuiSource.AttributeValue(groupRow, "GotFocus"));
@@ -272,8 +273,10 @@ public sealed class AgentSessionUiSourceContractTests
         Assert.Null(GuiSource.AttributeValue(toggle, "PointerEntered"));
         Assert.Null(GuiSource.AttributeValue(toggle, "PointerExited"));
         Assert.Equal("{StaticResource WorkspaceRowButtonStyle}", GuiSource.AttributeValue(toggle, "Style"));
-        Assert.Equal("0", GuiSource.AttributeValue(toggle, "Padding"));
+        Assert.Equal("10,0,6,0", GuiSource.AttributeValue(toggle, "Padding"));
+        Assert.Equal("Stretch", GuiSource.AttributeValue(toggle, "VerticalAlignment"));
         Assert.Null(GuiSource.AttributeValue(toggle, "Margin"));
+        Assert.Null(GuiSource.AttributeValue(toggle, "Column"));
 
         // One hover frame only: the row button paints nothing itself, so the
         // ListViewItem container owns the single rounded hover fill. A default
@@ -301,7 +304,9 @@ public sealed class AgentSessionUiSourceContractTests
         Assert.Equal("Button", groupAdd.Name.LocalName);
         Assert.Equal("OnWorkspaceGroupAddClick", GuiSource.AttributeValue(groupAdd, "Click"));
         Assert.Equal("{StaticResource WorkspaceAddButtonStyle}", GuiSource.AttributeValue(groupAdd, "Style"));
-        Assert.Equal("1", GuiSource.AttributeValue(groupAdd, "Column"));
+        Assert.Equal("Right", GuiSource.AttributeValue(groupAdd, "HorizontalAlignment"));
+        Assert.Equal("0,0,6,0", GuiSource.AttributeValue(groupAdd, "Margin"));
+        Assert.Null(GuiSource.AttributeValue(groupAdd, "Column"));
         Assert.Equal("28", GuiSource.AttributeValue(groupAdd, "Width"));
         Assert.Equal("28", GuiSource.AttributeValue(groupAdd, "Height"));
 
@@ -380,25 +385,31 @@ public sealed class AgentSessionUiSourceContractTests
         var cliTemplate = document.Descendants()
             .First(element => element.Attribute(GuiSource.Xaml + "Key")?.Value == "SidebarCliTemplate");
 
-        // Workspace groups and Recents keep a trailing 28px add column; the chevron
-        // no longer owns a trailing column. CLI has no trailing control at all.
+        // The toggle button is full-bleed so every pixel of the row expands/collapses
+        // it; the 10px/6px inset lives in its padding instead of a dead outer margin.
         foreach (var template in new[] { groupTemplate, recentsTemplate })
         {
             var row = template.Elements().Single();
             Assert.Equal("Grid", row.Name.LocalName);
-            Assert.Equal("*,Auto", GuiSource.AttributeValue(row, "ColumnDefinitions"));
-            Assert.Equal("12", GuiSource.AttributeValue(row, "ColumnSpacing"));
-            Assert.Equal("10,0,6,0", GuiSource.AttributeValue(row, "Margin"));
+            Assert.Null(GuiSource.AttributeValue(row, "ColumnDefinitions"));
+            Assert.Null(GuiSource.AttributeValue(row, "ColumnSpacing"));
+            Assert.Null(GuiSource.AttributeValue(row, "Margin"));
             Assert.Equal("34", GuiSource.AttributeValue(row, "MinHeight"));
             Assert.Equal("SidebarRow_PointerEntered", GuiSource.AttributeValue(row, "PointerEntered"));
             Assert.Equal("SidebarRow_PointerExited", GuiSource.AttributeValue(row, "PointerExited"));
             Assert.Equal("SidebarRow_GotFocus", GuiSource.AttributeValue(row, "GotFocus"));
             Assert.Equal("SidebarRow_LostFocus", GuiSource.AttributeValue(row, "LostFocus"));
+            var toggle = row.Elements().First(element => element.Name.LocalName == "Button"
+                && GuiSource.AttributeValue(element, "Style") == "{StaticResource WorkspaceRowButtonStyle}");
+            Assert.Equal("10,0,6,0", GuiSource.AttributeValue(toggle, "Padding"));
+            Assert.Equal("Stretch", GuiSource.AttributeValue(toggle, "VerticalAlignment"));
+            Assert.Null(GuiSource.AttributeValue(toggle, "Margin"));
+            Assert.Null(GuiSource.AttributeValue(toggle, "Column"));
         }
 
         var cliRow = cliTemplate.Elements().Single();
         Assert.Equal("Grid", cliRow.Name.LocalName);
-        Assert.Equal("10,0,6,0", GuiSource.AttributeValue(cliRow, "Margin"));
+        Assert.Null(GuiSource.AttributeValue(cliRow, "Margin"));
         Assert.Equal("34", GuiSource.AttributeValue(cliRow, "MinHeight"));
         Assert.Equal("SidebarRow_PointerEntered", GuiSource.AttributeValue(cliRow, "PointerEntered"));
         Assert.Equal("SidebarRow_PointerExited", GuiSource.AttributeValue(cliRow, "PointerExited"));
@@ -406,12 +417,18 @@ public sealed class AgentSessionUiSourceContractTests
         Assert.Equal("SidebarRow_LostFocus", GuiSource.AttributeValue(cliRow, "LostFocus"));
         Assert.Null(GuiSource.AttributeValue(cliRow, "ColumnDefinitions"));
         Assert.DoesNotContain("CliChevronSpacer", GuiSource.NamedElements(document).Keys);
+        var cliToggle = cliRow.Elements().Single(element => element.Name.LocalName == "Button");
+        Assert.Equal("10,0,6,0", GuiSource.AttributeValue(cliToggle, "Padding"));
+        Assert.Equal("Stretch", GuiSource.AttributeValue(cliToggle, "VerticalAlignment"));
+        Assert.Null(GuiSource.AttributeValue(cliToggle, "Margin"));
 
         var groupAdd = GuiSource.Require(document, "WorkspaceGroupAddButton");
         var recentsAdd = GuiSource.Require(document, "RecentsAddButton");
         foreach (var add in new[] { groupAdd, recentsAdd })
         {
-            Assert.Equal("1", GuiSource.AttributeValue(add, "Column"));
+            Assert.Equal("Right", GuiSource.AttributeValue(add, "HorizontalAlignment"));
+            Assert.Equal("0,0,6,0", GuiSource.AttributeValue(add, "Margin"));
+            Assert.Null(GuiSource.AttributeValue(add, "Column"));
             Assert.Equal("28", GuiSource.AttributeValue(add, "Width"));
             Assert.Equal("28", GuiSource.AttributeValue(add, "Height"));
         }
@@ -438,6 +455,7 @@ public sealed class AgentSessionUiSourceContractTests
             Assert.Equal("False", GuiSource.AttributeValue(overlay, "IsHitTestVisible"));
             Assert.Equal("Auto,*", GuiSource.AttributeValue(overlay.Parent!, "ColumnDefinitions"));
             Assert.Equal("8", GuiSource.AttributeValue(overlay.Parent!, "ColumnSpacing"));
+            Assert.Equal(iconName == "CliIcon" ? null : "0,0,40,0", GuiSource.AttributeValue(overlay.Parent!, "Margin"));
             Assert.Null(GuiSource.AttributeValue(icon, "Opacity"));
             Assert.Equal("0", GuiSource.AttributeValue(chevron, "Opacity"));
             Assert.True(GuiSource.DocumentOrder(document, icon) < GuiSource.DocumentOrder(document, chevron));

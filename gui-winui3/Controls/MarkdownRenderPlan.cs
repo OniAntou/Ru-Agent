@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Text;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -38,9 +38,16 @@ internal static class MarkdownRenderPlan
         return string.Join('\n', recovered);
     }
 
-    internal static IReadOnlyList<MarkdownRenderKey> Keys(MarkdownDocument document, string source) =>
-        document.Select(block => new MarkdownRenderKey(block.GetType(), KeySource(block, source),
-            JsonSerializer.Serialize(Links(block)))).ToArray();
+    internal static IReadOnlyList<MarkdownRenderKey> Keys(MarkdownDocument document, string source)
+    {
+        var keys = new MarkdownRenderKey[document.Count];
+        for (int index = 0; index < document.Count; index++)
+        {
+            var block = document[index];
+            keys[index] = new MarkdownRenderKey(block.GetType(), KeySource(block, source), LinksKey(block));
+        }
+        return keys;
+    }
 
     /// <summary>
     /// The block's source as the key sees it. Markdig leaves an unclosed fenced code
@@ -60,24 +67,48 @@ internal static class MarkdownRenderPlan
             : string.Empty;
     }
 
-    private static IEnumerable<string?> Links(Block block)
+    private static string LinksKey(Block block)
     {
-        IEnumerable<LeafBlock> leaves = block is LeafBlock leaf ? [leaf] : block.Descendants().OfType<LeafBlock>();
-        foreach (var item in leaves)
+        StringBuilder? builder = null;
+        if (block is LeafBlock leaf)
         {
-            if (item.Inline is null) continue;
-            foreach (var target in Links(item.Inline)) yield return target;
+            if (leaf.Inline is not null) AppendLinks(leaf.Inline, ref builder);
         }
+        else
+        {
+            foreach (var item in block.Descendants().OfType<LeafBlock>())
+            {
+                if (item.Inline is not null) AppendLinks(item.Inline, ref builder);
+            }
+        }
+        return builder?.ToString() ?? string.Empty;
     }
 
-    private static IEnumerable<string?> Links(ContainerInline parent)
+    private static void AppendLinks(ContainerInline parent, ref StringBuilder? builder)
     {
         foreach (var inline in parent)
         {
-            if (inline is LinkInline link) { yield return link.Url; yield return link.Title; }
+            if (inline is LinkInline link)
+            {
+                builder ??= new StringBuilder();
+                AppendPart(builder, link.Url);
+                AppendPart(builder, link.Title);
+            }
             if (inline is ContainerInline nested)
-                foreach (var target in Links(nested)) yield return target;
+            {
+                AppendLinks(nested, ref builder);
+            }
         }
+    }
+
+    private static void AppendPart(StringBuilder builder, string? value)
+    {
+        if (value is null)
+        {
+            builder.Append('\0');
+            return;
+        }
+        builder.Append(value.Length).Append(':').Append(value).Append('\n');
     }
 
     internal static int RetainedPrefix(IReadOnlyList<MarkdownRenderKey> previous, IReadOnlyList<MarkdownRenderKey> next)

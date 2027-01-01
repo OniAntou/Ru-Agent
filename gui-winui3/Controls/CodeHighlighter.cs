@@ -195,6 +195,8 @@ public static class CodeHighlighter
         return new[] { new Span(code, SpanKind.Plain) };
     }
 
+    private static readonly char[] LanguageSeparators = [' ', '\t'];
+
     internal static string? NormalizeLanguage(string? language)
     {
         if (string.IsNullOrWhiteSpace(language))
@@ -202,7 +204,7 @@ public static class CodeHighlighter
             return null;
         }
 
-        var id = language.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries)[0].ToLowerInvariant();
+        var id = language.Trim().Split(LanguageSeparators, StringSplitOptions.RemoveEmptyEntries)[0].ToLowerInvariant();
         return id switch
         {
             "cs" or "c#" or "dotnet" => "csharp",
@@ -354,6 +356,15 @@ public static class CodeHighlighter
         return spans;
     }
 
+    private static bool HasLower(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (char.IsLower(text[i])) return true;
+        }
+        return false;
+    }
+
     private static void FlushWords(List<Span> spans, string text, Language language)
     {
         int index = 0;
@@ -374,7 +385,7 @@ public static class CodeHighlighter
                 var lookup = language.CaseInsensitiveKeywords ? word.ToLowerInvariant() : word;
                 var kind = language.Keywords.Contains(lookup) ? SpanKind.Keyword
                     : stop < text.Length && text[stop] == '(' ? SpanKind.Function
-                    : !language.CaseInsensitiveKeywords && char.IsUpper(word[0]) && word.Any(char.IsLower) ? SpanKind.Type
+                    : !language.CaseInsensitiveKeywords && char.IsUpper(word[0]) && HasLower(word) ? SpanKind.Type
                     : SpanKind.Plain;
                 spans.Add(new Span(word, kind));
                 index = stop;

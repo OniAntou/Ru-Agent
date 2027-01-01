@@ -36,7 +36,7 @@ public sealed partial class MarkdownBlock
     /// the text the same way quote bars are: RichTextBlock has no run background, so the
     /// code stays selectable text on its baseline. A span that wraps gets one chip per line.
     /// </summary>
-    private void DrawCodeChips(Brush fill, Brush? edge)
+    private void DrawCodeChips(Brush fill, Brush? edge, ref int used)
     {
         foreach (var run in _renderedBlocks.SelectMany(row => row.CodeRuns))
         {
@@ -45,7 +45,7 @@ public sealed partial class MarkdownBlock
             double size = run.FontSize;
             double height = Math.Round(size * CodeChipHeightEm);
             double lift = Math.Round(size * CodeChipLiftEm);
-            var lines = CodeSpanLines(run, length).ToList();
+            var lines = CodeSpanLines(run, length);
             for (int index = 0; index < lines.Count; index++)
             {
                 var line = lines[index];
@@ -54,59 +54,98 @@ public sealed partial class MarkdownBlock
                 // the chip stops at the text so it never reaches into the margin.
                 double padLeft = index == 0 ? CodeChipPadX : 0;
                 double padRight = index == lines.Count - 1 ? CodeChipPadX : 0;
-                var chip = new Rectangle
-                {
-                    Width = line.Width + padLeft + padRight,
-                    Height = height,
-                    RadiusX = CodeChipRadius,
-                    RadiusY = CodeChipRadius,
-                    Fill = fill,
-                    Stroke = edge,
-                    StrokeThickness = edge is null ? 0 : 1,
-                };
+                var chip = TakeOverlayRect(ref used);
+                chip.Width = line.Width + padLeft + padRight;
+                chip.Height = height;
+                chip.RadiusX = CodeChipRadius;
+                chip.RadiusY = CodeChipRadius;
+                chip.Fill = fill;
+                chip.Stroke = edge;
+                chip.StrokeThickness = edge is null ? 0 : 1;
                 Canvas.SetLeft(chip, line.X - padLeft);
                 Canvas.SetTop(chip, Math.Round(line.Y + (line.Height - height) / 2 - lift));
-                _quoteBars.Children.Add(chip);
             }
         }
     }
 
     /// <summary>
     /// The box each line of a code span covers. One line, the common case, costs two
-    /// lookups; only a span whose ends sit on different lines is walked character by
-    /// character, so a streaming reply full of short code stays cheap to redraw.
+    /// lookups; a wrapped span binary-searches each line break instead of walking
+    /// every character.
     /// </summary>
-    private static IEnumerable<Rect> CodeSpanLines(Run run, int length)
+    private static List<Rect> CodeSpanLines(Run run, int length)
     {
+        var result = new List<Rect>(1);
         var start = run.ContentStart;
         var first = start.GetCharacterRect(LogicalDirection.Forward);
         var last = run.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
         if (Math.Abs(first.Y - last.Y) < 1)
         {
-            yield return new Rect(first.X, first.Y, Math.Max(0, last.X - first.X), first.Height);
-            yield break;
+            result.Add(new Rect(first.X, first.Y, Math.Max(0, last.X - first.X), first.Height));
+            return result;
         }
 
-        Rect? line = null;
-        for (int index = 0; index < length; index++)
+        int lineStart = 0;
+        var lineFirst = first;
+        while (lineStart < length)
         {
-            var left = start.GetPositionAtOffset(index, LogicalDirection.Forward)?.GetCharacterRect(LogicalDirection.Forward);
-            var right = start.GetPositionAtOffset(index + 1, LogicalDirection.Backward)?.GetCharacterRect(LogicalDirection.Backward);
-            if (left is not { } l || right is not { } r) yield break;
-
-            // The caret after a character sits on its line; a wrap moves the next one down.
-            double rightEdge = Math.Abs(r.Y - l.Y) < 1 ? Math.Max(r.X, l.X + l.Width) : l.X + l.Width;
-            if (line is { } current && Math.Abs(current.Y - l.Y) < 1)
+            if (Math.Abs(lineFirst.Y - last.Y) < 1)
             {
-                line = new Rect(current.X, current.Y, Math.Max(current.Width, rightEdge - current.X), current.Height);
+                result.Add(new Rect(lineFirst.X, lineFirst.Y, Math.Max(0, last.X - lineFirst.X), lineFirst.Height));
+                break;
+            }
+
+            int lineEnd = FindLineEnd(start, lineStart, length - 1, lineFirst.Y);
+            var endLeft = start.GetPositionAtOffset(lineEnd, LogicalDirection.Forward)?.GetCharacterRect(LogicalDirection.Forward);
+            var endRight = start.GetPositionAtOffset(lineEnd + 1, LogicalDirection.Backward)?.GetCharacterRect(LogicalDirection.Backward);
+            if (endLeft is { } l)
+            {
+                double rightEdge = endRight is { } r && Math.Abs(r.Y - l.Y) < 1
+                    ? Math.Max(r.X, l.X + l.Width)
+                    : l.X + l.Width;
+                result.Add(new Rect(lineFirst.X, lineFirst.Y, Math.Max(0, rightEdge - lineFirst.X), lineFirst.Height));
+            }
+
+            lineStart = lineEnd + 1;
+            if (lineStart >= length) break;
+            if (start.GetPositionAtOffset(lineStart, LogicalDirection.Forward)?.GetCharacterRect(LogicalDirection.Forward) is not { } next)
+            {
+                break;
+            }
+
+            lineFirst = next;
+        }
+
+        return result;
+    }
+
+    private static int FindLineEnd(TextPointer start, int low, int high, double lineY)
+    {
+        int best = low;
+        int left = low + 1;
+        int right = high;
+        while (left <= right)
+        {
+            int mid = left + ((right - left) >> 1);
+            var pos = start.GetPositionAtOffset(mid, LogicalDirection.Forward);
+            if (pos is null)
+            {
+                right = mid - 1;
+                continue;
+            }
+
+            var rect = pos.GetCharacterRect(LogicalDirection.Forward);
+            if (Math.Abs(rect.Y - lineY) < 1)
+            {
+                best = mid;
+                left = mid + 1;
             }
             else
             {
-                if (line is { } done) yield return done;
-                line = new Rect(l.X, l.Y, Math.Max(0, rightEdge - l.X), l.Height);
+                right = mid - 1;
             }
         }
 
-        if (line is { } tail) yield return tail;
+        return best;
     }
 }

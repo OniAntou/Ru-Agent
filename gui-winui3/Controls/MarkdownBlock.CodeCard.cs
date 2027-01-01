@@ -386,12 +386,34 @@ namespace RuApp.Controls
                 Update(source, complete);
             }
 
+            private string? _lastText;
+            private bool _lastComplete;
+            private int _lastShown = -1;
+            private bool _lastWrap;
+            private bool _lastNumbers;
+            private bool _lastFolds;
+            private bool _lastExpanded;
+            private int _lastLineCount = -1;
+            private bool _stateApplied;
+
             public void Update(string source, bool complete)
             {
                 string text = source.TrimEnd('\r', '\n');
-                _copy.Tag = text;
-                _lines = CodeHighlighter.HighlightLines(text, Language);
-                _lineCount = _lines.Count;
+                if (_stateApplied && _lastComplete == complete && string.Equals(_lastText, text, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                bool textChanged = !string.Equals(_lastText, text, StringComparison.Ordinal);
+                _lastText = text;
+                _lastComplete = complete;
+                if (textChanged)
+                {
+                    _copy.Tag = text;
+                    _lines = CodeHighlighter.HighlightLines(text, Language);
+                    _lineCount = _lines.Count;
+                }
+
                 _folds = CodeCardLayout.Folds(_lineCount, complete);
                 if (!_folds) _expanded = false;
                 SyncShown();
@@ -417,6 +439,25 @@ namespace RuApp.Controls
 
             private void ApplyState()
             {
+                if (_stateApplied
+                    && _lastShown == _shown
+                    && _lastWrap == _wrap
+                    && _lastNumbers == _numbers
+                    && _lastFolds == _folds
+                    && _lastExpanded == _expanded
+                    && _lastLineCount == _lineCount)
+                {
+                    return;
+                }
+
+                _stateApplied = true;
+                _lastShown = _shown;
+                _lastWrap = _wrap;
+                _lastNumbers = _numbers;
+                _lastFolds = _folds;
+                _lastExpanded = _expanded;
+                _lastLineCount = _lineCount;
+
                 bool showNumbers = CodeCardLayout.ShowsLineNumbers(_numbers, _wrap);
                 _gutter.Text = showNumbers ? CodeCardLayout.Gutter(_shown) : string.Empty;
                 _gutter.Visibility = showNumbers ? Visibility.Visible : Visibility.Collapsed;

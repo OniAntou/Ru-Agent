@@ -339,7 +339,6 @@ public sealed partial class TurnProcessDisclosure : UserControl
     {
         StopAnimation();
         BodyHost.Height = double.NaN;
-        BodyHost.UpdateLayout();
         UpdateClip();
     }
 

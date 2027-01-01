@@ -47,6 +47,8 @@ public sealed partial class AgentActivityItem
     public void AppendTerminalOutput(string chunk)
     {
         if (string.IsNullOrEmpty(chunk)) return;
+        bool wasEmpty = _terminalOutputText.Length == 0;
+        bool wasTruncated = TerminalOutputTruncated;
         var combined = _terminalOutputText + chunk;
         if (combined.Length > MaximumTerminalOutputCharacters)
         {
@@ -55,7 +57,9 @@ public sealed partial class AgentActivityItem
         }
         if (_terminalOutputText == combined) return;
         _terminalOutputText = combined;
-        NotifyTerminalOutputChanged();
+        NotifyTerminalOutputChanged(
+            structureChanged: wasEmpty != (_terminalOutputText.Length == 0),
+            truncatedChanged: wasTruncated != TerminalOutputTruncated);
     }
 
     /// <summary>
@@ -109,17 +113,23 @@ public sealed partial class AgentActivityItem
         OnPropertyChanged(nameof(DetailToggleLabel));
     }
 
-    private void NotifyTerminalOutputChanged()
+    private void NotifyTerminalOutputChanged(bool structureChanged = true, bool truncatedChanged = true)
     {
         OnPropertyChanged(nameof(TerminalOutputText));
         OnPropertyChanged(nameof(TerminalOutputDisplayText));
         OnPropertyChanged(nameof(TerminalPanelText));
-        OnPropertyChanged(nameof(TerminalOutputTruncated));
-        OnPropertyChanged(nameof(HasTerminalOutput));
-        OnPropertyChanged(nameof(HasTerminalDetails));
-        OnPropertyChanged(nameof(ShowTerminalOutput));
-        OnPropertyChanged(nameof(LoadTerminalCard));
-        OnPropertyChanged(nameof(ShowRowDetailToggle));
-        OnPropertyChanged(nameof(ShowPlainHeader));
+        if (truncatedChanged)
+        {
+            OnPropertyChanged(nameof(TerminalOutputTruncated));
+        }
+        if (structureChanged)
+        {
+            OnPropertyChanged(nameof(HasTerminalOutput));
+            OnPropertyChanged(nameof(HasTerminalDetails));
+            OnPropertyChanged(nameof(ShowTerminalOutput));
+            OnPropertyChanged(nameof(LoadTerminalCard));
+            OnPropertyChanged(nameof(ShowRowDetailToggle));
+            OnPropertyChanged(nameof(ShowPlainHeader));
+        }
     }
 }

@@ -22,7 +22,7 @@ public sealed class MarkdownQuoteBarContractTests
         // RichTextBlock has no run background; the chip is drawn on the same canvas as the
         // quote bars, so the code stays selectable text that wraps on its baseline.
         var chips = GuiSource.Text("Controls", "MarkdownBlock.CodeChips.cs");
-        Assert.Contains("_quoteBars.Children.Add(chip)", chips, StringComparison.Ordinal);
+        Assert.Contains("TakeOverlayRect(ref used)", chips, StringComparison.Ordinal);
         // The side padding is an empty box in layout, never a space character: a copied
         // selection must hold exactly the reply's text.
         Assert.Contains("new Border { Width = CodeChipPadX", chips, StringComparison.Ordinal);
@@ -30,6 +30,7 @@ public sealed class MarkdownQuoteBarContractTests
         Assert.DoesNotContain("\\u2009", GuiSource.Text("Controls", "MarkdownBlock.cs"), StringComparison.Ordinal);
 
         var bars = GuiSource.Text("Controls", "MarkdownBlock.QuoteBars.cs");
+        Assert.Contains("_quoteBars.Children.Add(rect)", bars, StringComparison.Ordinal);
         Assert.Contains("\"RuInlineCodeBrush\"", bars, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"RuInlineCodeBrush\"", GuiSource.Text("App.xaml"), StringComparison.Ordinal);
     }

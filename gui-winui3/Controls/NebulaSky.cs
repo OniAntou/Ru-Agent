@@ -18,7 +18,7 @@ namespace RuApp.Controls;
 public sealed class NebulaSky : Grid, IDisposable
 {
     private const double FrameSeconds = 1.0 / 30;
-    private const double CloudSeconds = 1.0 / 15;
+    private const double CloudSeconds = 1.0 / 8;
     private const double FadeSeconds = 0.35;
     private const float CloudSpeed = 0.065f;
     private const float CloudSpan = 40; // the clouds drift this far, then drift back

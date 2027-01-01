@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -42,7 +41,7 @@ public sealed partial class ApprovalRulesViewModel : ObservableObject
         _workspaces = workspaces ?? throw new ArgumentNullException(nameof(workspaces));
     }
 
-    public ObservableCollection<ApprovalRuleRow> Rules { get; } = new();
+    public BatchObservableCollection<ApprovalRuleRow> Rules { get; } = new();
 
     [ObservableProperty] public partial bool IsLoading { get; private set; }
 
@@ -79,8 +78,7 @@ public sealed partial class ApprovalRulesViewModel : ObservableObject
                 }
             }
 
-            Rules.Clear();
-            foreach (var row in rows.DistinctBy(row => row.RuleId)) Rules.Add(row);
+            Rules.ReplaceAll(rows.DistinctBy(row => row.RuleId));
             HasNoRules = Rules.Count == 0;
             StatusText = string.Empty;
         }

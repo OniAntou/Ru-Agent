@@ -1,5 +1,5 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using RuApp.Services;
 
 namespace RuApp.ViewModels;
 
@@ -65,7 +65,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
 
-    public ObservableCollection<PaletteCommand> Results { get; } = new();
+    public BatchObservableCollection<PaletteCommand> Results { get; } = new();
 
     [ObservableProperty] public partial bool IsOpen { get; private set; }
 
@@ -142,11 +142,11 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
                 .Select(entry => entry.command);
         }
 
-        Results.Clear();
-        foreach (var command in ranked) Results.Add(command);
+        int previousIndex = SelectedIndex;
+        Results.ReplaceAll(ranked);
         SelectedIndex = Results.Count > 0 ? 0 : -1;
         OnPropertyChanged(nameof(Selected));
-        OnPropertyChanged(nameof(HasNoResults));
+        if (SelectedIndex == previousIndex) OnPropertyChanged(nameof(HasNoResults));
     }
 
     /// <summary>

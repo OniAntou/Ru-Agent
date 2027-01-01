@@ -166,11 +166,14 @@ internal sealed class NebulaMeteors
     public (int Streaks, int Glows) Write(Span<NebulaSprite> sprites, Vector2 calm)
     {
         var count = 0;
-        foreach (var list in new[] { _faint, _bright })
+        WriteStreaks(_faint, sprites, calm, ref count);
+        WriteStreaks(_bright, sprites, calm, ref count);
+
+        void WriteStreaks(List<Meteor> list, Span<NebulaSprite> target, Vector2 calmPoint, ref int index)
         {
             foreach (var meteor in list)
             {
-                if (count < sprites.Length && Sprite(meteor, calm, NebulaSprite.Streak) is { } streak) sprites[count++] = streak;
+                if (index < target.Length && Sprite(meteor, calmPoint, NebulaSprite.Streak) is { } streak) target[index++] = streak;
             }
         }
 

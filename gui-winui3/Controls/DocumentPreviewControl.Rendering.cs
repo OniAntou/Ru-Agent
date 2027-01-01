@@ -29,7 +29,7 @@ public sealed partial class DocumentPreviewControl
                 SvgSourceButton.Visibility = Visibility.Visible;
                 SetSvgSourceButton();
                 if (!_svgShowsSource && await ShowSvgPictureAsync(text, ct, generation)) code = false;
-                else if (generation == _generation) ShowCode(text);
+                else if (generation == _generation) await ShowCodeAsync(text, ct, generation);
             }
             else if (kind == FilePreviewKind.Markdown)
             {
@@ -37,7 +37,7 @@ public sealed partial class DocumentPreviewControl
                 MarkdownContent.Visibility = Visibility.Visible;
                 ShowDetail("Markdown", PreviewDetail.Lines(LineCount(text)));
             }
-            else ShowCode(text);
+            else await ShowCodeAsync(text, ct, generation);
         }
         else if (kind == FilePreviewKind.Pdf)
         {
@@ -119,10 +119,14 @@ public sealed partial class DocumentPreviewControl
         return true;
     }
 
-    /// <summary>Fills the code frame: line numbers, then the highlighted lines.</summary>
-    private void ShowCode(string text)
+    /// <summary>Fills the code frame: builds highlighted lines off the UI thread, then populates the view.</summary>
+    private async Task ShowCodeAsync(string text, CancellationToken ct, long generation)
     {
-        var view = CodePreviewModel.Build(text, _path);
+        var path = _path;
+        var view = await Task.Run(() => CodePreviewModel.Build(text, path), ct);
+        ct.ThrowIfCancellationRequested();
+        if (generation != _generation) return;
+
         LineNumbers.Text = view.LineNumbers;
         TextContent.Inlines.Clear();
         for (int index = 0; index < view.Lines.Count; index++)

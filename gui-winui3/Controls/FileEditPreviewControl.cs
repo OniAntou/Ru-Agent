@@ -153,13 +153,25 @@ namespace RuApp.Controls
             }
         }
 
+        private bool _rebuildQueued;
+        private long _rebuildGeneration;
+
         private void RefreshAll()
         {
             // The row template defers this control until its diff is expanded, and
-            // x:Bind sets its properties before Loaded. Rebuilding on each of those
-            // writes would highlight and build the same diff several times.
-            if (!_isLoaded) return;
-            RebuildPreviewLines();
+            // x:Bind sets its properties before Loaded. Coalescing avoids rebuilding
+            // the same diff several times on back-to-back property updates.
+            if (!_isLoaded || _rebuildQueued) return;
+            _rebuildQueued = true;
+            if (!DispatcherQueue.TryEnqueue(() =>
+                {
+                    _rebuildQueued = false;
+                    if (!_isLoaded) return;
+                    _ = RebuildPreviewLinesAsync();
+                }))
+            {
+                _rebuildQueued = false;
+            }
         }
 
         /// <summary>Lines of context drawn around an edit when the file is too long to show whole.</summary>
@@ -170,25 +182,80 @@ namespace RuApp.Controls
 
         private readonly record struct RenderRow(int Number, DiffKind Kind, string Text, bool IsEllipsis = false);
 
-        private void RebuildPreviewLines()
-        {
-            _previewLinesPanel.Children.Clear();
+        private sealed record PreparedDiff(
+            int BaseLine,
+            bool Context,
+            IReadOnlyList<RenderRow> Rows,
+            IReadOnlyList<IReadOnlyList<CodeHighlighter.Span>> OldSpans,
+            IReadOnlyList<IReadOnlyList<CodeHighlighter.Span>> NewSpans,
+            IReadOnlyList<IReadOnlyList<CodeHighlighter.Span>> FileSpans,
+            IReadOnlyList<IReadOnlyList<DiffSpan>> WordMarks,
+            string HeaderText,
+            double NumberWidth);
 
-            if (string.IsNullOrEmpty(BeforeText) && string.IsNullOrEmpty(AfterText))
+        private async Task RebuildPreviewLinesAsync()
+        {
+            long generation = ++_rebuildGeneration;
+            string beforeText = BeforeText ?? string.Empty;
+            string afterText = AfterText ?? string.Empty;
+            string contextText = ContextText ?? string.Empty;
+            int? startLine = StartLine;
+            string syntaxFile = SyntaxFile ?? string.Empty;
+
+            if (string.IsNullOrEmpty(beforeText) && string.IsNullOrEmpty(afterText))
             {
+                _previewLinesPanel.Children.Clear();
                 return;
             }
 
-            var lines = DiffEngine.Compute(BeforeText, AfterText, StartLine);
-            int baseLine = Math.Max(1, StartLine.GetValueOrDefault(1));
-            var whole = PlanWholeFile(lines, baseLine);
-            bool context = whole is not null;
-            var rows = whole ?? FragmentRows(lines);
+            var prepared = await Task.Run(() =>
+            {
+                var lines = DiffEngine.Compute(beforeText, afterText, startLine);
+                int baseLine = Math.Max(1, startLine.GetValueOrDefault(1));
+                var whole = PlanWholeFile(lines, baseLine, contextText, afterText, beforeText);
+                bool context = whole is not null;
+                var rows = whole ?? FragmentRows(lines);
 
-            var language = CodeHighlighter.LanguageForFile(SyntaxFile);
-            var oldSpans = CodeHighlighter.HighlightLines(BeforeText, language);
-            var newSpans = CodeHighlighter.HighlightLines(AfterText, language);
-            var fileSpans = context ? CodeHighlighter.HighlightLines(ContextText, language) : [];
+                var language = CodeHighlighter.LanguageForFile(syntaxFile);
+                var oldSpans = CodeHighlighter.HighlightLines(beforeText, language);
+                var newSpans = CodeHighlighter.HighlightLines(afterText, language);
+                var fileSpans = context ? CodeHighlighter.HighlightLines(contextText, language) : [];
+
+                var visible = rows.Where(row => !row.IsEllipsis).ToArray();
+                int headerStart = visible.Length > 0 ? visible[0].Number : baseLine;
+                string headerText = DiffEngine.Header(
+                    headerStart,
+                    visible.Count(row => row.Kind != DiffKind.Added),
+                    visible.Count(row => row.Kind != DiffKind.Removed));
+
+                int digits = 1;
+                foreach (var row in visible)
+                {
+                    digits = Math.Max(digits, row.Number.ToString().Length);
+                }
+
+                double numberWidth = Math.Max(14, (digits * 7) + 6);
+                var wordMarks = IntraLineDiff.Mark(rows.Select(row => (row.IsEllipsis ? DiffKind.Unchanged : row.Kind, row.Text)).ToArray());
+
+                return new PreparedDiff(baseLine, context, rows, oldSpans, newSpans, fileSpans, wordMarks, headerText, numberWidth);
+            });
+
+            if (generation != _rebuildGeneration || !_isLoaded) return;
+            ApplyPreparedDiff(prepared);
+        }
+
+        private void ApplyPreparedDiff(PreparedDiff prepared)
+        {
+            _previewLinesPanel.Children.Clear();
+
+            var rows = prepared.Rows;
+            int baseLine = prepared.BaseLine;
+            bool context = prepared.Context;
+            var oldSpans = prepared.OldSpans;
+            var newSpans = prepared.NewSpans;
+            var fileSpans = prepared.FileSpans;
+            var wordMarks = prepared.WordMarks;
+            double numberWidth = prepared.NumberWidth;
 
             var successBrush = GetThemeBrush("RuSuccessBrush", FallbackSuccessBrush);
             var dangerBrush = GetThemeBrush("RuDangerBrush", FallbackDangerBrush);
@@ -197,31 +264,15 @@ namespace RuApp.Controls
 
             // The block names its own range the way every other diff does, so a hunk needs no
             // caption invented beside it.
-            var visible = rows.Where(row => !row.IsEllipsis).ToArray();
-            int headerStart = visible.Length > 0 ? visible[0].Number : baseLine;
             _previewLinesPanel.Children.Add(new TextBlock
             {
-                Text = DiffEngine.Header(
-                    headerStart,
-                    visible.Count(row => row.Kind != DiffKind.Added),
-                    visible.Count(row => row.Kind != DiffKind.Removed)),
+                Text = prepared.HeaderText,
                 FontFamily = MonoFont,
                 FontSize = AppearanceResources.ScaleFont(11),
                 Foreground = mutedBrush,
                 Opacity = 0.8,
                 Margin = new Thickness(0, 2, 0, 4)
             });
-
-            // The gutter hugs the widest number: the fixed 44 px column it used to carry left
-            // a dead band on the left of every diff, which read as an indent over the code.
-            int digits = 1;
-            foreach (var row in visible)
-            {
-                digits = Math.Max(digits, row.Number.ToString().Length);
-            }
-
-            double numberWidth = Math.Max(14, (digits * 7) + 6);
-            var wordMarks = IntraLineDiff.Mark(rows.Select(row => (row.IsEllipsis ? DiffKind.Unchanged : row.Kind, row.Text)).ToArray());
 
             for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
             {
@@ -363,16 +414,21 @@ namespace RuApp.Controls
         /// file no longer contains the recorded fragment. A long file keeps a window around
         /// the edit, so one enormous file cannot grow the block without bound.
         /// </summary>
-        private IReadOnlyList<RenderRow>? PlanWholeFile(IReadOnlyList<DiffLine> lines, int baseLine)
+        private static IReadOnlyList<RenderRow>? PlanWholeFile(
+            IReadOnlyList<DiffLine> lines,
+            int baseLine,
+            string contextText,
+            string afterText,
+            string beforeText)
         {
-            if (string.IsNullOrEmpty(ContextText))
+            if (string.IsNullOrEmpty(contextText))
             {
                 return null;
             }
 
-            var file = DiffEngine.SplitLines(ContextText);
+            var file = DiffEngine.SplitLines(contextText);
             // A pure deletion has no "after" lines to look for; its "before" lines stand in.
-            string anchorText = AfterText.Length > 0 ? AfterText : BeforeText;
+            string anchorText = afterText.Length > 0 ? afterText : beforeText;
             int anchor = DiffEngine.Locate(file, anchorText, baseLine);
             if (anchor < 0)
             {

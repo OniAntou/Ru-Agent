@@ -16,8 +16,9 @@ namespace RuApp.Controls;
 /// off. A file that fails to decode clears the backdrop and raises
 /// <see cref="MediaFailed"/> instead of leaving a broken frame.
 /// </summary>
-public sealed class AppearanceBackdrop : Grid
+public sealed class AppearanceBackdrop : Grid, IDisposable
 {
+    private const int MaxDecodePixelWidth = 2560;
     private readonly Image _image = new() { IsHitTestVisible = false };
     private readonly Border _scrim = new() { IsHitTestVisible = false };
     private MediaPlayerElement? _videoElement;
@@ -25,16 +26,19 @@ public sealed class AppearanceBackdrop : Grid
     private string? _shownPath;
     private AppearanceBackgroundKind _shownKind;
     private bool _windowVisible = true;
+    private bool _disposed;
 
     public AppearanceBackdrop()
     {
         IsHitTestVisible = false;
         Visibility = Visibility.Collapsed;
-        _image.ImageFailed += (_, _) => Fail();
+        _image.ImageFailed += OnImageFailed;
         _scrim.Background = (Brush)Application.Current.Resources["RuCanvasBrush"];
         Children.Add(_image);
         Children.Add(_scrim);
     }
+
+    private void OnImageFailed(object sender, ExceptionRoutedEventArgs e) => Fail();
 
     /// <summary>Raised on the UI thread when the chosen file cannot be shown.</summary>
     public event EventHandler? MediaFailed;
@@ -62,7 +66,7 @@ public sealed class AppearanceBackdrop : Grid
         switch (kind)
         {
             case AppearanceBackgroundKind.Image:
-                _image.Source = new BitmapImage(new Uri(path!));
+                _image.Source = new BitmapImage(new Uri(path!)) { DecodePixelWidth = MaxDecodePixelWidth };
                 _image.Visibility = Visibility.Visible;
                 Visibility = Visibility.Visible;
                 break;
@@ -144,5 +148,13 @@ public sealed class AppearanceBackdrop : Grid
             Children.Remove(_videoElement);
             _videoElement = null;
         }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _image.ImageFailed -= OnImageFailed;
+        Clear();
     }
 }

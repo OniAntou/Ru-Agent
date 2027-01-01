@@ -9,6 +9,8 @@ public sealed partial class AgentSidePanelControl
     private uint? _resizePointerId;
     private double _resizeStartWidth;
     private double _resizeStartX;
+    private double _pendingPanelWidth;
+    private bool _panelResizeQueued;
     private bool _gripHovered;
 
     private void OnGripPointerEntered(object sender, PointerRoutedEventArgs e)
@@ -43,7 +45,20 @@ public sealed partial class AgentSidePanelControl
     {
         if (_resizePointerId != e.Pointer.PointerId) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { EndPanelResize(); return; }
-        SetPanelWidth(_resizeStartWidth + _resizeStartX - e.GetCurrentPoint(this).Position.X);
+        _pendingPanelWidth = _resizeStartWidth + _resizeStartX - e.GetCurrentPoint(this).Position.X;
+        if (!_panelResizeQueued)
+        {
+            _panelResizeQueued = true;
+            if (!DispatcherQueue.TryEnqueue(() =>
+                {
+                    _panelResizeQueued = false;
+                    if (_resizePointerId is null) return;
+                    SetPanelWidth(_pendingPanelWidth);
+                }))
+            {
+                _panelResizeQueued = false;
+            }
+        }
         e.Handled = true;
     }
 

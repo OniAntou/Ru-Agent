@@ -772,6 +772,7 @@ namespace RuApp
             StopSessionTitleWaves();
             WelcomeOverlay?.Dispose();
             NebulaSky.Dispose();
+            AppearanceBackdrop?.Dispose();
             Shell.Close();
             _startup.Cancel();
             _sessionsTimer?.Stop();

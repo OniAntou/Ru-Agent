@@ -16,26 +16,38 @@ public sealed partial class MainWindow
     private uint? _sidebarResizePointerId;
     private double _sidebarResizeStartX;
     private double _sidebarResizeStartWidth;
+    private double _pendingSidebarWidth;
+    private bool _sidebarResizeQueued;
+    private bool? _lastSidebarHidden;
+    private bool? _lastSidebarRight;
 
     private void ApplyResponsiveShell(double width) => ApplySidebarLayout();
 
     private void ApplySidebarLayout()
     {
-        SidebarColumn.MaxWidth = ResponsiveLayoutPolicy.MaximumSidebarWidth;
-        SidebarColumn.MinWidth = _sidebarLayout.IsHidden ? 0 : ResponsiveLayoutPolicy.MinimumSidebarWidth;
+        bool hidden = _sidebarLayout.IsHidden;
+        bool right = _appliedSidebarSide == AppearanceSidebarSide.Right;
+        bool stateChanged = _lastSidebarHidden != hidden || _lastSidebarRight != right;
+
         SidebarColumn.Width = new GridLength(_sidebarLayout.VisibleWidth);
-        NavigationSidebar.Visibility = _sidebarLayout.IsHidden ? Visibility.Collapsed : Visibility.Visible;
+        SidebarResizer.SidebarWidth = _sidebarLayout.ExpandedWidth;
+
+        if (!stateChanged) return;
+        _lastSidebarHidden = hidden;
+        _lastSidebarRight = right;
+
+        SidebarColumn.MaxWidth = ResponsiveLayoutPolicy.MaximumSidebarWidth;
+        SidebarColumn.MinWidth = hidden ? 0 : ResponsiveLayoutPolicy.MinimumSidebarWidth;
+        NavigationSidebar.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
         // Give the UserControl a real hit rectangle; negative margins in a 1px
         // column are clipped by UserControl and leave a nearly unclickable grip.
-        SidebarDividerColumn.Width = new GridLength(_sidebarLayout.IsHidden ? 0 : SidebarResizer.Width);
+        SidebarDividerColumn.Width = new GridLength(hidden ? 0 : SidebarResizer.Width);
         SidebarResizer.Visibility = NavigationSidebar.Visibility;
-        SidebarResizer.SidebarWidth = _sidebarLayout.ExpandedWidth;
         // The resizer column is the gap on the sidebar's side; every other edge keeps its own.
-        bool right = _appliedSidebarSide == AppearanceSidebarSide.Right;
         ContentSurface.Margin = new Thickness(
-            _sidebarLayout.IsHidden || right ? 8 : 0, 0,
-            _sidebarLayout.IsHidden || !right ? 8 : 0, 8);
-        string label = Localization.Instance.Get(_sidebarLayout.IsHidden ? "sidebar.show" : "sidebar.hide");
+            hidden || right ? 8 : 0, 0,
+            hidden || !right ? 8 : 0, 8);
+        string label = Localization.Instance.Get(hidden ? "sidebar.show" : "sidebar.hide");
         AutomationProperties.SetName(NavigationSidebarToggleButton, label);
         Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(NavigationSidebarToggleButton, label);
     }
@@ -118,7 +130,20 @@ public sealed partial class MainWindow
         if (_sidebarResizePointerId != e.Pointer.PointerId) return;
         var point = e.GetCurrentPoint(RootLayoutGrid);
         if (!point.Properties.IsLeftButtonPressed) { EndSidebarResize(); return; }
-        SetSidebarWidth(_sidebarResizeStartWidth + (point.Position.X - _sidebarResizeStartX) * SidebarDragDirection);
+        _pendingSidebarWidth = _sidebarResizeStartWidth + (point.Position.X - _sidebarResizeStartX) * SidebarDragDirection;
+        if (!_sidebarResizeQueued)
+        {
+            _sidebarResizeQueued = true;
+            if (!DispatcherQueue.TryEnqueue(() =>
+                {
+                    _sidebarResizeQueued = false;
+                    if (_sidebarResizePointerId is null || _closed) return;
+                    SetSidebarWidth(_pendingSidebarWidth);
+                }))
+            {
+                _sidebarResizeQueued = false;
+            }
+        }
         e.Handled = true;
     }
 

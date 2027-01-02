@@ -81,7 +81,8 @@ public sealed class ChatSessionEngineSteerTests
         harness.View.InputText = "draft";
         harness.SteerGate.SetResult();
 
-        await WaitUntilAsync(() => harness.View.InputText == "risky change\ndraft");
+        await WaitUntilAsync(() => harness.View.InputText == "risky change\ndraft"
+            && harness.Errors.ToString().Contains("refused by hook", StringComparison.Ordinal));
         Assert.Contains("refused by hook", harness.Errors.ToString());
         Assert.Equal(0, harness.Engine.QueuedCount);
     }

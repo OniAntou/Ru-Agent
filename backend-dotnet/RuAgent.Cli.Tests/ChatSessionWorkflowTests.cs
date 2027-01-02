@@ -336,13 +336,14 @@ public sealed class ChatSessionWorkflowTests
     [Fact]
     public void Session_card_searches_workspace_and_shows_a_relative_age()
     {
-        var updatedAt = DateTimeOffset.UtcNow.AddHours(-2).AddMinutes(-5).ToString("O");
+        var updated = DateTimeOffset.UtcNow.AddHours(-2).AddMinutes(-5);
+        var updatedAt = updated.ToString("O");
         using var document = System.Text.Json.JsonDocument.Parse(
             $"{{\"sessions\":[{{\"id\":\"sess_one\",\"title\":\"Fix lock\",\"message_count\":4,\"workspace_label\":\"Repo Alpha\",\"updated_at\":\"{updatedAt}\"}}]}}");
         var choice = Assert.Single(ChatSessionWorkflow.Filter(document.RootElement, "repo alpha"));
         Assert.Equal("Repo Alpha", choice.WorkspaceLabel);
         Assert.NotNull(choice.UpdatedAt);
-        Assert.Equal(2026, choice.UpdatedAt!.Value.Year);
+        Assert.Equal(updated, choice.UpdatedAt!.Value);
         var list = ChatSessionWorkflow.ToChoiceList([choice], null);
         Assert.Equal("Repo Alpha  2h", list.Items[0].Detail);
     }

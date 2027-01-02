@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using RuAgent.Harness.Core;
 using RuAgent.Harness.Core.Persistence;
 using RuAgent.Harness.Persistence.Subagents;
@@ -19,7 +21,7 @@ public sealed partial class AgentSessionRunsTests
     public async Task Named_child_is_addressed_by_name_across_http_reads_and_controls()
     {
         using var tmp = TempWorkspace.Create();
-        using var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
+        using var host = ObserveOnlyHost(tmp);
         using var client = host.CreateAuthenticatedClient();
         var session = await CreateSessionAsync(client);
         var seeded = await SeedObservedChildAsync(host, client, tmp, session, childName: "researcher");
@@ -93,7 +95,7 @@ public sealed partial class AgentSessionRunsTests
     public async Task Followup_to_a_detached_child_through_its_ended_creating_root_is_accepted()
     {
         using var tmp = TempWorkspace.Create();
-        using var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
+        using var host = ObserveOnlyHost(tmp);
         using var client = host.CreateAuthenticatedClient();
         var session = await CreateSessionAsync(client);
         var seeded = await SeedObservedChildAsync(host, client, tmp, session, detached: true, childName: "researcher");
@@ -141,7 +143,7 @@ public sealed partial class AgentSessionRunsTests
     public async Task Interrupt_soft_stops_the_attempt_while_cancel_stays_terminal_and_followups_queue()
     {
         using var tmp = TempWorkspace.Create();
-        using var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
+        using var host = ObserveOnlyHost(tmp);
         using var client = host.CreateAuthenticatedClient();
         var session = await CreateSessionAsync(client);
         var seeded = await SeedObservedChildAsync(host, client, tmp, session);
@@ -262,7 +264,7 @@ public sealed partial class AgentSessionRunsTests
     public async Task Followup_after_attempt_three_is_accepted_and_scheduled()
     {
         using var tmp = TempWorkspace.Create();
-        using var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
+        using var host = ObserveOnlyHost(tmp);
         using var client = host.CreateAuthenticatedClient();
         var session = await CreateSessionAsync(client);
         // Detached children are always continuable, so the follow-up is accepted even if the
@@ -334,7 +336,7 @@ public sealed partial class AgentSessionRunsTests
     public async Task Task_board_read_is_chat_scoped_filtered_paged_and_never_mutating()
     {
         using var tmp = TempWorkspace.Create();
-        using var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
+        using var host = ObserveOnlyHost(tmp);
         using var client = host.CreateAuthenticatedClient();
         var session = await CreateSessionAsync(client);
         var seen = await SeedObservedChildAsync(host, client, tmp, session, detached: true, childName: "researcher");
@@ -497,7 +499,7 @@ public sealed partial class AgentSessionRunsTests
     public async Task Later_root_interrupt_and_message_return_detail_under_creating_root_without_widening_visibility()
     {
         using var tmp = TempWorkspace.Create();
-        using var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
+        using var host = ObserveOnlyHost(tmp);
         using var client = host.CreateAuthenticatedClient();
         var session = await CreateSessionAsync(client);
         var seen = await SeedObservedChildAsync(host, client, tmp, session, detached: true, childName: "researcher");
@@ -558,7 +560,7 @@ public sealed partial class AgentSessionRunsTests
     public async Task Followup_through_creating_root_is_accepted_for_failed_or_interrupted_root(HarnessRunState state)
     {
         using var tmp = TempWorkspace.Create();
-        using var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths);
+        using var host = ObserveOnlyHost(tmp);
         using var client = host.CreateAuthenticatedClient();
         var session = await CreateSessionAsync(client);
         var seeded = await SeedObservedChildAsync(host, client, tmp, session, detached: true, childName: "researcher");
@@ -577,7 +579,7 @@ public sealed partial class AgentSessionRunsTests
         // A detached child is always continuable: a follow-up is accepted after its cancelled
         // creating root, just as after a stopped or completed one.
         using (var tmp = TempWorkspace.Create())
-        using (var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths))
+        using (var host = ObserveOnlyHost(tmp))
         using (var client = host.CreateAuthenticatedClient())
         {
             var session = await CreateSessionAsync(client);
@@ -593,7 +595,7 @@ public sealed partial class AgentSessionRunsTests
         // A later root can address the detached child by name through controls, but a terminal
         // later root is not a valid follow-up caller; the ended creating root still is.
         using (var tmp = TempWorkspace.Create())
-        using (var host = new BackendWebApplicationFactory(dataPaths: tmp.DataPaths))
+        using (var host = ObserveOnlyHost(tmp))
         using (var client = host.CreateAuthenticatedClient())
         {
             var session = await CreateSessionAsync(client);
@@ -610,6 +612,14 @@ public sealed partial class AgentSessionRunsTests
             Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
         }
     }
+
+    /// <summary>
+    /// A live Host with the HTTP surface only: the background runtime loop would otherwise consume
+    /// queued continuations between the request under test and the store read that inspects them.
+    /// </summary>
+    private static BackendWebApplicationFactory ObserveOnlyHost(TempWorkspace tmp) =>
+        new(dataPaths: tmp.DataPaths,
+            configureServices: services => { services.RemoveAll<IHostedService>(); });
 
     private static async Task EndRootAsync(TempWorkspace tmp, string rootRunId, HarnessRunState state = HarnessRunState.Completed)
     {

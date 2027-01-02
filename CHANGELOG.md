@@ -5,10 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and Conventional Commits.
 
-## [0.1.9-preview.1] - 2027-01-02
+## [0.1.9-preview.2] - 2027-01-02
 
 Upgrading from 0.1.8: the Meteor (Dark Meteor Shower) theme is removed (a stored `dark-meteor` preference resolves to Dark, now the Graphite palette; Light and Nebula remain); the sidebar session menu no longer offers **Move to**, and the session usage panel no longer lists runs; Full Access asks for confirmation once per open session instead of on every send; terminal chat drops `/browser` and `/tasks`; the desktop subagent composer replaces **Stop** with **Send follow-up** now that children are always continuable, with stop and interrupt remaining API and main-agent actions; provider retries may wait up to 15 minutes for `Retry-After` with a longer backoff; and AI session titles are on by default, making one bounded background call on the run's pinned model after a session's first root turn.
 
+- **fix(harness)**: A client cancel that lands while a model or tool step is reserving family budget now ends the run cancelled instead of failed with `subagent_family_budget_exhausted`. The coordinator and tool-step handler wait for the in-flight cancel and return its terminal state before treating the refused reservation as a budget failure.
 - **feat(gui)**: Activity rows and both panel toggles use Lucide icons.
 - **feat(gui)**: Settings › Appearance now offers English, Tiếng Việt and 简体中文; switching applies live to the whole XAML shell (Settings, chat, side panel, activity, customize, subagents and dialogs), with the language row showing only the active language. Static copy lives in embedded `Localization/*.json` resources; Settings headings/statuses and the workspace chip use semantic keys, while generated engine activity copy in C# is the remaining migration.
 - **feat(gui)**: Sidebar rows glide into their new positions after a chevron toggle with a 160 ms cancelable composition animation; turning Windows animations off snaps rows and clears active glides.

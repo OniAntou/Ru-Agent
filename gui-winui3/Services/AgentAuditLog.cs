@@ -48,9 +48,9 @@ public sealed class AgentAuditLog : INotifyPropertyChanged, IDisposable
         lock (_gate)
         {
             _sequence = 0;
+            Entries.Clear();
         }
 
-        Entries.Clear();
         OnPropertyChanged(nameof(LastSequence));
     }
 

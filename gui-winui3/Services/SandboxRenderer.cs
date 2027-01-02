@@ -20,10 +20,13 @@ public sealed class SandboxRenderer
 {
     public static SandboxRenderer Shared { get; } = new();
 
+    private static readonly TimeSpan IdleReleaseDelay = TimeSpan.FromMinutes(3);
+
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentDictionary<long, TaskCompletionSource<string>> _pending = new();
     private readonly SandboxPictureCache _cache = new(
         SandboxRenderPolicy.MaxCachedPictures, SandboxRenderPolicy.MaxCachedBytes);
+    private readonly Timer _idleTimer;
     private CoreWebView2Controller? _controller;
 
     // Held as long as the controller. The event subscriptions live on these wrappers; when the
@@ -38,6 +41,7 @@ public sealed class SandboxRenderer
 
     private SandboxRenderer()
     {
+        _idleTimer = new Timer(OnIdleTimerElapsed, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>
@@ -91,7 +95,27 @@ public sealed class SandboxRenderer
         }
         finally
         {
+            ScheduleIdleRelease();
             _gate.Release();
+        }
+    }
+
+    private void ScheduleIdleRelease()
+    {
+        if (_shutdown || _controller is null) return;
+        _idleTimer.Change(IdleReleaseDelay, Timeout.InfiniteTimeSpan);
+    }
+
+    private void OnIdleTimerElapsed(object? state)
+    {
+        if (_shutdown || _controller is null || !_pending.IsEmpty) return;
+        if (MainWindow.Instance is { } window)
+        {
+            window.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_shutdown || _controller is null || !_pending.IsEmpty) return;
+                Reset();
+            });
         }
     }
 
@@ -99,6 +123,7 @@ public sealed class SandboxRenderer
     public void Shutdown()
     {
         _shutdown = true;
+        _idleTimer.Dispose();
         Reset();
     }
 

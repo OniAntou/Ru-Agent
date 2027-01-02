@@ -594,7 +594,7 @@ namespace RuApp.Models
         {
             try
             {
-                var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+                using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
                 using (var writer = new Windows.Storage.Streams.DataWriter(stream.GetOutputStreamAt(0)))
                 {
                     writer.WriteBytes(bytes);
@@ -604,7 +604,7 @@ namespace RuApp.Models
                 // Chips draw at most 140 px wide; decoding the full 2,576 px image kept about
                 // 25 MB per attachment alive. The preview dialog decodes full size on demand.
                 var bmp = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage { DecodePixelWidth = ThumbnailDecodeWidth };
-                bmp.SetSource(stream);
+                await bmp.SetSourceAsync(stream);
                 _previewImage = bmp;
                 _thumbnailImage = bmp;
                 OnPropertyChanged(nameof(PreviewImage));

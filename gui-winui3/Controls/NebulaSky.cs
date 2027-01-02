@@ -61,9 +61,15 @@ public sealed class NebulaSky : Grid, IDisposable
     /// <summary>Re-reads the layout and starts drawing if a sky is wanted.</summary>
     public void Refresh()
     {
-        if (_disposed || !_windowVisible)
+        if (_disposed)
         {
             Stop();
+            return;
+        }
+
+        if (!_windowVisible)
+        {
+            Release();
             return;
         }
 

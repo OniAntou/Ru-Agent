@@ -29,6 +29,8 @@ namespace RuApp.Controls
         private const int MaxLinkChars = 2048;
         private const int MaxTerminalDimension = 1000;
         private const int MaxOutputBatchBytes = 64 * 1024;
+        private const int MaxOutputBufferBytes = 2 * 1024 * 1024;
+        private const int ShrinkOutputBufferThreshold = 256 * 1024;
         private static readonly TimeSpan OutputFlushInterval = TimeSpan.FromMilliseconds(16);
         private static readonly TimeSpan FitDebounceInterval = TimeSpan.FromMilliseconds(60);
         private const string ShellCommandLine = "powershell.exe -NoLogo";
@@ -278,7 +280,23 @@ namespace RuApp.Controls
             bool shouldArm = false;
             lock (_outputGate)
             {
-                _outputBuffer.Write(chunk, 0, chunk.Length);
+                if (chunk.Length >= MaxOutputBufferBytes)
+                {
+                    _outputBuffer.SetLength(0);
+                    _outputBuffer.Write(chunk, chunk.Length - MaxOutputBufferBytes, MaxOutputBufferBytes);
+                }
+                else
+                {
+                    int overflow = (int)_outputBuffer.Length + chunk.Length - MaxOutputBufferBytes;
+                    if (overflow > 0)
+                    {
+                        var buffer = _outputBuffer.GetBuffer();
+                        int remaining = (int)_outputBuffer.Length - overflow;
+                        Buffer.BlockCopy(buffer, overflow, buffer, 0, remaining);
+                        _outputBuffer.SetLength(remaining);
+                    }
+                    _outputBuffer.Write(chunk, 0, chunk.Length);
+                }
                 if (!_outputFlushArmed)
                 {
                     _outputFlushArmed = true;
@@ -326,6 +344,10 @@ namespace RuApp.Controls
                 else
                 {
                     _outputBuffer.SetLength(0);
+                    if (_outputBuffer.Capacity > ShrinkOutputBufferThreshold)
+                    {
+                        _outputBuffer.Capacity = 0;
+                    }
                     hasMore = false;
                     _outputFlushArmed = false;
                 }

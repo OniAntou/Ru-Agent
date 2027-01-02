@@ -1443,6 +1443,11 @@ namespace RuApp.Views
             _contextMeterScheduled = false;
             TranscriptTypography.Instance.PropertyChanged -= OnTranscriptTypographyChanged;
             AgentActivityDisplayPreferences.Instance.PropertyChanged -= OnActivityDisplayPreferenceChanged;
+            if (_conversationWidth is not null)
+            {
+                _conversationWidth.PropertyChanged -= OnConversationWidthChanged;
+                _conversationWidth = null;
+            }
             Composer.Queue.Items.CollectionChanged -= OnQueuedTurnsChanged;
             Composer.TextReplaced -= OnComposerTextReplaced;
             Composer.ReferencesChanged -= OnComposerReferencesChanged;

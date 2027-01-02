@@ -399,12 +399,32 @@ namespace RuApp
                     Sidebar.RefreshDisplayTimes();
                     await Shell.PollAsync(() => Sidebar.RefreshAsync());
                 };
-                _sessionsTimer.Start();
+                VisibilityChanged += OnWindowVisibilityChangedForPolling;
+                if (Visible)
+                {
+                    _sessionsTimer.Start();
+                }
 
                 if (_composition.IsHarness && WelcomeOverlay != null && !WelcomeOverlay.IsDismissed)
                 {
                     _ = WelcomeOverlay.DismissAsync();
                 }
+            }
+        }
+
+        private void OnWindowVisibilityChangedForPolling(object sender, WindowVisibilityChangedEventArgs args)
+        {
+            SetSessionWaveWindowVisible(args.Visible);
+            if (_closed || _sessionsTimer is null) return;
+            if (args.Visible)
+            {
+                Sidebar.RefreshDisplayTimes();
+                _ = Shell.PollAsync(() => Sidebar.RefreshAsync());
+                if (!_sessionsTimer.IsEnabled) _sessionsTimer.Start();
+            }
+            else
+            {
+                _sessionsTimer.Stop();
             }
         }
 
@@ -775,6 +795,7 @@ namespace RuApp
             AppearanceBackdrop?.Dispose();
             Shell.Close();
             _startup.Cancel();
+            VisibilityChanged -= OnWindowVisibilityChangedForPolling;
             _sessionsTimer?.Stop();
             _providerCatalogTimer?.Stop();
             Sidebar.SetRefreshActive(false);

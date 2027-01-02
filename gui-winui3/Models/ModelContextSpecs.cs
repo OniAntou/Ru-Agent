@@ -1,9 +1,13 @@
 using System;
+using System.Text.RegularExpressions;
 
 namespace RuApp.Models
 {
-    public static class ModelContextSpecs
+    public static partial class ModelContextSpecs
     {
+        [GeneratedRegex(@"(?:^|[-_/:])(\d+)(k|m)(?:[-_:]|$)", RegexOptions.IgnoreCase)]
+        private static partial Regex ContextSizeRegex();
+
         public static (int MaxTokens, string DisplayText) GetContextSpec(string? modelName, int? catalogContextLength = null)
         {
             if (catalogContextLength is > 0)
@@ -14,15 +18,15 @@ namespace RuApp.Models
             if (string.IsNullOrWhiteSpace(modelName))
                 return (131_072, "128K");
 
-            string lower = modelName.ToLowerInvariant();
-
-            var match = System.Text.RegularExpressions.Regex.Match(lower, @"(?i)(?:^|[-_/:])(\d+)(k|m)(?:[-_:]|$)");
+            var match = ContextSizeRegex().Match(modelName);
             if (match.Success && int.TryParse(match.Groups[1].Value, out var num) && num > 0)
             {
                 string unit = match.Groups[2].Value.ToLowerInvariant();
                 int tokens = unit == "m" ? num * 1_000_000 : num * 1_024;
                 return (tokens, $"{num}{unit.ToUpperInvariant()}");
             }
+
+            string lower = modelName.ToLowerInvariant();
 
             if (lower.Contains("gemini-1.5-pro") || lower.Contains("gemini-2.5-pro") || lower.Contains("gemini-2.0-pro"))
                 return (2_000_000, "2M");

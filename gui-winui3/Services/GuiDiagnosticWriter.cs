@@ -349,7 +349,7 @@ public sealed class GuiDiagnosticWriter : IDisposable
     {
         while (true)
         {
-            TraceSignal.WaitOne(1000);
+            TraceSignal.WaitOne();
             (string Line, string? LogRoot)[] batch;
             lock (TraceGate)
             {
@@ -364,11 +364,22 @@ public sealed class GuiDiagnosticWriter : IDisposable
 
             try
             {
+                var grouped = new Dictionary<string, System.Text.StringBuilder>(StringComparer.OrdinalIgnoreCase);
                 foreach (var (line, root) in batch)
                 {
                     string path = Path.Combine(ResolveLogRoot(root), TraceFileName);
+                    if (!grouped.TryGetValue(path, out var builder))
+                    {
+                        builder = new System.Text.StringBuilder();
+                        grouped[path] = builder;
+                    }
+                    builder.AppendLine(line);
+                }
+
+                foreach (var (path, builder) in grouped)
+                {
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    File.AppendAllText(path, line + Environment.NewLine);
+                    File.AppendAllText(path, builder.ToString());
                 }
             }
             catch
@@ -413,7 +424,7 @@ public sealed class GuiDiagnosticWriter : IDisposable
     {
         while (true)
         {
-            _signal.WaitOne(250);
+            _signal.WaitOne();
 
             while (true)
             {
@@ -498,6 +509,7 @@ public sealed class GuiDiagnosticWriter : IDisposable
         try
         {
             Directory.CreateDirectory(LogRoot);
+            var grouped = new Dictionary<string, (System.Text.StringBuilder Buffer, int Count)>(StringComparer.OrdinalIgnoreCase);
             foreach (var diagnosticEvent in batch)
             {
                 var date = DateTimeOffset.FromUnixTimeMilliseconds(
@@ -505,10 +517,18 @@ public sealed class GuiDiagnosticWriter : IDisposable
                     .UtcDateTime
                     .ToString("yyyy-MM-dd");
                 var path = Path.Combine(LogRoot, $"gui-{date}.jsonl");
-                var line = JsonSerializer.Serialize(diagnosticEvent, _jsonOptions)
-                    + Environment.NewLine;
-                File.AppendAllText(path, line);
-                written++;
+                if (!grouped.TryGetValue(path, out var entry))
+                {
+                    entry = (new System.Text.StringBuilder(), 0);
+                }
+                entry.Buffer.AppendLine(JsonSerializer.Serialize(diagnosticEvent, _jsonOptions));
+                grouped[path] = (entry.Buffer, entry.Count + 1);
+            }
+
+            foreach (var (path, entry) in grouped)
+            {
+                File.AppendAllText(path, entry.Buffer.ToString());
+                written += entry.Count;
             }
 
             return true;

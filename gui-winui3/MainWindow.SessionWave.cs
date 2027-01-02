@@ -19,8 +19,19 @@ public sealed partial class MainWindow
     private readonly Stopwatch _sessionWaveClock = new();
     private DispatcherQueueTimer? _sessionWaveTimer;
     private bool _sessionWaveAnimationsEnabled = UiTiming.AnimationsEnabled;
+    private bool _sessionWaveWindowVisible = true;
+    private Windows.UI.Color? _sessionWaveInkColor;
     private UISettings? _sessionMotionSettings;
     private DispatcherQueueTimer? _sessionMotionPoll;
+
+    private void SetSessionWaveWindowVisible(bool visible)
+    {
+        if (_sessionWaveWindowVisible == visible) return;
+        _sessionWaveWindowVisible = visible;
+        RefreshSessionTitleWaves();
+    }
+
+    private void InvalidateSessionWaveThemeColor() => _sessionWaveInkColor = null;
 
     private void InitializeSessionTitleMotion()
     {
@@ -93,6 +104,7 @@ public sealed partial class MainWindow
     private void RefreshSessionTitleWaves()
     {
         bool animate = false;
+        _sessionWaveInkColor = null;
         foreach (var (title, binding) in _sessionTitleWaves)
         {
             title.Foreground = binding.Session.IsAgentRunning
@@ -100,7 +112,7 @@ public sealed partial class MainWindow
                 : binding.Normal;
             animate |= binding.Session.IsAgentRunning;
         }
-        if (!animate || !_sessionWaveAnimationsEnabled || _closed)
+        if (!animate || !_sessionWaveAnimationsEnabled || !_sessionWaveWindowVisible || _closed)
         {
             _sessionWaveTimer?.Stop();
             _sessionWaveClock.Reset();
@@ -124,9 +136,10 @@ public sealed partial class MainWindow
 
     private void PaintSessionTitleWaves()
     {
+        if (!_sessionWaveWindowVisible) return;
         double phase = (_sessionWaveClock.Elapsed.TotalSeconds / SessionWavePeriodSeconds) % 1.0;
         double center = -0.35 + 1.70 * phase;
-        var color = ((SolidColorBrush)Application.Current.Resources["RuInkBrush"]).Color;
+        var color = _sessionWaveInkColor ??= ((SolidColorBrush)Application.Current.Resources["RuInkBrush"]).Color;
         foreach (var (title, binding) in _sessionTitleWaves)
         {
             if (!binding.Session.IsAgentRunning || title.XamlRoot is null || title.ActualWidth <= 0) continue;

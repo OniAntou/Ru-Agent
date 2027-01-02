@@ -298,16 +298,21 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
         IsTruncated = _nextCursor is not null;
         SweepLeftoverDrafts(result.Sessions);
         var before = SidebarRowFingerprint.ForSessions(Sessions);
+        var existingById = new Dictionary<string, SessionInfo>(Sessions.Count, StringComparer.Ordinal);
+        foreach (var item in Sessions)
+        {
+            existingById[item.Id] = item;
+        }
         var seen = new HashSet<string>(StringComparer.Ordinal);
         int insertAt = 0;
         foreach (var incoming in _drafts.Project(result.Sessions
             .DistinctBy(session => session.Id, StringComparer.Ordinal).ToArray()))
         {
             seen.Add(incoming.Id);
-            var existing = Sessions.FirstOrDefault(session => session.Id == incoming.Id);
-            if (existing is null)
+            if (!existingById.TryGetValue(incoming.Id, out var existing))
             {
                 Sessions.Insert(insertAt, incoming);
+                existingById[incoming.Id] = incoming;
             }
             else
             {
@@ -324,8 +329,11 @@ public sealed partial class SessionSidebarViewModel : ObservableObject, IAsyncDi
                 existing.ClientSource = incoming.ClientSource;
                 existing.WorkspaceLabel = incoming.WorkspaceLabel;
                 existing.WorkspacePath = incoming.WorkspacePath;
-                int currentIndex = Sessions.IndexOf(existing);
-                if (currentIndex != insertAt) Sessions.Move(currentIndex, insertAt);
+                if (insertAt >= Sessions.Count || !ReferenceEquals(Sessions[insertAt], existing))
+                {
+                    int currentIndex = Sessions.IndexOf(existing);
+                    if (currentIndex >= 0 && currentIndex != insertAt) Sessions.Move(currentIndex, insertAt);
+                }
             }
 
             insertAt++;

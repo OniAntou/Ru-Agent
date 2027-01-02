@@ -101,8 +101,11 @@ namespace RuApp.Controls
             }
             finally
             {
-                icon.Glyph = original;
-                icon.Foreground = originalBrush;
+                if (button.IsLoaded)
+                {
+                    icon.Glyph = original;
+                    icon.Foreground = originalBrush;
+                }
             }
         }
 

@@ -231,7 +231,7 @@ public sealed class ChatMessageAttachmentTests
         const int selectionColumn = 11;
         const int rowRightPadding = 8;
 
-        string xaml = File.ReadAllText(PickerXamlPath());
+        string xaml = GuiSource.Text("Views", "ProviderModelPicker.xaml");
 
         Assert.Contains(
             $"Margin=\"{listPadding},8,{listPadding},0\"",
@@ -245,13 +245,6 @@ public sealed class ChatMessageAttachmentTests
             $"Padding=\"{listPadding},6,{listPadding},10\"",
             xaml,
             StringComparison.Ordinal);
-    }
-
-    private static string PickerXamlPath()
-    {
-        string path = Path.Combine(
-            "..", "..", "..", "..", "gui-winui3", "Views", "ProviderModelPicker.xaml");
-        return File.Exists(path) ? path : Path.Combine("Views", "ProviderModelPicker.xaml");
     }
 
     [Fact]
@@ -486,14 +479,7 @@ public sealed class ChatMessageAttachmentTests
         // image/document pills were bound without one, which left every non-image
         // attachment invisible in the composer: the file was attached and sent, the
         // user just saw nothing. Images looked fine, so the strip looked alive.
-        string xamlPath = Path.Combine("..", "..", "..", "..", "gui-winui3", "Views", "ChatView.xaml");
-        if (!File.Exists(xamlPath))
-        {
-            xamlPath = Path.Combine("Views", "ChatView.xaml");
-        }
-        Assert.True(File.Exists(xamlPath), xamlPath);
-
-        string xaml = File.ReadAllText(xamlPath);
+        string xaml = GuiSource.Text("Views", "ChatView.xaml");
         var missing = System.Text.RegularExpressions.Regex.Matches(
                 xaml,
                 "Visibility=\"\\{x:Bind (?<flag>[A-Za-z]+), Mode=OneWay\\}\"")

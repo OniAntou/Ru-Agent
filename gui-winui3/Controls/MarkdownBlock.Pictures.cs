@@ -90,6 +90,11 @@ namespace RuApp.Controls
                 host.Children.Add(card);
                 fitBlock(host, indent * 20);
 
+                var cts = new CancellationTokenSource();
+                host.Unloaded += (_, _) =>
+                {
+                    try { cts.Cancel(); } catch (ObjectDisposedException) { }
+                };
                 _ = DrawAsync();
                 var paragraph = new Paragraph { Margin = new Thickness(indent * 20, 6, 0, 14) };
                 paragraph.Inlines.Add(new InlineUIContainer { Child = host });
@@ -101,17 +106,27 @@ namespace RuApp.Controls
                     {
                         await ShowPictureAsync();
                     }
+                    catch (OperationCanceledException)
+                    {
+                        // The card left the visual tree before rendering finished.
+                    }
                     catch (Exception error)
                     {
                         Services.GuiDiagnosticWriter.AppendTraceLine($"[MarkdownBlock] diagram failed: {error.GetType().Name}");
+                    }
+                    finally
+                    {
+                        cts.Dispose();
                     }
                 }
 
                 async Task ShowPictureAsync()
                 {
                     var style = pictures!.Style with { Display = true };
-                    var picture = await SandboxRenderer.Shared.RenderAsync(kind, text.Trim(), style);
+                    var picture = await SandboxRenderer.Shared.RenderAsync(kind, text.Trim(), style, cts.Token);
+                    if (cts.IsCancellationRequested) return;
                     var image = picture is null ? null : await DecodeAsync(picture);
+                    if (cts.IsCancellationRequested) return;
                     if (image is null)
                     {
                         // Nothing to draw: the card turns into the plain source card.
@@ -209,6 +224,7 @@ namespace RuApp.Controls
                 {
                     var style = pictures!.Style with { FontSize = size, Display = math.DelimiterCount > 1 };
                     var picture = await SandboxRenderer.Shared.RenderAsync(SandboxRenderKind.Math, source, style);
+                    if (target.IndexOf(fallback) < 0) return;
                     var image = picture is null ? null : await DecodeAsync(picture);
                     int index = target.IndexOf(fallback);
                     if (image is null || index < 0) return;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using Microsoft.UI.Dispatching;
 
 namespace RuApp.Services;
 
@@ -8,13 +9,27 @@ public sealed class AgentAuditLog : INotifyPropertyChanged, IDisposable
 {
     private readonly object _gate = new();
     private readonly int _capacity;
+    private readonly DispatcherQueue? _dispatcher;
     private long _sequence;
 
     public ObservableCollection<AgentEventModel> Entries { get; } = new();
 
-    public AgentAuditLog(int capacity = 500)
+    public AgentAuditLog(int capacity = 500, DispatcherQueue? dispatcher = null)
     {
         _capacity = capacity > 0 ? capacity : 500;
+        _dispatcher = dispatcher ?? TryGetCurrentDispatcher();
+    }
+
+    private static DispatcherQueue? TryGetCurrentDispatcher()
+    {
+        try
+        {
+            return DispatcherQueue.GetForCurrentThread();
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or TypeInitializationException)
+        {
+            return null;
+        }
     }
 
     public long LastSequence
@@ -26,6 +41,12 @@ public sealed class AgentAuditLog : INotifyPropertyChanged, IDisposable
     {
         if (model is null)
         {
+            return;
+        }
+
+        if (_dispatcher is { } dispatcher && !dispatcher.HasThreadAccess)
+        {
+            dispatcher.TryEnqueue(() => Record(model));
             return;
         }
 
@@ -45,6 +66,12 @@ public sealed class AgentAuditLog : INotifyPropertyChanged, IDisposable
 
     public void Clear()
     {
+        if (_dispatcher is { } dispatcher && !dispatcher.HasThreadAccess)
+        {
+            dispatcher.TryEnqueue(Clear);
+            return;
+        }
+
         lock (_gate)
         {
             _sequence = 0;

@@ -13,6 +13,16 @@ namespace RuApp.Views
         public CustomProviderEditorView()
         {
             InitializeComponent();
+            Loaded += (_, _) =>
+            {
+                if (ViewModel is null) return;
+                ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+                ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            };
+            Unloaded += (_, _) =>
+            {
+                if (ViewModel is not null) ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            };
         }
 
         public CustomProviderEditorViewModel? ViewModel { get; private set; }

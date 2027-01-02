@@ -11,6 +11,7 @@ namespace RuApp.Views
         {
             Loaded += (_, _) =>
             {
+                ActivityFeedPreferences.PropertyChanged -= OnActivityFeedPreferenceChanged;
                 ActivityFeedPreferences.PropertyChanged += OnActivityFeedPreferenceChanged;
                 SyncActivityStyleChoice();
             };

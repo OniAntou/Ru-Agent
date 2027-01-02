@@ -310,6 +310,7 @@ namespace RuApp.Views
                             {
                                 _seenEventIds.Remove(_allEvents[i].EventId);
                             }
+                            _rowCache.Remove(_allEvents[i]);
                         }
                         _allEvents.RemoveRange(0, removeCount);
                     }

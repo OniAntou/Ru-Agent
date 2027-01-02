@@ -24,6 +24,7 @@ internal sealed partial class AgentRunStepHandlers
     private readonly IAgentReplyEffectSink _replyEffects;
     private readonly IAgentActivitySink? _activitySink;
     private readonly AgentToolExecutionPipeline _tools;
+    private readonly Func<RunId, CancellationToken, Task>? _waitForPendingCancel;
 
     public AgentRunStepHandlers(
         IHarnessEventStore store,
@@ -34,7 +35,8 @@ internal sealed partial class AgentRunStepHandlers
         IAgentActivitySink? activitySink,
         AgentToolExecutionPipeline tools,
         bool internalRun = false,
-        Subagents.IAgentFamilyBudget? familyBudget = null)
+        Subagents.IAgentFamilyBudget? familyBudget = null,
+        Func<RunId, CancellationToken, Task>? waitForPendingCancel = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _ids = ids ?? throw new ArgumentNullException(nameof(ids));
@@ -45,6 +47,7 @@ internal sealed partial class AgentRunStepHandlers
         _tools = tools ?? throw new ArgumentNullException(nameof(tools));
         _internalRun = internalRun;
         _familyBudget = familyBudget;
+        _waitForPendingCancel = waitForPendingCancel;
     }
 
     /// <summary>
@@ -549,7 +552,17 @@ internal sealed partial class AgentRunStepHandlers
             : AgentBudgetPolicy.ReserveToolCalls(run, step.ToolCalls.Count, _time.UtcNow, allowAutomaticWindow: true);
         if (reservation.Granted && _familyBudget is not null
             && !await _familyBudget.ReserveToolsAsync(run, modelStepId, step.ToolCalls.Count, cancellationToken).ConfigureAwait(false))
+        {
+            // A pending cancel marks the family cancelled before it commits the run; wait for
+            // that terminal state instead of failing the run with a budget code.
+            if (_waitForPendingCancel is not null)
+                await _waitForPendingCancel(run.RunId, cancellationToken).ConfigureAwait(false);
+            var current = await _store.GetRunAsync(run.RunId, cancellationToken).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException("run_not_found");
+            if (current.State != HarnessRunState.Running)
+                return AgentRunStepResult.Blocked(current, current.TerminalErrorCode ?? "run_not_runnable");
             reservation = Subagents.SubagentBudgetPolicy.Reject(run, "subagent_family_budget_exhausted", _time.UtcNow);
+        }
         var assistantBytes = AssistantStepJsonCodec.Serialize(step);
         var assistantPayloadId = _ids.NewPayloadId();
         var modelPayload = new HarnessPayloadIntent(

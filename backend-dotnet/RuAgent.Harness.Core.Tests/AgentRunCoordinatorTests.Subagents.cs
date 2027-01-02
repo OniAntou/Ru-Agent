@@ -100,6 +100,37 @@ public sealed partial class AgentRunCoordinatorTests
         public Task<bool> ReserveToolsAsync(AgentRun run, ModelStepId step, int count, CancellationToken ct) => Task.FromResult(false);
     }
 
+    [Fact]
+    public async Task Family_budget_refusal_waits_for_a_pending_cancel_instead_of_failing_the_run()
+    {
+        var store = new InMemoryHarnessEventStore();
+        store.Seed(Run(new(HarnessRunState.Running)));
+        var model = new FakeModelStepRunner();
+        model.Enqueue(FinalStep("done"));
+        var coordinator = Coordinator(model, new FakeToolGateway(), store, familyBudget: new RejectingBudget(modelGate: true));
+        var cancel = coordinator.BeginCancel(RunId());
+        var step = coordinator.RunOneStepAsync(RunId(), default);
+        // A client cancel marks the family cancelled before it commits the run; the step
+        // must wait for that terminal state instead of settling the run as a budget failure.
+        var first = await Task.WhenAny(step, Task.Delay(TimeSpan.FromMilliseconds(500)));
+        Assert.NotSame(step, first);
+
+        var run = (await store.GetRunAsync(RunId(), default))!;
+        var cancelled = run.Advance(new HarnessRunStatus(HarnessRunState.Cancelled), run.BudgetWindow,
+            run.ModelStepsInWindow, run.ToolCallsInWindow, 1, DateTimeOffset.UtcNow, "cancelled");
+        var committed = await store.CommitAsync(new HarnessCommit(run.RunId, run.Version, cancelled,
+            [new HarnessEventIntent(new EventId("evt_" + Guid.NewGuid().ToString("N")), HarnessEventKind.RunStateChanged, safeCode: "cancelled")],
+            [], []), default);
+        Assert.Equal(HarnessCommitOutcome.Committed, committed.Outcome);
+        cancel.Dispose();
+
+        var result = await step.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(HarnessRunState.Cancelled, result.Run.State);
+        Assert.Equal("cancelled", result.ErrorCode);
+        Assert.Empty(model.Requests);
+        Assert.DoesNotContain(store.Commits.SelectMany(commit => commit.Events), item => item.Kind == HarnessEventKind.RunFailed);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

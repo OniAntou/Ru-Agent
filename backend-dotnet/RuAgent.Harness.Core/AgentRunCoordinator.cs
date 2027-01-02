@@ -113,7 +113,8 @@ public sealed partial class AgentRunCoordinator
             activitySink,
             _tools,
             internalRun,
-            familyBudget);
+            familyBudget,
+            WaitForPendingCancelAsync);
         _invocation = new AgentModelInvocation(
             model ?? throw new ArgumentNullException(nameof(model)),
             promptContextProvider ?? throw new ArgumentNullException(nameof(promptContextProvider)),
@@ -241,7 +242,16 @@ public sealed partial class AgentRunCoordinator
             : AgentBudgetPolicy.ReserveModelStep(run, _time.UtcNow, allowAutomaticWindow: true);
         if (reservation.Granted && _familyBudget is not null
             && !await _familyBudget.ReserveModelAsync(run, modelStepId, cancellationToken).ConfigureAwait(false))
+        {
+            // A client cancel marks the family cancelled before it commits the run, so an
+            // in-flight step can lose its reservation to that cancel. Wait for the cancel and
+            // return its terminal state instead of turning it into a budget failure.
+            await WaitForPendingCancelAsync(run.RunId, cancellationToken).ConfigureAwait(false);
+            var current = await RequireRunAsync(run.RunId, cancellationToken).ConfigureAwait(false);
+            if (current.State != HarnessRunState.Running)
+                return AgentRunStepResult.Blocked(current, current.TerminalErrorCode ?? "run_not_runnable");
             reservation = Subagents.SubagentBudgetPolicy.Reject(run, "subagent_family_budget_exhausted", _time.UtcNow);
+        }
         // A refused reservation has already failed the run; there is no parked state.
         var startEvent = new HarnessEventIntent(
             _ids.NewEventId(),

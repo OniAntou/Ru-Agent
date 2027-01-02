@@ -464,7 +464,7 @@ public sealed class AgentActivityItemTests
 
         item.IsEditPreviewExpanded = true;
         Assert.True(item.ShowEditPreview);
-        Assert.Equal("\uE70D", item.EditPreviewChevronGlyph);
+        Assert.Equal("\uE06D", item.EditPreviewChevronGlyph);
     }
 
     [Fact]
@@ -511,10 +511,10 @@ public sealed class AgentActivityItemTests
         Assert.False(item.ShowPlainHeader);
 
         // The chevron points right while the diff waits, and turns down once it is open.
-        Assert.Equal("\uE76C", item.EditPreviewChevronGlyph);
+        Assert.Equal("\uE06F", item.EditPreviewChevronGlyph);
 
         item.IsEditPreviewExpanded = true;
-        Assert.Equal("\uE70D", item.EditPreviewChevronGlyph);
+        Assert.Equal("\uE06D", item.EditPreviewChevronGlyph);
 
         var plain = new AgentActivityItem(Activity(
             AgentActivityState.Started,
@@ -555,14 +555,14 @@ public sealed class AgentActivityItemTests
         // The plain line and the plain header stand down: the toggle owns both.
         Assert.False(item.ShowPlainDetail);
         Assert.False(item.ShowPlainHeader);
-        Assert.Equal("\uE76C", item.ThinkingChevronGlyph);
+        Assert.Equal("\uE06F", item.ThinkingChevronGlyph);
 
         var changed = new List<string?>();
         item.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
         item.IsThinkingExpanded = true;
 
         Assert.True(item.ShowThinkingDetail);
-        Assert.Equal("\uE70D", item.ThinkingChevronGlyph);
+        Assert.Equal("\uE06D", item.ThinkingChevronGlyph);
         Assert.Contains(nameof(AgentActivityItem.ShowThinkingDetail), changed);
         Assert.Contains(nameof(AgentActivityItem.ThinkingChevronGlyph), changed);
     }

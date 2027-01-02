@@ -131,7 +131,7 @@ public sealed partial class ActivityRowGlyph : ActivityRowPart
     {
         var failed = item.IsFailed || item.HasFailingExitCode;
         ActivityRowGlyphs.Apply(_glyph,
-            failed ? "\uE7BA" : item.IsWaiting ? "\uE823" : ActivityRowGlyphs.For(item.Kind, item.ToolDisplay),
+            failed ? ActivityRowGlyphs.Failed : item.IsWaiting ? ActivityRowGlyphs.Waiting : ActivityRowGlyphs.For(item.Kind, item.ToolDisplay),
             FontSizeFor(mono: false));
         var brushKey = failed ? "RuDangerBrush"
             : item.IsWaiting ? "RuWarningBrush"
@@ -517,48 +517,40 @@ public sealed partial class ActivityRowTicker : ActivityRowPart
     }
 }
 
-/// <summary>Segoe Fluent glyphs for each kind of activity row.</summary>
+/// <summary>Lucide code points (see Icons.xaml) for each kind of activity row.</summary>
 public static class ActivityRowGlyphs
 {
-    public const string TerminalPrompt = ">_";
+    public const string Failed = "\uE193";
+    public const string Waiting = "\uE087";
 
-    /// <summary>Whether the glyph is plain text to draw in the mono font, not a symbol.</summary>
-    public static bool IsText(string glyph) => glyph == TerminalPrompt;
-
-    /// <summary>Points a glyph element at the right font for <paramref name="glyph"/>.</summary>
+    /// <summary>Draws <paramref name="glyph"/> with the icon font.</summary>
     public static void Apply(FontIcon icon, string glyph, double size)
     {
         icon.Glyph = glyph;
-        var key = IsText(glyph) ? "RuMonoFontFamily" : "SymbolThemeFontFamily";
-        if (Application.Current?.Resources.TryGetValue(key, out var font) == true && font is FontFamily family)
+        if (Application.Current?.Resources.TryGetValue("RuIconFontFamily", out var font) == true && font is FontFamily family)
             icon.FontFamily = family;
-        // Two mono characters read larger than one symbol at the same size.
-        icon.FontSize = IsText(glyph) ? size - 3 : size;
-        icon.FontWeight = IsText(glyph) ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        icon.FontSize = size;
     }
 
     public static string For(AgentActivityKind kind, string? toolDisplay) => kind switch
     {
-        AgentActivityKind.Thinking => "\uE82F",
-        AgentActivityKind.Explore => "\uE8B7",
-        AgentActivityKind.Search => "\uE721",
-        AgentActivityKind.Analyze => toolDisplay == "Docs" ? "\uE82D" : "\uE8A5",
-        AgentActivityKind.Edit => toolDisplay == "Delete" ? "\uE74D" : "\uE70F",
-        // The prompt itself, drawn as text (see IsText): the boxed console glyph was the
-        // heaviest mark on the row, and the symbol font has no unboxed ">_".
-        AgentActivityKind.Terminal => TerminalPrompt,
-        AgentActivityKind.Web => "\uE774",
-        AgentActivityKind.Mcp => "\uE71B",
-        AgentActivityKind.Computer => "\uE7F4",
-        AgentActivityKind.Skill => "\uE945",
-        AgentActivityKind.Program => "\uE943",
-        // Segoe Fluent "People": a second model's view on the work.
-        AgentActivityKind.Advisor => "\uE716",
-        // Segoe Fluent "OpenFile": a file Ru handed to the user (ADR 0070).
-        AgentActivityKind.Deliverable => "\uE8E5",
-        AgentActivityKind.Todo => "\uE9D5",
-        AgentActivityKind.Compaction => "\uE73F",
-        AgentActivityKind.Retry => "\uE72C",
-        _ => "\uE946",
+        AgentActivityKind.Thinking => "\uE3C6",
+        AgentActivityKind.Explore => "\uE247",
+        AgentActivityKind.Search => "\uE151",
+        AgentActivityKind.Analyze => toolDisplay == "Docs" ? "\uE05F" : "\uE0CC",
+        AgentActivityKind.Edit => toolDisplay == "Delete" ? "\uE18E" : "\uE172",
+        AgentActivityKind.Terminal => "\uE181",
+        AgentActivityKind.Web => "\uE0E8",
+        AgentActivityKind.Mcp => "\uE37F",
+        AgentActivityKind.Computer => "\uE11D",
+        AgentActivityKind.Skill => "\uE1B4",
+        AgentActivityKind.Program => "\uE093",
+        AgentActivityKind.Advisor => "\uE1A4",
+        AgentActivityKind.Deliverable => "\uE0C8",
+        AgentActivityKind.Todo => "\uE4C3",
+        AgentActivityKind.Compaction => "\uE43C",
+        AgentActivityKind.Retry => "\uE149",
+        AgentActivityKind.Steer => "\uE0A2",
+        _ => "\uE0F9",
     };
 }

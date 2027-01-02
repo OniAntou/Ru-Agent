@@ -273,20 +273,8 @@ internal static class AgentActivitySummaryProjection
         _ => AgentActivityKind.Status,
     };
 
-    /// <summary>Segoe Fluent glyph for a kind of work.</summary>
-    internal static string KindGlyph(AgentActivityKind kind) => kind switch
-    {
-        AgentActivityKind.Explore => "",
-        AgentActivityKind.Search => "",
-        AgentActivityKind.Edit => "",
-        AgentActivityKind.Terminal => RuApp.Controls.ActivityRowGlyphs.TerminalPrompt,
-        AgentActivityKind.Thinking => "",
-        AgentActivityKind.Todo => "",
-        AgentActivityKind.Compaction => "",
-        AgentActivityKind.Retry => "",
-        AgentActivityKind.Steer => "",
-        _ => "",
-    };
+    /// <summary>Icon for a kind of work; the rows use the same set.</summary>
+    internal static string KindGlyph(AgentActivityKind kind) => RuApp.Controls.ActivityRowGlyphs.For(kind, null);
 
     /// <summary>Elapsed time as "0:34" or "1:02:05"; tabular in the view.</summary>
     internal static string Elapsed(TimeSpan elapsed)

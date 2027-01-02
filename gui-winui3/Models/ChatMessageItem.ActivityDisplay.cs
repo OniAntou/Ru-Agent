@@ -102,20 +102,8 @@ public partial class ChatMessageItem
         }
     }
 
-    private static string KindGlyph(AgentActivityKind? kind) => kind switch
-    {
-        AgentActivityKind.Explore => "\uE8A5",
-        AgentActivityKind.Search => "\uE721",
-        AgentActivityKind.Edit => "\uE70F",
-        // The literal prompt, in the app's mono font: the boxed CommandPrompt glyph
-        // is the heaviest mark the compact summary could carry.
-        AgentActivityKind.Terminal => RuApp.Controls.ActivityRowGlyphs.TerminalPrompt,
-        AgentActivityKind.Todo => "\uE9D5",
-        AgentActivityKind.Compaction => "\uE73F",
-        AgentActivityKind.Retry => "\uE72C",
-        AgentActivityKind.Thinking => "\uE82F",
-        _ => "\uE945",
-    };
+    private static string KindGlyph(AgentActivityKind? kind) =>
+        RuApp.Controls.ActivityRowGlyphs.For(kind ?? AgentActivityKind.Status, null);
 
     public TimeSpan? Duration =>
         _completedAt is { } end && end >= Timestamp ? end - Timestamp : null;

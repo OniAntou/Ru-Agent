@@ -822,14 +822,8 @@
                             Padding="0"
                             ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_e66cf549}"
                             AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_29237d59}">
-                        <Viewbox Width="14" Height="14">
-                            <Path Data="M2.5,3.5 H13.5 V12.5 H2.5 Z M10.5,3.5 V12.5"
-                                  Stroke="{StaticResource RuMutedBrush}"
-                                  StrokeThickness="1.2"
-                                  StrokeLineJoin="Miter"
-                                  StrokeStartLineCap="Flat"
-                                  StrokeEndLineCap="Flat" />
-                        </Viewbox>
+                        <FontIcon FontFamily="{StaticResource RuIconFontFamily}" Glyph="{StaticResource RuIconSidePanel}"
+                          FontSize="{StaticResource RuFontSize14}" Foreground="{StaticResource RuMutedBrush}" />
                     </Button>
                 </Grid>
 

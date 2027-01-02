@@ -7,7 +7,9 @@ public sealed class IconContractTests
 {
     [Theory]
     [InlineData("MainWindow.xaml")]
-    public void EveryNamedIconExists(string file)
+    [InlineData("Views", "ChatView.xaml")]
+    [InlineData("Controls", "AgentSidePanelControl.xaml")]
+    public void EveryNamedIconExists(params string[] file)
     {
         var markup = GuiSource.Text(file);
         var icons = GuiSource.Text("Icons.xaml");

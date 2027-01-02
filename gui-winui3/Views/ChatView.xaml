@@ -296,7 +296,7 @@
                           <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                               <Grid Width="14" VerticalAlignment="Center">
                                   <FontIcon Glyph="{x:Bind ThinkingChevronGlyph, Mode=OneWay}"
-                                            FontFamily="Segoe MDL2 Assets"
+                                            FontFamily="{StaticResource RuIconFontFamily}"
                                             FontSize="{StaticResource RuFontSize12}"
                                             Visibility="Collapsed"
                                             Foreground="{StaticResource RuMutedBrush}"
@@ -335,7 +335,7 @@
                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                <Grid Width="14" VerticalAlignment="Center">
                                    <FontIcon Glyph="{x:Bind EditPreviewChevronGlyph, Mode=OneWay}"
-                                             FontFamily="Segoe MDL2 Assets"
+                                             FontFamily="{StaticResource RuIconFontFamily}"
                                              FontSize="{StaticResource RuFontSize12}"
                                              Visibility="Collapsed"
                                              Foreground="{StaticResource RuMutedBrush}"
@@ -373,7 +373,7 @@
                           <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                               <Grid Width="14" VerticalAlignment="Center">
                                   <FontIcon Glyph="{x:Bind FeedGroupChevronGlyph, Mode=OneWay}"
-                                            FontFamily="Segoe MDL2 Assets"
+                                            FontFamily="{StaticResource RuIconFontFamily}"
                                             FontSize="{StaticResource RuFontSize12}"
                                             Visibility="Collapsed"
                                             Foreground="{StaticResource RuMutedBrush}"
@@ -966,11 +966,8 @@
                     Click="OnSidePanelToggleClick"
                     ToolTipService.ToolTip="{Binding Source={StaticResource Loc}, Path=S_de984626}"
                     AutomationProperties.Name="{Binding Source={StaticResource Loc}, Path=S_de984626}">
-                <Viewbox Width="16" Height="16">
-                    <Path Data="M2.5,3.5 H13.5 V12.5 H2.5 Z M10.5,3.5 V12.5"
-                          Stroke="{StaticResource RuMutedBrush}" StrokeThickness="1.2"
-                          StrokeLineJoin="Miter" StrokeStartLineCap="Flat" StrokeEndLineCap="Flat" />
-                </Viewbox>
+                <FontIcon FontFamily="{StaticResource RuIconFontFamily}" Glyph="{StaticResource RuIconSidePanel}"
+                          FontSize="{StaticResource RuFontSize16}" Foreground="{StaticResource RuMutedBrush}" />
             </Button>
         </Grid>
 

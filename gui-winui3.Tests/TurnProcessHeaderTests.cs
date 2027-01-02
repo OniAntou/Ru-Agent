@@ -28,7 +28,7 @@ public sealed class TurnProcessHeaderTests
         Assert.Contains("s", message.ProcessHeader);
         // A finished turn shows only "Worked for X" with no recap tail.
         Assert.Equal(string.Empty, message.ProcessMeta);
-        Assert.Equal("\uE8A5", message.ProcessGlyph);
+        Assert.Equal(RuApp.Controls.ActivityRowGlyphs.For(AgentActivityKind.Explore, null), message.ProcessGlyph);
         Assert.False(message.ProcessIsFailed);
     }
 

@@ -37,8 +37,8 @@
                     <FontIcon x:Name="LeadingIcon" FontSize="{StaticResource RuFontSize13}"
                               Foreground="{StaticResource RuMutedBrush}"
                               AutomationProperties.AccessibilityView="Raw" />
-                    <FontIcon x:Name="ChevronIcon" Glyph="&#xE70D;" FontSize="{StaticResource RuFontSize12}" Opacity="0"
-                              FontFamily="Segoe MDL2 Assets"
+                    <FontIcon x:Name="ChevronIcon" Glyph="&#xE06D;" FontSize="{StaticResource RuFontSize12}" Opacity="0"
+                              FontFamily="{StaticResource RuIconFontFamily}"
                               Foreground="{StaticResource RuMutedBrush}"
                               AutomationProperties.AccessibilityView="Raw" />
                 </Grid>

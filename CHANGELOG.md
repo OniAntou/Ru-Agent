@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(gui)**: Activity rows and both panel toggles use Lucide icons.
 - **feat(gui)**: Settings › Appearance now offers English, Tiếng Việt and 简体中文; switching applies live to the whole XAML shell (Settings, chat, side panel, activity, customize, subagents and dialogs), with the language row showing only the active language. Static copy lives in embedded `Localization/*.json` resources; Settings headings/statuses and the workspace chip use semantic keys, while generated engine activity copy in C# is the remaining migration.
 - **feat(gui)**: Sidebar rows glide into their new positions after a chevron toggle with a 160 ms cancelable composition animation; turning Windows animations off snaps rows and clears active glides.
 - **fix(gui)**: Sidebar workspace-group toggles now announce their name and Expanded/Collapsed state, and hidden hover actions (`+`, `…`, delete) stay out of the UI Automation tree until hover or keyboard focus reveals them.

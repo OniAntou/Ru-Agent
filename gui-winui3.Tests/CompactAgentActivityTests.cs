@@ -445,8 +445,8 @@ public sealed class CompactAgentActivityTests
             }
         };
 
-        Assert.Equal(ActivityRowGlyphs.TerminalPrompt, message.ProcessGlyph);
-        Assert.Equal(ActivityRowGlyphs.TerminalPrompt, AgentActivitySummaryProjection.KindGlyph(AgentActivityKind.Terminal));
+        Assert.Equal(ActivityRowGlyphs.For(AgentActivityKind.Terminal, null), message.ProcessGlyph);
+        Assert.Equal(ActivityRowGlyphs.For(AgentActivityKind.Terminal, null), AgentActivitySummaryProjection.KindGlyph(AgentActivityKind.Terminal));
         Assert.DoesNotContain("\uE756", GuiSource.Text("Models", "ChatMessageItem.ActivityDisplay.cs"), StringComparison.Ordinal);
         var header = GuiSource.MethodBody(GuiSource.Text("Controls", "TurnProcessDisclosure.xaml.cs"), "UpdateHeader");
         Assert.Contains("ActivityRowGlyphs.Apply(LeadingIcon, glyph", header, StringComparison.Ordinal);

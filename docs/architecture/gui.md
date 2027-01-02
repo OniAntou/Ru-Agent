@@ -590,8 +590,8 @@ like paths or URIs, and background names Ru did not generate fall back to defaul
   since a sealed setter throws inside the XAML runtime. These two apply on the next
   launch; Settings says so while a restart is pending. A failure here is logged and Ru
   starts with the stock look.
-- **Icons.** `Icons.xaml` holds the Lucide font and named glyphs. So far only New Chat,
-  Customize and Workspaces use them.
+- **Icons.** `Icons.xaml` holds the Lucide font and named glyphs. The main sidebar entries,
+  both panel toggles and activity rows (`ActivityRowGlyphs`) use it; other screens do not yet.
 - **Localization.** `Services/Localization.cs` loads the embedded
   `Localization/en-US.json`, `vi-VN.json` and `zh-CN.json` catalogs. `AppearancePreferences.Language`
   is the live preference in Settings › Appearance; `App.xaml` exposes the singleton as
@@ -1052,8 +1052,8 @@ image card on demand (`x:Load`) and keeps the first two once created.
 its header reads the step in progress (see the summary projection above),
 `Worked for 1m 5s`, `Took 1m 5s · failed` or `Worked`, and its body animates between the
 compact answer and the full process. The header uses the compact activity row's visual
-language — kind glyph (the terminal kind is the literal mono `>_` prompt, not the
-boxed CommandPrompt symbol), activity type size and a `· recap` meta tail that trims in
+language — kind glyph (the same Lucide set),
+activity type size and a `· recap` meta tail that trims in
 a narrow column — with the glyph turning into the chevron
 on hover, focus or while open. A closed turn auto-collapses, a click reopens it,
 and lost content height is re-measured after the binding changes so the fold

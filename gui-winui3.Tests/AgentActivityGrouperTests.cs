@@ -293,7 +293,7 @@ public sealed class AgentActivityGrouperTests
         Assert.True(leader.ShowFeedGroupToggle);
         Assert.False(leader.IsFeedGroupExpanded);
         Assert.False(leader.ShowFeedGroupDetails);
-        Assert.Equal("\uE76C", leader.FeedGroupChevronGlyph);
+        Assert.Equal("\uE06F", leader.FeedGroupChevronGlyph);
         Assert.Equal("Show details for Read 2 files", leader.FeedGroupToggleLabel);
         Assert.False(leader.ShowPlainHeader);
 
@@ -303,7 +303,7 @@ public sealed class AgentActivityGrouperTests
 
         Assert.True(leader.IsFeedGroupExpanded);
         Assert.True(leader.ShowFeedGroupDetails);
-        Assert.Equal("\uE70D", leader.FeedGroupChevronGlyph);
+        Assert.Equal("\uE06D", leader.FeedGroupChevronGlyph);
         Assert.Equal("Collapse details for Read 2 files", leader.FeedGroupToggleLabel);
         Assert.Contains(nameof(AgentActivityItem.ShowFeedGroupDetails), changes);
         Assert.Contains(nameof(AgentActivityItem.FeedGroupChevronGlyph), changes);

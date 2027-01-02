@@ -8,4 +8,6 @@
     <x:String x:Key="RuIconNewChat">&#xE172;</x:String>
     <x:String x:Key="RuIconCustomize">&#xE29C;</x:String>
     <x:String x:Key="RuIconWorkspaces">&#xE0FF;</x:String>
+    <x:String x:Key="RuIconSidebar">&#xE12A;</x:String>
+    <x:String x:Key="RuIconSidePanel">&#xE431;</x:String>
 </ResourceDictionary>

@@ -220,11 +220,10 @@ public sealed partial class TurnProcessDisclosure : UserControl
         }
         MetaText.Text = meta;
         MetaText.Visibility = string.IsNullOrEmpty(HeaderMeta) ? Visibility.Collapsed : Visibility.Visible;
-        // Use the same font and optical size the compact activity rows give each glyph:
-        // the terminal prompt is literal mono text, not a boxed symbol.
-        var glyph = string.IsNullOrEmpty(HeaderGlyph) ? "\uE945" : HeaderGlyph;
+        // Use the same icon font and optical size the compact activity rows give each glyph.
+        var glyph = string.IsNullOrEmpty(HeaderGlyph) ? ActivityRowGlyphs.For(RuAgent.Protocol.Harness.AgentActivityKind.Status, null) : HeaderGlyph;
         ActivityRowGlyphs.Apply(LeadingIcon, glyph, Typography.ActivityFontSize);
-        ChevronIcon.Glyph = IsExpanded ? "\uE70E" : "\uE70D";
+        ChevronIcon.Glyph = IsExpanded ? "\uE070" : "\uE06D";
         ApplyLeadingState();
         ApplyTone();
         var action = IsExpanded ? "Hide turn process" : "Show turn process";

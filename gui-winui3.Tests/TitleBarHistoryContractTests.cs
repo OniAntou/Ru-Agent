@@ -69,10 +69,14 @@ public sealed class TitleBarHistoryContractTests
         Assert.Null(toggle.Attribute("Width"));
         Assert.Equal("36", GuiSource.AttributeValue(back, "Width"));
         Assert.Equal("36", GuiSource.AttributeValue(forward, "Width"));
-        // The toggle keeps its original Viewbox drawing (its glyph is pinned to the side
-        // panel's). Back and forward share one 16x16 cell drawn at natural size, so they
-        // sit on one centre line with it.
-        Assert.Contains(toggle.Descendants(), element => element.Name.LocalName == "Viewbox");
+        // The toggle draws the sidebar glyph from the Lucide icon font at 16 px, the same
+        // glyph the side panel's collapse control uses. Back and forward share one 16x16
+        // cell drawn at natural size, so they sit on one centre line with it.
+        Assert.DoesNotContain(toggle.Descendants(), element => element.Name.LocalName == "Viewbox");
+        var icon = Assert.Single(toggle.Elements(), element => element.Name.LocalName == "FontIcon");
+        Assert.Equal("{StaticResource RuIconSidebar}", GuiSource.AttributeValue(icon, "Glyph"));
+        Assert.Equal("{StaticResource RuIconFontFamily}", GuiSource.AttributeValue(icon, "FontFamily"));
+        Assert.Equal("{StaticResource RuFontSize16}", GuiSource.AttributeValue(icon, "FontSize"));
         foreach (var button in new[] { back, forward })
         {
             Assert.DoesNotContain(button.Descendants(), element => element.Name.LocalName == "Viewbox");

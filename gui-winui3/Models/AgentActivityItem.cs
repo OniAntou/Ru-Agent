@@ -191,7 +191,7 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
     public bool ShowFeedGroupDetails => IsFeedGrouped && _isFeedGroupExpanded;
 
     /// <summary>Chevron for the group fold: down when open, right when closed.</summary>
-    public string FeedGroupChevronGlyph => _isFeedGroupExpanded ? "\uE70D" : "\uE76C";
+    public string FeedGroupChevronGlyph => _isFeedGroupExpanded ? "\uE06D" : "\uE06F";
 
     /// <summary>The group toggle's accessible name, naming the count it unfolds.</summary>
     public string FeedGroupToggleLabel => IsFeedGrouped
@@ -394,7 +394,7 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
     }
 
     /// <summary>Chevron for the thinking toggle: down when open, right when closed.</summary>
-    public string ThinkingChevronGlyph => IsThinkingExpanded ? "\uE70D" : "\uE76C";
+    public string ThinkingChevronGlyph => IsThinkingExpanded ? "\uE06D" : "\uE06F";
 
     /// <summary>Versioned edit preview, with legacy session compatibility.</summary>
     public bool IsEditPreview => Kind == AgentActivityKind.Edit
@@ -436,7 +436,7 @@ public sealed partial class AgentActivityItem : INotifyPropertyChanged
     public bool LoadEditPreview => _loadEditPreview |= ShowEditPreview;
 
     /// <summary>Chevron for the edit toggle: down when open, right when closed.</summary>
-    public string EditPreviewChevronGlyph => IsEditPreviewExpanded ? "\uE70D" : "\uE76C";
+    public string EditPreviewChevronGlyph => IsEditPreviewExpanded ? "\uE06D" : "\uE06F";
 
     public string EditBeforeText => IsEditPreview ? SplitEditPreview().Before : string.Empty;
 

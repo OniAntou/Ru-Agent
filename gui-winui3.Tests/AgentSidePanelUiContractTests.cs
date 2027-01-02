@@ -433,7 +433,7 @@ public sealed class AgentSidePanelUiContractTests
             GuiSource.MethodBody(GuiSource.Text("Controls", "DocumentPreviewControl.Viewer.cs"), "SyncCodeGutter"),
             StringComparison.Ordinal);
 
-        Assert.Contains("CodePreviewModel.Build(text, _path)",
+        Assert.Contains("CodePreviewModel.Build(text, path)",
             GuiSource.Text("Controls", "DocumentPreviewControl.Rendering.cs"), StringComparison.Ordinal);
 
         // Both diff views name the file, so the edit is colored by its language.
